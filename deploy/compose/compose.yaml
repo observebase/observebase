@@ -1,0 +1,227 @@
+name: observebase
+
+x-dex-client-secret: &dex-client-secret observebase-dev-client-secret
+
+services:
+  postgres:
+    image: postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+    environment:
+      POSTGRES_USER: observebase
+      POSTGRES_PASSWORD: observebase
+      POSTGRES_DB: observebase
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U observebase -d observebase"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.45.1-distroless@sha256:8bfd667b384c2a2555c355c58c167e11127d2ea1a3711f1c246e4d7c5528eb2a
+    command: ["dex", "serve", "/etc/dex/config.yaml.tmpl"]
+    environment:
+      DEX_ISSUER: http://localhost:${OBSERVEBASE_DEX_HOST_PORT:-5556}/dex
+      DEX_REDIRECT_URI: http://localhost:${OBSERVEBASE_HOST_PORT:-8080}/api/v1/auth/callback
+      DEX_CLIENT_SECRET: *dex-client-secret
+    volumes:
+      - ./dex/config.yaml.tmpl:/etc/dex/config.yaml.tmpl:ro
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_DEX_HOST_PORT:-5556}:5556"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/gomplate", "-d", "h=http://127.0.0.1:5556/dex/healthz", "-i", "{{ include \"h\" }}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  server:
+    image: ${OBSERVEBASE_IMAGE:-ghcr.io/observebase/observebase:latest}
+    environment:
+      OBSERVEBASE_DATABASE_URL: postgres://observebase:observebase@postgres:5432/observebase?sslmode=disable
+      OBSERVEBASE_LOG_LEVEL: ${OBSERVEBASE_LOG_LEVEL:-info}
+      OBSERVEBASE_LOG_FORMAT: ${OBSERVEBASE_LOG_FORMAT:-json}
+      OBSERVEBASE_METRICS_ADDR: ":9464"
+      OBSERVEBASE_PUBLIC_URL: http://localhost:${OBSERVEBASE_HOST_PORT:-8080}
+      OBSERVEBASE_OIDC_ISSUER_URL: http://localhost:${OBSERVEBASE_DEX_HOST_PORT:-5556}/dex
+      OBSERVEBASE_OIDC_INTERNAL_URL: http://dex:5556
+      OBSERVEBASE_OIDC_CLIENT_ID: observebase
+      OBSERVEBASE_OIDC_CLIENT_SECRET: *dex-client-secret
+      OBSERVEBASE_AUTH_ALLOWED_EMAIL_DOMAINS: ${OBSERVEBASE_AUTH_ALLOWED_EMAIL_DOMAINS:-example.com}
+      OBSERVEBASE_AUTH_PROVIDER_NAME: Dex
+      OBSERVEBASE_ADMIN_EMAILS: ${OBSERVEBASE_ADMIN_EMAILS:-admin@example.com}
+      OBSERVEBASE_DATASOURCES_FILE: /etc/observebase/datasources.yaml
+      OBSERVEBASE_CLICKHOUSE_PASSWORD: observebase
+      OBSERVEBASE_API_CONTRACT_CHECK: ${OBSERVEBASE_API_CONTRACT_CHECK:-false}
+      OBSERVEBASE_LLM_PROVIDER: ${OBSERVEBASE_LLM_PROVIDER:-}
+      OBSERVEBASE_LLM_MODEL: ${OBSERVEBASE_LLM_MODEL:-}
+      OBSERVEBASE_LLM_API_KEY: ${OBSERVEBASE_LLM_API_KEY:-}
+      OBSERVEBASE_LLM_BASE_URL: ${OBSERVEBASE_LLM_BASE_URL:-}
+      OBSERVEBASE_LLM_LOG_PROVIDER_ERRORS: ${OBSERVEBASE_LLM_LOG_PROVIDER_ERRORS:-}
+      OBSERVEBASE_LLM_REPLAY_DIR: /etc/observebase/llm-fixtures
+      OBSERVEBASE_PROVISION_DIR: /provision
+      OBSERVEBASE_SECRET_KEY: ${OBSERVEBASE_SECRET_KEY:-6d1f0c3b9a8e4d7c2b5a6f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c}
+      OBSERVEBASE_SERVICE_ACCOUNTS_FILE: ${OBSERVEBASE_SERVICE_ACCOUNTS_FILE-}
+      GOMEMLIMIT: 384MiB
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_HOST_PORT:-8080}:8080"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  prometheus:
+    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_PROMETHEUS_HOST_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.15.10-distroless@sha256:4c918ac7ccad3c9f4b0d53e9abc939ff5f4cc101cb5a53f1832a6bcb884961b4
+    environment:
+      CLICKHOUSE_DB: otel
+      CLICKHOUSE_USER: otel
+      CLICKHOUSE_PASSWORD: otel
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - ./clickhouse/config.d/observebase.xml:/etc/clickhouse-server/config.d/observebase.xml:ro
+      - ../../internal/datasource/clickhouse/testdata/readonly_user.sql:/docker-entrypoint-initdb.d/10-readonly-user.sql:ro
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "/usr/bin/clickhouse", "client", "--user", "observebase_ro", "--password", "observebase", "--query", "SELECT 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  loki:
+    image: grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28
+    command: ["-config.file=/etc/loki/observebase.yaml"]
+    environment:
+      GOMEMLIMIT: 768MiB
+    volumes:
+      - ./loki/config.yaml:/etc/loki/observebase.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_LOKI_HOST_PORT:-3100}:3100"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  tempo:
+    image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
+    command: ["-config.file=/etc/tempo/observebase.yaml"]
+    environment:
+      GOMEMLIMIT: 768MiB
+    volumes:
+      - ./tempo/config.yaml:/etc/tempo/observebase.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_TEMPO_HOST_PORT:-3200}:3200"
+    healthcheck:
+      test: ["CMD", "/tempo", "-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  jaeger:
+    image: quay.io/jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    profiles: [jaeger]
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.4@sha256:13bb550524faa2aef6950b13fb6414c73b957e97e6169e5808743c8378614599
+    profiles: [search]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "true"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_ELASTICSEARCH_HOST_PORT:-9200}:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.1@sha256:72fe2fc84be8295906b8efca020b46c58ed45c8da60cd9b8b49e1991e38e89a4
+    profiles: [search]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_OPENSEARCH_HOST_PORT:-9201}:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+volumes:
+  postgres-data:
+  prometheus-data:
+  clickhouse-data:
+  loki-data:
+  tempo-data:
+  elasticsearch-data:
+  opensearch-data:

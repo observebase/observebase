@@ -1,0 +1,68 @@
+services:
+  postgres:
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "max_connections=200"]
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  pgbouncer:
+    image: ghcr.io/cloudnative-pg/pgbouncer:1.26.1@sha256:3164c7e929c05deef00175c0bb81f3446a59f7254715b43a865ec8cdb83f869e
+    volumes:
+      - ./replicas/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./replicas/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  server:
+    environment:
+      OBSERVEBASE_DATABASE_URL: postgres://observebase:observebase@pgbouncer:6432/observebase?sslmode=disable
+      OBSERVEBASE_DATABASE_DIRECT_URL: postgres://observebase:observebase@postgres:5432/observebase?sslmode=disable
+      OBSERVEBASE_AGENT_WORKERS: ${OBSERVEBASE_REPLICAS_AGENT_WORKERS:-8}
+      OBSERVEBASE_LLM_PROVIDER: replay
+      OBSERVEBASE_TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      GOMEMLIMIT: 384MiB
+      OBSERVEBASE_SERVICE_ACCOUNTS_FILE: ${OBSERVEBASE_SERVICE_ACCOUNTS_FILE-/etc/observebase/service-accounts.yaml}
+    volumes:
+      - ./datasources.replicas.yaml:/etc/observebase/datasources.yaml:ro
+      - ./replicas/llm:/etc/observebase/llm-fixtures:ro
+      - ../helm/observebase/dashboards/Observebase:/provision/Observebase:ro
+      - ./replicas/service-accounts.yaml:/etc/observebase/service-accounts.yaml:ro
+      - ${OBSERVEBASE_REPLICAS_BOOT_DIR:?}:/boot-keys:ro
+    ports: !reset []
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
+      dex:
+        condition: service_healthy
+      prometheus:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+
+  haproxy:
+    image: haproxy:3.2.26-alpine3.24@sha256:1c3568e520453cc8ba98c39501febcf450429c80e6cc27ecad779961d76e597c
+    volumes:
+      - ./replicas/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "127.0.0.1:${OBSERVEBASE_HOST_PORT:-48080}:8080"
+      - "127.0.0.1:${OBSERVEBASE_REPLICAS_ONE_PORT:-48081}:8081"
+      - "127.0.0.1:${OBSERVEBASE_REPLICAS_TWO_PORT:-48082}:8082"
+    depends_on:
+      server:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64M

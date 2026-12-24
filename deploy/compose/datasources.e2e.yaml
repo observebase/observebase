@@ -1,0 +1,29 @@
+datasources:
+  - uid: prom
+    type: prometheus
+    name: Prometheus
+    grafanaUids: [prometheus]
+    prometheus:
+      url: http://prometheus:9090
+      scrapeInterval: 60s
+  - uid: ch
+    type: clickhouse
+    name: ClickHouse
+    grafanaUids: [clickhouse]
+    clickhouse:
+      addr: clickhouse:9000
+      database: otel
+      username: observebase_ro
+      passwordEnv: OBSERVEBASE_CLICKHOUSE_PASSWORD
+  - uid: loki
+    type: loki
+    name: Loki
+    grafanaUids: [loki]
+    loki:
+      url: http://loki:3100
+  - uid: tempo
+    type: tempo
+    name: Tempo
+    grafanaUids: [tempo]
+    tempo:
+      url: http://tempo:3200

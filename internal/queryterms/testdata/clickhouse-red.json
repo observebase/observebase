@@ -1,0 +1,25 @@
+{
+  "specVersion": "0",
+  "title": "Checkout RED on ClickHouse",
+  "description": "Rate, errors and duration from OpenTelemetry tables",
+  "tags": ["red", "clickhouse"],
+  "time": { "from": "now-1h", "to": "now" },
+  "variables": [
+    { "name": "service", "label": "Service", "type": "custom", "multi": true, "includeAll": true,
+      "options": ["checkout", "cart"] }
+  ],
+  "panels": [
+    { "id": "rate", "type": "timeseries", "title": "Request rate", "datasource": "ch",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "SELECT $__timeGroup(Timestamp) AS time, count() AS n FROM otel.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName IN (${service:sqlstring}) AND SpanKind = 'Server' GROUP BY time ORDER BY time" }] },
+    { "id": "errors", "type": "timeseries", "title": "Errors", "datasource": "ch",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "SELECT $__timeGroup(Timestamp) AS time, countIf(StatusCode = 'Error') AS n FROM otel.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = 'checkout' GROUP BY time ORDER BY time" }] },
+    { "id": "duration", "type": "timeseries", "title": "Duration p99", "datasource": "ch",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "queries": [{ "query": "SELECT $__timeGroup(Timestamp) AS time, quantile(0.99)(Duration) / 1e6 AS p99 FROM otel.otel_traces WHERE $__timeFilter(Timestamp) AND ResourceAttributes['service.name'] = 'checkout' GROUP BY time ORDER BY time" }] },
+    { "id": "latency_metric", "type": "timeseries", "title": "Latency histogram", "datasource": "ch",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "queries": [{ "query": "SELECT $__timeGroup(TimeUnix) AS time, sum(Sum) AS total FROM otel.otel_metrics_histogram WHERE $__timeFilter(TimeUnix) AND MetricName IN ('http.server.duration_sum', 'http.server.duration_count') AND ServiceName NOT IN ('cart') GROUP BY time ORDER BY time" }] }
+  ]
+}

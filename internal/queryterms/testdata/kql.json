@@ -1,0 +1,19 @@
+{
+  "specVersion": "0",
+  "title": "Checkout search logs",
+  "time": { "from": "now-1h", "to": "now" },
+  "variables": [
+    { "name": "env", "label": "Environment", "type": "custom", "options": ["prod", "staging"] }
+  ],
+  "panels": [
+    { "id": "es", "type": "logs", "title": "Elasticsearch errors", "datasource": "es",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "service.name:checkout and log.level:error and not kubernetes.namespace:kube-system and message:time* and deployment.environment:$env" }] },
+    { "id": "os", "type": "logs", "title": "OpenSearch errors", "datasource": "os",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "app:(cart or checkout) and http.status_code >= 500" }] },
+    { "id": "broken", "type": "logs", "title": "Broken", "datasource": "es",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "queries": [{ "query": "service.name:(checkout" }] }
+  ]
+}

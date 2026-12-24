@@ -1,0 +1,21 @@
+{
+  "specVersion": "0",
+  "title": "Checkout logs",
+  "description": "Log volume and errors for the checkout service",
+  "tags": ["logs", "checkout"],
+  "time": { "from": "now-1h", "to": "now" },
+  "variables": [
+    { "name": "env", "label": "Environment", "type": "custom", "options": ["prod", "staging"] }
+  ],
+  "panels": [
+    { "id": "volume", "type": "timeseries", "title": "Log volume", "datasource": "loki",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "sum by (level) (count_over_time({service_name=\"checkout\", env=\"$env\"} [$__interval]))" }] },
+    { "id": "errors", "type": "logs", "title": "Errors", "datasource": "loki",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "{app=\"checkout\", namespace!=\"kube-system\", pod=~\"checkout-.*\"} |= \"error\" | json | line_format \"{{.msg}}\"" }] },
+    { "id": "broken", "type": "logs", "title": "Broken", "datasource": "loki",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "queries": [{ "query": "{app=\"checkout\"" }] }
+  ]
+}

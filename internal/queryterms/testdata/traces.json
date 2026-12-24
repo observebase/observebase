@@ -1,0 +1,25 @@
+{
+  "specVersion": "0",
+  "title": "Checkout traces",
+  "time": { "from": "now-1h", "to": "now" },
+  "variables": [
+    { "name": "svc", "label": "Service", "type": "custom", "options": ["checkout", "cart"] }
+  ],
+  "panels": [
+    { "id": "tempo_service", "type": "traces", "title": "Tempo by service", "datasource": "tempo",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "{ resource.service.name = \"checkout\" && name = \"POST /cart\" && status = error }" }] },
+    { "id": "tempo_negated", "type": "traces", "title": "Tempo not cart", "datasource": "tempo",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "queries": [{ "query": "{ .service.name != \"cart\" && .service.name =~ \"ch.*\" && .service.name = \"$svc\" }" }] },
+    { "id": "tempo_not_a_spanset", "type": "traces", "title": "Tempo by trace id", "datasource": "tempo",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "queries": [{ "query": "0123456789abcdef0123456789abcdef" }] },
+    { "id": "jaeger_search", "type": "traces", "title": "Jaeger search", "datasource": "jaeger",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "queries": [{ "query": "service=checkout operation=\"POST /cart\" http.status_code=500" }] },
+    { "id": "jaeger_variable", "type": "traces", "title": "Jaeger by variable", "datasource": "jaeger",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "queries": [{ "query": "service=$svc operation=\"GET /health\"" }] }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "prompt": "pin what is left",
+  "turns": [
+    {
+      "text": "pinning",
+      "tool_calls": [{ "name": "pin_observation", "input": { "id": "o" } }]
+    },
+    { "text": "done" }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "name": "revise-missing-panel",
+  "brief": {
+    "request": {
+      "mode": "revise",
+      "source": "prompt",
+      "prompt": "fix it",
+      "panel_id": "gone",
+      "from": null,
+      "to": null,
+      "time_zone": null,
+      "zone": null,
+      "as_of": null,
+      "continue_note": null,
+      "thread_context": null,
+      "continues": false,
+      "attempt": 1,
+      "investigation": false,
+      "pointer": {
+        "anchor": null,
+        "block_id": null,
+        "observation_id": null,
+        "thread_ask": false
+      }
+    },
+    "current": {
+      "dashboard_id": "d1",
+      "number": 4,
+      "spec": {
+        "specVersion": "0",
+        "title": "Checkout <live> & co",
+        "tags": [
+          "shop",
+          "p-l"
+        ],
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "refresh": "30s",
+        "variables": [
+          {
+            "name": "service",
+            "type": "query",
+            "datasource": "prom",
+            "query": "label_values(up, service)"
+          },
+          {
+            "name": "env",
+            "type": "custom",
+            "options": [
+              "prod",
+              "staging"
+            ],
+            "multi": true,
+            "default": [
+              "prod"
+            ]
+          }
+        ],
+        "panels": [
+          {
+            "id": "p1",
+            "type": "stat",
+            "title": "Requests \"now\" été",
+            "gridPos": {
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "sum(rate(http_requests_total{service=\"$service\"}[5m]))"
+              }
+            ],
+            "unit": "reqps",
+            "decimals": 2,
+            "min": 2.5e-7
+          },
+          {
+            "id": "p2",
+            "type": "timeseries",
+            "title": "Latency p99",
+            "gridPos": {
+              "x": 6,
+              "y": 0,
+              "w": 18,
+              "h": 8
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "A",
+                "query": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))",
+                "legend": "p99"
+              }
+            ],
+            "unit": "s",
+            "min": 0.000001
+          },
+          {
+            "id": "r1",
+            "type": "row",
+            "title": "Details",
+            "gridPos": {
+              "x": 0,
+              "y": 8,
+              "w": 24,
+              "h": 1
+            },
+            "panels": [
+              {
+                "id": "p3",
+                "type": "table",
+                "title": "Errors by route",
+                "gridPos": {
+                  "x": 0,
+                  "y": 9,
+                  "w": 12,
+                  "h": 6
+                },
+                "datasource": "prom",
+                "queries": [
+                  {
+                    "query": "topk(5, sum by (route) (rate(errors_total[5m])))",
+                    "instant": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "unverified": {
+        "panels": [
+          {
+            "panel_id": "p2",
+            "issues": [
+              {
+                "path": "/panels/1/queries",
+                "code": "query_empty",
+                "message": "query returned\nno data"
+              }
+            ]
+          }
+        ],
+        "variables": [
+          {
+            "name": "service",
+            "issues": [
+              {
+                "path": "",
+                "code": "variable_failed",
+                "message": "boom"
+              }
+            ]
+          }
+        ]
+      },
+      "conversion": [
+        {
+          "panel_id": "p3",
+          "title": "Errors by route",
+          "status": "partial",
+          "reason": "Some overrides use matchers\nor properties that are not supported yet."
+        }
+      ]
+    },
+    "build": null,
+    "datasources": [
+      {
+        "uid": "prom",
+        "type": "prometheus",
+        "name": "Prometheus",
+        "source": "",
+        "healthy": true,
+        "checked_at": "0001-01-01T00:00:00Z",
+        "health_state": "",
+        "everyone": false
+      }
+    ],
+    "withheld": false,
+    "guide": {
+      "text": "",
+      "schema": null
+    },
+    "draft": null
+  },
+  "reason": "",
+  "now": "2026-11-25T05:29:00Z",
+  "state": {
+    "task": "",
+    "loop": false,
+    "facts": false,
+    "ledger": null,
+    "triage": "",
+    "digest": null
+  },
+  "want": {
+    "context": "Configured datasources:\n- prom (prometheus): healthy\n\nYou are revising dashboard d1, currently version 4. Change it for the request, or answer it with save_answer if it only asks a question.\n```json\n{\"specVersion\":\"0\",\"title\":\"Checkout \\u003clive\\u003e \\u0026 co\",\"tags\":[\"shop\",\"p-l\"],\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"refresh\":\"30s\",\"variables\":[{\"name\":\"service\",\"type\":\"query\",\"datasource\":\"prom\",\"query\":\"label_values(up, service)\"},{\"name\":\"env\",\"type\":\"custom\",\"options\":[\"prod\",\"staging\"],\"multi\":true,\"default\":[\"prod\"]}],\"panels\":[{\"id\":\"p1\",\"type\":\"stat\",\"title\":\"Requests \\\"now\\\" été\",\"gridPos\":{\"x\":0,\"y\":0,\"w\":6,\"h\":4},\"datasource\":\"prom\",\"queries\":[{\"query\":\"sum(rate(http_requests_total{service=\\\"$service\\\"}[5m]))\"}],\"unit\":\"reqps\",\"decimals\":2,\"min\":2.5e-7},{\"id\":\"p2\",\"type\":\"timeseries\",\"title\":\"Latency p99\",\"gridPos\":{\"x\":6,\"y\":0,\"w\":18,\"h\":8},\"datasource\":\"prom\",\"queries\":[{\"ref\":\"A\",\"query\":\"histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))\",\"legend\":\"p99\"}],\"unit\":\"s\",\"min\":0.000001},{\"id\":\"r1\",\"type\":\"row\",\"title\":\"Details\",\"gridPos\":{\"x\":0,\"y\":8,\"w\":24,\"h\":1},\"panels\":[{\"id\":\"p3\",\"type\":\"table\",\"title\":\"Errors by route\",\"gridPos\":{\"x\":0,\"y\":9,\"w\":12,\"h\":6},\"datasource\":\"prom\",\"queries\":[{\"query\":\"topk(5, sum by (route) (rate(errors_total[5m])))\",\"instant\":true}]}]}]}\n```\nUnverified in version 4: their queries failed when it was saved. A save keeps them unverified while their queries and the variables those use stay unchanged; a changed or new query must return data.\n- panel p2 \"Latency p99\": query_empty: query returned no data\n- variable service: variable_failed: boom\nKeep unverified panels unless the request asks to delete them.\nVersion 4 is a Grafana import. The importer converted these panels only partly or kept them as placeholders:\n- partial p3 \"Errors by route\": Some overrides use matchers or properties that are not supported yet.\nPanel gone from the request is not in the latest version.\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.",
+    "user": "Configured datasources:\n- prom (prometheus): healthy\n\nYou are revising dashboard d1, currently version 4. Change it for the request, or answer it with save_answer if it only asks a question.\n```json\n{\"specVersion\":\"0\",\"title\":\"Checkout \\u003clive\\u003e \\u0026 co\",\"tags\":[\"shop\",\"p-l\"],\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"refresh\":\"30s\",\"variables\":[{\"name\":\"service\",\"type\":\"query\",\"datasource\":\"prom\",\"query\":\"label_values(up, service)\"},{\"name\":\"env\",\"type\":\"custom\",\"options\":[\"prod\",\"staging\"],\"multi\":true,\"default\":[\"prod\"]}],\"panels\":[{\"id\":\"p1\",\"type\":\"stat\",\"title\":\"Requests \\\"now\\\" été\",\"gridPos\":{\"x\":0,\"y\":0,\"w\":6,\"h\":4},\"datasource\":\"prom\",\"queries\":[{\"query\":\"sum(rate(http_requests_total{service=\\\"$service\\\"}[5m]))\"}],\"unit\":\"reqps\",\"decimals\":2,\"min\":2.5e-7},{\"id\":\"p2\",\"type\":\"timeseries\",\"title\":\"Latency p99\",\"gridPos\":{\"x\":6,\"y\":0,\"w\":18,\"h\":8},\"datasource\":\"prom\",\"queries\":[{\"ref\":\"A\",\"query\":\"histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))\",\"legend\":\"p99\"}],\"unit\":\"s\",\"min\":0.000001},{\"id\":\"r1\",\"type\":\"row\",\"title\":\"Details\",\"gridPos\":{\"x\":0,\"y\":8,\"w\":24,\"h\":1},\"panels\":[{\"id\":\"p3\",\"type\":\"table\",\"title\":\"Errors by route\",\"gridPos\":{\"x\":0,\"y\":9,\"w\":12,\"h\":6},\"datasource\":\"prom\",\"queries\":[{\"query\":\"topk(5, sum by (route) (rate(errors_total[5m])))\",\"instant\":true}]}]}]}\n```\nUnverified in version 4: their queries failed when it was saved. A save keeps them unverified while their queries and the variables those use stay unchanged; a changed or new query must return data.\n- panel p2 \"Latency p99\": query_empty: query returned no data\n- variable service: variable_failed: boom\nKeep unverified panels unless the request asks to delete them.\nVersion 4 is a Grafana import. The importer converted these panels only partly or kept them as placeholders:\n- partial p3 \"Errors by route\": Some overrides use matchers or properties that are not supported yet.\nPanel gone from the request is not in the latest version.\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\n<request>\nfix it\n</request>"
+  }
+}

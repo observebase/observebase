@@ -1,0 +1,587 @@
+{
+  "investigate": [
+    {
+      "task": "",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 27820,
+      "sha256": "b946c6d11ecd625052a95c08af7722d474413f1fbcd1b822e9162b77e4b9c051"
+    },
+    {
+      "task": "",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 28607,
+      "sha256": "53f2930d062d430557b9ec26ed176ca5604538956723c70e3bd51e08856c561f"
+    },
+    {
+      "task": "",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 29469,
+      "sha256": "b68a369df8456b0bc66a13248c878925de5fa5160e7a8ff211da1fa3cb1c5e44"
+    },
+    {
+      "task": "",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 30256,
+      "sha256": "6137186776a9327f7a4388775ce90a015a80d52828df33bc10236f1890392957"
+    },
+    {
+      "task": "",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 28370,
+      "sha256": "a0c2205670528a8ec303ee124e0d37b0741bec3b299465c7d55c2624effbca00"
+    },
+    {
+      "task": "",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 29157,
+      "sha256": "9fecbb023723e0e38c3b5a006ee6aa39536b6d105d3fd35ad09f5f94dd2e58d9"
+    },
+    {
+      "task": "",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 30019,
+      "sha256": "c3137b4e976bfaacf445efb5eedbd7c5ff75c1c06508e85776a1a34bbc2ee124"
+    },
+    {
+      "task": "",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 30806,
+      "sha256": "457abc6874c669ae8a800afd097413e79919a9b98e13d2e2f3153249c492db27"
+    },
+    {
+      "task": "measure",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20131,
+      "sha256": "14fa1ee8c0f75df4431f04b0b42a3bea5503f7a50fdadc239f0efc0816441f9f"
+    },
+    {
+      "task": "measure",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20918,
+      "sha256": "a4a8045f9558952cd83c58dec00e2acf19c847777f633c6281d6f53e0d369c30"
+    },
+    {
+      "task": "measure",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 21780,
+      "sha256": "a8938a828fbc8bcb3b17ea2d6b2ce259c9d6b1c3e41b92d7bb172d991ce5a550"
+    },
+    {
+      "task": "measure",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 22567,
+      "sha256": "64bc66dbe3e5c5538ddfc8526654884e1df8d8dfd33acfdd84a2eb13a7ccf722"
+    },
+    {
+      "task": "measure",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20681,
+      "sha256": "f8422be3e22be5c06ab0bfc1fb20abe5509febd0c914e722422fd537e25ec5bb"
+    },
+    {
+      "task": "measure",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21468,
+      "sha256": "2908e15cc81e9c42334747d1adaed09a7a1040f7f785fd6124a5f06d5f0c4e64"
+    },
+    {
+      "task": "measure",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 22330,
+      "sha256": "cc5f65ebdc44b08bbd4a2d9f7a73f8707788c755e81f717d71742daa9a252374"
+    },
+    {
+      "task": "measure",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 23117,
+      "sha256": "c227598231c9c368645802117fd548f657077d6937301194843671cc913f783d"
+    },
+    {
+      "task": "logs",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19022,
+      "sha256": "d255eb60facc76b18aeecd6b21e7e315243571c94ae691da2e26d1186f6a8291"
+    },
+    {
+      "task": "logs",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 19809,
+      "sha256": "694141621b31df5ef4c1f693a69faa9fa30781f199db831ee77969212496a22f"
+    },
+    {
+      "task": "logs",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20671,
+      "sha256": "df4d8fe3f5bbdae47044e5df8143f9e87232560702a120c23df96589dd11d36c"
+    },
+    {
+      "task": "logs",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21458,
+      "sha256": "b513a570a38593183fc596c1b5b5abbcb5e6b4536a303a18a12be5fca465f2ee"
+    },
+    {
+      "task": "logs",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19572,
+      "sha256": "9a5c6de0d8fc2fad1c470089a0b13b280a7e874eb2c73e4a897106d7bd7a83dd"
+    },
+    {
+      "task": "logs",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20359,
+      "sha256": "9165ca4e7d69892e53a562ed474a7095777218710e76f4b6016ebef16fdcc80d"
+    },
+    {
+      "task": "logs",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 21221,
+      "sha256": "aca31fe2f73ee9a20a1253cc39b53939adbc5d06b4e4472bba10f311937e6894"
+    },
+    {
+      "task": "logs",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 22008,
+      "sha256": "6cb10c3ba0d202749d52893df2088c7e2fc9623a19c687e4f276f9b39f666fab"
+    },
+    {
+      "task": "traces",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19330,
+      "sha256": "2289913f68e0f4de8cbfe3a505a498bdf618b24e789ce22f3b5400657a012310"
+    },
+    {
+      "task": "traces",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20117,
+      "sha256": "099e580dc07f4ccfea9ba8abc1cfa376a138c938475382b2902542617fac2d38"
+    },
+    {
+      "task": "traces",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20979,
+      "sha256": "cd584899c6b20c489eee9dd8891aff0df1192dfd75b5feab38b41a755bd5c513"
+    },
+    {
+      "task": "traces",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21766,
+      "sha256": "06001c4ce0c27340f9e006482af27501e261a41b6beac494c143548788c57655"
+    },
+    {
+      "task": "traces",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19880,
+      "sha256": "b102339d133b1019f3c7ea16441ce90d187dc383bebea56188bed8910a973a53"
+    },
+    {
+      "task": "traces",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20667,
+      "sha256": "5bb7b0f2f2753a7955ec0eb424fa20891afbee91ba07fa234c6f51460e3c1888"
+    },
+    {
+      "task": "traces",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 21529,
+      "sha256": "c8bc48129686d64cc13bf7e431f9695f9f1cb8d83ccb29a419ebe7deb366ca86"
+    },
+    {
+      "task": "traces",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 22316,
+      "sha256": "c9e6027c9f03549388537c943ba19036de0894193f53909e07b08f8011bd2e51"
+    },
+    {
+      "task": "incident",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20420,
+      "sha256": "90bb3c3059155aa922552ae08afc3f216507a5175cd1a868d646872df7aa5ac5"
+    },
+    {
+      "task": "incident",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21207,
+      "sha256": "5eb41242023a485f38ddbd6cadea87c5893b1277475b19805c6fa65733de4826"
+    },
+    {
+      "task": "incident",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 22069,
+      "sha256": "f9e7efb40a2df23126eb06968c0f3b62a45eea9783f80b8abc02e8f208424d3c"
+    },
+    {
+      "task": "incident",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 22856,
+      "sha256": "9b3ac59d9f5593d01c9e13c793281ac765e4de72ad3e5c195fe26d19fcab2103"
+    },
+    {
+      "task": "incident",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20970,
+      "sha256": "6f81855923fad327afd9ff3e83e2d7570861c2263ca96c12b2b0b463ddf513cb"
+    },
+    {
+      "task": "incident",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21757,
+      "sha256": "f359699097cef94ece825f62bddbd928ea6ffb17c21bdbd413a17e1ee0c206ea"
+    },
+    {
+      "task": "incident",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 22619,
+      "sha256": "c45e7587e73de6c1983f4e2ff0ffdc70f90d4d23134f7fc431b05c353b2b30c8"
+    },
+    {
+      "task": "incident",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 23406,
+      "sha256": "0e292445af74b6ed10ec25c242857fcaacbc80be31a7bd489ca4f720d2297296"
+    },
+    {
+      "task": "inventory",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 18483,
+      "sha256": "f81d565bfede8035e9fa09cb2a85d146ac6aa8fe711342d4c8942361d312aee1"
+    },
+    {
+      "task": "inventory",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 19270,
+      "sha256": "fd44551b32afbb78aaecd9c79a68c2f9829da22dd2174d470ba4ab00d677a99a"
+    },
+    {
+      "task": "inventory",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20132,
+      "sha256": "f3d785afe2b50f07e928d2acc1d4569df23882e839e1ed04ff21c32268e95eef"
+    },
+    {
+      "task": "inventory",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20919,
+      "sha256": "492afa9e1e44fe03d160bcebe40b38852a3632589de43a69a549940caa08a887"
+    },
+    {
+      "task": "inventory",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19033,
+      "sha256": "2469fb4cab4777f687aa1a3258ef6e8d66bc94ac8fbecb54df23dd2b2f33c63b"
+    },
+    {
+      "task": "inventory",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 19820,
+      "sha256": "92ddf0433f1fbab162180a761e5df8a1d642b63852ac8345ecb33465658aaaa2"
+    },
+    {
+      "task": "inventory",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20682,
+      "sha256": "8e85128ae4df9696f20ab9ba8451730897e7fe798a42b89bbaf1fef3172973fa"
+    },
+    {
+      "task": "inventory",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21469,
+      "sha256": "5a904f0f88cb1f43e2d59e68f7baacd1db8ebfc6cbe84014ba66f175274abb28"
+    },
+    {
+      "task": "explain",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19281,
+      "sha256": "ae2920e2665db35dc5488a50eb82f9dfa9e18fad07d95efe1e2b2c09aa2f30c1"
+    },
+    {
+      "task": "explain",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20068,
+      "sha256": "f47355b2e50dc0efd56039845bed0874b5abd46eb2250813387c4887a7474424"
+    },
+    {
+      "task": "explain",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20930,
+      "sha256": "946c1b57952c35b76ccc66fceef94b65c3a18bd132b5c823fdaa9c8b548b68e7"
+    },
+    {
+      "task": "explain",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21717,
+      "sha256": "779452d5f73f3df697b589244b96932e0c2675fb043a0f58dc75daf68413aa74"
+    },
+    {
+      "task": "explain",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19831,
+      "sha256": "28a3e376e8f286768914abbc0f107e2c264e1b67e76567690af6eb2e0c76d193"
+    },
+    {
+      "task": "explain",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20618,
+      "sha256": "33137e7808c8510663bb97a9e5690c2cadc370a63a5abf32881ffa69fffac9f4"
+    },
+    {
+      "task": "explain",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 21480,
+      "sha256": "0b264bda1a5c00ea9cb74c9bfcfb37917561df0c359cf12f8f09da7fccb53580"
+    },
+    {
+      "task": "explain",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 22267,
+      "sha256": "39057e1190260fd1231d6c223a1d64fb1a175213623ef8903aba7209d7d9549d"
+    },
+    {
+      "task": "search",
+      "facts": false,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19115,
+      "sha256": "99018d481d13cf2955dab697e93e466f04771f114a889b119af929a667bcd495"
+    },
+    {
+      "task": "search",
+      "facts": false,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 19902,
+      "sha256": "50d0d9adcbbf68ec65ee282939dbccba5bf9e63b93cf3025194cfd1d42a0926b"
+    },
+    {
+      "task": "search",
+      "facts": false,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 20764,
+      "sha256": "e4ce736c100fcf81526a8ecf9ef5a403b19366829982474518a65e9a08a4a1b9"
+    },
+    {
+      "task": "search",
+      "facts": false,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 21551,
+      "sha256": "24867c4d2217f364cdf805fa905b3aa6951ee91a943a907fc5b7493fbefc6dfb"
+    },
+    {
+      "task": "search",
+      "facts": true,
+      "ledger": false,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 19665,
+      "sha256": "97166241c4e5c5852e0b4e63fd60e858f6d0ebd6ba76ea5755ed9c6ce759f3e0"
+    },
+    {
+      "task": "search",
+      "facts": true,
+      "ledger": false,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 20452,
+      "sha256": "70751238630925665c938f9866019a88a0115aa0790c5c849afa05438da08d23"
+    },
+    {
+      "task": "search",
+      "facts": true,
+      "ledger": true,
+      "code": false,
+      "guide": "guide-prometheus.md",
+      "bytes": 21314,
+      "sha256": "b1fa65df7a333c32eeab58f26269967560a047adbd02127a2302eaad549ae227"
+    },
+    {
+      "task": "search",
+      "facts": true,
+      "ledger": true,
+      "code": true,
+      "guide": "guide-prometheus.md",
+      "bytes": 22101,
+      "sha256": "a273357d2ddea54ae502a15e7e9c5b0109ba74491012e1e2376a301b506c54b7"
+    }
+  ],
+  "build": [
+    {
+      "guide": "guide-prometheus.md",
+      "bytes": 24007,
+      "sha256": "9f4ea4a4668f1e21234fb4216693f866cd4825b6854ddfd061d73ad351e17a75"
+    }
+  ]
+}

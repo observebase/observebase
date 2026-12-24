@@ -1,0 +1,210 @@
+{
+  "name": "suggest-draft",
+  "brief": {
+    "request": {
+      "mode": "suggest",
+      "source": "suggest",
+      "prompt": "show the last minute",
+      "panel_id": "p1",
+      "from": null,
+      "to": null,
+      "time_zone": "Europe/Berlin",
+      "zone": {
+        "label": "CET",
+        "offset_seconds": 3600
+      },
+      "as_of": null,
+      "continue_note": null,
+      "thread_context": null,
+      "continues": false,
+      "attempt": 1,
+      "investigation": false,
+      "pointer": {
+        "anchor": null,
+        "block_id": null,
+        "observation_id": null,
+        "thread_ask": false
+      }
+    },
+    "current": {
+      "dashboard_id": "d1",
+      "number": 4,
+      "spec": {
+        "specVersion": "0",
+        "title": "Checkout <live> & co",
+        "tags": [
+          "shop",
+          "p-l"
+        ],
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "refresh": "30s",
+        "variables": [
+          {
+            "name": "service",
+            "type": "query",
+            "datasource": "prom",
+            "query": "label_values(up, service)"
+          },
+          {
+            "name": "env",
+            "type": "custom",
+            "options": [
+              "prod",
+              "staging"
+            ],
+            "multi": true,
+            "default": [
+              "prod"
+            ]
+          }
+        ],
+        "panels": [
+          {
+            "id": "p1",
+            "type": "stat",
+            "title": "Requests <draft>",
+            "gridPos": {
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "sum(rate(http_requests_total[1m]))"
+              }
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "timeseries",
+            "title": "Latency p99",
+            "gridPos": {
+              "x": 6,
+              "y": 0,
+              "w": 18,
+              "h": 8
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "A",
+                "query": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))",
+                "legend": "p99"
+              }
+            ],
+            "unit": "s",
+            "min": 0.000001
+          },
+          {
+            "id": "r1",
+            "type": "row",
+            "title": "Details",
+            "gridPos": {
+              "x": 0,
+              "y": 8,
+              "w": 24,
+              "h": 1
+            },
+            "panels": [
+              {
+                "id": "p3",
+                "type": "table",
+                "title": "Errors by route",
+                "gridPos": {
+                  "x": 0,
+                  "y": 9,
+                  "w": 12,
+                  "h": 6
+                },
+                "datasource": "prom",
+                "queries": [
+                  {
+                    "query": "topk(5, sum by (route) (rate(errors_total[5m])))",
+                    "instant": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "unverified": {
+        "panels": null,
+        "variables": null
+      },
+      "conversion": null
+    },
+    "build": null,
+    "datasources": [
+      {
+        "uid": "prom",
+        "type": "prometheus",
+        "name": "Prometheus",
+        "source": "",
+        "healthy": true,
+        "checked_at": "0001-01-01T00:00:00Z",
+        "health_state": "",
+        "everyone": true
+      }
+    ],
+    "withheld": true,
+    "guide": {
+      "text": "",
+      "schema": null
+    },
+    "draft": {
+      "id": "p1",
+      "type": "stat",
+      "title": "Requests <draft>",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": "prom",
+      "queries": [
+        {
+          "query": "sum(rate(http_requests_total[1m]))"
+        }
+      ]
+    }
+  },
+  "reason": "",
+  "now": "2026-11-25T05:29:00Z",
+  "state": {
+    "task": "",
+    "loop": false,
+    "facts": false,
+    "ledger": null,
+    "triage": "",
+    "digest": [
+      {
+        "datasource": "prom",
+        "of": "metrics",
+        "names": [
+          "http_requests_total",
+          "http_request_duration_seconds_bucket"
+        ]
+      },
+      {
+        "datasource": "prom",
+        "of": "labels",
+        "names": [
+          "service",
+          "route",
+          "code"
+        ]
+      }
+    ]
+  },
+  "want": {
+    "context": "Configured datasources:\n- prom (prometheus): healthy\n\nYou are proposing a change to dashboard d1, version 4.\n```json\n{\"specVersion\":\"0\",\"title\":\"Checkout \\u003clive\\u003e \\u0026 co\",\"tags\":[\"shop\",\"p-l\"],\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"refresh\":\"30s\",\"variables\":[{\"name\":\"service\",\"type\":\"query\",\"datasource\":\"prom\",\"query\":\"label_values(up, service)\"},{\"name\":\"env\",\"type\":\"custom\",\"options\":[\"prod\",\"staging\"],\"multi\":true,\"default\":[\"prod\"]}],\"panels\":[{\"id\":\"p1\",\"type\":\"stat\",\"title\":\"Requests \\u003cdraft\\u003e\",\"gridPos\":{\"x\":0,\"y\":0,\"w\":6,\"h\":4},\"datasource\":\"prom\",\"queries\":[{\"query\":\"sum(rate(http_requests_total[1m]))\"}]},{\"id\":\"p2\",\"type\":\"timeseries\",\"title\":\"Latency p99\",\"gridPos\":{\"x\":6,\"y\":0,\"w\":18,\"h\":8},\"datasource\":\"prom\",\"queries\":[{\"ref\":\"A\",\"query\":\"histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))\",\"legend\":\"p99\"}],\"unit\":\"s\",\"min\":0.000001},{\"id\":\"r1\",\"type\":\"row\",\"title\":\"Details\",\"gridPos\":{\"x\":0,\"y\":8,\"w\":24,\"h\":1},\"panels\":[{\"id\":\"p3\",\"type\":\"table\",\"title\":\"Errors by route\",\"gridPos\":{\"x\":0,\"y\":9,\"w\":12,\"h\":6},\"datasource\":\"prom\",\"queries\":[{\"query\":\"topk(5, sum by (route) (rate(errors_total[5m])))\",\"instant\":true}]}]}]}\n```\nPropose a change to panel p1 titled \"Requests <draft>\" for the request. Call update_panels with only that panel, with id p1, in upsert; everything else stays as in version 4, and nothing is saved. The dashboard has the variables service, env; when your change stops the panel using one, say so in summary.\n\nAudit data, other datasources only Admins can query and what is stored in folders only Admins can read are available in a private chat, or in a folder only Admins can read. What this run writes is read by users who are not Admins, so they are not available to it. When the request needs them, say so in your answer and do not guess their contents.",
+    "user": "Configured datasources:\n- prom (prometheus): healthy\n\nYou are proposing a change to dashboard d1, version 4.\n```json\n{\"specVersion\":\"0\",\"title\":\"Checkout \\u003clive\\u003e \\u0026 co\",\"tags\":[\"shop\",\"p-l\"],\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"refresh\":\"30s\",\"variables\":[{\"name\":\"service\",\"type\":\"query\",\"datasource\":\"prom\",\"query\":\"label_values(up, service)\"},{\"name\":\"env\",\"type\":\"custom\",\"options\":[\"prod\",\"staging\"],\"multi\":true,\"default\":[\"prod\"]}],\"panels\":[{\"id\":\"p1\",\"type\":\"stat\",\"title\":\"Requests \\u003cdraft\\u003e\",\"gridPos\":{\"x\":0,\"y\":0,\"w\":6,\"h\":4},\"datasource\":\"prom\",\"queries\":[{\"query\":\"sum(rate(http_requests_total[1m]))\"}]},{\"id\":\"p2\",\"type\":\"timeseries\",\"title\":\"Latency p99\",\"gridPos\":{\"x\":6,\"y\":0,\"w\":18,\"h\":8},\"datasource\":\"prom\",\"queries\":[{\"ref\":\"A\",\"query\":\"histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))\",\"legend\":\"p99\"}],\"unit\":\"s\",\"min\":0.000001},{\"id\":\"r1\",\"type\":\"row\",\"title\":\"Details\",\"gridPos\":{\"x\":0,\"y\":8,\"w\":24,\"h\":1},\"panels\":[{\"id\":\"p3\",\"type\":\"table\",\"title\":\"Errors by route\",\"gridPos\":{\"x\":0,\"y\":9,\"w\":12,\"h\":6},\"datasource\":\"prom\",\"queries\":[{\"query\":\"topk(5, sum by (route) (rate(errors_total[5m])))\",\"instant\":true}]}]}]}\n```\nPropose a change to panel p1 titled \"Requests <draft>\" for the request. Call update_panels with only that panel, with id p1, in upsert; everything else stays as in version 4, and nothing is saved. The dashboard has the variables service, env; when your change stops the panel using one, say so in summary.\n\nAudit data, other datasources only Admins can query and what is stored in folders only Admins can read are available in a private chat, or in a folder only Admins can read. What this run writes is read by users who are not Admins, so they are not available to it. When the request needs them, say so in your answer and do not guess their contents.\n\n<request>\nshow the last minute\n</request>"
+  }
+}

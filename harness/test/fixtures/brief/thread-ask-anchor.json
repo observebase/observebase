@@ -1,0 +1,80 @@
+{
+  "name": "thread-ask-anchor",
+  "brief": {
+    "request": {
+      "mode": "investigate",
+      "source": "comment",
+      "prompt": "@observer why is this so high?",
+      "panel_id": null,
+      "from": null,
+      "to": null,
+      "time_zone": "America/Sao_Paulo",
+      "zone": {
+        "label": "UTC-03:00",
+        "offset_seconds": -10800
+      },
+      "as_of": null,
+      "continue_note": null,
+      "thread_context": "Ana: the checkout <p99> spiked\nBo: since the deploy & rollback",
+      "continues": false,
+      "attempt": 1,
+      "investigation": false,
+      "pointer": {
+        "anchor": {
+          "kind": "point",
+          "pos": {
+            "x": 0.4,
+            "y": 0.3
+          },
+          "from": "2026-11-21T05:26:30+05:30",
+          "series": {
+            "env": "prod",
+            "service": "checkout"
+          },
+          "shown": "440 <ms> & more",
+          "window": {
+            "from": "now-2h",
+            "to": "now"
+          }
+        },
+        "block_id": "blk1",
+        "observation_id": "obs1",
+        "thread_ask": true
+      }
+    },
+    "current": null,
+    "build": null,
+    "datasources": [
+      {
+        "uid": "prom",
+        "type": "prometheus",
+        "name": "Prometheus",
+        "source": "",
+        "healthy": true,
+        "checked_at": "0001-01-01T00:00:00Z",
+        "health_state": "",
+        "everyone": false
+      }
+    ],
+    "withheld": false,
+    "guide": {
+      "text": "",
+      "schema": null
+    },
+    "draft": null
+  },
+  "reason": "",
+  "now": "2026-11-25T05:29:00Z",
+  "state": {
+    "task": "incident",
+    "loop": false,
+    "facts": false,
+    "ledger": null,
+    "triage": "",
+    "digest": null
+  },
+  "want": {
+    "context": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nTime zone: the user reads times in America/Sao_Paulo, labelled UTC-03:00. Tool results give UTC; write every time in the answer in America/Sao_Paulo with its label, such as 14:05 UTC-03:00, not in UTC. It is now 02:29 UTC-03:00 on 2026-11-25, which is 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request points at \"the point at 2026-11-20 23:56:30 UTC on the series env=prod, service=checkout (440 &lt;ms&gt; &amp; more), last 2 hours\" on block blk1 of observation obs1.\n\nThe request was asked in this thread (earlier messages, oldest first):\nAna: the checkout <p99> spiked\nBo: since the deploy & rollback",
+    "user": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nTime zone: the user reads times in America/Sao_Paulo, labelled UTC-03:00. Tool results give UTC; write every time in the answer in America/Sao_Paulo with its label, such as 14:05 UTC-03:00, not in UTC. It is now 02:29 UTC-03:00 on 2026-11-25, which is 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request points at \"the point at 2026-11-20 23:56:30 UTC on the series env=prod, service=checkout (440 &lt;ms&gt; &amp; more), last 2 hours\" on block blk1 of observation obs1.\n\nThe request was asked in this thread (earlier messages, oldest first):\nAna: the checkout <p99> spiked\nBo: since the deploy & rollback\n\n<request>\n@observer why is this so high?\n</request>"
+  }
+}

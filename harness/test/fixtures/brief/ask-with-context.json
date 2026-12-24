@@ -1,0 +1,125 @@
+{
+  "name": "ask-with-context",
+  "brief": {
+    "request": {
+      "mode": "investigate",
+      "source": "comment",
+      "prompt": "is this right",
+      "panel_id": null,
+      "from": null,
+      "to": null,
+      "time_zone": null,
+      "zone": null,
+      "as_of": null,
+      "continue_note": null,
+      "thread_context": null,
+      "continues": false,
+      "attempt": 1,
+      "investigation": false,
+      "pointer": {
+        "anchor": null,
+        "block_id": "blk9",
+        "observation_id": "obs3",
+        "thread_ask": false
+      },
+      "datasource_uids": [
+        "prom"
+      ],
+      "services": [
+        "cart"
+      ],
+      "context": [
+        {
+          "kind": "dashboard",
+          "id": "6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10",
+          "parent_id": null,
+          "name": "Checkout",
+          "from": null,
+          "to": null
+        },
+        {
+          "kind": "panel",
+          "id": "p1",
+          "parent_id": "6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10",
+          "name": "Latency",
+          "from": null,
+          "to": null
+        },
+        {
+          "kind": "datasource",
+          "id": "prom",
+          "parent_id": null,
+          "name": "prom",
+          "from": null,
+          "to": null
+        },
+        {
+          "kind": "service",
+          "id": "cart",
+          "parent_id": "prom",
+          "name": "cart",
+          "from": null,
+          "to": null
+        },
+        {
+          "kind": "time_range",
+          "id": null,
+          "parent_id": null,
+          "name": "",
+          "from": "now-6h",
+          "to": "now"
+        },
+        {
+          "kind": "user",
+          "id": "0b9d6a54-3c1f-4e0e-8c53-5a3f1c2d7e11",
+          "parent_id": null,
+          "name": "Ann",
+          "from": null,
+          "to": null
+        },
+        {
+          "kind": "agent",
+          "id": "observer",
+          "parent_id": null,
+          "name": "Observer",
+          "from": null,
+          "to": null
+        }
+      ]
+    },
+    "current": null,
+    "build": null,
+    "datasources": [
+      {
+        "uid": "prom",
+        "type": "prometheus",
+        "name": "Prometheus",
+        "source": "",
+        "healthy": true,
+        "checked_at": "0001-01-01T00:00:00Z",
+        "health_state": "",
+        "everyone": false
+      }
+    ],
+    "withheld": false,
+    "guide": {
+      "text": "",
+      "schema": null
+    },
+    "draft": null
+  },
+  "reason": "",
+  "now": "2026-11-25T05:29:00Z",
+  "state": {
+    "task": "",
+    "loop": false,
+    "facts": false,
+    "ledger": null,
+    "triage": "",
+    "digest": null
+  },
+  "want": {
+    "context": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nScope: the user limited this run to the datasources prom; any other answers out_of_scope_datasource, so when the question needs another, say so in the answer.\n\nFocus: the user asked about the services cart; read their data first, and say in the answer when the cause lies in another service.\n\nContext: the user attached these references to the request, each by the id the server checked they can read; they are what the question is about, so use the ids, never a name read out of the text.\n- dashboard \"Checkout\" (id 6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10)\n- panel \"Latency\" (id p1 of 6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10)\n- datasource (id prom)\n- service (id cart of prom)\n- time range now-6h to now\n- user \"Ann\" (id 0b9d6a54-3c1f-4e0e-8c53-5a3f1c2d7e11)\n- agent \"Observer\" (id observer)\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request is about the whole of block blk9 of observation obs3.",
+    "user": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nScope: the user limited this run to the datasources prom; any other answers out_of_scope_datasource, so when the question needs another, say so in the answer.\n\nFocus: the user asked about the services cart; read their data first, and say in the answer when the cause lies in another service.\n\nContext: the user attached these references to the request, each by the id the server checked they can read; they are what the question is about, so use the ids, never a name read out of the text.\n- dashboard \"Checkout\" (id 6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10)\n- panel \"Latency\" (id p1 of 6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10)\n- datasource (id prom)\n- service (id cart of prom)\n- time range now-6h to now\n- user \"Ann\" (id 0b9d6a54-3c1f-4e0e-8c53-5a3f1c2d7e11)\n- agent \"Observer\" (id observer)\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request is about the whole of block blk9 of observation obs3.\n\n<request>\nis this right\n</request>"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "about": "Calls a run_code program makes: each one after the first of a turn counts toward the call limit, and they pass the same admission as direct calls.",
+  "traces": [
+    {
+      "name": "the first code call of a turn is free and each later one counts until reads are refused",
+      "start": {"mode":"investigate","agent":{"investigation_calls":6},"window_calls":2},
+      "steps": [
+        {"turn":{"saves":0}},
+        {"check":{"window_calls":3}},
+        {"code_call":true},
+        {"call":{"name":"list_metrics","input":{"n":1}},"expect":{"verdict":"dispatch","phase":"discover"},"result":{}},
+        {"check":{"window_calls":3}},
+        {"code_call":true},
+        {"call":{"name":"query_instant","input":{"n":2}},"expect":{"verdict":"dispatch","phase":"query"},"result":{}},
+        {"code_call":true},
+        {"call":{"name":"list_metrics","input":{"n":3}},"expect":{"verdict":"dispatch"},"result":{}},
+        {"check":{"window_calls":5}},
+        {"code_call":true},
+        {"call":{"name":"list_metrics","input":{"n":4}},"expect":{"verdict":"refuse","code":"invalid_request","step":"Refused list_metrics: 6 model calls passed without an answer","message_has":"only save_answer can run now"}},
+        {"check":{"window_calls":6,"usage":{"save_now_refusals":1}}},
+        {"end_turn":{"stop":null}},
+        {"turn":{"saves":0}},
+        {"code_call":true},
+        {"call":{"name":"list_metrics","input":{"n":5}},"expect":{"verdict":"refuse","code":"invalid_request","message_has":"only save_answer can run now"}}
+      ]
+    },
+    {
+      "name": "a turn that saves keeps its code reads past the limit",
+      "start": {"mode":"investigate","agent":{"investigation_calls":6},"window_calls":5},
+      "steps": [
+        {"turn":{"saves":1}},
+        {"code_call":true},
+        {"call":{"name":"list_metrics","input":{"n":1}},"expect":{"verdict":"dispatch"},"result":{}},
+        {"code_call":true},
+        {"code_call":true},
+        {"call":{"name":"list_metrics","input":{"n":2}},"expect":{"verdict":"dispatch"},"result":{}},
+        {"check":{"window_calls":8}}
+      ]
+    },
+    {
+      "name": "an identical read from code reuses the turn's first one and is refused once repeated across turns",
+      "start": {"mode":"investigate","agent":{"investigation_calls":30}},
+      "steps": [
+        {"turn":{"saves":0}},
+        {"code_call":true},
+        {"call":{"name":"query_instant","input":{"q":"up"}},"expect":{"verdict":"dispatch"},"result":{}},
+        {"code_call":true},
+        {"call":{"name":"query_instant","input":{"q":"up"}},"expect":{"verdict":"reuse","reuse_of":0,"step":"Reused the result of an identical call"}},
+        {"end_turn":{"stop":null}},
+        {"turn":{"saves":0}},
+        {"code_call":true},
+        {"call":{"name":"query_instant","input":{"q":"up"}},"expect":{"verdict":"dispatch"},"result":{}},
+        {"end_turn":{"stop":null}},
+        {"turn":{"saves":0}},
+        {"code_call":true},
+        {"call":{"name":"query_instant","input":{"q":"up"}},"expect":{"verdict":"refuse","step":"Refused query_instant: the same read was asked 3 times"}}
+      ]
+    }
+  ]
+}

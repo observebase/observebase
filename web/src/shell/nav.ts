@@ -1,0 +1,123 @@
+import { auditDatasourceUid } from "@/audit/audit-source"
+import { logsPath } from "@/lib/links"
+import { roleAtLeast, type PrincipalRole, type Role } from "@/lib/roles"
+import { countText } from "@/lib/text"
+
+export type NavPath =
+  | "/"
+  | "/observations"
+  | "/dashboards"
+  | "/logs"
+  | "/traces"
+  | "/explore/metrics"
+  | "/agents"
+  | "/datasources"
+  | "/keys"
+  | "/users"
+  | "/audit"
+  | "/trash"
+  | "/settings"
+
+export type NavItem = {
+  to: NavPath
+  label: string
+  group: "main" | "workspace"
+  minRole: Role
+}
+
+const navItems: readonly NavItem[] = [
+  { to: "/", label: "Home", group: "main", minRole: "viewer" },
+  {
+    to: "/observations",
+    label: "Observations",
+    group: "main",
+    minRole: "viewer",
+  },
+  { to: "/dashboards", label: "Dashboards", group: "main", minRole: "viewer" },
+  { to: "/logs", label: "Logs", group: "main", minRole: "viewer" },
+  { to: "/traces", label: "Traces", group: "main", minRole: "viewer" },
+  {
+    to: "/explore/metrics",
+    label: "Metrics",
+    group: "main",
+    minRole: "viewer",
+  },
+  { to: "/agents", label: "Agent Studio", group: "main", minRole: "viewer" },
+  {
+    to: "/datasources",
+    label: "Datasources",
+    group: "workspace",
+    minRole: "admin",
+  },
+  { to: "/keys", label: "API keys", group: "workspace", minRole: "admin" },
+  { to: "/users", label: "Users", group: "workspace", minRole: "admin" },
+  { to: "/audit", label: "Audit", group: "workspace", minRole: "admin" },
+  { to: "/trash", label: "Trash", group: "workspace", minRole: "viewer" },
+  { to: "/settings", label: "Settings", group: "workspace", minRole: "viewer" },
+]
+
+export function auditorMayOpen(pathname: string): boolean {
+  return pathname === "/audit" || pathname === "/settings"
+}
+
+export function visibleNavItems(
+  role: PrincipalRole,
+  studio: boolean
+): NavItem[] {
+  if (role === "auditor") {
+    return navItems.filter((item) => auditorMayOpen(item.to))
+  }
+  return navItems.filter(
+    (item) =>
+      roleAtLeast(role, item.minRole) && (studio || item.to !== "/agents")
+  )
+}
+
+export function isNavItemActive(to: NavPath, pathname: string): boolean {
+  if (pathname === logsPath(auditDatasourceUid)) return to === "/audit"
+  if (to === "/") {
+    return (
+      pathname === "/" ||
+      pathname === "/chats" ||
+      pathname.startsWith("/chats/")
+    )
+  }
+  if (to === "/traces" && pathname.startsWith("/t/")) return true
+  if (to === "/observations" && pathname.startsWith("/o/")) return true
+  if (to === "/dashboards" && pathname === "/import") return true
+  return pathname === to || pathname.startsWith(`${to}/`)
+}
+
+export type SubNavRow = {
+  id: string
+  paths: readonly string[]
+}
+
+export type ParentState = "current" | "contains-current" | "none"
+
+export function subNavState(
+  item: NavItem,
+  rows: readonly SubNavRow[],
+  pathname: string
+): { parent: ParentState; currentId: string | null } {
+  const current = rows.find((row) => row.paths.includes(pathname))
+  if (current !== undefined) {
+    return { parent: "contains-current", currentId: current.id }
+  }
+  return {
+    parent: isNavItemActive(item.to, pathname) ? "current" : "none",
+    currentId: null,
+  }
+}
+
+export const unreadLabelCap = 99
+
+export function unreadBadge(count: number | null): string | null {
+  if (count === null || count <= 0) return null
+  return countText(count, { cap: unreadLabelCap })
+}
+
+export function countLabel(shown: number, more: boolean): string | null {
+  if (shown <= 0) return null
+  return more ? `${shown}+` : String(shown)
+}

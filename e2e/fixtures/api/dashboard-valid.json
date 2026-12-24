@@ -1,0 +1,33 @@
+{
+  "summary": "Create the e2e dashboard",
+  "spec": {
+    "specVersion": "0",
+    "title": "E2E dashboard",
+    "tags": ["e2e"],
+    "time": { "from": "now-15m", "to": "now" },
+    "panels": [
+      {
+        "id": "rps",
+        "type": "timeseries",
+        "title": "Requests per second",
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+        "datasource": "prom",
+        "queries": [
+          { "query": "sum(rate(traces_span_metrics_calls_total[$__rate_interval]))" }
+        ]
+      },
+      {
+        "id": "log_services",
+        "type": "table",
+        "title": "Log rows by service",
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT ServiceName AS service, count() AS n FROM otel_logs WHERE $__timeFilter(Timestamp) GROUP BY service ORDER BY n DESC LIMIT 10"
+          }
+        ]
+      }
+    ]
+  }
+}

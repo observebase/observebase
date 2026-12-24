@@ -1,0 +1,20 @@
+{
+  "summary": "Summary with a NUL \u0000 character",
+  "spec": {
+    "specVersion": "0",
+    "title": "Title with a NUL \u0000 character",
+    "time": { "from": "now-15m", "to": "now" },
+    "panels": [
+      {
+        "id": "rps",
+        "type": "timeseries",
+        "title": "Panel with a NUL \u0000 character",
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+        "datasource": "prom",
+        "queries": [
+          { "query": "sum(rate(traces_span_metrics_calls_total[$__rate_interval]))" }
+        ]
+      }
+    ]
+  }
+}

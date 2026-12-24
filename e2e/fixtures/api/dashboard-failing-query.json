@@ -1,0 +1,20 @@
+{
+  "summary": "A panel whose query does not parse",
+  "spec": {
+    "specVersion": "0",
+    "title": "Failing query",
+    "time": { "from": "now-15m", "to": "now" },
+    "panels": [
+      {
+        "id": "broken",
+        "type": "timeseries",
+        "title": "Broken",
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+        "datasource": "prom",
+        "queries": [
+          { "query": "sum(rate(" }
+        ]
+      }
+    ]
+  }
+}

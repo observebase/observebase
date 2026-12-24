@@ -1,0 +1,43 @@
+{
+  "prompt": "Show this per route",
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "lint_query",
+          "input": {
+            "datasource": "prom",
+            "query": "sum by (span_name) (rate(traces_span_metrics_calls_total{service_name=\"frontend\",span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval]))"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "update_panels",
+          "input": {
+            "summary": "Show requests per second by route",
+            "upsert": [
+              {
+                "id": "rps",
+                "type": "timeseries",
+                "title": "Requests per second by route",
+                "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+                "datasource": "prom",
+                "queries": [
+                  {
+                    "query": "sum by (span_name) (rate(traces_span_metrics_calls_total{service_name=\"frontend\",span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval]))"
+                  }
+                ]
+              }
+            ],
+            "dashboard": { "title": "E2E dashboard" },
+            "finish": true
+          }
+        }
+      ],
+      "expect": [{ "is_error": false }]
+    }
+  ]
+}

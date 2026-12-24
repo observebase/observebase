@@ -1,0 +1,104 @@
+{
+  "prompt": "Add a p50 latency panel",
+  "change_kind": "revise",
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "lint_query",
+          "input": {
+            "datasource": "prom",
+            "query": "histogram_quantile(0.5, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"frontend\",span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "update_panels",
+          "input": {
+            "summary": "Add a p50 latency panel",
+            "upsert": [
+              {
+                "id": "p50_latency",
+                "type": "timeseries",
+                "title": "p50 latency",
+                "gridPos": {
+                  "x": 12,
+                  "y": 8,
+                  "w": 12,
+                  "h": 8
+                },
+                "datasource": "prom",
+                "queries": [
+                  {
+                    "query": "histogram_quantile(0.5, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"frontend\",span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))"
+                  }
+                ]
+              }
+            ],
+            "finish": true
+          }
+        }
+      ],
+      "expect": [
+        {
+          "is_error": false
+        }
+      ]
+    }
+  ],
+  "resumes": {
+    "1": {
+      "turns": [
+        {
+          "tool_calls": [
+            {
+              "name": "lint_query",
+              "input": {
+                "datasource": "prom",
+                "query": "histogram_quantile(0.5, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"frontend\",span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))"
+              }
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "name": "update_panels",
+              "input": {
+                "summary": "Add a p50 latency panel",
+                "upsert": [
+                  {
+                    "id": "p50_latency",
+                    "type": "timeseries",
+                    "title": "p50 latency",
+                    "gridPos": {
+                      "x": 12,
+                      "y": 8,
+                      "w": 12,
+                      "h": 8
+                    },
+                    "datasource": "prom",
+                    "queries": [
+                      {
+                        "query": "histogram_quantile(0.5, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"frontend\",span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))"
+                      }
+                    ]
+                  }
+                ],
+                "finish": true
+              }
+            }
+          ],
+          "expect": [
+            {
+              "is_error": false
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

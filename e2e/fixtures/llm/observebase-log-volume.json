@@ -1,0 +1,95 @@
+{
+  "prompt": "log volume by service",
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "find_existing",
+          "input": { "ask": "log volume by service" }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "get_schema",
+          "input": { "datasource": "ch", "table": "otel_logs" }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "lint_query",
+          "input": {
+            "datasource": "ch",
+            "query": "SELECT $__timeGroup(Timestamp) AS t, ServiceName AS service, count() AS n FROM otel_logs WHERE $__timeFilter(Timestamp) GROUP BY t, service ORDER BY t"
+          }
+        },
+        {
+          "name": "lint_query",
+          "input": {
+            "datasource": "ch",
+            "query": "SELECT ServiceName AS service, count() AS n FROM otel_logs WHERE $__timeFilter(Timestamp) GROUP BY service ORDER BY n DESC LIMIT 20"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "create_dashboard",
+          "input": {
+            "summary": "Create log volume by service",
+            "planned_panels": 2,
+            "spec": {
+              "specVersion": "0",
+              "title": "Log volume by service",
+              "tags": ["e2e"],
+              "time": { "from": "now-15m", "to": "now" },
+              "panels": [
+                {
+                  "id": "log_volume",
+                  "type": "timeseries",
+                  "title": "Log volume by service",
+                  "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+                  "datasource": "ch",
+                  "queries": [
+                    {
+                      "query": "SELECT $__timeGroup(Timestamp) AS t, ServiceName AS service, count() AS n FROM otel_logs WHERE $__timeFilter(Timestamp) GROUP BY t, service ORDER BY t"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "update_panels",
+          "input": {
+            "summary": "Add log rows by service",
+            "upsert": [
+              {
+                "id": "log_services",
+                "type": "table",
+                "title": "Log rows by service",
+                "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+                "datasource": "ch",
+                "queries": [
+                  {
+                    "query": "SELECT ServiceName AS service, count() AS n FROM otel_logs WHERE $__timeFilter(Timestamp) GROUP BY service ORDER BY n DESC LIMIT 20"
+                  }
+                ]
+              }
+            ],
+            "finish": true
+          }
+        }
+      ]
+    }
+  ]
+}

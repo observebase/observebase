@@ -1,0 +1,49 @@
+{
+  "summary": "Variables that include every value",
+  "spec": {
+    "specVersion": "0",
+    "title": "Variables",
+    "time": { "from": "now-15m", "to": "now" },
+    "variables": [
+      {
+        "name": "job",
+        "type": "query",
+        "datasource": "prom",
+        "query": "label_values(traces_span_metrics_calls_total, job)",
+        "multi": true,
+        "includeAll": true
+      },
+      {
+        "name": "services",
+        "type": "query",
+        "datasource": "ch",
+        "query": "SELECT DISTINCT ServiceName FROM otel_logs WHERE $__timeFilter(Timestamp)",
+        "multi": true,
+        "includeAll": true
+      },
+      { "name": "filter", "type": "adhoc", "datasource": "prom" }
+    ],
+    "panels": [
+      {
+        "id": "calls",
+        "type": "timeseries",
+        "title": "Calls by job",
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+        "datasource": "prom",
+        "queries": [{ "query": "sum by (job) (traces_span_metrics_calls_total{job=~\"$job\"})" }]
+      },
+      {
+        "id": "logs",
+        "type": "table",
+        "title": "Log rows by service",
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT ServiceName AS service, count() AS n FROM otel_logs WHERE ServiceName IN (${services}) AND $__timeFilter(Timestamp) GROUP BY service ORDER BY n DESC LIMIT 30"
+          }
+        ]
+      }
+    ]
+  }
+}

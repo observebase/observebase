@@ -1,0 +1,17 @@
+{
+  "prompt": "Fix the unverified panel \"Missing\" (p2).",
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "save_answer",
+          "input": {
+            "title": "Missing reads a metric that does not exist",
+            "markdown": "The Missing panel queries observebase_e2e_missing_metric_total, which Prometheus does not have, so it returns no data.\n\nsum(traces_span_metrics_calls_total) returns data from the same datasource.",
+            "suggested_change": "Point the Missing panel at sum(traces_span_metrics_calls_total)"
+          }
+        }
+      ]
+    }
+  ]
+}

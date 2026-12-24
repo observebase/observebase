@@ -1,0 +1,20 @@
+{
+  "summary": "A ClickHouse panel that writes",
+  "spec": {
+    "specVersion": "0",
+    "title": "ClickHouse insert",
+    "time": { "from": "now-15m", "to": "now" },
+    "panels": [
+      {
+        "id": "insert",
+        "type": "table",
+        "title": "Insert",
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+        "datasource": "ch",
+        "queries": [
+          { "query": "INSERT INTO otel_logs (Body) VALUES ('x')" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "prompt": "Build a payment gateway latency dashboard",
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "find_existing",
+          "input": { "ask": "payment gateway latency dashboard" }
+        }
+      ]
+    },
+    {
+      "expect": [
+        { "is_error": false, "contains": "Payment gateway latency" }
+      ],
+      "tool_calls": [
+        {
+          "name": "save_answer",
+          "input": {
+            "title": "Payment gateway latency already has a dashboard",
+            "markdown": "A dashboard already covers payment gateway latency.",
+            "existing": [
+              { "kind": "dashboard", "id": "{{results.0.matches.0.id}}" }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

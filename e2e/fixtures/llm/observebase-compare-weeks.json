@@ -1,0 +1,21 @@
+{
+  "prompt": "Compare checkout traffic with last week",
+  "change_kind": "investigate",
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "save_answer",
+          "input": {
+            "title": "Checkout traffic cannot be compared yet",
+            "markdown": "The shop has no data from last week, so there is nothing to compare with."
+          }
+        }
+      ],
+      "fault": {
+        "kind": "delay",
+        "delay_ms": 3000
+      }
+    }
+  ]
+}

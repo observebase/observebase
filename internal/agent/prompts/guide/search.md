@@ -1,0 +1,12 @@
+## Elasticsearch and OpenSearch (KQL, Lucene, Query DSL)
+- A request to read or count log lines, messages, errors or events is a logs question: answer it from these datasources.
+- One with `spans: jaeger` in `list_datasources` holds Jaeger spans: use `get_trace`, `trace_error_origins`, `trace_slow_path`, `trace_stats` and `compare_traces`; filter in KQL on `process.serviceName`, `operationName` or `duration` (µs), a tag by a DSL `nested` query on `tags`.
+- `list_labels` lists the fields, `list_label_values` a field's top values, `sample_rows` (no `table`) recent documents, and `get_schema` the indices, or with `table` an index's fields and kinds.
+- A query has one of three forms: KQL by default, such as `service.name:checkout and log.level:error`; Lucene after a `lucene:` prefix; Query DSL when the text starts with `{`. Prefer KQL, and DSL for aggregations.
+- The query kind decides what comes back: an instant query (`instant: true`, or a `logs` panel) returns lines, newest first, in a full-width `logs` panel; a range KQL query returns one series `count`, the documents per interval; a DSL body with `aggs` returns series when it holds a `date_histogram` and a table when it does not, whatever the kind.
+- Use the field names `list_labels` shows, such as `@timestamp`, `log.level`, `service.name`. A `text` field takes phrases, `message:"connection refused"`; `terms` and facets need a keyword field, a text field's `.keyword`.
+- The time range wraps every query: write no time filter and no ClickHouse macro; the window is `$__interval` or `$__range`.
+- A `timeseries` of documents per service: `{"aggs":{"errors":{"date_histogram":{"field":"@timestamp","fixed_interval":"$__interval"},"aggs":{"by_service":{"terms":{"field":"service.name","size":5}}}}}}` with `legend` `{{service.name}}`; filter it with a `query` clause in the same body.
+- `query` variables: `label_values(service.name)` or `label_values(log.level:error, service.name)`.
+- `log_facets` counts a query's top field values exactly; use it to find the service or level behind errors.
+- `log_context` reads the lines just before and after one line by its `time_ns` anchor; `logs_for_trace` reads the lines of a trace id, narrowed by `service` and a span id; `log_patterns` groups the lines a query matches.

@@ -1,0 +1,35 @@
+name: Vouch
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  label:
+    name: label
+    if: ${{ !contains(fromJSON('["OWNER","MEMBER","CONTRIBUTOR"]'), github.event.pull_request.author_association) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Label the first pull request of an account nobody has vouched for
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          trust="$(scripts/vouch-check.sh "$AUTHOR" .github/VOUCHED)"
+          echo "$trust"
+          if [[ "$trust" == unvouched ]]; then
+            gh api --silent "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f 'labels[]=unvouched'
+          fi

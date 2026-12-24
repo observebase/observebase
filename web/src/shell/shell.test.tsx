@@ -1,0 +1,779 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { componentSchemas } from "@/api/schema.zod.gen"
+import { fixture } from "@/test/api-fixtures"
+import { FakeEventSource } from "@/test/fake-event-source"
+import { must } from "@/test/must"
+import { screenWidth } from "@/test/screen-width"
+import { ada, asRole, problem, renderApp, type Routes } from "@/test/web-app"
+
+import { usePaletteStore } from "./palette-store"
+import { useSidebarStore } from "./sidebar-store"
+import { pageOf } from "@/test/paged"
+
+const loki = fixture(componentSchemas.DatasourceStatus, {
+  uid: "loki",
+  name: "Loki",
+  type: "loki",
+})
+const tempo = fixture(componentSchemas.DatasourceStatus, {
+  uid: "tempo",
+  name: "Tempo",
+  type: "tempo",
+  trace_search: true,
+})
+
+const observation = fixture(componentSchemas.Observation, {
+  id: "0a1b2c3d-0000-4000-8000-0000000000b1",
+  title: "Checkout slow since deploy",
+  state: "open",
+})
+
+const dashboard = fixture(componentSchemas.DashboardListItem, {
+  id: "0a1b2c3d-0000-4000-8000-0000000000d1",
+  title: "Checkout overview",
+})
+
+const moreLogs = Array.from({ length: 5 }, (_, index) =>
+  fixture(componentSchemas.DatasourceStatus, {
+    uid: `loki-${index}`,
+    name: `Loki ${index}`,
+    type: "loki",
+  })
+)
+const jaeger = fixture(componentSchemas.DatasourceStatus, {
+  uid: "jaeger",
+  name: "Jaeger",
+  type: "jaeger",
+  trace_search: true,
+})
+
+const workspace: Routes = {
+  "GET /datasources": pageOf("datasources", [loki, ...moreLogs, tempo, jaeger]),
+  "GET /observations": {
+    observations: [observation],
+    next_cursor: "more",
+    total_count: 1,
+  },
+  "GET /stars": {
+    items: [
+      {
+        id: dashboard.id,
+        title: "Checkout overview",
+        folder_id: "0a1b2c3d-0000-4000-8000-0000000000f1",
+        folder_title: "Payments",
+        starred_at: "2026-12-01T10:00:00Z",
+      },
+    ],
+  },
+  "GET /dashboards": { dashboards: [dashboard], next_cursor: null },
+}
+
+function signingOut(answer: unknown = null): Routes {
+  let signedIn = true
+  return {
+    "POST /auth/logout": () => {
+      signedIn = answer !== null
+      return answer
+    },
+    "GET /auth/session": () =>
+      signedIn
+        ? { authenticated: true, principal: asRole("admin") }
+        : { authenticated: false },
+  }
+}
+
+function app(
+  url = "/agents",
+  routes: Routes = {},
+  role: "admin" | "viewer" = "admin"
+) {
+  return renderApp(url, {
+    principal: asRole(role),
+    routes: { ...workspace, ...routes },
+  })
+}
+
+async function mainNav() {
+  const nav = await screen.findByRole("navigation", { name: "Main" })
+  await within(nav).findByRole("link", { name: "Home" })
+  return nav
+}
+
+beforeEach(() => {
+  useSidebarStore.setState({ collapsed: false, sheetOpen: false, width: 248 })
+  usePaletteStore.setState({ open: false })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+describe("the signed-in layout", () => {
+  it("asks for agent info before any page needs it", async () => {
+    const api = app("/preferences")
+    await mainNav()
+    expect(api.calls("GET", "/agent")).toHaveLength(1)
+  })
+
+  it("asks for no agent info for a signed-out visitor", async () => {
+    const api = renderApp("/preferences", { principal: null })
+    await waitFor(() =>
+      expect(api.router.state.location.pathname).toBe("/login")
+    )
+    await waitFor(() => expect(api.router.state.status).toBe("idle"))
+    expect(api.calls("GET", "/agent")).toHaveLength(0)
+  })
+})
+
+describe("sidebar on a wide screen", () => {
+  beforeEach(() => {
+    screenWidth(1400)
+  })
+
+  it("lists the pages a role reaches with open observations, stars and sources under them", async () => {
+    app("/logs/loki")
+    const nav = await mainNav()
+    expect(within(nav).getByRole("link", { name: "Users" })).toBeInTheDocument()
+    const open = await within(nav).findByRole("list", {
+      name: "Open observations",
+    })
+    expect(
+      within(open).getByRole("link", { name: "Checkout slow since deploy" })
+    ).toHaveAttribute("href", `/o/${observation.id}`)
+    expect(
+      within(open).getByRole("link", { name: "All observations" })
+    ).toBeInTheDocument()
+    const logs = await within(nav).findByRole("list", { name: "Log sources" })
+    const links = within(logs).getAllByRole("link")
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/logs/loki",
+      "/logs/loki-0",
+      "/logs/loki-1",
+      "/logs/loki-2",
+      "/logs/loki-3",
+      "/logs",
+    ])
+    expect(links[0]).toHaveAttribute("aria-current", "page")
+    expect(links[1]).not.toHaveAttribute("aria-current")
+    const more = within(logs).getByRole("link", { name: "More log sources" })
+    expect(more).toHaveAttribute("href", "/logs")
+    expect(more).not.toHaveAttribute("aria-current")
+    expect(
+      await within(nav).findByRole("list", { name: "Trace sources" })
+    ).toBeInTheDocument()
+    expect(
+      await within(nav).findByText("Checkout overview")
+    ).toBeInTheDocument()
+    expect(
+      within(nav).getByRole("group", { name: "Workspace" })
+    ).toBeInTheDocument()
+  })
+
+  it("names the only workspace and offers no switcher", async () => {
+    renderApp("/agents", {
+      principal: { ...ada, manages_install: true },
+      routes: {
+        "GET /instance": { workspace_mode: "single" },
+        "GET /me/workspaces": {
+          workspaces: [
+            {
+              slug: "default",
+              name: "Acme",
+              role: "admin",
+              state: "active",
+              url: "http://localhost/w/default/",
+            },
+          ],
+          ask: [],
+        },
+      },
+    })
+    const nav = within(await mainNav())
+    expect(
+      await nav.findByRole("group", { name: "Workspace: Acme" })
+    ).toHaveTextContent("Acme")
+    expect(nav.queryByRole("button", { name: /^Workspace:/ })).toBeNull()
+    expect(screen.queryByText(/manage workspaces/i)).toBeNull()
+  })
+
+  it("shows each source's logo and no language, and marks an unavailable one", async () => {
+    const down = fixture(componentSchemas.DatasourceStatus, {
+      uid: "loki-down",
+      name: "Loki down",
+      type: "loki",
+      healthy: false,
+      message: "refused",
+    })
+    app("/logs/loki", {
+      "GET /datasources": pageOf("datasources", [
+        { ...loki, healthy: true },
+        down,
+      ]),
+    })
+    const nav = await mainNav()
+    const logs = await within(nav).findByRole("list", { name: "Log sources" })
+    const healthy = within(logs).getByRole("link", { name: "Loki" })
+    expect(healthy).toHaveAttribute("title", "Loki, LogQL")
+    expect(healthy).not.toHaveTextContent("LogQL")
+    expect(healthy.querySelectorAll('img[aria-hidden="true"]')).toHaveLength(1)
+    const unavailable = within(logs).getByRole("link", {
+      name: /^Loki down\s*, unavailable$/,
+    })
+    expect(unavailable).toHaveAttribute(
+      "title",
+      "Loki down, LogQL, unavailable: refused"
+    )
+    expect(unavailable).not.toHaveTextContent("LogQL")
+  })
+
+  it("drops an observation another user put in the trash", async () => {
+    let open = [observation]
+    app("/logs/loki", {
+      "GET /observations": () => ({
+        observations: open,
+        next_cursor: null,
+        total_count: open.length,
+      }),
+    })
+    const nav = await mainNav()
+    const list = await within(nav).findByRole("list", {
+      name: "Open observations",
+    })
+    await within(list).findByRole("link", {
+      name: "Checkout slow since deploy",
+    })
+    open = []
+    const stream = must(
+      FakeEventSource.open().find((source) => source.url.endsWith("/stream"))
+    )
+    stream.emit("ready")
+    stream.emit(
+      "activity",
+      fixture(componentSchemas.ActivityEvent, {
+        seq: 3,
+        type: "observation.deleted",
+        target: { kind: "observation", id: observation.id },
+        actor: { kind: "user", id: "u3", name: "Lin", label: "Lin" },
+      })
+    )
+    await waitFor(() =>
+      expect(
+        within(nav).queryByRole("link", { name: "Checkout slow since deploy" })
+      ).not.toBeInTheDocument()
+    )
+  })
+
+  it("hides workspace pages from a Viewer", async () => {
+    app("/agents", {}, "viewer")
+    const nav = await mainNav()
+    expect(
+      within(nav).queryByRole("link", { name: "Users" })
+    ).not.toBeInTheDocument()
+    expect(
+      within(nav).getByRole("link", { name: "Settings" })
+    ).toBeInTheDocument()
+    expect(
+      within(nav).getByRole("link", { name: "Agent Studio" })
+    ).toHaveAttribute("aria-current", "page")
+  })
+
+  it("collapses to a rail and expands from the button or the shortcut", async () => {
+    const { user } = app()
+    const nav = await mainNav()
+    await user.click(
+      within(nav).getByRole("button", { name: "Collapse sidebar" })
+    )
+    expect(localStorage.getItem("observebase-sidebar-collapsed")).toBe("true")
+    await user.click(
+      await within(nav).findByRole("button", { name: "Expand sidebar" })
+    )
+    expect(
+      await within(nav).findByRole("button", { name: "Collapse sidebar" })
+    ).toBeInTheDocument()
+    expect(localStorage.getItem("observebase-sidebar-collapsed")).toBeNull()
+    await user.keyboard("{Control>}\\{/Control}")
+    expect(
+      await within(nav).findByRole("button", { name: "Expand sidebar" })
+    ).toBeInTheDocument()
+    await user.keyboard("{Control>}\\{/Control}")
+    expect(
+      await within(nav).findByRole("button", { name: "Collapse sidebar" })
+    ).toBeInTheDocument()
+  })
+
+  it("resizes from the keyboard and resets on double-click", async () => {
+    const { user } = app()
+    const nav = await mainNav()
+    const grip = within(nav).getByRole("separator", { name: "Resize sidebar" })
+    expect(grip).toHaveAttribute("aria-valuenow", "248")
+    act(() => {
+      grip.focus()
+    })
+    await user.keyboard("{ArrowRight}")
+    expect(grip).toHaveAttribute("aria-valuenow", "256")
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}")
+    expect(grip).toHaveAttribute("aria-valuenow", "216")
+    await user.keyboard("x")
+    expect(localStorage.getItem("observebase-sidebar-width")).toBe("216")
+    await user.dblClick(grip)
+    expect(grip).toHaveAttribute("aria-valuenow", "248")
+  })
+
+  it("resizes by dragging and keeps the width it was dropped at", async () => {
+    app()
+    const nav = await mainNav()
+    const grip = within(nav).getByRole("separator", { name: "Resize sidebar" })
+    grip.setPointerCapture = () => undefined
+    grip.hasPointerCapture = () => true
+    grip.releasePointerCapture = () => undefined
+    fireEvent.pointerMove(grip, { clientX: 300 })
+    fireEvent.pointerDown(grip, { button: 2, clientX: 248, pointerId: 1 })
+    expect(document.body.style.cursor).toBe("")
+    fireEvent.pointerDown(grip, { button: 0, clientX: 248, pointerId: 1 })
+    expect(document.body.style.cursor).toBe("col-resize")
+    fireEvent.pointerMove(grip, { clientX: 300, pointerId: 1 })
+    expect(grip).toHaveAttribute("aria-valuenow", "300")
+    fireEvent.pointerUp(grip, { clientX: 300, pointerId: 1 })
+    expect(document.body.style.cursor).toBe("")
+    expect(localStorage.getItem("observebase-sidebar-width")).toBe("300")
+    fireEvent.pointerUp(grip, { pointerId: 1 })
+    expect(grip).toHaveAttribute("aria-valuenow", "300")
+  })
+})
+
+describe("sidebar on a medium screen", () => {
+  beforeEach(() => {
+    screenWidth(1000)
+  })
+
+  it("stays a rail and opens the full sidebar as a sheet", async () => {
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    expect(
+      await within(nav).findByRole("link", { name: /^Observations, 1\+ open/ })
+    ).toBeInTheDocument()
+    await user.keyboard("{Control>}\\{/Control}")
+    const sheet = await screen.findByRole("dialog", { name: "Menu" })
+    expect(
+      within(sheet).getByRole("link", { name: "Home" })
+    ).toBeInTheDocument()
+    await user.click(within(sheet).getByRole("link", { name: "Settings" }))
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Menu" })
+      ).not.toBeInTheDocument()
+    })
+    expect(
+      await screen.findByRole("heading", { name: "Settings", level: 1 })
+    ).toBeInTheDocument()
+  })
+
+  it("opens the sheet from the rail's expand button", async () => {
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.click(
+      await within(nav).findByRole("button", { name: "Expand sidebar" })
+    )
+    expect(
+      await screen.findByRole("dialog", { name: "Menu" })
+    ).toBeInTheDocument()
+  })
+})
+
+describe("phone bar", () => {
+  it("opens the menu sheet and the palette", async () => {
+    screenWidth(600)
+    const { user } = app()
+    await user.click(await screen.findByRole("button", { name: "Menu" }))
+    const sheet = await screen.findByRole("dialog", { name: "Menu" })
+    await user.click(
+      within(sheet).getByRole("button", { name: "Search or jump to" })
+    )
+    expect(
+      await screen.findByRole("dialog", { name: "Search or jump to" })
+    ).toBeInTheDocument()
+  })
+})
+
+describe("with Agent Studio switched off", () => {
+  function withoutStudio(url = "/") {
+    return app(url, {
+      "GET /me": fixture(componentSchemas.Me, {
+        ...asRole("admin"),
+        builtin_agent: false,
+        studio: false,
+      }),
+    })
+  }
+
+  it("leaves it out of the sidebar", async () => {
+    screenWidth(1400)
+    withoutStudio()
+    const nav = await mainNav()
+    expect(
+      within(nav).getByRole("link", { name: "Settings" })
+    ).toBeInTheDocument()
+    expect(
+      within(nav).queryByRole("link", { name: "Agent Studio" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("leaves it out of the rail and the menu sheet", async () => {
+    screenWidth(1000)
+    const { user } = withoutStudio()
+    const nav = await mainNav()
+    expect(
+      within(nav).queryByRole("link", { name: "Agent Studio" })
+    ).not.toBeInTheDocument()
+    await user.keyboard("{Control>}\\{/Control}")
+    const sheet = await screen.findByRole("dialog", { name: "Menu" })
+    expect(
+      within(sheet).getByRole("link", { name: "Settings" })
+    ).toBeInTheDocument()
+    expect(
+      within(sheet).queryByRole("link", { name: "Agent Studio" })
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe("command palette", () => {
+  beforeEach(() => {
+    screenWidth(1400)
+  })
+
+  async function openPalette(user: ReturnType<typeof app>["user"]) {
+    await mainNav()
+    await user.keyboard("{Control>}k{/Control}")
+    const dialog = await screen.findByRole("dialog", {
+      name: "Search or jump to",
+    })
+    return {
+      dialog,
+      input: within(dialog).getByRole("combobox", {
+        name: "Search the workspace or jump to a page",
+      }),
+    }
+  }
+
+  it("opens and closes with the shortcut", async () => {
+    const { user } = app()
+    await openPalette(user)
+    await user.keyboard("{Control>}k{/Control}")
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Search or jump to" })
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it("jumps to a page", async () => {
+    const { user, router } = app()
+    const { input } = await openPalette(user)
+    await user.type(input, "user")
+    await user.click(await screen.findByRole("option", { name: "Users" }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/users")
+    })
+    expect(
+      screen.queryByRole("dialog", { name: "Search or jump to" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("searches the workspace and opens a result", async () => {
+    const found = fixture(componentSchemas.SearchResult, {
+      kind: "observation",
+      id: "0a1b2c3d-0000-4000-8000-0000000000b9",
+      title: "Cart errors",
+      snippet: [
+        { text: "errors in ", match: false },
+        { text: "cart", match: true },
+      ],
+      url: "/o/0a1b2c3d-0000-4000-8000-0000000000b9",
+      folder: null,
+      target: null,
+      thread_id: null,
+    })
+    const { user, router, calls } = app("/agents", {
+      "GET /search": { results: [found], next_cursor: null },
+    })
+    const { input } = await openPalette(user)
+    await user.type(input, "cart")
+    const option = await screen.findByRole("option", { name: /Cart errors/ })
+    expect(within(option).getByText("cart").tagName).toBe("MARK")
+    expect(calls("GET", "/search").at(-1)?.search.get("q")).toBe("cart")
+    expect(
+      screen.getByRole("option", { name: 'See all results for "cart"' })
+    ).toBeInTheDocument()
+    await user.click(option)
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/o/${found.id}`)
+    })
+  })
+
+  it("opens a result in a new tab", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null)
+    const { user } = app()
+    const { input } = await openPalette(user)
+    await user.type(input, "checkout")
+    const option = await screen.findByRole("option", {
+      name: /Checkout overview/,
+    })
+    await user.click(
+      within(option).getByRole("button", {
+        name: "Open Checkout overview in a new tab",
+      })
+    )
+    expect(opened).toHaveBeenCalledWith(
+      `/d/${dashboard.id}/checkout-overview`,
+      "_blank",
+      "noopener"
+    )
+  })
+
+  it("opens a highlighted result in a new tab with the modifier and Enter", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null)
+    const { user } = app()
+    const { input } = await openPalette(user)
+    await user.type(input, "checkout overview")
+    await screen.findByRole("option", { name: /Checkout overview/ })
+    await user.keyboard("{Control>}{Enter}{/Control}")
+    expect(opened).toHaveBeenCalledWith(
+      `/d/${dashboard.id}/checkout-overview`,
+      "_blank",
+      "noopener"
+    )
+  })
+
+  it("says when nothing matches", async () => {
+    const { user } = app()
+    const { input } = await openPalette(user)
+    await user.type(input, "q")
+    expect(await screen.findByText('Nothing matches "q".')).toBeInTheDocument()
+  })
+
+  it("offers to retry a failed search", async () => {
+    let fail = true
+    const { user, calls } = app("/agents", {
+      "GET /search": () =>
+        fail
+          ? problem(500, "internal", "Broken")
+          : { results: [], next_cursor: null },
+    })
+    const { input } = await openPalette(user)
+    await user.type(input, "cart")
+    expect(await screen.findByText("Could not search.")).toBeInTheDocument()
+    fail = false
+    const before = calls("GET", "/search").length
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => {
+      expect(screen.queryByText("Could not search.")).not.toBeInTheDocument()
+    })
+    expect(calls("GET", "/search").length).toBeGreaterThan(before)
+  })
+
+  it("treats a refused search as no results", async () => {
+    const { user, calls } = app("/agents", {
+      "GET /search": problem(400, "invalid_query"),
+    })
+    const { input } = await openPalette(user)
+    await user.type(input, "c(")
+    expect(
+      await screen.findByRole("option", { name: 'See all results for "c("' })
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(calls("GET", "/search")).toHaveLength(1)
+    })
+    expect(screen.queryByText("Could not search.")).not.toBeInTheDocument()
+  })
+
+  it("offers to retry when dashboards fail to load", async () => {
+    let fail = true
+    const { user } = app("/agents", {
+      "GET /dashboards": () =>
+        fail
+          ? problem(500, "internal", "Broken")
+          : { dashboards: [dashboard], next_cursor: null },
+    })
+    await openPalette(user)
+    expect(
+      await screen.findByText("Could not load dashboards.")
+    ).toBeInTheDocument()
+    fail = false
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    expect(
+      await screen.findByRole("option", { name: /Checkout overview/ })
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ["Import a dashboard", "/import", ""],
+    ["New observation", "/", "?tab=observe"],
+    ["Ask Observer", "/", ""],
+  ])("runs the %s action", async (label, pathname, search) => {
+    const { user, router } = app()
+    const { input } = await openPalette(user)
+    await user.type(input, label.slice(0, 6))
+    await user.click(await screen.findByRole("option", { name: label }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(pathname)
+    })
+    expect(router.state.location.searchStr).toBe(search)
+  })
+
+  it("searches everything from the last entry", async () => {
+    const { user, router } = app("/agents", {
+      "GET /search": { results: [], next_cursor: null },
+    })
+    const { input } = await openPalette(user)
+    await user.type(input, "latency")
+    await user.click(
+      await screen.findByRole("option", {
+        name: 'See all results for "latency"',
+      })
+    )
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/search")
+    })
+    expect(router.state.location.search).toEqual({ q: "latency" })
+  })
+
+  it("opens the docs, the shortcuts and the inbox", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null)
+    const { user } = app()
+    let { input } = await openPalette(user)
+    await user.type(input, "help")
+    await user.click(
+      await screen.findByRole("option", { name: "Help and docs" })
+    )
+    expect(opened).toHaveBeenCalledWith(
+      expect.stringContaining("docs"),
+      "_blank",
+      "noopener"
+    )
+    ;({ input } = await openPalette(user))
+    await user.type(input, "keyboard")
+    await user.click(
+      await screen.findByRole("option", { name: "Keyboard shortcuts" })
+    )
+    expect(
+      await screen.findByRole("dialog", { name: "Keyboard shortcuts" })
+    ).toBeInTheDocument()
+    await user.keyboard("{Escape}")
+    ;({ input } = await openPalette(user))
+    await user.type(input, "inbox")
+    await user.click(await screen.findByRole("option", { name: "Inbox" }))
+    expect(
+      await screen.findByRole("complementary", { name: "Inbox" })
+    ).toBeInTheDocument()
+  })
+
+  it("switches the theme", async () => {
+    const { user } = app()
+    const { input } = await openPalette(user)
+    await user.type(input, "theme")
+    await user.click(
+      await screen.findByRole("option", { name: "Switch theme" })
+    )
+    expect(document.documentElement.classList.contains("dark")).toBe(false)
+    expect(localStorage.getItem("observebase-theme")).toBe("light")
+  })
+
+  it("signs out", async () => {
+    const { user, router, calls } = app("/agents", signingOut())
+    const { input } = await openPalette(user)
+    await user.type(input, "sign")
+    await user.click(await screen.findByRole("option", { name: "Sign out" }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login")
+    })
+    expect(calls("POST", "/auth/logout")).toHaveLength(1)
+  })
+})
+
+describe("account menu", () => {
+  beforeEach(() => {
+    screenWidth(1400)
+  })
+
+  async function openMenu(user: ReturnType<typeof app>["user"]) {
+    const nav = await mainNav()
+    await user.click(
+      within(nav).getByRole("button", {
+        name: "Account: Ada Lovelace, ada@example.com",
+      })
+    )
+    return screen.findByRole("menu")
+  }
+
+  it("names the sign-in provider and picks a theme", async () => {
+    const { user } = app("/agents", {
+      "GET /instance": fixture(componentSchemas.Instance, {
+        oidc_provider_name: "Google",
+      }),
+    })
+    const nav = await mainNav()
+    expect(
+      await within(nav).findByText("Signed in with Google")
+    ).toBeInTheDocument()
+    const menu = await openMenu(user)
+    expect(
+      within(menu).getByRole("menuitem", { name: "Help and docs" })
+    ).toHaveAttribute("target", "_blank")
+    const theme = within(menu).getByRole("menuitem", { name: "Theme" })
+    act(() => {
+      theme.focus()
+    })
+    await user.keyboard("{ArrowRight}")
+    const dark = await screen.findByRole("menuitemradio", { name: "Dark" })
+    act(() => {
+      dark.focus()
+    })
+    await user.keyboard("{Enter}")
+    expect(localStorage.getItem("observebase-theme")).toBe("dark")
+    expect(document.documentElement).toHaveClass("dark")
+  })
+
+  it("signs out", async () => {
+    const { user, router } = app("/agents", signingOut())
+    const menu = await openMenu(user)
+    await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login")
+    })
+  })
+
+  it("says when signing out fails", async () => {
+    const { user, router } = app(
+      "/agents",
+      signingOut(problem(500, "internal"))
+    )
+    const menu = await openMenu(user)
+    await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }))
+    expect(
+      await screen.findByText("Sign out failed. Try again.")
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/agents")
+  })
+})
+
+describe("not found", () => {
+  it("names the missing address and links back", async () => {
+    screenWidth(1400)
+    app("/no/such/page")
+    expect(
+      await screen.findByRole("heading", { name: "Page not found" })
+    ).toBeInTheDocument()
+    expect(screen.getByText("/no/such/page")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute(
+      "href",
+      "/"
+    )
+    await waitFor(() => {
+      expect(document.title).toBe("Page not found - Observebase")
+    })
+  })
+})

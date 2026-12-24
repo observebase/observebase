@@ -1,0 +1,170 @@
+import { useEffect, useState } from "react"
+import {
+  createFileRoute,
+  isRedirect,
+  redirect,
+  useLocation,
+} from "@tanstack/react-router"
+
+import { Wordmark } from "@/components/brand/wordmark"
+import { buttonVariants } from "@/components/ui/button"
+import { forgetHomeChecked } from "@/home/home-dashboard"
+import {
+  getSession,
+  loginHref,
+  sessionEnded,
+  ssoHref,
+  signInOptions,
+  type SignInOptions,
+} from "@/lib/auth"
+import { signInAction, signInMessage } from "@/lib/sign-in-problem"
+import { cn } from "@/lib/utils"
+import { leavesBase } from "@/lib/workspace-base"
+import { LinkSignIn } from "@/sign-in/link-sign-in"
+import { oneTimeLink } from "@/sign-in/one-time-link"
+
+type LoginSearch = {
+  return_to?: string | undefined
+  error?: string | undefined
+}
+
+const maxReturnToLength = 2048
+
+function localPath(path: string | undefined): string {
+  if (path === undefined || path.length > maxReturnToLength) return "/"
+  if (!path.startsWith("/") || path[1] === "/") return "/"
+  for (let i = 0; i < path.length; i++) {
+    const code = path.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f || code === 0x5c) return "/"
+  }
+  return path
+}
+
+export const Route = createFileRoute("/login")({
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    return_to:
+      typeof search.return_to === "string" ? search.return_to : undefined,
+    error: typeof search.error === "string" ? search.error : undefined,
+  }),
+  beforeLoad: async ({ search }) => {
+    let options: SignInOptions = {}
+    try {
+      const session = await getSession()
+      if (session.authenticated) {
+        const target = localPath(search.return_to)
+        throw redirect({
+          href: target,
+          reloadDocument: leavesBase(target),
+        })
+      }
+      forgetHomeChecked()
+      options = await signInOptions(session)
+    } catch (error) {
+      if (isRedirect(error)) throw error
+      return { sessionUnavailable: true, sessionEnded: false, options }
+    }
+    return {
+      sessionUnavailable: false,
+      sessionEnded: sessionEnded(),
+      options,
+    }
+  },
+  component: Login,
+})
+
+function Login() {
+  const { return_to, error } = Route.useSearch()
+  const { sessionUnavailable, sessionEnded, options } = Route.useRouteContext()
+  const { ssoLabel, signInOff } = options
+  const navigate = Route.useNavigate()
+  const hash = useLocation({ select: (location) => location.hash })
+  const [link] = useState(() => oneTimeLink(hash))
+  const code =
+    error ??
+    (sessionUnavailable
+      ? "session_unavailable"
+      : signInOff
+        ? "sign_in_off"
+        : undefined)
+  const signInOffOnly = code === "sign_in_off"
+  const action = signInAction(code)
+  const signInOffered = !sessionUnavailable && !signInOff
+
+  useEffect(() => {
+    if (link === null || hash === "") return
+    void navigate({ search: (kept) => kept, hash: "", replace: true })
+  }, [hash, link, navigate])
+
+  useEffect(() => {
+    const previous = document.title
+    document.title = "Sign in - Observebase"
+    return () => {
+      document.title = previous
+    }
+  }, [])
+
+  function signedIn() {
+    const target = localPath(return_to)
+    void navigate({ href: target, reloadDocument: leavesBase(target) })
+  }
+
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center p-6">
+      <div className="flex w-full max-w-xs flex-col items-center gap-6 text-center">
+        <h1>
+          <Wordmark size={28} />
+        </h1>
+        <p className="text-sm text-balance text-muted-foreground">
+          Where your team and its agents work through questions about your
+          systems.
+        </p>
+        {link === null || signInOffered ? (
+          <>
+            {sessionEnded && !code ? (
+              <p role="status" className="text-sm">
+                Your session was ended, so you were signed out. Sign in again to
+                carry on.
+              </p>
+            ) : null}
+            {code ? (
+              <p
+                role={signInOffOnly ? undefined : "alert"}
+                className={cn(
+                  "text-sm text-balance",
+                  !signInOffOnly && "text-destructive"
+                )}
+              >
+                {signInMessage(code)}
+              </p>
+            ) : null}
+            <a
+              href={
+                action.kind === "docs"
+                  ? action.href
+                  : loginHref(localPath(return_to))
+              }
+              className={cn(
+                buttonVariants(
+                  action.kind === "docs" ? { variant: "outline" } : {}
+                ),
+                "w-full"
+              )}
+            >
+              {action.label}
+            </a>
+            {ssoLabel === undefined ? null : (
+              <a
+                href={ssoHref(localPath(return_to))}
+                className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+              >
+                Continue with {ssoLabel}
+              </a>
+            )}
+          </>
+        ) : (
+          <LinkSignIn link={link} onSignedIn={signedIn} />
+        )}
+      </div>
+    </main>
+  )
+}

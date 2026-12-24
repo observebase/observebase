@@ -1,0 +1,125 @@
+install-audit-events:
+  get:
+    operationId: listInstallAuditEvents
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: audit.install_search }
+    x-surfaces:
+      cli: [observebase audit search]
+    summary: Search the install's own audit trail, newest first.
+    description: >-
+      For signed-in Superusers, in the Enterprise edition.
+      Lists what belongs to no single workspace: sign-ins, refused credentials, workspace and member changes, Superuser grants and reads of this trail.
+      Takes the parameters of `GET /audit/events`.
+      The search itself is audited, with its query.
+    parameters:
+      - name: q
+        in: query
+        description: The filter, as on `GET /audit/events`. Empty matches every event.
+        schema:
+          type: string
+          maxLength: 65536
+      - name: since
+        in: query
+        description: >-
+          Start of the window, inclusive: an RFC 3339 time, epoch milliseconds or a relative time such as `now-7d`.
+          Defaults to 24 hours before `until`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: until
+        in: query
+        description: End of the window, exclusive; defaults to now. The window is at most 366 days.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: cursor
+        in: query
+        description: >-
+          The `next_cursor` of the previous page.
+          It fixes the window, so `since` and `until` are ignored, and it is refused with another `q`.
+        schema:
+          type: string
+          maxLength: 1024
+      - name: limit
+        in: query
+        description: 1 to 1000; defaults to 100, or to `size` of a Query DSL body.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of events.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditEventList"
+      "400":
+        description: >-
+          `invalid_request`: an invalid or too long window, a `limit` out of range, or a cursor that is unreadable, from another query or sent with `offset`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "422":
+        description: >-
+          `query_invalid`, with the parser's message and, for a parse error, the byte offsets `start` and `end` in `q`; or `query_timeout` after 30 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+install-audit-events-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getInstallAuditEvent
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: audit.install_search }
+    x-surfaces:
+      cli: [observebase audit show]
+    summary: Read one event of the install's audit trail.
+    description: >-
+      For signed-in Superusers, in the Enterprise edition.
+      `same_request` and `same_run` hold up to 50 related events each, newest first, this one included.
+      The read itself is audited.
+    responses:
+      "200":
+        description: The event.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditEventDetail"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "404":
+        description: No event of the install's trail has this id (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: The read ran longer than 30 seconds (`query_timeout`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"

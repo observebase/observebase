@@ -1,0 +1,117 @@
+workspace-settings:
+  get:
+    operationId: getWorkspaceSettings
+    x-audit: { none: "settings read; reads are not recorded" }
+    x-surfaces:
+      cli: [observebase workspace settings]
+    summary: Read the workspace's name, settings and limits.
+    description: >-
+      Admin only.
+      A setting whose `source` is `environment` can't be changed here.
+      `limits` are set for the workspace by whoever runs the server; 0 means no limit.
+    responses:
+      "200":
+        description: The workspace.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WorkspaceSettings"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateWorkspaceSettings
+    x-audit: { action: workspace.settings_update, target: { kind: workspace } }
+    x-surfaces:
+      cli: [observebase workspace settings set, observebase workspace settings reset]
+    summary: Change the workspace's settings or limits.
+    description: |-
+      Admin only. Applies every change or none. A value is written as in the environment (`72h`, `2.5`), and null returns to the default. Changes are audited by key, not value.
+
+      - `builtin_agent`: turns the built-in agent `on` or `off`.
+      - `private_chat_connected_agents`, `private_chat_service_accounts`, `private_chat_a2a_agents`: whether these agents may answer private chats.
+      - `public_links`, `mcp_server`, `webhooks`, `mcp_sources`: while `off`, the feature's routes answer 404 and its work stops. What it stored stays.
+
+      A setting from the environment answers 409 `set_by_environment`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateWorkspaceSettingsRequest"
+    responses:
+      "200":
+        description: The workspace as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WorkspaceSettings"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "The setting is set by the server (`set_by_environment`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: "`invalid_setting`, or `over_limit` (a daily spend above the workspace's limit)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+workspace:
+  patch:
+    operationId: updateCurrentWorkspace
+    x-audit: { action: workspace.rename, target: { kind: workspace } }
+    x-surfaces:
+      cli: [observebase workspace rename]
+    summary: Rename the workspace.
+    description: Admin only. The slug doesn't change.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name:
+                type: string
+    responses:
+      "200":
+        description: The workspace as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WorkspaceSettings"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "422":
+        description: "`invalid_name`: 1 to 80 characters on one line."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

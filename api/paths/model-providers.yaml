@@ -1,0 +1,300 @@
+model-providers-list:
+  get:
+    operationId: listModelProviders
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase models providers list]
+    summary: List the workspace's model providers and the server's own.
+    description: >-
+      Admin only.
+      `environment` is the provider set through `OBSERVEBASE_LLM_*`, or null.
+      `default_model` is null while the default is automatic: the server's own model, else the first model of the oldest provider.
+      Never returns a key.
+    responses:
+      "200":
+        description: The providers.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ModelProviderList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrWorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createModelProvider
+    x-audit: { action: model_provider.create, target: { kind: model_provider } }
+    x-surfaces:
+      cli: [observebase models providers add]
+    summary: Add a model provider to the workspace.
+    description: |-
+      Admin only. Runs can then pick the provider's models as `<provider uid>/<model>`. The first provider turns the agent on when the server has none of its own. The key is stored encrypted, and never returned or logged.
+
+      - The provider's own list is fetched after the save. A failed fetch only sets `model_list.error`.
+      - The base URL is http or https, not a link-local or metadata address. Its host is added to the outbound allowlist unless configuration locks it.
+      - Triggers and custom agents refuse a model without a price.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateModelProviderRequest"
+    responses:
+      "201":
+        description: The provider is added.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ModelProvider"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden_role`, `outbound_domain_not_allowed` or `private_address_refused` (a private address needs a Superuser).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrWorkspaceNotFound"
+      "409":
+        description: "`label_taken` or `secret_key_missing`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_model_provider` (with the fields to fix), `too_many_model_providers` (20) or `too_many_domains`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidModelProviderError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+model-providers-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateModelProvider
+    x-audit: { action: model_provider.update, target: { kind: model_provider, id: path.id } }
+    x-surfaces:
+      cli: [observebase models providers edit]
+    summary: Change a model provider.
+    description: >-
+      Admin only.
+      Without `api_key` the stored key stays.
+      Models are fetched again when the base URL or key changes.
+      A model that a custom agent, a queued run or a queued chat turn names can't be taken away.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateModelProviderRequest"
+    responses:
+      "200":
+        description: The changed provider.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ModelProvider"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden_role`, `outbound_domain_not_allowed` or `private_address_refused` (a private address needs a Superuser).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrNotFound"
+      "409":
+        description: >-
+          `provisioned` (set in the model providers file), `label_taken`, `provider_in_use` (a removed model is still named) or `secret_key_missing`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_model_provider` (with the fields to fix) or `too_many_domains`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidModelProviderError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteModelProvider
+    x-audit: { action: model_provider.delete, target: { kind: model_provider, id: path.id } }
+    x-surfaces:
+      cli: [observebase models providers remove]
+    summary: Remove a model provider.
+    description: >-
+      Admin only.
+      A provider that a custom agent, a queued run or a queued chat turn names can't be deleted.
+      Its host leaves the outbound allowlist when nothing else uses it.
+    responses:
+      "204":
+        description: The provider is removed.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrNotFound"
+      "409":
+        description: "`provisioned` (set in the model providers file) or `provider_in_use`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+model-providers-refresh:
+  post:
+    operationId: refreshModelLists
+    x-audit: { none: "a refresh only reads the providers' model lists; it changes no setting" }
+    x-surfaces:
+      cli: [observebase models providers refresh]
+    summary: Fetch every provider's model list now.
+    description: >-
+      Admin only.
+      Lists the models of every provider again, without a generation, as the server also does every 6 hours.
+      A failed provider keeps its last list and sets `model_list.error`.
+      Answers 503 `agent_unavailable` while the built-in agent is not running.
+    responses:
+      "200":
+        description: The providers with their lists as fetched now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ModelProviderList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrWorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: The built-in agent is not running (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+model-providers-hidden-models:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The provider's id, or `environment` for the server's own provider.
+      schema:
+        type: string
+  put:
+    operationId: setHiddenModels
+    x-audit: { action: model_provider.update, target: { kind: model_provider, id: path.id } }
+    x-surfaces:
+      cli: [observebase models providers hide, observebase models providers show]
+    summary: Choose which fetched models users can't pick.
+    description: >-
+      Admin only.
+      Replaces the hidden list.
+      Hidden models leave `GET /models`, but typed models are always offered.
+      A model that a custom agent, a queued run or a queued chat turn names can't be hidden.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/SetHiddenModelsRequest"
+    responses:
+      "200":
+        description: The providers with the new hidden models.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ModelProviderList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrNotFound"
+      "409":
+        description: "`provider_in_use`: a custom agent, a queued run or a queued chat turn names the model."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_model_provider`, with the fields to fix."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidModelProviderError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+model-providers-default-model:
+  put:
+    operationId: setDefaultModel
+    x-audit: { action: model_provider.update, target: { kind: model_provider } }
+    x-surfaces:
+      cli: [observebase models default]
+    summary: Choose the model a run uses when it names none.
+    description: Admin only. A chosen model that is no longer offered is ignored until it is offered again.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/SetDefaultModelRequest"
+    responses:
+      "200":
+        description: The providers with the new default model.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ModelProviderList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrWorkspaceNotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_model_provider`: the workspace doesn't offer the model."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidModelProviderError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

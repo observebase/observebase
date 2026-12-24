@@ -1,0 +1,320 @@
+datasources:
+  get:
+    operationId: listDatasources
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_datasources]
+      cli: [observebase doctor, observebase datasources list]
+    summary: List datasources with their health and dashboard usage.
+    description: >-
+      Never returns an address or credentials.
+      When a check failed, `failure_kind` says whether to wait or to change the settings.
+      A failing datasource answers from its last check and is checked again in the background (`rechecking`).
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: One status per configured datasource.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createDatasource
+    x-audit: { action: datasource.create, target: { kind: datasource } }
+    x-surfaces:
+      cli: [observebase datasources add]
+    summary: Add a datasource in the app.
+    description: >-
+      Admin only.
+      Encrypts the credentials and uses the datasource at once; other server processes follow within 15 seconds.
+      The host must pass the outbound allowlist, and a domain name is added to it when the list isn't set by configuration.
+      Link-local, unspecified and multicast addresses are always refused.
+      The app can hold 100 datasources.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/DatasourceDraft"
+    responses:
+      "201":
+        description: The datasource is in use; credentials are never returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceConfig"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden_role`, `outbound_domain_not_allowed`, or `private_address_refused` (an address on the server's private network needs a Superuser).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: >-
+          `uid_taken`, `secret_key_missing` (credentials need `OBSERVEBASE_SECRET_KEY`), or `restricted_content`: the audience is `admins`, but others can read content that uses the datasource.
+          `items` lists up to 20 of these to move, `unlisted` counts the rest, and `hidden` those in users' My Dashboards.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_datasource` (with the fields to fix), `too_many_datasources` (100), `datasource_limit` (the workspace's limit) or `too_many_domains` (the outbound allowlist is full).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/InvalidDatasourceError"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+datasources-uid-recheck:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: recheckDatasource
+    x-audit: { none: "refreshes the health status of a datasource", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [recheck_datasource]
+      cli: [observebase datasources recheck]
+    summary: Run a fresh health check on one datasource now.
+    description: >-
+      Checks now and returns the new status, or the last check when it is under 2 seconds old.
+      `failure_kind` says whether to wait or to change the settings.
+    responses:
+      "200":
+        description: The datasource's status after the check.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceStatus"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+datasources-test:
+  post:
+    operationId: testDatasource
+    x-audit: { action: datasource.test, target: { kind: datasource } }
+    x-surfaces:
+      cli: [observebase datasources test]
+    summary: Test a datasource without saving it.
+    description: |-
+      Admin only. With `base=<uid>` the draft starts from that saved datasource with its credentials. A failed check answers 200 with `healthy: false`, a `message` and a `failure_kind`. Each test is audited, because it sends credentials to the host.
+
+      A stored credential is never sent to a new address or username: send it again in `secrets` or remove it with `clear_secrets`. The outbound allowlist applies, and a test never adds to it.
+    parameters:
+      - name: base
+        in: query
+        required: false
+        schema:
+          type: string
+        description: The uid of a saved app datasource to start from.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/DatasourceDraft"
+    responses:
+      "200":
+        description: The result of the health check.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceTestResult"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden_role`, `outbound_domain_not_allowed`, or `private_address_refused` (an address on the server's private network needs a Superuser).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `base` names a datasource from the file or a built-in one (`datasource_read_only`), or `OBSERVEBASE_SECRET_KEY` isn't set (`secret_key_missing`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_datasource` (with the fields to fix), or `secret_required` (a stored credential would go to a new address or username).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/InvalidDatasourceError"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+datasources-uid:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  patch:
+    operationId: updateDatasource
+    x-audit: { action: datasource.update, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      cli: [observebase datasources edit]
+    summary: Change a datasource added in the app.
+    description: >-
+      Admin only.
+      A field or credential left out keeps its value;
+      `clear_secrets` removes credentials.
+      `uid` and `type` can't change.
+      After a change of address or username, send every stored credential again in `secrets` or remove it.
+      The change applies at once here and within 15 seconds on other server processes.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/DatasourceDraft"
+    responses:
+      "200":
+        description: The changed datasource; credentials are not returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceConfig"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden_role`, `outbound_domain_not_allowed`, or `private_address_refused` (an address on the server's private network needs a Superuser).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `datasource_read_only` (from the file or built in), `secret_key_missing`, `datasource_changed` (changed meanwhile), or `restricted_content`: the audience is `admins`, but others can read content that uses the datasource.
+          `items` lists up to 20 of these to move, `unlisted` counts the rest, and `hidden` those in users' My Dashboards.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_datasource` (with the fields to fix), or `secret_required`: send every stored credential again in `secrets`, or remove it with `clear_secrets`.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/InvalidDatasourceError"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteDatasource
+    x-audit: { action: datasource.delete, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      cli: [observebase datasources remove]
+    summary: Remove a datasource added in the app.
+    description: Admin only. Refused while a saved search or the latest version of a dashboard uses it.
+    responses:
+      "204":
+        description: The datasource is removed.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          From the file or built in (`datasource_read_only`), or in use (`datasource_in_use`, listing what the caller can see, with the rest in `hidden`).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/DatasourceInUseError"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+datasources-uid-config:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getDatasourceConfig
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      cli: [observebase datasources get]
+    summary: Read the definition of a datasource added in the app.
+    description: >-
+      Admin only.
+      Returns the address, the login and `secrets_set`, the names of the stored credentials, never their values.
+      A datasource from the file or a built-in one answers 409 `datasource_read_only`.
+    responses:
+      "200":
+        description: The definition without credentials.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceConfig"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The datasource is from the file or built in (`datasource_read_only`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

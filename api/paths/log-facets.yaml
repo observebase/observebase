@@ -1,0 +1,119 @@
+datasources-uid-log-facets:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: logFacets
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [log_facets]
+      cli: [observebase logs]
+    summary: Count the top values of each field a logs query matches.
+    description: |-
+      A field with `exact` false is counted from the newest `sample` lines.
+
+      - **Loki**: index labels are counted exactly, but in bytes (`unit`). Parsed fields and structured metadata are sampled.
+      - **ClickHouse**: every column is counted exactly. The query must be one SELECT.
+
+      Without `fields`, counts every Loki label and field, or the ClickHouse columns and the top 20 `LogAttributes` keys. The limits of agent queries apply.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, from, to]
+            properties:
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+                description: The logs query the page runs.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              timezone:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: The IANA time zone for relative times such as `now/d`.
+              fields:
+                type: array
+                minItems: 1
+                maxItems: 50
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                description: The fields to count. On ClickHouse a result column or `LogAttributes.<key>`.
+              limit:
+                type: integer
+                minimum: 1
+                maximum: 50
+                default: 10
+                description: Values per field.
+              sample:
+                type: integer
+                minimum: 100
+                maximum: 5000
+                default: 1000
+                description: Newest lines to read for fields that can't be counted exactly.
+    responses:
+      "200":
+        description: The top values of each field.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LogFacets"
+      "400":
+        description: "`invalid_request` (also when the datasource holds no logs) or `query_too_long` (over 64 KiB)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `query_invalid` (also for a Loki metric query, a ClickHouse UNION, INTERSECT, EXCEPT or LIMIT BY, or an unknown field), `query_forbidden`, `limit_exceeded` or `unknown_macro`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

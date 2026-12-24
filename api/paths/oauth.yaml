@@ -1,0 +1,181 @@
+oauth-requests-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getConnectionRequest
+    x-audit: { none: "reads a pending consent request; the decision is recorded", target: { kind: connection_request, id: path.id } }
+    summary: Read an MCP client's request to connect as the caller.
+    description: >-
+      For the consent page.
+      A request lives 10 minutes and is answered once.
+      `client.name` is unverified;
+      `redirect_host` is where the browser goes next.
+      When `workspace` is null, the user picks one.
+      Only the browser that started the request can read it.
+      A service-account key gets 403 `forbidden`.
+    responses:
+      "200":
+        description: The pending connection request.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, client, user, workspace, replaces_grant, expires_at]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                client:
+                  type: object
+                  additionalProperties: false
+                  required: [id, name, registered_at, redirect_host, local]
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                      nullable: true
+                    registered_at:
+                      type: string
+                      format: date-time
+                    redirect_host:
+                      type: string
+                    local:
+                      type: boolean
+                user:
+                  type: object
+                  additionalProperties: false
+                  required: [id, name, email, role]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    email:
+                      type: string
+                    role:
+                      nullable: true
+                      allOf:
+                        - $ref: "../openapi.yaml#/components/schemas/Role"
+                workspace:
+                  type: string
+                  nullable: true
+                replaces_grant:
+                  type: boolean
+                expires_at:
+                  type: string
+                  format: date-time
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden` (not a signed-in user) or `browser_mismatch` (another browser started the connection).
+          The request stays pending.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+oauth-requests-id-approve:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: approveConnectionRequest
+    x-audit: { action: mcp_client.connect, target: { kind: connection_request, id: path.id } }
+    summary: Let an MCP client act as the signed-in user.
+    description: >-
+      Connects the client in the path's workspace, and answers the request for good.
+      Send the browser to `redirect_to`, whose code is valid for 60 seconds.
+      A client connected before is replaced.
+      Only the browser that started the request can answer it.
+      A service-account key gets 403 `forbidden`.
+    responses:
+      "200":
+        description: The request is approved.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [redirect_to]
+              properties:
+                redirect_to:
+                  type: string
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden` (not a signed-in user) or `browser_mismatch` (another browser started the connection).
+          The request stays pending.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`too_many_grants` (20 connected agents) or `wrong_workspace`. The request stays pending."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+oauth-requests-id-deny:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: denyConnectionRequest
+    x-audit: { action: mcp_client.deny, target: { kind: connection_request, id: path.id } }
+    summary: Deny an MCP client's request to connect.
+    description: >-
+      Answers the request for good.
+      Send the browser to `redirect_to`.
+      Only the browser that started the request can answer it.
+      A service-account key gets 403 `forbidden`.
+    responses:
+      "200":
+        description: The request is denied.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [redirect_to]
+              properties:
+                redirect_to:
+                  type: string
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden` (not a signed-in user) or `browser_mismatch` (another browser started the connection).
+          The request stays pending.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

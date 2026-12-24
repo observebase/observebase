@@ -1,0 +1,1054 @@
+dashboards:
+  post:
+    operationId: createDashboard
+    x-audit: { action: dashboard.create, target: { kind: dashboard } }
+    x-surfaces:
+      mcp: [create_dashboard]
+    summary: Create a dashboard from a Spec, checking every query.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [spec]
+            properties:
+              spec:
+                type: object
+                additionalProperties: true
+                description: The ObserveSpec document.
+              summary:
+                type: string
+                maxLength: 500
+                description: A blank or missing summary uses the default `Create dashboard`.
+              folder_id:
+                type: string
+                format: uuid
+                description: Defaults to the caller's My Dashboards, or General for a service-account key.
+    responses:
+      "201":
+        description: The dashboard and its first version.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          The Spec reads an Admin-only datasource, but others can read the folder (`restricted_content`, naming the `datasource`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  get:
+    operationId: listDashboards
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_dashboards]
+      cli: [observebase dashboards list]
+    summary: List the dashboards the caller can see.
+    description: Filters combine with AND. A `cursor` works only with the `order` it came from.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - name: made_by
+        in: query
+        description: >-
+          `me`, `user:<uuid>`, `service_account:<uuid>`, `agent` (the built-in agent), `mcp` (any MCP client) or `mcp:<client>`.
+        schema:
+          type: string
+      - name: datasource
+        in: query
+        description: A datasource uid; only dashboards whose latest version uses it.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: q
+        in: query
+        description: Case-insensitive text in the title or description.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: folder
+        in: query
+        description: Only dashboards in this folder. A folder the caller can't see gives an empty page.
+        schema:
+          type: string
+          format: uuid
+      - name: order
+        in: query
+        description: >-
+          `updated`: last updated first.
+          `folder`: by folder title with General last, then last updated.
+          `views`: most viewed first.
+          `name`: by title.
+        schema:
+          type: string
+          enum: [updated, folder, views, name]
+          default: updated
+      - name: tag
+        in: query
+        description: Only dashboards with every given tag.
+        style: form
+        explode: true
+        schema:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9_.-]{0,39}$"
+      - name: problem
+        in: query
+        description: >-
+          Only dashboards with this problem, as in `GET /dashboard-health`.
+          `any` also matches a dashboard waiting for a recheck or with a repair on record.
+        schema:
+          type: string
+          enum: [any, no_data, query_failed, variable_failed, duplicate_title, unopened]
+      - name: exclude_audit
+        in: query
+        description: Leave out the dashboards in the built-in Audit folder.
+        schema:
+          type: boolean
+          default: false
+    responses:
+      "200":
+        description: One page of dashboards.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [dashboards, next_cursor, total_count]
+              properties:
+                dashboards:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/DashboardListItem"
+                next_cursor:
+                  $ref: "../openapi.yaml#/components/schemas/NextCursor"
+                total_count:
+                  $ref: "../openapi.yaml#/components/schemas/TotalCount"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-tags:
+  get:
+    operationId: listDashboardTags
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase dashboards tags]
+    summary: List dashboard tags with their dashboard counts.
+    parameters:
+      - name: exclude_audit
+        in: query
+        description: Leave out the dashboards in the built-in Audit folder.
+        schema:
+          type: boolean
+          default: false
+    responses:
+      "200":
+        description: Every tag in use, at most 500, ordered by name.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tags]
+              properties:
+                tags:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [tag, dashboards]
+                    properties:
+                      tag:
+                        type: string
+                        pattern: "^[a-z0-9][a-z0-9_.-]{0,39}$"
+                      dashboards:
+                        type: integer
+                        minimum: 1
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getDashboard
+    x-audit: { action: dashboard.view, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [get_dashboard, get_panels]
+      cli: [observebase dashboards show]
+    summary: Get a dashboard with its latest version.
+    description: "`draft` is the caller's own unsaved draft from a revise run; nobody else's is returned."
+    responses:
+      "200":
+        description: The dashboard, its latest version and the caller's draft.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardView"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: moveDashboard
+    x-audit: { action: dashboard.move, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [move_dashboard]
+      cli: [observebase dashboards move]
+    summary: Move a dashboard to another folder.
+    description: >-
+      Needs Edit on the dashboard and the target folder.
+      A move creates no version.
+      Moving a dashboard out of My Dashboards shares it with the folder's readers; moving into My Dashboards answers 409 `personal_folder`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [folder_id]
+            properties:
+              folder_id:
+                type: string
+                format: uuid
+    responses:
+      "200":
+        description: The dashboard in its new folder with its latest version.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `personal_folder`;
+          `restricted_content` (it reads an Admin-only datasource) or `restricted_answer` (it holds an answer that read one), when others can read the folder;
+          `admins_only_folder` (it has an active public link, and only Admins can read the folder); or `provisioned` (a starter dashboard; duplicate it instead).
+          A `restricted_answer` with `reason` `run_in_flight` can succeed once the run ends.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteDashboard
+    x-audit: { action: dashboard.delete, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      cli: [observebase dashboards delete]
+    summary: Move a dashboard to the trash.
+    description: >-
+      Needs Edit.
+      The dashboard and its public links answer 404 at once.
+      After the workspace's `trash_retention` (30 days by default) it is deleted for good with its versions and comments, but not its agent runs.
+      Until then, `POST /dashboards/{id}/restore` brings it back.
+      Refused while the run that created it is in progress.
+    responses:
+      "204":
+        description: The dashboard is in the trash.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The agent is still creating this dashboard (`dashboard_being_created`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-restore:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: restoreDeletedDashboard
+    x-audit: { action: dashboard.undelete, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      cli: [observebase trash restore]
+    summary: Restore a dashboard from the trash.
+    description: >-
+      Needs Edit on the dashboard's folder.
+      Brings it back there with its versions, comments and import record.
+      Its title can then repeat another one.
+    responses:
+      "200":
+        description: The restored dashboard with its latest version.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-versions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listDashboardVersions
+    x-audit: { none: "list read; lists are not recorded", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [list_dashboard_versions]
+      cli: [observebase dashboards versions]
+    summary: List a dashboard's versions, newest first.
+    description: Specs are left out. Page with `offset` or `cursor`, not both.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of version metadata.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [versions, next_cursor, total_count]
+              properties:
+                versions:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/VersionMeta"
+                next_cursor:
+                  $ref: "../openapi.yaml#/components/schemas/NextCursor"
+                total_count:
+                  $ref: "../openapi.yaml#/components/schemas/TotalCount"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createDashboardVersion
+    x-audit: { action: dashboard.update, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [update_dashboard, update_panels]
+    summary: Save a new version, checking every query.
+    description: |-
+      When `parent_version` isn't the latest version, the save answers 409. With `merge: auto`, changes that don't overlap are merged instead (`merged_from`). Repeating the latest version exactly answers 200 with `Idempotent-Replay: true`, so a retry is safe.
+
+      A failing query answers 422 `invalid_spec`, unless the parent already lists the panel or variable in `unverified` and nothing it runs changed. An unchanged panel that now times out, or finds no data after a longer default time range, is saved as unverified too.
+
+      Without Edit the save answers 403. With `propose_if_needed`, a caller who can comment, or a connection in propose mode, gets a proposal and a 202.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [spec, summary, parent_version]
+            properties:
+              spec:
+                type: object
+                additionalProperties: true
+                description: The ObserveSpec document.
+              summary:
+                type: string
+                minLength: 1
+                maxLength: 500
+              parent_version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              merge:
+                type: string
+                enum: [auto]
+                description: Merge a stale save onto the latest version when nothing overlaps.
+              propose_if_needed:
+                type: boolean
+                default: false
+                description: >-
+                  Save a proposal instead of answering 403 when the caller can only comment or their connection is in propose mode.
+    responses:
+      "200":
+        description: The request repeats the latest version, which is returned.
+        headers:
+          Idempotent-Replay:
+            required: true
+            schema:
+              type: string
+              enum: ["true"]
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardVersionSaved"
+      "201":
+        description: The new version.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardVersionSaved"
+      "202":
+        description: A new proposal, or a revision of the caller's open one; no version was saved.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ProposalCreated"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict`, with `latest_version`;
+          `restricted_content`, when it reads an Admin-only datasource but others can read the folder; or `provisioned`, for a starter dashboard (duplicate it instead).
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/VersionConflict"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-versions-version:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+  get:
+    operationId: getDashboardVersion
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [get_dashboard]
+      cli: [observebase dashboards show]
+    summary: Get one version of a dashboard with its Spec.
+    description: Send `If-None-Match` with the `ETag` to get 304 when nothing changed.
+    responses:
+      "200":
+        description: The dashboard summary and the requested version.
+        headers:
+          ETag:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "304":
+        $ref: "../openapi.yaml#/components/responses/NotModified"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-versions-version-restore:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+  post:
+    operationId: restoreDashboardVersion
+    x-audit: { action: dashboard.restore, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [restore_dashboard_version]
+      cli: [observebase dashboards restore]
+    summary: Restore an earlier version as a new one.
+    description: >-
+      Checks the Spec and its datasource references but runs no query, so a datasource that is down doesn't block a restore.
+      Copies the old version's `unverified` list.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [parent_version]
+            properties:
+              parent_version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              summary:
+                type: string
+                maxLength: 500
+                description: Defaults to `Restore version {version}`.
+    responses:
+      "201":
+        description: The new version, with `restored_from`, and a `warning` when a file manages the dashboard.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardVersionSaved"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict`, with `latest_version`;
+          `restricted_content`, when it reads an Admin-only datasource but others can read the folder; or `provisioned`, for a starter dashboard (duplicate it instead).
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/VersionConflict"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-panels:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: patchDashboardPanels
+    x-audit: { action: dashboard.update, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [update_panels]
+      cli: [observebase dashboards panels]
+    summary: Add, replace, remove or move panels in a new version.
+    description: >-
+      Merges like `POST /dashboards/{id}/versions` with `merge: auto`.
+      Runs only the queries of the changed panels and variables, or all of them when `dashboard.time` changes.
+      Repeating the same request answers 200 with `Idempotent-Replay: true`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [summary, parent_version]
+            properties:
+              upsert:
+                type: array
+                maxItems: 50
+                items:
+                  type: object
+                  additionalProperties: true
+                description: >-
+                  Complete panels, matched by `id`: a known ID replaces that panel, a new one adds it.
+                  Without `gridPos` a panel keeps its position.
+              delete:
+                type: array
+                maxItems: 50
+                items:
+                  type: string
+                description: IDs of panels to remove; a row only with all its children.
+              layout:
+                type: array
+                maxItems: 200
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id]
+                  properties:
+                    id:
+                      type: string
+                    gridPos:
+                      type: object
+                      additionalProperties: true
+                    row:
+                      type: string
+                      description: The row to move the panel into; an empty string means the top level.
+                description: Moves of existing panels.
+              variables:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                description: The complete variable list; replaces the existing one.
+              dashboard:
+                type: object
+                additionalProperties: false
+                properties:
+                  time:
+                    type: object
+                    additionalProperties: true
+                  title:
+                    type: string
+                  tags:
+                    type: array
+                    items:
+                      type: string
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                description: Dashboard-level values to replace; a key left out is kept.
+              summary:
+                type: string
+                minLength: 1
+                maxLength: 500
+              parent_version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              propose_if_needed:
+                type: boolean
+                default: false
+                description: >-
+                  Save a proposal instead of answering 403 when the caller can only comment or their connection is in propose mode.
+              accept_empty:
+                type: boolean
+                default: false
+                description: >-
+                  Save panels whose queries return no data, as unverified, instead of refusing them with `query_empty`.
+                  A service-account key gets 403 `user_session_required`.
+    responses:
+      "200":
+        description: The request repeats the latest version, which is returned.
+        headers:
+          Idempotent-Replay:
+            required: true
+            schema:
+              type: string
+              enum: ["true"]
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardVersionSaved"
+      "201":
+        description: The new version.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardVersionSaved"
+      "202":
+        description: A new proposal, or a revision of the caller's open one; no version was saved.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ProposalCreated"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict`, with `latest_version`;
+          `restricted_content`, when it reads an Admin-only datasource but others can read the folder; or `provisioned`, for a starter dashboard (duplicate it instead).
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/VersionConflict"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-duplicate:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: duplicateDashboard
+    x-audit: { action: dashboard.create, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [duplicate_dashboard]
+      cli: [observebase dashboards duplicate]
+    summary: Copy the latest version to a new dashboard.
+    description: >-
+      Needs View on the dashboard and Create in the target folder.
+      Runs no query.
+      Versions, comments, agent runs and the import record stay with the original.
+      A dashboard that holds an answer from Admin-only data can be copied only into a folder that only Admins can read.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title]
+            properties:
+              title:
+                type: string
+                description: Follows the rules of a Spec title.
+              folder_id:
+                type: string
+                format: uuid
+                description: >-
+                  Defaults to the source's folder when the caller can create there, else My Dashboards, or General for a service-account key.
+    responses:
+      "201":
+        description: The new dashboard and its first version.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          Others can read the folder, but the dashboard reads an Admin-only datasource (`restricted_content`, naming the `datasource`) or holds an answer that read one (`restricted_answer`).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-diff:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: diffDashboardVersions
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [diff_dashboard_versions]
+      cli: [observebase dashboards diff]
+    summary: List the structural changes between two versions of a dashboard.
+    parameters:
+      - name: from
+        in: query
+        description: Defaults to `to` minus one. `0` compares with an empty document.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+      - name: to
+        in: query
+        description: Defaults to the latest version.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    responses:
+      "200":
+        description: The changes from `from` to `to`.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from, to, changes]
+              properties:
+                from:
+                  type: integer
+                  minimum: 0
+                to:
+                  type: integer
+                  minimum: 1
+                changes:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/SpecChange"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-views:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getDashboardViews
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [get_dashboard]
+      cli: [observebase dashboards show]
+    summary: Count a dashboard's views in the last 30 days.
+    description: >-
+      Needs View.
+      Counts user-days: one for each user and UTC day, today included.
+      `GET /dashboards` returns the same `view_count`.
+    responses:
+      "200":
+        description: The count and the window it covers.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [view_count, window_days]
+              properties:
+                view_count:
+                  type: integer
+                  minimum: 0
+                window_days:
+                  type: integer
+                  minimum: 1
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: recordDashboardView
+    x-audit: { none: "recently opened counter; the view is recorded by GET /dashboards/{ id }", target: { kind: dashboard, id: path.id } }
+    summary: Record that the caller opened the dashboard.
+    description: >-
+      Needs View.
+      Counts the caller once for each UTC day, for `view_count` and the health list.
+      A service-account key gets 204 and isn't counted.
+    responses:
+      "204":
+        description: The open is recorded, or there was nothing to record.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-viewers:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listDashboardViewers
+    x-audit: { none: "list read; lists are not recorded", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [list_dashboard_viewers]
+      cli: [observebase dashboards viewers]
+    summary: List the other users who have the dashboard open now.
+    description: Needs View. Lists the other users whose open dashboard page reported in the last 45 seconds, by name.
+    responses:
+      "200":
+        description: The users looking at the dashboard now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardViewers"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: reportDashboardViewer
+    x-audit: { none: "presence ping; the view is recorded by GET /dashboards/{ id }", target: { kind: dashboard, id: path.id } }
+    summary: Report the caller as a viewer of a dashboard.
+    description: >-
+      Needs View.
+      Lists the caller for 45 seconds, so repeat it while the page is open, and returns the other viewers.
+      A service-account key gets the list and isn't recorded.
+    responses:
+      "200":
+        description: The other users looking at the dashboard now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardViewers"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

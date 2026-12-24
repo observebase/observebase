@@ -1,0 +1,110 @@
+datasources-uid-tail:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: tailLogs
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      cli: [observebase logs]
+    summary: Stream new log lines as Server-Sent Events.
+    description: |-
+      Polls the datasource every second. After `ready`, the stream sends:
+
+      - `lines`: `{"frames","newest","truncated"}`, oldest first, in the shape of panel data with a `TimeNs` string field. `partial` and `warning` are set when a poll missed something.
+      - `error`: `{"error","code"}`, and the stream ends. A slow datasource is retried five times first.
+
+      A query that can't run answers JSON instead of a stream. The query is a Loki log query, one ClickHouse SELECT with `Timestamp`, or an Elasticsearch or OpenSearch query without aggregations. A caller can hold 5 tails, the server process 200. Each tail is audited with its query.
+    parameters:
+      - name: query
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 65536
+        description: The query the logs page runs.
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description: Where to start, such as `now-30s`. In the past; 10 seconds ago by default.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 500
+        description: The most lines one poll returns.
+      - name: timezone
+        in: query
+        required: false
+        schema:
+          type: string
+        description: The IANA zone for a relative `from`; UTC by default.
+    responses:
+      "200":
+        description: An open `text/event-stream`.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      "400":
+        description: "`invalid_request` (also when the datasource holds no logs) or `query_too_long` (over 64 KiB)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: >-
+          `query_invalid` (also for a Loki metric query, a ClickHouse query without `Timestamp` or with a set operator, or aggregations), `query_forbidden`, `limit_exceeded` or `unknown_macro`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: "`too_many_streams` (5 tails for each caller) or `too_many_requests`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "502":
+        description: The datasource is unavailable for the first poll.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "503":
+        description: The process holds 200 tails (`too_many_streams`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"

@@ -1,0 +1,376 @@
+workspaces:
+  get:
+    operationId: listWorkspaces
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase workspaces list]
+    summary: List the install's workspaces.
+    description: For signed-in Superusers, in the Enterprise edition. By creation time, with suspended and deleting ones.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: Every workspace that is not purged.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WorkspaceList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createWorkspace
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: workspace.create, target: { kind: workspace } }
+    x-surfaces:
+      cli: [observebase workspaces create]
+    summary: Create a workspace.
+    description: >-
+      For signed-in Superusers, in the Enterprise edition.
+      The slug is used in URLs and in `group=slug:role` mappings and never changes.
+      The workspace starts without members.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateWorkspaceRequest"
+    responses:
+      "201":
+        description: The workspace is created.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Workspace"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "409":
+        description: "`slug_taken`, `license_read_only` (the license ended) or `not_licensed` (it covers one workspace)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+workspaces-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateWorkspace
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: workspace.update, target: { kind: workspace, id: path.id } }
+    x-surfaces:
+      cli: [observebase workspaces rename, observebase workspaces suspend, observebase workspaces resume]
+    summary: Rename, suspend or resume a workspace.
+    description: >-
+      For signed-in Superusers, in the Enterprise edition.
+      While `suspended`, nobody can open the workspace, and its jobs, triggers and webhooks stop.
+      The first workspace can't be suspended.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateWorkspaceRequest"
+    responses:
+      "200":
+        description: The workspace after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Workspace"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`first_workspace` or `invalid_transition`."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteWorkspace
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: workspace.delete, target: { kind: workspace, id: path.id } }
+    x-surfaces:
+      cli: [observebase workspaces delete]
+    summary: Delete a workspace and its data.
+    description: >-
+      For signed-in Superusers, in the Enterprise edition.
+      The workspace closes at once, and a job then deletes its data and keys.
+      This can't be undone.
+      Audit events stay until their retention ends.
+      The first workspace can't be deleted.
+    responses:
+      "200":
+        description: The workspace, now deleting.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Workspace"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`first_workspace`, or `invalid_transition` (already deleting)."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+workspaces-id-members:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listWorkspaceMembers
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase members list]
+    summary: List a workspace's members, earliest first.
+    description: For signed-in Superusers, in the Enterprise edition. By joining time.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of members.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WorkspaceMemberList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+workspaces-id-members-userid:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: setWorkspaceMember
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: member.set_role, target: { kind: workspace, id: path.id } }
+    x-surfaces:
+      cli: [observebase members set]
+    summary: Add a user to a workspace or change their role.
+    description: >-
+      For signed-in Superusers, in the Enterprise edition.
+      The user must have signed in once.
+      A role that `OBSERVEBASE_ADMIN_EMAILS`, being the first user or a group mapping gives is `role_locked`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/SetWorkspaceMemberRequest"
+    responses:
+      "200":
+        description: The member with their role.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WorkspaceMember"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`role_locked`, `last_admin` or `workspace_deleting`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: removeWorkspaceMember
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: member.remove, target: { kind: workspace, id: path.id } }
+    x-surfaces:
+      cli: [observebase members remove]
+    summary: Remove a user from a workspace.
+    description: >-
+      For signed-in Superusers, in the Enterprise edition.
+      Removes the membership, teams and folder grants, and disconnects the user's agents.
+      Their work stays.
+      A membership that the server's settings or a group mapping give is `role_locked`.
+    responses:
+      "204":
+        description: The user is no longer a member.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`role_locked`, `last_admin` or `workspace_deleting`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+install-superusers-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: grantInstallSuperuser
+    x-scope: install
+    x-audit: { action: install_superuser.grant, target: { kind: user, id: path.id } }
+    x-surfaces:
+      cli: [observebase install-superusers grant]
+    summary: Make a user a Superuser.
+    description: >-
+      For signed-in Superusers.
+      A Superuser passes every Admin check in every workspace, reads other people's private chats, runs, builds, unsaved answers and My Dashboards, and manages workspaces and users.
+    responses:
+      "204":
+        description: The user is a Superuser.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: revokeInstallSuperuser
+    x-scope: install
+    x-audit: { action: install_superuser.revoke, target: { kind: user, id: path.id } }
+    x-surfaces:
+      cli: [observebase install-superusers revoke]
+    summary: Stop a user being a Superuser.
+    description: >-
+      For signed-in Superusers.
+      A grant from `OBSERVEBASE_ADMIN_EMAILS` or being the first user is `role_locked`, and the last Superuser stays.
+    responses:
+      "204":
+        description: The user is not a Superuser.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`role_locked`, or `last_admin` (the last Superuser)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+install-users:
+  get:
+    operationId: listInstallUsers
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase install-superusers list]
+    summary: List everyone who has signed in, earliest first.
+    description: For signed-in Superusers, in the Enterprise edition. Use it to find an id for a workspace.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of users.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InstallUserList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

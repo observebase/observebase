@@ -1,0 +1,668 @@
+custom-agents:
+  get:
+    operationId: listCustomAgents
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_custom_agents]
+      cli: [observebase agents list]
+    summary: List custom agents.
+    description: >-
+      The agents the caller owns or whose observation they can view, and every agent for an Admin; last changed first.
+      `runs` is null here.
+      While the built-in agent is off for the workspace, agents that aren't paused by their owner or stopped read `paused_admin`.
+    parameters:
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum: [active, paused, paused_budget, paused_admin, stopped_lost_access, unreachable]
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of custom agents.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createCustomAgent
+    x-audit: { action: custom_agent.create, target: { kind: custom_agent } }
+    x-surfaces:
+      mcp: [create_custom_agent]
+      cli: [observebase agents create, observebase agents add]
+    summary: Create a custom agent.
+    description: |-
+      Needs the Editor role. The caller becomes the owner, and the agent runs as its owner. Creates one observation for the agent's findings, and any `triggers`, or nothing at all when a check fails.
+
+      - `datasource_uids` and `folder_ids` limit what its runs read. Both empty means everything the owner can read.
+      - `tools` lists the investigation tools its runs can call besides the built-in ones.
+      - `model` must have a price, so that the budget holds. `cost_cap_usd` caps one run, 1 by default, within the server's own limit.
+      - `tell_user_ids` and `tell_team_ids` name who is told in their inbox when a run that a trigger started reports a finding. A run started by hand tells no one.
+      - `draft_run_id`, sent alone, creates the agent from a draft of the caller's.
+      - `build_new` records that the caller chose to add an agent although one already watches the same thing.
+
+      With `protocol` `a2a`, an Admin connects an outside agent from its card. Its host must be on the outbound allowlist and https. A private address needs `allow_private`, and on a server that can have several workspaces also a Superuser or `OBSERVEBASE_PRIVATE_NETWORKS`. `secret` is stored encrypted and never returned. Its cost caps are not enforced. A workspace can have 20 A2A agents.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateCustomAgentRequest"
+    responses:
+      "201":
+        description: The custom agent.
+        headers:
+          Location:
+            description: The path of the custom agent.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_custom_agent`, `custom_agent_name_taken`, `scope_not_readable` (the owner can't read it), `tool_not_allowed`, `model_unpriced`, `invalid_trigger`, `trigger_limit`, `a2a_agent_limit`, or an unusable card:
+          `a2a_card_unreachable`, `a2a_card_refused` (address not allowed), `a2a_card_invalid`, `a2a_no_supported_binding` or `a2a_auth_not_offered`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-a2a-card:
+  post:
+    operationId: previewA2ACustomAgentCard
+    x-audit: { none: "read only; nothing is saved" }
+    summary: Read an A2A agent's card without adding the agent.
+    description: >-
+      Admin only.
+      Fetches the card under the address rules of `POST /custom-agents` and returns its name, binding, endpoint and skills.
+      Saves nothing and sends the agent no credential.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/PreviewA2ACardRequest"
+    responses:
+      "200":
+        description: The card.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/A2ACardPreview"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "422":
+        description: >-
+          `a2a_card_unreachable`, `a2a_card_refused`, `a2a_card_invalid`, `a2a_no_supported_binding`, or `invalid_custom_agent` for a bad `card_url`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agent-tools:
+  get:
+    operationId: listCustomAgentTools
+    x-audit: { none: "read; lists are not recorded" }
+    summary: List the tools a custom agent may be given.
+    description: >-
+      The tools the caller can give a new agent.
+      With `agent_id`, the tools that agent's owner can give it, for the owner while they are an Editor, and Admins.
+      MCP source tools appear only while a source is open to the owner.
+    parameters:
+      - name: agent_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: The tools.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentTools"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getCustomAgent
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    x-surfaces:
+      mcp: [get_custom_agent]
+      cli: [observebase agents get]
+    summary: Read one custom agent with its last runs.
+    description: >-
+      For the owner, Admins and anyone who can view the agent's observation.
+      `runs` holds the last 10 runs for the owner and Admins, and is null for others.
+      `observation_id` is null when the observation was deleted; the next run makes a new one.
+      A deleted agent stays readable with `deleted_at` set, and any change to it answers 404.
+    responses:
+      "200":
+        description: The custom agent.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateCustomAgent
+    x-audit: { action: custom_agent.update, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      mcp: [update_custom_agent]
+      cli: [observebase agents update]
+    summary: Change a custom agent.
+    description: |-
+      For the owner while they are an Editor, and Admins; an A2A agent only for Admins. A sent field replaces the saved value, and an empty `model` or `effort` clears it. Changed fields are checked against the owner's access. A rename renames the observation too. A stopped agent stays stopped.
+
+      An A2A agent takes only its own fields. If its card moves to another host, send `secret` again or clear `auth_kind`, so that the stored credential isn't sent there.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateCustomAgentRequest"
+    responses:
+      "200":
+        description: The custom agent as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The codes of `POST /custom-agents`, or `a2a_secret_needed` when a card moved to another host.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteCustomAgent
+    x-audit: { action: custom_agent.delete, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      cli: [observebase agents delete]
+    summary: Delete a custom agent.
+    description: >-
+      For the owner and Admins; an A2A agent only for Admins.
+      Deletes its triggers and drafts and frees its name.
+      Its observation, findings, chat and replies stay, and queued runs fail with `custom_agent_refused`.
+    responses:
+      "204":
+        description: The custom agent is gone.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-pause-all:
+  post:
+    operationId: pauseAllCustomAgents
+    x-audit: { action: custom_agent.pause_all, target: { kind: custom_agent } }
+    x-surfaces:
+      cli: [observebase agents pause-all]
+    summary: Pause every custom agent in the workspace at once.
+    description: >-
+      Admin only.
+      Moves every `active` and `paused_budget` agent to `paused_admin`.
+      After that only a user's Run now starts one, until `POST /custom-agents/resume-all`.
+    responses:
+      "200":
+        description: How many agents moved.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentsMoved"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-resume-all:
+  post:
+    operationId: resumeAllCustomAgents
+    x-audit: { action: custom_agent.resume_all, target: { kind: custom_agent } }
+    x-surfaces:
+      cli: [observebase agents resume-all]
+    summary: Resume every custom agent an Admin paused.
+    description: >-
+      Admin only.
+      Makes every `paused_admin` agent `active`; one over its monthly budget goes back to `paused_budget` within a minute.
+    responses:
+      "200":
+        description: How many agents moved.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentsMoved"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-pause:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: pauseCustomAgent
+    x-audit: { action: custom_agent.pause, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      mcp: [pause_custom_agent]
+      cli: [observebase agents pause]
+    summary: Pause an active custom agent.
+    description: >-
+      For the owner and Admins.
+      A paused agent refuses Run now, and its queued runs fail with `custom_agent_refused`.
+    responses:
+      "200":
+        description: The paused custom agent.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The action is not allowed in the agent's state (`invalid_transition`).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-resume:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: resumeCustomAgent
+    x-audit: { action: custom_agent.resume, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      mcp: [resume_custom_agent]
+      cli: [observebase agents resume]
+    summary: Resume a paused or stopped custom agent.
+    description: >-
+      For the owner while they are an Editor, and Admins.
+      `paused_budget` and `paused_admin` agents answer 409 `invalid_transition`: raise `monthly_cap_usd` or wait for the next month, or use `POST /custom-agents/resume-all`.
+      The owner must still be able to read the agent's scope.
+    responses:
+      "200":
+        description: The active custom agent.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The action is not allowed in the agent's state (`invalid_transition`).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "422":
+        description: The owner can't read part of the scope anymore (`scope_not_readable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-run:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: runCustomAgent
+    x-audit: { action: custom_agent.run, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      mcp: [run_custom_agent]
+      cli: [observebase agents run]
+    summary: Run a custom agent now.
+    description: >-
+      For the owner while they are an Editor, and Admins.
+      Starts an investigation as the owner; its finding lands in the agent's observation.
+      The run costs at most `cost_cap_usd` or what is left of `monthly_cap_usd`.
+      Follow it with `GET /runs/{id}`.
+      The refusals of `POST /runs` apply too.
+      An A2A agent gets the prompt `Run now`, with no model price or budget check.
+    responses:
+      "202":
+        description: The run was queued.
+        headers:
+          Location:
+            description: The path of the run.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentStarted"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `invalid_transition` (the agent isn't active, with a `reason`), `custom_agent_budget_spent`, `custom_agent_stopped` (the owner lost access to the scope), `owner_below_editor` or `builtin_agent_off`.
+          No run starts.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "422":
+        description: The agent's model has no price (`model_unpriced`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: Too many requests are running or waiting.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "503":
+        description: The built-in agent has no model set up.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-versions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listCustomAgentVersions
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_agent_versions]
+      cli: [observebase agents versions]
+    summary: List the versions of a custom agent's definition.
+    description: >-
+      Newest first, for anyone who can see the agent.
+      Each change to the definition, including adding or removing a trigger, writes a version; pausing, resuming and running don't.
+      `before` and `after` hold the whole definition, and `before` is null for version 1.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of versions.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentVersionList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-versions-version:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  get:
+    operationId: getCustomAgentVersion
+    x-audit: { none: "read; reads are not recorded" }
+    summary: Read one version of a custom agent's definition.
+    description: For anyone who can see the agent. Returns one entry of `GET /custom-agents/{id}/versions`.
+    responses:
+      "200":
+        description: The version.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-versions-version-revert:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  post:
+    operationId: revertCustomAgent
+    x-audit: { action: custom_agent.update, target: { kind: custom_agent, id: path.id } }
+    summary: Make a custom agent's definition what an earlier version held.
+    description: >-
+      For the owner while they are an Editor, and Admins.
+      Applies the old definition as a new version with `restored_from`, checked against the owner's current access.
+      Triggers come back new, without rule state or wake history.
+      An A2A agent answers 422 `invalid_custom_agent`.
+    responses:
+      "200":
+        description: The agent after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+      "400":
+        description: The version isn't a positive integer, or the agent already has its definition (`invalid_request`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The agent's state refuses a change, or the agent changed meanwhile (`version_conflict`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: The definition fails a check now, with the check's code.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-apply-draft:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: applyCustomAgentDraft
+    x-audit: { action: custom_agent.update, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      mcp: [merge_agent_draft]
+    summary: Apply a drafted change to a custom agent.
+    description: |-
+      For the owner while they are an Editor, and Admins. Send the `run_id` of the caller's draft, with the edits made to it, or the whole `draft`: a field left out would clear it, so an incomplete draft answers 400. The change is checked against the owner's access and saved as one version.
+
+      `change.remove_triggers` must name every trigger the draft leaves out. A removed or changed trigger loses its rule state and wake history. An A2A agent answers 422 `invalid_custom_agent`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ApplyCustomAgentDraftRequest"
+    responses:
+      "200":
+        description: The agent after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+      "400":
+        description: "`invalid_request`: a malformed body, a draft that isn't for this agent, or one that changes nothing."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          The agent or a trigger changed after the draft was made (`version_conflict`), or the agent's state refuses a change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The change fails a check, with the check's code.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

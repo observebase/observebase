@@ -1,0 +1,261 @@
+auth-cli-authorize:
+  get:
+    operationId: authorizeCLISignIn
+    x-scope: install
+    x-audit: { none: "records auth.cli_authorize itself, and nothing when it sends the browser to sign in first" }
+    x-surfaces:
+      cli: [observebase login]
+    summary: Start signing in the observebase CLI.
+    description: >-
+      `observebase login --browser` opens this address.
+      It takes only a browser session: an `Authorization` header gets 401, so a token never makes another token.
+      The request waits 10 minutes for consent in the same browser, and a user can have 5 pending.
+      Problems return to `redirect_uri` with `error` (`invalid_request`, `too_many_sign_ins`, `too_many_pending` or `server_error`).
+    security: []
+    parameters:
+      - name: redirect_uri
+        in: query
+        required: true
+        description: Exactly `http://127.0.0.1:<port>/callback` or `http://[::1]:<port>/callback`.
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: true
+        description: Returned unchanged to the redirect URI; 1 to 256 bytes.
+        schema:
+          type: string
+      - name: code_challenge
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code_challenge_method
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [S256]
+      - name: label
+        in: query
+        required: false
+        description: The CLI's host name, shown for consent and in the session list; cut to 64 characters.
+        schema:
+          type: string
+      - name: access
+        in: query
+        required: false
+        description: What the sign-in may do, `read` by default. The token can't widen it later.
+        schema:
+          $ref: "../openapi.yaml#/components/schemas/CLIAccess"
+    responses:
+      "302":
+        description: To `/auth/login`, the consent page, or back to `redirect_uri` with an error.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+      "400":
+        description: The redirect URI isn't a loopback callback; a plain text page.
+        content:
+          text/plain:
+            schema:
+              type: string
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+auth-cli-requests-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getCLISignInRequest
+    x-scope: install
+    x-audit: { none: "reads a pending CLI sign-in; the answer is recorded", target: { kind: cli_login_request, id: path.id } }
+    summary: Read a pending CLI sign-in.
+    description: >-
+      Only the user who started it can read it, in the same browser.
+      An `Authorization` header gets 401, another browser 403 `browser_mismatch`, and an answered or expired request 404.
+    responses:
+      "200":
+        description: The pending sign-in.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CLISignInRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: This browser did not start the sign-in (`browser_mismatch`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+auth-cli-requests-id-approve:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: approveCLISignIn
+    x-scope: install
+    x-audit: { action: auth.cli_approve, target: { kind: cli_login_request, id: path.id } }
+    summary: Allow the observebase CLI to act as the signed-in user.
+    description: >-
+      Works once, with the rules of `GET /auth/cli/requests/{id}`.
+      `redirect_to` is the CLI's loopback address with a one-time `code`, valid for 60 seconds, and its `state`.
+    responses:
+      "200":
+        description: The sign-in is allowed.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CLISignInAnswer"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: Another browser started the sign-in (`browser_mismatch`), or the cross-origin check failed (`csrf_rejected`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+auth-cli-requests-id-deny:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: denyCLISignIn
+    x-scope: install
+    x-audit: { action: auth.cli_approve, target: { kind: cli_login_request, id: path.id } }
+    summary: Cancel a CLI sign-in.
+    description: >-
+      Works once, with the rules of `GET /auth/cli/requests/{id}`.
+      `redirect_to` is the CLI's loopback address with `error=access_denied`.
+    responses:
+      "200":
+        description: The sign-in is cancelled.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CLISignInAnswer"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: Another browser started the sign-in (`browser_mismatch`), or the cross-origin check failed (`csrf_rejected`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+auth-cli-token:
+  post:
+    operationId: exchangeCLISignInCode
+    x-scope: install
+    x-audit: { action: auth.cli_login, target: { kind: cli_session } }
+    x-surfaces:
+      cli: [observebase login]
+    summary: Trade a CLI sign-in code for a user token.
+    description: |-
+      Send the code with its PKCE verifier and redirect URI, and no `Authorization` header. The first attempt uses up the code, right or wrong.
+
+      The token works only as a Bearer on `/api/v1`, with its user's current role and access, for `OBSERVEBASE_CLI_SESSION_TTL`. A `read` sign-in only reads, and no sign-in reaches routes that change credentials, grants, roles, membership or security settings (403 `user_token_scope`, with `needed_sign_in`). A user keeps at most 20 sessions; a new one ends the oldest. An address gets 30 attempts a minute.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CLISignInCode"
+    responses:
+      "200":
+        description: The user token.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CLISignInToken"
+      "400":
+        description: >-
+          `invalid_request` (malformed, or with an `Authorization` header), `invalid_grant` (unknown, used or expired code, or a verifier or redirect URI that doesn't match) or `account_deactivated`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: Too many attempts from this address in a minute (`too_many_requests`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+me-cli-sessions:
+  get:
+    operationId: listMyCLISessions
+    x-scope: install
+    x-audit: { none: "reads the caller's own sessions" }
+    x-surfaces:
+      cli: [observebase sessions list]
+    summary: List the caller's live CLI sessions, newest first.
+    description: A service-account key gets 403 `forbidden`.
+    responses:
+      "200":
+        description: The caller's CLI sessions; `current` marks this one.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CLISessionList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+me-cli-sessions-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: endMyCLISession
+    x-scope: install
+    x-audit: { action: auth.cli_logout, target: { kind: cli_session, id: path.id } }
+    x-surfaces:
+      cli: [observebase logout]
+    summary: End one of your CLI sessions; its token stops at once.
+    description: A service-account key gets 403 `forbidden`.
+    responses:
+      "204":
+        description: The session is ended.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

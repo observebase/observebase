@@ -1,0 +1,367 @@
+custom-agents-id-triggers:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listCustomAgentTriggers
+    x-audit: { none: "read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_agent_triggers]
+      cli: [observebase agents triggers list]
+    summary: List the triggers of a custom agent.
+    description: >-
+      For anyone who can see the agent.
+      Each trigger carries its last firing, and a rule its `rule_status`;
+      `no_data` and `error` never wake the agent.
+    responses:
+      "200":
+        description: The triggers, oldest first.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentTriggers"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createCustomAgentTrigger
+    x-audit: { action: custom_agent.trigger_create, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      mcp: [create_agent_trigger]
+      cli: [observebase agents triggers create]
+    summary: Add a trigger that wakes a custom agent.
+    description: |-
+      For the owner while they are an Editor, and Admins. A trigger is one of:
+
+      - `event`: activity of the kinds in `event.types` that the owner can see, on one dashboard, folder or observation when given.
+      - `rule`: a span metric of one service on one of the agent's Prometheus datasources, held for `hold_seconds` before it fires.
+      - `schedule`: every `interval_seconds`, at least 60.
+
+      A trigger starts the agent as its owner, within the agent's state, budget and scope, and its own writes never wake it. `cooldown_seconds` is the quiet time after a wake: 1800 by default, none for a schedule. With a real model provider a trigger starts `paused`, so it spends nothing until a user resumes it. Limits: 20 triggers for an agent, 200 rules in a workspace.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateCustomAgentTriggerRequest"
+    responses:
+      "201":
+        description: The trigger.
+        headers:
+          Location:
+            description: The path of the agent's triggers.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentTrigger"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: "`invalid_trigger`, `scope_not_readable` (the owner can't read what it names) or `trigger_limit`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-triggers-backtest:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: window_seconds
+      in: query
+      required: false
+      description: How far back to replay, 1 hour to 30 days; 7 days by default.
+      schema:
+        type: integer
+        minimum: 3600
+        maximum: 2592000
+  post:
+    operationId: backtestCustomAgentTrigger
+    x-audit: { none: "read only; nothing is saved" }
+    x-surfaces:
+      mcp: [backtest_agent_trigger]
+      cli: [observebase agents triggers backtest]
+    summary: Replay a draft trigger over a past window.
+    description: |-
+      For the owner while they are an Editor, and Admins. Saves nothing and starts no run. `would_wake` counts the wakes the cooldown would allow. `from` is later than the window's start when the datasource keeps less data or the count was `truncated` at 1000 events.
+
+      `estimated_spend_usd` uses the average cost of the agent's last runs and is null without one; `upper_bound_spend_usd` uses its cost cap for each run.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateCustomAgentTriggerRequest"
+    responses:
+      "200":
+        description: The replay.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentTriggerBacktest"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: The trigger breaks a rule or names something the owner can't read, with the codes of a new trigger.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-triggers-trigger-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: trigger_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateCustomAgentTrigger
+    x-audit: { action: custom_agent.trigger_update, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      mcp: [update_agent_trigger]
+      cli: [observebase agents triggers update]
+    summary: Change, pause or resume a trigger.
+    description: >-
+      For the owner while they are an Editor, and Admins.
+      Replaces the filter, `cooldown_seconds` or `state`.
+      A changed filter or a resume restarts the trigger: an event trigger reads from now on, and a rule goes back to `ok`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateCustomAgentTriggerRequest"
+    responses:
+      "200":
+        description: The trigger.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentTrigger"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: The trigger breaks a rule or names something the owner can't read, with the codes of a new trigger.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteCustomAgentTrigger
+    x-audit: { action: custom_agent.trigger_delete, target: { kind: custom_agent, id: path.id } }
+    x-surfaces:
+      cli: [observebase agents triggers delete]
+    summary: Delete a trigger.
+    description: For the owner while they are an Editor, and Admins. Deletes its wake history too.
+    responses:
+      "204":
+        description: The trigger is gone.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-wakes:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listCustomAgentWakes
+    x-audit: { none: "read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_agent_wakes]
+      cli: [observebase agents wakes]
+    summary: List a custom agent's wakes and refused wakes.
+    description: >-
+      Newest first.
+      A `woke` entry names the run, and a `refused` one its `reason`.
+      Repeated refusals of one trigger leave one entry for each cooldown, at least ten minutes.
+      `resolved_at` says when a rule stopped firing.
+    parameters:
+      - name: trigger_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of wakes.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentWakes"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-threads:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listCustomAgentRunThreads
+    x-audit: { none: "read; lists are not recorded" }
+    summary: List a custom agent's runs as threads.
+    description: >-
+      Newest first, for anyone who can view the agent.
+      A `thread` entry is a wake or Run now with its latest run, finding and reply count;
+      `not_woken` is a refused wake with its reason.
+      `show=findings` keeps runs that reported something, and `show=quiet` runs with nothing to report.
+    parameters:
+      - name: show
+        in: query
+        schema:
+          type: string
+          enum: [all, findings, quiet, not_woken]
+          default: all
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of threads and refused wakes.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentRunThreads"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-backtest:
+  parameters:
+    - name: window_seconds
+      in: query
+      required: false
+      description: How far back to replay, 1 hour to 30 days; 7 days by default.
+      schema:
+        type: integer
+        minimum: 3600
+        maximum: 2592000
+  post:
+    operationId: backtestDraftCustomAgentTrigger
+    x-audit: { none: "read only; nothing is saved" }
+    x-surfaces:
+      mcp: [backtest_agent_trigger]
+      cli: [observebase agents triggers backtest]
+    summary: Replay the trigger of an unsaved custom agent.
+    description: >-
+      Like `POST /custom-agents/{id}/triggers/backtest`, with the caller as the owner, who must be allowed to create custom agents.
+      Saves nothing and starts no run.
+      `estimated_spend_usd` is always null.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/BacktestDraftCustomAgentTriggerRequest"
+    responses:
+      "200":
+        description: The replay.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentTriggerBacktest"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "422":
+        description: The trigger breaks a rule or names something the caller can't read, with the codes of a new trigger.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

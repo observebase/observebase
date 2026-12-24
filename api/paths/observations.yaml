@@ -1,0 +1,1091 @@
+observations:
+  post:
+    operationId: createObservation
+    x-audit: { action: observation.create, target: { kind: observation } }
+    x-surfaces:
+      mcp: [create_observation]
+      cli: [observebase o new]
+    summary: Start an observation, a page of blocks in a folder.
+    description: Needs Edit on the folder. Without `folder_id` it goes to the caller's My Dashboards, then General.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateObservationRequest"
+    responses:
+      "201":
+        description: The observation.
+        headers:
+          Location:
+            required: true
+            description: "`/api/v1/observations/{id}` of the new observation."
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The folder doesn't exist or the caller can't see it.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  get:
+    operationId: listObservations
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_observations]
+      cli: [observebase o list]
+    summary: List observations, most recently changed first.
+    description: >-
+      Observations in the folders the caller can see, without their blocks.
+      A `cursor` works only with the default order; use `offset` with any other.
+    parameters:
+      - name: folder_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: state
+        in: query
+        schema:
+          $ref: "../openapi.yaml#/components/schemas/ObservationState"
+      - name: q
+        in: query
+        description: Title text to look for, ignoring case.
+        schema:
+          type: string
+          maxLength: 200
+      - name: created_by
+        in: query
+        schema:
+          type: string
+          enum: [me]
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum: [updated, created, title]
+          default: updated
+      - name: order
+        in: query
+        description: "`desc` by default, and `asc` when `sort` is `title`."
+        schema:
+          type: string
+          enum: [asc, desc]
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of observations.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getObservation
+    x-audit: { action: observation.view, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [get_observation]
+      cli: [observebase o show]
+    summary: Read one observation with its blocks.
+    description: Requested blocks are shown only to their author and to users who can edit the folder.
+    responses:
+      "200":
+        description: The observation, its folder and the caller's permissions.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateObservation
+    x-audit: { action: observation.update, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [update_observation]
+      cli: [observebase o edit]
+    summary: Change an observation's title or time range.
+    description: >-
+      Needs Edit on the folder.
+      A new title can also rename the chat the observation came from;
+      `chat_rename` says so.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateObservationRequest"
+    responses:
+      "200":
+        description: The observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteObservation
+    x-audit: { action: observation.delete, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      cli: [observebase o delete]
+    summary: Move an observation to the trash.
+    description: >-
+      Needs Manage on the folder, or Edit for the user who started it.
+      The observation goes to the trash with everything in it, its public links stop working and its pins are removed.
+      After `trash_retention` (30 days by default) it is deleted for good, except its agent runs.
+      Refused with `run_in_progress` while an investigation works on it.
+    responses:
+      "204":
+        description: The observation is in the trash.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/ObservationConflict"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-restore:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: restoreDeletedObservation
+    x-audit: { action: observation.undelete, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      cli: [observebase trash restore]
+    summary: Restore an observation from the trash.
+    description: >-
+      Needs what deleting it needs.
+      The observation returns to its folder with its blocks, RCAs, public links and discussion.
+    responses:
+      "200":
+        description: The restored observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-move:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: moveObservation
+    x-audit: { action: observation.move, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [move_observation]
+      cli: [observebase o move]
+    summary: Move an observation to another folder.
+    description: Needs Edit on both folders. A personal folder takes no moves.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/MoveObservationRequest"
+    responses:
+      "200":
+        description: The observation in its new folder.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The observation or the target folder doesn't exist for the caller.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: |-
+          - `invalid_transition`, `personal_folder`.
+          - `restricted_content`: it reads an Admins-only `datasource`, so the folder must be Admins-only too.
+          - `restricted_answer`: it holds an answer from Admin-only data. With `reason` `run_in_flight`, try again after the run.
+          - `admins_only_folder`: one of its RCAs has a public link.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-resolve:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: resolveObservation
+    x-audit: { action: observation.resolve, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [resolve_observation]
+      cli: [observebase o resolve]
+    summary: Close an open observation with a one-line summary.
+    description: Needs Edit on the folder.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ResolveObservationRequest"
+    responses:
+      "200":
+        description: The resolved observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/ObservationConflict"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-reopen:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: reopenObservation
+    x-audit: { action: observation.reopen, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [reopen_observation]
+      cli: [observebase o reopen]
+    summary: Reopen a resolved observation.
+    description: Needs Edit on the folder. The summary stays.
+    responses:
+      "200":
+        description: The reopened observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/ObservationConflict"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-blocks:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: addObservationBlock
+    x-audit: { action: observation.block_add, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [add_block]
+      cli: [observebase o add]
+    summary: Add a block to an observation.
+    description: |-
+      With Edit on the folder the block is `live`; with Comment it is `requested` until an editor keeps or discards it. An observation holds 100 blocks, 24 of them panels and snapshots.
+
+      A `snapshot` freezes a panel block's data as the caller sees it now. A panel added with a service-account key must return data, or it answers 422 `invalid_spec`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/AddObservationBlockRequest"
+    responses:
+      "201":
+        description: The block.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/BlockEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          The Spec reads an Admin-only datasource, but others can read the folder (`restricted_content`, naming the `datasource`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The codes of `ObservationInvalid`, or of panel data when a snapshot's query can't run.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/ValidationError"
+                - $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: A datasource is unavailable (`datasource_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout (`query_timeout`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+observations-id-layout:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: arrangeObservationBlocks
+    x-audit: { action: observation.arrange, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [arrange_blocks]
+      cli: [observebase o arrange]
+    summary: Arrange the blocks of an observation.
+    description: >-
+      Needs Edit on the folder.
+      Sets the order, and each block's `width` and `height` when given; a null `height` is the default.
+      A block left out keeps its place after the one before it.
+      An unknown block refuses the whole request.
+      Block versions don't change, and the last layout wins.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ObservationLayoutRequest"
+    responses:
+      "200":
+        description: The blocks the caller sees, in order.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationLayout"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+blocks-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateObservationBlock
+    x-audit: { action: observation.block_update, target: { kind: block, id: path.id } }
+    x-surfaces:
+      mcp: [update_block]
+      cli: [observebase o edit-block]
+    summary: Change a block's content, size or position.
+    description: >-
+      Needs Edit on the folder and the block's current `version`.
+      Every change here raises the version;
+      `PUT /observations/{id}/layout` doesn't.
+      Only a text or panel block's body can change.
+      `follow_page` goes only with a panel block and without a `body`.
+      A panel changed with a service-account key must return data, or it answers 422 `invalid_spec`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateObservationBlockRequest"
+    responses:
+      "200":
+        description: The updated block.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/BlockEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict` (with the current block), `invalid_transition` or `restricted_content` (it reads an Admins-only `datasource`, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/BlockConflict"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: removeObservationBlock
+    x-audit: { action: observation.block_remove, target: { kind: block, id: path.id } }
+    x-surfaces:
+      cli: [observebase o remove-block]
+    summary: Remove a live block.
+    description: Needs Edit on the folder and the block's current `version`. Keep or discard a requested block instead.
+    parameters:
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      "204":
+        description: The block is removed.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/BlockWriteConflict"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-pin:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: pinObservation
+    x-audit: { action: finding.pin, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [pin_observation]
+      cli: [observebase o pin]
+    summary: Pin an observation to a dashboard as an annotation.
+    description: >-
+      Needs View on the observation and Edit on the dashboard.
+      Adds an annotation with the observation's title and link at the end of its range.
+      An observation with an answer from Admin-only data can be pinned only in a folder only Admins can read.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/PinObservationRequest"
+    responses:
+      "201":
+        description: The annotation made for the observation.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationPin"
+      "200":
+        description: The observation was already pinned there.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationPin"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: |-
+          - `observation_has_no_dashboard`: send `dashboard_id`.
+          - `restricted_content`, `restricted_answer`: the observation holds Admin-only data, so the dashboard's folder must be Admins-only too.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-dashboard:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: makeDashboardFromObservation
+    x-audit: { action: dashboard.create, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [make_dashboard]
+      cli: [observebase o dashboard]
+    summary: Make a dashboard from an observation's panels.
+    description: >-
+      For anyone who can read the observation.
+      The dashboard goes to the caller's My Dashboards, and every query runs again first.
+      A second call returns the same dashboard unless `new` is set.
+      The caller's private chat that wrote the observation becomes a chat about the dashboard.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/MakeDashboardRequest"
+    responses:
+      "201":
+        description: The new dashboard and its first version.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "200":
+        description: The dashboard the caller already made from this observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `observation_has_no_panels`, or `restricted_content` or `restricted_answer`: the observation holds Admin-only data, which can't go to My Dashboards.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+blocks-id-dashboard:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: makeDashboardFromBlock
+    x-audit: { action: dashboard.create, target: { kind: block, id: path.id } }
+    x-surfaces:
+      mcp: [make_dashboard]
+      cli: [observebase o dashboard]
+    summary: Make a dashboard from one panel block.
+    description: >-
+      As making a dashboard from the observation, with only this panel block.
+      A second call returns the same dashboard unless `new` is set.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/MakeDashboardRequest"
+    responses:
+      "201":
+        description: The new dashboard and its first version.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "200":
+        description: The dashboard the caller already made from this block.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `restricted_content` or `restricted_answer`: the observation holds Admin-only data, which can't go to My Dashboards.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+blocks-id-keep:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: keepObservationBlock
+    x-audit: { action: observation.block_keep, target: { kind: block, id: path.id } }
+    x-surfaces:
+      mcp: [keep_block]
+      cli: [observebase o keep]
+    summary: Keep a requested block, which makes it live.
+    description: Needs Edit on the folder and the block's current `version`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/KeepObservationBlockRequest"
+    responses:
+      "200":
+        description: The live block.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/BlockEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/BlockWriteConflict"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+blocks-id-discard:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: discardObservationBlock
+    x-audit: { action: observation.block_discard, target: { kind: block, id: path.id } }
+    x-surfaces:
+      mcp: [discard_block]
+      cli: [observebase o discard]
+    summary: Discard a requested block.
+    description: Needs Edit on the folder, or to have asked for the block.
+    responses:
+      "204":
+        description: The block is gone.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/BlockWriteConflict"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+blocks-id-data:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: observationBlockData
+    x-audit: { none: "evidence data stored with a block; the observation view is recorded", target: { kind: block, id: path.id } }
+    summary: Run the queries of a panel block.
+    description: >-
+      For anyone who can view the observation.
+      A service-account key gets 403 `user_session_required`.
+      The range defaults to the block's, then the observation's, then the last hour.
+      The limits of agent queries apply, and the response has the shape of panel data.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: max_data_points
+        in: query
+        schema:
+          type: integer
+          minimum: 10
+          maximum: 11000
+          default: 1000
+    responses:
+      "200":
+        description: The frames the panel block's queries returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed or fails validation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          The request carried query text (`query_not_in_spec`), or the caller isn't a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: There is no such panel block for the caller (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: A query or variable can't run; the codes are those of panel data.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+observations-id-blocks-preview:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: previewObservationBlock
+    x-audit: { action: query.run, target: { kind: observation, id: path.id } }
+    summary: Run an unsaved panel of an observation.
+    description: >-
+      Needs Edit or Comment on the observation's folder.
+      A service-account key gets 403 `user_session_required`.
+      With `block_id`, uses that block's variables and range.
+      An Admins-only datasource answers only in an Admins-only folder.
+      The limits of agent queries apply, and parameters and response are those of panel data.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [panel]
+            properties:
+              block_id:
+                type: string
+                format: uuid
+                description: The panel block being edited.
+              panel:
+                type: object
+                additionalProperties: true
+                description: The draft panel, in the Spec's panel shape.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              tz:
+                type: string
+                minLength: 1
+                maxLength: 64
+              max_data_points:
+                type: integer
+                minimum: 10
+                maximum: 11000
+                default: 1000
+              variables:
+                type: object
+                additionalProperties:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+    responses:
+      "200":
+        description: The frames the draft's queries returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed or fails validation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`user_session_required` (not a signed-in user) or `forbidden_role`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: The observation or block doesn't exist for the caller.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_panel`, `invalid_block` or `variable_missing` (with `issues`), or a code of panel data."
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/ValidationError"
+                - $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+snapshots-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getSnapshot
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: snapshot, id: path.id } }
+    summary: Read the frozen data of a snapshot block.
+    description: >-
+      For anyone who can see a block that holds the snapshot, or a published RCA of the observation with it.
+      A snapshot that nothing holds is for editors only.
+    responses:
+      "200":
+        description: The snapshot.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Snapshot"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

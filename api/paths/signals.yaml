@@ -1,0 +1,355 @@
+signals-services:
+  get:
+    operationId: listSignalServices
+    x-audit: { none: "datasource metadata for the chat's scope bar; carries no query from the caller" }
+    summary: List the services seen in every datasource, merged by name.
+    description: >-
+      Up to 500 services from every datasource the caller can query, the ones with the most signals first.
+      `unavailable` names the datasources that did not answer within 8 seconds.
+      Each answer is cached for about a minute.
+      A caller can have 2 signal reads in flight.
+    parameters:
+      - name: window
+        in: query
+        description: How far back to look, such as `15m`; 1 minute to 6 hours, 1 hour by default.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 16
+          default: 1h
+      - name: signal
+        in: query
+        description: Read only this signal.
+        schema:
+          type: string
+          enum: [logs, traces, metrics]
+      - name: as_of
+        in: query
+        description: A past time to end the window at, as epoch milliseconds or RFC 3339. Admin only.
+        schema:
+          type: string
+          maxLength: 40
+    responses:
+      "200":
+        description: The services seen in the window, merged across datasources.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SignalServices"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+signals-changed:
+  get:
+    operationId: listChangedSignals
+    x-audit: { none: "server-built reads for the chat's start page; carries no query from the caller" }
+    summary: List each service's biggest changes against the window before.
+    description: |-
+      Compares the window with the one before it, from server spans or logs in the datasources the caller can query. No model is called. Each reading is cached for 5 minutes, and a caller can have 2 signal reads in flight.
+
+      - **Spans** (default, `traces`, `metrics`): requests per second, errors per minute and p95 latency, from Prometheus span metrics, ClickHouse, Tempo, and Elasticsearch or OpenSearch indices of Jaeger spans.
+      - **`logs`**: lines and error lines per minute, and new patterns, from Loki and ClickHouse.
+
+      Small changes are left out, and the largest come first. `since` is when a rise started, if known. `unavailable` names the datasources that could not be read, with a code.
+    parameters:
+      - name: signal
+        in: query
+        description: Read only datasources with this signal. By default all, for spans.
+        schema:
+          type: string
+          enum: [logs, traces, metrics]
+      - name: window
+        in: query
+        description: The length of each window, such as `1h`; 5 minutes to 24 hours.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 16
+          default: 1h
+      - name: limit
+        in: query
+        description: How many moves to return.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+      - name: service
+        in: query
+        description: Only these services. Repeat it for each, at most 50.
+        schema:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+      - name: datasource
+        in: query
+        description: Only these datasources, by uid. Repeat it for each, at most 50.
+        schema:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+      - name: as_of
+        in: query
+        description: A past time to end the window at, as epoch milliseconds or RFC 3339. Admin only.
+        schema:
+          type: string
+          maxLength: 40
+    responses:
+      "200":
+        description: The biggest moves, and which datasources they were read from.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SignalChanges"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+signals-suggestions:
+  get:
+    operationId: listSuggestedQuestions
+    x-audit: { none: "template questions for the chat's start page; carries no query from the caller" }
+    summary: Suggest questions to start a run with.
+    description: >-
+      Fills templates from `GET /signals/changed` and `GET /signals/services`; no model is called.
+      `basis` is `changed`, `services` or `start` (nothing found yet).
+      A caller without a readable datasource gets an empty list.
+      A caller can have 2 signal reads in flight.
+    parameters:
+      - name: window
+        in: query
+        description: The window, such as `1h`; 5 minutes to 24 hours.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 16
+          default: 1h
+      - name: limit
+        in: query
+        description: How many suggestions to return.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 4
+      - name: service
+        in: query
+        description: The scope's services; repeat it for each, at most 50.
+        schema:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+      - name: datasource
+        in: query
+        description: Only these datasources, by uid. Repeat it for each, at most 50.
+        schema:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+      - name: tz
+        in: query
+        description: The IANA time zone to write times in.
+        schema:
+          type: string
+          maxLength: 64
+          default: UTC
+      - name: as_of
+        in: query
+        description: A past time to end the window at, as epoch milliseconds or RFC 3339. Admin only.
+        schema:
+          type: string
+          maxLength: 40
+    responses:
+      "200":
+        description: The suggested questions, most telling first.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SuggestedQuestions"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+signals-recent:
+  post:
+    operationId: recordRecentSearch
+    x-audit: { none: "personal state of the caller, like stars, not workspace state" }
+    summary: Save a recent search.
+    description: >-
+      Keeps the caller's 20 latest searches for each signal.
+      The same query on the same datasource replaces the earlier one.
+      A service-account key gets 403 `user_session_required`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [signal, datasource_uid, language, query]
+            properties:
+              signal:
+                type: string
+                enum: [logs, traces, metrics]
+              datasource_uid:
+                type: string
+                minLength: 1
+                maxLength: 200
+              language:
+                type: string
+                minLength: 1
+                maxLength: 200
+                description: The query language, such as `logql` or `promql`.
+              query:
+                type: string
+                minLength: 1
+                maxLength: 10000
+              from:
+                type: string
+                format: date-time
+              to:
+                type: string
+                format: date-time
+                description: The end of the range. Needs an earlier `from`.
+              conversation_id:
+                type: string
+                format: uuid
+                description: The chat the explorer was opened from, if any.
+    responses:
+      "204":
+        description: The search is kept.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  get:
+    operationId: listRecentSearches
+    x-audit: { none: "list read of the caller's own rows; lists are not recorded" }
+    summary: List the caller's recent searches of one signal, newest first.
+    description: "`question` is set on a search that came from a run. A service-account key gets 403 `user_session_required`."
+    parameters:
+      - name: signal
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [logs, traces, metrics]
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+    responses:
+      "200":
+        description: The recent searches.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RecentSearches"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: clearRecentSearches
+    x-audit: { none: "personal state of the caller, like stars, not workspace state" }
+    summary: Delete all of the caller's recent searches.
+    description: For every signal. A service-account key gets 403 `user_session_required`.
+    responses:
+      "204":
+        description: The caller has no recent searches.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+signals-recent-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: deleteRecentSearch
+    x-audit: { none: "personal state of the caller, like stars, not workspace state" }
+    summary: Delete one of the signed-in user's recent searches.
+    description: A service-account key gets 403 `user_session_required`.
+    responses:
+      "204":
+        description: The recent search is gone.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

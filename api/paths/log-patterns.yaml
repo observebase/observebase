@@ -1,0 +1,110 @@
+datasources-uid-log-patterns:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: logPatterns
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [log_patterns]
+      cli: [observebase logs]
+    summary: Group the lines a logs query matches into patterns.
+    description: |-
+      A pattern is a line with its variable parts replaced by `<*>`, most frequent first. `source` says where counts come from:
+
+      - `loki` or `elasticsearch`: the datasource's own index, over the whole range. `sample` is then empty.
+      - `server`: the newest `sample` lines, so counts cover only those.
+
+      The query is a Loki log query or one ClickHouse SELECT with `Timestamp` and `Body`. The limits of agent queries apply.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, from, to]
+            properties:
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+                description: The logs query the page runs.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              timezone:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: The IANA time zone for relative times such as `now/d`.
+              limit:
+                type: integer
+                minimum: 1
+                maximum: 100
+                default: 20
+                description: The most patterns to return.
+              sample:
+                type: integer
+                minimum: 100
+                maximum: 5000
+                default: 2000
+                description: Newest lines to read when the server computes the patterns.
+    responses:
+      "200":
+        description: The top patterns of the query over the range.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LogPatterns"
+      "400":
+        description: "`invalid_request` (also when the datasource holds no logs) or `query_too_long` (over 64 KiB)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `query_invalid` (also for a Loki metric query, or a ClickHouse query without `Timestamp` or `Body`), `query_forbidden`, `limit_exceeded` or `unknown_macro`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

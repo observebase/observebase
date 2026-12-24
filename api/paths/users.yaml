@@ -1,0 +1,266 @@
+users:
+  get:
+    operationId: listUsers
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase users list]
+    summary: List everyone who has signed in, newest first.
+    description: >-
+      Admin only.
+      By first sign-in, newest first.
+      `sort=last_sign_in` lists the longest absent first, and pages by `offset` only.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum: [last_sign_in]
+    responses:
+      "200":
+        description: One page of users.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [users, next_cursor, total_count]
+              properties:
+                users:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/User"
+                next_cursor:
+                  $ref: "../openapi.yaml#/components/schemas/NextCursor"
+                total_count:
+                  $ref: "../openapi.yaml#/components/schemas/TotalCount"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+users-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateUserRole
+    x-audit: { action: user.role_change, target: { kind: user, id: path.id } }
+    summary: Set or clear a user's role.
+    description: >-
+      Admin only; service accounts cannot call it.
+      Null returns to the role that the settings, identity-provider groups or default give.
+      A role that `OBSERVEBASE_ADMIN_EMAILS`, being the first user or an identity-provider group gives is `role_locked`, and the last Admin can't be lowered (`last_admin`).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateUserRequest"
+    responses:
+      "200":
+        description: The user with the resulting role.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/User"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/Conflict"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: removeUser
+    x-scope: install
+    x-surfaces:
+      cli: [observebase users remove]
+    x-audit: { action: user.remove, target: { kind: user, id: path.id } }
+    summary: Remove a deactivated user and their My Dashboards.
+    description: >-
+      Admin only; service-account keys cannot call it.
+      Only a deactivated user can be removed.
+      This also deletes their My Dashboards with everything in it (`personal_items`), prompts, stars, inbox state and folder grants.
+      Their work in shared folders, and their service accounts and keys, stay.
+    responses:
+      "204":
+        description: The user is removed.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/Conflict"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+users-id-sessions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: signOutUserEverywhere
+    x-scope: install
+    x-surfaces:
+      cli: [observebase users sign-out]
+    x-audit: { action: user.sign_out_everywhere, target: { kind: user, id: path.id } }
+    summary: Sign a user out everywhere.
+    description: >-
+      Admin only; service accounts cannot call it.
+      Ends every session and disconnects the user's MCP clients.
+      They can sign in again at once.
+    responses:
+      "204":
+        description: The user is signed out and their MCP clients are disconnected.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+users-id-deactivate:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: deactivateUser
+    x-scope: install
+    x-surfaces:
+      cli: [observebase users deactivate]
+    x-audit: { action: user.deactivate, target: { kind: user, id: path.id } }
+    summary: Stop a user from signing in or acting.
+    description: >-
+      Admin only; service-account keys cannot call it.
+      Ends the user's sessions, disconnects their MCP clients, fails their queued runs and stops their webhooks.
+      Their work and folder grants stay, and service-account keys they created keep working.
+      The caller and the last active Admin can't be deactivated.
+    responses:
+      "200":
+        description: The user, deactivated.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/User"
+      "204":
+        description: Deactivated. The user belongs to no workspace here, so none is returned.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/Conflict"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+users-id-reactivate:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: reactivateUser
+    x-scope: install
+    x-surfaces:
+      cli: [observebase users reactivate]
+    x-audit: { action: user.reactivate, target: { kind: user, id: path.id } }
+    summary: Let a deactivated user sign in again.
+    description: >-
+      Admin only; service-account keys cannot call it.
+      The user can sign in again at once, but must connect their MCP clients again.
+    responses:
+      "200":
+        description: The user, active.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/User"
+      "204":
+        description: Reactivated. The user belongs to no workspace here, so none is returned.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+users-id-membership:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: removeMembership
+    x-workspaces: multi
+    x-audit: { action: member.remove, target: { kind: workspace, id: request.workspace } }
+    summary: Remove a user from this workspace.
+    description: >-
+      Admin only; service-account keys cannot call it.
+      Only on a server with several workspaces.
+      Removes the user's membership, teams and folder grants in this workspace, and disconnects their agents.
+      Their work and other memberships stay.
+      A membership that the server's settings or a group mapping give is `role_locked`.
+    responses:
+      "204":
+        description: The user is no longer a member of this workspace.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`role_locked`, `last_admin` or `workspace_deleting`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

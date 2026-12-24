@@ -1,0 +1,140 @@
+dashboards-id-suggestions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: createPanelSuggestion
+    x-audit: { action: run.queue, target: { kind: dashboard, id: path.id } }
+    summary: Ask the agent to propose a change to one panel.
+    description: >-
+      Queues the run and answers 202.
+      Poll the suggestion every second until it is `succeeded` or `failed`.
+      Nothing is saved, only the caller can read the suggestion, and each one costs model calls.
+      `panel_id` is a data, text or dashboard list panel.
+      The prompt has 1 to 4,000 characters and follows the [text rules](https://docs.observebase.com/reference/text-rules/).
+      A caller can have 2 suggestions waiting or running, the server 10.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [version, panel_id, prompt]
+            properties:
+              version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+                description: A version that exists on the dashboard.
+              panel_id:
+                type: string
+                minLength: 1
+                maxLength: 64
+              prompt:
+                type: string
+              panel:
+                type: object
+                additionalProperties: true
+                nullable: true
+                description: The editor's unsaved draft of the panel, at most 63 KiB. The stored panel by default.
+              model:
+                type: string
+                description: A model from `GET /models`, by `id` or bare name.
+              effort:
+                type: string
+                description: An effort the model takes, from `GET /models`.
+    responses:
+      "202":
+        description: The queued suggestion.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SuggestionEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The dashboard or the version does not exist.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: "`provisioned`: a starter dashboard can't change. Duplicate it first."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`unknown_panel` (not a data, text or dashboard list panel of that version) or `invalid_spec` (with `issues`)."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/ValidationError"
+      "429":
+        description: "`too_many_suggestions` (2 for the caller) or `agent_busy` (10 for the server)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+dashboards-id-suggestions-suggestionid:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: suggestion_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getPanelSuggestion
+    x-audit: { action: run.view, target: { kind: run, id: path.suggestion_id } }
+    summary: Read one panel suggestion.
+    description: Only for the caller who asked. Poll every second until `status` is `succeeded` or `failed`.
+    responses:
+      "200":
+        description: The suggestion with its current status and progress steps.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SuggestionEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

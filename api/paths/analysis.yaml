@@ -1,0 +1,377 @@
+datasources-uid-measure-window:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: measureWindow
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [measure_window]
+      cli: [observebase metrics measure]
+    summary: Measure one figure of a PromQL expression over a window.
+    description: >-
+      Prometheus only.
+      `stat` is `max`, `min`, `avg` or `last`, or `first_time` or `last_time` that `where` held.
+      A plain selector is measured over every stored sample, any other expression at every `step`.
+      Times out after 15 seconds and counts toward the caller's 8 queries in flight.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, stat]
+            properties:
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+                description: A PromQL expression that returns series, without dashboard variables.
+              stat:
+                type: string
+                enum: [max, min, avg, last, first_time, last_time]
+              step:
+                type: string
+                pattern: "^[1-9][0-9]{0,4}(s|m|h)$"
+                description: How often the expression is evaluated; 1 minute by default, at most 11,000 steps in the window.
+              where:
+                type: string
+                maxLength: 40
+                description: For `first_time` and `last_time`, a comparison such as `== 0` or `> 100`.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now-1h
+                description: Start of the range, such as `now-6h` or an RFC 3339 time.
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now
+                description: End of the range.
+    responses:
+      "200":
+        description: The figure for each series, at most 20 series.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WindowMeasure"
+      "400":
+        description: >-
+          `invalid_request`: a field is missing or out of range, the window has too many steps, or the datasource isn't Prometheus.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource doesn't exist or the caller can't read it (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-measure-aggregate:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: measureAggregate
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [measure_aggregate]
+      cli: [observebase metrics aggregate]
+    summary: Measure a total, ratio or quantile over a whole window.
+    description: |-
+      Prometheus and Loki only.
+
+      - `total`: a counter's increase; on Loki, the lines a query matches or the sum of `unwrap`.
+      - `ratio`: the total of `query` divided by the total of `denominator`.
+      - `quantile`: of a Prometheus histogram, or of `unwrap` on Loki.
+      - `max`, `min`, `avg`: of `unwrap`, on Loki only.
+
+      Times out after 15 seconds and counts toward the caller's 8 queries in flight.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, op]
+            properties:
+              op:
+                type: string
+                enum: [total, ratio, quantile, max, min, avg]
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+                description: A counter or histogram selector on Prometheus, a log query on Loki.
+              denominator:
+                type: string
+                maxLength: 65536
+                description: For `ratio`, the selector or log query to divide by.
+              quantile:
+                type: number
+                minimum: 0
+                exclusiveMinimum: true
+                maximum: 1
+                description: For `quantile`, such as 0.99.
+              unwrap:
+                type: string
+                maxLength: 80
+                description: "Loki only: a numeric label or parsed field, such as `duration_ms`, `duration(field)` or `bytes(field)`."
+              by:
+                type: array
+                maxItems: 5
+                items:
+                  type: string
+                  maxLength: 64
+                description: Labels to group by.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now-1h
+                description: Start of the range, such as `now-6h` or an RFC 3339 time.
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now
+                description: End of the range.
+    responses:
+      "200":
+        description: The figure for each group, at most 20 groups.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AggregateMeasure"
+      "400":
+        description: >-
+          `invalid_request`: a field is missing, out of range or doesn't fit `op`, or the datasource is neither Prometheus nor Loki.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource doesn't exist or the caller can't read it (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-trace-slow-path:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: findTraceSlowPath
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [trace_slow_path]
+      cli: [observebase traces slow-path]
+    summary: Find where slow traces spend their time, for each route.
+    description: >-
+      Tempo, Jaeger, ClickHouse, and Elasticsearch or OpenSearch with `spans: jaeger`.
+      A trace is slow above `threshold_ms`, or by default above twice its route's median.
+      Lists up to 2,000 traces and reads up to 200 slow ones;
+      `complete` and `sample` say whether that covers them all.
+      Times out after 15 seconds and counts toward the caller's 8 queries in flight.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              service:
+                type: string
+                maxLength: 256
+                description: Only traces with a span of this service. Required on Jaeger.
+              route:
+                type: string
+                maxLength: 512
+                description: Only traces whose root span has this name, such as `GET /api/cart`.
+              operation:
+                type: string
+                maxLength: 512
+                description: Only traces with a span of this name.
+              threshold_ms:
+                type: number
+                minimum: 0
+                exclusiveMinimum: true
+                maximum: 86400000
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now-1h
+                description: Start of the range, such as `now-6h` or an RFC 3339 time.
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now
+                description: End of the range.
+    responses:
+      "200":
+        description: Spans with the most self time in each route's slow traces, at most 10 routes.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/TraceSlowPath"
+      "400":
+        description: "`invalid_request`: a field is out of range, or the datasource has no traces to list."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource doesn't exist or the caller can't read it (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-trace-error-origins:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: findTraceErrorOrigins
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [trace_error_origins]
+      cli: [observebase traces error-origins]
+    summary: Find the spans where failing traces start to fail.
+    description: >-
+      Tempo, Jaeger, ClickHouse, and Elasticsearch or OpenSearch with `spans: jaeger`.
+      Each failing trace counts once, at its deepest failing span with no error below it;
+      `relayed_by` lists the failing services above.
+      Reads up to 200 failing traces;
+      `complete` and `sample` say whether that covers them all.
+      Times out after 15 seconds and counts toward the caller's 8 queries in flight.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              service:
+                type: string
+                maxLength: 256
+                description: Only traces with a span of this service. Required on Jaeger.
+              route:
+                type: string
+                maxLength: 512
+                description: Only traces whose root span has this name, such as `GET /api/cart`.
+              operation:
+                type: string
+                maxLength: 512
+                description: Only traces with a span of this name.
+              by_route:
+                type: boolean
+                default: false
+                description: Split the groups by route, the root span name.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now-1h
+                description: Start of the range, such as `now-6h` or an RFC 3339 time.
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+                default: now
+                description: End of the range.
+    responses:
+      "200":
+        description: At most 20 origins, most traces first.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/TraceErrorOrigins"
+      "400":
+        description: "`invalid_request`: a field is out of range, or the datasource has no traces to list."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource doesn't exist or the caller can't read it (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"

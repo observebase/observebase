@@ -1,0 +1,137 @@
+image:
+  get:
+    operationId: getAssetImage
+    x-audit: { none: "image fetch through the outbound allowlist for a panel" }
+    summary: Fetch a remote image through the server and return it.
+    description: >-
+      Fetches an https image from a domain on the outbound allowlist:
+      PNG, JPEG, GIF, WebP, AVIF or SVG, at most 5 MiB, cached for 1 hour.
+      The response forbids scripts.
+      A service account gets 403 `forbidden`.
+    parameters:
+      - name: url
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 2000
+    responses:
+      "200":
+        description: The image, with the content type the server verified.
+        headers:
+          Cache-Control:
+            required: true
+            schema:
+              type: string
+          Content-Security-Policy:
+            required: true
+            schema:
+              type: string
+          Cross-Origin-Resource-Policy:
+            required: true
+            schema:
+              type: string
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/gif:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+          image/avif:
+            schema:
+              type: string
+              format: binary
+          image/svg+xml:
+            schema:
+              type: string
+              format: binary
+      "400":
+        description: >-
+          The URL is missing or over 2000 bytes (`invalid_request`), or isn't an https address with a domain name (`invalid_asset_url`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: A service account (`forbidden`), or a domain not on the outbound allowlist (`outbound_domain_not_allowed`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: >-
+          The image can't be fetched, is at a private address, is over 5 MiB, or has an unsupported or mismatched type (`asset_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+geojson:
+  get:
+    operationId: getAssetGeojson
+    x-audit: { none: "GeoJSON fetch through the outbound allowlist for a panel" }
+    summary: Fetch a remote GeoJSON file through the server.
+    description: >-
+      Fetches an https file from a domain on the outbound allowlist, at most 5 MiB, cached for 1 hour.
+      A service account gets 403 `forbidden`.
+    parameters:
+      - name: url
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 2000
+    responses:
+      "200":
+        description: The GeoJSON object, re-encoded with its numbers unchanged.
+        headers:
+          Cache-Control:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      "400":
+        description: >-
+          The URL is missing or over 2000 bytes (`invalid_request`), or isn't an https address with a domain name (`invalid_asset_url`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: A service account (`forbidden`), or a domain not on the outbound allowlist (`outbound_domain_not_allowed`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: The file can't be fetched, is at a private address, is over 5 MiB, or isn't GeoJSON (`asset_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"

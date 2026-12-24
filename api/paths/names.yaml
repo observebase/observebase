@@ -1,0 +1,344 @@
+datasources-uid-metrics:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: listDatasourceMetrics
+    x-audit: { none: "datasource metadata for query authoring; carries no query from the caller", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [list_metrics]
+      cli: [observebase datasources metrics]
+    summary: List a datasource's metric names.
+    description: >-
+      For Prometheus with type and help, for ClickHouse from the `otel_metrics_*` tables.
+      The limits of agent queries apply.
+    parameters:
+      - name: search
+        in: query
+        description: Case-insensitive substring filter.
+        schema:
+          type: string
+          maxLength: 200
+      - name: limit
+        in: query
+        description: Maximum names to return.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+    responses:
+      "200":
+        description: "`truncated` is true when there are more."
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [datasource, metrics, truncated]
+              properties:
+                datasource:
+                  type: string
+                metrics:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/MetricName"
+                truncated:
+                  type: boolean
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-labels:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: listDatasourceLabels
+    x-audit: { none: "datasource metadata for query authoring; carries no query from the caller", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [list_labels]
+      cli: [observebase datasources labels]
+    summary: List a datasource's label names, or its attribute keys on ClickHouse.
+    description: ClickHouse needs `table` or `metric`. The limits of agent queries apply.
+    parameters:
+      - name: metric
+        in: query
+        description: Only names seen on this metric.
+        schema:
+          type: string
+          maxLength: 256
+      - name: table
+        in: query
+        description: ClickHouse table such as `otel_logs`; Prometheus ignores it.
+        schema:
+          type: string
+          maxLength: 256
+      - name: search
+        in: query
+        description: Case-insensitive substring filter.
+        schema:
+          type: string
+          maxLength: 200
+      - name: limit
+        in: query
+        description: Maximum names to return.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      - name: from
+        in: query
+        description: Start of the window, such as `now-6h`. Needs `to`. Prometheus and ClickHouse ignore the window.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        description: End of the window, with the same grammar as `from`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: timezone
+        in: query
+        description: The IANA time zone for relative times such as `now/d`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: "`truncated` is true when there are more."
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [datasource, labels, truncated]
+              properties:
+                datasource:
+                  type: string
+                labels:
+                  type: array
+                  items:
+                    type: string
+                truncated:
+                  type: boolean
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-labels-name-values:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 256
+  get:
+    operationId: listDatasourceLabelValues
+    x-audit: { none: "datasource metadata for query authoring; carries no query from the caller", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [list_label_values]
+      cli: [observebase datasources label-values]
+    summary: List the values of one label.
+    description: ClickHouse needs `table` or `metric`. The limits of agent queries apply.
+    parameters:
+      - name: metric
+        in: query
+        description: Only names seen on this metric.
+        schema:
+          type: string
+          maxLength: 256
+      - name: table
+        in: query
+        description: ClickHouse table such as `otel_logs`; Prometheus ignores it.
+        schema:
+          type: string
+          maxLength: 256
+      - name: search
+        in: query
+        description: Case-insensitive substring filter.
+        schema:
+          type: string
+          maxLength: 200
+      - name: limit
+        in: query
+        description: Maximum names to return.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      - name: from
+        in: query
+        description: Start of the window, such as `now-6h`. Needs `to`. Prometheus and ClickHouse ignore the window.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        description: End of the window, with the same grammar as `from`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: timezone
+        in: query
+        description: The IANA time zone for relative times such as `now/d`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: "`truncated` is true when there are more."
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [datasource, label, values, truncated]
+              properties:
+                datasource:
+                  type: string
+                label:
+                  type: string
+                values:
+                  type: array
+                  items:
+                    type: string
+                truncated:
+                  type: boolean
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-services:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: listDatasourceServices
+    x-audit: { none: "datasource metadata for query authoring; carries no query from the caller", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [list_services]
+      cli: [observebase datasources services]
+    summary: List the services a datasource has seen lately.
+    description: >-
+      Up to 200 services by name, cached for about a minute.
+      `field` is the label, attribute or column that holds the service, or empty when there is none.
+      ClickHouse holds logs and traces, so ask once for each `signal`.
+      Jaeger ignores `window`.
+      A datasource that doesn't answer within 5 seconds gives 504 `query_timeout`.
+    parameters:
+      - name: signal
+        in: query
+        description: Which signal to read.
+        schema:
+          type: string
+          enum: [logs, traces, metrics]
+      - name: window
+        in: query
+        description: How far back to look, such as `15m`; 1 minute to 6 hours, 1 hour by default.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 16
+          default: 1h
+    responses:
+      "200":
+        description: The services the datasource has seen in the window.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [datasource, signal, field, window_seconds, services, truncated]
+              properties:
+                datasource:
+                  type: string
+                signal:
+                  type: string
+                  enum: [logs, traces, metrics]
+                field:
+                  type: string
+                window_seconds:
+                  type: integer
+                services:
+                  type: array
+                  items:
+                    type: string
+                truncated:
+                  type: boolean
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"

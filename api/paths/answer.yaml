@@ -1,0 +1,199 @@
+runs-id-answer:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the request that gave the answer.
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getObservebaseAnswer
+    x-surfaces:
+      mcp: [get_run, describe]
+      cli: [observebase answer]
+    x-audit: { none: "read; an unsaved answer is recorded as run.view of its request, and a refused read as a denied run.view, by the service", target: { kind: run, id: path.id } }
+    summary: Read the answer a request gave.
+    description: >-
+      An answer has the ID of the run that gave it.
+      Anyone who can view its observation's folder can read it.
+      Until the requester saves a plain question's answer as an observation, only the requester and Superusers can read it, and `folder` is null.
+      The `Link` header names the observation as `successor-version`.
+      The audit trail records reads of an unsaved answer, and every refused read.
+    responses:
+      "200":
+        description: The answer, under `finding`.
+        headers:
+          Link:
+            required: false
+            description: '`</api/v1/observations/{observation_id}>; rel="successor-version"`, absent while the answer has no observation'
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/FindingEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-answer-dashboard:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the request that gave the answer.
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: saveObservebaseAnswerAsDashboard
+    x-surfaces:
+      cli: [observebase answer dashboard]
+    x-audit: { action: dashboard.create, target: { kind: run, id: path.id } }
+    summary: Save an answer's evidence panels as a new dashboard.
+    description: >-
+      Creates the dashboard in the caller's My Dashboards after running every evidence query again.
+      Anyone who can read the answer can call it.
+      If the answer came from the caller's own chat about nothing, that chat becomes about the dashboard and stays private.
+    responses:
+      "201":
+        description: The new dashboard and its first version.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `finding_has_no_evidence`, or the caller's default folder is readable by more than Admins while the content reads an Admin-only datasource (`restricted_content`, naming the `datasource`) or the answer is `restricted` (`restricted_answer`).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-answer-panels-panel-id-data:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the request that gave the answer.
+      schema:
+        type: string
+        format: uuid
+    - name: panel_id
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getObservebaseAnswerPanelData
+    x-audit: { none: "evidence data stored with a finding; the observation view is recorded", target: { kind: run, id: path.id } }
+    summary: Run the queries of one evidence panel.
+    description: >-
+      Runs the queries saved with the answer, for anyone who can read it.
+      `from` and `to` default to the panel's window in `evidence_windows`.
+      The response has the shape of panel data and is never cached.
+      A service-account key gets 403 `user_session_required`.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: max_data_points
+        in: query
+        schema:
+          type: integer
+          minimum: 10
+          maximum: 11000
+          default: 1000
+    responses:
+      "200":
+        description: The frames the evidence panel's queries returned.
+        headers:
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed or fails validation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          The request carried query text (`query_not_in_spec`), or the caller isn't a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: No such answer (`not_found`) or evidence panel (`panel_not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: A query or variable can't run; the codes are those of panel data.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

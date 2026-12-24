@@ -1,0 +1,443 @@
+observations-id-rcas:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: publishRca
+    x-audit: { action: observation.publish, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [publish_rca]
+      cli: [observebase o publish]
+    summary: Publish an observation as the next revision of its RCA.
+    description: >-
+      Needs Edit on the folder, not a personal one.
+      Freezes the page as a revision that never changes: live panels become snapshots, and requested blocks are left out.
+      An unchanged page without live panels answers 409 `rca_unchanged`, so a retry makes no copy.
+      A panel that can't be frozen answers 422 `panel_failed`, and more than 2 MiB of data `snapshot_too_large`.
+    responses:
+      "201":
+        description: The new revision.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rca]
+              properties:
+                rca:
+                  $ref: "../openapi.yaml#/components/schemas/ObservationRCA"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `rca_limit` (too many revisions), `personal_folder`, `observation_changed` (publish again), `rca_unchanged`, or `restricted_content` (a panel reads an Admins-only `datasource`, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/RCARefusal"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  get:
+    operationId: listRcas
+    x-audit: { none: "list read; lists are not recorded", target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [list_rcas]
+      cli: [observebase o rcas]
+    summary: List the published revisions of an observation's RCA, newest first.
+    description: Anyone who can view the observation's folder may list them.
+    responses:
+      "200":
+        description: The revisions without their blocks.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rcas]
+              properties:
+                rcas:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/ObservationRCASummary"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-rcas-revision:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: revision
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  get:
+    operationId: getRca
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [get_rca]
+      cli: [observebase o rcas]
+    summary: Read one published revision of an observation's RCA.
+    description: Anyone who can view the observation's folder may read it.
+    responses:
+      "200":
+        description: The revision.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rca]
+              properties:
+                rca:
+                  $ref: "../openapi.yaml#/components/schemas/ObservationRCA"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: withdrawRca
+    x-audit: { action: observation.rca_withdraw, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      cli: [observebase o withdraw]
+    summary: Withdraw one published revision of an observation's RCA.
+    description: >-
+      Needs Edit on the folder.
+      Moves the revision to the trash, where it can be restored until `trash_retention` passes (30 days by default).
+      Its number is never used again.
+      Revoke its public links first.
+    responses:
+      "204":
+        description: The revision is in the trash.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`rca_shared`: the revision still has public links."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/RCARefusal"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-rcas-revision-restore:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: revision
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  post:
+    operationId: restoreWithdrawnRca
+    x-audit: { action: observation.rca_undelete, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      cli: [observebase trash restore]
+    summary: Restore a withdrawn RCA revision from the trash.
+    description: Needs Edit on the folder. Answers 409 `rca_limit` when the observation already has 50 revisions.
+    responses:
+      "200":
+        description: The restored revision.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rca]
+              properties:
+                rca:
+                  $ref: "../openapi.yaml#/components/schemas/ObservationRCA"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The observation already keeps 50 revisions (`rca_limit`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-rcas-revision-public-links:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: revision
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  get:
+    operationId: listRcaPublicLinks
+    x-audit: { none: "list read; lists are not recorded", target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [list_public_links]
+      cli: [observebase o rca-links list]
+    summary: List the public links of one revision of an RCA.
+    description: Needs Manage on the observation's folder. Newest first, without tokens.
+    responses:
+      "200":
+        description: The links.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [public_links]
+              properties:
+                public_links:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/RCAPublicLink"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createRcaPublicLink
+    x-audit: { action: public_link.create, target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [create_public_link]
+      cli: [observebase o rca-links create]
+    summary: Create a public link to an RCA revision.
+    description: >-
+      Needs Manage on the observation's folder.
+      Anyone with the link can read the frozen revision without signing in, but no live panel or query.
+      The token and URL are shown only once.
+      An observation has at most 20 links.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateRCAPublicLinkRequest"
+    responses:
+      "201":
+        description: The link is created.
+        headers:
+          Location:
+            required: true
+            description: "`/api/v1/observations/{id}/public-links/{link_id}` of the new link."
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CreatedRCAPublicLink"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `too_many_links` (20) or `admins_only_folder`.
+          `datasource` names an Admins-only datasource that keeps the observation there.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_expiry` (not in the future) or `user_scoped` (a snapshot depends on who is viewing)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-public-links-link-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: link_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateRcaPublicLink
+    x-audit: { action: public_link.update, target: { kind: public_link, id: path.link_id } }
+    x-surfaces:
+      cli: [observebase o rca-links update]
+    summary: Change when a public link of an RCA expires.
+    description: >-
+      Needs Manage on the observation's folder.
+      A later time, or `null` for never, makes an expired link work again at the same address.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdatePublicLinkRequest"
+    responses:
+      "200":
+        description: The link with its new expiry, never its address.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RCAPublicLink"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`expires_at` is not in the future (`invalid_expiry`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteRcaPublicLink
+    x-audit: { action: public_link.revoke, target: { kind: public_link, id: path.link_id } }
+    x-surfaces:
+      cli: [observebase o rca-links revoke]
+    summary: Revoke a public link of an RCA.
+    description: Needs Manage on the observation's folder. The link stops working at once.
+    responses:
+      "204":
+        description: The link is revoked.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+public-token-rca:
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: The public link's token, the only credential of this request.
+      schema:
+        type: string
+  get:
+    operationId: viewPublicRca
+    x-audit: { action: public_link.view, target: { kind: public_link } }
+    summary: Read the RCA revision a public link shows.
+    security: []
+    description: >-
+      The token is the only credential.
+      Returns the frozen revision and its publisher's name, without ids, queries or datasources.
+      A link that is unknown, revoked or expired answers 404.
+    responses:
+      "200":
+        description: The RCA to render.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PublicRCA"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+public-token-rca-snapshots-snapshot-id:
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: The public link's token, the only credential of this request.
+      schema:
+        type: string
+    - name: snapshot_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: viewPublicRcaSnapshot
+    x-audit: { none: "stored RCA frames; the view is recorded by GET /public/{ token }/rca" }
+    summary: Read a snapshot of a public RCA.
+    security: []
+    description: The token is the only credential. Returns only snapshots of the link's revision, without their queries.
+    responses:
+      "200":
+        description: The frozen frames.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

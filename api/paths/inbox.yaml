@@ -1,0 +1,184 @@
+inbox:
+  get:
+    operationId: listInbox
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_inbox]
+      cli: [observebase inbox]
+    summary: List what asks something of the signed-in user, newest first.
+    description: |-
+      The caller's activity of the last 30 days that needs something from them. A service-account key gets 403 `user_session_required`.
+
+      `reason` says why an item is listed:
+
+      | Reason | Item |
+      | --- | --- |
+      | `proposal` | An open proposal on a dashboard the caller can edit. |
+      | `requested_block` | A block requested on the caller's observation. |
+      | `mention` | A comment that mentions the caller. |
+      | `reply` | A reply in the caller's thread, or to their run. |
+      | `run_failed` | The caller's failed run. |
+      | `repaired` | The caller's health repair that saved a version directly. Repairs now end in a proposal instead. |
+      | `proposal_closed` | The caller's proposal, merged or discarded by someone else. |
+      | `access_request` | An open request for access the caller can grant. |
+      | `datasource_access` | An open request to read an Admins-only datasource, for Admins. |
+      | `custom_agent_wake` | A custom agent whose Tell list has the caller could not start a run. |
+      | `custom_agent_finding` | A custom agent whose Tell list has the caller reported a finding. |
+
+      Requests close after 30 days. `view` is `for_you` (every item with a reason), `proposals`, `mentions` or `everything` (all visible activity from others too). `unread_count` always counts `for_you`, and 100 means 100 or more. `excerpt` is the start of the comment, note or reason as plain text.
+    parameters:
+      - name: view
+        in: query
+        schema:
+          type: string
+          enum: [for_you, everything, proposals, mentions]
+          default: for_you
+      - name: filter
+        in: query
+        description: >-
+          `open` (default) lists items not marked done, `unread` the unread ones of those, and `done` the ones marked done.
+        schema:
+          type: string
+          enum: [open, unread, done]
+          default: open
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+    responses:
+      "200":
+        description: One page of the inbox.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InboxList"
+      "400":
+        description: "`invalid_view`, `invalid_filter`, `invalid_cursor` or `invalid_limit`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+inbox-read:
+  post:
+    operationId: markInboxRead
+    x-audit: { none: "read position of the caller's own inbox" }
+    summary: Mark the inbox read up to one event.
+    description: >-
+      Marks the event with this `seq` and everything older as read.
+      The position never moves back.
+      A service-account key gets 403 `user_session_required`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [seq]
+            properties:
+              seq:
+                type: integer
+                format: int64
+                minimum: 1
+                description: The `seq` of the newest item the user has seen.
+    responses:
+      "204":
+        description: The inbox is read up to the event.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "422":
+        description: No activity has that `seq` (`unknown_seq`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+inbox-item:
+  put:
+    operationId: setInboxItemState
+    x-audit: { none: "read position of the caller's own inbox", target: { kind: inbox_item, id: path.seq } }
+    x-surfaces:
+      mcp: [set_inbox_item_done]
+    summary: Mark one inbox item read, unread or done.
+    description: >-
+      Send exactly one of `unread` and `done`.
+      A done item counts as read and leaves the default list;
+      `done: false` or `unread: true` brings it back.
+      Marking an `access_request` done closes the request for everyone who received it.
+      A service-account key gets 403 `user_session_required`.
+    parameters:
+      - name: seq
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            minProperties: 1
+            maxProperties: 1
+            properties:
+              unread:
+                type: boolean
+              done:
+                type: boolean
+    responses:
+      "204":
+        description: The item is in the requested state.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "422":
+        description: No activity has that `seq` (`unknown_seq`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

@@ -1,0 +1,157 @@
+me-grants:
+  get:
+    operationId: listMyGrants
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the MCP clients the signed-in user has connected.
+    description: >-
+      The caller's live connections, newest first.
+      `client.name` is what the client calls itself, unverified.
+      A service-account key gets 403 `forbidden`.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - name: include_ended
+        in: query
+        schema:
+          type: boolean
+          default: false
+        description: Also lists connections that ended in the last 30 days.
+    responses:
+      "200":
+        description: One page of connected agents.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ConnectedAgentList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+me-grants-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateMyGrant
+    x-audit: { action: mcp_client.update, target: { kind: grant, id: path.id } }
+    summary: Set whether one of the caller's MCP clients saves or proposes changes.
+    description: >-
+      With `propose` the agent's dashboard changes become proposals, from its next request on.
+      Another user's or an ended connection answers 404.
+      A service-account key gets 403 `forbidden`, so no agent changes its own mode.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateConnectedAgentRequest"
+    responses:
+      "200":
+        description: The connection with its new mode.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ConnectedAgent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: disconnectMyGrant
+    x-audit: { action: mcp_client.disconnect, target: { kind: grant, id: path.id } }
+    summary: Disconnect one of the signed-in user's MCP clients.
+    description: >-
+      The client's tokens stop working at once, and it must be approved again.
+      A service-account key gets 403 `forbidden`.
+    responses:
+      "204":
+        description: The connection is disconnected.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grants:
+  get:
+    operationId: listGrants
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List every user's connected MCP clients.
+    description: Admin only, in the shape of `GET /me/grants`. Service accounts cannot call it.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - name: include_ended
+        in: query
+        schema:
+          type: boolean
+          default: false
+        description: Also lists connections that ended in the last 30 days.
+    responses:
+      "200":
+        description: One page of connected agents.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ConnectedAgentList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grants-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: disconnectGrant
+    x-audit: { action: mcp_client.disconnect, target: { kind: grant, id: path.id } }
+    summary: Disconnect any user's MCP client.
+    description: >-
+      Admin only.
+      The connection's tokens stop working at once, but the user can connect the client again.
+      Service accounts cannot call it.
+    responses:
+      "204":
+        description: The connection is disconnected.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

@@ -1,0 +1,170 @@
+activity:
+  get:
+    operationId: listActivity
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_activity]
+      cli: [observebase activity]
+    summary: List workspace activity, newest first.
+    description: |-
+      Newest first. A caller sees the events of folders they can view, and an event without a folder only as its actor or an Admin. Only Admins see administrative events, such as changes to users, keys, datasources and webhooks. Events move with their dashboard to a new folder.
+
+      `data` holds IDs, numbers, enums and titles, never prompts, comments, query text, Specs or secrets; its fields for each type are in [What data holds](https://docs.observebase.com/use/activity#what-data-holds). Events older than `OBSERVEBASE_ACTIVITY_RETENTION` (180 days by default) are deleted.
+    parameters:
+      - name: dashboard_id
+        in: query
+        description: Only events of this dashboard.
+        schema:
+          type: string
+          format: uuid
+      - name: folder_id
+        in: query
+        description: Only events whose folder is this one.
+        schema:
+          type: string
+          format: uuid
+      - name: observation_id
+        in: query
+        description: Only events of this observation, its blocks, RCA revisions and discussion.
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        description: Only events of these types; repeat the parameter for several.
+        style: form
+        explode: true
+        schema:
+          type: array
+          maxItems: 82
+          items:
+            $ref: "../openapi.yaml#/components/schemas/ActivityType"
+      - name: since
+        in: query
+        description: RFC 3339 time; only events created at or after it.
+        schema:
+          type: string
+          format: date-time
+      - name: until
+        in: query
+        description: RFC 3339 time; only events created at or before it.
+        schema:
+          type: string
+          format: date-time
+      - name: actor_id
+        in: query
+        description: Only events made by this user or service account.
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+    responses:
+      "200":
+        description: One page of events.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActivityList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+activity-stream:
+  get:
+    operationId: streamActivity
+    x-audit: { none: "event stream; each change it carries is recorded where it is made" }
+    x-surfaces:
+      mcp: [list_activity]
+      cli: [observebase activity]
+    summary: Follow workspace activity as Server-Sent Events.
+    description: |-
+      Sends each new event the caller may see, oldest first, as `event: activity` with its `seq` as `id`. The filters are those of `GET /activity`.
+
+      - `Last-Event-ID` resumes after that event, and `0` starts at the beginning of the log. Without it, the stream sends only new events.
+      - `reset` means the ID is unknown, for example pruned: events may be missing.
+      - `draft.finished`, with `{"draft_id"}`, tells only the caller that their draft has ended. It is never replayed, so read the draft again on `ready`.
+      - `closed` ends the stream. Its `reason` can also be `read_failed`. Reconnect with `Last-Event-ID` unless the reason is `access_lost`.
+
+      A caller can hold 5 streams and a server process 500.
+    parameters:
+      - name: dashboard_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: folder_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: observation_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        style: form
+        explode: true
+        schema:
+          type: array
+          maxItems: 82
+          items:
+            $ref: "../openapi.yaml#/components/schemas/ActivityType"
+      - name: since
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: Last-Event-ID
+        in: header
+        description: The `seq` of the last event handled, or `0` for the whole log.
+        schema:
+          type: string
+    responses:
+      "200":
+        description: An open `text/event-stream`.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "429":
+        description: The caller has too many open streams (`too_many_streams`, `reason` `per_caller`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: >-
+          The server has too many open streams (`too_many_streams`, `reason` `server_capacity`) or is shutting down (`shutting_down`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"

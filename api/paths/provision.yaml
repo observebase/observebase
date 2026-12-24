@@ -1,0 +1,146 @@
+provision:
+  get:
+    operationId: getProvisionStatus
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    summary: Show what the provisioning directory became.
+    description: >-
+      Admin only.
+      The files of `OBSERVEBASE_PROVISION_DIR` that became a dashboard and those that did not.
+      `dir` is null when provisioning is off.
+    responses:
+      "200":
+        description: The provisioning status.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ProvisionStatus"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+provision-run:
+  post:
+    operationId: runProvisioning
+    x-audit: { action: provision.apply, target: { kind: dashboard } }
+    summary: Provision the directory now.
+    description: >-
+      Admin only.
+      Reads the directory now, as the server does at startup and on a change.
+      A changed file adds one version.
+    responses:
+      "200":
+        description: The provisioning status after the run.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ProvisionStatus"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: Provisioning is off because `OBSERVEBASE_PROVISION_DIR` is not set (`provisioning_off`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        description: "`provision_dir_unreadable` or `internal`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+provision-apply:
+  post:
+    operationId: applyDashboardFile
+    x-audit: { action: provision.apply, target: { kind: dashboard } }
+    x-surfaces:
+      cli: [observebase dashboards apply]
+    summary: Save one dashboard file from a dashboards-as-code directory.
+    description: |-
+      Needs the Editor role. `path` is a file name, or a folder and a file name; write `%` as `%25` and `/` as `%2F` in the folder's name. A file at the root goes to General.
+
+      The file goes to the dashboard its path was applied to before, else to the one in the folder with the same title, else to a new one. It saves a version only when the file changed, and never deletes a dashboard. 409 codes:
+
+      - `ambiguous`: several dashboards in the folder have the title.
+      - `provisioned`: the server's provisioning directory owns the dashboard.
+      - `folder_exists`: the caller can't see the folder.
+      - `version_conflict`: another save came first.
+      - `restricted_content`: it reads an Admins-only datasource, so the folder must be Admins-only too.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [path, spec]
+            properties:
+              path:
+                type: string
+                maxLength: 512
+              spec:
+                type: object
+                additionalProperties: true
+                description: The ObserveSpec document of the file.
+    responses:
+      "200":
+        description: What the file became.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ApplyResult"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/Conflict"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+provision-applied:
+  get:
+    operationId: listAppliedDashboards
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase dashboards export]
+    summary: List the files applied to a folder's dashboards.
+    description: For anyone who can see the folder. Each entry is a path that `POST /provision/apply` bound to a dashboard.
+    parameters:
+      - name: folder_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: The bound paths.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AppliedList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

@@ -1,0 +1,113 @@
+datasources-uid-schema:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getDatasourceSchema
+    x-audit: { none: "datasource metadata for query authoring; carries no query from the caller", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [get_schema]
+      cli: [observebase datasources schema]
+    summary: Read a datasource's tables, columns or services.
+    description: >-
+      ClickHouse, Elasticsearch, OpenSearch and Tempo.
+      Without `table` it lists tables, with `table` its columns and types; page with `next_offset` as `offset`.
+      Tempo returns services, span names and attributes and takes neither parameter.
+      For Prometheus and Loki use the labels route.
+    parameters:
+      - name: table
+        in: query
+        description: The table whose columns to list.
+        schema:
+          type: string
+          maxLength: 256
+      - name: offset
+        in: query
+        description: How many items to skip, from a previous answer's `next_offset`.
+        schema:
+          type: integer
+          minimum: 0
+    responses:
+      "200":
+        description: One page of tables or columns, or Tempo's services and span names.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/DatasourceTables"
+                - $ref: "../openapi.yaml#/components/schemas/DatasourceColumns"
+                - $ref: "../openapi.yaml#/components/schemas/DatasourceSpanSchema"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-sample:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getDatasourceSample
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [sample_rows]
+      cli: [observebase datasources sample]
+    summary: Read a few rows, log lines or documents.
+    description: >-
+      `table` is required on ClickHouse, is an optional stream selector on Loki, and is optional on Elasticsearch and OpenSearch.
+      Cells are cut to 300 bytes;
+      `truncated` says something was dropped.
+    parameters:
+      - name: table
+        in: query
+        schema:
+          type: string
+          maxLength: 256
+      - name: limit
+        in: query
+        description: Maximum rows to return.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+    responses:
+      "200":
+        description: Up to `limit` rows with their column names.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceSample"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"

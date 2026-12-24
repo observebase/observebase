@@ -1,0 +1,112 @@
+invites:
+  get:
+    operationId: listInvites
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase users invites]
+    summary: List the pending invites, newest first.
+    description: Admin only. An invite is pending until someone signs in with its email, verified by the identity provider.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of pending invites.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InviteList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createInvite
+    x-audit: { action: user.invite, target: { kind: invite } }
+    x-surfaces:
+      cli: [observebase users invite]
+    summary: Invite an email with a role.
+    description: >-
+      Admin only.
+      No email is sent: share `sign_in_url` yourself.
+      The role applies at the first sign-in with that verified email.
+      An invite doesn't bypass the sign-in rules, and admin emails and identity-provider roles win over it.
+      Inviting a pending email again changes its role.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateInviteRequest"
+    responses:
+      "200":
+        description: The pending invite for this email, with the new role.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Invite"
+      "201":
+        description: The invite is created.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Invite"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`already_member`: this email has already signed in. Change their role instead."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The email's domain is not in `OBSERVEBASE_AUTH_ALLOWED_EMAIL_DOMAINS` (`email_domain_not_allowed`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+invites-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: deleteInvite
+    x-audit: { action: user.invite_withdraw, target: { kind: invite, id: path.id } }
+    x-surfaces:
+      cli: [observebase users uninvite]
+    summary: Withdraw a pending invite.
+    description: Admin only. The email can still sign in when the sign-in rules allow it.
+    responses:
+      "204":
+        description: The invite is withdrawn.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

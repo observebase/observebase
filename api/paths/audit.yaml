@@ -1,0 +1,635 @@
+audit-events:
+  get:
+    operationId: listAuditEvents
+    x-audit: { action: audit.search }
+    x-surfaces:
+      mcp: [search_audit_events]
+      cli: [observebase audit search]
+    summary: Search the audit trail, newest first.
+    description: |-
+      Admin only. Newest first. Page with `cursor`, which never repeats or skips an event, or with `offset`, sending the same absolute `since` and `until` on each page.
+
+      The search is itself recorded as `audit.search` with its query text, once per caller and query in 10 minutes; a refused query is recorded every time.
+    parameters:
+      - name: q
+        in: query
+        description: >-
+          The filter:
+          KQL by default (`action:dashboard.* and outcome:denied`), Lucene after `lucene:`, or a Query DSL body that starts with `{`.
+          Empty matches every event.
+          `GET /audit/fields` lists the fields.
+        schema:
+          type: string
+          maxLength: 65536
+      - name: since
+        in: query
+        description: >-
+          Start of the window, inclusive: an RFC 3339 time, epoch milliseconds or a relative time such as `now-7d`.
+          Defaults to 24 hours before `until`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: until
+        in: query
+        description: End of the window, exclusive; defaults to now. The window is at most 366 days.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: cursor
+        in: query
+        description: >-
+          The `next_cursor` of the previous page.
+          It fixes the window, so `since` and `until` are ignored, and it is refused with another `q`.
+        schema:
+          type: string
+          maxLength: 1024
+      - name: limit
+        in: query
+        description: 1 to 1000; defaults to 100, or to `size` of a Query DSL body.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of events.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditEventList"
+      "400":
+        description: >-
+          `invalid_request`: an invalid or too long window, a `limit` out of range, or a cursor that is unreadable, from another query or sent with `offset`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "422":
+        description: >-
+          `query_invalid`, with the parser's message and, for a parse error, the byte offsets `start` and `end` in `q`; or `query_timeout` after 30 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+audit-events-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getAuditEvent
+    x-audit: { action: audit.search }
+    x-surfaces:
+      mcp: [get_audit_event]
+      cli: [observebase audit show]
+    summary: Read an audit event and the events around it.
+    description: >-
+      Admin only.
+      `same_request` holds up to 50 events of the same request within an hour, and `same_run` up to 50 of the same run within a day.
+      The read is itself recorded as `audit.search`.
+    responses:
+      "200":
+        description: The event.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditEventDetail"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "404":
+        description: No audit event has this id (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: The read ran longer than 30 seconds (`query_timeout`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+audit-facets:
+  get:
+    operationId: listAuditFacets
+    x-audit: { action: audit.search }
+    x-surfaces:
+      mcp: [list_audit_facets]
+      cli: [observebase audit facets]
+    summary: Count the top values of an audit field.
+    description: >-
+      Admin only.
+      Counts the values of `field` among the matching events, most frequent first, leaving out empty ones.
+      The read is itself recorded as `audit.search`.
+    parameters:
+      - name: q
+        in: query
+        description: >-
+          The filter:
+          KQL by default (`action:dashboard.* and outcome:denied`), Lucene after `lucene:`, or a Query DSL body that starts with `{`.
+          Empty matches every event.
+          `GET /audit/fields` lists the fields.
+        schema:
+          type: string
+          maxLength: 65536
+      - name: since
+        in: query
+        description: >-
+          Start of the window, inclusive: an RFC 3339 time, epoch milliseconds or a relative time such as `now-7d`.
+          Defaults to 24 hours before `until`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: until
+        in: query
+        description: End of the window, exclusive; defaults to now. The window is at most 366 days.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: field
+        in: query
+        required: true
+        description: The field to count, such as `actor_name`; `GET /audit/fields` lists them.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: limit
+        in: query
+        description: Values to return, 1 to 100; 10 by default.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+    responses:
+      "200":
+        description: The counted values.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditFacets"
+      "400":
+        description: "`invalid_request`: no `field`, an invalid window, or a `limit` out of range."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "422":
+        description: >-
+          `query_invalid`, for the filter (with byte offsets `start` and `end` for a parse error) or for an unknown or uncountable `field`; or `query_timeout` after 30 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+audit-histogram:
+  get:
+    operationId: getAuditHistogram
+    x-audit: { action: audit.search }
+    x-surfaces:
+      mcp: [get_audit_histogram]
+      cli: [observebase audit histogram]
+    summary: Count the matching audit events over time.
+    description: >-
+      Admin only.
+      Counts the matching events in equal steps from 1 second to 1 day, using the smallest step that gives at most `buckets` buckets.
+      Oldest first, empty buckets included.
+      The read is itself recorded as `audit.search`.
+    parameters:
+      - name: q
+        in: query
+        description: >-
+          The filter:
+          KQL by default (`action:dashboard.* and outcome:denied`), Lucene after `lucene:`, or a Query DSL body that starts with `{`.
+          Empty matches every event.
+          `GET /audit/fields` lists the fields.
+        schema:
+          type: string
+          maxLength: 65536
+      - name: since
+        in: query
+        description: >-
+          Start of the window, inclusive: an RFC 3339 time, epoch milliseconds or a relative time such as `now-7d`.
+          Defaults to 24 hours before `until`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: until
+        in: query
+        description: End of the window, exclusive; defaults to now. The window is at most 366 days.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: buckets
+        in: query
+        description: The most buckets wanted, 1 to 200.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 60
+    responses:
+      "200":
+        description: The counts.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditHistogram"
+      "400":
+        description: The window is invalid or `buckets` is out of range (`invalid_request`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "422":
+        description: >-
+          `query_invalid`, with the parser's message and, for a parse error, the byte offsets `start` and `end` in `q`; or `query_timeout` after 30 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+audit-aggregate:
+  get:
+    operationId: aggregateAuditEvents
+    x-audit: { action: audit.search }
+    x-surfaces:
+      mcp: [aggregate_audit_events]
+      cli: [observebase audit aggregate]
+    summary: Aggregate audit events with a Query DSL body.
+    description: >-
+      Admin only.
+      `q` must be a Query DSL body with `aggs`:
+      `date_histogram`, `terms`, `cardinality`, `value_count`, `count`, `min`, `max`, `avg`, `sum` or `percentiles`, up to three levels with one bucket aggregation each.
+      A result over 100,000 rows is refused.
+      Each row has one key per level, the `doc_count`, and one value per metric.
+      The read is itself recorded as `audit.search`.
+    parameters:
+      - name: q
+        in: query
+        description: >-
+          The filter:
+          KQL by default (`action:dashboard.* and outcome:denied`), Lucene after `lucene:`, or a Query DSL body that starts with `{`.
+          Empty matches every event.
+          `GET /audit/fields` lists the fields.
+        schema:
+          type: string
+          maxLength: 65536
+      - name: since
+        in: query
+        description: >-
+          Start of the window, inclusive: an RFC 3339 time, epoch milliseconds or a relative time such as `now-7d`.
+          Defaults to 24 hours before `until`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: until
+        in: query
+        description: End of the window, exclusive; defaults to now. The window is at most 366 days.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+    responses:
+      "200":
+        description: The aggregation rows.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditAggregation"
+      "400":
+        description: "The window is not valid (`invalid_request`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "422":
+        description: >-
+          `query_invalid`, for the filter (with byte offsets `start` and `end` for a parse error), missing `aggs` or too many rows; or `query_timeout` after 30 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+audit-fields:
+  get:
+    operationId: listAuditFields
+    x-audit: { none: "a fixed list of field names; it reads no event" }
+    x-surfaces:
+      mcp: [list_audit_fields]
+      cli: [observebase audit fields]
+    summary: List the fields an audit query can use.
+    description: Admin only. Lists each field's name, aliases, type and enum values, for writing a query.
+    responses:
+      "200":
+        description: The fields.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditFieldList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+audit-export:
+  get:
+    operationId: exportAuditEvents
+    x-audit: { action: audit.export }
+    x-surfaces:
+      cli: [observebase audit export]
+    summary: Download the matching audit events as NDJSON or CSV.
+    description: |-
+      Admin only. Streams the matching events, newest first, as one JSON object per line or as CSV, up to 1,000,000 rows. The export is recorded as `audit.export`.
+
+      The trailer `X-Export-Truncated` ends a complete export and is `true` when more events matched. If a read fails, or the caller stops being an Admin, the server cuts the connection instead, so treat an unexpected end as an incomplete export.
+    parameters:
+      - name: q
+        in: query
+        description: >-
+          The filter:
+          KQL by default (`action:dashboard.* and outcome:denied`), Lucene after `lucene:`, or a Query DSL body that starts with `{`.
+          Empty matches every event.
+          `GET /audit/fields` lists the fields.
+        schema:
+          type: string
+          maxLength: 65536
+      - name: since
+        in: query
+        description: >-
+          Start of the window, inclusive: an RFC 3339 time, epoch milliseconds or a relative time such as `now-7d`.
+          Defaults to 24 hours before `until`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: until
+        in: query
+        description: End of the window, exclusive; defaults to now. The window is at most 366 days.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: format
+        in: query
+        schema:
+          type: string
+          enum: [ndjson, csv]
+          default: ndjson
+    responses:
+      "200":
+        description: The events.
+        headers:
+          X-Export-Row-Limit:
+            description: The most rows one export returns.
+            schema:
+              type: integer
+        content:
+          application/x-ndjson:
+            schema:
+              type: string
+          text/csv:
+            schema:
+              type: string
+      "400":
+        description: "`format` isn't `ndjson` or `csv`, or the window is invalid (`invalid_request`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "422":
+        description: >-
+          `query_invalid`, with the parser's message and, for a parse error, the byte offsets `start` and `end` in `q`; or `query_timeout` after 30 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+audit-stream:
+  get:
+    operationId: streamAuditEvents
+    x-audit: { action: audit.search }
+    x-surfaces:
+      mcp: [search_audit_events]
+      cli: [observebase audit search]
+    summary: Follow new audit events as Server-Sent Events.
+    description: |-
+      Admin only. Sends each new matching event in commit order as `event: audit`, usually within a few seconds. Opening the stream is recorded as `audit.search`.
+
+      - `Last-Event-ID` resumes after that frame. An ID older than 24 hours answers 400: read the gap with `GET /audit/events` and open a new stream.
+      - `forbidden` ends the stream when the caller is no longer an Admin or the credential is gone.
+      - `error` ends it with `query_too_expensive` when two reads in a row exceed 5 seconds.
+      - `closed` ends it in every other case; its `reason` can also be `read_failed`.
+
+      Pings arrive every 5 seconds. A caller can hold 5 audit streams and a server process 20.
+    parameters:
+      - name: q
+        in: query
+        description: The filter, as in `GET /audit/events`. Empty follows every event, and `size` and `aggs` are ignored.
+        schema:
+          type: string
+          maxLength: 65536
+      - name: Last-Event-ID
+        in: header
+        description: The `id` of the last frame the client handled.
+        schema:
+          type: string
+          maxLength: 64
+    responses:
+      "200":
+        description: An open `text/event-stream`.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      "400":
+        description: "`Last-Event-ID` isn't from this stream or is over 24 hours old (`invalid_request`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller isn't an Admin or an Admin key (`forbidden_role`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "422":
+        description: The filter can't be read (`query_invalid`, with byte offsets `start` and `end`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditQueryError"
+      "429":
+        description: >-
+          `too_many_streams`: the caller has 5 open audit streams (`reason` `per_caller`) or the server process 20 (`server_capacity`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: The server is shutting down (`shutting_down`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+audit-checkpoints:
+  get:
+    operationId: listAuditCheckpoints
+    x-edition: enterprise
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the signed checkpoints of the audit record.
+    description: >-
+      Enterprise only.
+      For Admins and auditors, or only Superusers on a server with several workspaces, because the record covers the whole server.
+      Newest first.
+      Checkpoints hold counts and hashes, never events.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: A page of checkpoints.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditCheckpointList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+audit-verification:
+  get:
+    operationId: verifyAuditRecord
+    x-edition: enterprise
+    x-audit: { none: "check of the record; it reads no event's content" }
+    summary: Check the audit events against the tamper-evident record.
+    description: |-
+      Enterprise only. For Admins and auditors, or only Superusers on a server with several workspaces. Compares every audit event of the server with the signed record and stops at the first event that was edited, inserted or deleted.
+
+      A record cut at its end looks intact unless you pass a `checkpoint` saved outside the database. One check runs at a time, for at most a minute; `observebase-ee audit verify` has no time limit.
+    parameters:
+      - name: checkpoint
+        in: query
+        description: A checkpoint saved earlier, as `<number>:<hash>`; the check fails when the record no longer holds it.
+        schema:
+          type: string
+          maxLength: 128
+    responses:
+      "200":
+        description: What the check found.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AuditVerification"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: >-
+          No key file on the server (`audit_record_off`), another check is running (`verification_running`), or the check exceeded a minute (`verification_too_long`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

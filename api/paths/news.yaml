@@ -1,0 +1,47 @@
+news:
+  get:
+    operationId: getNewsFeed
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: Fetch an RSS or Atom feed as plain text.
+    description: >-
+      The feed is https and its domain on the outbound allowlist.
+      Reads up to 1 MiB and caches it for 15 minutes.
+      Service accounts cannot call this endpoint.
+    parameters:
+      - name: url
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 2000
+    responses:
+      "200":
+        description: The feed's items, newest first as the feed lists them.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/NewsFeed"
+      "400":
+        description: "`invalid_request` or `invalid_feed_url` (not https with a domain name)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden` (a service account) or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: "`feed_unavailable` or `feed_invalid`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"

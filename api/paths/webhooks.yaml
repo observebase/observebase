@@ -1,0 +1,311 @@
+webhooks-list:
+  get:
+    operationId: listWebhooks
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase webhooks list]
+    summary: List the webhooks.
+    description: Admin only. By creation time, never with a signing secret.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The webhooks.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WebhookList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createWebhook
+    x-audit: { action: webhook.create, target: { kind: webhook } }
+    x-surfaces:
+      cli: [observebase webhooks add]
+    summary: Send workspace activity to an https address.
+    description: >-
+      Admin only.
+      Sends later activity events of the chosen types, signed and in order.
+      The caller becomes the owner, and the webhook sends only what its owner can read.
+      The address is https on port 443, and its domain must already be on the outbound allowlist.
+      The signing secret is returned only here.
+      At most 20 webhooks.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateWebhookRequest"
+    responses:
+      "201":
+        description: The webhook is created.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WebhookWithSecret"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`OBSERVEBASE_SECRET_KEY` is not set (`secret_key_missing`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: 20 webhooks already exist (`too_many_webhooks`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+webhooks-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateWebhook
+    x-audit: { action: webhook.update, target: { kind: webhook, id: path.id } }
+    x-surfaces:
+      cli: [observebase webhooks update, observebase webhooks enable, observebase webhooks disable]
+    summary: Change a webhook's name, address, format, event types or state.
+    description: |-
+      Admin only. `owner: "me"` makes the caller the owner, so the webhook sends what they can read, their personal folder included. Enabling a webhook that lost its owner does the same.
+
+      `enabled: true` resumes from where it stopped, with events of the last 24 hours. It or a new address sends an event in flight again.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateWebhookRequest"
+    responses:
+      "200":
+        description: The changed webhook.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Webhook"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteWebhook
+    x-audit: { action: webhook.delete, target: { kind: webhook, id: path.id } }
+    x-surfaces:
+      cli: [observebase webhooks delete]
+    summary: Delete a webhook and its delivery attempts.
+    description: Admin only. A delivery in flight may still arrive.
+    responses:
+      "204":
+        description: The webhook is deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+webhooks-id-secret:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: rotateWebhookSecret
+    x-audit: { action: webhook.secret_rotate, target: { kind: webhook, id: path.id } }
+    x-surfaces:
+      cli: [observebase webhooks rotate-secret]
+    summary: Replace a webhook's signing secret.
+    description: >-
+      Admin only.
+      The old secret stops working at once, and the new one is returned only here.
+      A webhook disabled as `secret_unreadable` must then be enabled again.
+    responses:
+      "200":
+        description: The webhook and its new secret.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WebhookWithSecret"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`OBSERVEBASE_SECRET_KEY` is not set (`secret_key_missing`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+webhooks-id-test:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: testWebhook
+    x-audit: { action: webhook.test, target: { kind: webhook, id: path.id } }
+    x-surfaces:
+      cli: [observebase webhooks test]
+    summary: Send one test event to a webhook.
+    description: >-
+      Admin only.
+      Sends a signed `webhook.test` event and waits up to 10 seconds, also for a disabled webhook.
+      A failed test still answers 200, with `outcome` `failed`.
+    responses:
+      "200":
+        description: The recorded attempt.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WebhookTestResult"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `secret_key_missing` or `secret_unreadable`:
+          `OBSERVEBASE_SECRET_KEY` is not set or can't open the stored secret.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+webhooks-id-skip:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: skipWebhookEvent
+    x-audit: { action: webhook.skip, target: { kind: webhook, id: path.id } }
+    x-surfaces:
+      cli: [observebase webhooks skip]
+    summary: Skip the event a failing webhook is stuck on.
+    description: >-
+      Admin only.
+      Events go in order, so one that keeps failing holds back the rest.
+      The skipped event is never sent to this receiver; the next one is sent at once.
+    responses:
+      "200":
+        description: The webhook, and the attempt that records the skip.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WebhookSkipResult"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`nothing_to_skip` or `webhook_busy` (delivering now; try again in a few seconds)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+webhooks-id-deliveries:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listWebhookDeliveries
+    x-audit: { none: "list read; lists are not recorded", target: { kind: webhook, id: path.id } }
+    x-surfaces:
+      cli: [observebase webhooks deliveries]
+    summary: List a webhook's recent delivery attempts, newest first.
+    description: Admin only. Attempts are kept for 7 days, without response bodies, headers or the address.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of attempts.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WebhookDeliveryList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

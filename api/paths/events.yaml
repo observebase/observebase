@@ -1,0 +1,157 @@
+dashboards-id-events:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: streamDashboardEvents
+    x-audit: { none: "event stream; each change it carries is recorded where it is made", target: { kind: dashboard, id: path.id } }
+    summary: Stream live events for one dashboard as Server-Sent Events.
+    description: |-
+      `ready` carries `latest_version`. Then each change is an `event: <type>` frame:
+
+      | Event | Sent when |
+      | --- | --- |
+      | `version.created` | A version is saved. |
+      | `comment.created`, `comment.updated` | A comment is added, edited, or its thread resolved or reopened; never its text. |
+      | `revision.updated` | An agent revision changes status. |
+      | `proposal.updated` | A proposal is opened, revised, merged or discarded. |
+      | `dashboard.moved`, `dashboard.deleted` | The dashboard moves or is deleted. |
+      | `role.changed` | The caller's role changes. |
+
+      Events are never replayed: refetch on every `ready` and `resync`. A caller can hold 20 streams and a server process 1000.
+    responses:
+      "200":
+        description: An open `text/event-stream`.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "429":
+        description: The caller has too many open streams (`too_many_streams`, `reason` `per_caller`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: >-
+          The server has too many open streams (`too_many_streams`, `reason` `server_capacity`) or is shutting down (`shutting_down`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+
+chats-id-events:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: streamChatEvents
+    x-audit: { none: "event stream; each change it carries is recorded where it is made", target: { kind: chat, id: path.id } }
+    summary: Stream live events for one chat as Server-Sent Events.
+    description: >-
+      For the same readers as `GET /chats/{id}`.
+      Frames carry IDs, never text:
+      `chat.message` says a message was added or rewritten, and `thread.digest` that a thread changed; read them with `GET /chats/{id}/messages`.
+      Events are never replayed: refetch on every `ready` and `resync`.
+      A caller can hold 20 chat streams and a server process 1000.
+    responses:
+      "200":
+        description: An open `text/event-stream`.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "429":
+        description: The caller has too many open chat streams (`too_many_streams`, `reason` `per_caller`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: >-
+          The server has too many open streams (`too_many_streams`, `reason` `server_capacity`) or is shutting down (`shutting_down`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-events:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: streamRunEvents
+    x-audit: { action: run.view, target: { kind: run, id: path.id } }
+    x-surfaces:
+      cli: [observebase status]
+    summary: Stream a run's text and state as Server-Sent Events.
+    description: |-
+      For the same readers as `GET /runs/{id}`, and recorded as the same `run.view`.
+
+      - `ready` and `resync` carry the current `text` (the last 2,000 characters, null for a caller who may not read it), its `end` offset and `claim_epoch`. Each replaces what the client has.
+      - `run.text` carries the next piece. Append it when `claim_epoch` is unchanged and `start` equals the client's `end`; start over when `claim_epoch` is higher and `start` is 0; otherwise read `GET /runs/{id}`.
+      - `run.changed` says the state or steps changed; read `GET /runs/{id}`.
+      - `run.ended` is the last frame. Don't reconnect after it.
+
+      The `reason` of `closed` can also be `read_failed`. Events are never replayed. A caller can hold 20 run streams and a server process 1000.
+    responses:
+      "200":
+        description: An open `text/event-stream`.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "429":
+        description: The caller has too many open run streams (`too_many_streams`, `reason` `per_caller`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: >-
+          The server has too many open streams (`too_many_streams`, `reason` `server_capacity`) or is shutting down (`shutting_down`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"

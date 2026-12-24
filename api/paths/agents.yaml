@@ -1,0 +1,295 @@
+agents:
+  get:
+    operationId: listAgents
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_agents]
+      cli: [observebase agents list]
+    summary: List every agent the signed-in user can see.
+    description: |-
+      Observer first, then agents by last change, newest first. Everyone sees Observer and the service accounts that take runs. A custom or A2A agent is visible to its owner, to Admins and to anyone who can view its observation; a connected agent only to the user who connected it.
+
+      `observebase_agent` is null for a service-account key. Its `last_7_days` covers every run people started with Observer for a Superuser, and the caller's own runs for anyone else. While the built-in agent is off for the workspace, custom agents read as `paused_admin`.
+    parameters:
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum: [builtin, custom, mcp, service_account, a2a]
+      - name: owner
+        in: query
+        description: Only agents this user or service account owns.
+        schema:
+          type: string
+          format: uuid
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum: [active, paused, paused_budget, paused_admin, stopped_lost_access, unreachable]
+      - name: q
+        in: query
+        description: Case-insensitive text in the agent's name, 1 to 200 characters after trimming.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: purpose
+        in: query
+        description: >-
+          Only agents the caller can choose for this use:
+          `private_responder` answers a private chat, `shared_responder` a shared chat, and `comment_agent` a comment.
+          Observer and custom agents need the built-in agent on, custom agents must be `active`, `comment_agent` leaves out service accounts, and only an Admin is offered A2A agents.
+          For `private_responder`, the workspace settings can turn off connected agents, service accounts and A2A agents.
+          `default_agent_id` is null when Observer isn't offered.
+        schema:
+          type: string
+          enum: [private_responder, shared_responder, comment_agent]
+      - name: subject
+        in: query
+        description: >-
+          Where the agent will answer:
+          `home`, or `dashboard`, `observation`, `proposal` or `agent` with an ID, such as `dashboard:7c9e6679-7425-40de-944b-e07fc1f90ae7`.
+          Needs `purpose`.
+        schema:
+          type: string
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The agents.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentsOverview"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The workspace or the `subject` doesn't exist, or the caller can't read it.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+agents-connected:
+  get:
+    operationId: listConnectedAgents
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the signed-in user's connected agents.
+    description: >-
+      The caller's own live connections, newest first.
+      `grant_id` is the ID in a mention, `@[Name](mcp:<grant_id>)`.
+      `writes_7d` counts the caller's changes over MCP in seven days under the client's name, so connections with the same name share it.
+      A service-account key gets 403 `user_session_required`.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The connected agents.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentConnectedList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+agents-service-accounts:
+  get:
+    operationId: listAgentServiceAccounts
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the service accounts that take runs.
+    description: >-
+      Accounts that take runs, by name.
+      `id` is the ID in a mention, `@[Name](service_account:<id>)`.
+      Only an Admin gets `last_7_days`.
+      A service-account key gets 403 `user_session_required`.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The service accounts that take runs.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentServiceAccountList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+agent-runs:
+  get:
+    operationId: listAgentRuns
+    x-audit: { none: "list read; recorded as run.list with its scope and the agent by the service, once per caller, agent and scope in 10 minutes" }
+    summary: List the recent runs of one agent.
+    description: >-
+      Newest first, archived runs included and suggestion runs left out.
+      A Superuser sees every run of Observer or a service account; anyone else sees the runs they requested.
+      A connected agent's runs are listed only for its user, also after it was disconnected.
+      A dashboard or observation the caller can't see is null.
+      A service-account key gets 403 `user_session_required`.
+    parameters:
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [builtin, mcp, service_account]
+      - name: id
+        in: query
+        description: The grant or service account ID. Required for `mcp` and `service_account`, refused for `builtin`.
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of runs.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRunPage"
+      "400":
+        description: The kind, id, limit or cursor is not valid (`invalid_request`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: The grant isn't the caller's, or the service account doesn't exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+agents-working:
+  get:
+    operationId: listWorkingRuns
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the active runs working on the caller's things.
+    description: >-
+      Queued, running and canceling runs that the caller requested, or that act on a dashboard or observation the caller created and can still see, newest first.
+      An Admin gets no wider view.
+      `title` is null for someone else's run.
+      `limit` caps the list, and `truncated` says that more runs are active.
+      A service-account key gets 403 `user_session_required`.
+    parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+    responses:
+      "200":
+        description: The active runs.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/WorkingRuns"
+      "400":
+        description: The limit is not valid (`invalid_request`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+agents-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The agent's id, as `GET /agents` lists it.
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateAgent
+    x-audit: { action: agent.update, target: { kind: agent, id: path.id } }
+    x-surfaces:
+      mcp: [set_agent_run_wait]
+      cli: [observebase agents run-wait]
+    summary: Set how long runs wait for an outside agent.
+    description: >-
+      A user sets it for an agent they connected, and an Admin for a service account or an A2A agent; any other agent answers 404.
+      It applies at once to runs already waiting.
+      A service-account key gets 403 `forbidden`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateAgentRequest"
+    responses:
+      "204":
+        description: The wait was set.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

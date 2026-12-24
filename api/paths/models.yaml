@@ -1,0 +1,25 @@
+models:
+  get:
+    operationId: listModels
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    x-surfaces:
+      mcp: [list_models]
+      cli: [observebase models]
+    summary: List the models a run can pick.
+    description: >-
+      `models` is empty without a model provider.
+      A run with another `model` answers 400 `model_not_allowed`, and with an effort its model doesn't take, `effort_not_allowed`.
+      While a cost limit is set, a run on a model without a price answers 400 `model_unpriced`.
+    responses:
+      "200":
+        description: The catalogue.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ModelCatalogue"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/AgentOffOrWorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

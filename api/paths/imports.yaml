@@ -1,0 +1,202 @@
+imports-preview:
+  post:
+    operationId: previewImport
+    x-audit: { none: "converts a Grafana dashboard to preview it; changes nothing" }
+    x-surfaces:
+      cli: [observebase import]
+    summary: Convert a Grafana dashboard without saving it.
+    description: >-
+      Needs Create in some folder.
+      `json` is the dashboard, its export or Grafana's API response, up to 8 MiB.
+      `ready` is false and `spec` null while a source datasource has no match.
+      No query runs, so `report.verified` is false.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ImportRequest"
+    responses:
+      "200":
+        description: The converted dashboard, its datasource matches and the import report.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ImportPreview"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_json`, `not_a_dashboard`, `unsupported_format`, `too_many_panels` or `invalid_mapping`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: "`too_many_imports`: the caller has 2 previews in flight, or the server 4."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+imports:
+  post:
+    operationId: createImport
+    x-audit: { action: dashboard.create, target: { kind: dashboard } }
+    x-surfaces:
+      mcp: [import_grafana_dashboard]
+      cli: [observebase import]
+    summary: Import a Grafana dashboard.
+    description: |-
+      Takes the body of the preview and saves the dashboard even when some queries fail; those panels are `unverified` in the report. Needs Create in some folder.
+
+      - **Folder**: `folder`, else the export's own, else My Dashboards for a user or General for a key. An Editor creates a missing folder. When the folder can't be used, the default is, and `folder_note` says so.
+      - **`update_dashboard`**: saves the next version of that dashboard, which needs Edit and the same Grafana uid.
+      - **`refuse_existing`**: send it when you retry, so that no second dashboard is made.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ImportRequest"
+    responses:
+      "200":
+        description: The updated dashboard, or one that a retried run had already created.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/DashboardWithVersion"
+                - $ref: "../openapi.yaml#/components/schemas/ImportedDashboard"
+      "201":
+        description: The new dashboard, its first version and the import record.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ImportedDashboard"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: |-
+          - `already_imported`: `existing` names the dashboard (with `refuse_existing`).
+          - `grafana_uid_mismatch`: `update_dashboard` came from another Grafana dashboard.
+          - `restricted_content`: it reads an Admins-only `datasource`, so the folder must be Admins-only too.
+          - `provisioned`: `update_dashboard` is a starter dashboard.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/AlreadyImported"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          The codes of the preview, `datasources_unresolved` (`datasources` lists every source and its `candidates`) or `invalid_spec` (with `issues`).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/DatasourcesUnresolved"
+                - $ref: "../openapi.yaml#/components/schemas/ValidationError"
+      "429":
+        description: "`too_many_imports`: the caller has an import in flight, or the server 4."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  get:
+    operationId: listImports
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List imports, newest first.
+    description: Only imports of dashboards in folders the caller can see.
+    parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: made_by
+        in: query
+        description: "`me` lists only the caller's imports."
+        schema:
+          type: string
+      - name: dashboard_id
+        in: query
+        description: Only the import of this dashboard; zero or one item.
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of imports.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ImportList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-import:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getDashboardImport
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: dashboard, id: path.id } }
+    summary: Get how a dashboard was imported from Grafana.
+    description: Answers 404 `not_imported` for a dashboard no import made.
+    responses:
+      "200":
+        description: The import record, with its report.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ImportRecord"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

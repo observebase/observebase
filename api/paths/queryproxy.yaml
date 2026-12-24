@@ -1,0 +1,247 @@
+dashboards-id-versions-version-panels-panel-id-data:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    - name: panel_id
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getPanelData
+    x-audit: { none: "saved panel data; the view is recorded by GET /dashboards/{ id }", target: { kind: dashboard, id: path.id } }
+    summary: Run the saved queries of one panel.
+    description: |-
+      Runs the queries of the saved version; a request with query text gets 403 `query_not_in_spec`. Results are cached for 10 seconds, a caller can have 8 requests in flight, and a failing query fails the whole request.
+
+      Select variables with repeated `var-<name>` parameters, which this document can't list:
+
+      - `var-pod=a&var-pod=b`, or `$__all` for All. Without one, the variable has its default.
+      - An interval variable also takes `$__auto`.
+      - An ad hoc variable takes `key|op|value` with `=`, `!=`, `=~` or `!~`, at most 20.
+      - A group by variable takes label names, at most 20; an empty value means none.
+
+      `from` and `to` default to the version's `time` and span at most 400 days. They are aligned to the step, and the panel's `timeFrom` and `timeShift` apply; `meta` has the range that ran.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        description: The IANA time zone, such as `Asia/Kolkata`, for a dashboard whose `timezone` is `browser`; UTC by default.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: max_data_points
+        in: query
+        schema:
+          type: integer
+          minimum: 10
+          maximum: 11000
+          default: 1000
+    responses:
+      "200":
+        description: The frames. Empty without a result, or when every query is hidden.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed, such as an undeclared variable or an invalid selection.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The request carried query text; the code is `query_not_in_spec`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: "`not_found` or `panel_not_found`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: >-
+          `query_invalid`, `query_forbidden`, `limit_exceeded` (also for a response over 32 MiB), `unknown_datasource`, `variable_empty` or `expression_error`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer in time, or the panel took more than 55 seconds. `ref` names the query.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+dashboards-id-versions-version-variables-name-values:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getVariableValues
+    x-audit: { none: "saved variable values; the view is recorded by GET /dashboards/{ id }", target: { kind: dashboard, id: path.id } }
+    summary: List the values of one variable in one dashboard version.
+    description: >-
+      A query variable runs its saved query with the selections of the variables before it, sent as `var-<name>`.
+      A textbox lists nothing, and an ad hoc or group by variable answers 400.
+      Range, limits and the refusal of query text are those of panel data.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        description: The IANA time zone, such as `Asia/Kolkata`, for a dashboard whose `timezone` is `browser`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: "`truncated` is true when there are more than 1,000 values."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/VariableValues"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The request carried query text; the code is `query_not_in_spec`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/QueryUnprocessable"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"
+datasources-uid-lint:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: lintDatasourceQuery
+    x-audit: { none: "checks query syntax without running it", target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [lint_query]
+      cli: [observebase datasources lint]
+    summary: Check a query without running it.
+    description: >-
+      For Prometheus also checks that metric names exist.
+      Times out after 5 seconds.
+      A query over 64 KiB answers `query_too_long`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query]
+            properties:
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+    responses:
+      "200":
+        description: The diagnostics, empty when the query is clean.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LintResult"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        $ref: "../openapi.yaml#/components/responses/QueryBadGateway"
+      "504":
+        $ref: "../openapi.yaml#/components/responses/QueryTimeout"

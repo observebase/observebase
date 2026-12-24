@@ -1,0 +1,594 @@
+chats:
+  get:
+    operationId: listChats
+    x-audit: { none: "list read; recorded as chat.list with its scope by the service, once per caller and scope in 10 minutes" }
+    x-surfaces:
+      mcp: [list_chats]
+      cli: [observebase chats list]
+    summary: List your chats, or everyone's.
+    description: |-
+      `scope=mine`, the default, lists the caller's private chats and the shared chats they took part in, pinned first, then by last turn. `scope=all` adds every user's private chats and needs the Superuser role.
+
+      A shared chat belongs to a dashboard, observation or proposal and is open to everyone who can read it; a custom agent's shared chat is never listed. `read_only` marks another user's chat. The audit trail records each list.
+
+      - `subject` is `home`, or `dashboard`, `observation`, `proposal` or `agent`, with or without `:id`.
+      - `custom_agent` keeps the chats about that agent and those it answers.
+      - `q` matches the title and every prompt.
+      - `archived=true` lists only archived chats.
+    parameters:
+      - name: scope
+        in: query
+        schema:
+          type: string
+          enum: [mine, all]
+          default: mine
+      - name: q
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: pinned
+        in: query
+        schema:
+          type: boolean
+      - name: dashboard_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: observation_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: subject
+        in: query
+        schema:
+          type: string
+          maxLength: 80
+      - name: visibility
+        in: query
+        schema:
+          type: string
+          enum: [private, shared]
+      - name: mine
+        in: query
+        schema:
+          type: boolean
+      - name: custom_agent
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: archived
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of your chats.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: openChat
+    x-audit: { action: chat.create, target: { kind: chat } }
+    x-surfaces:
+      mcp: [open_chat]
+      cli: [observebase chats new]
+    summary: Open an empty private chat.
+    description: >-
+      The chat belongs to the caller and is about `subject`:
+      `home`, or a dashboard, observation, proposal or custom agent they can read.
+      Add a turn with `POST /chats/{id}/messages`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [subject]
+            properties:
+              subject:
+                type: object
+                additionalProperties: false
+                required: [kind]
+                properties:
+                  kind:
+                    type: string
+                    enum: [home, dashboard, observation, proposal, agent]
+                  id:
+                    type: string
+                    format: uuid
+              visibility:
+                type: string
+                enum: [private]
+    responses:
+      "201":
+        description: The new chat, as `GET /chats` returns it.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Chat"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+chats-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getChat
+    x-audit: { action: chat.view, target: { kind: chat, id: path.id } }
+    x-surfaces:
+      mcp: [get_chat]
+      cli: [observebase chats show]
+    summary: Read a chat with every turn, oldest first.
+    description: >-
+      For the chat's owner and, read only, Superusers.
+      A turn is a run as `GET /runs/{id}` returns it, without steps.
+      An archived chat answers 404.
+      The audit trail records each read, and every refused one.
+    responses:
+      "200":
+        description: The chat and its turns.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatDetail"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+chats-id-archive:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: archiveChat
+    x-audit: { action: chat.archive, target: { kind: chat, id: path.id } }
+    x-surfaces:
+      cli: [observebase chats archive]
+    summary: Archive a chat and every turn in it.
+    description: >-
+      Only the owner can archive it; a Superuser who can read it gets 403 `chat_read_only`.
+      Nothing is deleted: its runs stay readable, and what they made is kept.
+      A new run with this `chat_id` answers 404.
+      `PUT /chats/{id}/state` restores the chat.
+    responses:
+      "204":
+        description: The chat is archived; nothing is returned.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+chats-id-messages:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listChatMessages
+    x-audit: { action: chat.view, target: { kind: chat, id: path.id } }
+    x-surfaces:
+      mcp: [read_chat]
+      cli: [observebase chats messages]
+    summary: Read a chat's messages, newest first.
+    description: |-
+      Lists the top-level messages; `thread` gives the replies' count, last time and digest, and `run` the run that wrote the message or the last one it started. Only the first page has `total_count`.
+
+      A private chat is readable by its owner and, read only, by Superusers; a shared chat by anyone who can read its subject. An archived chat answers 404. The audit trail records each read.
+    parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: thread_id
+        in: query
+        description: List this thread's replies instead of the top-level messages. The ID is that of the thread's first message.
+        schema:
+          type: string
+          format: uuid
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: One page of the chat's messages.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatMessages"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: postChatMessage
+    x-audit: { action: message.post, target: { kind: chat, id: path.id } }
+    x-surfaces:
+      mcp: [post_message]
+      cli: [observebase chats post]
+    summary: Post a message in a chat or one of its threads.
+    description: |-
+      What the message does depends on the chat:
+
+      - **Private chat.** Only its owner posts (a Superuser gets 403 `chat_read_only`). The message starts a run by the chat's responder, or by `agent`. When no agent answers, it is stored with `delivery` `no_run`. A stored responder the caller can no longer choose answers 422 `responder_not_allowed`.
+      - **Shared chat of a dashboard, observation or proposal.** Needs Comment on the subject. Everyone who can read the subject sees the message, and an agent answers only when it is mentioned or `to` is `agent`. Without `thread_id` it starts a thread.
+      - **Custom agent's chat.** A message is a question for Observer with the agent's instructions and scope. It runs as the caller, needs Comment on the agent's observation and doesn't use the agent's budget. An agent the caller can't ask, or an A2A agent, answers 422 `chat_not_postable`.
+
+      A field that doesn't fit the chat answers 422 `field_not_allowed`. Mentions, `client_id`, `context` and the text rules work as in `POST /threads/{id}/messages`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [body]
+            properties:
+              body:
+                type: string
+              thread_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: Any message of the thread to post in; without it, the message goes to the chat's top level.
+              kind:
+                type: string
+                enum: [auto, ask, investigate]
+                nullable: true
+                description: "Private chats only: the run the message starts, `ask` by default."
+              block_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: "Observation chats only: the block the message is about."
+              reply_to_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: "Shared chats only: the message of the thread this one answers."
+              to:
+                type: string
+                enum: [agent, everyone]
+                description: "Shared chats only: who the message is for. Without it, the mentions and the thread's agent decide."
+              client_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: A UUID for this message; a resend returns the message already posted.
+              time_zone:
+                type: string
+                maxLength: 64
+                description: IANA time zone for the times a run writes.
+              model:
+                type: string
+                description: A model of `GET /models` for the built-in agent.
+              effort:
+                type: string
+                description: The built-in agent's reasoning effort.
+              agent:
+                allOf:
+                  - $ref: "../openapi.yaml#/components/schemas/AgentRef"
+                nullable: true
+                description: >-
+                  The agent that answers, from `GET /agents` with `purpose` `private_responder` in a private chat or `comment_agent` in a shared one.
+                  It overrides the chat's responder and can't be combined with `to` `everyone`.
+              context:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: "../openapi.yaml#/components/schemas/ContextRefInput"
+                description: Typed references, as in `POST /threads/{id}/messages`.
+    responses:
+      "200":
+        description: "`client_id` was already used; returns that message with `replayed` true."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatPosted"
+      "201":
+        description: The message, with the run it started or the reason none was.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatPosted"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/Conflict"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ThreadRefused"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+chats-id-responder:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getChatResponder
+    x-audit: { action: chat.view, target: { kind: chat, id: path.id } }
+    summary: Read the agent that answers a chat's messages.
+    description: >-
+      The agent that answers a private chat, or null for none.
+      For the chat's owner and, read only, Superusers.
+      A shared chat has none.
+    responses:
+      "200":
+        description: The chat's responder.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatResponder"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  put:
+    operationId: setChatResponder
+    x-audit: { action: chat.responder, target: { kind: chat, id: path.id } }
+    summary: Choose or clear the agent that answers a private chat.
+    description: >-
+      Only the owner can change it.
+      The agent must be one that `GET /agents?purpose=private_responder` lists, else 422 `invalid_responder`; null clears it.
+      A shared chat answers 422 `responder_private_only`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ChatResponderInput"
+    responses:
+      "200":
+        description: The chat with its new responder.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatResponder"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ThreadRefused"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+chats-id-scope:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: setChatScope
+    x-audit: { action: chat.scope, target: { kind: chat, id: path.id } }
+    x-surfaces:
+      mcp: [set_chat_scope]
+      cli: [observebase chats scope]
+    summary: Set or clear the scope of a chat's runs.
+    description: |-
+      Replaces the whole scope; an empty object clears it. Only the owner can change it. Later runs take from it whatever they don't send themselves: `from`, `to`, `time_zone`, `as_of`, `datasource_uids` and `services`. A `revise` takes no window and no `as_of`. Runs already queued keep their scope.
+
+      `as_of` needs the Admin role, also when a later run uses it.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ScopeInput"
+    responses:
+      "200":
+        description: The chat with its new scope.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Chat"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+chats-id-state:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: setChatState
+    x-audit: { none: "the caller's own view state of a chat; archiving a private chat records chat.archive as POST /chats/{id}/archive does", target: { kind: chat, id: path.id } }
+    x-surfaces:
+      mcp: [set_chat_state]
+      cli: [observebase chats pin, observebase chats unpin]
+    summary: Pin, archive, mark read or mute a chat for yourself.
+    description: |-
+      Send at least one field; the others stay as they are. A private chat is changed only by its owner, and archiving it archives every run in it. On a shared chat the state is the caller's own, once they took part in it. `read` and `muted` don't change the inbox.
+
+      A service-account key can only pin or archive its own private chat; anything else answers 403 `user_session_required`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ChatStateInput"
+    responses:
+      "200":
+        description: The chat's state for the caller.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ChatState"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+chats-id-queued-turn:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: queueChatTurn
+    x-audit: { action: chat.queue_turn, target: { kind: chat, id: path.id } }
+    summary: Queue the next question of a chat.
+    description: |-
+      While a turn is queued or running, the owner can hold one more question; a second call replaces it. It starts as the owner when the last turn ends, with every check of `POST /runs`, and a check that refuses it ends it as a failed turn. With `thread_id` it waits for that thread only; the chat and each thread hold one question each.
+
+      With no turn in progress it answers 409 `no_active_turn`: send the question as a turn. Archiving the chat removes the question.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/QueueTurnInput"
+    responses:
+      "200":
+        description: The chat with its `queued_turn`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Chat"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          No turn is queued or running (`no_active_turn`), or the held question is already starting (`queued_turn_starting`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: removeQueuedChatTurn
+    x-audit: { action: chat.unqueue_turn, target: { kind: chat, id: path.id } }
+    summary: Remove the queued question of a chat.
+    parameters:
+      - name: thread_id
+        in: query
+        description: Remove this thread's queued question instead of the chat's.
+        schema:
+          type: string
+          format: uuid
+    description: >-
+      Only the owner can remove it, while it is `waiting`; once it is starting, the answer is 409 `queued_turn_starting`.
+    responses:
+      "204":
+        description: The queued question is removed; nothing is returned.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The queued question is already starting (`queued_turn_starting`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

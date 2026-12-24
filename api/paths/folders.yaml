@@ -1,0 +1,319 @@
+folders:
+  get:
+    operationId: listFolders
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_folders]
+      cli: [observebase folders list]
+    summary: List the folders the caller can see.
+    description: >-
+      Folders the caller can see, by title with General last.
+      A folder with entries is visible only to the users and groups they name, its creator and Admins.
+      Supports `If-None-Match`.
+    responses:
+      "200":
+        description: The visible folders.
+        headers:
+          ETag:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [folders]
+              properties:
+                folders:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/Folder"
+      "304":
+        $ref: "../openapi.yaml#/components/responses/NotModified"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createFolder
+    x-audit: { action: folder.create, target: { kind: folder } }
+    x-surfaces:
+      mcp: [create_folder]
+      cli: [observebase folders create]
+    summary: Create a folder.
+    description: >-
+      Needs the Editor role.
+      The title is unique, ignoring case.
+      The caller manages the new folder, whatever its permissions say.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title]
+            properties:
+              title:
+                type: string
+                description: 1 to 100 characters without control characters.
+    responses:
+      "201":
+        description: The folder was created.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Folder"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`folder_exists`: the title is taken, ignoring case, or is `My Dashboards`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+folders-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getFolder
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: folder, id: path.id } }
+    summary: Get a folder.
+    responses:
+      "200":
+        description: The folder.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Folder"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: renameFolder
+    x-audit: { action: folder.rename, target: { kind: folder, id: path.id } }
+    x-surfaces:
+      mcp: [rename_folder]
+      cli: [observebase folders rename]
+    summary: Rename a folder.
+    description: Needs Manage on the folder. General can't be renamed.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title]
+            properties:
+              title:
+                type: string
+                description: 1 to 100 characters without control characters.
+    responses:
+      "200":
+        description: The renamed folder.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Folder"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`folder_exists` or `general_folder`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteFolder
+    x-audit: { action: folder.delete, target: { kind: folder, id: path.id } }
+    x-surfaces:
+      cli: [observebase folders delete]
+    summary: Delete an empty folder.
+    description: Needs Manage on the folder, which must be empty. General can't be deleted.
+    responses:
+      "204":
+        description: The folder and its permissions are deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `folder_not_empty`: it holds dashboards, findings, saved searches or observations, maybe in the trash.
+          Or `general_folder`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+folders-id-permissions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getFolderPermissions
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: folder, id: path.id } }
+    x-surfaces:
+      cli: [observebase folders permissions show]
+    summary: List who a folder is restricted to.
+    description: Users first, then groups. An empty list means that everyone gets access by their role.
+    responses:
+      "200":
+        description: The folder's permission entries.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/FolderPermissions"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  put:
+    operationId: setFolderPermissions
+    x-audit: { action: folder.permissions_change, target: { kind: folder, id: path.id } }
+    x-surfaces:
+      cli: [observebase folders permissions grant, observebase folders permissions revoke, observebase folders permissions open, observebase folders permissions admins-only]
+    summary: Replace the users and groups a folder is restricted to.
+    description: |-
+      Needs Manage on the folder. Replaces every entry; an empty list opens the folder to everyone by role.
+
+      - An entry names one `user_id`, `email` (of a user who has signed in) or `group` (exact OIDC name). At most 50, without repeats.
+      - An entry can raise a user above their role, but never lowers anyone.
+      - `admins_only: true` with no entries lets only Admins read the folder, not even its creator. Only an Admin can set it, and any other change clears it.
+      - Content that only Admins may read can't be opened to others (409).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [entries]
+            properties:
+              admins_only:
+                type: boolean
+                description: Lets only Admins read the folder. `entries` must be empty.
+              entries:
+                type: array
+                maxItems: 50
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [level]
+                  properties:
+                    user_id:
+                      type: string
+                      format: uuid
+                    email:
+                      type: string
+                    group:
+                      type: string
+                    level:
+                      $ref: "../openapi.yaml#/components/schemas/FolderLevel"
+    responses:
+      "200":
+        description: The folder's permission entries after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/FolderPermissions"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: |-
+          - `general_folder`: General is always open.
+          - `restricted_content`: others would read an Admins-only datasource. `items` lists up to 20 places, `unlisted` counts the rest.
+          - `restricted_answer`: others would read an answer from Admin-only data. With `reason` `run_in_flight`, try again after the run.
+          - `admins_only_folder`: something in the folder has a public link.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `unknown_user` (no signed-in user matches), an email of more than one user, or `invalid_request` (`admins_only` with entries).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [error, code]
+              properties:
+                error:
+                  type: string
+                code:
+                  type: string
+                email:
+                  type: string
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

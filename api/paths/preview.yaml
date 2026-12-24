@@ -1,0 +1,123 @@
+datasources-uid-preview:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: previewDraftPanel
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    summary: Run an unsaved panel of a dashboard.
+    description: |-
+      Runs the draft as panel `panel_id` of the given version, or as a new panel, after the checks of a save. The draft's datasource is the one in the path.
+
+      Needs Comment on the dashboard. A service-account key gets 403 `user_session_required`. The limits of agent queries apply, and the call is audited with its query text. Parameters and response are those of panel data.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [dashboard_id, version, panel_id, panel]
+            properties:
+              dashboard_id:
+                type: string
+                format: uuid
+              version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              panel_id:
+                type: string
+                minLength: 1
+                maxLength: 64
+              panel:
+                type: object
+                additionalProperties: true
+                description: The draft panel, in the Spec's panel shape.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              tz:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: The IANA time zone, for a dashboard whose `timezone` is `browser`.
+              max_data_points:
+                type: integer
+                minimum: 10
+                maximum: 11000
+                default: 1000
+              variables:
+                type: object
+                additionalProperties:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+    responses:
+      "200":
+        description: The frames the draft's queries returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed, or the draft is not a data panel with this id and datasource.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`user_session_required` (not a signed-in user) or `forbidden_role`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: The datasource, dashboard or version does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_spec` (with `issues`), `query_invalid`, `query_forbidden`, `limit_exceeded` (also for a response over 32 MiB), `unknown_datasource`, `variable_failed`, `variable_empty` or `expression_error`.
+          `ref` names the failing query.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/ValidationError"
+                - $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within 15 seconds. `ref` names the query.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

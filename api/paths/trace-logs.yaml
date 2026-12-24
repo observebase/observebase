@@ -1,0 +1,109 @@
+datasources-uid-trace-logs:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: traceLogs
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [logs_for_trace]
+      cli: [observebase datasources trace-logs]
+    summary: Read the log lines of a trace or span.
+    description: >-
+      For Loki, ClickHouse, Elasticsearch and OpenSearch.
+      Loki falls back to lines that carry the id in their text.
+      `from` and `to` are the trace's window.
+      `meta.truncated` is true at the line limit, and no lines answers 200 without frames.
+      The limits of agent queries apply.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [trace_id, from, to]
+            properties:
+              trace_id:
+                type: string
+                pattern: "^([0-9a-fA-F]{16}|[0-9a-fA-F]{32})$"
+              span_id:
+                type: string
+                pattern: "^[0-9a-fA-F]{16}$"
+                description: Narrow the lines to one span.
+              service:
+                type: string
+                minLength: 1
+                maxLength: 200
+                description: The span's `service.name`, which narrows the search. ClickHouse ignores it.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              timezone:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: The IANA time zone for relative times such as `now/d`.
+              limit:
+                type: integer
+                minimum: 1
+                maximum: 1000
+                default: 500
+                description: The most lines to return.
+    responses:
+      "200":
+        description: The lines, or no frames when there are none.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: "`invalid_request`: also when the datasource holds no logs."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`query_invalid` or `limit_exceeded`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

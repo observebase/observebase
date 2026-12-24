@@ -1,0 +1,244 @@
+datasources-uid-query:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: exploreQuery
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [query_instant, query_range]
+      cli: [observebase logs, observebase traces, observebase metrics query]
+    summary: Run one query against a datasource and return its frames.
+    description: |-
+      Runs the query as given, with time and user macros but no dashboard variables. `kind` `instant` returns rows over the exact range, and `range` returns series. The response has the shape of panel data. The audit trail records the query text. Never cached; counts toward the caller's 8 queries in flight.
+
+      Limits: 15 seconds, 200 series, 100,000 points and 1,000 rows. `meta.truncated` says the row limit was reached. For older rows set `to` to `meta.oldest`, for newer ones `from` to `meta.newest`, and drop duplicates by time and body.
+
+      `page_size` pages an instant query on logs or traces. ClickHouse returns an exact `total` and takes any `page`; Loki and Tempo need the `next` cursor for each page after the first. A cursor fixes the time range; without one, send absolute times for a stable total.
+
+      A ClickHouse query must be one read-only `SELECT` that reads the time range through a macro such as `$__timeFilter(Timestamp)`; only a paged query that selects `Timestamp` can leave it out.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, kind, from, to]
+            properties:
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+              kind:
+                type: string
+                enum: [range, instant]
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              timezone:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: >-
+                  IANA time zone for relative times such as `now/d`, step alignment, and Elasticsearch and OpenSearch date histograms.
+              max_data_points:
+                type: integer
+                minimum: 10
+                maximum: 11000
+                default: 200
+                description: >-
+                  Range queries only: the most points in a series.
+                  The step never falls below a Prometheus datasource's `scrapeInterval`.
+              limit:
+                type: integer
+                minimum: 1
+                maximum: 1000
+                description: The most rows to return. Can't be sent with `page_size`.
+              page_size:
+                type: integer
+                minimum: 50
+                maximum: 500
+                description: Rows per page. Only for instant queries on logs and traces, without `limit`.
+              page:
+                type: integer
+                minimum: 1
+                default: 1
+                description: Needs `page_size`. On Loki and Tempo a page above 1 needs `cursor`.
+              cursor:
+                type: string
+                maxLength: 2048
+                description: The `next` or `prev` of an earlier page of the same query, range and `sort`. Needs `page_size`.
+              sort:
+                type: string
+                maxLength: 65
+                pattern: "^-?[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                description: >-
+                  A result column to sort by before paging, with a leading minus for descending.
+                  Needs `page_size`.
+                  ClickHouse takes any result column, Loki only `Timestamp`, and other datasources none.
+                  Newest first by default.
+              as_written:
+                type: boolean
+                default: false
+                description: >-
+                  ClickHouse only: keeps the query's own order, limit and columns, and adds no `TimeNs`.
+                  Needs `page_size`, and the query must use a time macro such as `$__timeFilter(Timestamp)`.
+    responses:
+      "200":
+        description: The frames the query returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: "`invalid_request` or `query_too_long` (over 64 KiB)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `query_invalid`, `query_forbidden`, `limit_exceeded` (also for a response over 32 MiB) or `unknown_macro`.
+          On Tempo also `time_range_in_future` and `time_range_too_long` (7 days by default).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+datasources-uid-log-volume:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: logVolume
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      cli: [observebase datasources log-volume]
+    summary: Count the log lines a query matches, by level.
+    description: |-
+      Counts every line in the range, not only the returned ones. Works on Loki, ClickHouse, Elasticsearch and OpenSearch.
+
+      - A level word such as `fatal` or `crit` counts as `error`; a line without one is `other`.
+      - The query is a Loki log query or one ClickHouse SELECT with `Timestamp` and `SeverityText`.
+      - When Loki runs out of time, `partial` is true and the buckets before `counted_from` read zero.
+
+      The limits of agent queries apply.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, from, to]
+            properties:
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+                description: The query the logs page runs.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              buckets:
+                type: integer
+                minimum: 1
+                maximum: 200
+                default: 60
+                description: The most buckets wanted.
+    responses:
+      "200":
+        description: The line counts by level per bucket.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LogVolume"
+      "400":
+        description: "`invalid_request` (also when the datasource holds no logs) or `query_too_long` (over 64 KiB)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `query_invalid` (also for a Loki metric query, or a ClickHouse UNION, INTERSECT, EXCEPT or LIMIT BY), `query_forbidden`, `limit_exceeded` or `unknown_macro`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

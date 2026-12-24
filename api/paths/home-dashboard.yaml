@@ -1,0 +1,95 @@
+me-home-dashboard:
+  get:
+    operationId: getHomeDashboard
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    x-surfaces:
+      mcp: [get_home_dashboard]
+      cli: [observebase home-dashboard]
+    summary: Get the signed-in user's home dashboard.
+    description: >-
+      `unreadable` keeps a choice the user can no longer see until they change it.
+      A service-account key gets 403 `user_session_required`.
+    responses:
+      "200":
+        description: The home dashboard choice.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/HomeDashboard"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  put:
+    operationId: setHomeDashboard
+    x-audit: { none: "personal preference of the caller, not workspace state" }
+    x-surfaces:
+      mcp: [set_home_dashboard]
+    summary: Choose the dashboard that opens after sign-in.
+    description: >-
+      Replaces the earlier choice.
+      The caller must be able to view the dashboard.
+      A service-account key gets 403 `user_session_required`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [dashboard_id]
+            properties:
+              dashboard_id:
+                type: string
+                format: uuid
+    responses:
+      "200":
+        description: The choice after the write.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/HomeDashboard"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: clearHomeDashboard
+    x-audit: { none: "personal preference of the caller, not workspace state" }
+    x-surfaces:
+      mcp: [clear_home_dashboard]
+    summary: Clear the home dashboard so Home opens after sign-in.
+    description: A service-account key gets 403 `user_session_required`.
+    responses:
+      "204":
+        description: No home dashboard is set.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

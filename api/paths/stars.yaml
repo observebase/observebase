@@ -1,0 +1,110 @@
+dashboards-id-star:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: starDashboard
+    x-audit: { none: "personal preference of the caller, not workspace state", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [pin_dashboard]
+    summary: Star a dashboard for the signed-in user.
+    description: Stars belong to one user. A service-account key gets 403 `user_session_required`.
+    responses:
+      "204":
+        description: The dashboard is starred.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: unstarDashboard
+    x-audit: { none: "personal preference of the caller, not workspace state", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [unpin_dashboard]
+    summary: Remove the signed-in user's star from a dashboard.
+    description: A service-account key gets 403 `user_session_required`.
+    responses:
+      "204":
+        description: The dashboard is not starred.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+stars:
+  get:
+    operationId: listStars
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_pinned_dashboards]
+      cli: [observebase stars]
+    summary: List the signed-in user's starred dashboards, newest star first.
+    description: At most 200, in folders the caller can see. A service-account key gets 403 `user_session_required`.
+    responses:
+      "200":
+        description: The starred dashboards.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, title, folder_id, folder_title, starred_at]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      title:
+                        type: string
+                      folder_id:
+                        type: string
+                        format: uuid
+                      folder_title:
+                        type: string
+                      starred_at:
+                        type: string
+                        format: date-time
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is not a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

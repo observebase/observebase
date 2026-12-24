@@ -1,0 +1,105 @@
+datasources-uid-log-context:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: logContext
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [log_context]
+      cli: [observebase logs]
+    summary: Read the log lines around one line.
+    description: >-
+      `anchor` is the line's `TimeNs` and is itself left out.
+      `before` lists older lines newest first, `after` newer lines oldest first, and `truncated` says that a side has more.
+      The query is a Loki log query or one ClickHouse SELECT with `Timestamp`.
+      The limits of agent queries apply.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, anchor]
+            properties:
+              query:
+                type: string
+                minLength: 1
+                maxLength: 65536
+                description: The query, whose time range and order the server sets.
+              anchor:
+                type: string
+                minLength: 1
+                description: "The line's `TimeNs`: epoch nanoseconds as a string."
+              before:
+                type: integer
+                minimum: 0
+                maximum: 500
+                default: 50
+                description: The most lines wanted before the anchor.
+              after:
+                type: integer
+                minimum: 0
+                maximum: 500
+                default: 50
+                description: The most lines wanted after the anchor.
+              window_ms:
+                type: integer
+                minimum: 1000
+                maximum: 86400000
+                default: 3600000
+                description: How far to look on each side.
+    responses:
+      "200":
+        description: The lines on each side of the anchor.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LogContext"
+      "400":
+        description: "`invalid_request` (also when the datasource holds no logs) or `query_too_long` (over 64 KiB)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `query_invalid` (also for a Loki metric query, or a ClickHouse query without `Timestamp` or with a set operator), `query_forbidden`, `limit_exceeded` or `unknown_macro`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

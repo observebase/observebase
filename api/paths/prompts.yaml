@@ -1,0 +1,183 @@
+prompts:
+  get:
+    operationId: listSavedPrompts
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase run]
+    summary: List the saved prompts the caller may run.
+    description: >-
+      The caller's own prompts, then the shared ones, at most 500.
+      A service-account key sees only shared prompts.
+      With `name`, returns the one the caller would run.
+    parameters:
+      - name: name
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: The prompts the caller may run.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedPromptList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createSavedPrompt
+    x-audit: { action: saved_prompt.create, target: { kind: saved_prompt } }
+    summary: Save a prompt.
+    description: Needs the Editor role; service accounts cannot call it. At most 100 prompts for each user.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [name, body]
+            properties:
+              name:
+                type: string
+              body:
+                type: string
+              shared:
+                type: boolean
+                default: false
+    responses:
+      "201":
+        description: The prompt is saved.
+        headers:
+          Location:
+            required: true
+            description: "`/api/v1/prompts/{id}` of the new prompt."
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedPrompt"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`name_taken`: by another prompt of the caller, or another shared one."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_name`, `invalid_body` or `too_many_prompts` (100)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+prompts-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateSavedPrompt
+    x-audit: { action: saved_prompt.update, target: { kind: saved_prompt, id: path.id } }
+    summary: Change a saved prompt.
+    description: For the owner, and Admins when the prompt is shared. Needs the Editor role; service accounts cannot call it.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            minProperties: 1
+            properties:
+              name:
+                type: string
+              body:
+                type: string
+              shared:
+                type: boolean
+    responses:
+      "200":
+        description: The prompt as changed.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedPrompt"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden` (a service account), `forbidden_role` or `not_owner`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: The prompt doesn't exist or is another user's private one.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: "`name_taken`: by another prompt of the owner, or another shared one."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_name` or `invalid_body`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteSavedPrompt
+    x-audit: { action: saved_prompt.delete, target: { kind: saved_prompt, id: path.id } }
+    summary: Delete a saved prompt.
+    description: >-
+      For the owner, and Admins when the prompt is shared.
+      Needs the Editor role.
+      A service account gets 403 `forbidden`.
+    responses:
+      "204":
+        description: The prompt is deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden` (a service account), `forbidden_role` or `not_owner`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

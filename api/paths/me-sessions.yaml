@@ -1,0 +1,60 @@
+me-sessions:
+  get:
+    operationId: listMyBrowserSessions
+    x-scope: install
+    x-audit: { none: "reads the caller's own sessions" }
+    summary: List the caller's live browser sessions, newest first.
+    description: "Only for a user signed in with a browser: any `Authorization` header gets 401. `current` marks this session."
+    responses:
+      "200":
+        description: The caller's browser sessions.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/BrowserSessionList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: endMyOtherBrowserSessions
+    x-scope: install
+    x-audit: { action: auth.sessions_end_others, target: { kind: user } }
+    summary: End the caller's other browser sessions.
+    description: Only for a user signed in with a browser. CLI sessions stay.
+    responses:
+      "200":
+        description: How many sessions were ended.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/EndedBrowserSessions"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+me-sessions-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: endMyBrowserSession
+    x-scope: install
+    x-audit: { action: auth.session_end, target: { kind: session, id: path.id } }
+    summary: End one of the caller's browser sessions.
+    description: >-
+      Only for a user signed in with a browser, and their own sessions.
+      Ending the current one signs that browser out.
+    responses:
+      "204":
+        description: The session is ended.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

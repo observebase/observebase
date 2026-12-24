@@ -1,0 +1,197 @@
+datasources-uid-traces-trace-id:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: trace_id
+      in: path
+      required: true
+      description: 16 or 32 hex characters.
+      schema:
+        type: string
+        pattern: "^[0-9a-fA-F]{16}$|^[0-9a-fA-F]{32}$"
+  get:
+    operationId: getTrace
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [get_trace]
+      cli: [observebase traces]
+    summary: Read one trace.
+    description: >-
+      One frame with a row for each span, by `StartTime`.
+      `SpanEvents` and `SpanLinks` are JSON arrays as strings.
+      A trace keeps its earliest 20,000 spans;
+      `meta.rows_total` counts them all.
+      `from` and `to` default to the last 24 hours.
+      The limits of agent queries apply.
+    parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: timezone
+        in: query
+        required: false
+        description: The IANA time zone for relative times such as `now/d`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: The spans of the trace.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: "`invalid_request`: a bad trace id or time, or the datasource holds no traces."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: "`not_found`: the datasource doesn't exist, or the range has no span of the trace. Widen `from` and `to`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: "`limit_exceeded`: the response is over 32 MiB."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+datasources-uid-trace-stats:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: traceStats
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [trace_stats]
+      cli: [observebase datasources trace-stats]
+    summary: Count spans, errors and durations over time.
+    description: >-
+      For Tempo and ClickHouse.
+      Returns every bucket, oldest first, and a histogram of span durations over the whole range.
+      `partial` means the counts are a lower bound.
+      The limits of agent queries apply.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [query, from, to]
+            properties:
+              query:
+                type: string
+                minLength: 0
+                maxLength: 65536
+                description: >-
+                  A TraceQL filter such as `{ resource.service.name = "checkout" }` on Tempo, or a SQL condition on `otel_traces` such as `ServiceName = 'checkout'` on ClickHouse.
+                  `{}` or an empty string matches every span.
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              buckets:
+                type: integer
+                minimum: 1
+                maximum: 200
+                default: 60
+                description: The most buckets wanted.
+    responses:
+      "200":
+        description: The span counts, error counts, quantiles and duration histogram.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/TraceStats"
+      "400":
+        description: "`invalid_request` (also for a datasource other than Tempo or ClickHouse) or `query_too_long` (over 64 KiB)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `query_invalid` (also for a Tempo query that is not a `{ ... }` filter), `query_forbidden` or `limit_exceeded`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

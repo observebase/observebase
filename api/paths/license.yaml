@@ -1,0 +1,89 @@
+license:
+  get:
+    operationId: getLicense
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { none: "a settings read; settings reads are not recorded" }
+    summary: Read the Enterprise license in use.
+    description: >-
+      For Superusers, and Admins on a single-workspace server, in the Enterprise edition.
+      `notices` says what is wrong with the license and how to fix it.
+    responses:
+      "200":
+        description: The license in use, or `null` without one.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LicenseStatus"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: loadLicense
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { action: license.load, target: { kind: license } }
+    summary: Load an Enterprise license file.
+    description: >-
+      For Superusers signed in with a browser, in the Enterprise edition.
+      A refused file changes nothing.
+      Among started licenses, one that has not ended wins, then the latest issued.
+      A `restart_needed` notice means that the server needs a restart to change its features.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/LoadLicenseRequest"
+    responses:
+      "200":
+        description: The license in use after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LicenseStatus"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_license`: the license in use stays.
+          `error` says how to fix the file, and `reason` is a `LicenseNotice` code.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+license-usage:
+  get:
+    operationId: getLicenseUsage
+    x-edition: enterprise
+    x-scope: install
+    x-audit: { none: "counts of the install; no person is named" }
+    summary: Report how many accounts the install uses.
+    description: >-
+      For Superusers, and Admins on a single-workspace server, in the Enterprise edition.
+      A person counts once however many workspaces they belong to.
+      Deactivated users, service accounts and agents don't count.
+    responses:
+      "200":
+        description: The accounts in use, now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/LicenseUsage"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

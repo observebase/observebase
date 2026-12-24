@@ -1,0 +1,393 @@
+mcp-sources:
+  get:
+    operationId: listMCPSources
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase mcp-sources list]
+    summary: List the registered MCP sources.
+    description: Admin only. Never returns a secret; `secret_set` says whether one is stored.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The MCP sources, sorted by uid.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSourceList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createMCPSource
+    x-audit: { action: mcp_source.create, target: { kind: mcp_source } }
+    x-surfaces:
+      cli: [observebase mcp-sources add]
+    summary: Register an MCP server whose tools the agent may use.
+    description: >-
+      Admin only.
+      The URL is https with a domain name, and its host is added to the outbound allowlist.
+      The secret is stored encrypted, sent in `secret_header` and never returned.
+      Next, discover the source's tools and approve them.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateMCPSourceRequest"
+    responses:
+      "201":
+        description: The MCP source is stored.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSource"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`uid_taken`, or `secret_key_missing` (a secret needs `OBSERVEBASE_SECRET_KEY`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_mcp_source` (with the fields to fix), `too_many_mcp_sources` (50) or `too_many_domains`."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/InvalidMCPSourceError"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+mcp-sources-uid:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getMCPSource
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources list]
+    summary: Read one MCP source.
+    description: Only Admins can call this endpoint.
+    responses:
+      "200":
+        description: The MCP source.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSource"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateMCPSource
+    x-audit: { action: mcp_source.update, target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources edit]
+    summary: Change an MCP source's name, audience, address or secret.
+    description: Admin only. A new URL forgets the tools found so far. A new host also needs `secret` again or `clear_secret`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateMCPSourceRequest"
+    responses:
+      "200":
+        description: The changed MCP source.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSource"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`provisioned` (set in the MCP sources file), `source_changed` (changed meanwhile) or `secret_key_missing`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_mcp_source` (with the fields to fix) or `too_many_domains`."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/InvalidMCPSourceError"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteMCPSource
+    x-audit: { action: mcp_source.delete, target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources remove]
+    summary: Delete an MCP source with its tools and secret.
+    description: >-
+      Admin only.
+      The host leaves the outbound allowlist when nothing else uses it.
+      A source from the MCP sources file answers 409 `provisioned`.
+    responses:
+      "204":
+        description: The MCP source is deleted.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The source comes from the MCP sources file (`provisioned`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+mcp-sources-uid-discover:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: discoverMCPSourceTools
+    x-audit: { action: mcp_source.discover, target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources discover]
+    summary: Read a source's tools and compare them with the approved ones.
+    description: |-
+      Admin only. Approves nothing:
+
+      - A new tool is `offered`, or `refused` when it is marked destructive or is too large.
+      - An approved tool whose definition changed is `changed`, and is not served until approved again.
+      - An approved tool that is no longer listed is `gone`.
+
+      A failed discovery answers 200 with `source.state` `unreachable` and the cause in `source.failure`. `superseded` means another discovery finished first.
+    responses:
+      "200":
+        description: The source as discovery left it, and what discovery found.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSourceDiscovery"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The source changed while the server was being asked (`source_changed`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+mcp-sources-uid-tools:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: listMCPSourceTools
+    x-audit: { none: "list read; lists are not recorded", target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources tools]
+    summary: List what discovery found on an MCP source.
+    description: Admin only. Lists the pinned definition of each tool, and in `seen` the new one of a `changed` tool.
+    responses:
+      "200":
+        description: The tools, sorted by name.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSourceToolList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+mcp-sources-uid-tools-approve-read-only:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: approveReadOnlyMCPSourceTools
+    x-audit: { action: mcp_source.approve, target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources approve]
+    summary: Approve every offered read-only tool of an MCP source.
+    description: >-
+      Admin only.
+      Approves the `offered` tools that the source marks read-only.
+      Other tools need the single-tool route.
+    responses:
+      "200":
+        description: The tools approved by this call.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSourceApproved"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+mcp-sources-uid-tools-name-approve:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: approveMCPSourceTool
+    x-audit: { action: mcp_source.approve, target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources approve]
+    summary: Approve one tool as it is described now.
+    description: >-
+      Admin only.
+      Send the `hash` of the definition you read; the approval applies only to that definition.
+      Approving a `changed` tool replaces the pinned one.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ApproveMCPSourceToolRequest"
+    responses:
+      "200":
+        description: The approved tool.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSourceTool"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`tool_changed` (read it again), `tool_refused` or `invalid_transition`."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/ToolRefusedError"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+mcp-sources-uid-tools-name-revoke:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: revokeMCPSourceTool
+    x-audit: { action: mcp_source.revoke, target: { kind: mcp_source, id: path.uid } }
+    x-surfaces:
+      cli: [observebase mcp-sources revoke]
+    summary: Withdraw the approval of a tool.
+    description: Admin only. The tool returns to `offered`, and agents can no longer call it.
+    responses:
+      "200":
+        description: The tool as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MCPSourceTool"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The tool is not approved (`invalid_transition`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

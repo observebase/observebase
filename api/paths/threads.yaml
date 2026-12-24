@@ -1,0 +1,746 @@
+threads:
+  get:
+    operationId: listThreads
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_threads]
+      cli: [observebase threads list]
+    summary: List the comment threads on an object.
+    description: >-
+      Needs View on the target.
+      Pages through messages, oldest first, so a thread can continue on the next page;
+      `threads` holds the threads on this page.
+      Send `target`, or `chat_id` for the shared chat of a dashboard, observation or proposal.
+      Read a private chat with `GET /chats/{id}/messages`.
+    parameters:
+      - name: target
+        in: query
+        description: "`<kind>:<id>`, with kind `dashboard`, `annotation`, `observation` or `proposal`."
+        schema:
+          type: string
+      - name: chat_id
+        in: query
+        description: The shared chat of a dashboard, observation or proposal. Replaces `target`.
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [open, resolved, all]
+          default: all
+      - name: panel_id
+        in: query
+        description: Only threads on this panel; dashboards only.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      - name: cursor
+        in: query
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of messages with their threads.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadPage"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: >-
+          `invalid_target` (malformed, sent with `chat_id`, or a chat without a shared subject), `invalid_status` or `invalid_panel_id`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: openThread
+    x-audit: { action: thread.open, target: { kind: thread } }
+    x-surfaces:
+      mcp: [open_thread]
+      cli: [observebase threads open]
+    summary: Start a comment thread.
+    description: |-
+      Needs Comment on the target. A dashboard thread is anchored to a version and optionally a panel. An observation has one page thread, so starting another adds to it. The body has 1 to 4,000 characters and follows the [text rules](https://docs.observebase.com/reference/text-rules/).
+
+      **Mentions**, at most 20: `@observer`, `@[Name](user:<id>)`, `@[Name](mcp:<grant id>)` for your own connected agent, `@[Name](service_account:<id>)`, and `@[Name](agent:<id>)` for an A2A or custom agent. A user is notified in their inbox. A key can't mention a connected agent.
+
+      **Asking an agent**: a message that mentions one agent asks it, and later plain replies ask it too, until one goes `to` `everyone`. A message that mentions a user asks none. Each question starts a run, which costs model calls and gets the thread's last 20 messages. On a dashboard it can revise the dashboard, as `revise` on `POST /runs`; on an observation it answers in the thread; on an annotation or proposal none starts. When a run can't start, the message is still posted and `message.run_refusal` says why.
+
+      Send a new `client_id` for each message; the same one again posts nothing and answers 200 with `replayed` true.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [target, body]
+            properties:
+              target:
+                type: string
+                description: "`<kind>:<id>`, with kind `dashboard`, `annotation`, `observation` or `proposal`."
+              version:
+                type: integer
+                nullable: true
+                minimum: 1
+                maximum: 2147483647
+                description: The dashboard version to anchor to; the latest by default.
+              panel_id:
+                type: string
+                nullable: true
+                minLength: 1
+                maxLength: 64
+                description: The dashboard panel to comment on. Absent for the whole dashboard.
+              block_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: The observation block the message is about, or `anchor` sits on. Not with an anchor of kind `variable`.
+              anchor:
+                nullable: true
+                allOf:
+                  - $ref: "../openapi.yaml#/components/schemas/Anchor"
+                description: The spot the thread points at, on a dashboard or observation.
+              body:
+                type: string
+              to:
+                type: string
+                enum: [agent, everyone]
+                description: Who the message is for. By default the mentions and the thread's agent decide.
+              client_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: A UUID for this message; a resend returns the message already posted.
+              time_zone:
+                type: string
+                maxLength: 64
+                description: >-
+                  The IANA time zone for times in the run's answer, such as `Asia/Kolkata`;
+                  UTC by default, and for an unknown zone.
+              model:
+                type: string
+                description: >-
+                  The model when the message asks `@observer`, from `GET /models`.
+                  Any other answers 400 `model_not_allowed` and posts nothing.
+              effort:
+                type: string
+                description: >-
+                  The effort when the message asks `@observer`.
+                  One the model doesn't take answers 400 `effort_not_allowed` and posts nothing.
+              context:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: "../openapi.yaml#/components/schemas/ContextRefInput"
+                description: >-
+                  What the message refers to.
+                  A `datasource`, `service` or `time_range` also narrows what the run reads.
+                  At most one `query`.
+                  A reference you can't read is left out and counted in `context_dropped`.
+    responses:
+      "200":
+        description: The message this `client_id` had already posted, with `replayed` true.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadSent"
+      "201":
+        description: The thread and the new message.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadSent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ThreadRefused"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+threads-id-messages:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the thread or any of its messages.
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: readThread
+    x-audit: { none: "thread read; reads are not recorded" }
+    x-surfaces:
+      mcp: [read_thread]
+      cli: [observebase threads show]
+    summary: Read one thread's messages.
+    description: Needs View on the thread's target. Oldest first, in the shape of `GET /threads`.
+    parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      - name: cursor
+        in: query
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of the thread's messages with the thread.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadPage"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: replyToThread
+    x-audit: { action: thread.message, target: { kind: thread, id: path.id } }
+    x-surfaces:
+      mcp: [post_message]
+      cli: [observebase threads reply]
+    summary: Add a message to a thread.
+    description: >-
+      Needs Comment on the thread's target.
+      Body, mentions, `to` and `client_id` work as when starting a thread.
+      A reply doesn't reopen a resolved thread.
+      `reply_to_id` names a message of this thread that the reply answers.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [body]
+            properties:
+              body:
+                type: string
+              block_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: The observation block the reply is about.
+              reply_to_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: A message of this thread the reply answers.
+              to:
+                type: string
+                enum: [agent, everyone]
+                description: Who the message is for. By default the mentions and the thread's agent decide.
+              client_id:
+                type: string
+                format: uuid
+                nullable: true
+                description: A UUID for this message; a resend returns the message already posted.
+              time_zone:
+                type: string
+                maxLength: 64
+                description: >-
+                  The IANA time zone for times in the run's answer, such as `Asia/Kolkata`;
+                  UTC by default, and for an unknown zone.
+              model:
+                type: string
+                description: >-
+                  The model when the message asks `@observer`, from `GET /models`.
+                  Any other answers 400 `model_not_allowed` and posts nothing.
+              effort:
+                type: string
+                description: >-
+                  The effort when the message asks `@observer`.
+                  One the model doesn't take answers 400 `effort_not_allowed` and posts nothing.
+              context:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: "../openapi.yaml#/components/schemas/ContextRefInput"
+                description: >-
+                  What the message refers to.
+                  A `datasource`, `service` or `time_range` also narrows what the run reads.
+                  At most one `query`.
+                  A reference you can't read is left out and counted in `context_dropped`.
+    responses:
+      "200":
+        description: The message this `client_id` had already posted, with `replayed` true.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadSent"
+      "201":
+        description: The thread and the new message.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadSent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ThreadRefused"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+threads-id-resolve:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the thread or any of its messages.
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: resolveThread
+    x-audit: { action: thread.resolve, target: { kind: thread, id: path.id } }
+    x-surfaces:
+      mcp: [resolve_thread]
+      cli: [observebase threads resolve]
+    summary: Resolve a thread.
+    description: >-
+      Needs Comment on the target.
+      A caller without Edit can resolve only a thread they started, or gets 403 `not_starter`.
+      `version` optionally names the dashboard version that fixed it.
+      An observation's page thread can't be resolved.
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+    responses:
+      "200":
+        description: The thread with its current status.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`top_level`: an observation's page thread can't be resolved."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ThreadRefused"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+threads-id-reopen:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the thread or any of its messages.
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: reopenThread
+    x-audit: { action: thread.reopen, target: { kind: thread, id: path.id } }
+    x-surfaces:
+      mcp: [reopen_thread]
+      cli: [observebase threads reopen]
+    summary: Reopen a resolved thread.
+    description: Needs Comment on the target. Clears who resolved the thread and the version that fixed it.
+    responses:
+      "200":
+        description: The thread with its current status.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+threads-id-read:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the thread or any of its messages.
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: markThreadRead
+    x-audit: { none: "read position of the caller's own inbox", target: { kind: thread, id: path.id } }
+    summary: Mark a thread read for the caller.
+    description: Needs View on the target. A service-account key gets 403 `forbidden`.
+    responses:
+      "204":
+        description: The thread is read.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+threads-id-apply:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The id of the thread or any of its messages.
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: applySuggestedChange
+    x-audit: { action: finding.apply, target: { kind: run } }
+    x-surfaces:
+      mcp: [apply_suggested_change]
+      cli: [observebase threads apply]
+    summary: Make the change an answer in this thread suggests.
+    description: >-
+      Needs Comment on the dashboard.
+      Posts a message as the caller and starts their revise run with the answer's `suggested_change`, by the agent that answered.
+      The run ends as a revise run of `POST /runs` does, so the dashboard doesn't change yet.
+      While that run is working or once it succeeded, a second call returns it with `replayed` true.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [finding_id]
+            properties:
+              finding_id:
+                type: string
+                format: uuid
+                description: The id of the run that gave the answer.
+    responses:
+      "200":
+        description: The change is already being applied or was applied, with `replayed` true.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadSent"
+      "201":
+        description: The thread, the new message and its run in `message.run`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadSent"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `assignee_unavailable` (the agent that answered can't take runs), `already_applied`, `provisioned` (a starter dashboard can't change) or `restricted_answer` (the answer read Admin-only data and the dashboard's folder is not Admins-only).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_thread` (not on a dashboard) or `no_suggested_change`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: "`too_many_revisions`: 5 revise runs are waiting or running on the dashboard."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: "`agent_unavailable`: no model provider is configured."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+threads-mentionable:
+  get:
+    operationId: listMentionableUsers
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_mentionable_users]
+      cli: [observebase threads users]
+    summary: List the users who can be mentioned on a target.
+    description: >-
+      Needs Comment on the target.
+      Lists other users who can see the target, by name.
+      `more` is true when others match too.
+    parameters:
+      - name: target
+        in: query
+        required: true
+        description: "`<kind>:<id>`, with kind `dashboard`, `annotation`, `observation` or `proposal`."
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Text to look for in the name or email, ignoring case.
+        schema:
+          type: string
+          maxLength: 100
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 20
+    responses:
+      "200":
+        description: The users, possibly none.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MentionableUsers"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: "`target` is not `<kind>:<id>` (`invalid_target`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+messages-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: editMessage
+    x-audit: { action: thread.message_edit, target: { kind: message, id: path.id } }
+    x-surfaces:
+      mcp: [edit_comment]
+      cli: [observebase threads edit]
+    summary: Edit the body of your own message.
+    description: >-
+      Only for the author, while they can still comment; an agent's reply can't be edited.
+      The rules for a body are those of a new thread, but an edit starts no run and notifies nobody.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [body]
+            properties:
+              body:
+                type: string
+    responses:
+      "200":
+        description: The thread and the message with its current body.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ThreadMessageEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`not_author`, or `forbidden_role` (the author can no longer comment here)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ThreadRefused"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteMessage
+    x-audit: { action: thread.message_delete, target: { kind: message, id: path.id } }
+    x-surfaces:
+      cli: [observebase threads delete]
+    summary: Delete a message from a thread.
+    description: >-
+      For the author while they can still comment, and for anyone who manages the target's folder.
+      Deleting a thread's first message deletes the whole thread, which its author can do only while nobody else has written in it.
+      An agent's reply can be deleted only by a folder manager.
+      A run the message started still finishes.
+    responses:
+      "204":
+        description: The message is deleted, or the whole thread when it was the first one.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`not_author`, or `forbidden_role` (the author can no longer comment here)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+messages-id-reactions-emoji:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: emoji
+      in: path
+      required: true
+      description: One emoji, percent-encoded, at most 64 bytes.
+      schema:
+        type: string
+  put:
+    operationId: reactToMessage
+    x-audit: { none: "a reaction is a quick acknowledgement, not a change to saved work", target: { kind: message, id: path.id } }
+    x-surfaces:
+      mcp: [react]
+      cli: [observebase react]
+    summary: React to a message with an emoji.
+    description: >-
+      For any message the caller can read, in a thread, a chat they own or, as a Superuser, can read, or a custom agent's chat.
+      A service-account key reacts as its agent.
+      A message takes at most 20 different emojis.
+      A reaction starts no run and notifies nobody.
+    responses:
+      "200":
+        description: The message's reactions after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MessageReactions"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: "`invalid_emoji` or `too_many_reactions` (20 different emojis)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: unreactToMessage
+    x-audit: { none: "a reaction is a quick acknowledgement, not a change to saved work", target: { kind: message, id: path.id } }
+    x-surfaces:
+      mcp: [unreact]
+      cli: [observebase react]
+    summary: Remove your reaction from a message.
+    description: Removes only the caller's own reaction.
+    responses:
+      "200":
+        description: The message's reactions after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MessageReactions"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: The emoji is not one emoji (`invalid_emoji`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

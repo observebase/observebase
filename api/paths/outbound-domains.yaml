@@ -1,0 +1,116 @@
+outbound-domains:
+  get:
+    operationId: listOutboundDomains
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the domains the server may fetch content from.
+    description: >-
+      Needs the Editor role.
+      Service accounts cannot call this endpoint.
+      `managed_by` is `config` when `OBSERVEBASE_OUTBOUND_DOMAINS` sets the list.
+      `used_by` names the webhooks and Grafana connections that need an entry, and is empty for Editors.
+    responses:
+      "200":
+        description: The allowed domains.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/OutboundDomainList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: allowOutboundDomain
+    x-audit: { action: outbound_domain.add, target: { kind: outbound_domain } }
+    summary: Allow a domain.
+    description: >-
+      Admin only; service accounts cannot call it.
+      `*.example.com` allows subdomains but not `example.com` itself.
+      At most 100 domains.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [domain]
+            properties:
+              domain:
+                type: string
+    responses:
+      "200":
+        description: A Grafana connection had added the domain. It now stays when the connection goes.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/OutboundDomain"
+      "201":
+        description: The domain is allowed.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/OutboundDomain"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`managed_by_config` (set by `OBSERVEBASE_OUTBOUND_DOMAINS`) or `domain_exists`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_domain` or `too_many_domains` (100)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+outbound-domains-domain:
+  parameters:
+    - name: domain
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+  delete:
+    operationId: removeOutboundDomain
+    x-audit: { action: outbound_domain.remove, target: { kind: outbound_domain, id: path.domain } }
+    summary: Stop allowing a domain.
+    description: Service accounts cannot call this endpoint.
+    responses:
+      "204":
+        description: The domain is no longer allowed.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/Conflict"
+      "422":
+        description: "`invalid_domain`: not a valid host name or pattern."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

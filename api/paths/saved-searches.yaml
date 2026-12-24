@@ -1,0 +1,173 @@
+saved-searches:
+  get:
+    operationId: listSavedSearches
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_saved_searches]
+      cli: [observebase saved-searches list]
+    summary: List saved searches, most recently changed first.
+    description: Saved searches in the folders the caller can view. `url` reopens one.
+    parameters:
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum: [logs, traces, metrics]
+      - name: folder_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of saved searches.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedSearchList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createSavedSearch
+    x-audit: { action: saved_search.create, target: { kind: saved_search } }
+    x-surfaces:
+      mcp: [save_search]
+      cli: [observebase saved-searches save]
+    summary: Save a logs, trace or metrics search in a folder.
+    description: |-
+      Needs Create on the folder: `folder_id`, else My Dashboards, else General. Everyone who can view the folder can read the search. Its kind and datasource never change.
+
+      Logs take Loki, ClickHouse, Elasticsearch and OpenSearch; traces Tempo, Jaeger and ClickHouse; metrics Prometheus. With a service-account key, a query with a lint error is refused, and saving the same search again answers 200 with `replayed` true.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateSavedSearchRequest"
+    responses:
+      "200":
+        description: The search this key had already saved, with `replayed` true.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedSearchReplayed"
+      "201":
+        description: The saved search.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedSearch"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          The Spec reads an Admin-only datasource, but others can read the folder (`restricted_content`, naming the `datasource`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_saved_search`, `unknown_datasource`, `unsupported_datasource` (it doesn't fit the kind) or `query_invalid` (a key's query has a lint error).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+saved-searches-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateSavedSearch
+    x-audit: { action: saved_search.update, target: { kind: saved_search, id: path.id } }
+    x-surfaces:
+      mcp: [update_saved_search]
+      cli: [observebase saved-searches update, observebase saved-searches rename, observebase saved-searches move]
+    summary: Rename, move or change a saved search.
+    description: >-
+      Needs Edit on the search, and on the target folder for a move.
+      A search can't move to a personal folder.
+      The kind and datasource never change.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateSavedSearchRequest"
+    responses:
+      "200":
+        description: The saved search as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedSearch"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `personal_folder`, or `restricted_content` (it reads an Admins-only `datasource`, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_saved_search`: a field breaks a rule."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteSavedSearch
+    x-audit: { action: saved_search.delete, target: { kind: saved_search, id: path.id } }
+    x-surfaces:
+      cli: [observebase saved-searches delete]
+    summary: Delete a saved search.
+    description: Needs Edit on the search.
+    responses:
+      "204":
+        description: The saved search is gone.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

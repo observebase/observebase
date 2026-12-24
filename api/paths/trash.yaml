@@ -1,0 +1,70 @@
+trash:
+  get:
+    operationId: listTrash
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase trash list]
+    summary: List what the caller can restore from the trash, most recently deleted first.
+    description: >-
+      Dashboards and RCA revisions need Edit on their folder; observations need Manage, or Edit for the user who started them.
+      The server deletes an item for good at `purge_at`, after `trash_retention` (30 days by default).
+      The revisions of a deleted observation come back with it.
+    parameters:
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum: [dashboard, observation, rca]
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of the trash.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/TrashList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+trash-kind-id:
+  parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [dashboard, observation, rca]
+    - name: id
+      in: path
+      required: true
+      description: The item's `id` from the trash list.
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: purgeTrashItem
+    x-audit: { action: trash.purge, target: { kind: trash_item, id: path.id } }
+    x-surfaces:
+      cli: [observebase trash delete]
+    summary: Delete an item in the trash for good, now.
+    description: Needs what deleting the item needed. Deletes it for good with everything in it. This can't be undone.
+    responses:
+      "204":
+        description: The item is deleted for good.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

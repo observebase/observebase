@@ -1,0 +1,106 @@
+datasources-uid-trace-compare:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: compareTraces
+    x-audit: { action: query.run, target: { kind: datasource, id: path.uid } }
+    x-surfaces:
+      mcp: [compare_traces]
+      cli: [observebase traces]
+    summary: Find what sets some traces apart from others.
+    description: >-
+      For Tempo and ClickHouse.
+      Counts each attribute value once a trace, over the trace's earliest 2,000 spans, and lists the values whose shares of `selected` and `baseline` differ by at least 0.1, largest gap first.
+      A trace that is not found in the range is left out and sets `partial`.
+      The limits of agent queries apply.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [selected, baseline, from, to]
+            properties:
+              selected:
+                type: array
+                minItems: 1
+                maxItems: 50
+                description: The trace ids to explain.
+                items:
+                  type: string
+                  pattern: "^[0-9a-fA-F]{16}$|^[0-9a-fA-F]{32}$"
+              baseline:
+                type: array
+                minItems: 1
+                maxItems: 150
+                description: The trace ids to compare against.
+                items:
+                  type: string
+                  pattern: "^[0-9a-fA-F]{16}$|^[0-9a-fA-F]{32}$"
+              from:
+                type: string
+                minLength: 1
+                maxLength: 128
+              to:
+                type: string
+                minLength: 1
+                maxLength: 128
+              timezone:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: The IANA time zone for relative times such as `now/d`.
+              limit:
+                type: integer
+                minimum: 1
+                maximum: 100
+                default: 20
+                description: The most differences wanted.
+    responses:
+      "200":
+        description: The ranked differences.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/TraceCompare"
+      "400":
+        description: "`invalid_request`: also for an id in both lists, or a datasource other than Tempo or ClickHouse."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        description: The datasource does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: The datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: The datasource did not answer within 15 seconds.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

@@ -1,0 +1,430 @@
+dashboards-id-public-links:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listPublicLinks
+    x-audit: { none: "list read; lists are not recorded", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [list_public_links]
+      cli: [observebase dashboards public-links list]
+    summary: List the public links of a dashboard.
+    description: Needs Manage on the dashboard's folder. At most 100 links, newest first.
+    responses:
+      "200":
+        description: The links, without their tokens.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [public_links]
+              properties:
+                public_links:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/PublicLink"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The dashboard is in My Dashboards (`personal_folder`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createPublicLink
+    x-audit: { action: public_link.create, target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [create_public_link]
+      cli: [observebase dashboards public-links create]
+    summary: Create a public link to a dashboard.
+    description: |-
+      Needs Manage on the dashboard's folder. Anyone with the link can read the latest version without signing in. The token and URL are shown only once.
+
+      With `frozen`, variables keep `selections`. With `free`, the viewer can choose among the listed options of query, custom and interval variables. A dashboard has at most 20 unexpired links.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreatePublicLinkRequest"
+    responses:
+      "201":
+        description: The link is created.
+        headers:
+          Location:
+            required: true
+            description: "`/api/v1/dashboards/{id}/public-links/{link_id}` of the new link."
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CreatedPublicLink"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `personal_folder` or `admins_only_folder`: move the dashboard to a shared folder first.
+          One that reads an Admins-only datasource (`datasource`) can't be moved out.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `user_scoped` (the dashboard reads the viewer's identity), `invalid_expiry` (not in the future), `unknown_variable`, `selection_not_allowed` (not an option of a `free` link's variable) or `too_many_links` (20).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: >-
+          `variable_options_unavailable`: a `free` link's selections could not be checked.
+          Try again or create a `frozen` link.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+dashboards-id-public-links-link-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: link_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updatePublicLink
+    x-audit: { action: public_link.update, target: { kind: public_link, id: path.link_id } }
+    x-surfaces:
+      cli: [observebase dashboards public-links update]
+    summary: Change when a public link expires.
+    description: >-
+      Needs Manage on the dashboard's folder.
+      A later time, or `null` for never, makes an expired link work again at the same address.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdatePublicLinkRequest"
+    responses:
+      "200":
+        description: The link with its new expiry, never its address.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PublicLink"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The dashboard or the link does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: The dashboard is in My Dashboards (`personal_folder`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_expiry` (not in the future) or `too_many_links` (20 unexpired)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deletePublicLink
+    x-audit: { action: public_link.revoke, target: { kind: public_link, id: path.link_id } }
+    x-surfaces:
+      cli: [observebase dashboards public-links revoke]
+    summary: Revoke a public link.
+    description: Needs Manage on the dashboard's folder. The link stops working at once.
+    responses:
+      "204":
+        description: The link is revoked.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The dashboard or the link does not exist (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: The dashboard is in My Dashboards (`personal_folder`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+public-token:
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: The public link's token, the only credential of this request.
+      schema:
+        type: string
+  get:
+    operationId: getPublicDashboard
+    x-audit: { action: public_link.view, target: { kind: public_link } }
+    summary: Read the dashboard a public link shows.
+    security: []
+    description: >-
+      The token is the only credential.
+      Returns the latest version's Spec without query text, tags and links.
+      A link that is unknown, revoked, expired or unusable answers 404.
+    responses:
+      "200":
+        description: The dashboard to render.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PublicDashboard"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+public-token-panels-panel-id-data:
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: The public link's token, the only credential of this request.
+      schema:
+        type: string
+    - name: panel_id
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getPublicPanelData
+    x-audit: { none: "saved panel data; the view is recorded by GET /public/{ token }" }
+    summary: Run the queries of one panel of a public link.
+    security: []
+    description: >-
+      The token is the only credential.
+      Works like panel data for the latest version.
+      A `frozen` link ignores `var-<name>`.
+      A `free` link takes only listed options of query, custom and interval variables, and answers 400 `selection_not_allowed` for others.
+      A link can have 8 requests in flight.
+      Errors never carry the datasource's own message.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        description: The browser's IANA time zone, as for panel data.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: max_data_points
+        in: query
+        schema:
+          type: integer
+          minimum: 10
+          maximum: 11000
+          default: 1000
+    responses:
+      "200":
+        description: The frames the saved queries returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed, or `selection_not_allowed`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "403":
+        description: The request carried query text; the code is `query_not_in_spec`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: "`not_found` (the link doesn't work) or `panel_not_found`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: A query or variable can't run.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+public-token-variables-name-values:
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: The public link's token, the only credential of this request.
+      schema:
+        type: string
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getPublicVariableValues
+    x-audit: { none: "saved variable values; the view is recorded by GET /public/{ token }" }
+    summary: List the values of a public link's variable.
+    security: []
+    description: >-
+      The token is the only credential.
+      Works like the variable values of a dashboard version, with the link's rules for selections.
+      A datasource variable lists only the datasource the link uses.
+      Errors never carry the datasource's own message.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        description: The browser's IANA time zone, as for panel data.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: "`truncated` is true when there are more than 1,000 values."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/VariableValues"
+      "400":
+        description: The request is malformed, or `selection_not_allowed`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "403":
+        description: The request carried query text; the code is `query_not_in_spec`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: The link does not work (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: The variable's query cannot run, as for variable values.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

@@ -1,0 +1,593 @@
+grafana:
+  get:
+    operationId: listGrafanaConnections
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the stored Grafana connections.
+    description: Admin only. By creation time, never with the token.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The connections.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaConnectionList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createGrafanaConnection
+    x-audit: { action: grafana_connection.create, target: { kind: grafana_connection } }
+    summary: Store a Grafana URL and service-account token.
+    description: >-
+      Admin only; a service-account key gets 403 `forbidden`.
+      Stores the token encrypted and never returns it.
+      The host must be a domain name, can be on a private network, and is added to the outbound allowlist.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateGrafanaConnectionRequest"
+    responses:
+      "201":
+        description: The connection is stored.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaConnection"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden_role`, `forbidden` (a service-account key), `outbound_domain_not_allowed` or `private_address_refused` (a private address needs a Superuser).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`OBSERVEBASE_SECRET_KEY` is not set (`secret_key_missing`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`too_many_domains`: 100 outbound domains are already allowed."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-syncs:
+  get:
+    operationId: listGrafanaImports
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the recent imports of every connection.
+    description: >-
+      Admin only.
+      Newest first, running ones included.
+      Each connection keeps its last 20 imports, which are deleted with it.
+      Read one import for its dashboards.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The imports.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaRecentImportList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getGrafanaConnection
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: grafana_connection, id: path.id } }
+    summary: Read one Grafana connection.
+    description: Only Admins can call this endpoint.
+    responses:
+      "200":
+        description: The connection.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaConnection"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateGrafanaConnection
+    x-audit: { action: grafana_connection.update, target: { kind: grafana_connection, id: path.id } }
+    summary: Change a connection's name, URL or token.
+    description: >-
+      Admin only; a service-account key gets 403 `forbidden`.
+      A new URL needs the token again.
+      Changing either clears the last test.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateGrafanaConnectionRequest"
+    responses:
+      "200":
+        description: The changed connection.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaConnection"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          `forbidden_role`, `forbidden` (a service-account key), `outbound_domain_not_allowed` or `private_address_refused` (a private address needs a Superuser).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`secret_key_missing`: `OBSERVEBASE_SECRET_KEY` is not set."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`too_many_domains`: 100 outbound domains are already allowed."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteGrafanaConnection
+    x-audit: { action: grafana_connection.delete, target: { kind: grafana_connection, id: path.id } }
+    summary: Delete a connection and its stored token.
+    description: >-
+      Admin only; a service-account key gets 403 `forbidden`.
+      Imported dashboards stay.
+      The host leaves the outbound allowlist when nothing else uses it.
+    responses:
+      "204":
+        description: The connection is deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-id-test:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: testGrafanaConnection
+    x-audit: { action: grafana_connection.test, target: { kind: grafana_connection, id: path.id } }
+    summary: Check that Grafana answers with the stored token.
+    description: >-
+      Admin only; a service-account key gets 403 `forbidden`.
+      Stores the outcome in `last_test`.
+      A Grafana that can't be read still answers 200, with `last_test.ok` false.
+    responses:
+      "200":
+        description: The connection with its new `last_test`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaConnection"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `secret_key_missing` or `token_unreadable`:
+          `OBSERVEBASE_SECRET_KEY` is not set or can't open the stored token.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-id-folders:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listGrafanaFolders
+    x-audit: { none: "list read; lists are not recorded", target: { kind: grafana_connection, id: path.id } }
+    x-surfaces:
+      cli: [observebase grafana import]
+    summary: List the Grafana folders and how many dashboards each holds.
+    description: >-
+      Admin only.
+      A nested folder is titled `Parent / Child`, and `general` counts the dashboards outside any folder.
+      Counts leave out subfolders.
+      The answer is never paged.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The folders, sorted by title.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaFolderList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `secret_key_missing` or `token_unreadable`:
+          `OBSERVEBASE_SECRET_KEY` is not set or can't open the stored token.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: "`grafana_unavailable`: Grafana could not be reached, refused the token or gave an unreadable answer."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+grafana-id-datasources:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listGrafanaDatasources
+    x-audit: { none: "list read; lists are not recorded", target: { kind: grafana_connection, id: path.id } }
+    summary: List the Grafana datasources and their matches here.
+    description: Admin only. A null `matched_uid` means the datasource needs a mapping or has no supported type.
+    responses:
+      "200":
+        description: The datasources, sorted by name.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../openapi.yaml#/components/schemas/GrafanaDatasource"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `secret_key_missing` or `token_unreadable`:
+          `OBSERVEBASE_SECRET_KEY` is not set or can't open the stored token.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: "`grafana_unavailable`: Grafana could not be reached, refused the token or gave an unreadable answer."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+grafana-id-imports:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: startGrafanaImport
+    x-audit: { action: grafana_import.start, target: { kind: grafana_connection, id: path.id } }
+    x-surfaces:
+      cli: [observebase grafana import]
+    summary: Import every dashboard of the chosen folders.
+    description: >-
+      Admin only.
+      Runs in the background; read its progress at `Location`.
+      Dashboards land in folders named after their Grafana folders.
+      One imported before gets a new version only when Grafana's is newer.
+      A failing dashboard doesn't stop the import, and a connection runs one import at a time.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/StartGrafanaImportRequest"
+    responses:
+      "202":
+        description: The import started.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaImport"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`import_running`, `secret_key_missing` or `token_unreadable`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-id-imports-syncid:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: sync_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+  get:
+    operationId: getGrafanaImport
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: grafana_connection, id: path.id } }
+    x-surfaces:
+      cli: [observebase grafana import]
+    summary: Read the progress of an import.
+    description: Admin only. Each connection keeps its last 20 imports.
+    responses:
+      "200":
+        description: The import and every dashboard handled so far.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaImport"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-id-imports-syncid-cancel:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: sync_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+  post:
+    operationId: cancelGrafanaImport
+    x-audit: { action: grafana_import.cancel, target: { kind: grafana_import, id: path.sync_id } }
+    summary: Stop a running import.
+    description: Admin only. Ends the import at once. Dashboards already imported stay, and a new import skips them.
+    responses:
+      "200":
+        description: The canceled import and every dashboard handled before it stopped.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaImport"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The import is not running (`invalid_transition`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-resolve-uid:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+  get:
+    operationId: resolveGrafanaUID
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: grafana_dashboard, id: path.uid } }
+    x-surfaces:
+      cli: [observebase open]
+    summary: Find the dashboard imported from a Grafana uid.
+    description: A dashboard the caller can't see answers 404, like a uid nobody imported.
+    responses:
+      "200":
+        description: The imported dashboard.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaResolved"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+grafana-link:
+  post:
+    operationId: fetchGrafanaLink
+    x-audit: { action: grafana_connection.fetch_dashboard, target: { kind: grafana_connection } }
+    summary: Fetch a Grafana dashboard by its link through a stored connection.
+    description: >-
+      Admin only.
+      The link is a `/d/<uid>` or `/d-solo/<uid>` address of a stored connection.
+      Send `json` on to `POST /imports`.
+      Redirects are not followed, and every fetch is audited.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/FetchGrafanaLinkRequest"
+    responses:
+      "200":
+        description: The dashboard.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/GrafanaLinkedDashboard"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role`, `forbidden` (a service-account key) or `outbound_domain_not_allowed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: "`no_connection` (no stored connection matches the link) or `dashboard_not_found`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: "`secret_key_missing` or `token_unreadable`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The link is not a Grafana dashboard link (`not_a_dashboard_link`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: "`grafana_unavailable`: Grafana could not be reached, refused the token or gave an unreadable answer."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"

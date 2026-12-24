@@ -1,0 +1,92 @@
+dashboards-id-revisions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listDashboardRevisions
+    x-audit: { none: "list read; recorded as run.list with scope dashboard by the service, once per caller and dashboard in 10 minutes", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      cli: [observebase dashboards revisions]
+    summary: List a dashboard's runs, newest first.
+    description: A run that read Admins-only data is left out for anyone but its requester and Admins.
+    parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: cursor
+        in: query
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of revisions.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revisions, next_cursor]
+              properties:
+                revisions:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/Revision"
+                next_cursor:
+                  type: string
+                  nullable: true
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+dashboards-id-revisions-revisionid:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getDashboardRevision
+    x-audit: { action: run.view, target: { kind: run, id: path.revision_id } }
+    x-surfaces:
+      cli: [observebase dashboards revisions]
+    summary: Read one revision request.
+    description: A run that read Admins-only data answers 404 to anyone but its requester and Admins.
+    responses:
+      "200":
+        description: The revision with its current status.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RevisionEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

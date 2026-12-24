@@ -1,0 +1,75 @@
+repairs:
+  get:
+    operationId: listRepairs
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List dashboards with failing or placeholder panels.
+    description: Needs the Editor role. Most recently updated first, with the latest repair of each.
+    parameters:
+      - name: folder_id
+        in: query
+        description: Only dashboards in this folder; 404 when the caller can't see it.
+        schema:
+          type: string
+          format: uuid
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of dashboards to repair.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RepairList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: requestRepairs
+    x-audit: { action: run.queue, target: { kind: run } }
+    summary: Queue the agent to repair the failing panels of dashboards.
+    description: >-
+      Needs the Editor role.
+      Send `dashboard_ids`, or `all` for every dashboard on the list.
+      Starts one revise run for each, which spends on the model.
+      Placeholder panels are never repaired.
+      A skipped dashboard has a reason:
+      `active` (a run is working on it), `nothing_to_repair`, `not_found`, `forbidden_role` or `provisioned`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/RequestRepairsRequest"
+    responses:
+      "202":
+        description: The repairs that were queued and the dashboards skipped.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RepairsQueued"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"

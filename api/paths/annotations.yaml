@@ -1,0 +1,238 @@
+annotations:
+  get:
+    operationId: listAnnotations
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_annotations]
+      cli: [observebase annotations list]
+    summary: List annotations, newest first.
+    description: >-
+      Newest first.
+      With `dashboard_id`, lists that dashboard's annotations and the global ones; without it, only the global ones.
+      An annotation matches when it overlaps the window.
+    parameters:
+      - name: dashboard_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        description: RFC 3339 start of the window.
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: RFC 3339 end of the window, not before `from`.
+        schema:
+          type: string
+          format: date-time
+      - name: tags
+        in: query
+        description: Comma-separated; matches annotations with any of the tags.
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+    responses:
+      "200":
+        description: One page of annotations.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AnnotationList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The dashboard doesn't exist or the caller can't see it (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createAnnotation
+    x-audit: { action: annotation.create, target: { kind: annotation } }
+    x-surfaces:
+      mcp: [create_annotation]
+      cli: [observebase annotate]
+    summary: Add an annotation.
+    description: >-
+      Without `dashboard_id` the annotation is global and shows on every dashboard.
+      A dashboard annotation needs Edit on the dashboard's folder, and a global one the Editor role.
+      `time_from` defaults to now, and times must lie between 1970 and 2099.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [text]
+            properties:
+              dashboard_id:
+                type: string
+                format: uuid
+                nullable: true
+              panel_id:
+                type: string
+                description: A panel of the dashboard; needs `dashboard_id`.
+                maxLength: 64
+              time_from:
+                type: string
+                format: date-time
+              time_to:
+                type: string
+                format: date-time
+                nullable: true
+                description: The end of a range annotation, not before `time_from`.
+              text:
+                type: string
+                description: 1 to 2000 visible characters after trimming; no control characters.
+              tags:
+                type: array
+                maxItems: 10
+                items:
+                  type: string
+                  pattern: "^[a-z0-9][a-z0-9_.-]{0,39}$"
+    responses:
+      "201":
+        description: The annotation is added.
+        headers:
+          Location:
+            required: true
+            description: "`/api/v1/annotations/{id}` of the new annotation."
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Annotation"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The dashboard doesn't exist or the caller can't see it (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          `invalid_text`, `invalid_tags` (more than 10, or an invalid one), `invalid_time` (not RFC 3339, outside 1970 to 2099, or an end before the start), `invalid_panel_id` (too long, or without `dashboard_id`), or `unknown_panel` (not in the latest version).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+annotations-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateAnnotation
+    x-audit: { action: annotation.update, target: { kind: annotation, id: path.id } }
+    x-surfaces:
+      mcp: [update_annotation]
+      cli: [observebase annotations update]
+    summary: Change the text or tags of an annotation.
+    description: >-
+      Only its creator or an Admin can change an annotation.
+      `tags` replaces the whole list.
+      The time, dashboard, panel and author never change.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              text:
+                type: string
+                description: 1 to 2000 characters after trimming; no control characters.
+              tags:
+                type: array
+                maxItems: 10
+                items:
+                  type: string
+                  pattern: "^[a-z0-9][a-z0-9_.-]{0,39}$"
+    responses:
+      "200":
+        description: The annotation as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Annotation"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is neither the creator nor an Admin (`not_creator`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_request` (neither `text` nor `tags`), `invalid_text` or `invalid_tags`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteAnnotation
+    x-audit: { action: annotation.delete, target: { kind: annotation, id: path.id } }
+    x-surfaces:
+      cli: [observebase annotations delete]
+    summary: Delete an annotation.
+    description: Only its creator or an Admin can delete an annotation.
+    responses:
+      "204":
+        description: The annotation is deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: The caller is neither the creator nor an Admin (`not_creator`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

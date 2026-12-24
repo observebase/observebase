@@ -1,0 +1,99 @@
+chats-id-pins:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listChatPins
+    parameters:
+      - name: thread_id
+        in: query
+        description: Only the pins of answers in this thread.
+        schema:
+          type: string
+          format: uuid
+    x-audit: { none: "list read of where a chat's evidence went; the chat view is recorded by GET /chats/{ id }", target: { kind: chat, id: path.id } }
+    summary: List the evidence of a chat that was pinned elsewhere.
+    description: >-
+      Up to 200 pins, oldest first, for the chat's owner and Superusers.
+      Leaves out pins whose dashboard or observation the caller can't view.
+      A service-account key gets 403.
+    responses:
+      "200":
+        description: The pins of the chat the caller can view.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/EvidencePinList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: pinChatEvidence
+    x-audit: { none: "records where evidence went; the dashboard version or block it points at is recorded where it is made", target: { kind: chat, id: path.id } }
+    summary: Record where a chat's evidence was added.
+    description: >-
+      Call this after you add an evidence panel to a dashboard (`dashboard_id`, `version`) or an observation (`observation_id`, `block_id`); it adds nothing itself.
+      The chat, the answer and the version or block must be your own, or it answers 404.
+      A service-account key gets 403.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [request_id, evidence_id]
+            properties:
+              request_id:
+                type: string
+                format: uuid
+              thread_id:
+                type: string
+                format: uuid
+                description: The thread the answer is in.
+              evidence_id:
+                type: string
+                minLength: 1
+                maxLength: 200
+              dashboard_id:
+                type: string
+                format: uuid
+              version:
+                type: integer
+                minimum: 1
+              observation_id:
+                type: string
+                format: uuid
+              block_id:
+                type: string
+                format: uuid
+    responses:
+      "201":
+        description: The pin.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/EvidencePin"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

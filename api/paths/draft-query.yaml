@@ -1,0 +1,293 @@
+datasources-uid-draft-query:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    operationId: draftQuery
+    x-audit: { none: "asking reads no data; the draft's own reads are recorded as query.run for the caller when it is written" }
+    x-surfaces:
+      mcp: [draft_query]
+      cli: [observebase logs, observebase traces, observebase metrics query]
+    summary: Draft a query or trace filters from a question.
+    description: |-
+      Answers 202 at once; read the draft with `GET /drafts/{id}` or wait for `draft.finished` on `GET /activity/stream`. The model gets the question and the datasource's metric, label or column names. The draft is checked with one sample run over the last 15 minutes; the full query never runs.
+
+      `signal` defaults to `logs` on Loki, `metrics` on Prometheus and `traces` on Tempo, and is required on ClickHouse.
+
+      A draft makes at most two model calls, which count toward the daily spend limits even when it fails or is canceled. A caller can have 3 unfinished drafts and start 60 in a clock hour, custom agent drafts included. A draft not finished in 5 minutes fails.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/DraftQueryRequest"
+    responses:
+      "202":
+        description: The queued draft.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Draft"
+      "400":
+        description: >-
+          `invalid_request`: a malformed body, a signal that doesn't fit the datasource, or a datasource type without drafts.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The datasource doesn't exist (`not_found`), or the built-in agent is off (`agent_off`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "429":
+        description: >-
+          `too_many_requests`: 3 unfinished drafts, or 60 started in this clock hour; the message says which and how long to wait.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No model is configured on this server (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+drafts-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getDraft
+    x-audit: { none: "the caller reads their own draft; its reads of a datasource are recorded when it is written" }
+    x-surfaces:
+      mcp: [draft_query, draft_agent]
+      cli: [observebase logs, observebase traces, observebase metrics query, observebase agents draft]
+    summary: Read a draft the caller asked for.
+    description: >-
+      Only the caller who asked can read it.
+      `query` or `agent` holds the result, and `failure` says why a draft failed.
+      A finished draft is deleted after 24 hours.
+      Wait for `draft.finished` on `GET /activity/stream` or poll every second or two.
+    responses:
+      "200":
+        description: The draft.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Draft"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: cancelDraft
+    x-audit: { none: "a draft saves nothing, and canceling one stops only the caller's own" }
+    x-surfaces:
+      cli: [observebase logs, observebase traces, observebase metrics query, observebase agents draft]
+    summary: Cancel a draft the caller asked for.
+    description: >-
+      Only the caller who asked can cancel it.
+      Model calls already made still count toward the spend.
+      A finished draft also answers 204 and stays.
+    responses:
+      "204":
+        description: The draft is no longer being written.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-draft:
+  post:
+    operationId: draftCustomAgent
+    x-audit: { none: "a draft saves nothing; the build_new choice is recorded when the draft is saved, on custom_agent.create" }
+    x-surfaces:
+      mcp: [draft_agent]
+      cli: [observebase agents draft]
+    summary: Draft a custom agent from a request.
+    description: |-
+      Needs the Editor role. Works like `POST /datasources/{uid}/draft-query`, with the same limits and up to two model calls. Saves no agent and starts no run; what the caller can't use is named in `left_out`. The draft is stored on a hidden run, `run_id`, which never expires.
+
+      - Create the agent with `POST /custom-agents` and `draft_run_id`, or apply a change with `POST /custom-agents/{id}/apply-draft`.
+      - `previous` is an earlier draft to revise with this request.
+      - `agent_id` drafts a change to that agent; `change` lists what moves. An A2A agent answers 422 `invalid_custom_agent`.
+      - When an agent the caller can see already has the same trigger on the same datasources, `existing` lists it and `draft` is null. `build_new` skips this check.
+      - `backtests` replays each new trigger over `window_seconds`, 7 days by default; one that can't be replayed has a `problem`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/DraftCustomAgentRequest"
+    responses:
+      "202":
+        description: The queued draft.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Draft"
+      "400":
+        description: The body is malformed or fails validation (`invalid_request`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: The built-in agent is off (`agent_off`), or no workspace or custom agent matches for the caller (`not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: The agent moved past `base_version` (`version_conflict`), or its state refuses a change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The agent to change is an A2A agent (`invalid_custom_agent`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: >-
+          `too_many_requests`: 3 unfinished drafts, or 60 started in this clock hour; the message says which and how long to wait.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No model is configured on this server (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+custom-agents-drafts-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: editCustomAgentDraft
+    x-audit: { none: "a draft is not a custom agent; the change is recorded when the draft is saved or applied, on custom_agent.create or custom_agent.update" }
+    summary: Edit a drafted agent by hand.
+    description: >-
+      Only the user who drafted it can edit it.
+      A sent field replaces the draft's value, and an empty `model` or `effort` clears it.
+      The result is checked like a new draft, without a model call.
+      Sending `triggers` runs their `backtests` again.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/EditCustomAgentDraftRequest"
+    responses:
+      "200":
+        description: The draft after the edit.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentDraft"
+      "400":
+        description: "`invalid_request`: a malformed body, no field to change, or an invalid ID."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The agent moved past the draft's version (`version_conflict`), or the draft was edited meanwhile (`draft_changed`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The edited draft fails a check, with its code, or changes nothing (`cannot_draft`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+custom-agents-id-draft-change:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: startCustomAgentChange
+    x-audit: { none: "a draft saves nothing; the change is recorded when the draft is applied, on custom_agent.update" }
+    summary: Draft a change to a custom agent by hand.
+    description: >-
+      For Editors who can edit the agent.
+      Stores a draft equal to the agent, without a model call.
+      Edit it with `PATCH /custom-agents/drafts/{id}` and apply it with `POST /custom-agents/{id}/apply-draft`.
+      An A2A agent answers 422 `invalid_custom_agent`.
+    responses:
+      "200":
+        description: The draft, with `draft` set, `existing` empty and no `backtests`.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentDraftResult"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: The agent is an A2A agent (`invalid_custom_agent`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

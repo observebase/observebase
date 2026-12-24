@@ -1,0 +1,1273 @@
+agent:
+  get:
+    operationId: getAgent
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    x-surfaces:
+      cli: [observebase doctor]
+    summary: Get the built-in agent's state and models.
+    description: >-
+      `available` is false without a model provider.
+      Admins also get today's cost and the daily limit.
+      At the limit `POST /runs` still answers 202, but the run ends at once as `failed` with `daily_spend_limit` until midnight UTC.
+    responses:
+      "200":
+        description: The agent configuration.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentInfo"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs:
+  get:
+    operationId: listRuns
+    x-audit: { none: "list read; recorded as run.list with its scope by the service, once per caller and scope in 10 minutes" }
+    x-surfaces:
+      mcp: [list_runs]
+      cli: [observebase runs list]
+    summary: List runs, newest first.
+    description: >-
+      With `scope=mine`, the default, the caller's own runs, pinned first.
+      `scope=all` lists everyone's and needs the Superuser role.
+      Only the user who asked sees `anchor` and `block_id`, and `anchored=true` works only with `mine`.
+      Archived runs are left out unless `archived=true`.
+      Every list is audited.
+    parameters:
+      - name: scope
+        in: query
+        schema:
+          type: string
+          enum: [mine, all]
+          default: mine
+      - name: state
+        in: query
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
+            enum: [queued, running, canceling, input_required, succeeded, failed, canceled]
+      - name: q
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: pinned
+        in: query
+        schema:
+          type: boolean
+      - name: dashboard_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: observation_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: anchored
+        in: query
+        schema:
+          type: boolean
+      - name: archived
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - name: chat_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of the caller's requests.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [requests, next_cursor, summary]
+              properties:
+                requests:
+                  type: array
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/RequestSummary"
+                next_cursor:
+                  type: string
+                  nullable: true
+                summary:
+                  type: object
+                  nullable: true
+                  additionalProperties: false
+                  required: [total, users]
+                  description: Counts over every page. Set on the first page only.
+                  properties:
+                    total:
+                      type: integer
+                      minimum: 0
+                    users:
+                      type: integer
+                      minimum: 0
+                      nullable: true
+                      description: How many users started the runs. Set with `scope=all`.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createRun
+    x-audit: { action: run.queue, target: { kind: run } }
+    x-surfaces:
+      mcp: [start_run]
+      cli: [observebase, observebase investigate, observebase run]
+    summary: Start a run of the agent.
+    description: |-
+      Queues the run and answers 202. Follow it with `GET /runs/{id}/events`, or poll `GET /runs/{id}`. Each run costs model calls.
+
+      | `kind` | What it does | Needs |
+      | --- | --- | --- |
+      | `ask` | Answers a question, or builds a new dashboard when it is about nothing. | Comment on the dashboard or observation it is about; Create in a folder for a new dashboard. |
+      | `search` | Writes and runs one query for each source, and ends with `results`. | As `ask`. |
+      | `revise` | Changes the dashboard as your unsaved draft (`result_kind` `draft`), which `POST /runs/{id}/build/save` saves. A run of a service account or in propose mode ends in a proposal. | Comment on the dashboard. |
+      | `investigate` | Finds a cause, privately or in `observation_id`. | As `ask`, but any role when it is about nothing, and Editor to write into an observation. |
+
+      An answer stays on the run, read only by you and Superusers, until you save it with `POST /runs/{id}/observation`.
+
+      - **Chat**: `chat_id` continues your own chat and `thread_id` a thread in it. Without them a new chat starts, but a `revise` joins your latest chat on that dashboard unless `new_chat` is true. Turns run one at a time, and a turn takes what it doesn't send from the chat's scope.
+      - **Retries**: send a new `client_id` for each message. The same one again starts nothing and answers 200 with `replayed` true.
+      - **Outside agent**: `agent` can name a connected agent, service account or A2A agent, for an `ask` only. The run waits until that agent claims it.
+      - **Limits**: 3 new dashboards and 3 investigations for each caller, 20 and 10 for the server, and 5 revise runs for each dashboard.
+      - **Prompt**: 1 to 4,000 characters that follow the [text rules](https://docs.observebase.com/reference/text-rules/).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              prompt:
+                type: string
+                description: What to ask or change; required unless `applies_finding_id` is set.
+              dashboard_id:
+                type: string
+                format: uuid
+                description: The dashboard to revise, or to ask or investigate about.
+              applies_finding_id:
+                type: string
+                format: uuid
+                description: "With `revise`: applies the change that this run's answer suggested. Replaces `prompt`."
+              base_version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+                description: "With `revise`: the version to start from; the latest by default."
+              build_new:
+                type: boolean
+                description: "For a new dashboard: skips the check for one that already exists."
+              kind:
+                type: string
+                enum: [auto, ask, search, revise, investigate]
+                default: ask
+                description: >-
+                  What the run can do.
+                  `auto` lets the agent turn an `ask` into an investigation or a revise, with the checks of the new kind.
+              panel_id:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: The panel an investigation is about; needs `dashboard_id`.
+              from:
+                type: string
+                description: >-
+                  The start of the window, such as `now-1h` or epoch milliseconds.
+                  Needs `to`, at most 400 days later.
+                  Not with `revise`.
+              to:
+                type: string
+                description: The end of the window, such as `now` or epoch milliseconds. Not with `revise`.
+              datasource_uids:
+                type: array
+                maxItems: 20
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                description: The only datasources the agent can read. By default the chat's, else every one you can read.
+              services:
+                type: array
+                maxItems: 20
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                description: The services to focus on. By default the chat's.
+              signal:
+                type: string
+                enum: [logs, traces, metrics]
+                description: The signal home a new chat starts from.
+              chat_id:
+                type: string
+                format: uuid
+                description: Your chat to continue. It must be about the same dashboard or observation.
+              new_chat:
+                type: boolean
+                description: Starts a new chat even for a `revise`. Not with `chat_id`.
+              thread_id:
+                type: string
+                format: uuid
+                description: A top-level message of your chat, to answer in its thread. Not with `new_chat`.
+              observation_id:
+                type: string
+                format: uuid
+                description: The observation an `ask` is about, or an investigation writes into. Without it an investigation is private.
+              time_zone:
+                type: string
+                maxLength: 64
+                description: The IANA time zone for times in the answer, such as `Asia/Kolkata`; UTC by default.
+              as_of:
+                type: string
+                maxLength: 64
+                description: >-
+                  A past moment to use as now, as epoch milliseconds or RFC 3339, to replay an incident.
+                  Admin only.
+                  Not with `revise`.
+              client_id:
+                type: string
+                format: uuid
+                description: A UUID for each message. Sending it again returns the same run.
+              agent:
+                $ref: "../openapi.yaml#/components/schemas/AgentRef"
+              anchor:
+                $ref: "../openapi.yaml#/components/schemas/Anchor"
+              block_id:
+                type: string
+                format: uuid
+                description: The block of `observation_id` the question is about.
+              model:
+                type: string
+                description: A model from `GET /models`, by `id` or bare name.
+              effort:
+                type: string
+                description: An effort the model takes, from `GET /models`.
+              context:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: "../openapi.yaml#/components/schemas/ContextRefInput"
+                description: >-
+                  What the message refers to.
+                  A `datasource`, `service` or `time_range` also narrows what the run reads.
+                  At most one `query`.
+                  A reference you can't read is left out and counted in `context_dropped`.
+    responses:
+      "200":
+        description: The run that this `client_id` or `applies_finding_id` had already started, with `replayed` true.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestStarted"
+      "202":
+        description: The queued agent request.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestStarted"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `already_applied` (someone else's run applies this answer) or `restricted_answer` (the answer read Admin-only data and the dashboard's folder is not Admins-only).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: >-
+          The prompt breaks a text rule (with a `reason`), or `client_id_reused` (it was sent with another prompt or chat).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: >-
+          `too_many_requests` (the caller's limit), `agent_busy` (the server's) or `too_many_revisions` (the dashboard's).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getRun
+    x-audit: { action: run.view, target: { kind: run, id: path.id } }
+    x-surfaces:
+      cli: [observebase status]
+      mcp: [get_run]
+    summary: Read one agent request with its progress steps and usage.
+    description: |-
+      A run about a dashboard or observation is for anyone who can view that, but `redacted` when it came from a private chat. A private question or a new dashboard is for its requester and Superusers; an answer shared into a thread, also for the thread's readers. A run that read Admins-only data is hidden from others.
+
+      Wait on `GET /runs/{id}/events`, or poll once a second until `status` is `succeeded` or `failed`. `allowed_actions` says what the caller may do next. A failed run keeps its build for 7 days. Every read is audited.
+
+      See https://docs.observebase.com/reference/states/.
+    responses:
+      "200":
+        description: The agent request with its current status.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateRun
+    x-audit: { action: run.update, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [pin_run, unpin_run, rename_run]
+      cli: [observebase runs pin, observebase runs unpin, observebase runs rename]
+    summary: Rename or pin one of your agent requests.
+    description: >-
+      Requester only.
+      Changes `title` (up to 120 characters, null for the default) and `pinned`.
+      Renaming the first run of a chat can also rename the observation made from it;
+      `observation_rename` says so.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            minProperties: 1
+            properties:
+              title:
+                type: string
+                nullable: true
+                minLength: 1
+                maxLength: 120
+              pinned:
+                type: boolean
+    responses:
+      "200":
+        description: The agent request as changed.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-archive:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: archiveRun
+    x-audit: { action: run.archive, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [archive_run]
+      cli: [observebase runs archive]
+    summary: Archive a run.
+    description: >-
+      Requester only.
+      The run leaves `GET /runs` but can still be read.
+      Archiving a chat's last run archives the chat.
+    responses:
+      "204":
+        description: The request is archived; nothing is returned.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-unarchive:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: unarchiveRun
+    x-audit: { action: run.unarchive, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [unarchive_run]
+      cli: [observebase runs unarchive]
+    summary: Unarchive a run.
+    description: Requester only. An archived chat comes back with it.
+    responses:
+      "204":
+        description: The request is not archived; nothing is returned.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-build:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getRunBuild
+    x-audit: { action: run.view, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [get_run_build]
+      cli: [observebase]
+    summary: Get the dashboard a run has built so far.
+    description: >-
+      For the requester and Superusers.
+      A finished revise run's build is the requester's unsaved draft.
+      Fetch it again when `saves` in `build` of `GET /runs/{id}` changes.
+    responses:
+      "200":
+        description: The build.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [build]
+              properties:
+                build:
+                  $ref: "../openapi.yaml#/components/schemas/AgentBuild"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: discardRunDraft
+    x-audit: { action: run.discard_draft, target: { kind: run, id: path.id } }
+    summary: Discard the unsaved draft a revise run holds.
+    description: Requester only. Deletes the unsaved draft of a revise run; the dashboard doesn't change.
+    responses:
+      "200":
+        description: The run, with its draft discarded.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request]
+              properties:
+                request:
+                  $ref: "../openapi.yaml#/components/schemas/AgentRequest"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`build_running` or `not_a_draft`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-build-save:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: saveRunBuild
+    x-audit: { action: run.keep, target: { kind: run, id: path.id } }
+    summary: Save a run's draft or stopped build.
+    description: |-
+      Runs no query, and a repeat answers 200 with `replayed` true.
+
+      - **Draft of a revise run**: requester only. Saves the dashboard's next version, merged onto newer ones. A conflict answers 409 `version_conflict` and keeps the draft. A requester who can only propose gets a proposal and 202.
+      - **Build of a failed run**: for the requester and Superusers, but not a Superuser on a private run. A new dashboard goes to the requester's My Dashboards, or General for a key. A revision needs Edit, and answers 409 `version_conflict` when a newer version exists. The run stays `failed`.
+    responses:
+      "200":
+        description: Already saved or proposed; nothing changed.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/AgentBuildSaved"
+                - $ref: "../openapi.yaml#/components/schemas/AgentDraftProposed"
+      "201":
+        description: The build became a version.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentBuildSaved"
+      "202":
+        description: The draft became a proposal, because its requester can only propose.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentDraftProposed"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `build_running`, `build_empty` or `build_not_savable` (with a `reason`), `version_conflict` (a newer version exists), or `restricted_content` or `restricted_answer` (Admin-only data needs an Admins-only folder).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/VersionConflict"
+                - $ref: "../openapi.yaml#/components/schemas/BuildRefusal"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-observation:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: saveRunAnswer
+    x-audit: { action: finding.save_as_observation, target: { kind: run, id: path.id } }
+    x-surfaces:
+      cli: [observebase save-answer]
+      mcp: [save_run_answer]
+    summary: Save the answer of an agent request as an observation.
+    description: >-
+      Requester only, or a Superuser when the question was about a dashboard.
+      The observation goes to that dashboard's folder, else the requester's My Dashboards (General for a key), and its readers can then read the answer.
+      An answer from Admin-only data goes to an Admins-only folder, else to the Audit folder.
+      A repeat answers 200 with `replayed` true.
+    responses:
+      "200":
+        description: The answer was already saved and nothing changed (`unchanged`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AnswerSaved"
+      "201":
+        description: The answer became an observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AnswerSaved"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`no_answer`, or `restricted_content` or `restricted_answer` (Admin-only data needs an Admins-only folder)."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-cancel:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: cancelRun
+    x-audit: { action: run.cancel, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [cancel_run]
+      cli: [observebase cancel]
+    summary: Cancel a queued or running agent request.
+    description: >-
+      For the requester and Superusers.
+      A queued run is `canceled` at once.
+      A running one is `canceling` until its worker stops, and still ends `succeeded` if it had already saved its result.
+      The build is kept.
+      Canceling a canceled run answers 200.
+    responses:
+      "200":
+        description: The request, with `cancel_requested_at` set.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`request_finished`: the run finished and was not canceled."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/RunRefusal"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-conclude:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: concludeRun
+    x-audit: { action: run.conclude, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [conclude_run]
+      cli: [observebase conclude]
+    summary: Tell an investigation to save its finding now.
+    description: |-
+      For the requester and Superusers. A running investigation stops reading and saves its finding from what it has read; a connected agent can ignore this.
+
+      An investigation that stopped at its call or cost limit concludes in a new run with 5 more model calls, answered with 201. On a private run only the requester can do that.
+    responses:
+      "200":
+        description: The running request, with `conclude_requested_at` set.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "201":
+        description: The queued request that concludes a stopped investigation.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`not_concludable` (with a `reason`) or `assignee_unavailable` (the run's agent is gone)."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/RunRefusal"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: "`too_many_requests` (the caller's limit) or `agent_busy` (the server's)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-continue:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: continueRun
+    x-audit: { action: run.continue, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [continue_run]
+      cli: [observebase continue]
+    summary: Continue a stopped run in a new run.
+    description: |-
+      For the requester and Superusers, but not a Superuser on a private run. The new run belongs to the caller, uses the same agent and takes over the build, so the stopped run can no longer be saved. It counts against the limits of `POST /runs`.
+
+      A failed run with an unsaved build can be continued. So can an investigation that stopped at its call or cost limit, with `extra_calls` more model calls. A run with an `as_of` needs the Admin role.
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ContinueRunRequest"
+    responses:
+      "201":
+        description: The queued request that continues the stopped one.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        description: "`invalid_request`: the note breaks a text rule, or `extra_calls` is out of range or sent for a build."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`not_continuable` (with a `reason`) or `assignee_unavailable` (the run's agent can no longer take runs)."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/RunRefusal"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: >-
+          `too_many_requests` (the caller's limit), `agent_busy` (the server's) or `too_many_revisions` (the dashboard's).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-resume:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: resumeRun
+    x-audit: { action: run.resume, target: { kind: run, id: path.id } }
+    x-surfaces:
+      cli: [observebase resume]
+    summary: Resume a failed investigation or chat question.
+    description: |-
+      For the requester and Superusers, but not a Superuser on a private run. A new run starts from what the failed one read, with the same agent, prompt, scope and `as_of`. An investigation keeps its budget, a chat question starts with new limits. It counts against the limits of `POST /runs`.
+
+      Works after a model provider failure, and for a chat question also after a call, cost or time limit. A run with an `as_of` needs the Admin role.
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ResumeRunRequest"
+    responses:
+      "201":
+        description: The queued request that resumes the failed one.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        description: The note breaks the prompt rule (`invalid_request`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`not_continuable` (with a `reason`) or `assignee_unavailable` (the run's agent can no longer take runs)."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/RunRefusal"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: Too many investigations are queued or running (`too_many_requests`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-rerun:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: rerunRun
+    x-audit: { action: run.rerun, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [rerun_run]
+      cli: [observebase rerun]
+    summary: Ask a finished question again with other settings.
+    description: |-
+      For the requester and Superusers, whose re-run is their own run in a new chat. Works on a finished question or investigation in a chat, not on a revise.
+
+      Send at least one of the window, `as_of`, `time_zone`, `model` and `effort`; the rest stays as it was. An `as_of`, also one that is kept, needs the Admin role. `GET /runs/{id}` lists every re-run in `versions`. Counts against the limits of `POST /runs`.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              from:
+                type: string
+                maxLength: 64
+                description: The start of the new window, such as `now-6h` or epoch milliseconds. Needs `to`.
+              to:
+                type: string
+                maxLength: 64
+                description: The end of the new window, such as `now` or epoch milliseconds. Needs `from`.
+              as_of:
+                type: string
+                nullable: true
+                maxLength: 64
+                description: The replay time, as RFC 3339 or epoch milliseconds. Admin only. Null for the live clock.
+              time_zone:
+                type: string
+                maxLength: 64
+                description: The IANA time zone for times in the answer.
+              model:
+                type: string
+                description: A model from `GET /models`.
+              effort:
+                type: string
+                description: An effort the model takes.
+    responses:
+      "202":
+        description: The queued re-run.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`invalid_transition` (the run can't be re-run) or `assignee_unavailable` (its agent can't take it)."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/RunRefusal"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The panel an investigation was about no longer exists (`unknown_panel`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: "`too_many_requests` (the caller's limit) or `agent_busy` (the server's)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-retry:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: retryRun
+    x-audit: { action: run.retry, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [retry_run]
+      cli: [observebase retry]
+    summary: Start a finished agent request again as a new request.
+    description: |-
+      For anyone who can see the finished run in full and may start its kind. The new run is the caller's, starts from the beginning with the same agent, and counts against their limits.
+
+      The requester can retry a failed run once; anyone else's retry leaves it as it was. Retrying a succeeded run starts a new run every time. A run that was continued, or a suggestion, can't be retried. A run with an `as_of` needs the Admin role.
+    responses:
+      "202":
+        description: The queued request.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `invalid_transition` (with a `reason` when it was continued or retried) or `assignee_unavailable` (its agent can't take it).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/RunRefusal"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: The panel an investigation was about no longer exists (`unknown_panel`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: >-
+          `too_many_requests` (the caller's limit), `agent_busy` (the server's) or `too_many_revisions` (the dashboard's).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "503":
+        description: No LLM provider is configured (`agent_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-build-panels-panel-id-data:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: panel_id
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getBuildPanelData
+    x-audit: { none: "panel data of a build the agent saved; the run is recorded", target: { kind: run, id: path.id } }
+    summary: Run the queries of one panel of a run's build.
+    description: >-
+      For the user who made the run and Superusers.
+      A service-account key gets 403 `user_session_required`.
+      The limits of agent queries apply, and parameters and response are those of panel data.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: max_data_points
+        in: query
+        schema:
+          type: integer
+          minimum: 10
+          maximum: 11000
+          default: 1000
+    responses:
+      "200":
+        description: The frames the build's queries returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed or fails validation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          The request carried query text (`query_not_in_spec`), or the caller isn't a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: "`not_found` or `panel_not_found`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: A query or variable can't run; the codes are those of panel data.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+runs-id-build-variables-name-values:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getBuildVariableValues
+    x-audit: { none: "variable values of a build the agent saved; the run is recorded", target: { kind: run, id: path.id } }
+    summary: List the values of a build's variable.
+    description: >-
+      As for a saved version's variable, for the user who made the run and Superusers.
+      A service-account key gets 403 `user_session_required`.
+      The limits of agent queries apply.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: "`truncated` is true when there are more than 1,000 values."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/VariableValues"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          The request carried query text (`query_not_in_spec`), or the caller isn't a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: The build or variable doesn't exist for the caller.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: The variable's query can't run.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

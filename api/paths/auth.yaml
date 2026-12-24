@@ -1,0 +1,292 @@
+auth-login:
+  get:
+    operationId: authLogin
+    x-scope: install
+    x-audit: { none: "starts a sign-in; the outcome is recorded by the callback" }
+    summary: Start signing in with the identity provider.
+    security: []
+    parameters:
+      - name: return_to
+        in: query
+        required: false
+        description: Local path to return to; anything else becomes `/`.
+        schema:
+          type: string
+    responses:
+      "302":
+        description: >-
+          To the identity provider, to `/api/v1/auth/sso/login` when the server offers only single sign-on, or to `/login?error=<code>`:
+          `unavailable`, `too_many_sign_ins` or `sign_in_off`.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+auth-callback:
+  get:
+    operationId: authCallback
+    x-scope: install
+    x-audit: { action: auth.login, target: { kind: session } }
+    summary: Complete the OIDC sign-in.
+    security: []
+    parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: error_description
+        in: query
+        required: false
+        schema:
+          type: string
+    responses:
+      "302":
+        description: To the return path with a session cookie, or to `/login?error=<code>` when refused.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+auth-sso-login:
+  get:
+    operationId: authSsoLogin
+    x-scope: install
+    x-edition: enterprise
+    x-audit: { none: "starts a sign-in; the outcome is recorded by the callback" }
+    summary: Start single sign-on on an Enterprise server.
+    security: []
+    parameters:
+      - name: return_to
+        in: query
+        required: false
+        description: Local path to return to; anything else becomes `/`.
+        schema:
+          type: string
+    responses:
+      "302":
+        description: To the identity provider, or to `/login?error=<code>` with the codes of `GET /auth/login`.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+auth-sso-callback:
+  post:
+    operationId: authSsoCallback
+    x-scope: install
+    x-edition: enterprise
+    x-audit: { action: auth.login, target: { kind: session } }
+    summary: Complete single sign-on with the identity provider's form.
+    security: []
+    requestBody:
+      required: false
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            properties:
+              RelayState:
+                type: string
+                description: The sign-in's state; must match the browser's cookie.
+    responses:
+      "302":
+        description: To `/login?error=<code>` when refused; `sign_in_off` when single sign-on isn't offered.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+      "303":
+        description: Redirect to the return path with a session cookie.
+        headers:
+          Location:
+            required: true
+            schema:
+              type: string
+auth-link:
+  post:
+    operationId: authUseSignInLink
+    x-scope: install
+    x-audit: { action: auth.login, target: { kind: session } }
+    summary: Sign in with a one-time link.
+    description: >-
+      For a server without an identity provider.
+      A setup link, logged at each start until an account exists, creates the first Admin.
+      A link from `observebase-server sign-in-link` signs in the Admin it was made for.
+      Each link works once, for 30 minutes.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/SignInLinkRequest"
+    responses:
+      "204":
+        description: The session cookie is set; nothing is returned.
+        headers:
+          Set-Cookie:
+            required: true
+            schema:
+              type: string
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "403":
+        description: >-
+          `link_refused` (used, expired or unknown link, an account already exists, or the server has an identity provider) or `csrf_rejected` (sent from another site).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "429":
+        description: Too many sign-ins from this address in the last minute (`too_many_sign_ins`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+auth-logout:
+  post:
+    operationId: authLogout
+    x-scope: install
+    x-audit: { action: auth.logout, target: { kind: session } }
+    summary: End the current session and clear its cookie.
+    security: []
+    responses:
+      "204":
+        description: The session cookie is cleared; nothing is returned.
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+auth-session:
+  get:
+    operationId: authSession
+    x-scope: install
+    x-audit: { none: "reads the caller's own session" }
+    summary: Report whether the request carries a valid session.
+    security: []
+    responses:
+      "200":
+        description: The session state.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SessionState"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+me:
+  get:
+    operationId: getMe
+    x-audit: { none: "reads the caller's own account" }
+    x-surfaces:
+      cli: [observebase login, observebase doctor]
+    summary: Return the authenticated caller and what this server offers.
+    description: "`builtin_agent` and `studio` are false when the built-in agent is off for the server or the workspace."
+    responses:
+      "200":
+        description: The caller.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Me"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+instance:
+  get:
+    operationId: getInstance
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    x-surfaces:
+      cli: [observebase doctor]
+    summary: Return the server's URLs and sign-in settings.
+    responses:
+      "200":
+        description: The URLs clients use and who may sign in; never a secret.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Instance"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+me-workspaces:
+  get:
+    operationId: listMyWorkspaces
+    x-scope: install
+    x-audit: { none: "reads the caller's own memberships" }
+    x-surfaces:
+      cli: [observebase workspaces mine, observebase login]
+    summary: List the workspaces the caller belongs to.
+    description: >-
+      Call it at the root, never under a workspace's base.
+      A service-account key gets its one workspace.
+      `ask` names Superusers who can invite a user who belongs to no active workspace.
+    responses:
+      "200":
+        description: The caller's workspaces.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MemberWorkspaces"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+me-preferences:
+  patch:
+    operationId: setPreferences
+    x-audit: { none: "personal preference of the caller, not workspace state" }
+    summary: Set the caller's own time zone and model choice.
+    description: "`null` clears a field. A service-account key gets 403 `forbidden`."
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            minProperties: 1
+            properties:
+              time_zone:
+                type: string
+                nullable: true
+                maxLength: 64
+                description: An IANA time zone such as `Asia/Kolkata`, or `UTC`.
+              model:
+                $ref: "../openapi.yaml#/components/schemas/PreferredModel"
+    responses:
+      "200":
+        description: Both preferences after the write.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Preferences"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

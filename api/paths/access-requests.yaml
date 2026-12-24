@@ -1,0 +1,113 @@
+access-requests:
+  post:
+    operationId: createAccessRequest
+    x-audit: { action: access_request.open, target: { kind: access_request } }
+    x-surfaces:
+      mcp: [request_comment_access]
+      cli: [observebase access request]
+    summary: Request Comment access to a dashboard or observation.
+    description: >-
+      Sends the request to the inbox of the people who can grant it: the folder's managers, or every Admin when it has none.
+      It changes no access, and the answer never says who received it.
+      The request closes when the caller can comment, when a recipient marks it done, or after 30 days.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [object]
+            properties:
+              object:
+                type: object
+                additionalProperties: false
+                required: [kind, id]
+                properties:
+                  kind:
+                    type: string
+                    enum: [dashboard, observation]
+                  id:
+                    type: string
+                    format: uuid
+              note:
+                type: string
+                maxLength: 200
+                description: One line for the people who can grant access.
+    responses:
+      "201":
+        description: The request is open.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AccessRequest"
+      "400":
+        description: "`invalid_request`, or `invalid_note` for a line break or more than 200 characters."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          The caller can already comment (`already_can_comment`) or has an open request (`request_open`, with `requested_at`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  get:
+    operationId: listAccessRequests
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_access_requests]
+      cli: [observebase access requests]
+    summary: List open Comment access requests, or your own requests.
+    parameters:
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [managed, mine]
+          default: managed
+        description: >-
+          `managed`: open requests the caller can grant.
+          `mine`: the caller's requests in any state, on objects they can still see.
+    description: >-
+      Newest first, at most 100.
+      Grant a request with `PUT /folders/{id}/permissions` or by raising the requester's role.
+      General takes no permission entries, so for an object there raise the role or move the object.
+    responses:
+      "200":
+        description: The open requests.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 100
+                  items:
+                    $ref: "../openapi.yaml#/components/schemas/AccessRequest"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

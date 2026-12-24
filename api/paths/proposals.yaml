@@ -1,0 +1,395 @@
+dashboards-id-proposals:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listProposals
+    x-audit: { none: "list read; lists are not recorded", target: { kind: dashboard, id: path.id } }
+    x-surfaces:
+      mcp: [list_proposals]
+      cli: [observebase proposals list]
+    summary: List the proposals on a dashboard, newest first.
+    description: >-
+      Needs View on the dashboard.
+      A proposal is a change that waits to be merged or discarded.
+      It comes from a revise run that did not end as a draft, or from a save by someone who can only propose.
+      Lists open proposals by default.
+    parameters:
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum: [open, merged, discarded, all]
+          default: open
+      - name: run_id
+        in: query
+        description: Only the proposal this run opened.
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: cursor
+        in: query
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of proposals without their documents.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ProposalList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+proposals-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getProposal
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: proposal, id: path.id } }
+    x-surfaces:
+      mcp: [get_proposal]
+      cli: [observebase proposals show]
+    summary: Get a proposal.
+    description: Needs View on the dashboard. `conflicts` lists what a merge needs a choice for.
+    responses:
+      "200":
+        description: The proposal.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Proposal"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+proposals-id-merge:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: mergeProposal
+    x-audit: { action: proposal.merge, target: { kind: proposal, id: path.id } }
+    x-surfaces:
+      mcp: [merge_proposal]
+      cli: [observebase proposals merge]
+    summary: Merge a proposal into its dashboard.
+    description: >-
+      Needs Edit on the dashboard and a connection that isn't in propose mode.
+      Saves the head revision as the next version, with the checks of any save.
+      On 409 `version_conflict`, send a `choices` entry for each of `conflicts`.
+      A merge that changes nothing closes the proposal with `merged_version` null.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/MergeProposalRequest"
+    responses:
+      "200":
+        description: The merged proposal.
+        headers:
+          Location:
+            description: The saved version. Absent when nothing was saved.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ProposalSummary"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/ProposalForbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: |-
+          - `version_conflict`: newer versions changed the same units, in `conflicts`.
+          - `proposal_changed`: a newer revision exists.
+          - `invalid_transition`: the proposal is closed.
+          - `restricted_content`: it reads an Admins-only `datasource`, so the folder must be Admins-only too.
+          - `provisioned`: a starter dashboard can't change.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/VersionConflict"
+                - $ref: "../openapi.yaml#/components/schemas/ProposalChanged"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidSpec"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+proposals-id-discard:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: discardProposal
+    x-audit: { action: proposal.discard, target: { kind: proposal, id: path.id } }
+    x-surfaces:
+      mcp: [discard_proposal]
+      cli: [observebase proposals discard]
+    summary: Close a proposal without saving it.
+    description: For the author and anyone who can merge it. `reason` is optional, up to 500 characters.
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              reason:
+                type: string
+                maxLength: 500
+                description: Why the proposal is discarded.
+    responses:
+      "200":
+        description: The discarded proposal.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ProposalSummary"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/ProposalNotOpen"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+proposals-id-panels-panel-id-data:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: panel_id
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getProposalPanelData
+    x-audit: { none: "panel data of a proposal's head revision; only dashboard, observation and public link views are recorded", target: { kind: proposal, id: path.id } }
+    summary: Run the queries of one panel of a proposal.
+    description: >-
+      Shows a panel as the merge would make it.
+      Needs View on the dashboard.
+      A service-account key gets 403 `user_session_required`.
+      The limits of agent queries apply, and parameters and response are those of panel data.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: max_data_points
+        in: query
+        schema:
+          type: integer
+          minimum: 10
+          maximum: 11000
+          default: 1000
+    responses:
+      "200":
+        description: The frames the revision's queries returned.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelData"
+      "400":
+        description: The request is malformed or fails validation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          The request carried query text (`query_not_in_spec`), or the caller isn't a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: "`not_found` or `panel_not_found`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "422":
+        description: A query or variable can't run; the codes are those of panel data.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        description: The server failed to handle the request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+proposals-id-variables-name-values:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getProposalVariableValues
+    x-audit: { none: "variable values of a proposal's head revision; only dashboard, observation and public link views are recorded", target: { kind: proposal, id: path.id } }
+    summary: List the values of a proposal's variable.
+    description: >-
+      As for a saved version's variable.
+      Needs View on the dashboard.
+      A service-account key gets 403 `user_session_required`.
+      The limits of agent queries apply.
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: tz
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "200":
+        description: "`truncated` is true when there are more than 1,000 values."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/VariableValues"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          The request carried query text (`query_not_in_spec`), or the caller isn't a signed-in user (`user_session_required`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        description: The proposal or variable doesn't exist for the caller.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: The variable's query can't run.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: A datasource is unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

@@ -1,0 +1,228 @@
+teams:
+  get:
+    operationId: listTeams
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase teams list]
+    summary: List the teams with their members.
+    description: Admin only. By name, at most 200.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: Every team.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/TeamList"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createTeam
+    x-audit: { action: team.create, target: { kind: team } }
+    x-surfaces:
+      cli: [observebase teams create]
+    summary: Create a team to share folders with.
+    description: >-
+      Admin only.
+      A folder entry whose `group` is the team's name matches its members, as does an identity-provider group of that name.
+      A team never changes a role.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateTeamRequest"
+    responses:
+      "201":
+        description: The team is created with no members.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Team"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: A team with this name exists (`team_exists`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: 200 teams already exist (`too_many_teams`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+teams-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getTeam
+    x-audit: { none: "read; reads are not recorded" }
+    x-surfaces:
+      cli: [observebase teams get]
+    summary: Read one team with its members.
+    description: Admin only.
+    responses:
+      "200":
+        description: The team with its members.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Team"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: renameTeam
+    x-audit: { action: team.rename, target: { kind: team, id: path.id } }
+    x-surfaces:
+      cli: [observebase teams rename]
+    summary: Rename a team.
+    description: >-
+      Admin only.
+      Folder entries name a team by its name, so after a rename the old entries stop matching its members.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/RenameTeamRequest"
+    responses:
+      "200":
+        description: The team with its members.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Team"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: Another team has this name (`team_exists`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteTeam
+    x-audit: { action: team.delete, target: { kind: team, id: path.id } }
+    x-surfaces:
+      cli: [observebase teams delete]
+    summary: Delete a team.
+    description: Admin only. Members lose the team's access at their next request. Folder entries with its name stay.
+    responses:
+      "204":
+        description: The team is deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+teams-id-members-userid:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: addTeamMember
+    x-audit: { action: team.member_add, target: { kind: team, id: path.id } }
+    x-surfaces:
+      cli: [observebase teams add]
+    summary: Add a user to a team.
+    description: Admin only. Access follows at the user's next request.
+    responses:
+      "200":
+        description: The team with its members.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Team"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: removeTeamMember
+    x-audit: { action: team.member_remove, target: { kind: team, id: path.id } }
+    x-surfaces:
+      cli: [observebase teams remove]
+    summary: Remove a user from a team.
+    description: Admin only. Access ends at the user's next request.
+    responses:
+      "200":
+        description: The team with its members.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Team"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

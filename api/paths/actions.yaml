@@ -1,0 +1,147 @@
+dashboards-id-actions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: runAction
+    x-audit: { action: action.run, target: { kind: dashboard, id: path.id } }
+    summary: Run an action saved in the dashboard's latest version.
+    description: |-
+      The server builds the HTTP request from the saved action; the caller supplies only variable values, the time range and the clicked value. Needs Edit on the dashboard. A service account gets 403 `forbidden`.
+
+      - `panel`, `element` and `action` locate a canvas action. Without `element`, `panel`, `override` and `action` locate a field action.
+      - `inputs` needs a value for each of the action's own `variables`. `variables` needs one for each dashboard variable the action references, at most 100 values of 1000 bytes each.
+      - `__user.*` values come from the signed-in user and can't be sent.
+      - The target must be a public https address on the outbound allowlist. Redirects aren't followed, and the response body is discarded.
+      - A user can have 2 actions in flight. The log records each attempt without its address, headers, body or values.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [version, panel, action, from, to]
+            properties:
+              version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              panel:
+                type: string
+                minLength: 1
+                maxLength: 64
+              element:
+                type: string
+                minLength: 1
+                maxLength: 64
+                description: The canvas element whose action runs.
+              override:
+                type: integer
+                minimum: 0
+                description: >-
+                  Index of the override that holds the action, when `element` is absent; without both, the panel's own field actions.
+              action:
+                type: integer
+                minimum: 0
+              variables:
+                type: object
+                nullable: true
+                additionalProperties:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: string
+                    maxLength: 1000
+              from:
+                type: string
+                format: date-time
+              to:
+                type: string
+                format: date-time
+              value:
+                type: object
+                nullable: true
+                additionalProperties: false
+                properties:
+                  raw:
+                    type: string
+                    maxLength: 1000
+                  text:
+                    type: string
+                    maxLength: 1000
+                  numeric:
+                    type: number
+                    nullable: true
+              fields:
+                type: object
+                nullable: true
+                maxProperties: 50
+                additionalProperties:
+                  type: string
+                  maxLength: 1000
+              inputs:
+                type: object
+                nullable: true
+                maxProperties: 10
+                description: Values for the action's variables, by key.
+                additionalProperties:
+                  type: string
+                  maxLength: 1000
+    responses:
+      "200":
+        description: The remote server answered; `ok` is true for a 2xx status.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionResult"
+      "400":
+        description: >-
+          `invalid_request`: a malformed body, an undeclared variable or input, or both `element` and `override`.
+          `action_invalid`: the action can't be built from the values, such as a missing input, a line break in a header, invalid JSON, a changed host or a body over 64 KiB.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: >-
+          A service account (`forbidden`), no Edit access (`forbidden_role`), or a domain not on the outbound allowlist (`outbound_domain_not_allowed`, with `host`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionError"
+      "404":
+        description: >-
+          No such dashboard (`not_found`), or no such panel, element, override or action in the version (`action_not_found`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "409":
+        description: The dashboard has a newer version (`stale_version`); reload it first.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "429":
+        description: The caller already has 2 actions in flight (`too_many_actions`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: A connection error, a timeout, or a private or reserved address (`action_failed`, with `host`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionError"

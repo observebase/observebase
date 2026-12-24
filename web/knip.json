@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/panels/*/manifest.ts",
+    "src/spec/index.ts",
+    "src/mcp-panel/main.tsx",
+    "scripts/*.mjs",
+    "e2e/*.setup.ts",
+    "src/test/*.{ts,tsx}",
+    "src/panels/must.ts",
+    "src/panels/anchor-harness.tsx",
+    "src/audit/stream-fake.ts",
+    "e2e/*.spec.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.mjs", "e2e/**/*.ts"],
+  "ignoreIssues": {
+    "src/api/schema.gen.ts": ["exports", "types"],
+    "src/api/schema.zod.gen.ts": ["exports", "types"],
+    "src/spec/*.gen.ts": ["exports", "types"],
+    "src/components/ui/**": ["files", "exports", "types"]
+  }
+}

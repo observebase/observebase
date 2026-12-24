@@ -1,0 +1,11 @@
+dist
+node_modules
+playwright-report
+test-results
+bun.lock
+src/routeTree.gen.ts
+src/spec/*.gen.ts
+src/api/*.gen.ts
+.claude
+dist-panel
+src/panels/geomap/atlas/*.json

@@ -1,0 +1,124 @@
+-- name: GetDefinitionAgent :one
+SELECT a.name, coalesce(a.instructions, '')::text AS instructions, a.folder_ids, a.datasource_uids,
+       a.kind
+FROM agents a WHERE a.id = @id AND a.deleted_at IS NULL;
+
+-- name: ListFolderNamesByID :many
+SELECT f.id, f.title, f.admins_only FROM folders f WHERE f.id = ANY(@ids::uuid[]) ORDER BY f.title, f.id;
+
+-- name: GetCauseMessage :one
+SELECT m.id, m.kind, m.author_name, m.created_at, m.body, m.refs
+FROM messages m WHERE m.id = @id;
+
+-- name: GetWakeFiring :one
+SELECT f.trigger_kind, f.fired_at, f.summary, f.hop
+FROM agent_trigger_firings f WHERE f.id = @id;
+
+-- name: ListThreadLayerMessages :many
+SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+       coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
+                 FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions,
+       CASE WHEN m.kind = 'run' AND m.run_id IS NOT NULL AND NOT run_answer_kept_with_admins(m.run_id, '{}')
+            THEN coalesce((SELECT a.markdown FROM answers a WHERE a.run_id = m.run_id), '')
+            ELSE '' END::text AS answer,
+       (count(*) OVER ())::int AS total
+FROM messages m
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id = @thread_id::uuid AND m.state = 'sent'
+  AND m.id IS DISTINCT FROM sqlc.narg('cause_id')::uuid AND m.created_at <= @before::timestamptz
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @most::int;
+
+-- name: GetChatLayerRoot :one
+SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+       coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
+                 FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
+FROM messages m
+WHERE m.conversation_id = @conversation_id::uuid AND m.id = @id::uuid AND m.thread_id IS NULL AND m.state = 'sent';
+
+-- name: ListChatLayerDigests :many
+SELECT m.id, m.digest, m.created_at
+FROM messages m
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.digest IS NOT NULL AND m.state = 'sent'
+  AND m.id <> @thread_id::uuid AND m.created_at <= @before::timestamptz
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @most::int;
+
+-- name: GetChatLayerResult :one
+SELECT f.markdown AS answer, x.result_version, coalesce(v.summary, '')::text AS version_summary,
+       run_answer_kept_with_admins(x.id, '{}')::boolean AS kept_with_admins
+FROM runs x
+LEFT JOIN answers f ON f.run_id = x.id
+LEFT JOIN LATERAL (SELECT d.summary FROM dashboard_versions d WHERE d.run_id = x.id ORDER BY d.version DESC LIMIT 1) v ON true
+WHERE x.id = @run_id::uuid AND x.conversation_id = @conversation_id::uuid AND x.state = 'succeeded';
+
+-- name: GetLastInlineTurn :one
+SELECT x.id AS run_id, m.id AS message_id, coalesce(x.finished_at, m.created_at)::timestamptz AS finished_at,
+       (SELECT rm.id FROM messages rm WHERE rm.run_id = x.id AND rm.kind = 'run' AND rm.thread_id IS NULL LIMIT 1) AS run_message_id
+FROM runs x
+JOIN messages m ON m.id = x.message_id
+WHERE x.conversation_id = @conversation_id::uuid AND x.thread_id IS NULL AND x.state = 'succeeded'
+  AND m.id IS DISTINCT FROM sqlc.narg('cause_id')::uuid AND m.created_at <= @before::timestamptz
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT 1;
+
+-- name: ListChatLayerMessages :many
+SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+       coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
+                 FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
+FROM messages m
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.state = 'sent' AND m.kind IN ('message', 'run')
+  AND m.id IS DISTINCT FROM sqlc.narg('cause_id')::uuid AND m.created_at <= @before::timestamptz
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @most::int;
+
+-- name: GetSiblingChat :one
+SELECT h.subject_kind, s.id AS shared_id
+FROM conversations h
+LEFT JOIN conversations s ON s.visibility = 'shared' AND s.subject_kind = h.subject_kind
+  AND coalesce(s.dashboard_id, s.observation_id, s.proposal_id, s.agent_id) = coalesce(h.dashboard_id, h.observation_id, h.proposal_id, h.agent_id)
+WHERE h.id = @id::uuid;
+
+-- name: ListOpenThreadDigests :many
+SELECT m.id, m.body, m.digest
+FROM messages m
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.state = 'sent' AND m.resolved_at IS NULL
+  AND (m.last_reply_at IS NOT NULL OR m.digest IS NOT NULL)
+  AND m.id IS DISTINCT FROM sqlc.narg('thread_id')::uuid AND m.created_at <= @before::timestamptz
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @most::int;
+
+-- name: ListWakeDigests :many
+SELECT m.id, m.body, m.digest, m.created_at
+FROM messages m
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.kind = 'wake' AND m.state = 'sent'
+  AND m.id IS DISTINCT FROM sqlc.narg('thread_id')::uuid AND m.created_at <= @before::timestamptz
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @most::int;
+
+-- name: ListTriggerWakeDigests :many
+SELECT m.id, m.body, m.digest
+FROM agent_trigger_firings f
+JOIN messages m ON m.id = f.message_id
+WHERE f.trigger_id = @trigger_id::uuid AND f.message_id IS NOT NULL AND f.fired_at <= @before::timestamptz
+  AND m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.state = 'sent'
+  AND m.id IS DISTINCT FROM sqlc.narg('thread_id')::uuid AND (m.created_at, m.id) < (@before::timestamptz, @before_id::uuid)
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT @most::int;
+
+-- name: GetTranscriptSubject :one
+SELECT c.subject_kind, c.visibility, coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) AS subject_id
+FROM conversations c WHERE c.id = @id::uuid;
+
+-- name: GetAgentBookmark :one
+SELECT a.seen_xid, a.seen_seq, a.owner_id FROM agents a WHERE a.id = @id::uuid;
+
+-- name: GetConversationBookmark :one
+SELECT c.seen_xid, c.seen_seq, (c.visibility = 'private')::boolean AS private, c.owner_id FROM conversations c WHERE c.id = @id::uuid;
+
+-- name: MoveAgentBookmark :exec
+UPDATE agents SET seen_xid = @seen_xid::xid8, seen_seq = @seen_seq::bigint
+WHERE id = @id::uuid AND (seen_xid IS NULL OR (seen_xid, seen_seq) < (@seen_xid::xid8, @seen_seq::bigint));
+
+-- name: MoveConversationBookmark :exec
+UPDATE conversations SET seen_xid = @seen_xid::xid8, seen_seq = @seen_seq::bigint
+WHERE id = @id::uuid AND (seen_xid IS NULL OR (seen_xid, seen_seq) < (@seen_xid::xid8, @seen_seq::bigint));

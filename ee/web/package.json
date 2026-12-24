@@ -1,0 +1,15 @@
+{
+  "name": "@observebase/web-enterprise",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "bun@1.4.2",
+  "scripts": {
+    "build": "vite build && bun ../../web/scripts/precompress.mjs dist && bun ../../web/scripts/sync-dist.mjs dist ../edition/webdist",
+    "typecheck": "tsc -p .",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run"
+  }
+}

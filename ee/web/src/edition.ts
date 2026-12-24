@@ -1,0 +1,33 @@
+import type { Edition } from "@/edition/slots"
+import { readsAudit } from "@/lib/roles"
+import { base } from "@/lib/workspace-base"
+
+import { AuditRecordSection } from "./audit/audit-record-section"
+import { LicenseNotice } from "./license/license-notice"
+import { LicenseSection } from "./license/license-section"
+import {
+  RailWorkspaceSwitcher,
+  WorkspaceSwitcher,
+} from "./workspaces/workspace-switcher"
+
+export const edition: Edition = {
+  SidebarWorkspace: WorkspaceSwitcher,
+  RailWorkspace: RailWorkspaceSwitcher,
+  Notice: LicenseNotice,
+  settingsSections: [
+    {
+      id: "audit-record",
+      label: "Audit record",
+      shownTo: (principal) =>
+        principal.install_superuser === true ||
+        (base === "" && readsAudit(principal.role)),
+      Component: AuditRecordSection,
+    },
+    {
+      id: "license",
+      label: "License",
+      shownTo: (principal) => principal.manages_install === true,
+      Component: LicenseSection,
+    },
+  ],
+}

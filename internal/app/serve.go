@@ -35,6 +35,7 @@ func streamingServer(requests context.Context, logger *slog.Logger, handler http
 func serve(ctx context.Context, logger *slog.Logger, phases *server.Phases, listener net.Listener, handler http.Handler, onShutdown ...func()) error {
 	requests, cutRequests := context.WithCancel(context.Background())
 	defer cutRequests()
+	defer func() { _ = listener.Close() }()
 	srv := streamingServer(requests, logger, handler)
 	for _, f := range onShutdown {
 		srv.RegisterOnShutdown(f)
@@ -54,7 +55,14 @@ func serve(ctx context.Context, logger *slog.Logger, phases *server.Phases, list
 	}
 
 	phases.Enter(server.PhaseStopping, slog.Duration("timeout", shutdownTimeout))
-	return shutdown(srv, cutRequests, drainPeriod, requestsCutAfter, shutdownTimeout)
+	return shutdown(srv, cutRequests, drainAfter(context.Cause(ctx)), requestsCutAfter, shutdownTimeout)
+}
+
+func drainAfter(stoppedBy error) time.Duration {
+	if stoppedBy == context.Canceled { //nolint:errorlint // errors.Is also matches the cause that a signal sets
+		return 0
+	}
+	return drainPeriod
 }
 
 func shutdown(srv *http.Server, cutRequests context.CancelFunc, drain, cutAfter, timeout time.Duration) error {

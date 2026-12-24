@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -294,8 +295,9 @@ func bootAdmin(t *testing.T, extra map[string]string) (b booted, key string, sto
 	maps.Copy(settings, extra)
 	setSettings(t, settings)
 
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- Run(t.Context(), extension.Set{}) }()
+	go func() { done <- Run(ctx, extension.Set{}) }()
 	b = booted{t: t, base: "http://" + addr, key: key}
 	eventually(t, "readiness", done, func() bool {
 		resp, err := http.Get(b.base + "/readyz") //nolint:noctx // a probe loop
@@ -306,9 +308,7 @@ func bootAdmin(t *testing.T, extra map[string]string) (b booted, key string, sto
 		return resp.StatusCode == http.StatusOK
 	})
 	stop = func() {
-		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-			t.Fatal(err)
-		}
+		cancel()
 		select {
 		case err := <-done:
 			if err != nil {

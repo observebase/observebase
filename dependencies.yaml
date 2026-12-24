@@ -1,0 +1,374 @@
+go.mod:
+  github.com/ClickHouse/clickhouse-go/v2:
+    used_for: The ClickHouse datasource connects, runs queries and reads typed rows (internal/datasource/clickhouse).
+    kept_because: ClickHouse's own client speaks its native protocol, compression and types; owning a wire client for one datasource is not worth the risk.
+  github.com/a2aproject/a2a-go/v2:
+    used_for: A2A in and out, the agent card, the server handler and the client for outside agents (internal/a2a).
+    kept_because: It is the reference Go SDK of the A2A protocol, so its types and transports follow the specification as it moves.
+  github.com/coreos/go-oidc/v3:
+    used_for: OIDC sign-in, provider discovery and ID token verification (internal/auth).
+    kept_because: Token signature, key rotation and claim checks are security code with a widely reviewed implementation.
+  github.com/getkin/kin-openapi:
+    used_for: Loads api/openapi.yaml and validates every /api/v1 request and response against it, and reads the audit declarations on its operations (internal/server, internal/audit, api).
+    kept_because: Validating against the full OpenAPI 3 schema language is a large surface, and the server's contract middleware depends on it being exact.
+  github.com/gin-gonic/gin:
+    used_for: The HTTP router and handler context for every server route.
+    kept_because: Every handler is written against it; replacing it would touch the whole server for no gain in behavior.
+  github.com/goccy/go-yaml:
+    used_for: Reads the datasources provisioning file and the embedded model price table, with strict decoding and node positions (internal/config, internal/llm/pricing).
+    kept_because: The standard library has no YAML, and this one gives strict decoding and line positions for error messages.
+  github.com/google/uuid:
+    used_for: Every object id, generated and parsed across the server.
+    kept_because: Small, stable and dependency-free; the standard library has no UUID type.
+  github.com/jackc/pgx/v5:
+    used_for: The Postgres driver, pool and types behind internal/db and the sqlc queries.
+    kept_because: It is the Postgres driver and type set sqlc generates for; a Postgres wire client is not ours to own.
+  github.com/klauspost/compress:
+    used_for: gzhttp compresses responses while leaving event streams alone (internal/server/compress.go).
+    kept_because: It handles content-type exclusions, minimum sizes and streaming flushes that a hand-written gzip wrapper gets wrong.
+  github.com/mark3labs/mcp-go:
+    used_for: The MCP server outside agents connect to, the protected-resource metadata, the MCP client for MCP sources, and tools/codeserver (internal/server/mcp, internal/mcpauth/metadata.go, internal/inboundmcp).
+    kept_because: MCP transports, sessions and schema types change with the specification; following them ourselves would be a second product.
+  github.com/pressly/goose/v3:
+    used_for: Runs the embedded SQL migrations under a Postgres session lock (internal/db).
+    kept_because: Ordered, locked, partially-failing migrations are easy to get subtly wrong, and goose's provider API fits the embedded files.
+  github.com/prometheus/client_golang:
+    used_for: The server's own /metrics endpoint with Go and process collectors (internal/metrics).
+    kept_because: It is the reference Prometheus client and exposition format.
+  github.com/prometheus/prometheus:
+    used_for: The PromQL parser and label matchers, to read query terms and render selectors (internal/queryterms, internal/agent/tools, internal/datasource/prometheus).
+    kept_because: Only Prometheus's own parser accepts exactly what Prometheus accepts.
+  github.com/santhosh-tekuri/jsonschema/v6:
+    used_for: Validates Specs against spec/schema/observespec.v0.json and MCP tool arguments against their input schemas (pkg/spec, internal/inboundmcp).
+    kept_because: A complete JSON Schema 2020-12 validator is large and must match the web's ajv on the same schema.
+  github.com/spf13/cobra:
+    used_for: The observebase CLI's commands, flags and help (internal/cli).
+    kept_because: The CLI surface tests walk its command tree, and it gives completion and help for free.
+  github.com/spf13/pflag:
+    used_for: The paging flag sets shared by list commands (internal/cli/paging.go).
+    kept_because: Cobra's flags are pflag flag sets; naming the type needs the module.
+  github.com/testcontainers/testcontainers-go:
+    used_for: Starts real stores in Go tests (Postgres, Prometheus, Loki, Tempo, Jaeger, Elasticsearch).
+    kept_because: Tests run against real stores, and container lifecycle and readiness waits are not ours to own; tests only.
+  github.com/testcontainers/testcontainers-go/modules/clickhouse:
+    used_for: Starts ClickHouse for the ClickHouse datasource and tool tests.
+    kept_because: Its readiness and connection settings for ClickHouse save a hand-written wait; tests only.
+  github.com/testcontainers/testcontainers-go/modules/postgres:
+    used_for: Starts Postgres for every database test (internal/db/dbtest).
+    kept_because: Its Postgres settings and readiness wait save a hand-written one; tests only.
+  golang.org/x/net:
+    used_for: Header validation for datasource headers, IDNA for egress domains, and HTML and charset decoding for news feeds.
+    kept_because: Maintained by the Go team alongside the standard library.
+  golang.org/x/oauth2:
+    used_for: The OIDC code flow with PKCE, and client-credentials tokens for outbound A2A (internal/auth, internal/a2a).
+    kept_because: Maintained by the Go team; token exchange and refresh are security code.
+  golang.org/x/sync:
+    used_for: errgroup, singleflight and the weighted semaphore that bounds query slots.
+    kept_because: Maintained by the Go team alongside the standard library.
+  golang.org/x/term:
+    used_for: The CLI detects a terminal and its width.
+    kept_because: Maintained by the Go team; terminal ioctls differ per platform.
+  golang.org/x/text:
+    used_for: East Asian character widths in CLI tables and number formatting in Spec issues (internal/cli, pkg/spec).
+    kept_because: Maintained by the Go team; Unicode width tables are data we should not copy.
+
+tools/deadcode/go.mod:
+  golang.org/x/tools/cmd/deadcode:
+    used_for: make lint-go fails when a Go function is unreachable from every program and test.
+    kept_because: The Go team's own whole-program reachability analysis, too large to own; it never ships.
+
+tools/golangci-lint/go.mod:
+  github.com/golangci/golangci-lint/v2/cmd/golangci-lint:
+    used_for: make lint-go, with the linters configured in .golangci.yaml.
+    kept_because: Pinned in its own modfile so its many dependencies never enter the server's module graph.
+
+tools/govulncheck/go.mod:
+  golang.org/x/vuln/cmd/govulncheck:
+    used_for: make audit, which reports known vulnerabilities reachable from the code.
+    kept_because: The Go team's own scanner over the Go vulnerability database.
+
+tools/gremlins/go.mod:
+  github.com/go-gremlins/gremlins/cmd/gremlins:
+    used_for: make mutate, mutation testing of chosen packages; not run in CI.
+    kept_because: Mutation testing is run by hand now and then, not a tool to maintain.
+
+tools/helm/go.mod:
+  helm.sh/helm/v4/cmd/helm:
+    used_for: Checks the chart in make lint-deploy (scripts/helm-check.sh) and installs it in make helm-kind.
+    kept_because: The chart must be checked by the same Helm its users run.
+
+tools/kind/go.mod:
+  sigs.k8s.io/kind:
+    used_for: The local Kubernetes cluster behind make helm-kind.
+    kept_because: The standard way to run a throwaway cluster in Docker; local only.
+
+tools/sqlc/go.mod:
+  github.com/sqlc-dev/sqlc/cmd/sqlc:
+    used_for: make generate turns internal/db queries into internal/db/dbsqlc.
+    kept_because: Generated, type-checked query code instead of hand-written scanning; its output, not the tool, ships.
+
+web/package.json:
+  "@base-ui/react":
+    used_for: The headless primitives (popovers, menus, dialogs, selects) under the components in `src/components/ui`.
+    kept_because: Accessible focus, keyboard and positioning behavior is hard to own across browsers.
+  "@codemirror/autocomplete":
+    used_for: Completion in the query editor.
+    kept_because: Part of CodeMirror, the editor the query and JSON editors are built on.
+  "@codemirror/commands":
+    used_for: Editing keymaps and history in the query and JSON editors.
+    kept_because: Part of CodeMirror.
+  "@codemirror/lang-json":
+    used_for: JSON highlighting in the query and panel JSON editors.
+    kept_because: Part of CodeMirror.
+  "@codemirror/lang-sql":
+    used_for: SQL highlighting for ClickHouse queries.
+    kept_because: Part of CodeMirror.
+  "@codemirror/language":
+    used_for: Syntax highlighting and language support plumbing in both editors.
+    kept_because: Part of CodeMirror.
+  "@codemirror/lint":
+    used_for: Shows server-side query lint results in the editor (src/query-editor/server-lint.ts).
+    kept_because: Part of CodeMirror.
+  "@codemirror/state":
+    used_for: Editor state and extensions in both editors.
+    kept_because: Part of CodeMirror.
+  "@codemirror/view":
+    used_for: The editor view in both editors.
+    kept_because: Part of CodeMirror.
+  "@fontsource-variable/geist":
+    used_for: The UI typeface, bundled so no font is fetched from a third party.
+    kept_because: Font files only; self-hosting keeps the strict CSP.
+  "@fontsource-variable/geist-mono":
+    used_for: The monospace typeface for code and numbers.
+    kept_because: Font files only; self-hosting keeps the strict CSP.
+  "@lezer/common":
+    used_for: A peer dependency of @prometheus-io/codemirror-promql and the CodeMirror packages.
+    kept_because: Listed because codemirror-promql declares it as a peer; the CodeMirror packages share this one copy.
+  "@lezer/highlight":
+    used_for: The class highlighter that maps syntax tokens to theme classes in both editors.
+    kept_because: Part of CodeMirror's parser system.
+  "@prometheus-io/codemirror-promql":
+    used_for: PromQL highlighting, completion and linting in the query editor.
+    kept_because: Maintained by Prometheus alongside its parser, so it accepts what Prometheus accepts.
+  "@tanstack/react-query":
+    used_for: Server state, caching and invalidation for every API call.
+    kept_because: Cache invalidation and request dedupe are the whole data layer; owning them is a large risk.
+  "@tanstack/react-router":
+    used_for: Typed, file-based routes for every page.
+    kept_because: Typed routes and search params with code splitting; owning a router is a large risk for no gain.
+  ag-grid-community:
+    used_for: The data grid under every table in the app, imported only in src/components/data-grid.
+    kept_because: Virtualized, resizable, keyboard-navigable grids are a product of their own; the community edition is MIT.
+  ag-grid-react:
+    used_for: The React binding for the data grid.
+    kept_because: Moves in lockstep with ag-grid-community.
+  cn:
+    used_for: Merges Tailwind classes with the theme's own radius and text scales (src/lib/utils.ts).
+    kept_because: Tailwind class conflict resolution is a moving target that follows Tailwind releases.
+  hast-util-to-jsx-runtime:
+    used_for: Renders the sanitized HTML tree of a text panel as React elements, with no raw HTML sink.
+    kept_because: Part of the unified ecosystem the sanitizer works in.
+  html-to-image:
+    used_for: Panel and dashboard PNG export, loaded only on demand.
+    kept_because: Serializing styled DOM into an image is browser-quirk work we should not own.
+  lucide-react:
+    used_for: Every icon in the UI.
+    kept_because: A consistent icon set; tree-shaken so only used icons ship.
+  openapi-fetch:
+    used_for: The typed API client over the generated OpenAPI types (src/api/client.ts).
+    kept_because: Tiny and typed from the same api/ document the server validates against.
+  react:
+    used_for: The UI framework.
+    kept_because: The app is a React app.
+  react-dom:
+    used_for: Renders the app and its portals.
+    kept_because: Moves in lockstep with react.
+  react-grid-layout:
+    used_for: The dashboard grid, with its drag, resize and width measuring.
+    kept_because: Drag, resize and collision layout is a project of its own.
+  react-markdown:
+    used_for: Renders Markdown in text panels, table cells, comments and answers.
+    kept_because: Renders to React elements with no raw HTML sink, which the text panel rules require.
+  rehype-parse:
+    used_for: Parses text panel HTML into a tree before sanitizing.
+    kept_because: Part of the unified pipeline behind the one HTML sanitization schema.
+  rehype-raw:
+    used_for: Lets Markdown text panels carry HTML through the same sanitizer.
+    kept_because: Part of the unified pipeline behind the one HTML sanitization schema.
+  rehype-sanitize:
+    used_for: The one HTML sanitization schema for text panels (src/panels/text/html.tsx).
+    kept_because: Sanitization is security code; this is the reviewed sanitizer of the unified ecosystem.
+  remark-gfm:
+    used_for: GitHub-flavored Markdown tables, task lists and links wherever Markdown renders.
+    kept_because: Part of the unified Markdown pipeline.
+  sonner:
+    used_for: Every toast, called directly.
+    kept_because: Small, and called directly with no wrapper of our own.
+  unified:
+    used_for: The processor behind Markdown and HTML rendering and readable figures in answers.
+    kept_because: The core of the remark and rehype pipeline.
+  uplot:
+    used_for: The time series panel's plot.
+    kept_because: Fast canvas plotting of large series in a small bundle.
+  zod:
+    used_for: Parses every outside value (API responses, storage, postMessage, address parameters) and generates schemas from the API in scripts/gen-api-zod.mjs.
+    kept_because: The web's boundary rule is written in it.
+  zustand:
+    used_for: UI-only state stores.
+    kept_because: Small and selector-based; server data stays in React Query.
+  "@eslint/js":
+    used_for: ESLint's recommended rules in eslint.config.js.
+    kept_because: Part of ESLint.
+  "@playwright/test":
+    used_for: The browser e2e suite and rendering the favicons in scripts/gen-icons.mjs.
+    kept_because: Drives real browsers; dev only.
+  "@tailwindcss/vite":
+    used_for: Tailwind in the Vite builds.
+    kept_because: Tailwind's own build integration.
+  "@tanstack/router-plugin":
+    used_for: Generates src/routeTree.gen.ts and splits routes in the Vite build.
+    kept_because: Moves with @tanstack/react-router.
+  "@testing-library/dom":
+    used_for: A peer dependency of @testing-library/react and user-event.
+    kept_because: Listed so both share one copy; tests only.
+  "@testing-library/jest-dom":
+    used_for: DOM matchers in component tests (src/test/setup.ts).
+    kept_because: Tests only.
+  "@testing-library/react":
+    used_for: Renders components in tests.
+    kept_because: Tests only.
+  "@testing-library/user-event":
+    used_for: Simulates user input in component tests.
+    kept_because: Tests only.
+  "@types/node":
+    used_for: Node types for the build scripts and Vite configs.
+    kept_because: Types only.
+  "@types/react":
+    used_for: React types.
+    kept_because: Types only.
+  "@types/react-dom":
+    used_for: React DOM types.
+    kept_because: Types only.
+  "@typescript/native":
+    used_for: TypeScript 7's native tsc for bun run typecheck.
+    kept_because: TypeScript 7 ships no JS compiler API, so it installs under this alias beside the TypeScript 6 API package until typescript-eslint and openapi-typescript support 7.
+  "@vitejs/plugin-react":
+    used_for: React support in the Vite builds.
+    kept_because: Vite's own React plugin.
+  "@vitest/coverage-v8":
+    used_for: Coverage and its thresholds in web/vitest.config.ts.
+    kept_because: Moves with vitest; dev only.
+  ajv:
+    used_for: Compiles the ObserveSpec schema into the standalone validator at generate time (scripts/gen-spec.mjs).
+    kept_because: Its generated code matches the Go validator on the same schema; only the generated validator ships.
+  eslint:
+    used_for: make lint-web.
+    kept_because: The linter the web rules are written for.
+  eslint-plugin-react-hooks:
+    used_for: Rules of hooks in ESLint.
+    kept_because: React's own lint rules.
+  eslint-plugin-react-refresh:
+    used_for: Keeps modules safe for fast refresh.
+    kept_because: Dev only.
+  globals:
+    used_for: Browser and Node globals for ESLint.
+    kept_because: Dev only.
+  happy-dom:
+    used_for: The DOM that component tests run in.
+    kept_because: Tests only.
+  json-schema-to-typescript:
+    used_for: Generates the Spec types from the schema (scripts/gen-spec.mjs).
+    kept_because: Generation only; its output is committed.
+  knip:
+    used_for: Finds unused files, exports and dependencies in make lint-web.
+    kept_because: Keeps this list honest; dev only.
+  openapi-typescript:
+    used_for: Generates src/api/schema.gen.ts from api/openapi.yaml.
+    kept_because: Generation only; its output is committed.
+  prettier:
+    used_for: Formatting and the format check.
+    kept_because: Dev only.
+  prettier-plugin-tailwindcss:
+    used_for: Sorts Tailwind classes in Prettier, including inside cn and cva calls.
+    kept_because: Dev only.
+  tailwindcss:
+    used_for: The styling system.
+    kept_because: Every component is styled with it.
+  tw-animate-css:
+    used_for: The enter and exit animation utilities the components in `src/components/ui` use.
+    kept_because: CSS only.
+  typescript:
+    used_for: The TypeScript 6 API that typescript-eslint and openapi-typescript import, aliased to @typescript/typescript6.
+    kept_because: Those tools do not support TypeScript 7 yet; return to a plain typescript dependency once they do.
+  typescript-eslint:
+    used_for: Type-aware ESLint rules.
+    kept_because: Dev only.
+  vite:
+    used_for: The dev server and the app and MCP panel builds.
+    kept_because: The build tool.
+  vitest:
+    used_for: The web unit and component tests.
+    kept_because: Shares Vite's config and transforms.
+
+harness/package.json:
+  "@ai-sdk/anthropic":
+    used_for: The Anthropic provider for model calls (src/session/anthropic.ts).
+    kept_because: Model clients live only in the harness, and the provider SDK tracks the API as it changes.
+  "@ai-sdk/openai-compatible":
+    used_for: The provider for OpenAI-compatible model endpoints (src/session/openai.ts).
+    kept_because: Model clients live only in the harness, and the provider SDK tracks the API as it changes.
+  "@ai-sdk/provider":
+    used_for: The types of a model call, its messages and its stream (src/session), and the error class the tests throw, a dev dependency only.
+    kept_because: Both provider packages speak this interface, so our own copy of the types would drift from theirs.
+  "@jitl/quickjs-wasmfile-release-sync":
+    used_for: The QuickJS WebAssembly build that Code Mode's sandbox embeds.
+    kept_because: Running untrusted programs needs a real isolated interpreter, not one of ours.
+  "@modelcontextprotocol/sdk":
+    used_for: The MCP server the harness's tests run its own client against (test/mcpServer.ts), a dev dependency only.
+    kept_because: The reference implementation shows that our client speaks the protocol and not only our reading of it.
+  quickjs-emscripten-core:
+    used_for: The QuickJS bindings behind Code Mode's run_code (src/code/sandbox.ts).
+    kept_because: Moves in lockstep with the WebAssembly build.
+  zod:
+    used_for: The claim protocol schemas and every outside value the harness reads.
+    kept_because: The harness's boundary rule is written in it.
+  "@eslint/js":
+    used_for: ESLint's recommended rules.
+    kept_because: Part of ESLint.
+  "@types/bun":
+    used_for: Bun's types.
+    kept_because: Types only; moves with the pinned Bun version.
+  "@typescript/native":
+    used_for: TypeScript 7's native tsc for the typecheck.
+    kept_because: Same alias as the web, until typescript-eslint supports TypeScript 7.
+  eslint:
+    used_for: make lint-harness.
+    kept_because: Dev only.
+  prettier:
+    used_for: Formatting and the format check.
+    kept_because: Dev only.
+  typescript:
+    used_for: The TypeScript 6 API typescript-eslint imports, aliased to @typescript/typescript6.
+    kept_because: typescript-eslint does not support TypeScript 7 yet.
+  typescript-eslint:
+    used_for: Type-aware ESLint rules, including the bans on as and non-null assertions.
+    kept_because: Dev only.
+
+benchmarks/pyproject.toml:
+  harbor:
+    used_for: The framework the o11y-bench agent runs in (observebase_bench/agent.py).
+    kept_because: Benchmarks run in Harbor; the adapters are ours, the runner is not.
+  hatchling:
+    used_for: Builds the observebase_bench package.
+    kept_because: The build backend uv uses; benchmarks only.
+  pytest:
+    used_for: The pure-logic benchmark tests in make test-benchmarks.
+    kept_because: Dev only.
+
+benchmarks/orca/pyproject.toml:
+  harbor:
+    used_for: The Harbor 0.20.0 environment that ORCA-bench tasks need for the ORCA-bench agent.
+    kept_because: ORCA-bench is pinned to that Harbor release, so it gets its own environment.
+  pytest:
+    used_for: The ORCA-bench pure-logic tests in make test-benchmarks.
+    kept_because: Dev only.

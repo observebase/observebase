@@ -1,0 +1,117 @@
+version: "2"
+
+run:
+  build-tags:
+    - e2e
+
+linters:
+  default: none
+  enable:
+    - asciicheck
+    - bodyclose
+    - copyloopvar
+    - depguard
+    - errcheck
+    - errorlint
+    - gocritic
+    - gocyclo
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nolintlint
+    - revive
+    - sloglint
+    - staticcheck
+    - unused
+  settings:
+    depguard:
+      rules:
+        core-never-imports-enterprise:
+          deny:
+            - pkg: github.com/observebase/observebase/ee$
+              desc: Core never imports Enterprise code; put the seam in pkg/extension.
+            - pkg: github.com/observebase/observebase/ee/
+              desc: Core never imports Enterprise code; put the seam in pkg/extension.
+        end-to-end-tests-stay-outside-the-server:
+          files:
+            - "**/e2e/*.go"
+          deny:
+            - pkg: github.com/observebase/observebase
+              desc: The end-to-end tests talk to the stack over HTTP only.
+        enterprise-imports-only-public-packages:
+          files:
+            - "**/ee/**"
+          list-mode: lax
+          allow:
+            - github.com/observebase/observebase/ee
+            - github.com/observebase/observebase/pkg/
+          deny:
+            - pkg: github.com/observebase/observebase
+              desc: Enterprise code imports only pkg/... from the core; put the seam in pkg/extension.
+    misspell:
+      ignore-rules:
+        - andd
+        - adn
+        - nto
+    gocyclo:
+      min-complexity: 15
+    sloglint:
+      forbidden-keys:
+        - error
+        - err
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
+        - name: unused-parameter
+          disabled: true
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go$
+        linters:
+          - gocyclo
+      - path: _test\.go$
+        linters:
+          - gosec
+        text: G703
+      - path: ^internal/logattrs/
+        linters:
+          - sloglint
+      - path-except: ^(internal|cmd|pkg)/
+        linters:
+          - sloglint
+      - path: ^ee/
+        linters:
+          - depguard
+        text: core-never-imports-enterprise
+      - path: ^pkg/server/main\.go$
+        linters:
+          - revive
+        text: "^blank-imports:"
+
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - goimports
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/observebase/observebase)
+      custom-order: true
+  exclusions:
+    generated: strict
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

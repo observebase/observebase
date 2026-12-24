@@ -1,0 +1,84 @@
+# Changelog
+
+This file lists what changes for people who run or use Observebase, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Before 1.0, a minor release can change the dashboard format, the HTTP API and the settings.
+Each such change is listed under "Breaking changes" with what to do.
+
+## [Unreleased]
+
+## [0.1.0]
+
+Observebase v0.1 is the first public release.
+Observebase is an open-source observability workspace where a team and its AI agents ask questions about their systems and keep the answers.
+It queries the stores you already run, so you move no telemetry into it.
+
+### Ask and investigate
+
+- Ask Observer, the built-in agent, a question in plain words.
+  Its answer cites numbered evidence and says what it did not check.
+- Ask why something changed, and Observer tests causes across your datasources and ranks them by confidence.
+- Watch the answer as Observer writes it.
+  An answer or draft keeps going when you close the tab.
+- Build your own agents in Agent Studio, each with its own instructions, tools, scope and budget.
+  They run by hand, on a schedule, or when an event or a rule starts them.
+- Use Anthropic, or any server with the OpenAI Chat Completions API and tool calling, such as a local Ollama.
+  You can cap what each run and each day may spend.
+  The server also runs without a model, with the agent and plain-language search off.
+
+### Dashboards
+
+- Describe a dashboard and Observer builds it.
+  The server runs every query first and refuses a panel whose query fails or returns nothing.
+- Draw data in 21 panel types, with variables, filters, transformations and annotations.
+- Compare and restore versions, because every save keeps one.
+  People and agents who may not save send a proposal for an Editor to review.
+- Keep dashboards in Git as JSON in the ObserveSpec format, and apply them from a CI job.
+- Import dashboards from a Grafana JSON file or a running Grafana, with a report of what did not carry over.
+
+### Logs, traces and metrics
+
+- Query Prometheus, ClickHouse, Loki, Tempo, Jaeger, Elasticsearch and OpenSearch.
+- Search logs and traces by hand or in plain words, follow logs live, group them into patterns, compare two traces and save a search.
+
+### Work as a team
+
+- Write observations, which are pages of text, live panels and frozen snapshots about one question, and publish one as a root cause analysis.
+- Comment on dashboards, observations and proposals, and mention an agent to give it the work.
+- See what waits for you in the Inbox, and what people and agents changed in the activity log.
+- Share a dashboard through a read-only public link, or show it on a wall screen in TV mode.
+
+### Connect your own agents and tools
+
+- Connect Claude Code, Cursor and other MCP clients, which act with the access of the user who approved them.
+- Work from a terminal or a script with the `observebase` command line client, which only reads unless you sign in with `--write`.
+- Register other MCP servers and approve each tool that the agent may call.
+- Take tasks from other agents over the A2A protocol, and send activity to other systems with webhooks.
+
+### Security and access
+
+- Sign in through an OpenID Connect provider, and give scripts a service-account key.
+- Limit what people see and change with four roles, teams, and folders with access lists.
+- See who did what in the audit trail, and export it to an OpenTelemetry collector.
+- Observebase sends no telemetry.
+  It connects only to the services you configure and to the hosts on an allowlist that starts empty.
+
+### Run it
+
+- Run one container and one Postgres database, with Docker Compose or the Helm chart.
+- Set it up with environment variables or one settings file.
+- Install it without internet access from a bundle with the images, the chart and the docs.
+- Check the signature and the software bill of materials of every image and archive.
+- Try it with `make demo`, a demo shop with faults that you can switch on.
+
+### Enterprise edition
+
+The code under `ee/` has its own license, and using it in production needs a license file.
+It adds several workspaces on one server, a signed record that shows changes to the audit trail, and an Auditor role that can only read.
+
+### Not in this release
+
+There is no alerting, so keep your alerts where they run today.
+The [known limitations](https://docs.observebase.com/get-started/known-limitations/) list what else is missing.
+
+[Unreleased]: https://github.com/observebase/observebase/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/observebase/observebase/releases/tag/v0.1.0

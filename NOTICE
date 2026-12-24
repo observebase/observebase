@@ -1,0 +1,81 @@
+Observebase
+Copyright 2026 The Observebase Authors
+
+This product is licensed under the Apache License, Version 2.0, except the code under ee/, which is licensed under the Observebase Enterprise License in ee/LICENSE.
+See the LICENSE file for the full text of the Apache License.
+
+Third-party test data
+
+The Grafana importer's golden corpus under pkg/grafana/testdata/corpus/ holds dashboards from the repositories below.
+It also holds one dashboard authored in this repository (observebase/), demo-shop.json, which is licensed under the Apache License, Version 2.0 like the rest of the project.
+Each file lives there unmodified, except the kube-prometheus dashboards, which are re-serialized from the ConfigMapList in manifests/grafana-dashboardDefinitions.yaml.
+Each source directory carries its upstream LICENSE, and SOURCES.md records the commit and files.
+
+- rfmoz/grafana-dashboards (https://github.com/rfmoz/grafana-dashboards), Apache-2.0
+- prometheus-operator/kube-prometheus (https://github.com/prometheus-operator/kube-prometheus), Apache-2.0
+- grafana/clickhouse-datasource (https://github.com/grafana/clickhouse-datasource), Apache-2.0
+- Altinity/clickhouse-grafana (https://github.com/Altinity/clickhouse-grafana), MIT
+- dotdc/grafana-dashboards-kubernetes (https://github.com/dotdc/grafana-dashboards-kubernetes), Apache-2.0
+- istio/istio (https://github.com/istio/istio), Apache-2.0
+- thanos-io/thanos (https://github.com/thanos-io/thanos), Apache-2.0
+- VictoriaMetrics/VictoriaMetrics (https://github.com/VictoriaMetrics/VictoriaMetrics), Apache-2.0
+- kubernetes/ingress-nginx (https://github.com/kubernetes/ingress-nginx), Apache-2.0
+- argoproj/argo-cd (https://github.com/argoproj/argo-cd), Apache-2.0
+- oliver006/redis_exporter (https://github.com/oliver006/redis_exporter), MIT
+- kedacore/keda (https://github.com/kedacore/keda), Apache-2.0
+- open-telemetry/opentelemetry-demo (https://github.com/open-telemetry/opentelemetry-demo), Apache-2.0
+- cilium/cilium (https://github.com/cilium/cilium), Apache-2.0
+
+Third-party code
+
+web/src/panels/geomap/topology/topology.ts is ported from the feature and mesh functions of topojson-client 3.1.0 (https://github.com/topojson/topojson-client), ISC, Copyright 2012-2019 Michael Bostock.
+Its license is in the same directory.
+
+benchmarks/orca/run-orca.sh is modified from run_harbor_cached.sh of ORCA-bench (https://github.com/ORCA-bench/ORCA-bench) at commit a6ea32046af3009b7ca4ed829cb121fd5a73794d, Apache-2.0, Copyright 2026 Traversal, Inc.
+
+The components under web/src/components/ui/ started from shadcn/ui (https://github.com/shadcn-ui/ui), and web/src/index.css keeps the data-* variants and the no-scrollbar utility of its stylesheet.
+shadcn/ui is under the MIT License:
+
+    Copyright (c) 2023 shadcn
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+Third-party fonts
+
+The web UI bundles Geist and Geist Mono from the npm packages @fontsource-variable/geist 5.3.0 and @fontsource-variable/geist-mono 5.3.0.
+Both are Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font), under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+
+Third-party map data
+
+The web UI bundles the country outlines of world-atlas 2.0.2 (https://github.com/topojson/world-atlas), ISC, derived from Natural Earth (https://www.naturalearthdata.com), public domain, for geomap panels.
+It also bundles the US state outlines of us-atlas 3.0.1 (https://github.com/topojson/us-atlas), ISC, derived from the US Census Bureau's 2017 cartographic boundary files (https://www.census.gov/geographies/mapping-files/time-series/geo/carto-boundary-file.html), public domain.
+Both files live unmodified under web/src/panels/geomap/atlas/, beside their licenses.
+
+Third-party logos
+
+The web UI bundles the logos below under web/src/datasources/logos/, unmodified, to show the type of a datasource beside its name.
+Each logo is a trademark of its owner, used only to identify the datasource type, and its use implies no endorsement.
+
+- prometheus.svg: Prometheus, a project of the Cloud Native Computing Foundation (The Linux Foundation), from https://github.com/cncf/artwork
+- jaeger.svg: Jaeger, a project of the Cloud Native Computing Foundation (The Linux Foundation), from https://github.com/cncf/artwork
+- elasticsearch.svg: Elasticsearch, Elasticsearch B.V., from https://github.com/elastic/eui
+- opensearch-mark.svg and opensearch-mark-dark.svg: OpenSearch, the OpenSearch Software Foundation (The Linux Foundation), from https://github.com/opensearch-project/OpenSearch-Dashboards
+- clickhouse.svg: ClickHouse, ClickHouse, Inc., from https://github.com/ClickHouse/clickhouse-docs
+- loki.svg: Loki, Grafana Labs, from https://grafana.com/static/img/logos/logo-loki.svg
+- tempo.svg: Tempo, Grafana Labs, from https://github.com/grafana/grafana at v12.3.0 (public/app/plugins/datasource/tempo/img/tempo_logo.svg)

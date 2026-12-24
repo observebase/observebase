@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+/internal/db/dbsqlc/** linguist-generated=true
+/web/src/**/*.gen.ts linguist-generated=true
+/ee/web/src/**/*.gen.ts linguist-generated=true
+/pkg/grafana/optionmap.json linguist-generated=true
+/reference/** linguist-generated=true
+/reference/outbound.json linguist-generated=false
+/reference/settings-file.yaml linguist-generated=false
+bun.lock linguist-generated=true
+uv.lock linguist-generated=true
+go.sum linguist-generated=true
+
+**/testdata/** test-data
+**/fixtures/** test-data

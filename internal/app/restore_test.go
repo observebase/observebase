@@ -20,6 +20,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/tctest"
 	"github.com/observebase/observebase/internal/workspace"
 )
 
@@ -127,6 +128,7 @@ func (r *logReader) auditAfter(from filter.Position) []int64 {
 }
 
 func TestARestoredBackupKeepsItsHistoryAndEveryPlaceInIt(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	d := dbtest.New(t)
 	d.Exec(t, spendTransactionIDs)
 	d.Exec(t, `SELECT audit_events_add_partition((now() AT TIME ZONE 'UTC')::date + n) FROM generate_series(-1, 1) n`)

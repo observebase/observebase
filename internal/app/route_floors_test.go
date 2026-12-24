@@ -13,6 +13,7 @@ import (
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/opaquetoken"
+	"github.com/observebase/observebase/internal/tctest"
 	"github.com/observebase/observebase/internal/workspace"
 )
 
@@ -128,6 +129,7 @@ func (c *callerWithoutARole) classOf(op documentedOperation) string {
 }
 
 func TestEveryRouteKeepsItsListedFloorAndClass(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	t.Run("the server starts only when it registers exactly the documented routes", func(t *testing.T) {
 		runPathServer(t, severalWorkspacesEdition(), func(*dbtest.Database) {}, map[string]string{"OBSERVEBASE_API_CONTRACT_CHECK": "true"})
 	})

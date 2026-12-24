@@ -170,6 +170,7 @@ func spanWindow() (from, to string) {
 }
 
 func TestTheLogAndTraceToolsReadElasticsearchAndOpenSearch(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	t.Parallel()
 	for _, store := range []*searchStore{elasticStore, openStore} {
 		t.Run(string(store.flavor), func(t *testing.T) {

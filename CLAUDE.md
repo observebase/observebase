@@ -28,7 +28,8 @@ Everything outside `ee/` is Apache-2.0 and must work without `ee/`.
 - `make test`: run every unit and integration test; Docker must be running.
 - `make lint`: run the linters, type checks and format checks.
 - `make generate`: regenerate code and `reference/` after you change a query, a migration, the schema, `api/`, an MCP tool or a CLI command.
-- `make ci`: run the checks that a pull request must pass.
+- `make quick`: compile everything, and lint and test only what changed since `main`; CI runs it on a pull request.
+- `make ci`: run the full checks that a change must pass before it merges.
 - `make e2e` and `make e2e-browser`: run the end-to-end tests of `e2e/` and `web/e2e`.
 - `make e2e-up`, then `go test -tags e2e ./e2e -run <name>`: run one of them; `scripts/e2e.sh down` removes the stack.
 - `make demo-build`: run the demo from this checkout on port 8080; `make demo-down` stops it.

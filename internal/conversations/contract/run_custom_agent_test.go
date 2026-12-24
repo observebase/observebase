@@ -4,9 +4,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/observebase/observebase/internal/tctest"
 )
 
 func TestACustomAgentRunAnswersInAThreadUnderItsWakeOrRunNowMessage(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	w := bootScene(t)
 	agent := id(w.want(w.ada, "POST", "/custom-agents", map[string]any{
 		"name": "Checkout watcher", "instructions": "Watch checkout latency.", "folder_ids": []string{w.folder},
@@ -88,6 +91,7 @@ func TestACustomAgentRunAnswersInAThreadUnderItsWakeOrRunNowMessage(t *testing.T
 }
 
 func TestAWokenRunTellsItsListOnlyWhenItEndsWithAFindingThatReportsSomething(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	w := bootScene(t)
 	agent := id(w.want(w.ada, "POST", "/custom-agents", map[string]any{
 		"name": "Checkout watcher", "instructions": "Watch checkout latency.", "folder_ids": []string{w.folder}, "tell_user_ids": []string{w.ada.id},

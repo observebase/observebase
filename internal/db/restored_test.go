@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/observebase/observebase/internal/db/dbtest"
+	"github.com/observebase/observebase/internal/tctest"
 	"github.com/observebase/observebase/internal/workspace"
 )
 
@@ -54,6 +55,7 @@ func TestAnOrdinaryDatabaseKeepsItsLogPositionsWhileAnOlderTransactionIsOpen(t *
 }
 
 func TestAStoredPositionFromAnotherClusterMovesTheLogsPastItOnce(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	t.Parallel()
 	d := dbtest.New(t)
 	w := uuid.New()

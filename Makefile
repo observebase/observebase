@@ -16,7 +16,7 @@ GO_TEST_FLAGS := $(GO_TEST_RACE) -timeout 12m $(if $(COVER),-coverprofile=covera
 GO_TEST_PKGS ?= ./...
 WEB_TEST_FLAGS := $(if $(COVER),--coverage)
 
-.PHONY: build server cli harness harness-deps web web-deps ee ee-web ee-web-deps release-assets generate test test-go test-ee test-ee-go test-ee-web test-web test-harness test-scripts test-benchmarks lint lint-go lint-web lint-web-types lint-web-eslint lint-web-knip lint-web-format lint-harness lint-ee lint-ee-go lint-ee-web lint-deploy ci audit demo demo-build demo-search demo-code demo-down demo-reset demo-check demo-fault demo-fault-reset helm-kind helm-kind-down replicas-up replicas-down replicas-check loadtest bench e2e e2e-warm e2e-up e2e-browser e2e-all golden mutate tidy-check panel-check generate-check clean
+.PHONY: build server cli harness harness-deps web web-deps ee ee-web ee-web-deps release-assets generate test test-go test-ee test-ee-go test-ee-web test-web test-harness test-scripts test-benchmarks lint lint-go lint-web lint-web-types lint-web-eslint lint-web-knip lint-web-format lint-harness lint-ee lint-ee-go lint-ee-web lint-deploy ci audit demo demo-build demo-search demo-code demo-down demo-reset demo-check demo-fault demo-fault-reset helm-kind helm-kind-down replicas-up replicas-down replicas-check loadtest bench e2e e2e-warm e2e-up e2e-browser e2e-all golden mutate tidy-check panel-check generate-check quick clean
 
 build: web
 	$(MAKE) server cli harness
@@ -96,7 +96,7 @@ lint: lint-go lint-ee lint-web lint-harness lint-deploy
 
 lint-go:
 	$(GOLANGCI_LINT) config verify
-	$(GOLANGCI_LINT) fmt --diff
+	$(GOLANGCI_LINT) fmt --diff $$(git ls-files '*.go' ':!ee' | cut -d/ -f1 | sort -u)
 	$(GOLANGCI_LINT) run ./...
 	$(SQLC) diff
 	found=$$($(DEADCODE) -test ./...); [ -z "$$found" ] || { echo "$$found"; exit 1; }
@@ -159,6 +159,9 @@ panel-check:
 
 generate-check:
 	scripts/unchanged-by.sh $(MAKE) generate
+
+quick:
+	scripts/quick-check.sh
 
 ci:
 	$(MAKE) COVER=1 lint test tidy-check audit

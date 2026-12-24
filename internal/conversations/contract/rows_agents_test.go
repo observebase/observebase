@@ -5,9 +5,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/observebase/observebase/internal/tctest"
 )
 
 func TestTheClaimProtocolFencesRunsAndKeepsTheBuiltInAgentOffExternalRuns(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	inBothModes(t, theClaimProtocolFencesRuns)
 }
 
@@ -122,6 +125,7 @@ func (w *scene) evaluateTriggersNow() {
 }
 
 func TestACustomAgentRefusesAWakeItsBrakesForbidAndListsEveryWake(t *testing.T) {
+	tctest.LeaveToTheFullRun(t)
 	w := bootScene(t)
 	agent := id(w.want(w.ada, "POST", "/custom-agents", map[string]any{
 		"name": "Checkout watcher", "instructions": "Watch checkout latency.", "folder_ids": []string{w.folder}, "tell_user_ids": []string{w.ada.id},

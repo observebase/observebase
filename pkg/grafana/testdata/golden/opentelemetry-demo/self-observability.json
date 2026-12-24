@@ -1,0 +1,1716 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "Self-Observability",
+    "uid": "self-observability",
+    "schema_version": 42,
+    "bytes": 52592,
+    "panels": 30,
+    "rows": 5,
+    "variables": 2
+  },
+  "datasources": [
+    {
+      "key": "${prometheus_datasource}",
+      "name": "prometheus_datasource",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 29,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 30,
+      "imported": 30,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[1]",
+        "title": "Services reporting",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[2]",
+        "title": "Spans exported",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p5",
+        "grafana_id": 5,
+        "grafana_path": "panels[4]",
+        "title": "LogRecords exported",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[3]",
+        "title": "Metric data points exported",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[5]",
+        "title": "Export errors",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p7",
+        "grafana_id": 7,
+        "grafana_path": "panels[6]",
+        "title": "Items in-flight",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p69",
+        "grafana_id": 69,
+        "grafana_path": "panels[7]",
+        "title": "Processing errors (spans + LogRecords)",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p70",
+        "grafana_id": 70,
+        "grafana_path": "panels[8]",
+        "title": "Spans processed successfully",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p71",
+        "grafana_id": 71,
+        "grafana_path": "panels[9]",
+        "title": "LogRecords processed successfully",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p21",
+        "grafana_id": 21,
+        "grafana_path": "panels[11]",
+        "title": "Spans started rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Span pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p22",
+        "grafana_id": 22,
+        "grafana_path": "panels[12]",
+        "title": "Live spans",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Span pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p23",
+        "grafana_id": 23,
+        "grafana_path": "panels[13]",
+        "title": "Span processor queue utilization",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Span pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p24",
+        "grafana_id": 24,
+        "grafana_path": "panels[14]",
+        "title": "Spans processed error rate (by error type)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Span pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p25",
+        "grafana_id": 25,
+        "grafana_path": "panels[15]",
+        "title": "Spans exported error rate (by error type)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Span pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p26",
+        "grafana_id": 26,
+        "grafana_path": "panels[16]",
+        "title": "Spans in-flight",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Span pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p66",
+        "grafana_id": 66,
+        "grafana_path": "panels[17]",
+        "title": "Span export operation duration (avg)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Span pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p61",
+        "grafana_id": 61,
+        "grafana_path": "panels[19]",
+        "title": "LogRecords created rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Log pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p62",
+        "grafana_id": 62,
+        "grafana_path": "panels[20]",
+        "title": "LogRecords exported error rate (by error type)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Log pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p63",
+        "grafana_id": 63,
+        "grafana_path": "panels[21]",
+        "title": "Log processor queue utilization",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Log pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p64",
+        "grafana_id": 64,
+        "grafana_path": "panels[22]",
+        "title": "LogRecords processed error rate (by error type)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Log pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p65",
+        "grafana_id": 65,
+        "grafana_path": "panels[23]",
+        "title": "LogRecords in-flight",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Log pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p67",
+        "grafana_id": 67,
+        "grafana_path": "panels[24]",
+        "title": "LogRecord export operation duration (avg)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Log pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p41",
+        "grafana_id": 41,
+        "grafana_path": "panels[26]",
+        "title": "Metric data points exported error rate (by error type)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Metric pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p42",
+        "grafana_id": 42,
+        "grafana_path": "panels[27]",
+        "title": "Metric data points in-flight",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Metric pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p43",
+        "grafana_id": 43,
+        "grafana_path": "panels[28]",
+        "title": "Metric collect duration (avg)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Metric pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p68",
+        "grafana_id": 68,
+        "grafana_path": "panels[29]",
+        "title": "Metric export operation duration (avg)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Metric pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p8",
+        "grafana_id": 8,
+        "grafana_path": "panels[30]",
+        "title": "SDK components reporting",
+        "type": "table",
+        "source_type": "table",
+        "row": "Metric pipeline",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p51",
+        "grafana_id": 51,
+        "grafana_path": "panels[32]",
+        "title": "Services with overflow observed",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Metric cardinality overflow",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p52",
+        "grafana_id": 52,
+        "grafana_path": "panels[33]",
+        "title": "Interpreting overflow",
+        "type": "text",
+        "source_type": "text",
+        "row": "Metric cardinality overflow",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": []
+      },
+      {
+        "panel_id": "p53",
+        "grafana_id": 53,
+        "grafana_path": "panels[34]",
+        "title": "Metrics with overflow observed",
+        "type": "table",
+        "source_type": "table",
+        "row": "Metric cardinality overflow",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${prometheus_datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "variable prometheus_datasource",
+        "status": "partial",
+        "reason": "The regular expression is not supported and is not applied.",
+        "paths": [
+          "templating.list[0].regex"
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=7 bookkeeping=5",
+    "panel panels[1] mapped=20 bookkeeping=4 field_config:1 query:1",
+    "panel panels[2] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[4] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[3] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[5] mapped=20 bookkeeping=4 field_config:1 query:1",
+    "panel panels[6] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[7] mapped=20 bookkeeping=4 field_config:1 query:1",
+    "panel panels[8] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[9] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[11] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[12] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[13] mapped=23 bookkeeping=4 field_config:1 query:1",
+    "panel panels[14] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[15] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[16] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[17] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21] mapped=23 bookkeeping=4 field_config:1 query:1",
+    "panel panels[22] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[23] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[24] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[26] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[27] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[28] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[29] mapped=21 bookkeeping=4 field_config:1 query:1",
+    "panel panels[30] mapped=19 bookkeeping=4 field_config:1 query:1 transformation:1",
+    "panel panels[32] mapped=20 bookkeeping=4 field_config:1 query:1",
+    "panel panels[33] mapped=5",
+    "panel panels[34] mapped=19 bookkeeping=4 field_config:1 query:1 transformation:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "Self-Observability",
+    "description": "OpenTelemetry SDK self-observability: internal otel.sdk.* metrics and metric cardinality overflow. Services reporting either signal appear automatically in the Service selector.",
+    "tags": [
+      "opentelemetry",
+      "self-observability",
+      "sdk"
+    ],
+    "time": {
+      "from": "now-30m",
+      "to": "now"
+    },
+    "refresh": "30s",
+    "cursorSync": "crosshair",
+    "variables": [
+      {
+        "name": "prometheus_datasource",
+        "label": "Metrics",
+        "description": "OpenTelemetry metrics (Prometheus).",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "service_name",
+        "label": "Service",
+        "description": "Services reporting SDK internal metrics or cardinality overflow in the selected time range.",
+        "type": "query",
+        "datasource": "${prometheus_datasource}",
+        "query": "query_result(group by (service_name) (last_over_time({__name__=~\"otel_sdk_.+\",service_name!=\"\"}[$__range]) or last_over_time({otel_metric_overflow=\"true\",service_name!=\"\"}[$__range])))",
+        "regex": "/service_name=\"([^\"]+)\"/",
+        "sort": "alpha",
+        "refresh": "timeRange",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "allowCustomValue": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p1",
+        "type": "row",
+        "title": "Overview",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p2",
+            "type": "stat",
+            "title": "Services reporting",
+            "description": "Number of services currently emitting OpenTelemetry SDK self-observability metrics.",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "count(group by (service_name) ({__name__=~\"otel_sdk_.+\",service_name=~\"$service_name\"}))",
+                "legend": "Services",
+                "instant": true
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "info"
+              }
+            ],
+            "display": {
+              "graph": false,
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p3",
+            "type": "stat",
+            "title": "Spans exported",
+            "description": "Rate of spans that finished exporting successfully (`error_type` empty) across the selected services. See \"Export errors\" for the failed portion of the same counter.",
+            "gridPos": {
+              "x": 8,
+              "y": 1,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(otel_sdk_exporter_span_exported_total{service_name=~\"$service_name\",error_type=\"\"}[$__rate_interval]))",
+                "legend": "Spans exported"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "thresholds": [
+              {
+                "color": "info"
+              }
+            ],
+            "color": "#5794F2",
+            "display": {
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p5",
+            "type": "stat",
+            "title": "LogRecords exported",
+            "description": "Rate of LogRecords that finished exporting successfully (`error_type` empty) across the selected services. See \"Export errors\" for the failed portion of the same counter.",
+            "gridPos": {
+              "x": 16,
+              "y": 1,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(otel_sdk_exporter_log_exported_total{service_name=~\"$service_name\",error_type=\"\"}[$__rate_interval]))",
+                "legend": "LogRecords exported"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "color": "#73BF69",
+            "display": {
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p4",
+            "type": "stat",
+            "title": "Metric data points exported",
+            "description": "Rate of metric data points that finished exporting successfully (`error_type` empty) across the selected services. See \"Export errors\" for the failed portion of the same counter.",
+            "gridPos": {
+              "x": 0,
+              "y": 5,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(otel_sdk_exporter_metric_data_point_exported_total{service_name=~\"$service_name\",error_type=\"\"}[$__rate_interval]))",
+                "legend": "Data points exported"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "thresholds": [
+              {
+                "color": "#B877D9"
+              }
+            ],
+            "color": "#B877D9",
+            "display": {
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p6",
+            "type": "stat",
+            "title": "Export errors",
+            "description": "Rate of spans, LogRecords, and metric data points whose export attempt finished with `error_type` set (the failed complement of the three \"exported\" panels above). A non-zero value means the exporter could not deliver telemetry to the collector/backend.",
+            "gridPos": {
+              "x": 8,
+              "y": 5,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(otel_sdk_exporter_span_exported_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval])) + sum(rate(otel_sdk_exporter_log_exported_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval])) + sum(rate(otel_sdk_exporter_metric_data_point_exported_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval]))",
+                "legend": "Export errors"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 0.001,
+                "color": "critical"
+              }
+            ],
+            "display": {
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p7",
+            "type": "stat",
+            "title": "Items in-flight",
+            "description": "Telemetry items (spans, LogRecords, and metric data points) currently passed to an exporter but not yet exported (in-flight), summed across all signals.",
+            "gridPos": {
+              "x": 16,
+              "y": 5,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(otel_sdk_exporter_span_inflight{service_name=~\"$service_name\"}) + sum(otel_sdk_exporter_log_inflight{service_name=~\"$service_name\"}) + sum(otel_sdk_exporter_metric_data_point_inflight{service_name=~\"$service_name\"})",
+                "legend": "In-flight"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "warning"
+              }
+            ],
+            "color": "#FF9830",
+            "display": {
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p69",
+            "type": "stat",
+            "title": "Processing errors (spans + LogRecords)",
+            "description": "Rate of spans and LogRecords DROPPED by their processor's queue before ever reaching the exporter (spans + LogRecords only -- metrics have no processor stage). A non-zero value means `queue_full` or `already_shutdown` drops are happening; see the per-signal \"processed error rate\" panels in the Span pipeline / Log pipeline rows below for the breakdown.",
+            "gridPos": {
+              "x": 0,
+              "y": 9,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(otel_sdk_processor_span_processed_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval])) + sum(rate(otel_sdk_processor_log_processed_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval]))",
+                "legend": "Processing errors (spans + LogRecords)"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 0.001,
+                "color": "critical"
+              }
+            ],
+            "display": {
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p70",
+            "type": "stat",
+            "title": "Spans processed successfully",
+            "description": "Rate of spans successfully accepted by span processors (`error_type` empty). This measures processor throughput, not successful export.",
+            "gridPos": {
+              "x": 8,
+              "y": 9,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(otel_sdk_processor_span_processed_total{service_name=~\"$service_name\",error_type=\"\"}[$__rate_interval]))",
+                "legend": "Spans processed"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "thresholds": [
+              {
+                "color": "info"
+              }
+            ],
+            "color": "#5794F2",
+            "display": {
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p71",
+            "type": "stat",
+            "title": "LogRecords processed successfully",
+            "description": "Rate of LogRecords successfully accepted by log processors (`error_type` empty). This measures processor throughput, not successful export.",
+            "gridPos": {
+              "x": 16,
+              "y": 9,
+              "w": 8,
+              "h": 4
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(otel_sdk_processor_log_processed_total{service_name=~\"$service_name\",error_type=\"\"}[$__rate_interval]))",
+                "legend": "LogRecords processed"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "color": "#73BF69",
+            "display": {
+              "wideLayout": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "p20",
+        "type": "row",
+        "title": "Span pipeline",
+        "gridPos": {
+          "x": 0,
+          "y": 13,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p21",
+            "type": "timeseries",
+            "title": "Spans started rate",
+            "description": "Rate of spans started by the SDK (`otel.sdk.span.started`). Includes non-recording spans.",
+            "gridPos": {
+              "x": 0,
+              "y": 14,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name) (rate(otel_sdk_span_started_total{service_name=~\"$service_name\"}[$__rate_interval]))",
+                "legend": "{{service_name}}"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p22",
+            "type": "timeseries",
+            "title": "Live spans",
+            "description": "Number of live (started but not yet ended) recording spans (`otel.sdk.span.live`).",
+            "gridPos": {
+              "x": 8,
+              "y": 14,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name) (otel_sdk_span_live{service_name=~\"$service_name\"})",
+                "legend": "{{service_name}}"
+              }
+            ],
+            "unit": "none",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p23",
+            "type": "timeseries",
+            "title": "Span processor queue utilization",
+            "description": "Batch span processor queue utilization: current queue size as a fraction of capacity (`otel.sdk.processor.span.queue.size` / `otel.sdk.processor.span.queue.capacity`). At 100% the queue is full and the processor starts dropping new spans (reported as `error_type=\"queue_full\"` in the \"Spans processed error rate\" panel below).",
+            "gridPos": {
+              "x": 16,
+              "y": 14,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, otel_component_name) (otel_sdk_processor_span_queue_size{service_name=~\"$service_name\"}) / sum by (service_name, otel_component_name) (otel_sdk_processor_span_queue_capacity{service_name=~\"$service_name\"})",
+                "legend": "{{service_name}} / {{otel_component_name}}"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1,
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p24",
+            "type": "timeseries",
+            "title": "Spans processed error rate (by error type)",
+            "description": "Rate of spans that were DROPPED by the span processor (never reached the exporter), broken down by `error.type` (this panel excludes the success case -- see \"Spans started rate\" for total volume). `error_type` is `queue_full` (the processor's queue was full) or `already_shutdown` (submitted after the processor was shut down). Should be flat zero in a healthy system.",
+            "gridPos": {
+              "x": 0,
+              "y": 22,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, error_type) (rate(otel_sdk_processor_span_processed_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{error_type}}"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p25",
+            "type": "timeseries",
+            "title": "Spans exported error rate (by error type)",
+            "description": "Rate of FAILED span export operations, broken down by `error.type` (this panel excludes the success case -- see \"Spans exported\" in the Overview row for the success rate). A non-zero value means the export call itself failed, e.g. `timeout` or a connection error -- distinct from processor-side `queue_full` drops shown in \"Spans processed error rate\" above. Should be flat zero in a healthy system.",
+            "gridPos": {
+              "x": 8,
+              "y": 22,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, error_type) (rate(otel_sdk_exporter_span_exported_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{error_type}}"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p26",
+            "type": "timeseries",
+            "title": "Spans in-flight",
+            "description": "Spans passed to an exporter but not yet exported (`otel.sdk.exporter.span.inflight`).",
+            "gridPos": {
+              "x": 16,
+              "y": 22,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name) (otel_sdk_exporter_span_inflight{service_name=~\"$service_name\"})",
+                "legend": "{{service_name}}"
+              }
+            ],
+            "unit": "none",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p66",
+            "type": "timeseries",
+            "title": "Span export operation duration (avg)",
+            "description": "Average duration of the span exporter's export call (`otel.sdk.exporter.operation.duration`, filtered to span exporters). Distinct from \"Spans exported error rate\", which measures success/failure, not latency. Shown as an average (sum/count) rather than a percentile because the SDK currently reports this histogram with a single `+Inf` bucket, which makes `histogram_quantile` always return NaN.",
+            "gridPos": {
+              "x": 0,
+              "y": 30,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, otel_component_type) (rate(otel_sdk_exporter_operation_duration_seconds_sum{service_name=~\"$service_name\",otel_component_type=~\".*span_exporter\"}[$__rate_interval])) / sum by (service_name, otel_component_type) (rate(otel_sdk_exporter_operation_duration_seconds_count{service_name=~\"$service_name\",otel_component_type=~\".*span_exporter\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{otel_component_type}}"
+              }
+            ],
+            "unit": "s",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p60",
+        "type": "row",
+        "title": "Log pipeline",
+        "gridPos": {
+          "x": 0,
+          "y": 38,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p61",
+            "type": "timeseries",
+            "title": "LogRecords created rate",
+            "description": "Rate of LogRecords submitted to enabled SDK loggers (`otel.sdk.log.created`).",
+            "gridPos": {
+              "x": 0,
+              "y": 39,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name) (rate(otel_sdk_log_created_total{service_name=~\"$service_name\"}[$__rate_interval]))",
+                "legend": "{{service_name}}"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p62",
+            "type": "timeseries",
+            "title": "LogRecords exported error rate (by error type)",
+            "description": "Rate of FAILED LogRecord export operations, broken down by `error.type` (this panel excludes the success case -- see \"LogRecords exported\" in the Overview row for the success rate). A non-zero value means the export call itself failed, e.g. `timeout` or a connection error. Should be flat zero in a healthy system.",
+            "gridPos": {
+              "x": 8,
+              "y": 39,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, error_type) (rate(otel_sdk_exporter_log_exported_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{error_type}}"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p63",
+            "type": "timeseries",
+            "title": "Log processor queue utilization",
+            "description": "Batch LogRecord processor queue utilization: current queue size as a fraction of capacity (`otel.sdk.processor.log.queue.size` / `otel.sdk.processor.log.queue.capacity`). At 100% the queue is full and the processor starts dropping new LogRecords (reported as `error_type=\"queue_full\"` in the \"LogRecords processed error rate\" panel below).",
+            "gridPos": {
+              "x": 16,
+              "y": 39,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, otel_component_name) (otel_sdk_processor_log_queue_size{service_name=~\"$service_name\"}) / sum by (service_name, otel_component_name) (otel_sdk_processor_log_queue_capacity{service_name=~\"$service_name\"})",
+                "legend": "{{service_name}} / {{otel_component_name}}"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1,
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p64",
+            "type": "timeseries",
+            "title": "LogRecords processed error rate (by error type)",
+            "description": "Rate of LogRecords that were DROPPED by the log processor (never reached the exporter), broken down by `error.type` (this panel excludes the success case -- see \"LogRecords created rate\" for total volume). `error_type` is `queue_full` (the processor's queue was full) or `already_shutdown` (submitted after the processor was shut down). Should be flat zero in a healthy system.",
+            "gridPos": {
+              "x": 0,
+              "y": 47,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, error_type) (rate(otel_sdk_processor_log_processed_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{error_type}}"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p65",
+            "type": "timeseries",
+            "title": "LogRecords in-flight",
+            "description": "LogRecords passed to an exporter but not yet exported (`otel.sdk.exporter.log.inflight`).",
+            "gridPos": {
+              "x": 8,
+              "y": 47,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name) (otel_sdk_exporter_log_inflight{service_name=~\"$service_name\"})",
+                "legend": "{{service_name}}"
+              }
+            ],
+            "unit": "none",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p67",
+            "type": "timeseries",
+            "title": "LogRecord export operation duration (avg)",
+            "description": "Average duration of the LogRecord exporter's export call (`otel.sdk.exporter.operation.duration`, filtered to log exporters). Distinct from \"LogRecords exported error rate\", which measures success/failure, not latency. Shown as an average (sum/count) rather than a percentile because the SDK currently reports this histogram with a single `+Inf` bucket, which makes `histogram_quantile` always return NaN.",
+            "gridPos": {
+              "x": 16,
+              "y": 47,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, otel_component_type) (rate(otel_sdk_exporter_operation_duration_seconds_sum{service_name=~\"$service_name\",otel_component_type=~\".*log_exporter\"}[$__rate_interval])) / sum by (service_name, otel_component_type) (rate(otel_sdk_exporter_operation_duration_seconds_count{service_name=~\"$service_name\",otel_component_type=~\".*log_exporter\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{otel_component_type}}"
+              }
+            ],
+            "unit": "s",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p40",
+        "type": "row",
+        "title": "Metric pipeline",
+        "gridPos": {
+          "x": 0,
+          "y": 55,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p41",
+            "type": "timeseries",
+            "title": "Metric data points exported error rate (by error type)",
+            "description": "Rate of FAILED metric data point export operations, broken down by `error.type` (this panel excludes the success case -- see \"Metric data points exported\" in the Overview row for the success rate). A non-zero value means the export call itself failed, e.g. `timeout` or a connection error. Should be flat zero in a healthy system.",
+            "gridPos": {
+              "x": 0,
+              "y": 56,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, error_type) (rate(otel_sdk_exporter_metric_data_point_exported_total{service_name=~\"$service_name\",error_type!=\"\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{error_type}}"
+              }
+            ],
+            "unit": "suffix:items/sec",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p42",
+            "type": "timeseries",
+            "title": "Metric data points in-flight",
+            "description": "Metric data points passed to an exporter but not yet exported (`otel.sdk.exporter.metric_data_point.inflight`).",
+            "gridPos": {
+              "x": 8,
+              "y": 56,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name) (otel_sdk_exporter_metric_data_point_inflight{service_name=~\"$service_name\"})",
+                "legend": "{{service_name}}"
+              }
+            ],
+            "unit": "none",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p43",
+            "type": "timeseries",
+            "title": "Metric collect duration (avg)",
+            "description": "Average duration of the metric reader's collect step (`otel.sdk.metric_reader.collection.duration`). This is metric-pipeline specific. Shown as an average (sum/count) rather than a percentile because the SDK currently reports this histogram with a single `+Inf` bucket, which makes `histogram_quantile` always return NaN.",
+            "gridPos": {
+              "x": 16,
+              "y": 56,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name) (rate(otel_sdk_metric_reader_collection_duration_seconds_sum{service_name=~\"$service_name\"}[$__rate_interval])) / sum by (service_name) (rate(otel_sdk_metric_reader_collection_duration_seconds_count{service_name=~\"$service_name\"}[$__rate_interval]))",
+                "legend": "{{service_name}} reader collect"
+              }
+            ],
+            "unit": "s",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p68",
+            "type": "timeseries",
+            "title": "Metric export operation duration (avg)",
+            "description": "Average duration of the metric exporter's export call (`otel.sdk.exporter.operation.duration`, filtered to metric exporters), if the SDK reports it. Distinct from \"Metric collect duration\" (the reader's collect step) and from \"Metric data points exported error rate\" (success/failure, not latency). Shown as an average (sum/count) rather than a percentile because the SDK currently reports this histogram with a single `+Inf` bucket, which makes `histogram_quantile` always return NaN.",
+            "gridPos": {
+              "x": 0,
+              "y": 64,
+              "w": 8,
+              "h": 8
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "sum by (service_name, otel_component_type) (rate(otel_sdk_exporter_operation_duration_seconds_sum{service_name=~\"$service_name\",otel_component_type=~\".*metric_exporter\"}[$__rate_interval])) / sum by (service_name, otel_component_type) (rate(otel_sdk_exporter_operation_duration_seconds_count{service_name=~\"$service_name\",otel_component_type=~\".*metric_exporter\"}[$__rate_interval]))",
+                "legend": "{{service_name}} {{otel_component_type}}"
+              }
+            ],
+            "unit": "s",
+            "fill": 10,
+            "points": "never",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p8",
+            "type": "table",
+            "title": "SDK components reporting",
+            "description": "SDK components (exporters, processors, metric readers) reporting self-observability, per service. Derived from `otel.component.type` / `otel.component.name`.",
+            "gridPos": {
+              "x": 0,
+              "y": 72,
+              "w": 24,
+              "h": 7
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "group by (service_name, otel_component_type, otel_component_name) ({__name__=~\"otel_sdk_.+\",otel_component_type!=\"\",service_name=~\"$service_name\"})",
+                "legend": "__auto",
+                "instant": true,
+                "format": "table"
+              }
+            ],
+            "transform": [
+              {
+                "type": "organize",
+                "exclude": [
+                  "Time",
+                  "Value",
+                  "__name__",
+                  "instance",
+                  "job"
+                ],
+                "rename": {
+                  "otel_component_name": "Component name",
+                  "otel_component_type": "Component type",
+                  "service_name": "Service"
+                },
+                "order": [
+                  "service_name",
+                  "otel_component_type",
+                  "otel_component_name"
+                ]
+              }
+            ],
+            "display": {
+              "sortBy": "Service"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p50",
+        "type": "row",
+        "title": "Metric cardinality overflow",
+        "gridPos": {
+          "x": 0,
+          "y": 79,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p51",
+            "type": "stat",
+            "title": "Services with overflow observed",
+            "description": "Distinct services with an overflow point reported in the selected time range. Zero means no overflow observed, not proof that every SDK supports or reports cardinality limits.",
+            "gridPos": {
+              "x": 0,
+              "y": 80,
+              "w": 6,
+              "h": 5
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "count(group by (service_namespace, service_name) (last_over_time({otel_metric_overflow=\"true\",service_name=~\"$service_name\"}[$__range]))) or vector(0)",
+                "legend": "Services",
+                "instant": true
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 1,
+                "color": "warning"
+              }
+            ],
+            "display": {
+              "graph": false,
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p52",
+            "type": "text",
+            "title": "Interpreting overflow",
+            "gridPos": {
+              "x": 6,
+              "y": 80,
+              "w": 18,
+              "h": 9
+            },
+            "content": "Overflow preserves measurement values but loses their measurement attributes.\n\nFor synchronous instruments:\n- **Cumulative:** once capacity is exhausted, new attribute combinations continue overflowing until SDK state is reset, typically by restarting the service. Previously tracked combinations continue normally.\n- **Delta:** overflow can stop in subsequent collection cycles when active cardinality falls below the limit.\n\nThis dashboard shows overflow **observed within the selected time range**, which can remain visible after recovery.\n\n[Learn about cardinality limits](https://opentelemetry.io/docs/concepts/signals/metrics/#cardinality-limits)"
+          },
+          {
+            "id": "p53",
+            "type": "table",
+            "title": "Metrics with overflow observed",
+            "description": "One row per metric, service instance, and scope observed in the selected time range. Classic histogram components are grouped under their base Prometheus name only when matching _bucket series with an le label are present for the same service instance and scope. The suffix regex extracts a candidate base name; unmatched names are preserved. A row indicates presence, not lost measurement count, configured limit, or current overflow activity.",
+            "gridPos": {
+              "x": 0,
+              "y": 89,
+              "w": 24,
+              "h": 10
+            },
+            "datasource": "${prometheus_datasource}",
+            "queries": [
+              {
+                "query": "group by (metric, service_namespace, service_name, service_instance_id, otel_scope_name, otel_scope_version) ((label_replace(group by (__name__, service_namespace, service_name, service_instance_id, otel_scope_name, otel_scope_version) (last_over_time({otel_metric_overflow=\"true\",service_name=~\"$service_name\"}[$__range])), \"metric\", \"$1\", \"__name__\", \"(.+)_(bucket|sum|count)\") and on (metric, service_namespace, service_name, service_instance_id, otel_scope_name, otel_scope_version) label_replace(group by (__name__, service_namespace, service_name, service_instance_id, otel_scope_name, otel_scope_version) (last_over_time({otel_metric_overflow=\"true\",service_name=~\"$service_name\",__name__=~\".+_bucket\",le!=\"\"}[$__range])), \"metric\", \"$1\", \"__name__\", \"(.+)_bucket\")) or label_replace((label_replace(group by (__name__, service_namespace, service_name, service_instance_id, otel_scope_name, otel_scope_version) (last_over_time({otel_metric_overflow=\"true\",service_name=~\"$service_name\"}[$__range])), \"metric\", \"$1\", \"__name__\", \"(.+)_(bucket|sum|count)\") unless on (metric, service_namespace, service_name, service_instance_id, otel_scope_name, otel_scope_version) label_replace(group by (__name__, service_namespace, service_name, service_instance_id, otel_scope_name, otel_scope_version) (last_over_time({otel_metric_overflow=\"true\",service_name=~\"$service_name\",__name__=~\".+_bucket\",le!=\"\"}[$__range])), \"metric\", \"$1\", \"__name__\", \"(.+)_bucket\")), \"metric\", \"$1\", \"__name__\", \"(.+)\"))",
+                "legend": "__auto",
+                "instant": true,
+                "format": "table"
+              }
+            ],
+            "transform": [
+              {
+                "type": "organize",
+                "exclude": [
+                  "Time",
+                  "Value"
+                ],
+                "rename": {
+                  "metric": "Metric",
+                  "otel_scope_name": "Scope",
+                  "otel_scope_version": "Scope version",
+                  "service_instance_id": "Instance",
+                  "service_name": "Service",
+                  "service_namespace": "Namespace"
+                },
+                "order": [
+                  "service_namespace",
+                  "service_name",
+                  "service_instance_id",
+                  "otel_scope_name",
+                  "otel_scope_version",
+                  "metric"
+                ]
+              }
+            ],
+            "display": {
+              "sortBy": "Service"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

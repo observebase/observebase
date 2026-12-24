@@ -1,0 +1,384 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "Alertmanager / Overview",
+    "uid": "alertmanager-overview",
+    "schema_version": 39,
+    "bytes": 9236,
+    "panels": 4,
+    "rows": 2,
+    "variables": 4
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 4,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 4,
+      "imported": 4,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[1]",
+        "title": "Alerts",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Alerts",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[2]",
+        "title": "Alerts receive rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Alerts",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p5",
+        "grafana_id": 5,
+        "grafana_path": "panels[4]",
+        "title": "$integration: Notifications Send Rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Notifications",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[5]",
+        "title": "$integration: Notification Duration",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Notifications",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=6 bookkeeping=2",
+    "panel panels[1] mapped=13 bookkeeping=3 field_config:1 query:1",
+    "panel panels[2] mapped=16 bookkeeping=4 field_config:1 query:2",
+    "panel panels[4] mapped=17 bookkeeping=4 field_config:1 query:2",
+    "panel panels[5] mapped=20 bookkeeping=5 field_config:1 query:3"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "Alertmanager / Overview",
+    "tags": [
+      "alertmanager-mixin"
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "timePicker": {
+      "refreshIntervals": [
+        "30s"
+      ]
+    },
+    "timezone": "utc",
+    "cursorSync": "crosshair",
+    "variables": [
+      {
+        "name": "datasource",
+        "label": "Data Source",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "namespace",
+        "label": "namespace",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "label_values(alertmanager_alerts, namespace)",
+        "sort": "alpha",
+        "refresh": "timeRange",
+        "allowCustomValue": true
+      },
+      {
+        "name": "service",
+        "label": "service",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "label_values(alertmanager_alerts, service)",
+        "sort": "alpha",
+        "refresh": "timeRange",
+        "allowCustomValue": true
+      },
+      {
+        "name": "integration",
+        "hide": "variable",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "label_values(alertmanager_notifications_total{integration=~\".*\"}, integration)",
+        "sort": "alpha",
+        "refresh": "timeRange",
+        "includeAll": true,
+        "allowCustomValue": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p1",
+        "type": "row",
+        "title": "Alerts",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p2",
+            "type": "timeseries",
+            "title": "Alerts",
+            "description": "current set of alerts stored in the Alertmanager",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(alertmanager_alerts{namespace=~\"$namespace\",service=~\"$service\"}) by (namespace,service,instance)",
+                "legend": "{{instance}}",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "none",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p3",
+            "type": "timeseries",
+            "title": "Alerts receive rate",
+            "description": "rate of successful and invalid alerts received by the Alertmanager",
+            "gridPos": {
+              "x": 12,
+              "y": 1,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(alertmanager_alerts_received_total{namespace=~\"$namespace\",service=~\"$service\"}[$__rate_interval])) by (namespace,service,instance)",
+                "legend": "{{instance}} Received",
+                "intervalFactor": 2
+              },
+              {
+                "query": "sum(rate(alertmanager_alerts_invalid_total{namespace=~\"$namespace\",service=~\"$service\"}[$__rate_interval])) by (namespace,service,instance)",
+                "legend": "{{instance}} Invalid",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "ops",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p4",
+        "type": "row",
+        "title": "Notifications",
+        "gridPos": {
+          "x": 0,
+          "y": 8,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p5",
+            "type": "timeseries",
+            "title": "$integration: Notifications Send Rate",
+            "description": "rate of successful and invalid notifications sent by the Alertmanager",
+            "gridPos": {
+              "x": 0,
+              "y": 9,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(alertmanager_notifications_total{namespace=~\"$namespace\",service=~\"$service\", integration=\"$integration\"}[$__rate_interval])) by (integration,namespace,service,instance)",
+                "legend": "{{instance}} Total",
+                "intervalFactor": 2
+              },
+              {
+                "query": "sum(rate(alertmanager_notifications_failed_total{namespace=~\"$namespace\",service=~\"$service\", integration=\"$integration\"}[$__rate_interval])) by (integration,namespace,service,instance)",
+                "legend": "{{instance}} Failed",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "ops",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "repeat": "integration",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p6",
+            "type": "timeseries",
+            "title": "$integration: Notification Duration",
+            "description": "latency of notifications sent by the Alertmanager",
+            "gridPos": {
+              "x": 12,
+              "y": 9,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.99,\n  sum(rate(alertmanager_notification_latency_seconds_bucket{namespace=~\"$namespace\",service=~\"$service\", integration=\"$integration\"}[$__rate_interval])) by (le,namespace,service,instance)\n)\n",
+                "legend": "{{instance}} 99th Percentile",
+                "intervalFactor": 2
+              },
+              {
+                "query": "histogram_quantile(0.50,\n  sum(rate(alertmanager_notification_latency_seconds_bucket{namespace=~\"$namespace\",service=~\"$service\", integration=\"$integration\"}[$__rate_interval])) by (le,namespace,service,instance)\n)\n",
+                "legend": "{{instance}} Median",
+                "intervalFactor": 2
+              },
+              {
+                "query": "sum(rate(alertmanager_notification_latency_seconds_sum{namespace=~\"$namespace\",service=~\"$service\", integration=\"$integration\"}[$__rate_interval])) by (namespace,service,instance)\n/\nsum(rate(alertmanager_notification_latency_seconds_count{namespace=~\"$namespace\",service=~\"$service\", integration=\"$integration\"}[$__rate_interval])) by (namespace,service,instance)\n",
+                "legend": "{{instance}} Average",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "fill": 10,
+            "points": "never",
+            "stack": "normal",
+            "repeat": "integration",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

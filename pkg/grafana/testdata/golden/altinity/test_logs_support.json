@@ -1,0 +1,250 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "Test Logs support",
+    "uid": "VtsMXQl7z",
+    "schema_version": 40,
+    "bytes": 9473,
+    "panels": 3,
+    "rows": 0,
+    "variables": 2
+  },
+  "datasources": [
+    {
+      "key": "P7E099F39B84EA795",
+      "name": null,
+      "type": "vertamedia-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 2,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    },
+    {
+      "key": "P4F4839B759FB0509",
+      "name": null,
+      "type": "grafana-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 1,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 3,
+      "imported": 3,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[0]",
+        "title": "Logs WIth Map as Label",
+        "type": "logs",
+        "source_type": "logs",
+        "row": null,
+        "status": "imported",
+        "reasons": [
+          "Log context is not part of Observebase."
+        ],
+        "paths": [
+          "targets[0].contextWindowSize"
+        ],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$table -> default.test_logs_with_complex_labels",
+              "$timeFilter -> $__timeFilter_ms(_time)"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[1]",
+        "title": "Altinity Plugin Logs",
+        "type": "logs",
+        "source_type": "logs",
+        "row": null,
+        "status": "imported",
+        "reasons": [
+          "Log context is not part of Observebase."
+        ],
+        "paths": [
+          "targets[0].contextWindowSize"
+        ],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$table -> default.test_logs",
+              "$timeFilter -> $__timeFilter(event_time)",
+              "$adhoc -> $adhoc_variable",
+              "$conditionalTest(AND content ILIKE ${filter:sqlstring},$filter) -> AND $__conditionalAll(content ILIKE ${filter:sqlstring}, $filter)"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[2]",
+        "title": "Grafana plugin Logs",
+        "type": "logs",
+        "source_type": "logs",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "variable adhoc_variable",
+        "status": "partial",
+        "reason": "Grafana's Altinity plugin applies these filters to the outermost query only; Observebase applies them on every table a query reads, subqueries included.",
+        "paths": [
+          "panels[0].targets[0]"
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=5 bookkeeping=6",
+    "panel panels[0] mapped=23 excluded=1 bookkeeping=10 query:1",
+    "panel panels[1] mapped=23 excluded=1 bookkeeping=10 query:1",
+    "panel panels[2] mapped=14 bookkeeping=6 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "Test Logs support",
+    "time": {
+      "from": "now-2d",
+      "to": "now"
+    },
+    "timezone": "utc",
+    "variables": [
+      {
+        "name": "adhoc_variable",
+        "type": "adhoc",
+        "datasource": "ch",
+        "applyToAll": true,
+        "default": [
+          {
+            "key": "default.test_logs.level",
+            "operator": "=",
+            "value": "Info"
+          }
+        ]
+      },
+      {
+        "name": "filter",
+        "type": "textbox"
+      }
+    ],
+    "panels": [
+      {
+        "id": "p4",
+        "type": "logs",
+        "title": "Logs WIth Map as Label",
+        "description": "reproduce https://github.com/Altinity/clickhouse-grafana/issues/672",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 22,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT * FROM default.test_logs_with_complex_labels WHERE $__timeFilter_ms(_time)",
+            "format": "logs"
+          }
+        ],
+        "display": {
+          "wrap": true,
+          "showTime": true,
+          "showLabels": true,
+          "showCommonLabels": true,
+          "prettify": true
+        }
+      },
+      {
+        "id": "p2",
+        "type": "logs",
+        "title": "Altinity Plugin Logs",
+        "description": "reproduce https://github.com/Altinity/clickhouse-grafana/issues/125 and https://github.com/Altinity/clickhouse-grafana/issues/331",
+        "gridPos": {
+          "x": 0,
+          "y": 8,
+          "w": 11,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT *\nFROM default.test_logs\n\nWHERE $__timeFilter(event_time) AND $adhoc_variable\nAND $__conditionalAll(content ILIKE ${filter:sqlstring}, $filter)",
+            "format": "logs"
+          }
+        ],
+        "display": {
+          "showTime": true
+        }
+      },
+      {
+        "id": "p3",
+        "type": "logs",
+        "title": "Grafana plugin Logs",
+        "gridPos": {
+          "x": 11,
+          "y": 8,
+          "w": 11,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT event_time as \"timestamp\", content as \"body\", level, label, detected_field, id FROM \"default\".\"test_logs\" WHERE ( timestamp >= $__fromTime AND timestamp <= $__toTime ) ORDER BY timestamp DESC LIMIT 100000",
+            "format": "logs"
+          }
+        ],
+        "display": {
+          "wrap": true,
+          "showTime": true,
+          "order": "oldest",
+          "showCommonLabels": true,
+          "prettify": true
+        }
+      }
+    ]
+  }
+}

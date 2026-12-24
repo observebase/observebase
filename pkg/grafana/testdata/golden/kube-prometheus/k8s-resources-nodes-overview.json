@@ -1,0 +1,418 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "Kubernetes / Compute Resources / Nodes Overview",
+    "uid": "058020e04168bfdea0c52269cb699df2",
+    "schema_version": 39,
+    "bytes": 9181,
+    "panels": 5,
+    "rows": 0,
+    "variables": 2
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 5,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 5,
+      "imported": 5,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p1",
+        "grafana_id": 1,
+        "grafana_path": "panels[0]",
+        "title": "Node & Pod Count",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[1]",
+        "title": "CPU Usage",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[2]",
+        "title": "Memory Usage",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[3]",
+        "title": "CPU Utilization per Node",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p5",
+        "grafana_id": 5,
+        "grafana_path": "panels[4]",
+        "title": "Memory Utilization per Node",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "dashboard options",
+        "status": "partial",
+        "reason": "Read-only dashboards are not part of Observebase.",
+        "paths": [
+          "editable"
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=6 excluded=1 bookkeeping=2",
+    "panel panels[0] mapped=22 bookkeeping=4 field_config:1 override:1 query:2",
+    "panel panels[1] mapped=20 bookkeeping=5 field_config:1 query:3",
+    "panel panels[2] mapped=20 bookkeeping=5 field_config:1 query:3",
+    "panel panels[3] mapped=16 bookkeeping=3 field_config:1 query:1",
+    "panel panels[4] mapped=16 bookkeeping=3 field_config:1 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "Kubernetes / Compute Resources / Nodes Overview",
+    "tags": [
+      "kubernetes-mixin"
+    ],
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "refresh": "10s",
+    "timezone": "utc",
+    "variables": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "cluster",
+        "label": "cluster",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "label_values(up{job=\"kube-state-metrics\"}, cluster)",
+        "sort": "alpha",
+        "refresh": "timeRange",
+        "allowCustomValue": true
+      }
+    ],
+    "links": [
+      {
+        "type": "dashboards",
+        "title": "Kubernetes",
+        "tags": [
+          "kubernetes-mixin"
+        ],
+        "asDropdown": true,
+        "keepTime": true,
+        "includeVars": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p1",
+        "type": "timeseries",
+        "title": "Node & Pod Count",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "count(kube_node_info{cluster=\"$cluster\", job=\"kube-state-metrics\"})",
+            "legend": "nodes"
+          },
+          {
+            "query": "sum(kubelet_running_pods{cluster=\"$cluster\", job=\"kubelet\", metrics_path=\"/metrics\"})",
+            "legend": "pods"
+          }
+        ],
+        "unit": "short",
+        "decimals": 0,
+        "points": "never",
+        "spanNulls": true,
+        "overrides": [
+          {
+            "match": {
+              "series": "pods"
+            },
+            "axis": "right",
+            "axisSoftMin": 0
+          }
+        ],
+        "interval": "1m",
+        "display": {
+          "legend": "right",
+          "legendValues": [
+            "lastNotNull"
+          ]
+        }
+      },
+      {
+        "id": "p2",
+        "type": "timeseries",
+        "title": "CPU Usage",
+        "gridPos": {
+          "x": 0,
+          "y": 8,
+          "w": 24,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "sum(kube_node_status_allocatable{cluster=\"$cluster\", job=\"kube-state-metrics\", resource=\"cpu\"})",
+            "legend": "allocatable"
+          },
+          {
+            "query": "sum(cluster:namespace:pod_cpu:active:kube_pod_container_resource_requests{cluster=\"$cluster\"})",
+            "legend": "requests"
+          },
+          {
+            "query": "sum(node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{cluster=\"$cluster\"})",
+            "legend": "usage"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "points": "never",
+        "spanNulls": true,
+        "interval": "1m",
+        "display": {
+          "legend": "right",
+          "legendValues": [
+            "lastNotNull"
+          ]
+        }
+      },
+      {
+        "id": "p3",
+        "type": "timeseries",
+        "title": "Memory Usage",
+        "gridPos": {
+          "x": 0,
+          "y": 16,
+          "w": 24,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "sum(kube_node_status_allocatable{cluster=\"$cluster\", job=\"kube-state-metrics\", resource=\"memory\"})",
+            "legend": "allocatable"
+          },
+          {
+            "query": "sum(cluster:namespace:pod_memory:active:kube_pod_container_resource_requests{cluster=\"$cluster\"})",
+            "legend": "requests"
+          },
+          {
+            "query": "sum(node_namespace_pod_container:container_memory_working_set_bytes{cluster=\"$cluster\", container!=\"\"})",
+            "legend": "usage"
+          }
+        ],
+        "unit": "bytes",
+        "fill": 10,
+        "points": "never",
+        "spanNulls": true,
+        "interval": "1m",
+        "display": {
+          "legend": "right",
+          "legendValues": [
+            "lastNotNull"
+          ]
+        }
+      },
+      {
+        "id": "p4",
+        "type": "timeseries",
+        "title": "CPU Utilization per Node",
+        "gridPos": {
+          "x": 0,
+          "y": 24,
+          "w": 24,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "sum by (node) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{cluster=\"$cluster\"})\n/\nsum by (node) (kube_node_status_allocatable{cluster=\"$cluster\", job=\"kube-state-metrics\", resource=\"cpu\"})\n",
+            "legend": "{{node}}"
+          }
+        ],
+        "unit": "percentunit",
+        "fill": 10,
+        "points": "never",
+        "spanNulls": true,
+        "interval": "1m",
+        "display": {
+          "legend": "right",
+          "legendValues": [
+            "lastNotNull"
+          ]
+        }
+      },
+      {
+        "id": "p5",
+        "type": "timeseries",
+        "title": "Memory Utilization per Node",
+        "gridPos": {
+          "x": 0,
+          "y": 32,
+          "w": 24,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "sum by (node) (node_namespace_pod_container:container_memory_working_set_bytes{cluster=\"$cluster\", container!=\"\"})\n/\nsum by (node) (kube_node_status_allocatable{cluster=\"$cluster\", job=\"kube-state-metrics\", resource=\"memory\"})\n",
+            "legend": "{{node}}"
+          }
+        ],
+        "unit": "percentunit",
+        "fill": 10,
+        "points": "never",
+        "spanNulls": true,
+        "interval": "1m",
+        "display": {
+          "legend": "right",
+          "legendValues": [
+            "lastNotNull"
+          ]
+        }
+      }
+    ]
+  }
+}

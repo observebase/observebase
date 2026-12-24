@@ -1,0 +1,1350 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "Thanos / Compact",
+    "uid": "651943d05a8123e32867b4673963f42b",
+    "schema_version": 14,
+    "bytes": 60497,
+    "panels": 19,
+    "rows": 7,
+    "variables": 3
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 19,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 19,
+      "imported": 19,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p1",
+        "grafana_id": 1,
+        "grafana_path": "rows[0].panels[0]",
+        "title": "Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Group Compaction",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "rows[0].panels[1]",
+        "title": "Errors",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Group Compaction",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "rows[1].panels[0]",
+        "title": "Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Downsample",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "rows[1].panels[1]",
+        "title": "Errors",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Downsample",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p5",
+        "grafana_id": 5,
+        "grafana_path": "rows[2].panels[0]",
+        "title": "Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Garbage Collection",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "rows[2].panels[1]",
+        "title": "Errors",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Garbage Collection",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p7",
+        "grafana_id": 7,
+        "grafana_path": "rows[2].panels[2]",
+        "title": "Duration",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Garbage Collection",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p8",
+        "grafana_id": 8,
+        "grafana_path": "rows[3].panels[0]",
+        "title": "Deletion Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Blocks deletion",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p9",
+        "grafana_id": 9,
+        "grafana_path": "rows[3].panels[1]",
+        "title": "Deletion Error Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Blocks deletion",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p10",
+        "grafana_id": 10,
+        "grafana_path": "rows[3].panels[2]",
+        "title": "Marking Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Blocks deletion",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p11",
+        "grafana_id": 11,
+        "grafana_path": "rows[4].panels[0]",
+        "title": "Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Sync Meta",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "rows[4].panels[1]",
+        "title": "Errors",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Sync Meta",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p13",
+        "grafana_id": 13,
+        "grafana_path": "rows[4].panels[2]",
+        "title": "Duration",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Sync Meta",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "rows[5].panels[0]",
+        "title": "Rate",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Object Store Operations",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p15",
+        "grafana_id": 15,
+        "grafana_path": "rows[5].panels[1]",
+        "title": "Errors",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Object Store Operations",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p16",
+        "grafana_id": 16,
+        "grafana_path": "rows[5].panels[2]",
+        "title": "Duration",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Object Store Operations",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p17",
+        "grafana_id": 17,
+        "grafana_path": "rows[6].panels[0]",
+        "title": "Memory Used",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "D",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "E",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "",
+            "ref": "F",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p18",
+        "grafana_id": 18,
+        "grafana_path": "rows[6].panels[1]",
+        "title": "Goroutines",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p19",
+        "grafana_id": 19,
+        "grafana_path": "rows[6].panels[2]",
+        "title": "GC Time Quantiles",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=7 bookkeeping=6",
+    "panel rows[0].panels[0] mapped=37 default=4 bookkeeping=2 query:1",
+    "panel rows[0].panels[1] mapped=38 default=4 bookkeeping=2 query:1",
+    "panel rows[1].panels[0] mapped=37 default=4 bookkeeping=2 query:1",
+    "panel rows[1].panels[1] mapped=38 default=4 bookkeeping=2 query:1",
+    "panel rows[2].panels[0] mapped=37 default=4 bookkeeping=2 query:1",
+    "panel rows[2].panels[1] mapped=38 default=4 bookkeeping=2 query:1",
+    "panel rows[2].panels[2] mapped=58 default=5 no_effect=3 bookkeeping=2 query:3",
+    "panel rows[3].panels[0] mapped=37 default=4 bookkeeping=2 query:1",
+    "panel rows[3].panels[1] mapped=36 default=5 bookkeeping=2 query:1",
+    "panel rows[3].panels[2] mapped=36 default=5 bookkeeping=2 query:1",
+    "panel rows[4].panels[0] mapped=37 default=4 bookkeeping=2 query:1",
+    "panel rows[4].panels[1] mapped=38 default=4 bookkeeping=2 query:1",
+    "panel rows[4].panels[2] mapped=58 default=5 no_effect=3 bookkeeping=2 query:3",
+    "panel rows[5].panels[0] mapped=37 default=4 bookkeeping=2 query:1",
+    "panel rows[5].panels[1] mapped=38 default=4 bookkeeping=2 query:1",
+    "panel rows[5].panels[2] mapped=58 default=5 no_effect=3 bookkeeping=2 query:3",
+    "panel rows[6].panels[0] mapped=60 default=5 bookkeeping=2 query:6",
+    "panel rows[6].panels[1] mapped=35 default=5 bookkeeping=2 query:1",
+    "panel rows[6].panels[2] mapped=35 default=5 bookkeeping=2 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "Thanos / Compact",
+    "tags": [
+      "thanos-mixin"
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "10s",
+    "timezone": "utc",
+    "variables": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "interval",
+        "label": "interval",
+        "type": "interval",
+        "options": [
+          "5m",
+          "10m",
+          "30m",
+          "1h",
+          "6h",
+          "12h"
+        ],
+        "auto": true,
+        "autoSteps": 300,
+        "autoMin": "10s",
+        "default": "5m"
+      },
+      {
+        "name": "job",
+        "label": "job",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "label_values(up{job=~\".*thanos-compact.*\"}, job)",
+        "sort": "alphaDesc",
+        "includeAll": true,
+        "allowCustomValue": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p20",
+        "type": "row",
+        "title": "Group Compaction",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "type": "timeseries",
+            "title": "Rate",
+            "description": "Shows rate of execution for compactions against blocks that are stored in the bucket by compaction resolution.",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job, resolution) (rate(thanos_compact_group_compactions_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "compaction {{job}} {{resolution}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true
+          },
+          {
+            "id": "p2",
+            "type": "timeseries",
+            "title": "Errors",
+            "description": "Shows ratio of errors compared to the total number of executed compactions against blocks that are stored in the bucket.",
+            "gridPos": {
+              "x": 12,
+              "y": 1,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_compact_group_compactions_failures_total{job=~\"$job\"}[$interval])) / sum by (job) (rate(thanos_compact_group_compactions_total{job=~\"$job\"}[$interval]))",
+                "legend": "error",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "error"
+                },
+                "color": "#E24D42"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p21",
+        "type": "row",
+        "title": "Downsample",
+        "gridPos": {
+          "x": 0,
+          "y": 8,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p3",
+            "type": "timeseries",
+            "title": "Rate",
+            "description": "Shows rate of execution for downsampling against blocks that are stored in the bucket by compaction resolution.",
+            "gridPos": {
+              "x": 0,
+              "y": 9,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job, resolution) (rate(thanos_compact_downsample_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "downsample {{job}} {{resolution}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true
+          },
+          {
+            "id": "p4",
+            "type": "timeseries",
+            "title": "Errors",
+            "description": "Shows ratio of errors compared to the total number of executed downsampling against blocks that are stored in the bucket.",
+            "gridPos": {
+              "x": 12,
+              "y": 9,
+              "w": 12,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_compact_downsample_failed_total{job=~\"$job\"}[$interval])) / sum by (job) (rate(thanos_compact_downsample_total{job=~\"$job\"}[$interval]))",
+                "legend": "error",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "error"
+                },
+                "color": "#E24D42"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p22",
+        "type": "row",
+        "title": "Garbage Collection",
+        "gridPos": {
+          "x": 0,
+          "y": 16,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p5",
+            "type": "timeseries",
+            "title": "Rate",
+            "description": "Shows rate of execution for removals of blocks if their data is available as part of a block with a higher compaction level.",
+            "gridPos": {
+              "x": 0,
+              "y": 17,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_compact_garbage_collection_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "garbage collection {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true
+          },
+          {
+            "id": "p6",
+            "type": "timeseries",
+            "title": "Errors",
+            "description": "Shows ratio of errors compared to the total number of executed garbage collections.",
+            "gridPos": {
+              "x": 8,
+              "y": 17,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_compact_garbage_collection_failures_total{job=~\"$job\"}[$interval])) / sum by (job) (rate(thanos_compact_garbage_collection_total{job=~\"$job\"}[$interval]))",
+                "legend": "error",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "error"
+                },
+                "color": "#E24D42"
+              }
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "timeseries",
+            "title": "Duration",
+            "description": "Shows how long has it taken to execute garbage collection in quantiles.",
+            "gridPos": {
+              "x": 16,
+              "y": 17,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.50, sum by (job, le) (rate(thanos_compact_garbage_collection_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p50 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "histogram_quantile(0.90, sum by (job, le) (rate(thanos_compact_garbage_collection_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p90 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "histogram_quantile(0.99, sum by (job, le) (rate(thanos_compact_garbage_collection_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p99 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "p99"
+                },
+                "color": "#FA6400",
+                "fill": 10
+              },
+              {
+                "match": {
+                  "series": "p90"
+                },
+                "color": "#E0B400",
+                "fill": 10
+              },
+              {
+                "match": {
+                  "series": "p50"
+                },
+                "color": "#37872D",
+                "fill": 100
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p23",
+        "type": "row",
+        "title": "Blocks deletion",
+        "gridPos": {
+          "x": 0,
+          "y": 24,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p8",
+            "type": "timeseries",
+            "title": "Deletion Rate",
+            "description": "Shows deletion rate of blocks already marked for deletion.",
+            "gridPos": {
+              "x": 0,
+              "y": 25,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_compact_blocks_cleaned_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "Blocks cleanup {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true
+          },
+          {
+            "id": "p9",
+            "type": "timeseries",
+            "title": "Deletion Error Rate",
+            "description": "Shows deletion failures rate of blocks already marked for deletion.",
+            "gridPos": {
+              "x": 8,
+              "y": 25,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_compact_block_cleanup_failures_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "Blocks cleanup failures {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true
+          },
+          {
+            "id": "p10",
+            "type": "timeseries",
+            "title": "Marking Rate",
+            "description": "Shows rate at which blocks are marked for deletion (from GC and retention policy).",
+            "gridPos": {
+              "x": 16,
+              "y": 25,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_compact_blocks_marked_for_deletion_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "Blocks marked {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true
+          }
+        ]
+      },
+      {
+        "id": "p24",
+        "type": "row",
+        "title": "Sync Meta",
+        "gridPos": {
+          "x": 0,
+          "y": 32,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p11",
+            "type": "timeseries",
+            "title": "Rate",
+            "description": "Shows rate of execution for all meta files from blocks in the bucket into the memory.",
+            "gridPos": {
+              "x": 0,
+              "y": 33,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_blocks_meta_syncs_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "sync {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true
+          },
+          {
+            "id": "p12",
+            "type": "timeseries",
+            "title": "Errors",
+            "description": "Shows ratio of errors compared to the total number of executed meta file sync.",
+            "gridPos": {
+              "x": 8,
+              "y": 33,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_blocks_meta_sync_failures_total{job=~\"$job\"}[$interval])) / sum by (job) (rate(thanos_blocks_meta_syncs_total{job=~\"$job\"}[$interval]))",
+                "legend": "error",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "error"
+                },
+                "color": "#E24D42"
+              }
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "timeseries",
+            "title": "Duration",
+            "description": "Shows how long has it taken to execute meta file sync, in quantiles.",
+            "gridPos": {
+              "x": 16,
+              "y": 33,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.50, sum by (job, le) (rate(thanos_blocks_meta_sync_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p50 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "histogram_quantile(0.90, sum by (job, le) (rate(thanos_blocks_meta_sync_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p90 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "histogram_quantile(0.99, sum by (job, le) (rate(thanos_blocks_meta_sync_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p99 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "p99"
+                },
+                "color": "#FA6400",
+                "fill": 10
+              },
+              {
+                "match": {
+                  "series": "p90"
+                },
+                "color": "#E0B400",
+                "fill": 10
+              },
+              {
+                "match": {
+                  "series": "p50"
+                },
+                "color": "#37872D",
+                "fill": 100
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p25",
+        "type": "row",
+        "title": "Object Store Operations",
+        "gridPos": {
+          "x": 0,
+          "y": 40,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p14",
+            "type": "timeseries",
+            "title": "Rate",
+            "description": "Shows rate of execution for operations against the bucket.",
+            "gridPos": {
+              "x": 0,
+              "y": 41,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job, operation) (rate(thanos_objstore_bucket_operations_total{job=~\"$job\"}[$__rate_interval]))",
+                "legend": "{{job}} {{operation}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true
+          },
+          {
+            "id": "p15",
+            "type": "timeseries",
+            "title": "Errors",
+            "description": "Shows ratio of errors compared to the total number of executed operations against the bucket.",
+            "gridPos": {
+              "x": 8,
+              "y": 41,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum by (job) (rate(thanos_objstore_bucket_operation_failures_total{job=~\"$job\"}[$interval])) / sum by (job) (rate(thanos_objstore_bucket_operations_total{job=~\"$job\"}[$interval]))",
+                "legend": "error",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "fill": 100,
+            "lineWidth": 0,
+            "stack": "normal",
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "error"
+                },
+                "color": "#E24D42"
+              }
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "timeseries",
+            "title": "Duration",
+            "description": "Shows how long has it taken to execute operations against the bucket, in quantiles.",
+            "gridPos": {
+              "x": 16,
+              "y": 41,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.50, sum by (job, le) (rate(thanos_objstore_bucket_operation_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p50 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "histogram_quantile(0.90, sum by (job, le) (rate(thanos_objstore_bucket_operation_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p90 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "histogram_quantile(0.99, sum by (job, le) (rate(thanos_objstore_bucket_operation_duration_seconds_bucket{job=~\"$job\"}[$interval]))) * 1",
+                "legend": "p99 {{job}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true,
+            "overrides": [
+              {
+                "match": {
+                  "series": "p99"
+                },
+                "color": "#FA6400",
+                "fill": 10
+              },
+              {
+                "match": {
+                  "series": "p90"
+                },
+                "color": "#E0B400",
+                "fill": 10
+              },
+              {
+                "match": {
+                  "series": "p50"
+                },
+                "color": "#37872D",
+                "fill": 100
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p26",
+        "type": "row",
+        "title": "Resources",
+        "gridPos": {
+          "x": 0,
+          "y": 48,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p17",
+            "type": "timeseries",
+            "title": "Memory Used",
+            "gridPos": {
+              "x": 0,
+              "y": 49,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "go_memstats_alloc_bytes{job=~\"$job\"}",
+                "legend": "alloc all {{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "go_memstats_heap_alloc_bytes{job=~\"$job\"}",
+                "legend": "alloc heap {{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "rate(go_memstats_alloc_bytes_total{job=~\"$job\"}[30s])",
+                "legend": "alloc rate all {{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "rate(go_memstats_heap_alloc_bytes{job=~\"$job\"}[30s])",
+                "legend": "alloc rate heap {{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "go_memstats_stack_inuse_bytes{job=~\"$job\"}",
+                "legend": "inuse heap {{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              },
+              {
+                "query": "go_memstats_heap_inuse_bytes{job=~\"$job\"}",
+                "legend": "inuse stack {{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "bytes",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true
+          },
+          {
+            "id": "p18",
+            "type": "timeseries",
+            "title": "Goroutines",
+            "gridPos": {
+              "x": 8,
+              "y": 49,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "go_goroutines{job=~\"$job\"}",
+                "legend": "{{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true
+          },
+          {
+            "id": "p19",
+            "type": "timeseries",
+            "title": "GC Time Quantiles",
+            "gridPos": {
+              "x": 16,
+              "y": 49,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "go_gc_duration_seconds{job=~\"$job\"}",
+                "legend": "{{quantile}} {{instance}}",
+                "interval": "10s",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "nullAsZero": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,5034 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "VictoriaMetrics - single-node",
+    "uid": "wNf0q_kZk",
+    "schema_version": 42,
+    "bytes": 278189,
+    "panels": 76,
+    "rows": 6,
+    "variables": 5
+  },
+  "datasources": [
+    {
+      "key": "${ds}",
+      "name": "ds",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 75,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 76,
+      "imported": 76,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p26",
+        "grafana_id": 26,
+        "grafana_path": "panels[1]",
+        "title": "Total datapoints",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p107",
+        "grafana_id": 107,
+        "grafana_path": "panels[2]",
+        "title": "Ingestion rate",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p108",
+        "grafana_id": 108,
+        "grafana_path": "panels[3]",
+        "title": "Read requests",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p78",
+        "grafana_id": 78,
+        "grafana_path": "panels[4]",
+        "title": "Available memory",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p38",
+        "grafana_id": 38,
+        "grafana_path": "panels[5]",
+        "title": "Active series",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p81",
+        "grafana_id": 81,
+        "grafana_path": "panels[6]",
+        "title": "Disk space usage",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p82",
+        "grafana_id": 82,
+        "grafana_path": "panels[7]",
+        "title": "Bytes per point",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p77",
+        "grafana_id": 77,
+        "grafana_path": "panels[8]",
+        "title": "Available CPU",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p155",
+        "grafana_id": 155,
+        "grafana_path": "panels[9]",
+        "title": "",
+        "type": "table",
+        "source_type": "table",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p156",
+        "grafana_id": 156,
+        "grafana_path": "panels[10]",
+        "title": "Uptime ($job)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p106",
+        "grafana_id": 106,
+        "grafana_path": "panels[12]",
+        "title": "Datapoints ingestion rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[13]",
+        "title": "Requests rate ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p51",
+        "grafana_id": 51,
+        "grafana_path": "panels[14]",
+        "title": "Active time series",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p22",
+        "grafana_id": 22,
+        "grafana_path": "panels[15]",
+        "title": "Query duration 0.99 quantile ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p35",
+        "grafana_id": 35,
+        "grafana_path": "panels[16]",
+        "title": "Requests error rate ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p110",
+        "grafana_id": 110,
+        "grafana_path": "panels[17]",
+        "title": "Logging rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p112",
+        "grafana_id": 112,
+        "grafana_path": "panels[18].panels[0]",
+        "title": "RSS memory % usage ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p114",
+        "grafana_id": 114,
+        "grafana_path": "panels[18].panels[1]",
+        "title": "CPU % usage ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p123",
+        "grafana_id": 123,
+        "grafana_path": "panels[18].panels[2]",
+        "title": "RSS anonymous memory % usage ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p134",
+        "grafana_id": 134,
+        "grafana_path": "panels[18].panels[3]",
+        "title": "CPU pressure",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p44",
+        "grafana_id": 44,
+        "grafana_path": "panels[18].panels[4]",
+        "title": "Memory usage",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "D",
+            "ref": "D",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "E",
+            "ref": "E",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p57",
+        "grafana_id": 57,
+        "grafana_path": "panels[18].panels[5]",
+        "title": "CPU",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p135",
+        "grafana_id": 135,
+        "grafana_path": "panels[18].panels[6]",
+        "title": "Memory pressure",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p76",
+        "grafana_id": 76,
+        "grafana_path": "panels[18].panels[7]",
+        "title": "Disk writes/reads ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p142",
+        "grafana_id": 142,
+        "grafana_path": "panels[18].panels[8]",
+        "title": "Open FDs usage % ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p124",
+        "grafana_id": 124,
+        "grafana_path": "panels[18].panels[9]",
+        "title": "Disk write/read calls ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p47",
+        "grafana_id": 47,
+        "grafana_path": "panels[18].panels[10]",
+        "title": "Goroutines ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p136",
+        "grafana_id": 136,
+        "grafana_path": "panels[18].panels[11]",
+        "title": "IO pressure",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p143",
+        "grafana_id": 143,
+        "grafana_path": "panels[18].panels[12]",
+        "title": "Threads ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p37",
+        "grafana_id": 37,
+        "grafana_path": "panels[18].panels[13]",
+        "title": "TCP connections ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p125",
+        "grafana_id": 125,
+        "grafana_path": "panels[18].panels[14]",
+        "title": "CPU spent on GC ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p49",
+        "grafana_id": 49,
+        "grafana_path": "panels[18].panels[15]",
+        "title": "TCP connections rate ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p133",
+        "grafana_id": 133,
+        "grafana_path": "panels[18].panels[16]",
+        "title": "Memory allocations rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p128",
+        "grafana_id": 128,
+        "grafana_path": "panels[18].panels[17]",
+        "title": "Go scheduling latency",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p127",
+        "grafana_id": 127,
+        "grafana_path": "panels[18].panels[18]",
+        "title": "Network usage",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resource usage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p66",
+        "grafana_id": 66,
+        "grafana_path": "panels[19].panels[0]",
+        "title": "Churn rate ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p68",
+        "grafana_id": 68,
+        "grafana_path": "panels[19].panels[1]",
+        "title": "Slow inserts %",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p116",
+        "grafana_id": 116,
+        "grafana_path": "panels[19].panels[2]",
+        "title": "Assisted merges",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p60",
+        "grafana_id": 60,
+        "grafana_path": "panels[19].panels[3]",
+        "title": "Slow queries rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p160",
+        "grafana_id": 160,
+        "grafana_path": "panels[19].panels[4]",
+        "title": "Cache miss ratio ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p90",
+        "grafana_id": 90,
+        "grafana_path": "panels[19].panels[5]",
+        "title": "Cache usage % by type",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p131",
+        "grafana_id": 131,
+        "grafana_path": "panels[19].panels[6]",
+        "title": "Samples dropped for last 1h",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p132",
+        "grafana_id": 132,
+        "grafana_path": "panels[19].panels[7]",
+        "title": "Deduplication rate ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p126",
+        "grafana_id": 126,
+        "grafana_path": "panels[19].panels[8]",
+        "title": "Non-default flags",
+        "type": "table",
+        "source_type": "table",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p129",
+        "grafana_id": 129,
+        "grafana_path": "panels[19].panels[9]",
+        "title": "Restarts ($job)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p137",
+        "grafana_id": 137,
+        "grafana_path": "panels[19].panels[10]",
+        "title": "Major page faults rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p159",
+        "grafana_id": 159,
+        "grafana_path": "panels[19].panels[11]",
+        "title": "Fsync avg duration ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Troubleshooting",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p10",
+        "grafana_id": 10,
+        "grafana_path": "panels[20].panels[0]",
+        "title": "Datapoints ingestion rate ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p73",
+        "grafana_id": 73,
+        "grafana_path": "panels[20].panels[1]",
+        "title": "Storage full ETA ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p144",
+        "grafana_id": 144,
+        "grafana_path": "panels[20].panels[2]",
+        "title": "Concurrent inserts ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p34",
+        "grafana_id": 34,
+        "grafana_path": "panels[20].panels[3]",
+        "title": "Pending datapoints",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p62",
+        "grafana_id": 62,
+        "grafana_path": "panels[20].panels[4]",
+        "title": "Active merges ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p64",
+        "grafana_id": 64,
+        "grafana_path": "panels[20].panels[5]",
+        "title": "Merge speed",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p145",
+        "grafana_id": 145,
+        "grafana_path": "panels[20].panels[6]",
+        "title": "Disk space usage %  ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p36",
+        "grafana_id": 36,
+        "grafana_path": "panels[20].panels[7]",
+        "title": "LSM parts max by type ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p146",
+        "grafana_id": 146,
+        "grafana_path": "panels[20].panels[8]",
+        "title": "Disk space usage % by type  ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p53",
+        "grafana_id": 53,
+        "grafana_path": "panels[20].panels[9]",
+        "title": "Disk space usage - datapoints",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p30",
+        "grafana_id": 30,
+        "grafana_path": "panels[20].panels[10]",
+        "title": "Datapoints",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p147",
+        "grafana_id": 147,
+        "grafana_path": "panels[20].panels[11]",
+        "title": "Pending datapoints ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p58",
+        "grafana_id": 58,
+        "grafana_path": "panels[20].panels[12]",
+        "title": "Rows ignored for last 1h",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p103",
+        "grafana_id": 103,
+        "grafana_path": "panels[20].panels[13]",
+        "title": "Datapoints read per series",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p59",
+        "grafana_id": 59,
+        "grafana_path": "panels[20].panels[14]",
+        "title": "Concurrent inserts ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p105",
+        "grafana_id": 105,
+        "grafana_path": "panels[20].panels[15]",
+        "title": "Datapoints scanned per query",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p99",
+        "grafana_id": 99,
+        "grafana_path": "panels[20].panels[16]",
+        "title": "Series read per query",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p122",
+        "grafana_id": 122,
+        "grafana_path": "panels[20].panels[17]",
+        "title": "Datapoints read per query",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p130",
+        "grafana_id": 130,
+        "grafana_path": "panels[20].panels[18]",
+        "title": "Number of snapshots",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Storage",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p139",
+        "grafana_id": 139,
+        "grafana_path": "panels[21].panels[0]",
+        "title": "",
+        "type": "text",
+        "source_type": "text",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": []
+      },
+      {
+        "panel_id": "p140",
+        "grafana_id": 140,
+        "grafana_path": "panels[21].panels[1]",
+        "title": "Major page faults rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p141",
+        "grafana_id": 141,
+        "grafana_path": "panels[21].panels[2]",
+        "title": "Memory usage breakdown",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "D",
+            "ref": "D",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "E",
+            "ref": "E",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "F",
+            "ref": "F",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p148",
+        "grafana_id": 148,
+        "grafana_path": "panels[21].panels[3]",
+        "title": "RSS memory usage ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p149",
+        "grafana_id": 149,
+        "grafana_path": "panels[21].panels[4]",
+        "title": "RSS anonymous memory usage ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p150",
+        "grafana_id": 150,
+        "grafana_path": "panels[21].panels[5]",
+        "title": "Storage full ETA ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p151",
+        "grafana_id": 151,
+        "grafana_path": "panels[21].panels[6]",
+        "title": "CPU usage ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p152",
+        "grafana_id": 152,
+        "grafana_path": "panels[21].panels[7]",
+        "title": "Disk space usage by type ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p153",
+        "grafana_id": 153,
+        "grafana_path": "panels[21].panels[8]",
+        "title": "Disk space usage ($instance)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p154",
+        "grafana_id": 154,
+        "grafana_path": "panels[21].panels[9]",
+        "title": "Logging rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Drilldown",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${ds}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "dashboard links",
+        "status": "partial",
+        "reason": "Link icons and link placement in the controls menu are not part of Observebase.",
+        "paths": [
+          "links[0].icon",
+          "links[1].icon",
+          "links[2].icon",
+          "links[3].icon",
+          "links[4].icon"
+        ]
+      },
+      {
+        "subject": "annotations",
+        "status": "partial",
+        "reason": "Annotation queries are not imported; Observebase annotations are added with the CLI, the HTTP API or an MCP client.",
+        "paths": [
+          "annotations.list[1]",
+          "annotations.list[2]",
+          "annotations.list[3]"
+        ]
+      },
+      {
+        "subject": "variables",
+        "status": "partial",
+        "reason": "Variables were reordered so that each one comes after the variables its query uses.",
+        "paths": [
+          "templating.list[2]",
+          "templating.list[3]"
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=9 excluded=8 bookkeeping=5",
+    "panel panels[1] mapped=24 bookkeeping=4 field_config:1 query:1",
+    "panel panels[2] mapped=24 bookkeeping=4 field_config:1 query:1",
+    "panel panels[3] mapped=24 bookkeeping=4 field_config:1 query:1",
+    "panel panels[4] mapped=24 bookkeeping=3 field_config:1 query:1",
+    "panel panels[5] mapped=24 bookkeeping=4 field_config:1 query:1",
+    "panel panels[6] mapped=24 bookkeeping=4 field_config:1 query:1",
+    "panel panels[7] mapped=24 bookkeeping=4 field_config:1 query:1",
+    "panel panels[8] mapped=24 bookkeeping=3 field_config:1 query:1",
+    "panel panels[9] mapped=20 bookkeeping=4 field_config:1 override:2 query:1",
+    "panel panels[10] mapped=42 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[12] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[13] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[14] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[15] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[16] mapped=42 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[17] mapped=42 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[0] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[1] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[2] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[3] mapped=51 default=2 no_effect=1 bookkeeping=6 field_config:1 query:2",
+    "panel panels[18].panels[4] mapped=68 default=2 no_effect=1 bookkeeping=12 field_config:1 query:5",
+    "panel panels[18].panels[5] mapped=52 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[18].panels[6] mapped=51 default=2 no_effect=1 bookkeeping=6 field_config:1 query:2",
+    "panel panels[18].panels[7] mapped=51 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[18].panels[8] mapped=48 default=2 no_effect=1 bookkeeping=4 field_config:1 override:1 query:1",
+    "panel panels[18].panels[9] mapped=51 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[18].panels[10] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[11] mapped=51 default=2 no_effect=1 bookkeeping=6 field_config:1 query:2",
+    "panel panels[18].panels[12] mapped=45 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[13] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[14] mapped=42 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[15] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[16] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[17] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[18].panels[18] mapped=51 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[19].panels[0] mapped=46 default=2 no_effect=1 bookkeeping=6 field_config:1 query:2",
+    "panel panels[19].panels[1] mapped=45 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19].panels[2] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19].panels[3] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19].panels[4] mapped=66 default=2 no_effect=1 bookkeeping=8 field_config:1 override:3 query:3",
+    "panel panels[19].panels[5] mapped=41 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19].panels[6] mapped=46 default=2 no_effect=1 bookkeeping=6 field_config:1 query:2",
+    "panel panels[19].panels[7] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19].panels[8] mapped=24 no_effect=2 bookkeeping=4 field_config:1 override:3 query:1",
+    "panel panels[19].panels[9] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19].panels[10] mapped=39 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19].panels[11] mapped=42 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[0] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[1] mapped=45 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[2] mapped=50 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[20].panels[3] mapped=53 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[20].panels[4] mapped=41 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[5] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[6] mapped=57 default=2 no_effect=1 bookkeeping=8 field_config:1 query:3",
+    "panel panels[20].panels[7] mapped=50 default=2 no_effect=1 bookkeeping=6 field_config:1 query:2",
+    "panel panels[20].panels[8] mapped=52 default=2 bookkeeping=6 field_config:1 query:2",
+    "panel panels[20].panels[9] mapped=56 default=2 no_effect=1 bookkeeping=8 field_config:1 query:3",
+    "panel panels[20].panels[10] mapped=53 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[20].panels[11] mapped=53 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[20].panels[12] mapped=42 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[13] mapped=45 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[14] mapped=51 default=2 no_effect=1 bookkeeping=6 field_config:1 override:1 query:2",
+    "panel panels[20].panels[15] mapped=45 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[16] mapped=45 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[17] mapped=45 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[20].panels[18] mapped=39 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21].panels[0] mapped=8 bookkeeping=1",
+    "panel panels[21].panels[1] mapped=38 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21].panels[2] mapped=60 default=2 bookkeeping=14 field_config:1 query:6",
+    "panel panels[21].panels[3] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21].panels[4] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21].panels[5] mapped=44 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21].panels[6] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21].panels[7] mapped=50 default=1 no_effect=1 bookkeeping=6 field_config:1 query:2",
+    "panel panels[21].panels[8] mapped=43 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21].panels[9] mapped=47 default=2 no_effect=1 bookkeeping=4 field_config:1 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "VictoriaMetrics - single-node",
+    "description": "Overview for single-node VictoriaMetrics v1.117.0 or higher",
+    "tags": [
+      "victoriametrics"
+    ],
+    "time": {
+      "from": "now-3h",
+      "to": "now"
+    },
+    "timePicker": {
+      "refreshIntervals": [
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ]
+    },
+    "cursorSync": "crosshair",
+    "variables": [
+      {
+        "name": "ds",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "job",
+        "type": "query",
+        "datasource": "${ds}",
+        "query": "label_values(vm_app_version{version=~\"victoria-metrics-.*\"}, job)",
+        "allowCustomValue": true
+      },
+      {
+        "name": "instance",
+        "type": "query",
+        "datasource": "${ds}",
+        "query": "label_values(vm_app_version{job=~\"$job\"}, instance)",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "allowCustomValue": true
+      },
+      {
+        "name": "version",
+        "hide": "variable",
+        "type": "query",
+        "datasource": "${ds}",
+        "query": "label_values(vm_app_version{job=~\"$job\", instance=~\"$instance\"},  version)",
+        "regex": "/.*-(?:tags|heads)-(.*)-(?:0|dirty)-.*/",
+        "sort": "alphaDesc",
+        "allowCustomValue": true
+      },
+      {
+        "name": "adhoc",
+        "type": "adhoc",
+        "datasource": "${ds}"
+      }
+    ],
+    "links": [
+      {
+        "title": "Docs",
+        "url": "https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/",
+        "newTab": true
+      },
+      {
+        "title": "Troubleshooting",
+        "url": "https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#troubleshooting",
+        "newTab": true
+      },
+      {
+        "title": "Community support",
+        "url": "https://victoriametrics.com/support/community-support/",
+        "newTab": true
+      },
+      {
+        "title": "Enterprise support",
+        "url": "https://victoriametrics.com/support/enterprise-support/",
+        "newTab": true
+      },
+      {
+        "title": "Releases",
+        "url": "https://github.com/VictoriaMetrics/VictoriaMetrics/releases",
+        "newTab": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p6",
+        "type": "row",
+        "title": "Stats",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p26",
+            "type": "stat",
+            "title": "Total datapoints",
+            "description": "How many datapoints are in storage",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_rows{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"})",
+                "instant": true
+              }
+            ],
+            "unit": "short",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p107",
+            "type": "stat",
+            "title": "Ingestion rate",
+            "description": "Shows the datapoints ingestion rate.",
+            "gridPos": {
+              "x": 6,
+              "y": 1,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_rows_inserted_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+                "instant": true
+              }
+            ],
+            "unit": "short",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p108",
+            "type": "stat",
+            "title": "Read requests",
+            "description": "Shows the rate of HTTP read requests.",
+            "gridPos": {
+              "x": 12,
+              "y": 1,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_http_requests_total{job=~\"$job\", instance=~\"$instance\", path!~\".*(/write|/metrics)\"}[$__rate_interval]))",
+                "instant": true
+              }
+            ],
+            "unit": "suffix:req/s",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p78",
+            "type": "stat",
+            "title": "Available memory",
+            "description": "Total size of available memory for VM process",
+            "gridPos": {
+              "x": 18,
+              "y": 1,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_available_memory_bytes{job=~\"$job\", instance=~\"$instance\"})",
+                "instant": true
+              }
+            ],
+            "unit": "bytes",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p38",
+            "type": "stat",
+            "title": "Active series",
+            "description": "Shows the number of [active time series](https://docs.victoriametrics.com/victoriametrics/faq/#what-is-an-active-time-series) with new data points inserted during the last hour. High value may result in ingestion slowdown.",
+            "gridPos": {
+              "x": 0,
+              "y": 4,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_cache_entries{job=~\"$job\", instance=~\"$instance\", type=\"storage/hour_metric_ids\"})",
+                "instant": true
+              }
+            ],
+            "unit": "short",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p81",
+            "type": "stat",
+            "title": "Disk space usage",
+            "description": "Total amount of used disk space",
+            "gridPos": {
+              "x": 6,
+              "y": 4,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"})",
+                "instant": true
+              }
+            ],
+            "unit": "bytes",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p82",
+            "type": "stat",
+            "title": "Bytes per point",
+            "description": "Average disk usage per datapoint.",
+            "gridPos": {
+              "x": 12,
+              "y": 4,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) / sum(vm_rows{job=~\"$job\", instance=~\"$instance\"}))",
+                "instant": true
+              }
+            ],
+            "unit": "bytes",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p77",
+            "type": "stat",
+            "title": "Available CPU",
+            "description": "Total number of available CPUs for VM process",
+            "gridPos": {
+              "x": 18,
+              "y": 4,
+              "w": 6,
+              "h": 3
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_available_cpu_cores{job=~\"$job\", instance=~\"$instance\"})",
+                "instant": true
+              }
+            ],
+            "unit": "short",
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "orientation": "horizontal",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p155",
+            "type": "table",
+            "title": "Panel 155",
+            "gridPos": {
+              "x": 0,
+              "y": 7,
+              "w": 9,
+              "h": 5
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum by(job, version) (label_replace(vm_app_version{job=~\"$job\", instance=~\"$instance\", short_version!=\"\"}, \"version\", \"$1\", \"short_version\", \"(.*)\") or vm_app_version{job=~\"$job\", instance=~\"$instance\", short_version=\"\"})",
+                "instant": true,
+                "format": "table"
+              }
+            ],
+            "minWidth": 50,
+            "overrides": [
+              {
+                "match": {
+                  "field": "Time"
+                },
+                "hidden": true
+              },
+              {
+                "match": {
+                  "field": "Value"
+                },
+                "displayName": "Count"
+              }
+            ],
+            "titleHidden": true,
+            "display": {
+              "sortBy": "Count",
+              "sortDesc": true
+            }
+          },
+          {
+            "id": "p156",
+            "type": "timeseries",
+            "title": "Uptime ($job)",
+            "gridPos": {
+              "x": 9,
+              "y": 7,
+              "w": 15,
+              "h": 5
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(min_over_time(up{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "none",
+            "decimals": 0,
+            "lineInterpolation": "stepAfter",
+            "points": "never",
+            "axisSoftMin": 0,
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p24",
+        "type": "row",
+        "title": "Overview",
+        "gridPos": {
+          "x": 0,
+          "y": 12,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p106",
+            "type": "timeseries",
+            "title": "Datapoints ingestion rate",
+            "description": "How many datapoints are inserted into storage per second",
+            "gridPos": {
+              "x": 0,
+              "y": 13,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_rows_inserted_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (type, instance) > 0",
+                "legend": "{{instance}} - {{type}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p12",
+            "type": "timeseries",
+            "title": "Requests rate ($instance)",
+            "description": "* `*` - unsupported query path\n* `/write` - insert into VM\n* `/metrics` - query VM system metrics\n* `/query` - query instant values\n* `/query_range` - query over a range of time\n* `/series` - match a certain label set\n* `/label/{}/values` - query a list of label values (variables mostly)",
+            "gridPos": {
+              "x": 12,
+              "y": 13,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_http_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (path) > 0",
+                "legend": "{{path}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p51",
+            "type": "timeseries",
+            "title": "Active time series",
+            "description": "Shows the number of [active time series](https://docs.victoriametrics.com/victoriametrics/faq/#what-is-an-active-time-series) with new data points inserted during the last hour. High value may result in ingestion slowdown. \n\nSee following link for details:",
+            "gridPos": {
+              "x": 0,
+              "y": 21,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_cache_entries{job=~\"$job\", instance=~\"$instance\", type=\"storage/hour_metric_ids\"})",
+                "legend": "{{instance}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "links": [
+              {
+                "title": "troubleshooting",
+                "url": "https://docs.victoriametrics.com/victoriametrics/troubleshooting/",
+                "newTab": true
+              }
+            ],
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p22",
+            "type": "timeseries",
+            "title": "Query duration 0.99 quantile ($instance)",
+            "description": "The less time it takes is better.\n* `*` - unsupported query path\n* `/write` - insert into VM\n* `/metrics` - query VM system metrics\n* `/query` - query instant values\n* `/query_range` - query over a range of time\n* `/series` - match a certain label set\n* `/label/{}/values` - query a list of label values (variables mostly)",
+            "gridPos": {
+              "x": 12,
+              "y": 21,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(vm_request_duration_seconds{job=~\"$job\", instance=~\"$instance\", quantile=\"0.99\"}) by (path) > 0",
+                "legend": "{{path}}"
+              }
+            ],
+            "unit": "s",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p35",
+            "type": "timeseries",
+            "title": "Requests error rate ($instance)",
+            "description": "* `*` - unsupported query path\n* `/write` - insert into VM\n* `/metrics` - query VM system metrics\n* `/query` - query instant values\n* `/query_range` - query over a range of time\n* `/series` - match a certain label set\n* `/label/{}/values` - query a list of label values (variables mostly)",
+            "gridPos": {
+              "x": 0,
+              "y": 29,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_http_request_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job, path) > 0",
+                "legend": "{{path}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p110",
+            "type": "timeseries",
+            "title": "Logging rate",
+            "description": "Shows the rate of logging the messages by their level. Unexpected spike in rate is a good reason to check logs.",
+            "gridPos": {
+              "x": 12,
+              "y": 29,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_log_messages_total{job=~\"$job\",instance=~\"$instance\", level!=\"info\"}[$__rate_interval])) by (job, level) > 0",
+                "legend": "{{job}} - {{level}}",
+                "interval": "5m"
+              }
+            ],
+            "links": [
+              {
+                "title": "Drilldown",
+                "url": "/d/wNf0q_kZk?viewPanel=154&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "style": "bars",
+            "fill": 100,
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "mean",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "p46",
+        "type": "row",
+        "title": "Resource usage",
+        "gridPos": {
+          "x": 0,
+          "y": 37,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p112",
+            "type": "timeseries",
+            "title": "RSS memory % usage ($instance)",
+            "description": "How much resident memory (RAM) the process is actually using, compared to its allowed container or system limit.\n\n- Good: Below 70% most of the time, maybe spiking a bit under load.\n- Bad: Above 90% for more than 5 minutes = risk of out-of-memory (OOM) kill.",
+            "gridPos": {
+              "x": 0,
+              "y": 38,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    max_over_time(process_resident_memory_bytes{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n    /\n    vm_available_memory_bytes{job=~\"$job\", instance=~\"$instance\"}\n) by(job)",
+                "legend": "__auto"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "links": [
+              {
+                "title": "Drilldown - RSS memory usage",
+                "url": "/d/wNf0q_kZk?viewPanel=148&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              },
+              {
+                "title": "Drilldown - Memory usage breakdown",
+                "url": "/d/wNf0q_kZk?viewPanel=141&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p114",
+            "type": "timeseries",
+            "title": "CPU % usage ($instance)",
+            "gridPos": {
+              "x": 12,
+              "y": 38,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    rate(process_cpu_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n    /\n    process_cpu_cores_available{job=~\"$job\", instance=~\"$instance\"}\n) by(job)",
+                "legend": "__auto"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "links": [
+              {
+                "title": "Drilldown",
+                "url": "/d/wNf0q_kZk?viewPanel=151&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p123",
+            "type": "timeseries",
+            "title": "RSS anonymous memory % usage ($instance)",
+            "description": "Share for memory allocated by the process itself. When memory usage reaches 100% it will be likely OOM-killed.\nSafe memory usage % considered to be below 80%",
+            "gridPos": {
+              "x": 0,
+              "y": 46,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    max_over_time(process_resident_memory_anon_bytes{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n    /\n    vm_available_memory_bytes{job=~\"$job\", instance=~\"$instance\"}\n) by(job)",
+                "legend": "__auto"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "links": [
+              {
+                "title": "Drilldown",
+                "url": "/d/wNf0q_kZk?viewPanel=149&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p134",
+            "type": "timeseries",
+            "title": "CPU pressure",
+            "description": "CPU pressure based on [Pressure Stall Information](https://docs.kernel.org/accounting/psi.html).\n\n**Lower is better.**\n\nPressure is measured as amount of time within 1sec time window the process was:\n- waiting: at least one task in the process was ready to run (runnable) but couldn't get scheduled on the CPU.\n- stalled: all tasks in the process (except idle ones) were unable to get CPU time — a full CPU stall.\n\nIf there's a CPU burst, it's normal to see waiting or stalled > 100ms. It only becomes a concern if it consistently climbs above 50-100ms and aligns with latency spikes or GC slowdowns.",
+            "gridPos": {
+              "x": 12,
+              "y": 46,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_pressure_cpu_waiting_seconds_total{job=~\"$job\"}[$__rate_interval])) by (job, instance)",
+                "legend": "{{job}}-{{instance}} - waiting",
+                "intervalFactor": 2
+              },
+              {
+                "query": "sum(rate(process_pressure_cpu_stalled_seconds_total{job=~\"$job\"}[$__rate_interval])) by (job, instance)",
+                "legend": "{{job}}-{{instance}} - stalled",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "decimals": 0,
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p44",
+            "type": "timeseries",
+            "title": "Memory usage",
+            "gridPos": {
+              "x": 0,
+              "y": 54,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(go_memstats_sys_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job) + sum(vm_cache_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job)",
+                "legend": "{{job}} - requested from system"
+              },
+              {
+                "query": "sum(go_memstats_heap_inuse_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job) + sum(vm_cache_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job)",
+                "legend": "{{job}} - heap inuse"
+              },
+              {
+                "query": "sum(go_memstats_stack_inuse_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job)",
+                "legend": "{{job}} - stack inuse"
+              },
+              {
+                "query": "sum(process_resident_memory_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job)",
+                "legend": "{{job}} - resident"
+              },
+              {
+                "query": "sum(process_resident_memory_anon_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job)",
+                "legend": "{{job}} - resident anonymous"
+              }
+            ],
+            "unit": "bytes",
+            "min": 0,
+            "links": [
+              {
+                "title": "111",
+                "url": "111",
+                "newTab": true
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p57",
+            "type": "timeseries",
+            "title": "CPU",
+            "description": "CPU cores used by instance",
+            "gridPos": {
+              "x": 12,
+              "y": 54,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "rate(process_cpu_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])",
+                "legend": "{{instance}}"
+              },
+              {
+                "query": "min(process_cpu_cores_available{job=~\"$job\", instance=~\"$instance\"})",
+                "legend": "Limit"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "series": "Limit"
+                },
+                "color": "#F2495C"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p135",
+            "type": "timeseries",
+            "title": "Memory pressure",
+            "description": "Shows memory pressure based on [Pressure Stall Information](https://docs.kernel.org/accounting/psi.html).\n\n**Lower is better.**\n\nPressure is measured as amount of time within 1sec time window the process was:\n- waiting: at least one thread was blocked on memory.\n- stalled: every thread was blocked on memory (severe pressure).\n\nElevated memory pressure can slowdown the process performance by utilizing more disk IO. Consider increasing amount of available RAM limit or decreasing the load on the process.\n\nSee major page faults rate panel in Troubleshooting section if this metric continued to be high.",
+            "gridPos": {
+              "x": 0,
+              "y": 62,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_pressure_memory_waiting_seconds_total{job=~\"$job\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}} - waiting",
+                "intervalFactor": 2
+              },
+              {
+                "query": "sum(rate(process_pressure_memory_stalled_seconds_total{job=~\"$job\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}} - stalled",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "decimals": 0,
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p76",
+            "type": "timeseries",
+            "title": "Disk writes/reads ($instance)",
+            "description": "Shows the number of bytes read/write from the storage layer.",
+            "gridPos": {
+              "x": 12,
+              "y": 62,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_io_storage_read_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}} - read"
+              },
+              {
+                "query": "sum(rate(process_io_storage_written_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}} - write"
+              }
+            ],
+            "unit": "bytes",
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "seriesRegex": "/.*read/"
+                },
+                "valueTransform": "negativeY"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p142",
+            "type": "timeseries",
+            "title": "Open FDs usage % ($instance)",
+            "description": "Shows the percentage of open file descriptors compared to the limit set in the OS.\nReaching the limit of open files can cause various issues and must be prevented.\n\nSee how to change limits here https://medium.com/@muhammadtriwibowo/set-permanently-ulimit-n-open-files-in-ubuntu-4d61064429a",
+            "gridPos": {
+              "x": 0,
+              "y": 70,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    max_over_time(process_open_fds{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n    /\n    process_max_fds{job=~\"$job\", instance=~\"$instance\"}\n) by(job)",
+                "legend": "{{job}}",
+                "intervalFactor": 2,
+                "exemplar": true
+              }
+            ],
+            "unit": "percentunit",
+            "decimals": 2,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "seriesRegex": "/max.*/"
+                },
+                "color": "#C4162A"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p124",
+            "type": "timeseries",
+            "title": "Disk write/read calls ($instance)",
+            "description": "Shows the number of read/write syscalls such as read, pread, write, pwrite.",
+            "gridPos": {
+              "x": 12,
+              "y": 70,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_io_read_syscalls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}} - read calls"
+              },
+              {
+                "query": "sum(rate(process_io_write_syscalls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}} - write calls"
+              }
+            ],
+            "unit": "short",
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "seriesRegex": "/.*read.*/"
+                },
+                "valueTransform": "negativeY"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p47",
+            "type": "timeseries",
+            "title": "Goroutines ($instance)",
+            "gridPos": {
+              "x": 0,
+              "y": 78,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(go_goroutines{job=~\"$job\", instance=~\"$instance\"}) by(job)",
+                "legend": "{{job}}",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "decimals": 0,
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p136",
+            "type": "timeseries",
+            "title": "IO pressure",
+            "description": "Shows IO pressure based on [Pressure Stall Information](https://docs.kernel.org/accounting/psi.html).\n\n**Lower is better.**\n\nPressure is measured as amount of time within 1sec time window the process was:\n- waiting: at least one runnable thread blocked on IO (disk, NVMe, network-storage) while others could still make progress.\n- stalled: all non-idle threads simultaneously waiting on `I/O`.\n\nIf stalled > 0, consider increasing queue depth on NVMe, raising blk-mq budgets, or relaxing cgroup I/O limits.",
+            "gridPos": {
+              "x": 12,
+              "y": 78,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_pressure_io_waiting_seconds_total{job=~\"$job\"}[$__rate_interval])) by (job, instance)",
+                "legend": "{{job}} - waiting",
+                "intervalFactor": 2
+              },
+              {
+                "query": "sum(rate(process_pressure_io_stalled_seconds_total{job=~\"$job\"}[$__rate_interval])) by (job, instance)",
+                "legend": "{{job}} - stalled",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "decimals": 0,
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p143",
+            "type": "timeseries",
+            "title": "Threads ($instance)",
+            "gridPos": {
+              "x": 0,
+              "y": 86,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(max_over_time(process_num_threads{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(job)",
+                "legend": "__auto",
+                "intervalFactor": 2,
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "decimals": 0,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p37",
+            "type": "timeseries",
+            "title": "TCP connections ($instance)",
+            "gridPos": {
+              "x": 12,
+              "y": 86,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_tcplistener_conns{job=~\"$job\", instance=~\"$instance\"}) by(job)",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p125",
+            "type": "timeseries",
+            "title": "CPU spent on GC ($instance)",
+            "description": "Shows the percent of CPU spent on garbage collection.\n\nIf % is high, then CPU usage can be decreased by changing GOGC to higher values. Increasing GOGC value will increase memory usage, and decrease CPU usage.\n\nTry searching for keyword `GOGC` at https://docs.victoriametrics.com/victoriametrics/troubleshooting/ ",
+            "gridPos": {
+              "x": 0,
+              "y": 94,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n  rate(go_gc_cpu_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]) \n / rate(process_cpu_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n ) by(job)",
+                "legend": "__auto",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p49",
+            "type": "timeseries",
+            "title": "TCP connections rate ($instance)",
+            "gridPos": {
+              "x": 12,
+              "y": 94,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_tcplistener_accepts_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(job)",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p133",
+            "type": "timeseries",
+            "title": "Memory allocations rate",
+            "description": "Shows the rate of allocations in memory. Sudden increase in allocations would mean increased pressure on Go Garbage Collector and can saturate CPU resources of the application.",
+            "gridPos": {
+              "x": 0,
+              "y": 102,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(rate(go_memstats_alloc_bytes_total{job=~\"$job\"}[$__rate_interval])) by (job)",
+                "legend": "__auto",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "bytes",
+            "decimals": 0,
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p128",
+            "type": "timeseries",
+            "title": "Go scheduling latency",
+            "description": "Shows the time goroutines have spent in runnable state before actually running.\n\n**Lower is better.**\n\nHigh values or values exceeding the threshold is usually a sign of            insufficient CPU resources or CPU throttling. \n\nVerify that service has enough CPU resources. Otherwise, the service could work unreliably with delays in processing.",
+            "gridPos": {
+              "x": 12,
+              "y": 102,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(histogram_quantile(0.99, sum(rate(go_sched_latencies_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job, instance, le))) by(job)",
+                "legend": "__auto",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "s",
+            "decimals": 0,
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 0.1,
+                "color": "critical"
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p127",
+            "type": "timeseries",
+            "title": "Network usage",
+            "description": "Shows network usage by VM:\n* Writes show traffic sent to clients\n* Reads show traffic received from clients",
+            "gridPos": {
+              "x": 0,
+              "y": 110,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_tcplistener_read_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(name) * 8 > 0",
+                "legend": "read via {{name}}"
+              },
+              {
+                "query": "sum(rate(vm_tcplistener_written_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(name) * 8 > 0",
+                "legend": "write via {{name}}"
+              }
+            ],
+            "unit": "decbits",
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "seriesRegex": "/read.*/"
+                },
+                "valueTransform": "negativeY"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p71",
+        "type": "row",
+        "title": "Troubleshooting",
+        "gridPos": {
+          "x": 0,
+          "y": 38,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p66",
+            "type": "timeseries",
+            "title": "Churn rate ($instance)",
+            "description": "Shows the rate and total number of new series created over last 24h.\n\nHigh [churn rate](https://docs.victoriametrics.com/victoriametrics/faq/#what-is-high-churn-rate) tightly connected with database performance and may result in unexpected OOM's or slow queries. It is recommended to always keep an eye on this metric to avoid unexpected [cardinality](https://docs.victoriametrics.com/victoriametrics/keyconcepts/#cardinality) \"explosions\".\n\nThe higher churn rate is, the more resources required to handle it. Consider to keep the churn rate as low as possible.\n\nGood references to read:\n* https://www.robustperception.io/cardinality-is-key\n* https://www.robustperception.io/using-tsdb-analyze-to-investigate-churn-and-cardinality",
+            "gridPos": {
+              "x": 0,
+              "y": 39,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_new_timeseries_created_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) ",
+                "legend": "churn rate"
+              },
+              {
+                "query": "sum(increase(vm_new_timeseries_created_total{job=~\"$job\", instance=~\"$instance\"}[24h]))",
+                "legend": "new series over 24h"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p68",
+            "type": "timeseries",
+            "title": "Slow inserts %",
+            "description": "The percentage of [slow inserts](https://docs.victoriametrics.com/victoriametrics/faq/#what-is-a-slow-insert) compared to the total ingestion rate. \n\nThe lower the better. \n\nIn short, slow insert is a cache miss. There are following reasons for slow inserts to go up: \n* Ingestion of completely new, not seen before time series;\n* Not enough memory to maintain big enough caches for the current workload.\n\nIf percentage remains high (>10%) during extended periods of time, then it is likely more RAM is needed for optimal handling of the current number of [active time series](https://docs.victoriametrics.com/victoriametrics/faq/#what-is-an-active-time-series). \n\nSee [this issue](https://github.com/VictoriaMetrics/VictoriaMetrics/issues/3976#issuecomment-1476883183) for details.",
+            "gridPos": {
+              "x": 12,
+              "y": 39,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    rate(vm_slow_row_inserts_total{job=~\"$job\"}[$__rate_interval]) \n    / rate(vm_rows_added_to_storage_total{job=~\"$job\"}[$__rate_interval])\n)",
+                "legend": "slow inserts"
+              }
+            ],
+            "unit": "percentunit",
+            "decimals": 2,
+            "min": 0,
+            "thresholds": [
+              {
+                "value": 0.1,
+                "color": "critical"
+              }
+            ],
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "line+area",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p116",
+            "type": "timeseries",
+            "title": "Assisted merges",
+            "description": "Merge assist happens when storage can't keep up with merging parts. This is usually a sign of overload for storage.",
+            "gridPos": {
+              "x": 0,
+              "y": 47,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(increase(vm_assisted_merges_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(instance, type) > 0",
+                "legend": "{{instance}} - {{type}}",
+                "interval": "5m"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "style": "bars",
+            "fill": 100,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p60",
+            "type": "timeseries",
+            "title": "Slow queries rate",
+            "description": "Slow queries rate according to `search.logSlowQueryDuration` flag, which is `5s` by default.",
+            "gridPos": {
+              "x": 12,
+              "y": 47,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_slow_queries_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job)",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p160",
+            "type": "timeseries",
+            "title": "Cache miss ratio ($instance)",
+            "description": "Shows the percentage of missed cache requests by cache type\n\nThe lower the better.\n\nRed color means that cache's memory usage is at least 95% of its limit. Green means it is below 95%. Gray means usage is unavailable.\n\nIf misses remain high for long time period and the cache is near its limit (colored red), then it is likely more memory is required for this level of workload. Cache's memory limit depends on memory available to VictoriaMetrics component, so increasing the memory limit will automatically increase cache capacity. \n\nIf misses remain high for long time period and cache hasn't reached its limit (colored green), then it could be that workload is changing too frequently (high churn rate, unique read queries) or is inconsistent enough for caches to expire.\n\nSee more about [caches in VictoriaMetrics](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#cache-tuning).",
+            "gridPos": {
+              "x": 0,
+              "y": 55,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    (\n        rate(vm_cache_misses_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n        /\n        rate(vm_cache_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n    )\n    and\n    (\n        vm_cache_size_bytes{job=~\"$job\", instance=~\"$instance\"}\n        /\n        (vm_cache_size_max_bytes{job=~\"$job\", instance=~\"$instance\"} > 0)\n        >= 0.95\n    )\n) by(type)",
+                "legend": "{{type}}",
+                "exemplar": true
+              },
+              {
+                "query": "max(\n    (\n        rate(vm_cache_misses_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n        /\n        rate(vm_cache_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n    )\n    and\n    (\n        vm_cache_size_bytes{job=~\"$job\", instance=~\"$instance\"}\n        /\n        (vm_cache_size_max_bytes{job=~\"$job\", instance=~\"$instance\"} > 0)\n        < 0.95\n    )\n) by(type)",
+                "legend": "{{type}}",
+                "exemplar": true
+              },
+              {
+                "query": "max(\n    (\n        rate(vm_cache_misses_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n        /\n        rate(vm_cache_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])\n    )\n    unless\n    (\n        vm_cache_size_bytes{job=~\"$job\", instance=~\"$instance\"}\n        /\n        (vm_cache_size_max_bytes{job=~\"$job\", instance=~\"$instance\"} > 0)\n    )\n) by(type)",
+                "legend": "{{type}} (capacity unknown)",
+                "exemplar": true
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "query": "A"
+                },
+                "color": "#F2495C"
+              },
+              {
+                "match": {
+                  "query": "B"
+                },
+                "color": "#73BF69"
+              },
+              {
+                "match": {
+                  "query": "C"
+                },
+                "color": "#808080"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p90",
+            "type": "timeseries",
+            "title": "Cache usage % by type",
+            "description": "Shows the percentage of used cache size from the allowed size by type. \nValues close to 100% show the maximum potential utilization.\nValues close to 0% show that cache is underutilized.",
+            "gridPos": {
+              "x": 12,
+              "y": 55,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    vm_cache_size_bytes{job=~\"$job\", instance=~\"$instance\"} \n    /\n    vm_cache_size_max_bytes{job=~\"$job\", instance=~\"$instance\"}\n) by(type)",
+                "legend": "__auto"
+              }
+            ],
+            "unit": "percentunit",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "mean",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p131",
+            "type": "timeseries",
+            "title": "Samples dropped for last 1h",
+            "description": "Shows how many samples were ignored or dropped on insertion due to various reasons:\n* timestamp out of retention period or timestamp in future;\n* invalid metric name;\n* exceeding limit for labels length or number;\n* dropped by [relabeling configuration](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#relabeling).",
+            "gridPos": {
+              "x": 0,
+              "y": 64,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(increase(vm_rows_ignored_total{job=~\"$job\", instance=~\"$instance\"}[1h])) by (job, reason)",
+                "legend": "{{instance}} - {{reason}}",
+                "exemplar": true
+              },
+              {
+                "query": "sum(increase(vm_relabel_metrics_dropped_total{job=~\"$job\", instance=~\"$instance\"}[1h])) by(job)",
+                "legend": "{{job}} - relabeling"
+              }
+            ],
+            "unit": "short",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p132",
+            "type": "timeseries",
+            "title": "Deduplication rate ($instance)",
+            "description": "Shows the rate of samples dropped by [deduplication](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#deduplication) and [downsampling](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#downsampling).\n\nDownsampling works the same way as deduplication: it keeps the last sample per `interval` for each series. The difference is that it applies only to samples older than the configured `offset`. That is why samples dropped by downsampling are counted here too.\n\nShould be empty if neither `-dedup.minScrapeInterval` nor `-downsampling.period` is set.\n\nSamples are dropped in two places:\n* `type=\"merge\"` - during [background merges](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#storage). Dropped samples are permanently removed from disk.\n* `type=\"select\"` - during [read queries](https://docs.victoriametrics.com/victoriametrics/keyconcepts/#query-data). Samples are dropped only from query results, stored data is not changed.\n\nWhen historical data has to be re-processed, for example after `-downsampling.period` or `-dedup.minScrapeInterval` is enabled or increased, partitions are re-merged in background. vmstorage checks for such partitions every `-storage.finalDedupScheduleCheckInterval` (1h by default). While these partitions are re-merged, the `merge` rate can be orders of magnitude higher than usual. This is expected and lasts until all matching partitions are processed.\n\nThe more samples need to be dropped, the higher will be resource usage.",
+            "gridPos": {
+              "x": 12,
+              "y": 64,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_deduplicated_samples_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(job, type) >0",
+                "legend": "__auto",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "links": [
+              {
+                "title": "Readonly mode",
+                "url": "https://docs.victoriametrics.com/victoriametrics/cluster-victoriametrics/#readonly-mode",
+                "newTab": true
+              }
+            ],
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p126",
+            "type": "table",
+            "title": "Non-default flags",
+            "description": "Flags explicitly set to non-default values",
+            "gridPos": {
+              "x": 0,
+              "y": 72,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(flag{is_set=\"true\", job=~\"$job\", instance=~\"$instance\"}) by(job, instance, name, value)",
+                "legend": "__auto",
+                "instant": true,
+                "format": "table"
+              }
+            ],
+            "filterable": true,
+            "overrides": [
+              {
+                "match": {
+                  "field": "Time"
+                },
+                "hidden": true
+              },
+              {
+                "match": {
+                  "field": "Value"
+                },
+                "hidden": true
+              },
+              {
+                "match": {
+                  "field": "job"
+                },
+                "hidden": true
+              }
+            ]
+          },
+          {
+            "id": "p129",
+            "type": "timeseries",
+            "title": "Restarts ($job)",
+            "description": "Shows the number of restarts per job. The chart can be useful to identify periodic process restarts and correlate them with potential issues or anomalies. Normally, processes shouldn't restart unless restart was inited by user. The reason of restarts should be figured out by checking the logs of each specific service. ",
+            "gridPos": {
+              "x": 12,
+              "y": 72,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(changes(vm_app_start_timestamp{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]) > 0) by(job)",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "none",
+            "decimals": 0,
+            "lineInterpolation": "stepAfter",
+            "points": "never",
+            "axisSoftMin": 0,
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "lastNotNull"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p137",
+            "type": "timeseries",
+            "title": "Major page faults rate",
+            "description": "Major page faults occur when required data is not in physical memory and must be loaded from disk (storage or swap). It usually happens with:\n- insufficient physical memory\n- active use of swap space\n- file mapping access\n\nIt may cause significant performance slowdown if sustained high.\n\nPossible workaround:\n- Extend RAM to scale up\n- Reduce swap usage by adjusting vm.swappiness",
+            "gridPos": {
+              "x": 0,
+              "y": 80,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_major_pagefaults_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job) > 0",
+                "legend": "__auto"
+              }
+            ],
+            "links": [
+              {
+                "title": "Drilldown",
+                "url": "/d/wNf0q_kZk?viewPanel=140&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p159",
+            "type": "timeseries",
+            "title": "Fsync avg duration ($instance)",
+            "description": "Average duration of fsync system calls. Spikes or high latency indicates that storage I/O cannot keep up with the write rate, which may slow down data ingestion.\n\nIf this value is elevated:\n- Check disk-related metrics.\n- If using cloud storage, check IOPS and throughput limits.\n- If using NFS, check network performance, server resource usage, and any errors on the NFS server side.\n- Check for known bugs in the filesystem or kernel version being used.",
+            "gridPos": {
+              "x": 12,
+              "y": 80,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "rate(vm_filestream_fsync_duration_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]) / rate(vm_filestream_fsync_calls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])",
+                "legend": "{{instance}}"
+              }
+            ],
+            "unit": "s",
+            "points": "never",
+            "axisSoftMin": 0,
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipHideZeros": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "p14",
+        "type": "row",
+        "title": "Storage",
+        "gridPos": {
+          "x": 0,
+          "y": 39,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p10",
+            "type": "timeseries",
+            "title": "Datapoints ingestion rate ($instance)",
+            "description": "How many datapoints are inserted into storage per second",
+            "gridPos": {
+              "x": 0,
+              "y": 40,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_rows_inserted_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by ( job,type) > 0",
+                "legend": "{{job}} - {{type}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p73",
+            "type": "timeseries",
+            "title": "Storage full ETA ($instance)",
+            "description": "Shows the approx time needed to reach 100% of allowed disk capacity based on the following params:\n* free disk space (after -storage.minFreeDiskSpaceBytes);\n* row ingestion rate;\n* compression.",
+            "gridPos": {
+              "x": 12,
+              "y": 40,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "(vm_free_disk_space_bytes{job=~\"$job\", instance=~\"$instance\"}-vm_free_disk_space_limit_bytes{job=~\"$job\", instance=~\"$instance\"}) \n/ \nignoring(path) (\n    (rate(vm_rows_added_to_storage_total{job=~\"$job\", instance=~\"$instance\"}[1d]) - \n        sum(rate(vm_deduplicated_samples_total{job=~\"$job\", instance=~\"$instance\"}[1d])) without(type)) * \n    (\n        sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) without(type) /\n        sum(vm_rows{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) without(type)\n    )\n    +\n    rate(vm_new_timeseries_created_total{job=~\"$job\", instance=~\"$instance\"}[1d]) * \n    (\n        sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type=\"indexdb/file\"}) without(type) /\n        sum(vm_rows{job=~\"$job\", instance=~\"$instance\", type=\"indexdb/file\"}) without(type)\n    )\n) > 0",
+                "legend": "min ETA"
+              }
+            ],
+            "unit": "s",
+            "min": 0,
+            "links": [
+              {
+                "title": "Drilldown",
+                "url": "/d/wNf0q_kZk?viewPanel=150&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "min"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p144",
+            "type": "timeseries",
+            "title": "Concurrent inserts ($instance)",
+            "description": "Shows the number of data ingestion requests that are being processed at the same time, where:\n* `max` - the maximum number of requests that can be processed in parallel;\n* `current` - the number of requests currently being processed.\n\nIf `current` frequently reaches `max`, VictoriaMetrics likely doesn't have enough resources to keep up with the ingestion rate. Add more CPU (see CPU usage) or faster disks (see disk read/write panels in the Resource Usage row).\n\nThe limit can be adjusted with the `-maxConcurrentInserts` command-line flag, but this isn't recommended in general, since it may increase memory usage.",
+            "gridPos": {
+              "x": 0,
+              "y": 48,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    max_over_time(vm_concurrent_insert_current{job=~\"$job\", \n    instance=~\"$instance\"}[$__rate_interval])\n)",
+                "legend": "current",
+                "exemplar": true
+              },
+              {
+                "query": "min(vm_concurrent_insert_capacity{job=~\"$job\", instance=~\"$instance\"})",
+                "legend": "max",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "links": [
+              {
+                "title": "Related discussion",
+                "url": "https://github.com/VictoriaMetrics/VictoriaMetrics/issues/632",
+                "newTab": true
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "series": "max"
+                },
+                "color": "#C4162A"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p34",
+            "type": "timeseries",
+            "title": "Pending datapoints",
+            "description": "How many data points are in RAM queue waiting to be written into storage. The number of pending data points should be in the range from 0 to `5*<ingestion_rate>`, since VictoriaMetrics pushes pending data to persistent storage every 5 seconds. The index datapoints value in general is much lower",
+            "gridPos": {
+              "x": 12,
+              "y": 48,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "vm_pending_rows{job=~\"$job\", instance=~\"$instance\", type=\"storage\"}",
+                "legend": "{{job}} - pending datapoints"
+              },
+              {
+                "query": "vm_pending_rows{job=~\"$job\", instance=~\"$instance\", type=\"indexdb\"}",
+                "legend": "{{job}} - pending index entries"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "series": "pending index entries"
+                },
+                "unit": "none",
+                "decimals": 3
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p62",
+            "type": "timeseries",
+            "title": "Active merges ($instance)",
+            "description": "The number of on-going merges in storage nodes.  It is expected to have high numbers for `storage/small` metric.",
+            "gridPos": {
+              "x": 0,
+              "y": 56,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_active_merges{job=~\"$job\", instance=~\"$instance\"}) by(job, type)",
+                "legend": "{{job}} - {{type}}"
+              }
+            ],
+            "unit": "short",
+            "decimals": 0,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p64",
+            "type": "timeseries",
+            "title": "Merge speed",
+            "description": "The number of rows merged per second by storage nodes.",
+            "gridPos": {
+              "x": 12,
+              "y": 56,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_rows_merged_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(job, type)",
+                "legend": "{{job}} - {{type}}"
+              }
+            ],
+            "unit": "short",
+            "decimals": 0,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p145",
+            "type": "timeseries",
+            "title": "Disk space usage %  ($instance)",
+            "description": "Shows the percentage of used disk space. It is recommended to have at least 20% of free disk space for the best performance.",
+            "gridPos": {
+              "x": 0,
+              "y": 64,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance) /\n    (\n        sum(vm_free_disk_space_bytes{job=~\"$job\", instance=~\"$instance\"}-vm_free_disk_space_limit_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance) +\n        sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance)\n    ) \n)",
+                "legend": "max"
+              },
+              {
+                "query": "min(\n    sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance) /\n    (\n        sum(vm_free_disk_space_bytes{job=~\"$job\", instance=~\"$instance\"}-vm_free_disk_space_limit_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance) +\n        sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance)\n    ) \n)",
+                "legend": "min"
+              },
+              {
+                "query": "quantile(0.5,\n    sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance) /\n    (\n        sum(vm_free_disk_space_bytes{job=~\"$job\", instance=~\"$instance\"}-vm_free_disk_space_limit_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance) +\n        sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance)\n    ) \n)",
+                "legend": "median"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 80,
+                "color": "critical"
+              }
+            ],
+            "links": [
+              {
+                "title": "Drilldown",
+                "url": "/d/wNf0q_kZk?viewPanel=153&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p36",
+            "type": "timeseries",
+            "title": "LSM parts max by type ($instance)",
+            "description": "The max number of data parts of LSM tree across all storage nodes in the last [partition](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#storage).\nIncrease in number of parts (the hard limit is 512) is an evidence of slow merge performance - check the resource utilization.\n* `indexdb` - inverted index\n* `storage/small` - recently added parts of data ingested into storage (hot data)\n* `storage/big` -  small parts gradually merged into bigger parts (cold data)",
+            "gridPos": {
+              "x": 12,
+              "y": 64,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_parts{job=~\"$job\", instance=~\"$instance\", type=~\"indexdb.*\"}) by (job, type)",
+                "legend": "{{job}} - {{type}}"
+              },
+              {
+                "query": "max(vm_last_partition_parts{job=~\"$job\", instance=~\"$instance\"}) by(job, type)",
+                "legend": "{{job}} - {{type}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p146",
+            "type": "timeseries",
+            "title": "Disk space usage % by type  ($instance)",
+            "description": "Shows the percentage of used disk space by type: datapoints or indexdb. Normally, indexdb takes much less space comparing to datapoints. But with high [churn rate](https://docs.victoriametrics.com/victoriametrics/faq/#what-is-high-churn-rate) the size of the indexdb could grow significantly.\n\nThe sum of the % can be > 100% since panel shows max % per-job and per-instance. It means different instance can have different ratio between datapoints and indexdb size.",
+            "gridPos": {
+              "x": 0,
+              "y": 72,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max(\n    sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type=~\"indexdb.*\"}) by(job, instance)\n    / \n    sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance)\n)",
+                "legend": "indexdb"
+              },
+              {
+                "query": "max(\n    sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) by(job, instance)\n    / \n    sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance)\n)",
+                "legend": "datapoints"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "links": [
+              {
+                "title": "Drilldown",
+                "url": "/d/wNf0q_kZk?viewPanel=152&var-job=${__field.labels.job}&var-ds=$ds&${__url_time_range}",
+                "newTab": true
+              }
+            ],
+            "fill": 10,
+            "points": "never",
+            "stack": "percent",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p53",
+            "type": "timeseries",
+            "title": "Disk space usage - datapoints",
+            "description": "Shows amount of on-disk space occupied by data points and the remaining disk space at `-storageDataPath`. Calculation accounts for -storage.minFreeDiskSpaceBytes",
+            "gridPos": {
+              "x": 12,
+              "y": 72,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) by (job)",
+                "legend": "{{job}} - Used (datapoints)"
+              },
+              {
+                "query": "vm_free_disk_space_bytes{job=~\"$job\", instance=~\"$instance\"} - vm_free_disk_space_limit_bytes{job=~\"$job\", instance=~\"$instance\"}",
+                "legend": "{{job}} - Free"
+              },
+              {
+                "query": "sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type=~\"indexdb.*\"}) by (job)",
+                "legend": "{{job}} - Used (index)"
+              }
+            ],
+            "unit": "bytes",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p30",
+            "type": "timeseries",
+            "title": "Datapoints",
+            "description": "Shows how many datapoints are in the storage and what is average disk usage per datapoint.",
+            "gridPos": {
+              "x": 0,
+              "y": 80,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_rows{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) by (job)",
+                "legend": "{{job}} - total datapoints"
+              },
+              {
+                "query": "sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job)\n/ sum(vm_rows{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) by (job)",
+                "legend": "{{job}} - bytes-per-datapoint"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "series": "bytes-per-datapoint"
+                },
+                "unit": "bytes",
+                "decimals": 2
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p147",
+            "type": "timeseries",
+            "title": "Pending datapoints ($instance)",
+            "description": "How many data points are in RAM queue waiting to be written into storage. The number of pending data points should be in the range from 0 to `5*<ingestion_rate>`, since VictoriaMetrics pushes pending data to persistent storage every 5 seconds. The index datapoints value in general is much lower.",
+            "gridPos": {
+              "x": 12,
+              "y": 80,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(max_over_time(vm_pending_rows{job=~\"$job\", instance=~\"$instance\", type=\"storage\"}[$__rate_interval]))",
+                "legend": "pending datapoints"
+              },
+              {
+                "query": "sum(max_over_time(vm_pending_rows{job=~\"$job\", instance=~\"$instance\", type=\"indexdb\"}[$__rate_interval]))",
+                "legend": "pending index entries"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "series": "pending index entries"
+                },
+                "unit": "none",
+                "decimals": 3
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p58",
+            "type": "timeseries",
+            "title": "Rows ignored for last 1h",
+            "description": "Shows how many rows were ignored on insertion due to corrupted or out of retention timestamps and how many series were ignored on insertion or during scrape due to too long label names, values and excessive labels count.",
+            "gridPos": {
+              "x": 0,
+              "y": 88,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(increase(vm_rows_ignored_total{job=~\"$job\", instance=~\"$instance\"}[1h])) by (instance, reason)",
+                "legend": "{{instance}} - {{reason}}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 10,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p103",
+            "type": "timeseries",
+            "title": "Datapoints read per series",
+            "description": "99th percentile of number of [data samples](https://docs.victoriametrics.com/victoriametrics/keyconcepts/#raw-samples) read per queried series.",
+            "gridPos": {
+              "x": 12,
+              "y": 88,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.99, sum(rate(vm_rows_read_per_series_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job, vmrange))",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "short",
+            "decimals": 2,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p59",
+            "type": "timeseries",
+            "title": "Concurrent inserts ($instance)",
+            "description": "Shows the number of data ingestion requests that are being processed at the same time, where:\n* `max` - the maximum number of requests that can be processed in parallel;\n* `current` - the number of requests currently being processed.\n\nIf `current` frequently reaches `max`, VictoriaMetrics likely doesn't have enough resources to keep up with the ingestion rate. Add more CPU (see CPU usage) or faster disks (see disk read/write panels in the Resource Usage row).\n\nThe limit can be adjusted with the `-maxConcurrentInserts` command-line flag, but this isn't recommended in general, since it may increase memory usage.",
+            "gridPos": {
+              "x": 0,
+              "y": 96,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max_over_time(vm_concurrent_insert_capacity{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])",
+                "legend": "{{instance}} - max"
+              },
+              {
+                "query": "sum(vm_concurrent_insert_current{job=~\"$job\", instance=~\"$instance\"}) by (instance)",
+                "legend": "{{instance}} - current"
+              }
+            ],
+            "unit": "short",
+            "decimals": 0,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "series": "max"
+                },
+                "color": "#C4162A"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p105",
+            "type": "timeseries",
+            "title": "Datapoints scanned per query",
+            "description": "99th percentile of number of [data samples](https://docs.victoriametrics.com/victoriametrics/keyconcepts/#raw-samples) scanner per query.\n\nThis number can exceed number of RowsReadPerQuery if `step` query arg passed to [/api/v1/query_range](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries) is smaller than the lookbehind window set in square brackets of [rollup function](https://docs.victoriametrics.com/victoriametrics/metricsql/#rollup-functions). For example, if `increase(some_metric[1h])` is executed with the `step=5m`, then the same [data samples](https://docs.victoriametrics.com/victoriametrics/keyconcepts/#raw-samples) on a hour time range are scanned `1h/5m=12` times. See [this article](https://valyala.medium.com/how-to-optimize-promql-and-metricsql-queries-85a1b75bf986) for details.",
+            "gridPos": {
+              "x": 12,
+              "y": 96,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.99, sum(rate(vm_rows_scanned_per_query_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job, vmrange))",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "short",
+            "decimals": 2,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p99",
+            "type": "timeseries",
+            "title": "Series read per query",
+            "description": "99th percentile of number of series read per query.",
+            "gridPos": {
+              "x": 0,
+              "y": 104,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.99, sum(rate(vm_series_read_per_query_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job, vmrange))",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "short",
+            "decimals": 2,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p122",
+            "type": "timeseries",
+            "title": "Datapoints read per query",
+            "description": "99th percentile of number of [data samples](https://docs.victoriametrics.com/victoriametrics/keyconcepts/#raw-samples) read per query.",
+            "gridPos": {
+              "x": 12,
+              "y": 104,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "histogram_quantile(0.99, sum(rate(vm_rows_read_per_query_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job, vmrange))",
+                "legend": "{{job}}"
+              }
+            ],
+            "unit": "short",
+            "decimals": 2,
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p130",
+            "type": "timeseries",
+            "title": "Number of snapshots",
+            "description": "Shows number of existing [snapshots](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-work-with-snapshots).\n\nRecently made snapshots do not occupy disk space. But with time, as snapshots become older, they start to occupy more and more disk space.\n\nIt is recommended deleting old snapshots when they are no longer needed to free up disk space.",
+            "gridPos": {
+              "x": 12,
+              "y": 112,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "vm_snapshots{job=~\"$job\", instance=~\"$instance\"}",
+                "legend": "{{job}}",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p138",
+        "type": "row",
+        "title": "Drilldown",
+        "gridPos": {
+          "x": 0,
+          "y": 40,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p139",
+            "type": "text",
+            "gridPos": {
+              "x": 0,
+              "y": 41,
+              "w": 17,
+              "h": 2
+            },
+            "transparent": true,
+            "content": "Drilldown row is used by other panels on the dashboard to show more detailed metrics per-instance, or a single instance in cases like memory breakdown."
+          },
+          {
+            "id": "p140",
+            "type": "timeseries",
+            "title": "Major page faults rate",
+            "description": "Major page faults occur when required data is not in physical memory and must be loaded from disk (storage or swap). It usually happens with:\n- insufficient physical memory\n- active use of swap space\n- file mapping access\n\nIt may cause significant performance slowdown if sustained high.\n\nPossible workaround:\n- Extend RAM to scale up\n- Reduce swap usage by adjusting vm.swappiness",
+            "gridPos": {
+              "x": 0,
+              "y": 43,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_major_pagefaults_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by (job,instance) > 0",
+                "legend": "{{instance}} ({{job}})"
+              }
+            ],
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p141",
+            "type": "timeseries",
+            "title": "Memory usage breakdown",
+            "description": "This panel breaks down memory usage by type. It’s intended for inspecting a single instance.\n\nHow to use:\n- Start from the high-level RSS panel.\n- Identify an instance with unexpected or abnormal memory growth.\n- Filter to that instance to inspect the detailed breakdown.\n\nInterpretation\n- A steadily rising Go Heap usually indicates a memory leak. Collect pprof memory profile.\n- A growing Go Stack commonly points to a goroutine leak.",
+            "gridPos": {
+              "x": 12,
+              "y": 43,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "# go other\nmax(\n    go_memstats_gc_sys_bytes{job=~\"$job\", instance=~\"$instance\"} +\n    go_memstats_mspan_sys_bytes{job=~\"$job\", instance=~\"$instance\"} +\n    go_memstats_other_sys_bytes{job=~\"$job\", instance=~\"$instance\"} +\n    go_memstats_mcache_sys_bytes{job=~\"$job\", instance=~\"$instance\"}\n)",
+                "legend": "Go: Other"
+              },
+              {
+                "query": "# go stack\nmax(go_memstats_stack_inuse_bytes{job=~\"$job\", instance=~\"$instance\"})",
+                "legend": "Go: Stack"
+              },
+              {
+                "query": "#go heap inuse\nmax(\n    go_memstats_heap_inuse_bytes{job=~\"$job\", instance=~\"$instance\"}\n    +\n    (\n        go_memstats_heap_idle_bytes{job=~\"$job\", instance=~\"$instance\"}\n        -\n        go_memstats_heap_released_bytes{job=~\"$job\", instance=~\"$instance\"}\n    )\n)",
+                "legend": "Go: Heap"
+              },
+              {
+                "query": "# go heap reserved\nmax(go_memstats_heap_released_bytes{job=~\"$job\", instance=~\"$instance\"})",
+                "legend": "Go: Heap Reserved"
+              },
+              {
+                "query": "# vm cache\nmax(sum(vm_cache_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by (job, instance))",
+                "legend": "Mmap: VM Cache"
+              },
+              {
+                "query": "# file pages\nmax(process_resident_memory_file_bytes{job=~\"$job\", instance=~\"$instance\"})",
+                "legend": "File cache"
+              }
+            ],
+            "unit": "bytes",
+            "fill": 10,
+            "stack": "normal",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p148",
+            "type": "timeseries",
+            "title": "RSS memory usage ($instance)",
+            "description": "Shows the used memory (resident).\nThe application's performance will significantly degrade when memory usage is close to 100%.",
+            "gridPos": {
+              "x": 0,
+              "y": 51,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max_over_time(process_resident_memory_bytes{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])",
+                "legend": "{{instance}} ({{job}})",
+                "exemplar": true
+              }
+            ],
+            "unit": "decbytes",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p149",
+            "type": "timeseries",
+            "title": "RSS anonymous memory usage ($instance)",
+            "description": "RSS share for memory allocated by the process itself. This share cannot be freed by the OS, so it must be taken into account by OOM killer.",
+            "gridPos": {
+              "x": 12,
+              "y": 51,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "max_over_time(process_resident_memory_anon_bytes{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])",
+                "legend": "{{instance}} ({{job}})",
+                "exemplar": true
+              }
+            ],
+            "unit": "decbytes",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p150",
+            "type": "timeseries",
+            "title": "Storage full ETA ($instance)",
+            "description": "Shows the approx time needed to reach 100% of allowed disk capacity based on the following params:\n* free disk space (after -storage.minFreeDiskSpaceBytes);\n* row ingestion rate;\n* compression.",
+            "gridPos": {
+              "x": 0,
+              "y": 59,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "(vm_free_disk_space_bytes{job=~\"$job\", instance=~\"$instance\"}-vm_free_disk_space_limit_bytes{job=~\"$job\", instance=~\"$instance\"}) \n/ \nignoring(path) (\n    (rate(vm_rows_added_to_storage_total{job=~\"$job\", instance=~\"$instance\"}[1d]) - \n        sum(rate(vm_deduplicated_samples_total{job=~\"$job\", instance=~\"$instance\"}[1d])) without(type)) * \n    (\n        sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) without(type) /\n        sum(vm_rows{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) without(type)\n    )\n    +\n    rate(vm_new_timeseries_created_total{job=~\"$job\", instance=~\"$instance\"}[1d]) * \n    (\n        sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type=\"indexdb/file\"}) without(type) /\n        sum(vm_rows{job=~\"$job\", instance=~\"$instance\", type=\"indexdb/file\"}) without(type)\n    )\n) > 0",
+                "legend": "{{instance}}"
+              }
+            ],
+            "unit": "s",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "min"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p151",
+            "type": "timeseries",
+            "title": "CPU usage ($instance)",
+            "gridPos": {
+              "x": 12,
+              "y": 59,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(process_cpu_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) by(job, instance)",
+                "legend": "{{instance}} ({{job}})"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p152",
+            "type": "timeseries",
+            "title": "Disk space usage by type ($instance)",
+            "gridPos": {
+              "x": 0,
+              "y": 67,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type=~\"indexdb.*\"}) by(job, instance)",
+                "legend": "{{job}}:{{instance}} (indexdb)"
+              },
+              {
+                "query": "sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\", type!~\"indexdb.*\"}) by(job, instance)",
+                "legend": "{{job}}:{{instance}} (datapoints)"
+              }
+            ],
+            "unit": "decbytes",
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "fill": 10,
+            "points": "never",
+            "stack": "percent",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p153",
+            "type": "timeseries",
+            "title": "Disk space usage ($instance)",
+            "description": "Shows the percentage of used disk space. It is recommended to have at least 20% of free disk space for the best performance.",
+            "gridPos": {
+              "x": 12,
+              "y": 67,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(vm_data_size_bytes{job=~\"$job\", instance=~\"$instance\"}) by(job, instance)"
+              }
+            ],
+            "unit": "decbytes",
+            "min": 0,
+            "thresholds": [
+              {
+                "color": "ok"
+              }
+            ],
+            "points": "never",
+            "thresholdsStyle": "line",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p154",
+            "type": "timeseries",
+            "title": "Logging rate",
+            "description": "Shows the rate of logging the messages by their level. Unexpected spike in rate is a good reason to check logs.",
+            "gridPos": {
+              "x": 0,
+              "y": 75,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${ds}",
+            "queries": [
+              {
+                "query": "sum(rate(vm_log_messages_total{job=~\"$job\",instance=~\"$instance\", level!=\"info\"}[$__rate_interval])) by (job, instance, level, app_version, location) > 0",
+                "legend": "{{instance}} ({{job}}) - {{level}}: {{location}}",
+                "interval": "5m",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "links": [
+              {
+                "title": "Source Code",
+                "url": "https://l2s.victoriametrics.com/?app_version=${__field.labels.app_version}&location=${__field.labels.location}",
+                "newTab": true
+              }
+            ],
+            "style": "bars",
+            "fill": 100,
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max"
+              ],
+              "legendSortBy": "lastNotNull",
+              "legendSortDesc": true,
+              "tooltip": "all"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

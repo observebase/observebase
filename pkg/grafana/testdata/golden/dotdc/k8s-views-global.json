@@ -1,0 +1,2012 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "export",
+    "title": "Kubernetes / Views / Global",
+    "uid": "k8s_views_global",
+    "schema_version": 39,
+    "bytes": 81917,
+    "panels": 26,
+    "rows": 4,
+    "variables": 4
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 26,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 26,
+      "imported": 26,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p77",
+        "grafana_id": 77,
+        "grafana_path": "panels[1]",
+        "title": "Global CPU  Usage",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "Real",
+            "ref": "Real",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Requests",
+            "ref": "Requests",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Limits",
+            "ref": "Limits",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p78",
+        "grafana_id": 78,
+        "grafana_path": "panels[2]",
+        "title": "Global RAM Usage",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "Real",
+            "ref": "Real",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Requests",
+            "ref": "Requests",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Limits",
+            "ref": "Limits",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p63",
+        "grafana_id": 63,
+        "grafana_path": "panels[3]",
+        "title": "Nodes",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p52",
+        "grafana_id": 52,
+        "grafana_path": "panels[4]",
+        "title": "Kubernetes Resource Count",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "O",
+            "ref": "O",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "D",
+            "ref": "D",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "E",
+            "ref": "E",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "F",
+            "ref": "F",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "G",
+            "ref": "G",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "H",
+            "ref": "H",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "I",
+            "ref": "I",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "J",
+            "ref": "J",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "K",
+            "ref": "K",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "L",
+            "ref": "L",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "M",
+            "ref": "M",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "N",
+            "ref": "N",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p59",
+        "grafana_id": 59,
+        "grafana_path": "panels[5]",
+        "title": "Namespaces",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p37",
+        "grafana_id": 37,
+        "grafana_path": "panels[6]",
+        "title": "CPU Usage",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "Real",
+            "ref": "Real",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Requests",
+            "ref": "Requests",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Limits",
+            "ref": "Limits",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Total",
+            "ref": "Total",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p39",
+        "grafana_id": 39,
+        "grafana_path": "panels[7]",
+        "title": "RAM Usage",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "Real",
+            "ref": "Real",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Requests",
+            "ref": "Requests",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Limits",
+            "ref": "Limits",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "Total",
+            "ref": "Total",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p62",
+        "grafana_id": 62,
+        "grafana_path": "panels[8]",
+        "title": "Running Pods",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "Overview",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p72",
+        "grafana_id": 72,
+        "grafana_path": "panels[10]",
+        "title": "Cluster CPU Utilization",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p55",
+        "grafana_id": 55,
+        "grafana_path": "panels[11]",
+        "title": "Cluster Memory Utilization",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p46",
+        "grafana_id": 46,
+        "grafana_path": "panels[12]",
+        "title": "CPU Utilization by namespace",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p50",
+        "grafana_id": 50,
+        "grafana_path": "panels[13]",
+        "title": "Memory Utilization by namespace",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p54",
+        "grafana_id": 54,
+        "grafana_path": "panels[14]",
+        "title": "CPU Utilization by instance",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p73",
+        "grafana_id": 73,
+        "grafana_path": "panels[15]",
+        "title": "Memory Utilization by instance",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p82",
+        "grafana_id": 82,
+        "grafana_path": "panels[16]",
+        "title": "CPU Throttled seconds by namespace",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p83",
+        "grafana_id": 83,
+        "grafana_path": "panels[17]",
+        "title": "CPU Core Throttled by instance",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Resources",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p84",
+        "grafana_id": 84,
+        "grafana_path": "panels[19]",
+        "title": "Kubernetes Pods QoS classes",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Kubernetes",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p85",
+        "grafana_id": 85,
+        "grafana_path": "panels[20]",
+        "title": "Kubernetes Pods Status Reason",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Kubernetes",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p87",
+        "grafana_id": 87,
+        "grafana_path": "panels[21]",
+        "title": "OOM Events by namespace",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Kubernetes",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p88",
+        "grafana_id": 88,
+        "grafana_path": "panels[22]",
+        "title": "Container Restarts by namespace",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Kubernetes",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p44",
+        "grafana_id": 44,
+        "grafana_path": "panels[24]",
+        "title": "Global Network Utilization by device",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Network",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p53",
+        "grafana_id": 53,
+        "grafana_path": "panels[25]",
+        "title": "Network Saturation - Packets dropped",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Network",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p79",
+        "grafana_id": 79,
+        "grafana_path": "panels[26]",
+        "title": "Network Received by namespace",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Network",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p80",
+        "grafana_id": 80,
+        "grafana_path": "panels[27]",
+        "title": "Total Network Received (with all virtual devices) by instance",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Network",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p56",
+        "grafana_id": 56,
+        "grafana_path": "panels[28]",
+        "title": "Network Received (without loopback)  by instance",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Network",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p81",
+        "grafana_id": 81,
+        "grafana_path": "panels[29]",
+        "title": "Network Received (loopback only) by instance",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Network",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "annotations",
+        "status": "partial",
+        "reason": "Annotation queries are not imported; Observebase annotations are added with the CLI, the HTTP API or an MCP client.",
+        "paths": [
+          "annotations.list[1]",
+          "annotations.list[2]"
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=7 excluded=2 bookkeeping=7",
+    "panel panels[1] mapped=32 no_effect=1 bookkeeping=8 field_config:1 query:3",
+    "panel panels[2] mapped=33 no_effect=1 bookkeeping=8 field_config:1 query:3",
+    "panel panels[3] mapped=19 no_effect=1 bookkeeping=4 field_config:1 query:1",
+    "panel panels[4] mapped=81 default=1 no_effect=2 bookkeeping=17 field_config:1 query:15",
+    "panel panels[5] mapped=18 bookkeeping=3 field_config:1 query:1",
+    "panel panels[6] mapped=33 no_effect=1 bookkeeping=10 field_config:1 query:4",
+    "panel panels[7] mapped=33 no_effect=1 bookkeeping=10 field_config:1 query:4",
+    "panel panels[8] mapped=18 bookkeeping=3 field_config:1 query:1",
+    "panel panels[10] mapped=46 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1 transformation:1",
+    "panel panels[11] mapped=44 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1 transformation:1",
+    "panel panels[12] mapped=44 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[13] mapped=40 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[14] mapped=42 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[15] mapped=41 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[16] mapped=44 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[17] mapped=44 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[19] mapped=43 default=1 no_effect=2 bookkeeping=6 field_config:1 query:2",
+    "panel panels[20] mapped=39 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[21] mapped=40 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[22] mapped=40 default=1 no_effect=2 bookkeeping=4 field_config:1 query:1",
+    "panel panels[24] mapped=45 default=1 no_effect=2 bookkeeping=6 field_config:1 query:2",
+    "panel panels[25] mapped=44 default=1 no_effect=2 bookkeeping=6 field_config:1 query:2",
+    "panel panels[26] mapped=43 default=1 no_effect=2 bookkeeping=6 field_config:1 query:2",
+    "panel panels[27] mapped=43 default=1 no_effect=2 bookkeeping=6 field_config:1 query:2",
+    "panel panels[28] mapped=44 default=1 no_effect=2 bookkeeping=6 field_config:1 query:2",
+    "panel panels[29] mapped=44 default=1 no_effect=2 bookkeeping=6 field_config:1 query:2"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "Kubernetes / Views / Global",
+    "description": "This is a modern 'Global View' dashboard for your Kubernetes cluster(s). Made for kube-prometheus-stack and take advantage of the latest Grafana features. GitHub repository: https://github.com/dotdc/grafana-dashboards-kubernetes",
+    "tags": [
+      "kubernetes",
+      "prometheus"
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "30s",
+    "cursorSync": "crosshair",
+    "variables": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "cluster",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "label_values(kube_node_info,cluster)",
+        "sort": "alpha",
+        "allowCustomValue": true
+      },
+      {
+        "name": "resolution",
+        "type": "interval",
+        "options": [
+          "1s",
+          "15s",
+          "30s",
+          "1m",
+          "3m",
+          "5m"
+        ],
+        "default": "30s"
+      },
+      {
+        "name": "job",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "label_values(node_cpu_seconds_total{cluster=\"$cluster\"},job)",
+        "sort": "alpha",
+        "multi": true,
+        "allowCustomValue": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p67",
+        "type": "row",
+        "title": "Overview",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p77",
+            "type": "bargauge",
+            "title": "Global CPU  Usage",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 6,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "ref": "Real",
+                "query": "avg(sum by (instance, cpu) (rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])))",
+                "legend": "Real"
+              },
+              {
+                "ref": "Requests",
+                "query": "sum(kube_pod_container_resource_requests{resource=\"cpu\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1)) / sum(machine_cpu_cores{cluster=\"$cluster\"})",
+                "legend": "Requests"
+              },
+              {
+                "ref": "Limits",
+                "query": "sum(kube_pod_container_resource_limits{resource=\"cpu\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1)) / sum(machine_cpu_cores{cluster=\"$cluster\"})",
+                "legend": "Limits"
+              }
+            ],
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1,
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 80,
+                "color": "critical"
+              }
+            ],
+            "colorMode": "scheme",
+            "colorScheme": "greenYellowRed",
+            "display": {
+              "orientation": "horizontal",
+              "barStyle": "lcd"
+            }
+          },
+          {
+            "id": "p78",
+            "type": "bargauge",
+            "title": "Global RAM Usage",
+            "gridPos": {
+              "x": 6,
+              "y": 1,
+              "w": 6,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "ref": "Real",
+                "query": "sum(node_memory_MemTotal_bytes{cluster=\"$cluster\", job=\"$job\"} - node_memory_MemAvailable_bytes{cluster=\"$cluster\", job=\"$job\"}) / sum(node_memory_MemTotal_bytes{cluster=\"$cluster\", job=\"$job\"})",
+                "legend": "Real"
+              },
+              {
+                "ref": "Requests",
+                "query": "sum(kube_pod_container_resource_requests{resource=\"memory\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1)) / sum(machine_memory_bytes{cluster=\"$cluster\"})",
+                "legend": "Requests"
+              },
+              {
+                "ref": "Limits",
+                "query": "sum(kube_pod_container_resource_limits{resource=\"memory\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1)) / sum(machine_memory_bytes{cluster=\"$cluster\"})",
+                "legend": "Limits"
+              }
+            ],
+            "unit": "percentunit",
+            "decimals": 2,
+            "min": 0,
+            "max": 1,
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 80,
+                "color": "critical"
+              }
+            ],
+            "thresholdMode": "percentage",
+            "colorMode": "scheme",
+            "colorScheme": "greenYellowRed",
+            "display": {
+              "orientation": "horizontal",
+              "barStyle": "lcd"
+            }
+          },
+          {
+            "id": "p63",
+            "type": "stat",
+            "title": "Nodes",
+            "gridPos": {
+              "x": 12,
+              "y": 1,
+              "w": 2,
+              "h": 4
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "count(count by (node) (kube_node_info{cluster=\"$cluster\"}))"
+              }
+            ],
+            "thresholds": [
+              {
+                "color": "info"
+              }
+            ],
+            "noValue": "0",
+            "display": {
+              "reduce": "last",
+              "graph": false,
+              "textMode": "value",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p52",
+            "type": "timeseries",
+            "title": "Kubernetes Resource Count",
+            "gridPos": {
+              "x": 14,
+              "y": 1,
+              "w": 10,
+              "h": 12
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(kube_namespace_labels{cluster=\"$cluster\"})",
+                "legend": "Namespaces",
+                "exemplar": true
+              },
+              {
+                "query": "sum(kube_pod_container_status_running{cluster=\"$cluster\"})",
+                "legend": "Running Containers"
+              },
+              {
+                "ref": "O",
+                "query": "sum(kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"})",
+                "legend": "Running Pods"
+              },
+              {
+                "ref": "C",
+                "query": "sum(kube_service_info{cluster=\"$cluster\"})",
+                "legend": "Services"
+              },
+              {
+                "ref": "D",
+                "query": "sum(kube_endpoint_info{cluster=\"$cluster\"})",
+                "legend": "Endpoints"
+              },
+              {
+                "ref": "E",
+                "query": "sum(kube_ingress_info{cluster=\"$cluster\"})",
+                "legend": "Ingresses"
+              },
+              {
+                "ref": "F",
+                "query": "sum(kube_deployment_labels{cluster=\"$cluster\"})",
+                "legend": "Deployments"
+              },
+              {
+                "ref": "G",
+                "query": "sum(kube_statefulset_labels{cluster=\"$cluster\"})",
+                "legend": "Statefulsets"
+              },
+              {
+                "ref": "H",
+                "query": "sum(kube_daemonset_labels{cluster=\"$cluster\"})",
+                "legend": "Daemonsets"
+              },
+              {
+                "ref": "I",
+                "query": "sum(kube_persistentvolumeclaim_info{cluster=\"$cluster\"})",
+                "legend": "Persistent Volume Claims"
+              },
+              {
+                "ref": "J",
+                "query": "sum(kube_hpa_labels{cluster=\"$cluster\"})",
+                "legend": "Horizontal Pod Autoscalers"
+              },
+              {
+                "ref": "K",
+                "query": "sum(kube_configmap_info{cluster=\"$cluster\"})",
+                "legend": "Configmaps"
+              },
+              {
+                "ref": "L",
+                "query": "sum(kube_secret_info{cluster=\"$cluster\"})",
+                "legend": "Secrets"
+              },
+              {
+                "ref": "M",
+                "query": "sum(kube_networkpolicy_labels{cluster=\"$cluster\"})",
+                "legend": "Network Policies"
+              },
+              {
+                "ref": "N",
+                "query": "count(count by (node) (kube_node_info{cluster=\"$cluster\"}))",
+                "legend": "Nodes",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p59",
+            "type": "stat",
+            "title": "Namespaces",
+            "gridPos": {
+              "x": 12,
+              "y": 5,
+              "w": 2,
+              "h": 4
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "count(kube_namespace_created{cluster=\"$cluster\"})"
+              }
+            ],
+            "thresholds": [
+              {
+                "color": "info"
+              }
+            ],
+            "noValue": "0",
+            "display": {
+              "reduce": "last",
+              "graph": false,
+              "textMode": "value",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p37",
+            "type": "stat",
+            "title": "CPU Usage",
+            "gridPos": {
+              "x": 0,
+              "y": 9,
+              "w": 6,
+              "h": 4
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "ref": "Real",
+                "query": "sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval]))",
+                "legend": "Real"
+              },
+              {
+                "ref": "Requests",
+                "query": "sum(kube_pod_container_resource_requests{resource=\"cpu\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1))",
+                "legend": "Requests"
+              },
+              {
+                "ref": "Limits",
+                "query": "sum(kube_pod_container_resource_limits{resource=\"cpu\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1))",
+                "legend": "Limits"
+              },
+              {
+                "ref": "Total",
+                "query": "sum(machine_cpu_cores{cluster=\"$cluster\"})",
+                "legend": "Total"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "#ffffff"
+              }
+            ],
+            "noValue": "0",
+            "display": {
+              "colorMode": "none",
+              "graph": false,
+              "justify": "center",
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p39",
+            "type": "stat",
+            "title": "RAM Usage",
+            "gridPos": {
+              "x": 6,
+              "y": 9,
+              "w": 6,
+              "h": 4
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "ref": "Real",
+                "query": "sum(node_memory_MemTotal_bytes{cluster=\"$cluster\", job=\"$job\"} - node_memory_MemAvailable_bytes{cluster=\"$cluster\", job=\"$job\"})",
+                "legend": "Real"
+              },
+              {
+                "ref": "Requests",
+                "query": "sum(kube_pod_container_resource_requests{resource=\"memory\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1))",
+                "legend": "Requests"
+              },
+              {
+                "ref": "Limits",
+                "query": "sum(kube_pod_container_resource_limits{resource=\"memory\", cluster=\"$cluster\"} and on(namespace, pod) max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"} == 1))",
+                "legend": "Limits"
+              },
+              {
+                "ref": "Total",
+                "query": "sum(machine_memory_bytes{cluster=\"$cluster\"})",
+                "legend": "Total"
+              }
+            ],
+            "unit": "bytes",
+            "thresholds": [
+              {
+                "color": "#ffffff"
+              }
+            ],
+            "noValue": "0",
+            "display": {
+              "colorMode": "none",
+              "graph": false,
+              "wideLayout": true
+            }
+          },
+          {
+            "id": "p62",
+            "type": "stat",
+            "title": "Running Pods",
+            "gridPos": {
+              "x": 12,
+              "y": 9,
+              "w": 2,
+              "h": 4
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(kube_pod_status_phase{phase=\"Running\", cluster=\"$cluster\"})"
+              }
+            ],
+            "thresholds": [
+              {
+                "color": "info"
+              }
+            ],
+            "noValue": "0",
+            "display": {
+              "reduce": "last",
+              "graph": false,
+              "textMode": "value",
+              "wideLayout": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "p71",
+        "type": "row",
+        "title": "Resources",
+        "gridPos": {
+          "x": 0,
+          "y": 13,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p72",
+            "type": "timeseries",
+            "title": "Cluster CPU Utilization",
+            "gridPos": {
+              "x": 0,
+              "y": 14,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "avg(sum by (instance, cpu) (rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])))",
+                "legend": "CPU usage in %",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "percentunit",
+            "decimals": 2,
+            "colorMode": "scheme",
+            "colorScheme": "greenYellowRed",
+            "fill": 10,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "CPU %",
+            "thresholdsStyle": "off",
+            "transform": [
+              {
+                "type": "calculateField",
+                "alias": "CPU usage in %",
+                "reduceRow": "mean",
+                "replace": true
+              }
+            ],
+            "display": {
+              "legend": "hidden"
+            }
+          },
+          {
+            "id": "p55",
+            "type": "timeseries",
+            "title": "Cluster Memory Utilization",
+            "gridPos": {
+              "x": 12,
+              "y": 14,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(node_memory_MemTotal_bytes{cluster=\"$cluster\", job=\"$job\"} - node_memory_MemAvailable_bytes{cluster=\"$cluster\", job=\"$job\"}) / sum(node_memory_MemTotal_bytes{cluster=\"$cluster\", job=\"$job\"})",
+                "legend": "Memory usage in %",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "percentunit",
+            "colorMode": "scheme",
+            "colorScheme": "greenYellowRed",
+            "fill": 10,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "MEMORY",
+            "thresholdsStyle": "off",
+            "transform": [
+              {
+                "type": "calculateField",
+                "alias": "Memory usage in %",
+                "reduceRow": "mean",
+                "replace": true
+              }
+            ],
+            "display": {
+              "legend": "hidden",
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "legendMode": "list"
+            }
+          },
+          {
+            "id": "p46",
+            "type": "timeseries",
+            "title": "CPU Utilization by namespace",
+            "gridPos": {
+              "x": 0,
+              "y": 22,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(container_cpu_usage_seconds_total{image!=\"\", cluster=\"$cluster\"}[$__rate_interval])) by (namespace)",
+                "legend": "{{ namespace }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "none",
+            "decimals": 2,
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "CPU CORES",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true
+            }
+          },
+          {
+            "id": "p50",
+            "type": "timeseries",
+            "title": "Memory Utilization by namespace",
+            "gridPos": {
+              "x": 12,
+              "y": 22,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(container_memory_working_set_bytes{image!=\"\", cluster=\"$cluster\"}) by (namespace)",
+                "legend": "{{ namespace }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "bytes",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true
+            }
+          },
+          {
+            "id": "p54",
+            "type": "timeseries",
+            "title": "CPU Utilization by instance",
+            "gridPos": {
+              "x": 0,
+              "y": 30,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "avg(sum by (instance, cpu) (rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval]))) by (instance)",
+                "legend": "{{ node }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "percentunit",
+            "decimals": 2,
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "CPU %",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true
+            }
+          },
+          {
+            "id": "p73",
+            "type": "timeseries",
+            "title": "Memory Utilization by instance",
+            "gridPos": {
+              "x": 12,
+              "y": 30,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(node_memory_MemTotal_bytes{cluster=\"$cluster\", job=\"$job\"} - node_memory_MemAvailable_bytes{cluster=\"$cluster\", job=\"$job\"}) by (instance)",
+                "legend": "{{ instance }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "bytes",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "MEMORY",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true
+            }
+          },
+          {
+            "id": "p82",
+            "type": "timeseries",
+            "title": "CPU Throttled seconds by namespace",
+            "description": "No data is generally a good thing here.",
+            "gridPos": {
+              "x": 0,
+              "y": 38,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(container_cpu_cfs_throttled_seconds_total{image!=\"\", cluster=\"$cluster\"}[$__rate_interval])) by (namespace) > 0",
+                "legend": "{{ namespace }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "s",
+            "decimals": 2,
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "SECONDS",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p83",
+            "type": "timeseries",
+            "title": "CPU Core Throttled by instance",
+            "description": "No data is generally a good thing here.",
+            "gridPos": {
+              "x": 12,
+              "y": 38,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(node_cpu_core_throttles_total{cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (instance)",
+                "legend": "{{ instance }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "none",
+            "decimals": 2,
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "NB",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p86",
+        "type": "row",
+        "title": "Kubernetes",
+        "gridPos": {
+          "x": 0,
+          "y": 46,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p84",
+            "type": "timeseries",
+            "title": "Kubernetes Pods QoS classes",
+            "gridPos": {
+              "x": 0,
+              "y": 47,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(kube_pod_status_qos_class{cluster=\"$cluster\"}) by (qos_class)",
+                "legend": "{{ qos_class }} pods",
+                "exemplar": true
+              },
+              {
+                "query": "sum(kube_pod_info{cluster=\"$cluster\"})",
+                "legend": "Total pods"
+              }
+            ],
+            "unit": "short",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p85",
+            "type": "timeseries",
+            "title": "Kubernetes Pods Status Reason",
+            "gridPos": {
+              "x": 12,
+              "y": 47,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(kube_pod_status_reason{cluster=\"$cluster\"}) by (reason)",
+                "legend": "{{ reason }}",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p87",
+            "type": "timeseries",
+            "title": "OOM Events by namespace",
+            "description": "No data is generally a good thing here.",
+            "gridPos": {
+              "x": 0,
+              "y": 56,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(increase(container_oom_events_total{cluster=\"$cluster\"}[$__rate_interval])) by (namespace) > 0",
+                "legend": "{{ namespace }}",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "style": "points",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p88",
+            "type": "timeseries",
+            "title": "Container Restarts by namespace",
+            "description": "No data is generally a good thing here.",
+            "gridPos": {
+              "x": 12,
+              "y": 56,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(increase(kube_pod_container_status_restarts_total{cluster=\"$cluster\"}[$__rate_interval])) by (namespace) > 0",
+                "legend": "{{ namespace }}",
+                "exemplar": true
+              }
+            ],
+            "unit": "short",
+            "style": "points",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "right",
+              "legendValues": [
+                "min",
+                "max",
+                "mean"
+              ],
+              "legendSortBy": "max",
+              "legendSortDesc": true,
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p69",
+        "type": "row",
+        "title": "Network",
+        "gridPos": {
+          "x": 0,
+          "y": 65,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p44",
+            "type": "timeseries",
+            "title": "Global Network Utilization by device",
+            "description": "Dropped noisy virtual devices for readability.",
+            "gridPos": {
+              "x": 0,
+              "y": 66,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(node_network_receive_bytes_total{device!~\"(veth|azv|lxc).*\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (device)",
+                "legend": "Received : {{ device }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              },
+              {
+                "query": "- sum(rate(node_network_transmit_bytes_total{device!~\"(veth|azv|lxc).*\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (device)",
+                "legend": "Transmitted : {{ device }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "binBps",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "BANDWIDTH",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p53",
+            "type": "timeseries",
+            "title": "Network Saturation - Packets dropped",
+            "gridPos": {
+              "x": 12,
+              "y": 66,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(node_network_receive_drop_total{cluster=\"$cluster\", job=\"$job\"}[$__rate_interval]))",
+                "legend": "Packets dropped (receive)",
+                "interval": "${resolution}",
+                "exemplar": true
+              },
+              {
+                "query": "- sum(rate(node_network_transmit_drop_total{cluster=\"$cluster\", job=\"$job\"}[$__rate_interval]))",
+                "legend": "Packets dropped (transmit)",
+                "interval": "${resolution}",
+                "exemplar": true
+              }
+            ],
+            "unit": "none",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "DROPPED PACKETS",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p79",
+            "type": "timeseries",
+            "title": "Network Received by namespace",
+            "gridPos": {
+              "x": 0,
+              "y": 74,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(container_network_receive_bytes_total{cluster=\"$cluster\"}[$__rate_interval])) by (namespace)",
+                "legend": "Received : {{ namespace }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              },
+              {
+                "query": "- sum(rate(container_network_transmit_bytes_total{cluster=\"$cluster\"}[$__rate_interval])) by (namespace)",
+                "legend": "Transmitted : {{ namespace }}",
+                "interval": "${resolution}"
+              }
+            ],
+            "unit": "binBps",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "BANDWIDTH",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p80",
+            "type": "timeseries",
+            "title": "Total Network Received (with all virtual devices) by instance",
+            "gridPos": {
+              "x": 12,
+              "y": 74,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(node_network_receive_bytes_total{cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (instance)",
+                "legend": "Received bytes in {{ instance }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              },
+              {
+                "query": "- sum(rate(node_network_transmit_bytes_total{cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (instance)",
+                "legend": "Transmitted bytes in {{ instance }}",
+                "interval": "${resolution}"
+              }
+            ],
+            "unit": "binBps",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "BANDWIDTH",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p56",
+            "type": "timeseries",
+            "title": "Network Received (without loopback)  by instance",
+            "description": "Dropped noisy virtual devices for readability.",
+            "gridPos": {
+              "x": 0,
+              "y": 82,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(node_network_receive_bytes_total{device!~\"(veth|azv|lxc|lo).*\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (instance)",
+                "legend": "Received bytes in {{ instance }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              },
+              {
+                "query": "- sum(rate(node_network_transmit_bytes_total{device!~\"(veth|azv|lxc|lo).*\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (instance)",
+                "legend": "Transmitted bytes in {{ instance }}",
+                "interval": "${resolution}"
+              }
+            ],
+            "unit": "binBps",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "BANDWIDTH",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p81",
+            "type": "timeseries",
+            "title": "Network Received (loopback only) by instance",
+            "description": "Dropped noisy virtual devices for readability.",
+            "gridPos": {
+              "x": 12,
+              "y": 82,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "sum(rate(node_network_receive_bytes_total{device=\"lo\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (instance)",
+                "legend": "Received bytes in {{ instance }}",
+                "interval": "${resolution}",
+                "exemplar": true
+              },
+              {
+                "query": "- sum(rate(node_network_transmit_bytes_total{device=\"lo\", cluster=\"$cluster\", job=\"$job\"}[$__rate_interval])) by (instance)",
+                "legend": "Transmitted bytes in {{ instance }}",
+                "interval": "${resolution}"
+              }
+            ],
+            "unit": "binBps",
+            "fill": 25,
+            "lineInterpolation": "smooth",
+            "points": "never",
+            "axisLabel": "BANDWIDTH",
+            "thresholdsStyle": "off",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

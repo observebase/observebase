@@ -1,0 +1,19 @@
+{
+  "grafana": "v12.3.0",
+  "sources": [
+    "kinds/dashboard/dashboard_kind.cue",
+    "apps/dashboard/pkg/apis/dashboard/v2beta1/dashboard_spec.cue"
+  ],
+  "root": "templating.list[0]",
+  "entries": [
+    { "id": "query=staging", "path": "query", "value": "staging" },
+    { "id": "hide=0", "path": "hide", "value": 0 },
+    { "id": "hide=1", "path": "hide", "value": 1 },
+    { "id": "hide=3", "path": "hide", "value": 3 },
+    { "id": "label=Environment", "path": "label", "value": "Environment" },
+    { "id": "description=text", "path": "description", "value": "Fixed environment" },
+    { "id": "skipUrlSync=true", "path": "skipUrlSync", "value": true },
+    { "id": "current=other", "path": "current", "value": {"text": "staging", "value": "staging"}, "expect": "bookkeeping" },
+    {"id": "options=saved", "path": "options", "value": [{"selected": true, "text": "prod", "value": "prod"}], "expect": "bookkeeping"}
+  ]
+}

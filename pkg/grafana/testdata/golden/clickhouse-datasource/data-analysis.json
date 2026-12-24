@@ -1,0 +1,1394 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "ClickHouse - Data Analysis",
+    "uid": "-B3tt7a7z",
+    "schema_version": 41,
+    "bytes": 61294,
+    "panels": 16,
+    "rows": 0,
+    "variables": 3
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "grafana-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 16,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 16,
+      "imported": 16,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[0]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[1]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p22",
+        "grafana_id": 22,
+        "grafana_path": "panels[2]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p23",
+        "grafana_id": 23,
+        "grafana_path": "panels[3]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p9",
+        "grafana_id": 9,
+        "grafana_path": "panels[4]",
+        "title": "Disk usage",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p25",
+        "grafana_id": 25,
+        "grafana_path": "panels[5]",
+        "title": "Top tables by rows",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p26",
+        "grafana_id": 26,
+        "grafana_path": "panels[6]",
+        "title": "Top tables by columns",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[7]",
+        "title": "Database engines",
+        "type": "barchart",
+        "source_type": "barchart",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p11",
+        "grafana_id": 11,
+        "grafana_path": "panels[8]",
+        "title": "Table engines",
+        "type": "barchart",
+        "source_type": "barchart",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[9]",
+        "title": "Database summary",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "panels[10]",
+        "title": "Dictionaries",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p7",
+        "grafana_id": 7,
+        "grafana_path": "panels[11]",
+        "title": "Table summary",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p28",
+        "grafana_id": 28,
+        "grafana_path": "panels[12]",
+        "title": "Detached partitions",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p18",
+        "grafana_id": 18,
+        "grafana_path": "panels[13]",
+        "title": "Parts over time with row count",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p16",
+        "grafana_id": 16,
+        "grafana_path": "panels[14]",
+        "title": "Max parts per partition",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p20",
+        "grafana_id": 20,
+        "grafana_path": "panels[15]",
+        "title": "Recent part analysis",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=4 bookkeeping=6",
+    "panel panels[0] mapped=26 bookkeeping=4 field_config:1 override:1 query:1 transformation:2",
+    "panel panels[1] mapped=23 bookkeeping=4 field_config:1 override:1 query:1 transformation:1",
+    "panel panels[2] mapped=19 bookkeeping=4 field_config:1 query:1",
+    "panel panels[3] mapped=19 bookkeeping=4 field_config:1 query:1",
+    "panel panels[4] mapped=37 bookkeeping=6 field_config:1 override:5 query:1 transformation:1",
+    "panel panels[5] mapped=20 default=2 no_effect=1 bookkeeping=5 field_config:1 query:1",
+    "panel panels[6] mapped=20 default=2 no_effect=1 bookkeeping=5 field_config:1 query:1",
+    "panel panels[7] mapped=37 default=1 no_effect=1 bookkeeping=5 field_config:1 query:1",
+    "panel panels[8] mapped=37 default=1 no_effect=1 bookkeeping=5 field_config:1 query:1",
+    "panel panels[9] mapped=42 bookkeeping=6 field_config:1 override:9 query:1 transformation:1",
+    "panel panels[10] mapped=26 bookkeeping=5 field_config:1 override:3 query:1 transformation:1",
+    "panel panels[11] mapped=47 bookkeeping=6 field_config:1 override:10 query:1 transformation:1",
+    "panel panels[12] mapped=38 bookkeeping=5 field_config:1 override:9 query:1 transformation:1",
+    "panel panels[13] mapped=44 default=2 no_effect=1 bookkeeping=5 field_config:1 query:1 transformation:2",
+    "panel panels[14] mapped=22 default=2 no_effect=2 bookkeeping=5 field_config:1 query:1 transformation:1",
+    "panel panels[15] mapped=45 bookkeeping=5 field_config:1 override:10 query:1 transformation:2"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "ClickHouse - Data Analysis",
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "variables": [
+      {
+        "name": "datasource",
+        "label": "ClickHouse instance",
+        "type": "datasource",
+        "datasourceType": "clickhouse",
+        "default": "ch"
+      },
+      {
+        "name": "database",
+        "label": "Database",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT name FROM system.databases;\n",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true
+      },
+      {
+        "name": "table",
+        "label": "Table",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT name FROM system.tables WHERE database IN (${database:singlequote})",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p4",
+        "type": "stat",
+        "title": "Panel 4",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 6
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT version()",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "series": "Version"
+            },
+            "unit": "string"
+          }
+        ],
+        "transform": [
+          {
+            "type": "convertFieldType",
+            "conversions": [
+              {
+                "field": "Version",
+                "to": "string"
+              }
+            ]
+          },
+          {
+            "type": "organize",
+            "rename": {
+              "version()": "Version"
+            }
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "fields": "/.*/",
+          "colorMode": "background",
+          "orientation": "horizontal",
+          "justify": "center",
+          "wideLayout": true
+        }
+      },
+      {
+        "id": "p2",
+        "type": "stat",
+        "title": "Panel 2",
+        "gridPos": {
+          "x": 3,
+          "y": 0,
+          "w": 3,
+          "h": 6
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT uptime() as uptime",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "series": "uptime"
+            },
+            "unit": "s"
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "uptime": "Server uptime"
+            }
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "justify": "center",
+          "wideLayout": true
+        }
+      },
+      {
+        "id": "p22",
+        "type": "stat",
+        "title": "Panel 22",
+        "gridPos": {
+          "x": 6,
+          "y": 0,
+          "w": 3,
+          "h": 6
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT  sum(total_rows) as \"Total rows\" FROM system.tables WHERE database IN (${database:singlequote}) AND name IN (${table:singlequote})",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "textMode": "valueAndName",
+          "justify": "center",
+          "wideLayout": true
+        }
+      },
+      {
+        "id": "p23",
+        "type": "stat",
+        "title": "Panel 23",
+        "gridPos": {
+          "x": 9,
+          "y": 0,
+          "w": 3,
+          "h": 6
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT count() as \"Total columns\" FROM system.columns WHERE database IN (${database:singlequote}) AND table IN (${table:singlequote})",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "textMode": "valueAndName",
+          "justify": "center",
+          "wideLayout": true
+        }
+      },
+      {
+        "id": "p9",
+        "type": "table",
+        "title": "Disk usage",
+        "gridPos": {
+          "x": 12,
+          "y": 0,
+          "w": 12,
+          "h": 6
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n    name as Name,\n    path as Path,\n    free_space as Free,\n    total_space as Total,\n    1 - free_space/total_space as Used\nFROM system.disks",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          }
+        ],
+        "thresholdMode": "percentage",
+        "overrides": [
+          {
+            "match": {
+              "field": "Used"
+            },
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1,
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 0.6,
+                "color": "ok"
+              },
+              {
+                "value": 0.7,
+                "color": "warning"
+              },
+              {
+                "value": 0.75,
+                "color": "warning"
+              },
+              {
+                "value": 0.8,
+                "color": "critical"
+              }
+            ],
+            "cell": {
+              "type": "gauge",
+              "gaugeStyle": "lcd"
+            },
+            "width": 357
+          },
+          {
+            "match": {
+              "field": "Name"
+            },
+            "width": 74
+          },
+          {
+            "match": {
+              "field": "Free space"
+            },
+            "unit": "bytes",
+            "width": 96
+          },
+          {
+            "match": {
+              "field": "Path"
+            },
+            "width": 277
+          },
+          {
+            "match": {
+              "field": "Total space"
+            },
+            "unit": "bytes",
+            "width": 103
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "Free": "Free space",
+              "Total": "Total space"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p25",
+        "type": "bargauge",
+        "title": "Top tables by rows",
+        "gridPos": {
+          "x": 0,
+          "y": 6,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT concatAssumeInjective(table.database, '.', name) as name,\n       table_stats.total_rows as total_rows\nFROM system.tables table\n         LEFT JOIN ( SELECT table,\n       database,\n       sum(rows)                  as total_rows\nFROM system.parts\nWHERE table IN (${table:singlequote}) AND active AND database IN (${database:singlequote}) \nGROUP BY table, database\n ) AS table_stats ON table.name = table_stats.table AND table.database = table_stats.database\nORDER BY total_rows DESC\nLIMIT 10",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          },
+          {
+            "value": 80,
+            "color": "critical"
+          }
+        ],
+        "colorMode": "scheme",
+        "colorScheme": "greenYellowRed",
+        "display": {
+          "allValues": true,
+          "orientation": "horizontal",
+          "barStyle": "lcd"
+        }
+      },
+      {
+        "id": "p26",
+        "type": "bargauge",
+        "title": "Top tables by columns",
+        "gridPos": {
+          "x": 8,
+          "y": 6,
+          "w": 7,
+          "h": 9
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT concatAssumeInjective(table.database, '.', name) as name,\n       col_stats.col_count as total_columns\nFROM system.tables table\n         LEFT JOIN (SELECT database, table, count() as col_count FROM system.columns  GROUP BY table, database) as col_stats\n                   ON table.name = col_stats.table AND col_stats.database = table.database\nWHERE database IN (${database:singlequote}) AND name != '' AND table IN (${table:singlequote}) AND name != '' ORDER BY total_columns DESC LIMIT 10;\n",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          },
+          {
+            "value": 80,
+            "color": "critical"
+          }
+        ],
+        "colorMode": "scheme",
+        "colorScheme": "greenYellowRed",
+        "display": {
+          "allValues": true,
+          "orientation": "horizontal",
+          "barStyle": "lcd"
+        }
+      },
+      {
+        "id": "p12",
+        "type": "barchart",
+        "title": "Database engines",
+        "gridPos": {
+          "x": 15,
+          "y": 6,
+          "w": 4,
+          "h": 9
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT engine, count() \"Number of databases\" FROM system.databases WHERE name IN (${database:singlequote}) GROUP BY engine ",
+            "format": "table"
+          }
+        ],
+        "fill": 61,
+        "lineWidth": 1,
+        "axisSoftMin": 0,
+        "axisGrid": false,
+        "display": {
+          "barWidth": 1
+        }
+      },
+      {
+        "id": "p11",
+        "type": "barchart",
+        "title": "Table engines",
+        "gridPos": {
+          "x": 19,
+          "y": 6,
+          "w": 5,
+          "h": 9
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT engine, count() \"Number of tables\" FROM system.tables WHERE database IN (${database:singlequote}) AND notLike(engine,'System%')  AND name IN (${table:singlequote}) GROUP BY engine ORDER BY count() DESC",
+            "format": "table"
+          }
+        ],
+        "fill": 61,
+        "lineWidth": 1,
+        "axisSoftMin": 0,
+        "axisGrid": false
+      },
+      {
+        "id": "p6",
+        "type": "table",
+        "title": "Database summary",
+        "gridPos": {
+          "x": 0,
+          "y": 15,
+          "w": 15,
+          "h": 10
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT name,\n       engine,\n       tables,\n       partitions,\n       parts,\n       bytes_on_disk            \"disk_size\",\n       col_count,\n       total_rows,\n       data_uncompressed_bytes as \"uncompressed_size\"\nFROM system.databases db\n         LEFT JOIN ( SELECT database,\n                            uniq(table)                   \"tables\",\n                            uniq(table, partition)        \"partitions\",\n                            count()                    AS parts,\n                            sum(bytes_on_disk)            \"bytes_on_disk\",\n                            sum(data_uncompressed_bytes) as \"data_uncompressed_bytes\",\n                            sum(rows) as total_rows,\n                            max(col_count) as \"col_count\"\n                     FROM system.parts AS parts\n                               JOIN (SELECT database, count() as col_count\n                                         FROM system.columns\n                                         WHERE database IN (${database:singlequote}) AND table IN (${table:singlequote})\n                                         GROUP BY database) as col_stats\n                                        ON parts.database = col_stats.database\n                     WHERE database IN (${database:singlequote}) AND active AND table IN (${table:singlequote})\n                     GROUP BY database) AS db_stats ON db.name = db_stats.database\nWHERE database IN (${database:singlequote}) AND lower(name) != 'information_schema'\nORDER BY bytes_on_disk DESC\nLIMIT 10;",
+            "format": "table"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "field": "Engine"
+            },
+            "width": 200,
+            "filterable": true
+          },
+          {
+            "match": {
+              "field": "Number of tables"
+            },
+            "width": 128
+          },
+          {
+            "match": {
+              "field": "Total rows"
+            },
+            "width": 113
+          },
+          {
+            "match": {
+              "field": "Column count"
+            },
+            "width": 126
+          },
+          {
+            "match": {
+              "field": "Part count"
+            },
+            "width": 98
+          },
+          {
+            "match": {
+              "field": "Database"
+            },
+            "width": 205,
+            "filterable": true
+          },
+          {
+            "match": {
+              "field": "Partition count"
+            },
+            "width": 143
+          },
+          {
+            "match": {
+              "field": "Size on disk"
+            },
+            "unit": "bytes",
+            "width": 203
+          },
+          {
+            "match": {
+              "field": "Uncompressed size"
+            },
+            "unit": "bytes"
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "col_count": "Column count",
+              "disk_size": "Size on disk",
+              "engine": "Engine",
+              "name": "Database",
+              "partitions": "Partition count",
+              "parts": "Part count",
+              "tables": "Number of tables",
+              "total_rows": "Total rows",
+              "uncompressed_size": "Uncompressed size"
+            },
+            "order": [
+              "name",
+              "engine",
+              "tables",
+              "total_rows",
+              "col_count",
+              "partitions",
+              "parts",
+              "disk_size",
+              "uncompressed_size"
+            ]
+          }
+        ],
+        "display": {
+          "sortBy": "Uncompressed size",
+          "sortDesc": true
+        }
+      },
+      {
+        "id": "p14",
+        "type": "table",
+        "title": "Dictionaries",
+        "gridPos": {
+          "x": 15,
+          "y": 15,
+          "w": 9,
+          "h": 10
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT source, type, status, count() \"count\" FROM system.dictionaries GROUP BY source, type, status ORDER BY status DESC, source",
+            "format": "table"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "field": "Source"
+            },
+            "width": 85
+          },
+          {
+            "match": {
+              "field": "Type"
+            },
+            "width": 64
+          },
+          {
+            "match": {
+              "field": "Status"
+            },
+            "width": 71
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "count": "Usages",
+              "source": "Source",
+              "status": "Status",
+              "type": "Type"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p7",
+        "type": "table",
+        "title": "Table summary",
+        "gridPos": {
+          "x": 0,
+          "y": 25,
+          "w": 15,
+          "h": 10
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT name,\n       table.database,\n       engine,\n       partitions,\n       parts,\n       bytes_on_disk            \"disk_size\",\n       col_count,\n       table_stats.total_rows,\n       data_uncompressed_bytes as \"uncompressed_size\"\nFROM system.tables table\n         LEFT JOIN ( SELECT table,\n       database,\n       uniq(table, partition)        \"partitions\",\n       count()                    AS parts,\n       sum(bytes_on_disk)            \"bytes_on_disk\",\n       sum(data_uncompressed_bytes) as \"data_uncompressed_bytes\",\n       sum(rows)                  as total_rows,\n                            max(col_count) as col_count\nFROM system.parts as parts\n         LEFT JOIN (SELECT database, table, count() as col_count FROM system.columns GROUP BY table, database) as col_stats\n                   ON parts.table = col_stats.table AND col_stats.database = parts.database\nWHERE active\nGROUP BY table, database\n ) AS table_stats ON table.name = table_stats.table AND table.database = table_stats.database\nWHERE database IN (${database:singlequote}) AND lower(name) != 'information_schema' AND table IN (${table:singlequote})\nORDER BY bytes_on_disk DESC\nLIMIT 1000",
+            "format": "table"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "field": "Engine"
+            },
+            "width": 86,
+            "filterable": true
+          },
+          {
+            "match": {
+              "field": "Total rows"
+            },
+            "width": 116
+          },
+          {
+            "match": {
+              "field": "Column count"
+            },
+            "width": 156
+          },
+          {
+            "match": {
+              "field": "Partition count"
+            },
+            "width": 138
+          },
+          {
+            "match": {
+              "field": "Part count"
+            },
+            "width": 113
+          },
+          {
+            "match": {
+              "field": "Size on disk"
+            },
+            "unit": "bytes",
+            "width": 145
+          },
+          {
+            "match": {
+              "field": "Row Count"
+            },
+            "width": 109
+          },
+          {
+            "match": {
+              "field": "Database"
+            },
+            "width": 286,
+            "filterable": true
+          },
+          {
+            "match": {
+              "field": "Table"
+            },
+            "width": 236,
+            "filterable": true
+          },
+          {
+            "match": {
+              "field": "Uncompressed size"
+            },
+            "unit": "bytes",
+            "width": 171
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "col_count": "Column count",
+              "col_stats.col_count": "Column count",
+              "database": "Database",
+              "disk_size": "Size on disk",
+              "engine": "Engine",
+              "name": "Table",
+              "partitions": "Partition count",
+              "parts": "Part count",
+              "table.database": "Database",
+              "table_stats.total_rows": "Row Count",
+              "tables": "Number of tables",
+              "total_rows": "Total rows",
+              "uncompressed_size": "Uncompressed size"
+            },
+            "order": [
+              "database",
+              "name",
+              "engine",
+              "table_stats.total_rows",
+              "partitions",
+              "parts",
+              "disk_size",
+              "uncompressed_size",
+              "col_count"
+            ]
+          }
+        ],
+        "display": {
+          "sortBy": "Size on disk",
+          "sortDesc": true
+        }
+      },
+      {
+        "id": "p28",
+        "type": "table",
+        "title": "Detached partitions",
+        "gridPos": {
+          "x": 15,
+          "y": 25,
+          "w": 9,
+          "h": 10
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT database, table, partition_id, name, disk, level FROM system.detached_parts WHERE database IN (${database:singlequote}) AND table IN (${table:singlequote})",
+            "format": "table"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "field": "Database"
+            },
+            "width": 94
+          },
+          {
+            "match": {
+              "field": "Table"
+            },
+            "width": 116
+          },
+          {
+            "match": {
+              "field": "Partition id"
+            },
+            "width": 103
+          },
+          {
+            "match": {
+              "field": "Disk"
+            },
+            "width": 104
+          },
+          {
+            "match": {
+              "field": "Reason"
+            },
+            "width": 125
+          },
+          {
+            "match": {
+              "field": "Min block number"
+            },
+            "width": 141
+          },
+          {
+            "match": {
+              "field": "Max block number"
+            },
+            "width": 139
+          },
+          {
+            "match": {
+              "field": "Level"
+            },
+            "width": 89
+          },
+          {
+            "match": {
+              "field": "Name"
+            },
+            "width": 168
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "database": "Database",
+              "disk": "Disk",
+              "level": "Level",
+              "max_block_number": "Max block number",
+              "min_block_number": "Min block number",
+              "name": "Name",
+              "partition_id": "Partition id",
+              "reason": "Reason",
+              "table": "Table"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p18",
+        "type": "timeseries",
+        "title": "Parts over time with row count",
+        "gridPos": {
+          "x": 0,
+          "y": 35,
+          "w": 15,
+          "h": 11
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT modification_time as timestamp, concatAssumeInjective(database, '.', table) as table, rows FROM system.parts parts WHERE parts.database IN (${database:singlequote}) AND parts.table IN (${table:singlequote})  AND $__timeFilter(modification_time) ORDER BY modification_time ASC",
+            "format": "table"
+          }
+        ],
+        "fill": 10,
+        "points": "always",
+        "spanNulls": true,
+        "axisLabel": "Rows in part",
+        "axisWidth": 3,
+        "thresholdsStyle": "off",
+        "transform": [
+          {
+            "type": "organize",
+            "exclude": [
+              "bytes_on_disk",
+              "name"
+            ],
+            "rename": {
+              "rows": "rows in part"
+            },
+            "order": [
+              "timestamp",
+              "table",
+              "rows"
+            ]
+          },
+          {
+            "type": "prepareTimeSeries",
+            "format": "many"
+          }
+        ],
+        "display": {
+          "legend": "right",
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p16",
+        "type": "bargauge",
+        "title": "Max parts per partition",
+        "gridPos": {
+          "x": 15,
+          "y": 35,
+          "w": 9,
+          "h": 11
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT concatAssumeInjective(database, '.', table) as dbTable, count() \"partitions\", sum(part_count) \"parts\", max(part_count) \"max_parts_per_partition\"\nFROM ( SELECT database, table, count() \"part_count\"\n       FROM system.parts\n       WHERE database IN (${database:singlequote}) AND active AND table IN (${table:singlequote})\n       GROUP BY database, table, partition ) partitions\nGROUP BY database, table\nORDER BY max_parts_per_partition DESC\nLIMIT 10",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          }
+        ],
+        "thresholdMode": "percentage",
+        "colorMode": "scheme",
+        "colorScheme": "greenYellowRed",
+        "transform": [
+          {
+            "type": "organize",
+            "exclude": [
+              "partitions",
+              "parts"
+            ]
+          }
+        ],
+        "display": {
+          "allValues": true,
+          "orientation": "horizontal"
+        }
+      },
+      {
+        "id": "p20",
+        "type": "table",
+        "title": "Recent part analysis",
+        "gridPos": {
+          "x": 0,
+          "y": 46,
+          "w": 24,
+          "h": 11
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT database, table, partition_id, modification_time, name, part_type, active, level, disk_name, path, marks, rows, bytes_on_disk, refcount, min_block_number, max_block_number FROM system.parts WHERE database IN (${database:singlequote}) AND table IN (${table:singlequote})  AND modification_time > now() - INTERVAL 3 MINUTE ORDER BY modification_time DESC",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          },
+          {
+            "value": 80,
+            "color": "critical"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "field": "Active"
+            },
+            "mappings": [
+              {
+                "value": "true",
+                "color": "ok"
+              },
+              {
+                "value": "false",
+                "color": "critical"
+              }
+            ],
+            "cell": {
+              "type": "background"
+            },
+            "width": 77
+          },
+          {
+            "match": {
+              "field": "level"
+            },
+            "width": 69
+          },
+          {
+            "match": {
+              "field": "path"
+            },
+            "width": 286
+          },
+          {
+            "match": {
+              "field": "Database"
+            },
+            "width": 88
+          },
+          {
+            "match": {
+              "field": "Table"
+            },
+            "width": 111
+          },
+          {
+            "match": {
+              "field": "Partition Name"
+            },
+            "width": 226
+          },
+          {
+            "match": {
+              "field": "disk_name"
+            },
+            "width": 109
+          },
+          {
+            "match": {
+              "field": "marks"
+            },
+            "width": 65
+          },
+          {
+            "match": {
+              "field": "rows"
+            },
+            "width": 87
+          },
+          {
+            "match": {
+              "field": "bytes_on_disk"
+            },
+            "width": 112
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "exclude": [
+              "is_frozen",
+              "max_date",
+              "min_date",
+              "partition_id",
+              "refcount"
+            ],
+            "rename": {
+              "active": "Active",
+              "database": "Database",
+              "engine": "Engine",
+              "name": "Partition Name",
+              "part_type": "Partition Type",
+              "partition_id": "Partition Id",
+              "table": "Table"
+            }
+          },
+          {
+            "type": "convertFieldType",
+            "conversions": [
+              {
+                "field": "Active",
+                "to": "boolean"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

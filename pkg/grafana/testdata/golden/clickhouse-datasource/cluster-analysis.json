@@ -1,0 +1,1168 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "export",
+    "title": "ClickHouse - Cluster Analysis",
+    "uid": "_hAsuzBnz",
+    "schema_version": 36,
+    "bytes": 43348,
+    "panels": 13,
+    "rows": 0,
+    "variables": 3
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "grafana-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 13,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 13,
+      "imported": 13,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[0]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[1]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[2]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p7",
+        "grafana_id": 7,
+        "grafana_path": "panels[3]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p8",
+        "grafana_id": 8,
+        "grafana_path": "panels[4]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p9",
+        "grafana_id": 9,
+        "grafana_path": "panels[5]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p20",
+        "grafana_id": 20,
+        "grafana_path": "panels[6]",
+        "title": "Cluster Overview",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p13",
+        "grafana_id": 13,
+        "grafana_path": "panels[7]",
+        "title": "Merge progress per table",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p11",
+        "grafana_id": 11,
+        "grafana_path": "panels[8]",
+        "title": "Current merges",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "Merges",
+            "ref": "Merges",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "panels[9]",
+        "title": "Mutations parts remaining",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p15",
+        "grafana_id": 15,
+        "grafana_path": "panels[10]",
+        "title": "Current mutations",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "Merges",
+            "ref": "Merges",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p18",
+        "grafana_id": 18,
+        "grafana_path": "panels[11]",
+        "title": "Replicated tables by delay",
+        "type": "bargauge",
+        "source_type": "bargauge",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p17",
+        "grafana_id": 17,
+        "grafana_path": "panels[12]",
+        "title": "Replicated tables by delay",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=4 bookkeeping=8",
+    "panel panels[0] mapped=23 bookkeeping=4 field_config:1 override:1 query:1 transformation:2",
+    "panel panels[1] mapped=20 bookkeeping=4 field_config:1 override:1 query:1 transformation:1",
+    "panel panels[2] mapped=16 bookkeeping=4 field_config:1 query:1",
+    "panel panels[3] mapped=16 bookkeeping=4 field_config:1 query:1",
+    "panel panels[4] mapped=16 bookkeeping=4 field_config:1 query:1",
+    "panel panels[5] mapped=16 bookkeeping=4 field_config:1 query:1",
+    "panel panels[6] mapped=31 bookkeeping=4 field_config:1 override:5 query:1 transformation:1",
+    "panel panels[7] mapped=20 bookkeeping=4 field_config:1 override:1 query:1",
+    "panel panels[8] mapped=48 bookkeeping=4 field_config:1 override:12 query:1 transformation:1",
+    "panel panels[9] mapped=19 bookkeeping=4 field_config:1 override:1 query:1",
+    "panel panels[10] mapped=46 no_effect=1 bookkeeping=4 field_config:1 override:9 query:1 transformation:2",
+    "panel panels[11] mapped=19 bookkeeping=4 field_config:1 query:1 transformation:1",
+    "panel panels[12] mapped=28 bookkeeping=4 field_config:1 override:5 query:1 transformation:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "ClickHouse - Cluster Analysis",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "variables": [
+      {
+        "name": "datasource",
+        "label": "ClickHouse instance",
+        "type": "datasource",
+        "datasourceType": "clickhouse",
+        "default": "ch"
+      },
+      {
+        "name": "database",
+        "label": "Database",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT name FROM system.databases;",
+        "includeAll": true,
+        "allowCustomValue": true
+      },
+      {
+        "name": "filters",
+        "type": "adhoc",
+        "datasource": "${datasource}",
+        "applyToAll": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p2",
+        "type": "stat",
+        "title": "Panel 2",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 5
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT version()",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "series": "Version"
+            },
+            "unit": "string"
+          }
+        ],
+        "transform": [
+          {
+            "type": "convertFieldType",
+            "conversions": [
+              {
+                "field": "Version",
+                "to": "string"
+              }
+            ]
+          },
+          {
+            "type": "organize",
+            "rename": {
+              "version()": "Version"
+            }
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "fields": "/.*/",
+          "colorMode": "background",
+          "orientation": "horizontal",
+          "justify": "center"
+        }
+      },
+      {
+        "id": "p4",
+        "type": "stat",
+        "title": "Panel 4",
+        "gridPos": {
+          "x": 4,
+          "y": 0,
+          "w": 4,
+          "h": 5
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT uptime() as uptime",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "series": "uptime"
+            },
+            "unit": "s"
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "uptime": "Server uptime"
+            }
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "justify": "center"
+        }
+      },
+      {
+        "id": "p6",
+        "type": "stat",
+        "title": "Panel 6",
+        "gridPos": {
+          "x": 8,
+          "y": 0,
+          "w": 4,
+          "h": 5
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT count() as \"Number of databases\" FROM system.databases WHERE name IN (${database:singlequote})",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "justify": "center"
+        }
+      },
+      {
+        "id": "p7",
+        "type": "stat",
+        "title": "Panel 7",
+        "gridPos": {
+          "x": 12,
+          "y": 0,
+          "w": 4,
+          "h": 5
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT count() as \"Number of tables\" FROM system.tables WHERE database IN (${database:singlequote})",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "justify": "center"
+        }
+      },
+      {
+        "id": "p8",
+        "type": "stat",
+        "title": "Panel 8",
+        "gridPos": {
+          "x": 16,
+          "y": 0,
+          "w": 4,
+          "h": 5
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT sum(total_rows) as \"Number of rows\" FROM system.tables WHERE database IN (${database:singlequote});",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "justify": "center"
+        }
+      },
+      {
+        "id": "p9",
+        "type": "stat",
+        "title": "Panel 9",
+        "gridPos": {
+          "x": 20,
+          "y": 0,
+          "w": 4,
+          "h": 5
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT count() as \"Number of columns\" FROM system.columns WHERE database IN (${database:singlequote});",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background",
+          "justify": "center"
+        }
+      },
+      {
+        "id": "p20",
+        "type": "table",
+        "title": "Cluster Overview",
+        "gridPos": {
+          "x": 0,
+          "y": 5,
+          "w": 24,
+          "h": 10
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT cluster, shard_num, replica_num, host_name, host_address, port, is_local, errors_count, slowdowns_count FROM system.clusters;\n",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          },
+          {
+            "value": 80,
+            "color": "critical"
+          }
+        ],
+        "align": "center",
+        "overrides": [
+          {
+            "match": {
+              "field": "Is local"
+            },
+            "mappings": [
+              {
+                "value": "0",
+                "text": "remote",
+                "color": "critical"
+              },
+              {
+                "value": "1",
+                "text": "local",
+                "color": "ok"
+              }
+            ],
+            "cell": {
+              "type": "background"
+            }
+          },
+          {
+            "match": {
+              "field": "Errors count"
+            },
+            "colorMode": "scheme",
+            "colorScheme": "greenYellowRed",
+            "cell": {
+              "type": "background"
+            }
+          },
+          {
+            "match": {
+              "field": "Slowdowns count"
+            },
+            "colorMode": "scheme",
+            "colorScheme": "greenYellowRed",
+            "cell": {
+              "type": "background"
+            }
+          },
+          {
+            "match": {
+              "field": "Cluster"
+            },
+            "filterable": true
+          },
+          {
+            "match": {
+              "field": "Host name"
+            },
+            "filterable": true
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "cluster": "Cluster",
+              "errors_count": "Errors count",
+              "host_address": "Host address",
+              "host_name": "Host name",
+              "is_local": "Is local",
+              "port": "Port",
+              "replica_num": "Replicated number",
+              "shard_num": "Shard number",
+              "slowdowns_count": "Slowdowns count"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p13",
+        "type": "bargauge",
+        "title": "Merge progress per table",
+        "gridPos": {
+          "x": 0,
+          "y": 15,
+          "w": 5,
+          "h": 7
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT concatAssumeInjective(database, '.', table) as db_table, round(100 * progress, 1) \"progress\" FROM system.merges WHERE database IN (${database:singlequote}) ORDER BY progress DESC LIMIT 5;\n",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          }
+        ],
+        "thresholdMode": "percentage",
+        "overrides": [
+          {
+            "match": {
+              "series": "progress"
+            },
+            "unit": "percent",
+            "colorMode": "scheme",
+            "colorScheme": "redYellowGreen"
+          }
+        ],
+        "display": {
+          "allValues": true,
+          "orientation": "horizontal",
+          "barStyle": "lcd"
+        }
+      },
+      {
+        "id": "p11",
+        "type": "table",
+        "title": "Current merges",
+        "gridPos": {
+          "x": 5,
+          "y": 15,
+          "w": 19,
+          "h": 7
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "ref": "Merges",
+            "query": "SELECT concatAssumeInjective(database, '.', table) as db_table, round(elapsed, 1) \"elapsed\", round(100 * progress, 1) \"progress\", is_mutation, partition_id, result_part_path, source_part_paths, num_parts, formatReadableSize(total_size_bytes_compressed) \"total_size_compressed\", formatReadableSize(bytes_read_uncompressed) \"read_uncompressed\", formatReadableSize(bytes_written_uncompressed) \"written_uncompressed\", columns_written, formatReadableSize(memory_usage) \"memory_usage\", thread_id FROM system.merges WHERE database IN (${database:singlequote});",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          },
+          {
+            "value": 80,
+            "color": "critical"
+          }
+        ],
+        "align": "center",
+        "overrides": [
+          {
+            "match": {
+              "field": "Database"
+            },
+            "width": 78
+          },
+          {
+            "match": {
+              "field": "Table"
+            },
+            "width": 200
+          },
+          {
+            "match": {
+              "field": "Elapsed"
+            },
+            "unit": "s",
+            "width": 75
+          },
+          {
+            "match": {
+              "field": "Progress"
+            },
+            "width": 82
+          },
+          {
+            "match": {
+              "field": "Mutation"
+            },
+            "unit": "bool",
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 0,
+                "color": "critical"
+              },
+              {
+                "value": 1,
+                "color": "ok"
+              }
+            ],
+            "cell": {
+              "type": "background"
+            },
+            "width": 100
+          },
+          {
+            "match": {
+              "field": "Partition id"
+            },
+            "width": 92
+          },
+          {
+            "match": {
+              "field": "Target path"
+            },
+            "width": 396
+          },
+          {
+            "match": {
+              "field": "Num parts"
+            },
+            "width": 90
+          },
+          {
+            "match": {
+              "field": "total_size_compressed"
+            },
+            "width": 185
+          },
+          {
+            "match": {
+              "field": "Columns written"
+            },
+            "width": 198
+          },
+          {
+            "match": {
+              "field": "Total compressed size"
+            },
+            "width": 166
+          },
+          {
+            "match": {
+              "field": "Compressed size"
+            },
+            "width": 138
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "exclude": [
+              "partition_id",
+              "read_uncompressed",
+              "source_part_paths",
+              "thread_id",
+              "written_uncompressed"
+            ],
+            "rename": {
+              "columns_written": "Columns written",
+              "database": "Database",
+              "db_table": "Table",
+              "elapsed": "Elapsed",
+              "is_mutation": "Mutation",
+              "memory_usage": "Memory usage",
+              "num_parts": "Num parts",
+              "partition_id": "Partition id",
+              "progress": "Progress",
+              "result_part_path": "Target path",
+              "table": "Table",
+              "total_size_compressed": "Compressed size"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p14",
+        "type": "bargauge",
+        "title": "Mutations parts remaining",
+        "gridPos": {
+          "x": 0,
+          "y": 22,
+          "w": 5,
+          "h": 7
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT concatAssumeInjective(database, '.', table, ' - ', mutation_id) as db_table, length(parts_to_do_names) as parts_remaining FROM system.mutations WHERE parts_remaining > 0 AND database IN (${database:singlequote}) ORDER BY parts_remaining DESC;",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          }
+        ],
+        "thresholdMode": "percentage",
+        "overrides": [
+          {
+            "match": {
+              "series": "parts_remaining"
+            },
+            "min": 0
+          }
+        ],
+        "display": {
+          "allValues": true,
+          "orientation": "horizontal",
+          "barStyle": "lcd"
+        }
+      },
+      {
+        "id": "p15",
+        "type": "table",
+        "title": "Current mutations",
+        "gridPos": {
+          "x": 5,
+          "y": 22,
+          "w": 19,
+          "h": 7
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "ref": "Merges",
+            "query": "SELECT concatAssumeInjective(database, '.', table) as db_table, mutation_id, command, create_time, parts_to_do_names, is_done, latest_failed_part, if(latest_fail_time = '1970-01-01 00:00:00', 'success', 'failure') as success, if(latest_fail_time = '1970-01-01 00:00:00', '-', CAST(latest_fail_time, 'String')) as fail_time, latest_fail_reason FROM system.mutations WHERE database IN (${database:singlequote}) ORDER BY is_done ASC, create_time DESC LIMIT 10",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          },
+          {
+            "value": 80,
+            "color": "critical"
+          }
+        ],
+        "align": "center",
+        "overrides": [
+          {
+            "match": {
+              "field": "Is completed"
+            },
+            "unit": "bool",
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 0,
+                "color": "warning"
+              },
+              {
+                "value": 1,
+                "color": "ok"
+              }
+            ],
+            "cell": {
+              "type": "background"
+            },
+            "width": 100
+          },
+          {
+            "match": {
+              "field": "Database"
+            },
+            "width": 86
+          },
+          {
+            "match": {
+              "field": "Table"
+            },
+            "width": 194
+          },
+          {
+            "match": {
+              "field": "Fail time"
+            },
+            "width": 201,
+            "align": "center"
+          },
+          {
+            "match": {
+              "field": "Result"
+            },
+            "mappings": [
+              {
+                "value": "success",
+                "text": "success",
+                "color": "ok"
+              },
+              {
+                "value": "failure",
+                "text": "failure",
+                "color": "critical"
+              }
+            ],
+            "cell": {
+              "type": "background"
+            },
+            "width": 133
+          },
+          {
+            "match": {
+              "field": "Reason"
+            },
+            "width": 163
+          },
+          {
+            "match": {
+              "field": "Command"
+            },
+            "width": 300
+          },
+          {
+            "match": {
+              "field": "Mutation id"
+            },
+            "width": 157
+          },
+          {
+            "match": {
+              "field": "Create time"
+            },
+            "width": 194
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "exclude": [
+              "latest_failed_part",
+              "partition_id",
+              "parts_to_do_names",
+              "read_uncompressed",
+              "source_part_paths",
+              "thread_id",
+              "written_uncompressed"
+            ],
+            "rename": {
+              "columns_written": "Columns written",
+              "command": "Command",
+              "create_time": "Create time",
+              "database": "Database",
+              "db_table": "Table",
+              "elapsed": "Elapsed",
+              "fail_time": "Fail time",
+              "is_done": "Is completed",
+              "is_mutation": "Mutation",
+              "latest_fail_reason": "Reason",
+              "latest_fail_time": "Fail time",
+              "memory_usage": "Memory usage",
+              "mutation_id": "Mutation id",
+              "num_parts": "Num parts",
+              "partition_id": "Partition id",
+              "parts_to_do_names": "Pending parts",
+              "progress": "Progress",
+              "result_part_path": "Target path",
+              "success": "Result",
+              "table": "Table",
+              "total_size_compressed": "Compressed size"
+            },
+            "order": [
+              "db_table",
+              "mutation_id",
+              "create_time",
+              "is_done",
+              "success",
+              "command",
+              "latest_fail_reason",
+              "parts_to_do_names",
+              "latest_failed_part",
+              "fail_time"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p18",
+        "type": "bargauge",
+        "title": "Replicated tables by delay",
+        "gridPos": {
+          "x": 0,
+          "y": 29,
+          "w": 5,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT concatAssumeInjective(database, '.', table) as db_table, queue_size FROM system.replicas WHERE database IN (${database:singlequote}) ORDER BY absolute_delay DESC LIMIT 10",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "ok"
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "absolute_delay": "Delay",
+              "db_table": "Table",
+              "inserts_in_queue": "Inserts in queue",
+              "is_leader": "Leader",
+              "is_readonly": "Readonly",
+              "merges_in_queue": "Merges in queue",
+              "queue_size": "Queue size"
+            }
+          }
+        ],
+        "display": {
+          "orientation": "horizontal",
+          "barStyle": "lcd"
+        }
+      },
+      {
+        "id": "p17",
+        "type": "table",
+        "title": "Replicated tables by delay",
+        "gridPos": {
+          "x": 5,
+          "y": 29,
+          "w": 19,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT concatAssumeInjective(database, '.', table) as db_table, is_leader, is_readonly, absolute_delay, queue_size, inserts_in_queue, merges_in_queue FROM system.replicas WHERE database IN (${database:singlequote}) ORDER BY absolute_delay DESC LIMIT 10",
+            "format": "table"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "field": "Table"
+            },
+            "width": 200
+          },
+          {
+            "match": {
+              "field": "Leader"
+            },
+            "width": 122
+          },
+          {
+            "match": {
+              "field": "Readonly"
+            },
+            "width": 138
+          },
+          {
+            "match": {
+              "field": "Delay"
+            },
+            "width": 108
+          },
+          {
+            "match": {
+              "field": "Queue size"
+            },
+            "width": 113
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "absolute_delay": "Delay",
+              "db_table": "Table",
+              "inserts_in_queue": "Inserts in queue",
+              "is_leader": "Leader",
+              "is_readonly": "Readonly",
+              "merges_in_queue": "Merges in queue",
+              "queue_size": "Queue size"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

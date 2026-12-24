@@ -1,0 +1,1194 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "export",
+    "title": "OpenTelemetry Service Dashboard",
+    "uid": "otel-service-dashboard",
+    "schema_version": 39,
+    "bytes": 49488,
+    "panels": 18,
+    "rows": 5,
+    "variables": 6
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "grafana-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 18,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 18,
+      "imported": 18,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p1",
+        "grafana_id": 1,
+        "grafana_path": "panels[1]",
+        "title": "Request Rate (Server)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Server spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[2]",
+        "title": "Error Rate (Server)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Server spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[3]",
+        "title": "Duration Percentiles (Server)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Server spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p11",
+        "grafana_id": 11,
+        "grafana_path": "panels[4]",
+        "title": "Slowest Server Operations",
+        "type": "table",
+        "source_type": "table",
+        "row": "Server spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[6]",
+        "title": "Request Rate (Client)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Client spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p13",
+        "grafana_id": 13,
+        "grafana_path": "panels[7]",
+        "title": "Error Rate (Client)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Client spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "panels[8]",
+        "title": "Duration Percentiles (Client)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Client spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p15",
+        "grafana_id": 15,
+        "grafana_path": "panels[9]",
+        "title": "Slowest Client Operations",
+        "type": "table",
+        "source_type": "table",
+        "row": "Client spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[11]",
+        "title": "Top Errors",
+        "type": "table",
+        "source_type": "table",
+        "row": "Errors & recent logs: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[12]",
+        "title": "Logs for ${service}",
+        "type": "logs",
+        "source_type": "logs",
+        "row": "Errors & recent logs: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p16",
+        "grafana_id": 16,
+        "grafana_path": "panels[13].panels[0]",
+        "title": "Request Rate (Internal)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Internal spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p17",
+        "grafana_id": 17,
+        "grafana_path": "panels[13].panels[1]",
+        "title": "Error Rate (Internal)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Internal spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p18",
+        "grafana_id": 18,
+        "grafana_path": "panels[13].panels[2]",
+        "title": "Duration Percentiles (Internal)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Internal spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p19",
+        "grafana_id": 19,
+        "grafana_path": "panels[13].panels[3]",
+        "title": "Slowest Internal Operations",
+        "type": "table",
+        "source_type": "table",
+        "row": "Internal spans: ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p20",
+        "grafana_id": 20,
+        "grafana_path": "panels[14].panels[0]",
+        "title": "Message Rate (Async)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Async spans (Producer + Consumer): ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p21",
+        "grafana_id": 21,
+        "grafana_path": "panels[14].panels[1]",
+        "title": "Error Rate (Async)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Async spans (Producer + Consumer): ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p22",
+        "grafana_id": 22,
+        "grafana_path": "panels[14].panels[2]",
+        "title": "Duration Percentiles (Async)",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Async spans (Producer + Consumer): ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p23",
+        "grafana_id": 23,
+        "grafana_path": "panels[14].panels[3]",
+        "title": "Slowest Async Operations",
+        "type": "table",
+        "source_type": "table",
+        "row": "Async spans (Producer + Consumer): ${service}",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "annotations",
+        "status": "partial",
+        "reason": "Annotation queries are not imported; Observebase annotations are added with the CLI, the HTTP API or an MCP client.",
+        "paths": [
+          "annotations.list[1]"
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=8 excluded=1 bookkeeping=7",
+    "panel panels[1] mapped=14 bookkeeping=3 field_config:1 query:1",
+    "panel panels[2] mapped=16 bookkeeping=3 field_config:1 query:1",
+    "panel panels[3] mapped=16 bookkeeping=3 field_config:1 override:1 query:1",
+    "panel panels[4] mapped=16 bookkeeping=3 field_config:1 override:3 query:1",
+    "panel panels[6] mapped=14 bookkeeping=3 field_config:1 query:1",
+    "panel panels[7] mapped=16 bookkeeping=3 field_config:1 query:1",
+    "panel panels[8] mapped=16 bookkeeping=3 field_config:1 override:1 query:1",
+    "panel panels[9] mapped=16 bookkeeping=3 field_config:1 override:3 query:1",
+    "panel panels[11] mapped=14 bookkeeping=3 field_config:1 override:2 query:1",
+    "panel panels[12] mapped=13 bookkeeping=3 query:1",
+    "panel panels[13].panels[0] mapped=14 bookkeeping=3 field_config:1 query:1",
+    "panel panels[13].panels[1] mapped=16 bookkeeping=3 field_config:1 query:1",
+    "panel panels[13].panels[2] mapped=16 bookkeeping=3 field_config:1 override:1 query:1",
+    "panel panels[13].panels[3] mapped=16 bookkeeping=3 field_config:1 override:3 query:1",
+    "panel panels[14].panels[0] mapped=14 bookkeeping=3 field_config:1 query:1",
+    "panel panels[14].panels[1] mapped=16 bookkeeping=3 field_config:1 query:1",
+    "panel panels[14].panels[2] mapped=16 bookkeeping=3 field_config:1 override:1 query:1",
+    "panel panels[14].panels[3] mapped=18 bookkeeping=3 field_config:1 override:4 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "OpenTelemetry Service Dashboard",
+    "description": "Single-service deep dive: RED metrics and slowest operations broken out by SpanKind (Server, Client, Internal, Async), with errors and recent logs side by side. Click a service in Traces Explorer to land here.",
+    "tags": [
+      "clickhouse",
+      "otel",
+      "service"
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "30s",
+    "cursorSync": "tooltip",
+    "variables": [
+      {
+        "name": "datasource",
+        "label": "Data Source",
+        "type": "datasource",
+        "datasourceType": "clickhouse",
+        "default": "ch"
+      },
+      {
+        "name": "interval",
+        "label": "Min interval",
+        "type": "interval",
+        "options": [
+          "10s",
+          "30s",
+          "1m",
+          "5m",
+          "10m",
+          "30m",
+          "1h",
+          "6h",
+          "12h",
+          "1d"
+        ],
+        "auto": true,
+        "autoSteps": 30,
+        "autoMin": "10s"
+      },
+      {
+        "name": "database",
+        "label": "Database",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT database FROM system.tables WHERE name IN ('otel_logs', 'otel_traces') GROUP BY database HAVING count(DISTINCT name) = 2 ORDER BY database",
+        "sort": "alpha",
+        "allowCustomValue": true
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT DISTINCT ServiceName FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) ORDER BY ServiceName",
+        "sort": "alpha",
+        "refresh": "timeRange",
+        "allowCustomValue": true
+      },
+      {
+        "name": "operation",
+        "label": "Operation",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT DISTINCT SpanName FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} ORDER BY SpanName",
+        "sort": "alpha",
+        "refresh": "timeRange",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true
+      },
+      {
+        "name": "search",
+        "label": "Search",
+        "description": "Free-text search applied to SpanName on trace panels and to log Body on the Logs panel. Leave blank to disable.",
+        "type": "textbox"
+      }
+    ],
+    "links": [
+      {
+        "type": "dashboards",
+        "title": "OpenTelemetry Dashboards",
+        "tags": [
+          "clickhouse",
+          "otel"
+        ],
+        "asDropdown": true,
+        "keepTime": true,
+        "includeVars": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p100",
+        "type": "row",
+        "title": "Server spans: ${service}",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "type": "timeseries",
+            "title": "Request Rate (Server)",
+            "description": "Server spans per second for ${service}: incoming requests this service handles. The R in RED.",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, count() / $__interval_s AS rps FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Server' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "reqps",
+            "fill": 10,
+            "points": "never",
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p2",
+            "type": "timeseries",
+            "title": "Error Rate (Server)",
+            "description": "Fraction of Server spans for ${service} with StatusCode = 'Error'. The E in RED.",
+            "gridPos": {
+              "x": 8,
+              "y": 1,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, countIf(StatusCode IN ('Error', 'STATUS_CODE_ERROR')) / count() AS error_rate FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Server' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "percentunit",
+            "color": "#F2495C",
+            "fill": 20,
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p3",
+            "type": "timeseries",
+            "title": "Duration Percentiles (Server)",
+            "description": "P50, P90 (solid) and P99 (dashed orange) Server span duration for ${service}. The D in RED.",
+            "gridPos": {
+              "x": 16,
+              "y": 1,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, quantile(0.5)(Duration) AS p50, quantile(0.9)(Duration) AS p90, quantile(0.99)(Duration) AS p99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Server' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "ns",
+            "fill": 5,
+            "overrides": [
+              {
+                "match": {
+                  "series": "p99"
+                },
+                "color": "#FF9830",
+                "lineStyle": "dashed"
+              }
+            ],
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p11",
+            "type": "table",
+            "title": "Slowest Server Operations",
+            "description": "Server operations for ${service} ranked by P99 duration. Click an operation to open the matching trace search in Traces Explorer.",
+            "gridPos": {
+              "x": 0,
+              "y": 8,
+              "w": 24,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT SpanName AS Operation, count() AS Count, quantile(0.5)(Duration) AS P50, quantile(0.99)(Duration) AS P99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Server' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY SpanName ORDER BY P99 DESC LIMIT 20",
+                "format": "table"
+              }
+            ],
+            "filterable": true,
+            "overrides": [
+              {
+                "match": {
+                  "field": "P50"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "P99"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "Operation"
+                },
+                "links": [
+                  {
+                    "title": "View traces for ${__value.raw}",
+                    "url": "/d/otel-traces-explorer?var-service=${service}&var-operation=${__value.raw}&${__url_time_range}&var-datasource=${datasource}&var-database=${database}&var-interval=${interval}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p101",
+        "type": "row",
+        "title": "Client spans: ${service}",
+        "gridPos": {
+          "x": 0,
+          "y": 15,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p12",
+            "type": "timeseries",
+            "title": "Request Rate (Client)",
+            "description": "Client spans per second for ${service}: outgoing requests this service makes to its dependencies. The R in RED.",
+            "gridPos": {
+              "x": 0,
+              "y": 16,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, count() / $__interval_s AS rps FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Client' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "reqps",
+            "fill": 10,
+            "points": "never",
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p13",
+            "type": "timeseries",
+            "title": "Error Rate (Client)",
+            "description": "Fraction of Client spans for ${service} with StatusCode = 'Error'. The E in RED.",
+            "gridPos": {
+              "x": 8,
+              "y": 16,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, countIf(StatusCode IN ('Error', 'STATUS_CODE_ERROR')) / count() AS error_rate FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Client' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "percentunit",
+            "color": "#F2495C",
+            "fill": 20,
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p14",
+            "type": "timeseries",
+            "title": "Duration Percentiles (Client)",
+            "description": "P50, P90 (solid) and P99 (dashed orange) Client span duration for ${service}. The D in RED.",
+            "gridPos": {
+              "x": 16,
+              "y": 16,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, quantile(0.5)(Duration) AS p50, quantile(0.9)(Duration) AS p90, quantile(0.99)(Duration) AS p99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Client' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "ns",
+            "fill": 5,
+            "overrides": [
+              {
+                "match": {
+                  "series": "p99"
+                },
+                "color": "#FF9830",
+                "lineStyle": "dashed"
+              }
+            ],
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p15",
+            "type": "table",
+            "title": "Slowest Client Operations",
+            "description": "Client operations for ${service} ranked by P99 duration. Use these to spot slow dependencies. Click an operation to open the matching trace search in Traces Explorer.",
+            "gridPos": {
+              "x": 0,
+              "y": 23,
+              "w": 24,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT SpanName AS Operation, count() AS Count, quantile(0.5)(Duration) AS P50, quantile(0.99)(Duration) AS P99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Client' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY SpanName ORDER BY P99 DESC LIMIT 20",
+                "format": "table"
+              }
+            ],
+            "filterable": true,
+            "overrides": [
+              {
+                "match": {
+                  "field": "P50"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "P99"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "Operation"
+                },
+                "links": [
+                  {
+                    "title": "View traces for ${__value.raw}",
+                    "url": "/d/otel-traces-explorer?var-service=${service}&var-operation=${__value.raw}&${__url_time_range}&var-datasource=${datasource}&var-database=${database}&var-interval=${interval}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p102",
+        "type": "row",
+        "title": "Errors & recent logs: ${service}",
+        "gridPos": {
+          "x": 0,
+          "y": 30,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p4",
+            "type": "table",
+            "title": "Top Errors",
+            "description": "Operations with errors for ${service}, ranked by error count, with the SpanKind that produced them. Click an operation to open the matching trace search in Traces Explorer.",
+            "gridPos": {
+              "x": 0,
+              "y": 31,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT SpanName AS Operation, SpanKind AS Kind, StatusMessage AS Error, count() AS Count, max(Timestamp) AS \"Last Seen\" FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND StatusCode IN ('Error', 'STATUS_CODE_ERROR') AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY SpanName, SpanKind, StatusMessage ORDER BY Count DESC LIMIT 20",
+                "format": "table"
+              }
+            ],
+            "filterable": true,
+            "overrides": [
+              {
+                "match": {
+                  "field": "Kind"
+                },
+                "width": 90
+              },
+              {
+                "match": {
+                  "field": "Operation"
+                },
+                "links": [
+                  {
+                    "title": "View traces for ${__value.raw}",
+                    "url": "/d/otel-traces-explorer?var-service=${service}&var-operation=${__value.raw}&${__url_time_range}&var-datasource=${datasource}&var-database=${database}&var-interval=${interval}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "logs",
+            "title": "Logs for ${service}",
+            "description": "Recent logs for ${service}. Click a row to expand attributes.",
+            "gridPos": {
+              "x": 12,
+              "y": 31,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT Timestamp AS timestamp, Body AS body, SeverityText AS level, ServiceName, TraceId, SpanId FROM ${database}.otel_logs WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND $__conditionalAll(positionCaseInsensitive(Body, '$search') > 0, $search) ORDER BY Timestamp DESC LIMIT 200",
+                "format": "logs"
+              }
+            ],
+            "display": {
+              "wrap": true,
+              "showTime": true,
+              "showLabels": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "p103",
+        "type": "row",
+        "title": "Internal spans: ${service}",
+        "gridPos": {
+          "x": 0,
+          "y": 41,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p16",
+            "type": "timeseries",
+            "title": "Request Rate (Internal)",
+            "description": "Internal spans per second for ${service}: in-process work (function-level instrumentation, no network).",
+            "gridPos": {
+              "x": 0,
+              "y": 42,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, count() / $__interval_s AS rps FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Internal' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "reqps",
+            "fill": 10,
+            "points": "never",
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p17",
+            "type": "timeseries",
+            "title": "Error Rate (Internal)",
+            "description": "Fraction of Internal spans for ${service} with StatusCode = 'Error'.",
+            "gridPos": {
+              "x": 8,
+              "y": 42,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, countIf(StatusCode IN ('Error', 'STATUS_CODE_ERROR')) / count() AS error_rate FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Internal' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "percentunit",
+            "color": "#F2495C",
+            "fill": 20,
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p18",
+            "type": "timeseries",
+            "title": "Duration Percentiles (Internal)",
+            "description": "P50, P90 (solid) and P99 (dashed orange) Internal span duration for ${service}.",
+            "gridPos": {
+              "x": 16,
+              "y": 42,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, quantile(0.5)(Duration) AS p50, quantile(0.9)(Duration) AS p90, quantile(0.99)(Duration) AS p99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Internal' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "ns",
+            "fill": 5,
+            "overrides": [
+              {
+                "match": {
+                  "series": "p99"
+                },
+                "color": "#FF9830",
+                "lineStyle": "dashed"
+              }
+            ],
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p19",
+            "type": "table",
+            "title": "Slowest Internal Operations",
+            "description": "Internal operations for ${service} ranked by P99 duration. Click an operation to open the matching trace search in Traces Explorer.",
+            "gridPos": {
+              "x": 0,
+              "y": 49,
+              "w": 24,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT SpanName AS Operation, count() AS Count, quantile(0.5)(Duration) AS P50, quantile(0.99)(Duration) AS P99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind = 'Internal' AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY SpanName ORDER BY P99 DESC LIMIT 20",
+                "format": "table"
+              }
+            ],
+            "filterable": true,
+            "overrides": [
+              {
+                "match": {
+                  "field": "P50"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "P99"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "Operation"
+                },
+                "links": [
+                  {
+                    "title": "View traces for ${__value.raw}",
+                    "url": "/d/otel-traces-explorer?var-service=${service}&var-operation=${__value.raw}&${__url_time_range}&var-datasource=${datasource}&var-database=${database}&var-interval=${interval}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p104",
+        "type": "row",
+        "title": "Async spans (Producer + Consumer): ${service}",
+        "gridPos": {
+          "x": 0,
+          "y": 42,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p20",
+            "type": "timeseries",
+            "title": "Message Rate (Async)",
+            "description": "Async spans (Producer + Consumer) per second for ${service}: message production and consumption against queues / event buses.",
+            "gridPos": {
+              "x": 0,
+              "y": 43,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, count() / $__interval_s AS rps FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind IN ('Producer', 'Consumer') AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "reqps",
+            "fill": 10,
+            "points": "never",
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p21",
+            "type": "timeseries",
+            "title": "Error Rate (Async)",
+            "description": "Fraction of Async (Producer + Consumer) spans for ${service} with StatusCode = 'Error'.",
+            "gridPos": {
+              "x": 8,
+              "y": 43,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, countIf(StatusCode IN ('Error', 'STATUS_CODE_ERROR')) / count() AS error_rate FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind IN ('Producer', 'Consumer') AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "percentunit",
+            "color": "#F2495C",
+            "fill": 20,
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p22",
+            "type": "timeseries",
+            "title": "Duration Percentiles (Async)",
+            "description": "P50, P90 (solid) and P99 (dashed orange) Async span duration for ${service}.",
+            "gridPos": {
+              "x": 16,
+              "y": 43,
+              "w": 8,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT toStartOfInterval(Timestamp, INTERVAL $__interval_s second) AS time, quantile(0.5)(Duration) AS p50, quantile(0.9)(Duration) AS p90, quantile(0.99)(Duration) AS p99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind IN ('Producer', 'Consumer') AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY time ORDER BY time"
+              }
+            ],
+            "unit": "ns",
+            "fill": 5,
+            "overrides": [
+              {
+                "match": {
+                  "series": "p99"
+                },
+                "color": "#FF9830",
+                "lineStyle": "dashed"
+              }
+            ],
+            "interval": "${interval}",
+            "display": {
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p23",
+            "type": "table",
+            "title": "Slowest Async Operations",
+            "description": "Async (Producer + Consumer) operations for ${service} ranked by P99 duration. The Kind column tells you whether each row is a Producer or a Consumer.",
+            "gridPos": {
+              "x": 0,
+              "y": 50,
+              "w": 24,
+              "h": 7
+            },
+            "datasource": "${datasource}",
+            "queries": [
+              {
+                "query": "SELECT SpanName AS Operation, SpanKind AS Kind, count() AS Count, quantile(0.5)(Duration) AS P50, quantile(0.99)(Duration) AS P99 FROM ${database}.otel_traces WHERE $__timeFilter(Timestamp) AND ServiceName = ${service:singlequote} AND SpanKind IN ('Producer', 'Consumer') AND $__conditionalAll(SpanName IN (${operation:singlequote}), $operation) AND $__conditionalAll(positionCaseInsensitive(SpanName, '$search') > 0, $search) GROUP BY SpanName, SpanKind ORDER BY P99 DESC LIMIT 20",
+                "format": "table"
+              }
+            ],
+            "filterable": true,
+            "overrides": [
+              {
+                "match": {
+                  "field": "Kind"
+                },
+                "width": 90
+              },
+              {
+                "match": {
+                  "field": "P50"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "P99"
+                },
+                "unit": "ns"
+              },
+              {
+                "match": {
+                  "field": "Operation"
+                },
+                "links": [
+                  {
+                    "title": "View traces for ${__value.raw}",
+                    "url": "/d/otel-traces-explorer?var-service=${service}&var-operation=${__value.raw}&${__url_time_range}&var-datasource=${datasource}&var-database=${database}&var-interval=${interval}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

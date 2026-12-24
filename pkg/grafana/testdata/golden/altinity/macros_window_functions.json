@@ -1,0 +1,1086 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "window functions",
+    "uid": "de6482iletr0gc",
+    "schema_version": 40,
+    "bytes": 89062,
+    "panels": 24,
+    "rows": 0,
+    "variables": 0
+  },
+  "datasources": [
+    {
+      "key": "PFA2E00E697AAEA0A",
+      "name": null,
+      "type": "vertamedia-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 24,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 24,
+      "imported": 24,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p1",
+        "grafana_id": 1,
+        "grafana_path": "panels[0]",
+        "title": "$delta",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$delta(Value) FROM $table -> SELECT t, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS max_0_Delta FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[1]",
+        "title": "$delta - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$delta(Value) FROM $table -> SELECT t, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS max_0_Delta FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p21",
+        "grafana_id": 21,
+        "grafana_path": "panels[2]",
+        "title": "$deltaColumns",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$deltaColumns(Name, Value) FROM $table -> SELECT t, toString(Name) AS Name, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p22",
+        "grafana_id": 22,
+        "grafana_path": "panels[3]",
+        "title": "$deltaColumns - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$deltaColumns(Name, Value) FROM $table -> SELECT t, toString(Name) AS Name, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p23",
+        "grafana_id": 23,
+        "grafana_path": "panels[4]",
+        "title": "$deltaColumnsAggregated",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$deltaColumnsAggregated(Name, 'test2' AS subName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValueDelta) AS ValueDeltaAgg FROM (SELECT t, Name, subName, Value - lagInFrame(Value, 1, Value) OVER w AS ValueDelta FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p24",
+        "grafana_id": 24,
+        "grafana_path": "panels[5]",
+        "title": "$deltaColumnsAggregated - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$deltaColumnsAggregated(Name, 'test2' AS subName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValueDelta) AS ValueDeltaAgg FROM (SELECT t, Name, subName, Value - lagInFrame(Value, 1, Value) OVER w AS ValueDelta FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[6]",
+        "title": "$increase",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$increase(Value) FROM $table -> SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS max_0_Increase FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[7]",
+        "title": "$increase - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$increase(Value) FROM $table -> SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS max_0_Increase FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p17",
+        "grafana_id": 17,
+        "grafana_path": "panels[8]",
+        "title": "$increaseColumns",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$increaseColumns(Name, Value) FROM $table -> SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p18",
+        "grafana_id": 18,
+        "grafana_path": "panels[9]",
+        "title": "$increaseColumns - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$increaseColumns(Name, Value) FROM $table -> SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p19",
+        "grafana_id": 19,
+        "grafana_path": "panels[10]",
+        "title": "$increaseColumnsAggregated",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$increaseColumnsAggregated(Name, 'test2' AS subName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValueIncrease) AS ValueIncreaseAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, 0, Value - lagInFrame(Value, 1, Value) OVER w) AS ValueIncrease FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p20",
+        "grafana_id": 20,
+        "grafana_path": "panels[11]",
+        "title": "$increaseColumnsAggregated - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$increaseColumnsAggregated(Name, 'test2' AS subName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValueIncrease) AS ValueIncreaseAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, 0, Value - lagInFrame(Value, 1, Value) OVER w) AS ValueIncrease FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p5",
+        "grafana_id": 5,
+        "grafana_path": "panels[12]",
+        "title": "$perSecond",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$perSecond(Value) FROM $table -> SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS max_0_PerSecond FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[13]",
+        "title": "$perSecond - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$perSecond(Value) FROM $table -> SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS max_0_PerSecond FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p13",
+        "grafana_id": 13,
+        "grafana_path": "panels[14]",
+        "title": "$perSecondColumns",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$perSecondColumns(Name, Value) FROM $table -> SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "panels[15]",
+        "title": "$perSecondColumns - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$perSecondColumns(Name, Value) FROM $table -> SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p15",
+        "grafana_id": 15,
+        "grafana_path": "panels[16]",
+        "title": "$perSecondColumnsAggregated",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$perSecondColumnsAggregated(Name, 'test2' AS subName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValuePerSecond) AS ValuePerSecondAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, nan, (Value - lagInFrame(Value, 1, Value) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS ValuePerSecond FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p16",
+        "grafana_id": 16,
+        "grafana_path": "panels[17]",
+        "title": "$perSecondColumnsAggregated - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$perSecondColumnsAggregated(Name, 'test2' AS subName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValuePerSecond) AS ValuePerSecondAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, nan, (Value - lagInFrame(Value, 1, Value) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS ValuePerSecond FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p7",
+        "grafana_id": 7,
+        "grafana_path": "panels[18]",
+        "title": "$rate",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rate(sum(Value) AS vSumValue) FROM $table -> SELECT t, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS vSumValueRate FROM (SELECT $__timeInterval(EventTime) AS t, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p8",
+        "grafana_id": 8,
+        "grafana_path": "panels[19]",
+        "title": "$rate - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rate(sum(Value) AS vSumValue) FROM $table -> SELECT t, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS vSumValueRate FROM (SELECT $__timeInterval(EventTime) AS t, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p9",
+        "grafana_id": 9,
+        "grafana_path": "panels[20]",
+        "title": "$rateColumns",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rateColumns(Name, sum(Value) AS vSumValue) FROM $table -> SELECT t, toString(Name) AS Name, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY t, Name) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p10",
+        "grafana_id": 10,
+        "grafana_path": "panels[21]",
+        "title": "$rateColumns - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rateColumns(Name, sum(Value) AS vSumValue) FROM $table -> SELECT t, toString(Name) AS Name, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY t, Name) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p11",
+        "grafana_id": 11,
+        "grafana_path": "panels[22]",
+        "title": "$rateColumnsAggregated",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rateColumnsAggregated(Name, if(today() % 2,'subTest1','subTest2') AS SubName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValueRate) AS ValueRateAgg FROM (SELECT t, Name, SubName, Value / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS ValueRate FROM (SELECT $__timeInterval(EventTime) AS t, Name, if(today() % 2,'subTest1','subTest2') AS SubName, max(Value) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, SubName, t\nORDER BY Name, SubName, t) WINDOW w AS (PARTITION BY Name, SubName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[23]",
+        "title": "$rateColumnsAggregated - without window functions",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rateColumnsAggregated(Name, if(today() % 2,'subTest1','subTest2') AS SubName, sum, Value) FROM $table -> SELECT t, toString(Name) AS Name, sum(ValueRate) AS ValueRateAgg FROM (SELECT t, Name, SubName, Value / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS ValueRate FROM (SELECT $__timeInterval(EventTime) AS t, Name, if(today() % 2,'subTest1','subTest2') AS SubName, max(Value) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, SubName, t\nORDER BY Name, SubName, t) WINDOW w AS (PARTITION BY Name, SubName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+            ],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=5 bookkeeping=6",
+    "panel panels[0] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[1] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[2] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[3] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[4] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[5] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[6] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[7] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[8] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[9] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[10] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[11] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[12] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[13] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[14] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[15] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[16] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[17] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[18] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[19] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[20] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[21] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1",
+    "panel panels[22] mapped=42 default=3 no_effect=1 bookkeeping=10 field_config:1 query:1",
+    "panel panels[23] mapped=42 default=3 no_effect=1 bookkeeping=9 field_config:1 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "window functions",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": "p1",
+        "type": "timeseries",
+        "title": "$delta",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS max_0_Delta FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p2",
+        "type": "timeseries",
+        "title": "$delta - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 0,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS max_0_Delta FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p21",
+        "type": "timeseries",
+        "title": "$deltaColumns",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 8,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p22",
+        "type": "timeseries",
+        "title": "$deltaColumns - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 8,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, max_0 - lagInFrame(max_0, 1, max_0) OVER w AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p23",
+        "type": "timeseries",
+        "title": "$deltaColumnsAggregated",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 16,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValueDelta) AS ValueDeltaAgg FROM (SELECT t, Name, subName, Value - lagInFrame(Value, 1, Value) OVER w AS ValueDelta FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p24",
+        "type": "timeseries",
+        "title": "$deltaColumnsAggregated - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 16,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValueDelta) AS ValueDeltaAgg FROM (SELECT t, Name, subName, Value - lagInFrame(Value, 1, Value) OVER w AS ValueDelta FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p3",
+        "type": "timeseries",
+        "title": "$increase",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 24,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS max_0_Increase FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p4",
+        "type": "timeseries",
+        "title": "$increase - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 24,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS max_0_Increase FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p17",
+        "type": "timeseries",
+        "title": "$increaseColumns",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 32,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p18",
+        "type": "timeseries",
+        "title": "$increaseColumns - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 32,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, 0, max_0 - lagInFrame(max_0, 1, max_0) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p19",
+        "type": "timeseries",
+        "title": "$increaseColumnsAggregated",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 40,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValueIncrease) AS ValueIncreaseAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, 0, Value - lagInFrame(Value, 1, Value) OVER w) AS ValueIncrease FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p20",
+        "type": "timeseries",
+        "title": "$increaseColumnsAggregated - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 40,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValueIncrease) AS ValueIncreaseAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, 0, Value - lagInFrame(Value, 1, Value) OVER w) AS ValueIncrease FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p5",
+        "type": "timeseries",
+        "title": "$perSecond",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 48,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS max_0_PerSecond FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p6",
+        "type": "timeseries",
+        "title": "$perSecond - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 48,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS max_0_PerSecond FROM (SELECT $__timeInterval(EventTime) AS t, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p13",
+        "type": "timeseries",
+        "title": "$perSecondColumns",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 56,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p14",
+        "type": "timeseries",
+        "title": "$perSecondColumns - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 56,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, if((max_0 - lagInFrame(max_0, 1, max_0) OVER w) < 0, nan, (max_0 - lagInFrame(max_0, 1, max_0) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, toFloat64(max(Value)) AS max_0\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY Name, t) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p15",
+        "type": "timeseries",
+        "title": "$perSecondColumnsAggregated",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 64,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValuePerSecond) AS ValuePerSecondAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, nan, (Value - lagInFrame(Value, 1, Value) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS ValuePerSecond FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p16",
+        "type": "timeseries",
+        "title": "$perSecondColumnsAggregated - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 64,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValuePerSecond) AS ValuePerSecondAgg FROM (SELECT t, Name, subName, if((Value - lagInFrame(Value, 1, Value) OVER w) < 0, nan, (Value - lagInFrame(Value, 1, Value) OVER w) / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t))) OVER w)) AS ValuePerSecond FROM (SELECT $__timeInterval(EventTime) AS t, Name, 'test2' AS subName, toFloat64(max(Value)) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, subName, t\nORDER BY Name, subName, t) WINDOW w AS (PARTITION BY Name, subName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p7",
+        "type": "timeseries",
+        "title": "$rate",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 72,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS vSumValueRate FROM (SELECT $__timeInterval(EventTime) AS t, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p8",
+        "type": "timeseries",
+        "title": "$rate - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 72,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS vSumValueRate FROM (SELECT $__timeInterval(EventTime) AS t, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p9",
+        "type": "timeseries",
+        "title": "$rateColumns",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 80,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY t, Name) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p10",
+        "type": "timeseries",
+        "title": "$rateColumns - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 80,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, vSumValue / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS Value FROM (SELECT $__timeInterval(EventTime) AS t, Name, sum(Value) AS vSumValue\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY t, Name\nORDER BY t, Name) WINDOW w AS (PARTITION BY Name ORDER BY t) ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p11",
+        "type": "timeseries",
+        "title": "$rateColumnsAggregated",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 0,
+          "y": 88,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValueRate) AS ValueRateAgg FROM (SELECT t, Name, SubName, Value / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS ValueRate FROM (SELECT $__timeInterval(EventTime) AS t, Name, if(today() % 2,'subTest1','subTest2') AS SubName, max(Value) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, SubName, t\nORDER BY Name, SubName, t) WINDOW w AS (PARTITION BY Name, SubName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      },
+      {
+        "id": "p12",
+        "type": "timeseries",
+        "title": "$rateColumnsAggregated - without window functions",
+        "description": "https://github.com/Altinity/clickhouse-grafana/issues/572",
+        "gridPos": {
+          "x": 12,
+          "y": 88,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(Name) AS Name, sum(ValueRate) AS ValueRateAgg FROM (SELECT t, Name, SubName, Value / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS ValueRate FROM (SELECT $__timeInterval(EventTime) AS t, Name, if(today() % 2,'subTest1','subTest2') AS SubName, max(Value) AS Value\nFROM default.test_alerts\nWHERE $__dateTimeFilter(EventDate, EventTime)\nGROUP BY Name, SubName, t\nORDER BY Name, SubName, t) WINDOW w AS (PARTITION BY Name, SubName ORDER BY t)) GROUP BY Name, t ORDER BY t, Name"
+          }
+        ],
+        "thresholdsStyle": "off"
+      }
+    ]
+  }
+}

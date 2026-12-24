@@ -1,0 +1,1882 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "ArgoCD",
+    "uid": "BjWwX3jik",
+    "schema_version": 18,
+    "bytes": 72033,
+    "panels": 35,
+    "rows": 6,
+    "variables": 3
+  },
+  "datasources": [
+    {
+      "key": "${Source}",
+      "name": "Source",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 33,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 35,
+      "imported": 35,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p26",
+        "grafana_id": 26,
+        "grafana_path": "panels[1]",
+        "title": "",
+        "type": "text",
+        "source_type": "text",
+        "row": "Applications",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": []
+      },
+      {
+        "panel_id": "p32",
+        "grafana_id": 32,
+        "grafana_path": "panels[2]",
+        "title": "Uptime",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Applications",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p75",
+        "grafana_id": 75,
+        "grafana_path": "panels[3]",
+        "title": "Total Applications",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Applications",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p28",
+        "grafana_id": 28,
+        "grafana_path": "panels[4]",
+        "title": "Applications",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Applications",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[6]",
+        "title": "Healthy",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Health Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p10",
+        "grafana_id": 10,
+        "grafana_path": "panels[7]",
+        "title": "Progressing",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Health Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[8]",
+        "title": "Suspended",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Health Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[9]",
+        "title": "Degraded",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Health Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p8",
+        "grafana_id": 8,
+        "grafana_path": "panels[10]",
+        "title": "Missing",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Health Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "panels[11]",
+        "title": "Unknown",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Health Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p18",
+        "grafana_id": 18,
+        "grafana_path": "panels[13]",
+        "title": "Synced",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Sync Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p20",
+        "grafana_id": 20,
+        "grafana_path": "panels[14]",
+        "title": "OutOfSync",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Sync Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p22",
+        "grafana_id": 22,
+        "grafana_path": "panels[15]",
+        "title": "Unknown",
+        "type": "stat",
+        "source_type": "singlestat",
+        "row": "Sync Status",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p56",
+        "grafana_id": 56,
+        "grafana_path": "panels[17]",
+        "title": "Sync Activity",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Controller Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p73",
+        "grafana_id": 73,
+        "grafana_path": "panels[18]",
+        "title": "Sync Failures",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Controller Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p58",
+        "grafana_id": 58,
+        "grafana_path": "panels[19]",
+        "title": "Reconciliation Activity",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Controller Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p80",
+        "grafana_id": 80,
+        "grafana_path": "panels[20]",
+        "title": "K8s API Activity",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Controller Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p60",
+        "grafana_id": 60,
+        "grafana_path": "panels[21]",
+        "title": "Reconciliation Performance",
+        "type": "heatmap",
+        "source_type": "heatmap",
+        "row": "Controller Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p34",
+        "grafana_id": 34,
+        "grafana_path": "panels[22]",
+        "title": "Memory Used",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Controller Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p62",
+        "grafana_id": 62,
+        "grafana_path": "panels[23]",
+        "title": "Goroutines",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Controller Stats",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p61",
+        "grafana_id": 61,
+        "grafana_path": "panels[24].panels[0]",
+        "title": "Memory Used",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p36",
+        "grafana_id": 36,
+        "grafana_path": "panels[24].panels[1]",
+        "title": "Goroutines",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p38",
+        "grafana_id": 38,
+        "grafana_path": "panels[24].panels[2]",
+        "title": "GC Time Quantiles",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p54",
+        "grafana_id": 54,
+        "grafana_path": "panels[24].panels[3]",
+        "title": "",
+        "type": "text",
+        "source_type": "text",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": []
+      },
+      {
+        "panel_id": "p40",
+        "grafana_id": 40,
+        "grafana_path": "panels[24].panels[4]",
+        "title": "grpc service ApplicationService",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p42",
+        "grafana_id": 42,
+        "grafana_path": "panels[24].panels[5]",
+        "title": "grpc service ClusterService",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p44",
+        "grafana_id": 44,
+        "grafana_path": "panels[24].panels[6]",
+        "title": "grpc service ProjectService",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p46",
+        "grafana_id": 46,
+        "grafana_path": "panels[24].panels[7]",
+        "title": "grpc service RepositoryService",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p48",
+        "grafana_id": 48,
+        "grafana_path": "panels[24].panels[8]",
+        "title": "grpc service SessionService",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p49",
+        "grafana_id": 49,
+        "grafana_path": "panels[24].panels[9]",
+        "title": "grpc service VersionService",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p50",
+        "grafana_id": 50,
+        "grafana_path": "panels[24].panels[10]",
+        "title": "grpc service AccountService",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p71",
+        "grafana_id": 71,
+        "grafana_path": "panels[26]",
+        "title": "Memory Used",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Repo Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p72",
+        "grafana_id": 72,
+        "grafana_path": "panels[27]",
+        "title": "Goroutines",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Repo Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p82",
+        "grafana_id": 82,
+        "grafana_path": "panels[28]",
+        "title": "Git Requests (ls-remote)",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Repo Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p84",
+        "grafana_id": 84,
+        "grafana_path": "panels[29]",
+        "title": "Git Requests (checkout)",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": "Repo Server Stats:",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${Source}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=4 bookkeeping=8",
+    "panel panels[1] mapped=5",
+    "panel panels[2] mapped=22 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[3] mapped=23 no_effect=13 bookkeeping=1 query:1",
+    "panel panels[4] mapped=40 default=5 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[6] mapped=23 no_effect=13 bookkeeping=1 query:1",
+    "panel panels[7] mapped=23 no_effect=12 bookkeeping=1 query:1",
+    "panel panels[8] mapped=23 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[9] mapped=23 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[10] mapped=23 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[11] mapped=23 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[13] mapped=23 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[14] mapped=23 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[15] mapped=23 no_effect=11 bookkeeping=1 query:1",
+    "panel panels[17] mapped=41 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[18] mapped=39 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[19] mapped=35 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[20] mapped=35 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[21] mapped=24 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[22] mapped=36 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[23] mapped=37 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[24].panels[0] mapped=36 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[24].panels[1] mapped=35 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[24].panels[2] mapped=35 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[24].panels[3] mapped=5",
+    "panel panels[24].panels[4] mapped=40 default=6 no_effect=2 bookkeeping=1 query:1",
+    "panel panels[24].panels[5] mapped=40 default=6 no_effect=2 bookkeeping=1 query:1",
+    "panel panels[24].panels[6] mapped=40 default=6 no_effect=2 bookkeeping=1 query:1",
+    "panel panels[24].panels[7] mapped=40 default=6 no_effect=2 bookkeeping=1 query:1",
+    "panel panels[24].panels[8] mapped=40 default=6 no_effect=2 bookkeeping=1 query:1",
+    "panel panels[24].panels[9] mapped=40 default=6 no_effect=2 bookkeeping=1 query:1",
+    "panel panels[24].panels[10] mapped=40 default=6 no_effect=2 bookkeeping=1 query:1",
+    "panel panels[26] mapped=36 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[27] mapped=35 default=6 no_effect=1 bookkeeping=1 query:1",
+    "panel panels[28] mapped=35 default=6 bookkeeping=1 query:1",
+    "panel panels[29] mapped=35 default=6 bookkeeping=1 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "ArgoCD",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "variables": [
+      {
+        "name": "Source",
+        "label": "Prometheus",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "namespace",
+        "type": "query",
+        "datasource": "${Source}",
+        "query": "label_values(kube_pod_info, namespace)",
+        "regex": ".*argocd.*",
+        "includeAll": true,
+        "allValue": ".*",
+        "allowCustomValue": true
+      },
+      {
+        "name": "project",
+        "type": "query",
+        "datasource": "${Source}",
+        "query": "label_values(argocd_app_health_status, project)",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "allowCustomValue": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p68",
+        "type": "row",
+        "title": "Applications",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p26",
+            "type": "text",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 3,
+              "h": 4
+            },
+            "transparent": true,
+            "content": "![argoimage](https://avatars1.githubusercontent.com/u/30269780?s=120&v=4)"
+          },
+          {
+            "id": "p32",
+            "type": "stat",
+            "title": "Uptime",
+            "gridPos": {
+              "x": 3,
+              "y": 1,
+              "w": 3,
+              "h": 4
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "time() - max(process_start_time_seconds{job=\"argocd-server-metrics\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "dtdurations",
+            "mappings": [
+              {
+                "special": "null",
+                "text": "N/A"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "colorMode": "none",
+              "graph": false
+            }
+          },
+          {
+            "id": "p75",
+            "type": "stat",
+            "title": "Total Applications",
+            "gridPos": {
+              "x": 6,
+              "y": 1,
+              "w": 3,
+              "h": 4
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_info{namespace=~\"$namespace\"})"
+              }
+            ],
+            "unit": "none",
+            "mappings": [
+              {
+                "special": "null",
+                "text": "N/A"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "colorMode": "none",
+              "graph": false
+            }
+          },
+          {
+            "id": "p28",
+            "type": "timeseries",
+            "title": "Applications",
+            "gridPos": {
+              "x": 9,
+              "y": 1,
+              "w": 15,
+              "h": 4
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_info{namespace=~\"$namespace\"}) by (namespace)",
+                "legend": "{{namespace}}"
+              }
+            ],
+            "unit": "short",
+            "spanNulls": true,
+            "stack": "normal",
+            "display": {
+              "legend": "hidden",
+              "legendHideZero": true,
+              "legendHideEmpty": true,
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p77",
+        "type": "row",
+        "title": "Health Status",
+        "gridPos": {
+          "x": 0,
+          "y": 5,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p4",
+            "type": "stat",
+            "title": "Healthy",
+            "gridPos": {
+              "x": 0,
+              "y": 6,
+              "w": 4,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_health_status{health_status=\"Healthy\",namespace=~\"$namespace\",project=~\"$project\"} == 1)"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "critical"
+              },
+              {
+                "value": 0,
+                "color": "warning"
+              },
+              {
+                "value": 1,
+                "color": "#629e51"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100
+          },
+          {
+            "id": "p10",
+            "type": "stat",
+            "title": "Progressing",
+            "gridPos": {
+              "x": 4,
+              "y": 6,
+              "w": 4,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_health_status{health_status=\"Progressing\",namespace=~\"$namespace\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "info"
+              },
+              {
+                "value": 1,
+                "color": "info"
+              },
+              {
+                "value": 3,
+                "color": "info"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100
+          },
+          {
+            "id": "p12",
+            "type": "stat",
+            "title": "Suspended",
+            "gridPos": {
+              "x": 8,
+              "y": 6,
+              "w": 4,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_health_status{health_status=\"Suspended\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "warning"
+              },
+              {
+                "value": 0,
+                "color": "warning"
+              },
+              {
+                "value": 1,
+                "color": "warning"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100
+          },
+          {
+            "id": "p6",
+            "type": "stat",
+            "title": "Degraded",
+            "gridPos": {
+              "x": 12,
+              "y": 6,
+              "w": 4,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_health_status{health_status=\"Degraded\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "critical"
+              },
+              {
+                "value": 0,
+                "color": "critical"
+              },
+              {
+                "value": 1,
+                "color": "critical"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100
+          },
+          {
+            "id": "p8",
+            "type": "stat",
+            "title": "Missing",
+            "gridPos": {
+              "x": 16,
+              "y": 6,
+              "w": 4,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_health_status{health_status=\"Missing\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "#B877D9"
+              },
+              {
+                "value": 0,
+                "color": "#B877D9"
+              },
+              {
+                "value": 1,
+                "color": "#A352CC"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100
+          },
+          {
+            "id": "p14",
+            "type": "stat",
+            "title": "Unknown",
+            "gridPos": {
+              "x": 20,
+              "y": 6,
+              "w": 4,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_health_status{health_status=\"Unknown\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "critical"
+              },
+              {
+                "value": 1,
+                "color": "warning"
+              },
+              {
+                "value": 3,
+                "color": "#000000"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "colorMode": "none"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p79",
+        "type": "row",
+        "title": "Sync Status",
+        "gridPos": {
+          "x": 0,
+          "y": 9,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p18",
+            "type": "stat",
+            "title": "Synced",
+            "gridPos": {
+              "x": 0,
+              "y": 10,
+              "w": 8,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_sync_status{sync_status=\"Synced\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "critical"
+              },
+              {
+                "value": 0,
+                "color": "warning"
+              },
+              {
+                "value": 1,
+                "color": "ok"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100
+          },
+          {
+            "id": "p20",
+            "type": "stat",
+            "title": "OutOfSync",
+            "gridPos": {
+              "x": 8,
+              "y": 10,
+              "w": 8,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_sync_status{sync_status=\"OutOfSync\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "critical"
+              },
+              {
+                "value": 0,
+                "color": "critical"
+              },
+              {
+                "value": 1,
+                "color": "critical"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100
+          },
+          {
+            "id": "p22",
+            "type": "stat",
+            "title": "Unknown",
+            "gridPos": {
+              "x": 16,
+              "y": 10,
+              "w": 8,
+              "h": 3
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(argocd_app_sync_status{sync_status=\"Unknown\",namespace=~\"$namespace\",project=~\"$project\"})"
+              }
+            ],
+            "unit": "none",
+            "thresholds": [
+              {
+                "color": "critical"
+              },
+              {
+                "value": 0,
+                "color": "warning"
+              },
+              {
+                "value": 1,
+                "color": "ok"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "0"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "colorMode": "none"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p64",
+        "type": "row",
+        "title": "Controller Stats",
+        "gridPos": {
+          "x": 0,
+          "y": 13,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p56",
+            "type": "timeseries",
+            "title": "Sync Activity",
+            "gridPos": {
+              "x": 0,
+              "y": 14,
+              "w": 24,
+              "h": 5
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(changes(argocd_app_sync_total{namespace=~\"$namespace\"}[5m])) by (namespace)",
+                "legend": "{{namespace}}"
+              }
+            ],
+            "unit": "short",
+            "decimals": 0,
+            "min": 0,
+            "display": {
+              "legend": "hidden",
+              "legendHideZero": true,
+              "legendHideEmpty": true,
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p73",
+            "type": "timeseries",
+            "title": "Sync Failures",
+            "gridPos": {
+              "x": 0,
+              "y": 19,
+              "w": 24,
+              "h": 5
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(changes(argocd_app_sync_total{namespace=~\"$namespace\",phase=~\"Error|Failed\",project=~\"$project\"}[5m])) by (namespace, phase, project)",
+                "legend": "{{namespace}} {{phase}}"
+              }
+            ],
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p58",
+            "type": "timeseries",
+            "title": "Reconciliation Activity",
+            "gridPos": {
+              "x": 0,
+              "y": 24,
+              "w": 24,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(increase(argocd_app_reconcile_count{namespace=~\"$namespace\", project=~\"$project\"}[10m])) by (namespace, project)",
+                "legend": "{{namespace}},{{project}}"
+              }
+            ],
+            "unit": "short",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p80",
+            "type": "timeseries",
+            "title": "K8s API Activity",
+            "gridPos": {
+              "x": 0,
+              "y": 32,
+              "w": 24,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(increase(argocd_app_k8s_request_total{namespace=~\"$namespace\",project=~\"$project\"}[5m])) by (namespace, project)",
+                "legend": "{{namespace}},{{project}}"
+              }
+            ],
+            "unit": "short",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p60",
+            "type": "heatmap",
+            "title": "Reconciliation Performance",
+            "gridPos": {
+              "x": 0,
+              "y": 40,
+              "w": 24,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(increase(argocd_app_reconcile_bucket{namespace=~\"$namespace\",project=~\"$project\"}[10m])) by (le)",
+                "legend": "{{le}}",
+                "format": "heatmap",
+                "intervalFactor": 5
+              }
+            ],
+            "display": {
+              "colorMode": "scheme",
+              "colorScheme": "redYellowGreen",
+              "colorSteps": 64,
+              "cellGap": 1,
+              "hideBelow": -1,
+              "yUnit": "short",
+              "tooltipHistogram": true
+            }
+          },
+          {
+            "id": "p34",
+            "type": "timeseries",
+            "title": "Memory Used",
+            "gridPos": {
+              "x": 0,
+              "y": 49,
+              "w": 24,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "go_memstats_heap_alloc_bytes{job=\"argocd-metrics\",namespace=~\"$namespace\"}",
+                "legend": "{{namespace}}"
+              }
+            ],
+            "unit": "bytes",
+            "min": 0,
+            "spanNulls": true,
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p62",
+            "type": "timeseries",
+            "title": "Goroutines",
+            "gridPos": {
+              "x": 0,
+              "y": 57,
+              "w": 24,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "go_goroutines{job=\"argocd-metrics\",namespace=~\"$namespace\"}",
+                "legend": "{{namespace}}"
+              }
+            ],
+            "unit": "short",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p66",
+        "type": "row",
+        "title": "Server Stats:",
+        "gridPos": {
+          "x": 0,
+          "y": 65,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p61",
+            "type": "timeseries",
+            "title": "Memory Used",
+            "gridPos": {
+              "x": 0,
+              "y": 66,
+              "w": 24,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "go_memstats_heap_alloc_bytes{job=\"argocd-server-metrics\",namespace=~\"$namespace\"}",
+                "legend": "{{pod}}"
+              }
+            ],
+            "unit": "bytes",
+            "min": 0,
+            "spanNulls": true,
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p36",
+            "type": "timeseries",
+            "title": "Goroutines",
+            "gridPos": {
+              "x": 0,
+              "y": 74,
+              "w": 24,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "go_goroutines{job=\"argocd-server-metrics\",namespace=~\"$namespace\"}",
+                "legend": "{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p38",
+            "type": "timeseries",
+            "title": "GC Time Quantiles",
+            "gridPos": {
+              "x": 0,
+              "y": 83,
+              "w": 24,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "go_gc_duration_seconds{job=\"argocd-server-metrics\", quantile=\"1\", namespace=~\"$namespace\"}",
+                "legend": "{{pod}}",
+                "intervalFactor": 2
+              }
+            ],
+            "unit": "short",
+            "spanNulls": true,
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p54",
+            "type": "text",
+            "gridPos": {
+              "x": 0,
+              "y": 92,
+              "w": 24,
+              "h": 2
+            },
+            "transparent": true,
+            "content": "#### gRPC Services:"
+          },
+          {
+            "id": "p40",
+            "type": "timeseries",
+            "title": "grpc service ApplicationService",
+            "gridPos": {
+              "x": 0,
+              "y": 94,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "increase(grpc_server_handled_total{job=\"argocd-server-metrics\",grpc_service=\"application.ApplicationService\",namespace=~\"$namespace\"}[10m]) > 0 or on() vector (0)",
+                "legend": "{{grpc_code}},{{grpc_method}},{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "nullAsZero": true,
+            "display": {
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p42",
+            "type": "timeseries",
+            "title": "grpc service ClusterService",
+            "gridPos": {
+              "x": 12,
+              "y": 94,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "increase(grpc_server_handled_total{job=\"argocd-server-metrics\",grpc_service=\"cluster.ClusterService\",namespace=~\"$namespace\"}[10m]) > 0 or on() vector (0)",
+                "legend": "{{grpc_code}},{{grpc_method}},{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "nullAsZero": true,
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p44",
+            "type": "timeseries",
+            "title": "grpc service ProjectService",
+            "gridPos": {
+              "x": 0,
+              "y": 103,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "increase(grpc_server_handled_total{job=\"argocd-server-metrics\",grpc_service=\"project.ProjectService\",namespace=~\"$namespace\"}[10m]) > 0 or on() vector (0)",
+                "legend": "{{grpc_code}},{{grpc_method}},{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "nullAsZero": true,
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p46",
+            "type": "timeseries",
+            "title": "grpc service RepositoryService",
+            "gridPos": {
+              "x": 12,
+              "y": 103,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "increase(grpc_server_handled_total{job=\"argocd-server-metrics\",grpc_service=\"repository.RepositoryService\",namespace=~\"$namespace\"}[10m]) > 0 or on() vector (0)",
+                "legend": "{{grpc_code}},{{grpc_method}},{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "nullAsZero": true,
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p48",
+            "type": "timeseries",
+            "title": "grpc service SessionService",
+            "gridPos": {
+              "x": 0,
+              "y": 112,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "increase(grpc_server_handled_total{job=\"argocd-server-metrics\",grpc_service=\"session.SessionService\",namespace=~\"$namespace\"}[10m]) > 0 or on() vector (0)",
+                "legend": "{{grpc_code}},{{grpc_method}},{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "nullAsZero": true,
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p49",
+            "type": "timeseries",
+            "title": "grpc service VersionService",
+            "gridPos": {
+              "x": 12,
+              "y": 112,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "increase(grpc_server_handled_total{job=\"argocd-server-metrics\",grpc_service=\"version.VersionService\",namespace=~\"$namespace\"}[10m]) > 0 or on() vector (0)",
+                "legend": "{{grpc_code}},{{grpc_method}},{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "nullAsZero": true,
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p50",
+            "type": "timeseries",
+            "title": "grpc service AccountService",
+            "gridPos": {
+              "x": 0,
+              "y": 121,
+              "w": 12,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "increase(grpc_server_handled_total{job=\"argocd-server-metrics\",grpc_service=\"account.AccountService\",namespace=~\"$namespace\"}[10m]) > 1 or on() vector (0)",
+                "legend": "{{grpc_code}},{{grpc_method}},{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "nullAsZero": true,
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p70",
+        "type": "row",
+        "title": "Repo Server Stats:",
+        "gridPos": {
+          "x": 0,
+          "y": 66,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p71",
+            "type": "timeseries",
+            "title": "Memory Used",
+            "gridPos": {
+              "x": 0,
+              "y": 67,
+              "w": 24,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "go_memstats_heap_alloc_bytes{job=\"argocd-repo-server\",namespace=~\"$namespace\"}",
+                "legend": "{{pod}}"
+              }
+            ],
+            "unit": "bytes",
+            "min": 0,
+            "spanNulls": true,
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p72",
+            "type": "timeseries",
+            "title": "Goroutines",
+            "gridPos": {
+              "x": 0,
+              "y": 75,
+              "w": 24,
+              "h": 9
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "go_goroutines{job=\"argocd-repo-server\",namespace=~\"$namespace\"}",
+                "legend": "{{pod}}"
+              }
+            ],
+            "unit": "short",
+            "display": {
+              "legend": "hidden",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p82",
+            "type": "timeseries",
+            "title": "Git Requests (ls-remote)",
+            "gridPos": {
+              "x": 0,
+              "y": 84,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(increase(argocd_git_request_total{request_type=\"ls-remote\", namespace=~\"$namespace\"}[10m])) by (namespace)",
+                "legend": "{{namespace}}"
+              }
+            ],
+            "unit": "short",
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          },
+          {
+            "id": "p84",
+            "type": "timeseries",
+            "title": "Git Requests (checkout)",
+            "gridPos": {
+              "x": 12,
+              "y": 84,
+              "w": 12,
+              "h": 8
+            },
+            "datasource": "${Source}",
+            "queries": [
+              {
+                "query": "sum(increase(argocd_git_request_total{request_type=\"fetch\", namespace=~\"$namespace\"}[10m])) by (namespace)",
+                "legend": "{{namespace}}"
+              }
+            ],
+            "unit": "short",
+            "display": {
+              "tooltip": "all",
+              "tooltipSort": "none"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

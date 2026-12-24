@@ -1,0 +1,1454 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "export",
+    "title": "Bind9 Full",
+    "uid": "Ug7DI83Wz",
+    "schema_version": 41,
+    "bytes": 66615,
+    "panels": 21,
+    "rows": 4,
+    "variables": 4
+  },
+  "datasources": [
+    {
+      "key": "${DS_PROMETHEUS}",
+      "name": "Prometheus",
+      "type": "prometheus",
+      "kind": "prometheus",
+      "panels": 21,
+      "match": "prom",
+      "matched_by": "only",
+      "candidates": [
+        "prom"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 21,
+      "imported": 21,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p21",
+        "grafana_id": 21,
+        "grafana_path": "panels[1]",
+        "title": "All DNS Queries",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "General",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[2]",
+        "title": "Incoming DNS Queries",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "General",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p10",
+        "grafana_id": 10,
+        "grafana_path": "panels[3]",
+        "title": "Outgoing DNS Queries",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "General",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p5",
+        "grafana_id": 5,
+        "grafana_path": "panels[4]",
+        "title": "Incoming Requests",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "General",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p20",
+        "grafana_id": 20,
+        "grafana_path": "panels[5]",
+        "title": "Responses Sent",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "General",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[6]",
+        "title": "Last Reconfiguration",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "General",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[7]",
+        "title": "BIND Process Start Time",
+        "type": "stat",
+        "source_type": "stat",
+        "row": "General",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p15",
+        "grafana_id": 15,
+        "grafana_path": "panels[8].panels[0]",
+        "title": "Resolver Query Retries",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Issues",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p7",
+        "grafana_id": 7,
+        "grafana_path": "panels[8].panels[1]",
+        "title": "Query Issues",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Issues",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p16",
+        "grafana_id": 16,
+        "grafana_path": "panels[8].panels[2]",
+        "title": "Resolver Response Errors Received",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Issues",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "panels[8].panels[3]",
+        "title": "Resolver Queries Failed",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Issues",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p30",
+        "grafana_id": 30,
+        "grafana_path": "panels[9].panels[0]",
+        "title": "Recursive Clients",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p31",
+        "grafana_id": 31,
+        "grafana_path": "panels[9].panels[1]",
+        "title": "Response RCODEs",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p8",
+        "grafana_id": 8,
+        "grafana_path": "panels[9].panels[2]",
+        "title": "RRSets in Cache Database",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p35",
+        "grafana_id": 35,
+        "grafana_path": "panels[9].panels[3]",
+        "title": "Zone Transfers",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p11",
+        "grafana_id": 11,
+        "grafana_path": "panels[9].panels[4]",
+        "title": "Resolver Query round-trip Time",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[9].panels[5]",
+        "title": "Resolver Query round-trip Count",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p19",
+        "grafana_id": 19,
+        "grafana_path": "panels[9].panels[6]",
+        "title": "Responses Received Truncated / Mismatch / Lame",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "C",
+            "ref": "C",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p33",
+        "grafana_id": 33,
+        "grafana_path": "panels[9].panels[7]",
+        "title": "Response Policy Zone Rewrites",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p32",
+        "grafana_id": 32,
+        "grafana_path": "panels[9].panels[8]",
+        "title": "Tasks Running / Worker Threads",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "Detail",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p9",
+        "grafana_id": 9,
+        "grafana_path": "panels[10].panels[0]",
+        "title": "DNSSEC Validation Attempts",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": "DNSsec",
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "B",
+            "ref": "B",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          },
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "prom",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=9 bookkeeping=8",
+    "panel panels[1] mapped=37 default=2 no_effect=1 bookkeeping=4 field_config:1 override:1 query:2",
+    "panel panels[2] mapped=33 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[3] mapped=33 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[4] mapped=33 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[5] mapped=32 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[6] mapped=18 bookkeeping=3 field_config:1 query:1",
+    "panel panels[7] mapped=18 bookkeeping=3 field_config:1 query:1",
+    "panel panels[8].panels[0] mapped=32 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[8].panels[1] mapped=39 default=2 no_effect=1 bookkeeping=5 field_config:1 query:3",
+    "panel panels[8].panels[2] mapped=32 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[8].panels[3] mapped=35 default=2 no_effect=1 bookkeeping=4 field_config:1 query:2",
+    "panel panels[9].panels[0] mapped=33 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[9].panels[1] mapped=32 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[9].panels[2] mapped=33 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[9].panels[3] mapped=38 default=2 no_effect=1 bookkeeping=5 field_config:1 query:3",
+    "panel panels[9].panels[4] mapped=32 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[9].panels[5] mapped=36 default=2 no_effect=1 bookkeeping=4 field_config:1 query:2",
+    "panel panels[9].panels[6] mapped=38 default=2 no_effect=1 bookkeeping=5 field_config:1 query:3",
+    "panel panels[9].panels[7] mapped=32 default=2 no_effect=1 bookkeeping=3 field_config:1 query:1",
+    "panel panels[9].panels[8] mapped=36 default=2 no_effect=1 bookkeeping=4 field_config:1 query:2",
+    "panel panels[10].panels[0] mapped=38 default=2 no_effect=1 bookkeeping=4 field_config:1 override:1 query:2"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "Bind9 Full",
+    "description": "Bind9 exporter monitoring",
+    "tags": [
+      "bind",
+      "dns"
+    ],
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "refresh": "1m",
+    "cursorSync": "crosshair",
+    "variables": [
+      {
+        "name": "DS_PROMETHEUS",
+        "label": "datasource",
+        "type": "datasource",
+        "datasourceType": "prometheus",
+        "default": "prom"
+      },
+      {
+        "name": "host",
+        "label": "host",
+        "type": "query",
+        "datasource": "prom",
+        "query": "label_values(bind_up, instance)",
+        "regex": "/([^:]+):.*/",
+        "sort": "alpha",
+        "allowCustomValue": true
+      },
+      {
+        "name": "port",
+        "label": "port",
+        "type": "query",
+        "datasource": "prom",
+        "query": "label_values(bind_up, instance)",
+        "regex": "/[^:]+:(.*)/",
+        "sort": "alpha",
+        "allowCustomValue": true
+      },
+      {
+        "name": "view",
+        "label": "BIND view",
+        "type": "query",
+        "datasource": "prom",
+        "query": "label_values(bind_resolver_query_errors_total, view)",
+        "sort": "alpha",
+        "allowCustomValue": true
+      }
+    ],
+    "links": [
+      {
+        "title": "GitHub",
+        "url": "https://github.com/rfmoz/grafana-dashboards",
+        "newTab": true
+      },
+      {
+        "title": "Grafana",
+        "url": "https://grafana.com/grafana/dashboards/12172-bind9-full/",
+        "newTab": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p23",
+        "type": "row",
+        "title": "General",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 1
+        },
+        "panels": [
+          {
+            "id": "p21",
+            "type": "timeseries",
+            "title": "All DNS Queries",
+            "gridPos": {
+              "x": 0,
+              "y": 1,
+              "w": 24,
+              "h": 9
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "sum (rate(bind_incoming_queries_total{instance=\"$host:$port\"}[$__rate_interval]))",
+                "legend": "Incoming"
+              },
+              {
+                "query": "sum (rate(bind_resolver_queries_total{instance=\"$host:$port\"}[$__rate_interval]))",
+                "legend": "Outgoing"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "queries (-) out / (+) in",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "seriesRegex": "/.*Out.*/"
+                },
+                "valueTransform": "negativeY"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "legendMode": "list",
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p6",
+            "type": "timeseries",
+            "title": "Incoming DNS Queries",
+            "gridPos": {
+              "x": 0,
+              "y": 10,
+              "w": 12,
+              "h": 11
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_incoming_queries_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "{{ type }}"
+              }
+            ],
+            "unit": "ops",
+            "min": 0,
+            "fill": 20,
+            "axisLabel": "queries",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p10",
+            "type": "timeseries",
+            "title": "Outgoing DNS Queries",
+            "gridPos": {
+              "x": 12,
+              "y": 10,
+              "w": 12,
+              "h": 11
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_resolver_queries_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "{{ type }} {{ view }}"
+              }
+            ],
+            "unit": "ops",
+            "min": 0,
+            "fill": 20,
+            "axisLabel": "queries",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p5",
+            "type": "timeseries",
+            "title": "Incoming Requests",
+            "gridPos": {
+              "x": 0,
+              "y": 21,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_incoming_requests_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "{{ opcode }}"
+              }
+            ],
+            "unit": "ops",
+            "min": 0,
+            "fill": 20,
+            "axisLabel": "requests",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p20",
+            "type": "timeseries",
+            "title": "Responses Sent",
+            "gridPos": {
+              "x": 12,
+              "y": 21,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "B",
+                "query": "rate(bind_responses_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "{{ result }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "responses",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p3",
+            "type": "stat",
+            "title": "Last Reconfiguration",
+            "gridPos": {
+              "x": 0,
+              "y": 31,
+              "w": 12,
+              "h": 2
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "bind_config_time_seconds{instance=\"$host:$port\"} * 1000"
+              }
+            ],
+            "unit": "dateTimeAsIso",
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 80,
+                "color": "critical"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "N/A"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "reduce": "mean",
+              "colorMode": "none",
+              "graph": false,
+              "orientation": "horizontal"
+            }
+          },
+          {
+            "id": "p2",
+            "type": "stat",
+            "title": "BIND Process Start Time",
+            "gridPos": {
+              "x": 12,
+              "y": 31,
+              "w": 12,
+              "h": 2
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "bind_boot_time_seconds{instance=\"$host:$port\"} * 1000"
+              }
+            ],
+            "unit": "dateTimeAsIso",
+            "thresholds": [
+              {
+                "color": "ok"
+              },
+              {
+                "value": 80,
+                "color": "critical"
+              }
+            ],
+            "mappings": [
+              {
+                "special": "null",
+                "text": "N/A"
+              }
+            ],
+            "maxDataPoints": 100,
+            "display": {
+              "reduce": "mean",
+              "colorMode": "none",
+              "graph": false,
+              "orientation": "horizontal"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p29",
+        "type": "row",
+        "title": "Issues",
+        "gridPos": {
+          "x": 0,
+          "y": 33,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p15",
+            "type": "timeseries",
+            "title": "Resolver Query Retries",
+            "gridPos": {
+              "x": 0,
+              "y": 34,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "B",
+                "query": "rate(bind_resolver_query_retries_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "queries retry {{ view }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "queries",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p7",
+            "type": "timeseries",
+            "title": "Query Issues",
+            "gridPos": {
+              "x": 12,
+              "y": 34,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_query_duplicates_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "Duplicated queries received"
+              },
+              {
+                "query": "rate(bind_query_errors_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "{{ error }} queries"
+              },
+              {
+                "query": "rate(bind_query_recursions_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "Queries causing recursions"
+              }
+            ],
+            "unit": "ops",
+            "min": 0,
+            "fill": 20,
+            "axisLabel": "queries",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p16",
+            "type": "timeseries",
+            "title": "Resolver Response Errors Received",
+            "gridPos": {
+              "x": 0,
+              "y": 44,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "B",
+                "query": "rate(bind_resolver_response_errors_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "{{ error }} {{ view }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "responses",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p14",
+            "type": "timeseries",
+            "title": "Resolver Queries Failed",
+            "gridPos": {
+              "x": 12,
+              "y": 44,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "B",
+                "query": "rate(bind_resolver_query_errors_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "{{ error }} {{ view }}"
+              },
+              {
+                "ref": "A",
+                "query": "rate(bind_resolver_query_edns0_errors_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "EDNS(0) error {{ view }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "queries",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p27",
+        "type": "row",
+        "title": "Detail",
+        "gridPos": {
+          "x": 0,
+          "y": 34,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p30",
+            "type": "timeseries",
+            "title": "Recursive Clients",
+            "gridPos": {
+              "x": 0,
+              "y": 35,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "bind_recursive_clients{instance=\"$host:$port\"}",
+                "legend": "Recursive clients"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 20,
+            "axisLabel": "clients",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p31",
+            "type": "timeseries",
+            "title": "Response RCODEs",
+            "gridPos": {
+              "x": 12,
+              "y": 35,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_response_rcodes_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "{{ rcode }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "responses/s",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p8",
+            "type": "timeseries",
+            "title": "RRSets in Cache Database",
+            "gridPos": {
+              "x": 0,
+              "y": 45,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "bind_resolver_cache_rrsets{instance=\"$host:$port\",view=~\"$view\"}",
+                "legend": "{{ type }} {{ view }}"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 20,
+            "axisLabel": "counter",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p35",
+            "type": "timeseries",
+            "title": "Zone Transfers",
+            "gridPos": {
+              "x": 12,
+              "y": 45,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_zone_transfer_success_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "Success"
+              },
+              {
+                "query": "rate(bind_zone_transfer_failure_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "Failure"
+              },
+              {
+                "query": "rate(bind_zone_transfer_rejected_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "Rejected"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "transfers/s",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p11",
+            "type": "timeseries",
+            "title": "Resolver Query round-trip Time",
+            "gridPos": {
+              "x": 0,
+              "y": 55,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "B",
+                "query": "rate(bind_resolver_query_duration_seconds_bucket{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "{{ le }} round-trip {{ view }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "time",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p12",
+            "type": "timeseries",
+            "title": "Resolver Query round-trip Count",
+            "gridPos": {
+              "x": 12,
+              "y": 55,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_resolver_query_duration_seconds_count{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "count {{ view }}"
+              },
+              {
+                "query": "rate(bind_resolver_query_duration_seconds_sum{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "sum {{ view }}",
+                "hide": true
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "time",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p19",
+            "type": "timeseries",
+            "title": "Responses Received Truncated / Mismatch / Lame",
+            "gridPos": {
+              "x": 0,
+              "y": 65,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "B",
+                "query": "rate(bind_resolver_response_truncated_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "truncated {{ view }}"
+              },
+              {
+                "ref": "A",
+                "query": "rate(bind_resolver_response_mismatch_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "mismatch {{ view }}"
+              },
+              {
+                "query": "rate(bind_resolver_response_lame_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "lame {{ view }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "responses",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p33",
+            "type": "timeseries",
+            "title": "Response Policy Zone Rewrites",
+            "gridPos": {
+              "x": 12,
+              "y": 65,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "rate(bind_response_policy_zone_rewrites_total{instance=\"$host:$port\"}[$__rate_interval])",
+                "legend": "RPZ rewrites"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "rewrites/s",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          },
+          {
+            "id": "p32",
+            "type": "timeseries",
+            "title": "Tasks Running / Worker Threads",
+            "gridPos": {
+              "x": 0,
+              "y": 75,
+              "w": 12,
+              "h": 10
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "query": "bind_tasks_running{instance=\"$host:$port\"}",
+                "legend": "Tasks running"
+              },
+              {
+                "query": "bind_worker_threads{instance=\"$host:$port\"}",
+                "legend": "Worker threads"
+              }
+            ],
+            "unit": "short",
+            "min": 0,
+            "fill": 20,
+            "axisLabel": "count",
+            "thresholdsStyle": "off",
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p25",
+        "type": "row",
+        "title": "DNSsec",
+        "gridPos": {
+          "x": 0,
+          "y": 35,
+          "w": 24,
+          "h": 1
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": "p9",
+            "type": "timeseries",
+            "title": "DNSSEC Validation Attempts",
+            "gridPos": {
+              "x": 0,
+              "y": 36,
+              "w": 24,
+              "h": 11
+            },
+            "datasource": "prom",
+            "queries": [
+              {
+                "ref": "B",
+                "query": "rate(bind_resolver_dnssec_validation_errors_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval])",
+                "legend": "Errors {{ view }}"
+              },
+              {
+                "ref": "A",
+                "query": "sum by (instance, view)(rate(bind_resolver_dnssec_validation_success_total{instance=\"$host:$port\",view=~\"$view\"}[$__rate_interval]))",
+                "legend": "Success {{ view }}"
+              }
+            ],
+            "unit": "ops",
+            "fill": 20,
+            "axisLabel": "counter",
+            "thresholdsStyle": "off",
+            "overrides": [
+              {
+                "match": {
+                  "seriesRegex": "/.*Errors.*/"
+                },
+                "color": "#F2495C",
+                "valueTransform": "negativeY"
+              }
+            ],
+            "display": {
+              "legendValues": [
+                "mean",
+                "lastNotNull",
+                "max",
+                "min"
+              ],
+              "tooltip": "all"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,726 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "clickhouse dashboard",
+    "uid": "DnOcQSGGz",
+    "schema_version": 26,
+    "bytes": 46724,
+    "panels": 11,
+    "rows": 0,
+    "variables": 5
+  },
+  "datasources": [
+    {
+      "key": "clickhouse",
+      "name": "clickhouse",
+      "type": "vertamedia-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 11,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 11,
+      "imported": 11,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[0]",
+        "title": "Array template variable",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$columns(service_name,\r\n    count() c\r\n)\r\nFROM $table  WHERE [service_name, ' test array'] IN (${array_var}) AND $timeFilter\r\n -> SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM default.test_grafana  WHERE [service_name, ' test array'] IN (${array_var}) AND $__timeFilter(event_time)\r\n\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[1]",
+        "title": "remote and array",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$columns(service_name,\r\n    count() c\r\n)\r\nFROM remote('${remote_host}',default.test_grafana)  WHERE [service_name, ' test array'] IN (${array_var}) AND $timeFilter -> SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM remote('${remote_host}',default.test_grafana)  WHERE [service_name, ' test array'] IN (${array_var}) AND $__timeFilter(event_time)\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[2]",
+        "title": "cluster and array",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$columns(service_name,\r\n    count() c\r\n)\r\nFROM cluster('${cluster_name}',default.test_grafana)  WHERE [service_name, ' test array'] IN (${array_var}) AND $timeFilter\r\n -> SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM cluster('${cluster_name}',default.test_grafana)  WHERE [service_name, ' test array'] IN (${array_var}) AND $__timeFilter(event_time)\r\n\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p5",
+        "grafana_id": 5,
+        "grafana_path": "panels[3]",
+        "title": "Repeated ${repeated_service}",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$columns(service_name,\r\n    count() c\r\n)\r\nFROM $table  WHERE service_name IN (${repeated_service}) AND $timeFilter -> SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM default.test_grafana  WHERE service_name IN (${repeated_service}) AND $__timeFilter(event_time)\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p7",
+        "grafana_id": 7,
+        "grafana_path": "panels[5]",
+        "title": "merge() table function",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$timeSeries -> $__timeInterval(event_time)",
+              "$timeFilter -> $__timeFilter(event_time)"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p10",
+        "grafana_id": 10,
+        "grafana_path": "panels[6]",
+        "title": "subquery example",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$timeSeries -> $__timeInterval(event_time)",
+              "$table -> default.test_grafana",
+              "$timeFilter -> $__timeFilter(event_time)"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[7]",
+        "title": "multi-value variable",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$timeSeries -> $__timeInterval(event_time)",
+              "$table -> default.test_grafana",
+              "$timeFilter -> $__timeFilter(event_time)"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p16",
+        "grafana_id": 16,
+        "grafana_path": "panels[8]",
+        "title": "turn off skip_comments example",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "/* test comment1 */\r\n-- test comment2\r\n/* \r\n  test multiline comment3\r\n*/  \r\n$rate(countIf(service_name='mysql' AND from_user='bob') AS mysql_bob, countIf(service_name='postgres') AS postgres) \r\nFROM $table\r\nWHERE from_user='bob'\r\n\r\n/* comment4 */\r\n-- comment 5 -> /* test comment1 */\r\n-- test comment2\r\n/* \r\n  test multiline comment3\r\n*/  \r\nSELECT t, mysql_bob / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS mysql_bobRate, postgres / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS postgresRate FROM (SELECT $__timeInterval(event_time) AS t, countIf(service_name='mysql' AND from_user='bob') AS mysql_bob, countIf(service_name='postgres') AS postgres\nFROM default.test_grafana\r\nWHERE $__timeFilter(event_time) AND from_user='bob'\r\n\r\n/* comment4 */\r\n-- comment 5\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p14",
+        "grafana_id": 14,
+        "grafana_path": "panels[9]",
+        "title": "$rate + from in field name example",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rate(\r\n countIf(service_name='mysql' AND from_user='bob') AS mysql_bob, countIf(service_name='postgres') AS postgres\r\n) \r\nFROM $table\r\nWHERE from_user IN ('bob','alice') -> SELECT t, mysql_bob / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS mysql_bobRate, postgres / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS postgresRate FROM (SELECT $__timeInterval(event_time) AS t, countIf(service_name='mysql' AND from_user='bob') AS mysql_bob, countIf(service_name='postgres') AS postgres\nFROM default.test_grafana\r\nWHERE $__timeFilter(event_time) AND from_user IN ('bob','alice')\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p18",
+        "grafana_id": 18,
+        "grafana_path": "panels[10]",
+        "title": "$rateColumns + subquery",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$rateColumns(\n    'User.' || toString(from_user) || ', Serv.' || toString(service_name) as key,\n    sum(count) as value\n) FROM\n(\n    SELECT\n        toStartOfMinute(event_time) AS event_time,\n        service_name,\n        from_user,\n        count() as count\n    FROM $table\n\n    WHERE\n        $timeFilter\n    GROUP BY\n        event_time,\n        from_user,\n        service_name\n) -> SELECT t, toString(key) AS key, value / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS Value FROM (SELECT $__timeInterval(event_time) AS t, 'User.' || toString(from_user) || ', Serv.' || toString(service_name) as key, sum(count) as value\nFROM\n(\n    SELECT\n        toStartOfMinute(event_time) AS event_time,\n        service_name,\n        from_user,\n        count() as count\n    FROM default.test_grafana\n\n    WHERE\n        $__timeFilter(event_time)\n    GROUP BY\n        event_time,\n        from_user,\n        service_name\n)\nGROUP BY t, key\nORDER BY t, key) WINDOW w AS (PARTITION BY key ORDER BY t) ORDER BY t, key"
+            ],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p20",
+        "grafana_id": 20,
+        "grafana_path": "panels[11]",
+        "title": "$columns + ARRAY JOIN",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$columns(\r\n  substring(concat(JobName as JobName,' # ' , Metrics.Name as MetricName), 1, 50) as JobSource,\r\n  sum(rand() % (Metrics.Value+1)) as Kafka_lag_max\r\n)\r\nFROM $table\r\nARRAY JOIN Metrics -> SELECT t, toString(JobSource) AS JobSource, Kafka_lag_max AS Value FROM (SELECT $__timeInterval(d) AS t, substring(concat(JobName as JobName,' # ' , Metrics.Name as MetricName), 1, 50) as JobSource, sum(rand() % (Metrics.Value+1)) as Kafka_lag_max\nFROM default.test_array_join_nested\r\nARRAY JOIN Metrics\nWHERE $__timeFilter(d)\nGROUP BY t, JobSource\nORDER BY t, JobSource) ORDER BY t, JobSource"
+            ],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "repeated panels",
+        "status": "partial",
+        "reason": "Grafana saved copies of repeated panels and rows; Observebase repeats them from their variable, so only the original is imported.",
+        "paths": [
+          "panels[4]"
+        ]
+      },
+      {
+        "subject": "variable adhoc",
+        "status": "partial",
+        "reason": "Grafana's Altinity plugin applies these filters to the outermost query only; Observebase applies them on every table a query reads, subqueries included.",
+        "paths": [
+          "panels[0].targets[0]",
+          "panels[1].targets[0]",
+          "panels[2].targets[0]",
+          "panels[3].targets[0]",
+          "panels[5].targets[0]",
+          "panels[6].targets[0]",
+          "panels[7].targets[0]",
+          "panels[8].targets[0]",
+          "panels[9].targets[0]",
+          "panels[10].targets[0]",
+          "panels[11].targets[0]"
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=4 reported=1 bookkeeping=7",
+    "panel panels[0] mapped=42 default=9 bookkeeping=4 query:1",
+    "panel panels[1] mapped=42 default=9 bookkeeping=4 query:1",
+    "panel panels[2] mapped=40 default=9 bookkeeping=4 query:1",
+    "panel panels[3] mapped=43 default=9 bookkeeping=5 query:1",
+    "panel panels[5] mapped=42 default=9 bookkeeping=4 query:1",
+    "panel panels[6] mapped=43 default=9 bookkeeping=4 query:1",
+    "panel panels[7] mapped=43 default=9 bookkeeping=4 query:1",
+    "panel panels[8] mapped=43 default=9 bookkeeping=4 query:1",
+    "panel panels[9] mapped=43 default=9 bookkeeping=5 query:1",
+    "panel panels[10] mapped=43 default=9 bookkeeping=5 query:1",
+    "panel panels[11] mapped=43 default=8 bookkeeping=5 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "clickhouse dashboard",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "timePicker": {
+      "refreshIntervals": [
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ]
+    },
+    "variables": [
+      {
+        "name": "array_var",
+        "type": "query",
+        "datasource": "ch",
+        "query": "SELECT DISTINCT [service_name, ' test array'] FROM default.test_grafana",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true
+      },
+      {
+        "name": "remote_host",
+        "type": "query",
+        "datasource": "ch",
+        "query": "SELECT DISTINCT concat(host_name, ':', toString(port)) AS remote_host FROM system.clusters",
+        "refresh": "never",
+        "staticOptions": [
+          {
+            "text": "127.0.0.1:9000",
+            "value": "127.0.0.1:9000"
+          },
+          {
+            "text": "127.0.0.2:9000",
+            "value": "127.0.0.2:9000"
+          },
+          {
+            "text": "localhost:9000",
+            "value": "localhost:9000"
+          },
+          {
+            "text": "localhost:9440",
+            "value": "localhost:9440"
+          },
+          {
+            "text": "localhost:1",
+            "value": "localhost:1"
+          }
+        ],
+        "allowCustomValue": true,
+        "default": "localhost:9000"
+      },
+      {
+        "name": "cluster_name",
+        "type": "query",
+        "datasource": "ch",
+        "query": "SELECT DISTINCT cluster FROM system.clusters",
+        "refresh": "never",
+        "staticOptions": [
+          {
+            "text": "localhost_cluster",
+            "value": "localhost_cluster"
+          },
+          {
+            "text": "test_cluster_two_shards",
+            "value": "test_cluster_two_shards"
+          },
+          {
+            "text": "test_cluster_two_shards_localhost",
+            "value": "test_cluster_two_shards_localhost"
+          },
+          {
+            "text": "test_shard_localhost",
+            "value": "test_shard_localhost"
+          },
+          {
+            "text": "test_shard_localhost_secure",
+            "value": "test_shard_localhost_secure"
+          },
+          {
+            "text": "test_unavailable_shard",
+            "value": "test_unavailable_shard"
+          }
+        ],
+        "allowCustomValue": true,
+        "default": "test_shard_localhost"
+      },
+      {
+        "name": "repeated_service",
+        "type": "query",
+        "datasource": "ch",
+        "query": "SELECT DISTINCT service_name FROM default.test_grafana",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true,
+        "default": [
+          "postgresql",
+          "mysql"
+        ]
+      },
+      {
+        "name": "adhoc",
+        "type": "adhoc",
+        "datasource": "ch",
+        "applyToAll": true,
+        "default": [
+          {
+            "key": "default.test_grafana.service_name",
+            "operator": "=~",
+            "value": "%sql%"
+          }
+        ]
+      }
+    ],
+    "panels": [
+      {
+        "id": "p2",
+        "type": "timeseries",
+        "title": "Array template variable",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM default.test_grafana  WHERE [service_name, ' test array'] IN (${array_var}) AND $__timeFilter(event_time)\r\n\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p3",
+        "type": "timeseries",
+        "title": "remote and array",
+        "gridPos": {
+          "x": 8,
+          "y": 0,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM remote('${remote_host}',default.test_grafana)  WHERE [service_name, ' test array'] IN (${array_var}) AND $__timeFilter(event_time)\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p4",
+        "type": "timeseries",
+        "title": "cluster and array",
+        "gridPos": {
+          "x": 16,
+          "y": 0,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM cluster('${cluster_name}',default.test_grafana)  WHERE [service_name, ' test array'] IN (${array_var}) AND $__timeFilter(event_time)\r\n\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p5",
+        "type": "timeseries",
+        "title": "Repeated ${repeated_service}",
+        "gridPos": {
+          "x": 0,
+          "y": 9,
+          "w": 12,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(service_name) AS service_name, c AS Value FROM (SELECT $__timeInterval(event_time) AS t, service_name, count() c\nFROM default.test_grafana  WHERE service_name IN (${repeated_service}) AND $__timeFilter(event_time)\nGROUP BY t, service_name\nORDER BY t, service_name) ORDER BY t, service_name"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "repeat": "repeated_service",
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p7",
+        "type": "timeseries",
+        "title": "merge() table function",
+        "gridPos": {
+          "x": 0,
+          "y": 18,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT\r\n    $__timeInterval(event_time) AS t,\r\n    service_name,\r\n    _table,\r\n    count() c\r\nFROM merge('default','^test_grafana$')\r\nWHERE service_name IN (${repeated_service}) AND $__timeFilter(event_time)\r\nGROUP BY t, service_name, _table\r\nORDER BY t\r\n"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p10",
+        "type": "timeseries",
+        "title": "subquery example",
+        "description": "see https://github.com/Altinity/clickhouse-grafana/issues/127",
+        "gridPos": {
+          "x": 8,
+          "y": 18,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT * FROM (\r\n  SELECT\r\n      $__timeInterval(event_time) as t,\r\n      count() as c\r\n  FROM default.test_grafana\r\n  WHERE $__timeFilter(event_time)\r\n  GROUP BY t\r\n)\r\nORDER BY t"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p12",
+        "type": "timeseries",
+        "title": "multi-value variable",
+        "description": "see https://github.com/Altinity/clickhouse-grafana/issues/252",
+        "gridPos": {
+          "x": 16,
+          "y": 9,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT * FROM (\r\n  SELECT\r\n      $__timeInterval(event_time) as t,\r\n      count() as c\r\n  FROM default.test_grafana\r\n  WHERE service_name IN ($repeated_service) AND $__timeFilter(event_time)\r\n  GROUP BY t\r\n)\r\nORDER BY t"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p16",
+        "type": "timeseries",
+        "title": "turn off skip_comments example",
+        "description": "see https://github.com/Altinity/clickhouse-grafana/issues/265",
+        "gridPos": {
+          "x": 0,
+          "y": 27,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "/* test comment1 */\r\n-- test comment2\r\n/* \r\n  test multiline comment3\r\n*/  \r\nSELECT t, mysql_bob / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS mysql_bobRate, postgres / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS postgresRate FROM (SELECT $__timeInterval(event_time) AS t, countIf(service_name='mysql' AND from_user='bob') AS mysql_bob, countIf(service_name='postgres') AS postgres\nFROM default.test_grafana\r\nWHERE $__timeFilter(event_time) AND from_user='bob'\r\n\r\n/* comment4 */\r\n-- comment 5\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p14",
+        "type": "timeseries",
+        "title": "$rate + from in field name example",
+        "description": "see https://github.com/Altinity/clickhouse-grafana/issues/256",
+        "gridPos": {
+          "x": 8,
+          "y": 27,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, mysql_bob / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS mysql_bobRate, postgres / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS postgresRate FROM (SELECT $__timeInterval(event_time) AS t, countIf(service_name='mysql' AND from_user='bob') AS mysql_bob, countIf(service_name='postgres') AS postgres\nFROM default.test_grafana\r\nWHERE $__timeFilter(event_time) AND from_user IN ('bob','alice')\nGROUP BY t ORDER BY t) WINDOW w AS (ORDER BY t) ORDER BY t"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p18",
+        "type": "timeseries",
+        "title": "$rateColumns + subquery",
+        "description": "see https://github.com/Altinity/clickhouse-grafana/issues/276",
+        "gridPos": {
+          "x": 16,
+          "y": 18,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(key) AS key, value / (toInt64(toUnixTimestamp(t)) - lagInFrame(toInt64(toUnixTimestamp(t)), 1, toInt64(toUnixTimestamp(t)) - $__interval_s) OVER w) AS Value FROM (SELECT $__timeInterval(event_time) AS t, 'User.' || toString(from_user) || ', Serv.' || toString(service_name) as key, sum(count) as value\nFROM\n(\n    SELECT\n        toStartOfMinute(event_time) AS event_time,\n        service_name,\n        from_user,\n        count() as count\n    FROM default.test_grafana\n\n    WHERE\n        $__timeFilter(event_time)\n    GROUP BY\n        event_time,\n        from_user,\n        service_name\n)\nGROUP BY t, key\nORDER BY t, key) WINDOW w AS (PARTITION BY key ORDER BY t) ORDER BY t, key"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      },
+      {
+        "id": "p20",
+        "type": "timeseries",
+        "title": "$columns + ARRAY JOIN",
+        "description": "see https://github.com/Altinity/clickhouse-grafana/issues/284",
+        "gridPos": {
+          "x": 8,
+          "y": 36,
+          "w": 8,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT t, toString(JobSource) AS JobSource, Kafka_lag_max AS Value FROM (SELECT $__timeInterval(d) AS t, substring(concat(JobName as JobName,' # ' , Metrics.Name as MetricName), 1, 50) as JobSource, sum(rand() % (Metrics.Value+1)) as Kafka_lag_max\nFROM default.test_array_join_nested\r\nARRAY JOIN Metrics\nWHERE $__timeFilter(d)\nGROUP BY t, JobSource\nORDER BY t, JobSource) ORDER BY t, JobSource"
+          }
+        ],
+        "unit": "short",
+        "fill": 10,
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      }
+    ]
+  }
+}

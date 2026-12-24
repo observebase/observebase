@@ -1,0 +1,122 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "classic",
+    "title": "$timeFilterMs and $timeSeriesMs",
+    "uid": "iVjWIx97k",
+    "schema_version": 27,
+    "bytes": 4779,
+    "panels": 1,
+    "rows": 0,
+    "variables": 0
+  },
+  "datasources": [
+    {
+      "key": "clickhouse",
+      "name": "clickhouse",
+      "type": "grafana-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 1,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 1,
+      "imported": 1,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p2",
+        "grafana_id": 2,
+        "grafana_path": "panels[0]",
+        "title": "$timeSeriesMs and $timeFIlterMs",
+        "type": "timeseries",
+        "source_type": "graph",
+        "row": null,
+        "status": "imported",
+        "reasons": [
+          "Alert rules are not part of Observebase."
+        ],
+        "paths": [
+          "alert"
+        ],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "ch",
+            "rewrites": [
+              "$timeSeriesMs -> $__timeInterval_ms(d)",
+              "$table -> default.test_datetime64",
+              "$timeFilterMs -> $__timeFilter_ms(d)"
+            ],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "subject": "alert rules",
+        "status": "partial",
+        "reason": "Alert rules, contact points and silences are not imported, so the Grafana alerts behind \"$timeSeriesMs and $timeFIlterMs\" are lost. Keep alerting on Prometheus rules and Alertmanager.",
+        "paths": []
+      }
+    ]
+  },
+  "blocks": [
+    "dashboard mapped=3 bookkeeping=6",
+    "panel panels[0] mapped=50 excluded=1 default=9 bookkeeping=5 query:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "$timeFilterMs and $timeSeriesMs",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": "p2",
+        "type": "timeseries",
+        "title": "$timeSeriesMs and $timeFIlterMs",
+        "description": "fix https://github.com/Altinity/clickhouse-grafana/issues/344 and https://github.com/Altinity/clickhouse-grafana/issues/398",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 9
+        },
+        "datasource": "ch",
+        "queries": [
+          {
+            "query": "SELECT\n    $__timeInterval_ms(d) as t,\n    count()\nFROM default.test_datetime64\n\nWHERE $__timeFilter_ms(d)\n\nGROUP BY t\n\nORDER BY t\n"
+          }
+        ],
+        "unit": "short",
+        "thresholds": [
+          {
+            "value": 0,
+            "color": "critical"
+          }
+        ],
+        "fill": 10,
+        "thresholdsStyle": "line+area",
+        "display": {
+          "tooltip": "all",
+          "tooltipSort": "none"
+        }
+      }
+    ]
+  }
+}

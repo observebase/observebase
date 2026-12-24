@@ -1,0 +1,854 @@
+{
+  "input_error": null,
+  "summary": {
+    "format": "export",
+    "title": "ClickHouse - Query Analysis",
+    "uid": "w5Q2Otank",
+    "schema_version": 36,
+    "bytes": 41952,
+    "panels": 11,
+    "rows": 0,
+    "variables": 5
+  },
+  "datasources": [
+    {
+      "key": "${datasource}",
+      "name": "datasource",
+      "type": "grafana-clickhouse-datasource",
+      "kind": "clickhouse",
+      "panels": 11,
+      "match": "ch",
+      "matched_by": "only",
+      "candidates": [
+        "ch"
+      ]
+    }
+  ],
+  "report": {
+    "importer_version": "<version>",
+    "verified": false,
+    "counts": {
+      "total": 11,
+      "imported": 11,
+      "partial": 0,
+      "placeholder": 0,
+      "unverified": 0
+    },
+    "panels": [
+      {
+        "panel_id": "p10",
+        "grafana_id": 10,
+        "grafana_path": "panels[0]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p17",
+        "grafana_id": 17,
+        "grafana_path": "panels[1]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p12",
+        "grafana_id": 12,
+        "grafana_path": "panels[2]",
+        "title": "Query time distribution",
+        "type": "histogram",
+        "source_type": "histogram",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p8",
+        "grafana_id": 8,
+        "grafana_path": "panels[3]",
+        "title": "Top users",
+        "type": "piechart",
+        "source_type": "piechart",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p16",
+        "grafana_id": 16,
+        "grafana_path": "panels[4]",
+        "title": "",
+        "type": "stat",
+        "source_type": "stat",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p3",
+        "grafana_id": 3,
+        "grafana_path": "panels[5]",
+        "title": "Top query types over time",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p6",
+        "grafana_id": 6,
+        "grafana_path": "panels[6]",
+        "title": "Query performance by type over time",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p13",
+        "grafana_id": 13,
+        "grafana_path": "panels[7]",
+        "title": "Query requests by user",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p15",
+        "grafana_id": 15,
+        "grafana_path": "panels[8]",
+        "title": "Memory usage over time",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p19",
+        "grafana_id": 19,
+        "grafana_path": "panels[9]",
+        "title": "Read vs Write Rows",
+        "type": "timeseries",
+        "source_type": "timeseries",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      },
+      {
+        "panel_id": "p4",
+        "grafana_id": 4,
+        "grafana_path": "panels[10]",
+        "title": "Query overview",
+        "type": "table",
+        "source_type": "table",
+        "row": null,
+        "status": "imported",
+        "reasons": [],
+        "paths": [],
+        "queries": [
+          {
+            "ref_id": "A",
+            "ref": "A",
+            "datasource": "${datasource}",
+            "rewrites": [],
+            "dropped": null
+          }
+        ]
+      }
+    ],
+    "notes": []
+  },
+  "blocks": [
+    "dashboard mapped=4 bookkeeping=8",
+    "panel panels[0] mapped=16 bookkeeping=5 field_config:1 query:1",
+    "panel panels[1] mapped=18 bookkeeping=5 field_config:1 override:1 query:1",
+    "panel panels[2] mapped=20 default=1 bookkeeping=5 field_config:1 override:1 query:1",
+    "panel panels[3] mapped=18 bookkeeping=4 field_config:1 query:1",
+    "panel panels[4] mapped=19 bookkeeping=5 field_config:1 override:1 query:1",
+    "panel panels[5] mapped=32 default=1 bookkeeping=4 field_config:1 query:1 transformation:1",
+    "panel panels[6] mapped=31 default=1 no_effect=1 bookkeeping=4 field_config:1 query:1 transformation:1",
+    "panel panels[7] mapped=32 no_effect=1 bookkeeping=4 field_config:1 query:1 transformation:1",
+    "panel panels[8] mapped=30 no_effect=2 bookkeeping=5 field_config:1 override:1 query:1",
+    "panel panels[9] mapped=35 default=1 no_effect=1 bookkeeping=3 field_config:1 override:2 query:1",
+    "panel panels[10] mapped=67 bookkeeping=5 field_config:1 override:23 query:1 transformation:1"
+  ],
+  "spec": {
+    "specVersion": "0",
+    "title": "ClickHouse - Query Analysis",
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "variables": [
+      {
+        "name": "datasource",
+        "label": "ClickHouse instance",
+        "type": "datasource",
+        "datasourceType": "clickhouse",
+        "default": "ch"
+      },
+      {
+        "name": "query_log",
+        "label": "Query log table",
+        "description": "Fully qualified query_log source. Point it at a premade view (for example obs_tools.query_log) to read a cluster-wide or rotation-aware query log instead of the local system table.",
+        "hide": "variable",
+        "type": "constant",
+        "value": "system.query_log"
+      },
+      {
+        "name": "query_kind",
+        "label": "Query kind",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT DISTINCT(query_kind) as query_kind FROM ${query_log} WHERE query_kind != ''",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true
+      },
+      {
+        "name": "type",
+        "label": "Query status",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT type FROM ${query_log} GROUP BY type",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true
+      },
+      {
+        "name": "user",
+        "label": "User",
+        "type": "query",
+        "datasource": "${datasource}",
+        "query": "SELECT DISTINCT(initial_user) FROM ${query_log} WHERE initial_user != '' LIMIT 100",
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": true
+      }
+    ],
+    "panels": [
+      {
+        "id": "p10",
+        "type": "stat",
+        "title": "Panel 10",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 5,
+          "h": 4
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT count() as \"Total queries\"\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background"
+        }
+      },
+      {
+        "id": "p17",
+        "type": "stat",
+        "title": "Panel 17",
+        "gridPos": {
+          "x": 5,
+          "y": 0,
+          "w": 5,
+          "h": 4
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  avg(memory_usage) as \"Avg query memory\",\n  $__timeInterval(query_start_time) as time\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\nGROUP BY time\nORDER BY time",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "series": "Avg query memory"
+            },
+            "unit": "decbytes"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "colorMode": "background"
+        }
+      },
+      {
+        "id": "p12",
+        "type": "histogram",
+        "title": "Query time distribution",
+        "gridPos": {
+          "x": 10,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT query_duration_ms as \"Query time\"\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\nLIMIT 1000",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "color": "#8AB8FF",
+        "fill": 80,
+        "lineWidth": 1,
+        "overrides": [
+          {
+            "match": {
+              "series": "Query time"
+            },
+            "unit": "ms"
+          }
+        ],
+        "display": {
+          "tooltip": "single",
+          "tooltipHideZeros": false,
+          "stack": "none"
+        }
+      },
+      {
+        "id": "p8",
+        "type": "piechart",
+        "title": "Top users",
+        "gridPos": {
+          "x": 18,
+          "y": 0,
+          "w": 6,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  initial_user,\n  count() as c\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\nGROUP BY initial_user\nLIMIT 100",
+            "format": "table"
+          }
+        ],
+        "display": {
+          "legend": "bottom",
+          "allValues": true,
+          "legendShow": []
+        }
+      },
+      {
+        "id": "p16",
+        "type": "stat",
+        "title": "Panel 16",
+        "gridPos": {
+          "x": 0,
+          "y": 4,
+          "w": 10,
+          "h": 4
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  avg(query_duration_ms) as \"Avg query time\",\n  $__timeInterval(query_start_time) as time\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\nGROUP BY time\nORDER BY time",
+            "format": "table"
+          }
+        ],
+        "thresholds": [
+          {
+            "color": "info"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "series": "Avg query time"
+            },
+            "unit": "dtdurationms"
+          }
+        ],
+        "titleHidden": true,
+        "display": {
+          "fields": "/^Avg query time$/",
+          "colorMode": "background"
+        }
+      },
+      {
+        "id": "p3",
+        "type": "timeseries",
+        "title": "Top query types over time",
+        "gridPos": {
+          "x": 0,
+          "y": 8,
+          "w": 24,
+          "h": 11
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  $__timeInterval(query_start_time) as time,\n  any(normalizeQuery(query)) AS normalized_query,\n  count() as c\nFROM ${query_log}\nWHERE type != 'QueryStart'\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\n  AND normalized_query_hash IN (\n    SELECT normalized_query_hash\n    FROM ${query_log}\n    WHERE\n      $__conditionalAll(type IN (${type:singlequote}), $type)\n      AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n      AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n      AND $__timeFilter(event_time)\n    GROUP BY normalized_query_hash\n    ORDER BY count() DESC\n    LIMIT 5\n  )\nGROUP BY normalized_query_hash, time\nORDER BY time",
+            "format": "logs"
+          }
+        ],
+        "fill": 15,
+        "pointSize": 1,
+        "stack": "normal",
+        "thresholdsStyle": "off",
+        "transform": [
+          {
+            "type": "prepareTimeSeries",
+            "format": "many"
+          }
+        ]
+      },
+      {
+        "id": "p6",
+        "type": "timeseries",
+        "title": "Query performance by type over time",
+        "gridPos": {
+          "x": 0,
+          "y": 19,
+          "w": 24,
+          "h": 10
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  $__timeInterval(query_start_time) as time,\n  any(normalizeQuery(query)) AS normalized_query,\n  avg(query_duration_ms) as avg_query_duration\nFROM ${query_log}\nWHERE type != 'QueryStart'\n  AND $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\n  AND normalized_query_hash IN (\n    SELECT normalized_query_hash\n    FROM ${query_log}\n    WHERE\n      $__conditionalAll(type IN (${type:singlequote}), $type)\n      AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n      AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n      AND $__timeFilter(event_time)\n    GROUP BY normalized_query_hash\n    ORDER BY avg(query_duration_ms) DESC\n    LIMIT 10\n  )\nGROUP BY normalized_query_hash, time\nORDER BY time",
+            "format": "logs"
+          }
+        ],
+        "thresholdsStyle": "off",
+        "transform": [
+          {
+            "type": "prepareTimeSeries",
+            "format": "many"
+          }
+        ]
+      },
+      {
+        "id": "p13",
+        "type": "timeseries",
+        "title": "Query requests by user",
+        "gridPos": {
+          "x": 0,
+          "y": 29,
+          "w": 24,
+          "h": 10
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  $__timeInterval(query_start_time) as time,\n  initial_user as user,\n  count() as \"number of queries by\"\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\n  AND initial_user IN (\n    SELECT initial_user\n    FROM ${query_log}\n    WHERE\n      $__conditionalAll(type IN (${type:singlequote}), $type)\n      AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n      AND $__timeFilter(event_time)\n    GROUP BY initial_user\n    ORDER BY count() DESC\n    LIMIT 10\n  )\nGROUP BY initial_user, time\nORDER BY time",
+            "format": "logs"
+          }
+        ],
+        "style": "bars",
+        "stack": "normal",
+        "thresholdsStyle": "off",
+        "transform": [
+          {
+            "type": "prepareTimeSeries",
+            "format": "many"
+          }
+        ]
+      },
+      {
+        "id": "p15",
+        "type": "timeseries",
+        "title": "Memory usage over time",
+        "gridPos": {
+          "x": 0,
+          "y": 39,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  $__timeInterval(query_start_time) as time,\n  max(memory_usage) as \"Max Memory Usage\"\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\nGROUP BY time\nORDER BY time",
+            "format": "logs"
+          }
+        ],
+        "colorMode": "scheme",
+        "colorScheme": "greenYellowRed",
+        "fill": 20,
+        "lineInterpolation": "smooth",
+        "lineWidth": 3,
+        "thresholdsStyle": "off",
+        "overrides": [
+          {
+            "match": {
+              "series": "Max Memory Usage"
+            },
+            "unit": "decbytes"
+          }
+        ]
+      },
+      {
+        "id": "p19",
+        "type": "timeseries",
+        "title": "Read vs Write Rows",
+        "gridPos": {
+          "x": 12,
+          "y": 39,
+          "w": 12,
+          "h": 8
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  $__timeInterval(event_time) as time,\n  sum(read_rows) read_rows,\n  sum(written_rows) written_rows\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\nGROUP BY time\nORDER BY time ASC",
+            "format": "table"
+          }
+        ],
+        "fill": 26,
+        "lineInterpolation": "smooth",
+        "axisLabel": "Read rows",
+        "thresholdsStyle": "off",
+        "overrides": [
+          {
+            "match": {
+              "series": "read_rows"
+            },
+            "color": "#1F60C4"
+          },
+          {
+            "match": {
+              "series": "written_rows"
+            },
+            "color": "#C4162A",
+            "axis": "right",
+            "axisLabel": "Written rows"
+          }
+        ]
+      },
+      {
+        "id": "p4",
+        "type": "table",
+        "title": "Query overview",
+        "gridPos": {
+          "x": 0,
+          "y": 47,
+          "w": 24,
+          "h": 12
+        },
+        "datasource": "${datasource}",
+        "queries": [
+          {
+            "query": "SELECT\n  query_start_time,\n  type,\n  query_duration_ms,\n  initial_user,\n  substring(query_id, 1, 8) as query_id,\n  query_kind,\n  normalizeQuery(query) AS normalized_query,\n  concat(toString(read_rows), ' rows / ', formatReadableSize(read_bytes)) AS read,\n  concat(toString(written_rows), ' rows / ', formatReadableSize(written_bytes)) AS written,\n  concat(toString(result_rows), ' rows / ', formatReadableSize(result_bytes)) AS result,\n  memory_usage\nFROM ${query_log}\nWHERE\n  $__conditionalAll(type IN (${type:singlequote}), $type)\n  AND $__conditionalAll(initial_user IN (${user:singlequote}), $user)\n  AND $__conditionalAll(query_kind IN (${query_kind:singlequote}), $query_kind)\n  AND $__timeFilter(event_time)\nORDER BY query_duration_ms DESC\nLIMIT 1000",
+            "format": "table"
+          }
+        ],
+        "overrides": [
+          {
+            "match": {
+              "field": "written"
+            },
+            "width": 207
+          },
+          {
+            "match": {
+              "field": "type"
+            },
+            "width": 116
+          },
+          {
+            "match": {
+              "field": "memory_usage"
+            },
+            "unit": "bytes",
+            "width": 119
+          },
+          {
+            "match": {
+              "field": "result"
+            },
+            "width": 201
+          },
+          {
+            "match": {
+              "field": "read"
+            },
+            "width": 123
+          },
+          {
+            "match": {
+              "field": "query_kind"
+            },
+            "width": 90
+          },
+          {
+            "match": {
+              "field": "query_duration_ms"
+            },
+            "width": 145
+          },
+          {
+            "match": {
+              "field": "initial_user"
+            },
+            "width": 104
+          },
+          {
+            "match": {
+              "field": "client_hostname"
+            },
+            "width": 246
+          },
+          {
+            "match": {
+              "field": "databases"
+            },
+            "width": 114
+          },
+          {
+            "match": {
+              "field": "user"
+            },
+            "width": 119
+          },
+          {
+            "match": {
+              "field": "client"
+            },
+            "width": 270
+          },
+          {
+            "match": {
+              "field": "Client host"
+            },
+            "width": 110
+          },
+          {
+            "match": {
+              "field": "Query id"
+            },
+            "width": 104
+          },
+          {
+            "match": {
+              "field": "Start time"
+            },
+            "width": 162
+          },
+          {
+            "match": {
+              "field": "Duration"
+            },
+            "unit": "ms",
+            "width": 92
+          },
+          {
+            "match": {
+              "field": "Normalized query"
+            },
+            "width": 885
+          },
+          {
+            "match": {
+              "field": "Rows weitten"
+            },
+            "width": 150
+          },
+          {
+            "match": {
+              "field": "Rows read"
+            },
+            "width": 177
+          },
+          {
+            "match": {
+              "field": "Type"
+            },
+            "width": 84
+          },
+          {
+            "match": {
+              "field": "Result"
+            },
+            "width": 296
+          },
+          {
+            "match": {
+              "field": "User"
+            },
+            "width": 84
+          },
+          {
+            "match": {
+              "field": "Rows written"
+            },
+            "width": 197
+          }
+        ],
+        "transform": [
+          {
+            "type": "organize",
+            "rename": {
+              "client": "Client",
+              "client_hostname": "Client host",
+              "databases": "Databases",
+              "exception": "Exception",
+              "initial_user": "User",
+              "memory_usage": "Memory usage",
+              "normalized_query": "Normalized query",
+              "query_duration_ms": "Duration",
+              "query_id": "Query id",
+              "query_kind": "Type",
+              "query_start_time": "Start time",
+              "read": "Rows read",
+              "result": "Result",
+              "stack_trace": "Stack trace",
+              "tables": "Tables",
+              "type": "Status",
+              "user": "User",
+              "written": "Rows written"
+            },
+            "order": [
+              "query_id",
+              "type",
+              "memory_usage",
+              "query_start_time",
+              "query_duration_ms",
+              "initial_user",
+              "query_kind",
+              "normalized_query",
+              "read",
+              "written",
+              "result"
+            ]
+          }
+        ],
+        "display": {
+          "sortBy": "Memory usage"
+        }
+      }
+    ]
+  }
+}

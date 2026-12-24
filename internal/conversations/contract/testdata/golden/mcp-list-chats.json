@@ -1,0 +1,53 @@
+{
+  "chats": [
+    {
+      "created_at": "<time>",
+      "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+      "dashboard_title": "Checkout",
+      "id": "eef1842d-12ca-41d9-b087-4c1d55c2b7e9",
+      "last_turn": {
+        "anchor": null,
+        "block_id": null,
+        "id": "f0982172-2629-4738-97e6-43f58bb65cb7",
+        "investigation": false,
+        "prompt": "Is it every region?",
+        "state": "succeeded",
+        "subject_observation_id": null
+      },
+      "last_turn_at": "<time>",
+      "observation_id": null,
+      "owner": {
+        "kind": "user",
+        "name": "Ada"
+      },
+      "participants": [
+        {
+          "agent_kind": null,
+          "client": null,
+          "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+          "kind": "user",
+          "name": "Ada"
+        }
+      ],
+      "pinned_at": null,
+      "queued_turn": null,
+      "read_only": false,
+      "scope": null,
+      "subject": {
+        "id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+        "kind": "dashboard"
+      },
+      "threads": {
+        "open": 0,
+        "resolved": 0,
+        "running": 0,
+        "total": 0
+      },
+      "title": "Why is checkout slow?",
+      "turns": 2,
+      "visibility": "private"
+    }
+  ],
+  "next_cursor": null,
+  "total_count": 1
+}

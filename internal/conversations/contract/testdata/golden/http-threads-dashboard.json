@@ -1,0 +1,345 @@
+{
+  "can_comment": true,
+  "messages": [
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "495d5279-a4d0-4baa-abaa-b42f15e89e91",
+        "kind": "user",
+        "label": "Bea",
+        "name": "Bea",
+        "origin": "web",
+        "run_id": null
+      },
+      "answer": null,
+      "block_id": null,
+      "body": "Are these notes current?",
+      "can_delete": false,
+      "can_edit": true,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
+      "is_root": true,
+      "mentions": [],
+      "reactions": [],
+      "reply_to": null,
+      "run": null,
+      "run_refusal": null,
+      "thread_id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
+      "updated_at": "<time>"
+    },
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Ada",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": null
+      },
+      "answer": null,
+      "block_id": null,
+      "body": "Yes, updated this morning.",
+      "can_delete": false,
+      "can_edit": false,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "d81d9f69-dc4f-4fc5-a25e-6849e6c714df",
+      "is_root": false,
+      "mentions": [],
+      "reactions": [],
+      "reply_to": null,
+      "run": null,
+      "run_refusal": null,
+      "thread_id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
+      "updated_at": "<time>"
+    },
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Ada",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": null
+      },
+      "answer": null,
+      "block_id": null,
+      "body": "@observer what changed in checkout today?",
+      "can_delete": false,
+      "can_edit": false,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+      "is_root": true,
+      "mentions": [
+        {
+          "id": "observer",
+          "kind": "agent",
+          "name": "observer"
+        }
+      ],
+      "reactions": [],
+      "reply_to": null,
+      "run": {
+        "assigned_kind": "builtin",
+        "id": "b0161a08-7d31-418b-889e-36bd2e0d8d55",
+        "status": "succeeded"
+      },
+      "run_refusal": null,
+      "thread_id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+      "updated_at": "<time>"
+    },
+    {
+      "actor": {
+        "acting_for": {
+          "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+          "kind": "user",
+          "name": "Ada"
+        },
+        "agent": {
+          "client": null,
+          "kind": "builtin",
+          "name": "Observer"
+        },
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Observer",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55"
+      },
+      "answer": {
+        "can_save": false,
+        "finding": {
+          "actor": {
+            "acting_for": {
+              "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+              "kind": "user",
+              "name": "Ada"
+            },
+            "agent": {
+              "client": null,
+              "kind": "builtin",
+              "name": "Observer"
+            },
+            "client": null,
+            "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+            "kind": "user",
+            "label": "Observer",
+            "name": "Ada",
+            "origin": "web",
+            "run_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55"
+          },
+          "agent_request_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55",
+          "as_of": null,
+          "ask_on": null,
+          "causes": [],
+          "checked": [],
+          "checked_datasources": [],
+          "claims": [],
+          "confidence": null,
+          "created_at": "<time>",
+          "created_by": {
+            "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+            "kind": "user",
+            "name": "Ada"
+          },
+          "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+          "evidence": [],
+          "evidence_windows": [],
+          "existing": [],
+          "folder_id": null,
+          "from": "<time>",
+          "hypotheses": [],
+          "id": "b0161a08-7d31-418b-889e-36bd2e0d8d55",
+          "impact": null,
+          "markdown": "No version or datasource changed today.",
+          "next_steps": [],
+          "no_incident": false,
+          "not_checked": [],
+          "observation_id": null,
+          "observe_worthy": false,
+          "onset": null,
+          "reads_refused": 0,
+          "restricted": false,
+          "root_cause": null,
+          "ruled_out": [],
+          "strength": null,
+          "suggested_change": null,
+          "title": "Nothing changed today",
+          "to": "<time>",
+          "unverified": [],
+          "url": null
+        },
+        "run": {
+          "assigned_kind": "builtin",
+          "calls": 1,
+          "tools": [
+            {
+              "name": "save_answer",
+              "source": null
+            }
+          ]
+        }
+      },
+      "block_id": null,
+      "body": "Answered.",
+      "can_delete": false,
+      "can_edit": false,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "380a2a6d-c388-4566-a7ad-ea0395dddc0d",
+      "is_root": false,
+      "mentions": [],
+      "reactions": [],
+      "reply_to": null,
+      "run": null,
+      "run_refusal": null,
+      "thread_id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+      "updated_at": "<time>"
+    },
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Ada",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": null
+      },
+      "answer": null,
+      "block_id": null,
+      "body": "@[Cursor](mcp:ed309087-38c1-4554-81c6-3dda66ee0a37) check the payment errors",
+      "can_delete": false,
+      "can_edit": false,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "633da596-86b7-4b2a-8b84-eefff4cf4a92",
+      "is_root": true,
+      "mentions": [
+        {
+          "id": "ed309087-38c1-4554-81c6-3dda66ee0a37",
+          "kind": "mcp",
+          "name": "Cursor"
+        }
+      ],
+      "reactions": [],
+      "reply_to": null,
+      "run": {
+        "assigned_kind": "mcp",
+        "id": "9613729f-0b77-4eca-81b7-3863335b1139",
+        "status": "running"
+      },
+      "run_refusal": null,
+      "thread_id": "633da596-86b7-4b2a-8b84-eefff4cf4a92",
+      "updated_at": "<time>"
+    }
+  ],
+  "next_cursor": null,
+  "threads": [
+    {
+      "agent": null,
+      "agent_off": false,
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "anchor": null,
+      "block_id": null,
+      "created_at": "<time>",
+      "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+      "id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
+      "panel_id": "notes",
+      "panel_present": true,
+      "resolved_actor": null,
+      "resolved_at": null,
+      "resolved_by_version": null,
+      "revision": null,
+      "status": "open",
+      "target": {
+        "id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+        "kind": "dashboard"
+      },
+      "unread": true,
+      "updated_at": "<time>",
+      "version": 1
+    },
+    {
+      "agent": {
+        "asking": false,
+        "id": null,
+        "kind": "builtin",
+        "state": "following"
+      },
+      "agent_off": false,
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "anchor": null,
+      "block_id": null,
+      "created_at": "<time>",
+      "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+      "id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+      "panel_id": null,
+      "panel_present": true,
+      "resolved_actor": null,
+      "resolved_at": null,
+      "resolved_by_version": null,
+      "revision": null,
+      "status": "open",
+      "target": {
+        "id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+        "kind": "dashboard"
+      },
+      "unread": true,
+      "updated_at": "<time>",
+      "version": 1
+    },
+    {
+      "agent": {
+        "asking": false,
+        "id": "ed309087-38c1-4554-81c6-3dda66ee0a37",
+        "kind": "mcp",
+        "state": "following"
+      },
+      "agent_off": false,
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "anchor": null,
+      "block_id": null,
+      "created_at": "<time>",
+      "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+      "id": "633da596-86b7-4b2a-8b84-eefff4cf4a92",
+      "panel_id": null,
+      "panel_present": true,
+      "resolved_actor": null,
+      "resolved_at": null,
+      "resolved_by_version": null,
+      "revision": null,
+      "status": "open",
+      "target": {
+        "id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+        "kind": "dashboard"
+      },
+      "unread": true,
+      "updated_at": "<time>",
+      "version": 1
+    }
+  ]
+}

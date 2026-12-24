@@ -1,0 +1,92 @@
+{
+  "can_comment": true,
+  "messages": [
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "495d5279-a4d0-4baa-abaa-b42f15e89e91",
+        "kind": "user",
+        "label": "Bea",
+        "name": "Bea",
+        "origin": "web",
+        "run_id": null
+      },
+      "answer": null,
+      "block_id": null,
+      "body": "Who is looking at this?",
+      "can_delete": true,
+      "can_edit": true,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "0e1d1005-eb25-4cf1-9471-e5550a7c40fd",
+      "is_root": false,
+      "mentions": [],
+      "reactions": [],
+      "reply_to": null,
+      "run": null,
+      "run_refusal": null,
+      "thread_id": "b8426432-b895-49a1-9d6a-1ea5512f5c14",
+      "updated_at": "<time>"
+    },
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "495d5279-a4d0-4baa-abaa-b42f15e89e91",
+        "kind": "user",
+        "label": "Bea",
+        "name": "Bea",
+        "origin": "web",
+        "run_id": null
+      },
+      "answer": null,
+      "block_id": "556ec434-e481-4dd5-94c8-0cce339bc743",
+      "body": "Which clock is this?",
+      "can_delete": true,
+      "can_edit": true,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "48479e31-131a-4f02-a7bc-d4db714cc339",
+      "is_root": false,
+      "mentions": [],
+      "reactions": [],
+      "reply_to": null,
+      "run": null,
+      "run_refusal": null,
+      "thread_id": "b8426432-b895-49a1-9d6a-1ea5512f5c14",
+      "updated_at": "<time>"
+    }
+  ],
+  "next_cursor": null,
+  "threads": [
+    {
+      "agent": null,
+      "agent_off": false,
+      "allowed_actions": [
+        "reply"
+      ],
+      "anchor": null,
+      "block_id": null,
+      "created_at": "<time>",
+      "dashboard_id": null,
+      "id": "b8426432-b895-49a1-9d6a-1ea5512f5c14",
+      "panel_id": null,
+      "panel_present": true,
+      "resolved_actor": null,
+      "resolved_at": null,
+      "resolved_by_version": null,
+      "revision": null,
+      "status": "open",
+      "target": {
+        "id": "d46f01c3-07cb-43e5-a850-81cc07bd0aeb",
+        "kind": "observation"
+      },
+      "unread": false,
+      "updated_at": "<time>",
+      "version": null
+    }
+  ]
+}

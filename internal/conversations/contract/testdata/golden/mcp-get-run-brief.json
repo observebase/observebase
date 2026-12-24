@@ -1,0 +1,183 @@
+{
+  "agent_state": null,
+  "brief": {
+    "build": null,
+    "current": {
+      "conversion": null,
+      "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+      "number": 1,
+      "spec": {
+        "panels": [
+          {
+            "content": "Checkout notes",
+            "gridPos": {
+              "h": 6,
+              "w": 12,
+              "x": 0,
+              "y": 0
+            },
+            "id": "notes",
+            "title": "Notes",
+            "type": "text"
+          }
+        ],
+        "specVersion": "0",
+        "time": {
+          "from": "now-1h",
+          "to": "now"
+        },
+        "title": "Checkout"
+      },
+      "unverified": {
+        "panels": null,
+        "variables": null
+      }
+    },
+    "datasources": [],
+    "draft": null,
+    "guide": "\u003cthe authoring guide\u003e",
+    "request": {
+      "as_of": null,
+      "attempt": 1,
+      "build_new": false,
+      "context": [],
+      "continue_note": null,
+      "continues": false,
+      "datasource_uids": [],
+      "extra_calls": 0,
+      "from": null,
+      "investigation": false,
+      "kind_changes": [],
+      "mode": "investigate",
+      "panel_id": null,
+      "pointer": {
+        "anchor": null,
+        "block_id": null,
+        "observation_id": null,
+        "thread_ask": true
+      },
+      "prompt": "check the payment errors",
+      "services": [],
+      "source": "investigate",
+      "thread_context": "Other threads in this chat:\n- @observer what changed in checkout today? [succeeded, observation] - Nothing changed today (thread 11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa)\n\nEarlier in this chat (oldest first):\n\n[11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa] Observer: No version or datasource changed today.",
+      "time_zone": null,
+      "to": null,
+      "zone": null
+    },
+    "run_input": {
+      "finish": {
+        "result": "save_answer",
+        "tool": "finish_run"
+      },
+      "layers": {
+        "cause": {
+          "continue_note": "",
+          "kind": "message",
+          "message": {
+            "author": "Ada",
+            "body": "@[Cursor](mcp:ed309087-38c1-4554-81c6-3dda66ee0a37) check the payment errors",
+            "created_at": "<time>",
+            "digested": false,
+            "id": "633da596-86b7-4b2a-8b84-eefff4cf4a92",
+            "kind": "message",
+            "reactions": ""
+          },
+          "pointer": {
+            "anchor": null,
+            "block_id": null,
+            "observation_id": null,
+            "thread_ask": true
+          },
+          "refs": [],
+          "wake": null
+        },
+        "changes": [
+          "1 dashboard changed (Checkout: 1 change)",
+          "5 threads changed (Checkout: 2 changes, Checkout: 3 changes, Checkout latency in eu-west: 2 changes, Checkout: 1 change, Checkout: 2 changes)",
+          "4 runs changed (b0161a08-7d31-418b-889e-36bd2e0d8d55: 3 changes, Checkout latency is normal: 1 change, Checkout latency is normal: 1 change, 9613729f-0b77-4eca-81b7-3863335b1139: 2 changes)",
+          "2 observations changed (Checkout latency in eu-west: 2 changes, Checkout watcher: 7 changes)",
+          "1 proposal changed (Rename to Checkout latency: 1 change)"
+        ],
+        "chat": {
+          "digests": [
+            {
+              "leading_cause": "",
+              "result_kind": "observation",
+              "state": "succeeded",
+              "text": "@observer what changed in checkout today?",
+              "thread_id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+              "title": "Nothing changed today"
+            }
+          ],
+          "messages": [
+            {
+              "author": "Observer",
+              "body": "No version or datasource changed today.",
+              "created_at": "<time>",
+              "digested": false,
+              "id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+              "kind": "run",
+              "reactions": ""
+            }
+          ],
+          "root": null
+        },
+        "definition": {
+          "instructions": "",
+          "kind": "connected_agent",
+          "name": "Cursor",
+          "scope": "Ada can read the folders My Dashboards, Payments and General."
+        },
+        "references": [],
+        "siblings": [
+          {
+            "leading_cause": "",
+            "result_kind": "",
+            "state": "",
+            "text": "Are these notes current?",
+            "thread_id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
+            "title": ""
+          }
+        ],
+        "subject": {
+          "id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+          "kind": "dashboard",
+          "links": [
+            {
+              "id": "notes",
+              "kind": "panel",
+              "parent_id": "4ca0a321-6a8b-4123-a889-9b901b979994"
+            }
+          ],
+          "text": "Dashboard in folder Payments, version 1, 1 panels.\n- panel notes: Notes (text)",
+          "title": "Checkout"
+        },
+        "thread": []
+      },
+      "left_out": {
+        "cause": 0,
+        "changes": 0,
+        "chat": 0,
+        "definition": 0,
+        "references": 0,
+        "siblings": 0,
+        "subject": 0,
+        "thread": 0
+      },
+      "run": {
+        "id": "9613729f-0b77-4eca-81b7-3863335b1139",
+        "intent": "ask",
+        "kind": "ask",
+        "place": {
+          "chat_id": "\u003cthe run's chat\u003e",
+          "message_id": "633da596-86b7-4b2a-8b84-eefff4cf4a92",
+          "thread_id": "633da596-86b7-4b2a-8b84-eefff4cf4a92"
+        }
+      },
+      "version": "run_input.v1"
+    },
+    "withheld": false
+  },
+  "build": null,
+  "reason": ""
+}

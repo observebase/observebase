@@ -1,0 +1,86 @@
+{
+  "items": [
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "ee46d04a-f3f3-4c5c-b36a-58431bfba77b",
+        "kind": "user",
+        "label": "Dee",
+        "name": "Dee",
+        "origin": "web",
+        "run_id": null
+      },
+      "chat_id": null,
+      "created_at": "<time>",
+      "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+      "data": {
+        "base_version": 1,
+        "revision": 1,
+        "title": "Rename to Checkout latency"
+      },
+      "excerpt": null,
+      "folder_id": "bdac1153-0190-455a-8ee4-4aa5520abfa9",
+      "question": null,
+      "reason": "proposal",
+      "seq": 24,
+      "state": "unread",
+      "target": {
+        "id": "7806a8cc-cb0f-499c-8ac8-a9f5a451ae5a",
+        "kind": "proposal"
+      },
+      "target_title": "Rename to Checkout latency",
+      "thread_id": null,
+      "type": "proposal.opened",
+      "unread": true
+    },
+    {
+      "actor": {
+        "acting_for": {
+          "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+          "kind": "user",
+          "name": "Ada"
+        },
+        "agent": {
+          "client": null,
+          "kind": "builtin",
+          "name": "Observer"
+        },
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Observer",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55"
+      },
+      "chat_id": "the shared conversation of the dashboard",
+      "created_at": "<time>",
+      "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+      "data": {
+        "message_id": "380a2a6d-c388-4566-a7ad-ea0395dddc0d",
+        "object": {
+          "id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+          "kind": "dashboard"
+        }
+      },
+      "excerpt": "Answered.",
+      "folder_id": "bdac1153-0190-455a-8ee4-4aa5520abfa9",
+      "question": "what changed in checkout today?",
+      "reason": "reply",
+      "seq": 19,
+      "state": "unread",
+      "target": {
+        "id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+        "kind": "thread"
+      },
+      "target_title": "Checkout",
+      "thread_id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+      "type": "thread.replied",
+      "unread": true
+    }
+  ],
+  "next_cursor": null,
+  "unread_count": 2
+}

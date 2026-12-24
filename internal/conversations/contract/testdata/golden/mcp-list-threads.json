@@ -1,0 +1,198 @@
+{
+  "comments": [
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "495d5279-a4d0-4baa-abaa-b42f15e89e91",
+        "kind": "user",
+        "label": "Bea",
+        "name": "Bea",
+        "origin": "web",
+        "run_id": null
+      },
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "author": "Bea",
+      "block_id": null,
+      "body": "Are these notes current?",
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
+      "mentions": [],
+      "panel_id": "notes",
+      "panel_present": true,
+      "parent_id": null,
+      "reply_to": null,
+      "resolved_by_version": null,
+      "status": "open",
+      "unread": false,
+      "version": 1
+    },
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Ada",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": null
+      },
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "author": "Ada",
+      "block_id": null,
+      "body": "Yes, updated this morning.",
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "d81d9f69-dc4f-4fc5-a25e-6849e6c714df",
+      "mentions": [],
+      "panel_id": "notes",
+      "panel_present": true,
+      "parent_id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
+      "reply_to": null,
+      "resolved_by_version": null,
+      "status": "open",
+      "unread": false,
+      "version": 1
+    },
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Ada",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": null
+      },
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "author": "Ada",
+      "block_id": null,
+      "body": "@observer what changed in checkout today?",
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+      "mentions": [
+        {
+          "id": "observer",
+          "kind": "agent",
+          "name": "observer"
+        }
+      ],
+      "panel_id": null,
+      "panel_present": true,
+      "parent_id": null,
+      "reply_to": null,
+      "resolved_by_version": null,
+      "status": "open",
+      "unread": true,
+      "version": 1
+    },
+    {
+      "actor": {
+        "acting_for": {
+          "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+          "kind": "user",
+          "name": "Ada"
+        },
+        "agent": {
+          "client": null,
+          "kind": "builtin",
+          "name": "Observer"
+        },
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Observer",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55"
+      },
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "answer": {
+        "evidence_panels": 0,
+        "finding_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55",
+        "markdown": "No version or datasource changed today.",
+        "markdown_truncated": false,
+        "observation_id": null,
+        "run_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55",
+        "suggested_change": null,
+        "title": "Nothing changed today"
+      },
+      "author": "Ada",
+      "block_id": null,
+      "body": "Answered.",
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "380a2a6d-c388-4566-a7ad-ea0395dddc0d",
+      "mentions": [],
+      "panel_id": null,
+      "panel_present": true,
+      "parent_id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",
+      "reply_to": null,
+      "resolved_by_version": null,
+      "run_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55",
+      "status": "open",
+      "unread": false,
+      "version": 1
+    },
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Ada",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": null
+      },
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "author": "Ada",
+      "block_id": null,
+      "body": "@[Cursor](mcp:ed309087-38c1-4554-81c6-3dda66ee0a37) check the payment errors",
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "633da596-86b7-4b2a-8b84-eefff4cf4a92",
+      "mentions": [
+        {
+          "id": "ed309087-38c1-4554-81c6-3dda66ee0a37",
+          "kind": "mcp",
+          "name": "Cursor"
+        }
+      ],
+      "panel_id": null,
+      "panel_present": true,
+      "parent_id": null,
+      "reply_to": null,
+      "resolved_by_version": null,
+      "status": "open",
+      "unread": false,
+      "version": 1
+    }
+  ],
+  "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
+  "next_cursor": null,
+  "target": "dashboard:4ca0a321-6a8b-4123-a889-9b901b979994"
+}

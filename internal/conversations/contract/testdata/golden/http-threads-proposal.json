@@ -1,0 +1,64 @@
+{
+  "can_comment": true,
+  "messages": [
+    {
+      "actor": {
+        "acting_for": null,
+        "agent": null,
+        "client": null,
+        "id": "e3c85218-b35f-43a4-9e67-ec2baf17d4c4",
+        "kind": "user",
+        "label": "Ada",
+        "name": "Ada",
+        "origin": "web",
+        "run_id": null
+      },
+      "answer": null,
+      "block_id": null,
+      "body": "Is the new title clearer?",
+      "can_delete": true,
+      "can_edit": true,
+      "created_at": "<time>",
+      "edited_at": null,
+      "id": "c1570786-61d2-4a23-a99b-b77f756f0878",
+      "is_root": true,
+      "mentions": [],
+      "reactions": [],
+      "reply_to": null,
+      "run": null,
+      "run_refusal": null,
+      "thread_id": "c1570786-61d2-4a23-a99b-b77f756f0878",
+      "updated_at": "<time>"
+    }
+  ],
+  "next_cursor": null,
+  "threads": [
+    {
+      "agent": null,
+      "agent_off": false,
+      "allowed_actions": [
+        "reply",
+        "resolve"
+      ],
+      "anchor": null,
+      "block_id": null,
+      "created_at": "<time>",
+      "dashboard_id": null,
+      "id": "c1570786-61d2-4a23-a99b-b77f756f0878",
+      "panel_id": null,
+      "panel_present": true,
+      "resolved_actor": null,
+      "resolved_at": null,
+      "resolved_by_version": null,
+      "revision": null,
+      "status": "open",
+      "target": {
+        "id": "7806a8cc-cb0f-499c-8ac8-a9f5a451ae5a",
+        "kind": "proposal"
+      },
+      "unread": false,
+      "updated_at": "<time>",
+      "version": null
+    }
+  ]
+}

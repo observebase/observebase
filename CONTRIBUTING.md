@@ -36,6 +36,7 @@ The demo is for local use only; see the [quick start](https://docs.observebase.c
 | --- | --- |
 | `make lint` | Go, web and agent linters, formatting and type checks, checks that generated files match their sources, and the Helm chart checks. |
 | `make test` | Go tests with the race detector, the web unit tests, the `harness/` tests, the benchmark adapter tests (they need `uv`) and the script tests. |
+| `make quick` | What CI runs on a pull request: it compiles everything, and lints and tests only what you changed since `main`. |
 | `make ci` | `lint`, `test` with the coverage floors, a `go mod tidy` check, the dependency audit, `make build` and a check that `make generate` changes nothing. [Testing](https://docs.observebase.com/contributing/testing/#check-your-change-before-you-push) lists what only CI runs. |
 | `make generate` | Regenerates the sqlc code, the Spec types and validator for the web app, and the API types, after you edit migrations, queries, the schema or `api/`. |
 
@@ -71,7 +72,8 @@ A change to how the Grafana importer converts a dashboard needs `make golden`; r
 2. Make atomic commits.
    Each commit is one complete change that builds and passes on its own.
    The subject describes the change; the body explains any decision the code cannot show.
-3. Run `make ci`.
+3. Run `make quick` while you work, and `make ci` once before you open the pull request.
+   CI runs the full suite only when the pull request is about to merge.
 4. Open a pull request and fill in the template.
 
 ## Your first pull request

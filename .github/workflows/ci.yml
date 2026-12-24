@@ -18,48 +18,83 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    name: changes
+  quick:
+    name: quick (${{ matrix.half }})
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      go: ${{ steps.groups.outputs.go }}
-      web: ${{ steps.groups.outputs.web }}
-      build: ${{ steps.groups.outputs.build }}
-      stack: ${{ steps.groups.outputs.stack }}
-      image: ${{ steps.groups.outputs.image }}
-      audit: ${{ steps.groups.outputs.audit }}
-      open: ${{ steps.groups.outputs.open }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [go, web]
+    env:
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Set up Go
+        if: matrix.half == 'go'
+        uses: ./.github/actions/setup-go
+        with:
+          cache-name: quick
+          save: "false"
+
+      - name: Set up Bun
+        if: matrix.half == 'web'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: web/package.json
+
+      - name: Cache Bun packages
+        if: matrix.half == 'web'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock', 'harness/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install the web and agent packages
+        if: matrix.half == 'web'
+        run: make -j2 web-deps harness-deps
+
+      - name: Check what changed
+        env:
+          HALF: ${{ matrix.half }}
+          QUICK_BASE: ${{ github.event.pull_request.base.sha }}
+        run: scripts/quick-check.sh "$HALF"
+
+  quick-cache:
+    name: quick-cache
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Decide which job groups the changed files need
-        id: groups
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.pull_request.number }}
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
+        with:
+          cache-name: quick
+          shard: ${{ github.sha }}
+
+      - name: Compile what the quick check of a pull request compiles
         run: |
-          case "$EVENT" in
-            pull_request)
-              gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
-                --jq '.[] | .filename, (.previous_filename // empty)' | scripts/ci-changes.sh
-              ;;
-            schedule) scripts/ci-changes.sh nightly ;;
-            *) scripts/ci-changes.sh all ;;
-          esac | tee -a "$GITHUB_OUTPUT"
+          go vet ./...
+          (cd ee && go vet ./...)
+          go test -exec true ./...
+          go tool -modfile=tools/golangci-lint/go.mod golangci-lint version
 
   go-lint:
     name: go-lint
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -89,8 +124,7 @@ jobs:
 
   go-test:
     name: go-test (${{ matrix.shard }})
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -108,13 +142,12 @@ jobs:
       - name: Set up Go
         uses: ./.github/actions/setup-go
         with:
-          cache-name: ${{ github.event_name == 'pull_request' && 'test' || 'race' }}
+          cache-name: race
           shard: ${{ matrix.shard }}
 
       - name: Go tests
         env:
           SHARD: ${{ matrix.shard }}
-          GO_TEST_RACE: ${{ github.event_name == 'pull_request' && ' ' || '-race' }}
         run: |
           packages="$(scripts/go-test-shard.sh "$SHARD")"
           [[ -n "${packages// /}" ]] || { echo "shard $SHARD has no packages" >&2; exit 1; }
@@ -122,8 +155,7 @@ jobs:
 
   web-lint:
     name: web-lint
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -154,8 +186,7 @@ jobs:
 
   web-test:
     name: web-test
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -181,8 +212,7 @@ jobs:
 
   build:
     name: build
-    needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -220,8 +250,7 @@ jobs:
 
   enterprise:
     name: enterprise
-    needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -249,8 +278,6 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
 
       - name: Lint and test the Enterprise code
-        env:
-          GO_TEST_RACE: ${{ github.event_name == 'pull_request' && ' ' || '-race' }}
         run: make COVER=1 lint-ee test-ee
 
       - name: Build the Enterprise server
@@ -260,8 +287,7 @@ jobs:
 
   upgrade:
     name: upgrade
-    needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -281,8 +307,7 @@ jobs:
 
   image:
     name: image
-    needs: changes
-    if: needs.changes.outputs.image == 'true'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -343,8 +368,7 @@ jobs:
 
   open-build:
     name: open-build
-    needs: changes
-    if: needs.changes.outputs.open == 'true'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -390,7 +414,7 @@ jobs:
   check:
     name: check
     if: always()
-    needs: [changes, go-lint, go-test, web-lint, web-test, build, enterprise, upgrade, image, open-build, dco, size, audit, e2e-api, e2e-browser]
+    needs: [quick, go-lint, go-test, web-lint, web-test, build, enterprise, upgrade, image, open-build, dco, size, audit, e2e-api, e2e-browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -399,12 +423,11 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<<"$NEEDS"
-          jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null
 
   audit:
     name: audit
-    needs: changes
-    if: needs.changes.outputs.audit == 'true'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -431,8 +454,7 @@ jobs:
 
   e2e-api:
     name: e2e-api
-    needs: changes
-    if: needs.changes.outputs.stack == 'true' && (github.event_name == 'merge_group' || github.event_name == 'push')
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -467,8 +489,7 @@ jobs:
 
   e2e-browser:
     name: e2e-browser (${{ matrix.shard }}/2)
-    needs: changes
-    if: needs.changes.outputs.stack == 'true' && (github.event_name == 'merge_group' || github.event_name == 'push')
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

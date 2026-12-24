@@ -9,6 +9,10 @@ inputs:
     description: Names the slice of a matrix job. Each shard saves its own cache and starts from the latest cache of any shard of the same cache name when it has none of its own.
     required: false
     default: ""
+  save:
+    description: Set to "false" to restore the newest cache of this name and save none, so the job ends sooner.
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -34,7 +38,21 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
     - name: Restore and save the Go caches
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-${{ steps.names.outputs.week }}
+        restore-keys: |
+          ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-
+          ${{ steps.names.outputs.prefix }}-
+          ${{ steps.names.outputs.family }}
+
+    - name: Restore the Go caches
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/go/pkg/mod

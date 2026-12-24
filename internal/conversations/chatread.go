@@ -1,0 +1,431 @@
+package conversations
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/conversations/digest"
+	"github.com/observebase/observebase/internal/conversations/subject"
+	"github.com/observebase/observebase/internal/db"
+	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/objects"
+	"github.com/observebase/observebase/internal/revisions"
+)
+
+const (
+	DefaultChatMessages = 50
+	MaxChatMessages     = 200
+)
+
+var (
+	ErrChatsUnreadable = errors.New("chat messages are not readable here")
+	ErrInvalidCursor   = errors.New("cursor is not one this list issued")
+)
+
+type ChatGate interface {
+	Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (revisions.Chat, []revisions.Run, error)
+	RecordSharedChatView(ctx context.Context, id pgtype.UUID)
+}
+
+func (s *Service) ReadChatsWith(gate ChatGate) {
+	s.chats = gate
+}
+
+type ChatMessagesPage struct {
+	ChatID     string
+	ReadOnly   bool
+	Messages   []ChatMessage
+	NextCursor string
+	Total      *int
+}
+
+type ChatMessage struct {
+	ID        string
+	Kind      string
+	Body      string
+	Author    actor.Actor
+	CreatedAt time.Time
+	EditedAt  *time.Time
+	Context   json.RawMessage
+	Wake      *ChatMessageWake
+	RunNow    bool
+	Run       *ChatMessageRun
+	Thread    *ChatMessageThread
+	Reactions []Reaction
+}
+
+type ChatMessageWake struct {
+	TriggerID   string `json:"trigger_id"`
+	TriggerKind string `json:"trigger_kind"`
+	TriggerText string `json:"trigger_text"`
+	Value       string `json:"value"`
+}
+
+type ChatMessageRun struct {
+	ID    string
+	Kind  string
+	State string
+}
+
+type ChatMessageThread struct {
+	Replies     int
+	LastReplyAt *time.Time
+	ResolvedAt  *time.Time
+	Digest      *digest.Digest
+	QueuedTurn  *revisions.QueuedTurn
+	Question    *WaitingQuestion
+}
+
+type WaitingQuestion struct {
+	Agent Responder
+	Text  string
+}
+
+func (s *Service) ChatMessages(ctx context.Context, by auth.Principal, chatID pgtype.UUID, limit int, cursor string) (ChatMessagesPage, error) {
+	return s.readChatMessages(ctx, by, chatID, pgtype.UUID{}, limit, cursor)
+}
+
+func (s *Service) ChatThreadMessages(ctx context.Context, by auth.Principal, chatID, threadID pgtype.UUID, limit int, cursor string) (ChatMessagesPage, error) {
+	return s.readChatMessages(ctx, by, chatID, threadID, limit, cursor)
+}
+
+func (s *Service) readChatMessages(ctx context.Context, by auth.Principal, chatID, threadID pgtype.UUID, limit int, cursor string) (ChatMessagesPage, error) {
+	if s.chats == nil {
+		return ChatMessagesPage{}, ErrChatsUnreadable
+	}
+	before, ok := httpapi.DecodeTimeCursor(cursor)
+	if !ok {
+		return ChatMessagesPage{}, ErrInvalidCursor
+	}
+	access, err := s.readableChatMessages(ctx, by, chatID)
+	if err != nil {
+		return ChatMessagesPage{}, err
+	}
+	limit = min(max(limit, 1), MaxChatMessages)
+	params := dbsqlc.ListChatMessagesParams{ConversationID: chatID, ThreadID: threadID, RowLimit: httpapi.Int32(limit + 1)}
+	if before != nil {
+		params.BeforeAt = pgtype.Timestamptz{Time: before.Time, Valid: true}
+		params.BeforeID = before.ID
+	}
+	rows, err := s.db.Queries().ListChatMessages(ctx, params)
+	if err != nil {
+		return ChatMessagesPage{}, fmt.Errorf("list chat messages: %w", err)
+	}
+	page := ChatMessagesPage{ChatID: chatID.String(), ReadOnly: access.readOnly, Messages: make([]ChatMessage, 0, min(len(rows), limit))}
+	if before == nil {
+		page.Total = new(0)
+		if len(rows) > 0 {
+			*page.Total = int(rows[0].FirstPageTotal)
+		}
+	}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[len(rows)-1]
+		page.NextCursor = httpapi.EncodeTimeCursor(last.CreatedAt.Time, last.ID.String())
+	}
+	for _, row := range rows {
+		page.Messages = append(page.Messages, chatMessageOf(row))
+	}
+	if err := s.describeChatMessages(ctx, by, chatID, access.listed(threadID), page.Messages); err != nil {
+		return ChatMessagesPage{}, err
+	}
+	return page, nil
+}
+
+func (s *Service) describeChatMessages(ctx context.Context, by auth.Principal, chatID pgtype.UUID, listed listedChat, messages []ChatMessage) error {
+	if err := s.addReactions(ctx, by, messages); err != nil {
+		return err
+	}
+	if listed.private {
+		if err := s.addQueuedTurns(ctx, messages); err != nil {
+			return err
+		}
+	}
+	if listed.private || listed.agent.Valid {
+		if err := s.addWaitingQuestions(ctx, by, listed.agent, messages); err != nil {
+			return err
+		}
+	}
+	participants, err := s.threadParticipants(ctx, chatID, messages)
+	if err != nil {
+		return err
+	}
+	authors := make([]*actor.Actor, 0, len(messages))
+	for i := range messages {
+		authors = append(authors, &messages[i].Author)
+		if thread := messages[i].Thread; thread != nil && thread.Digest != nil {
+			thread.Digest.Participants = participants[messages[i].ID]
+		}
+	}
+	return actor.Resolve(ctx, s.db.Queries(), s.access.Sight(by), authors...)
+}
+
+func messageIDs(messages []ChatMessage) ([]pgtype.UUID, error) {
+	ids := make([]pgtype.UUID, 0, len(messages))
+	for _, m := range messages {
+		id, err := db.ParseUUID(m.ID)
+		if err != nil {
+			return nil, fmt.Errorf("message id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	ids, err := messageIDs(messages)
+	if err != nil {
+		return err
+	}
+	rows, err := s.db.Queries().ReadChatQueuedTurns(ctx, dbsqlc.ReadChatQueuedTurnsParams{ThreadIds: ids})
+	if err != nil {
+		return fmt.Errorf("read queued thread turns: %w", err)
+	}
+	queued := make(map[pgtype.UUID]*revisions.QueuedTurn, len(rows))
+	for _, row := range rows {
+		queued[row.ThreadID] = revisions.QueuedTurnOf(row)
+	}
+	for i, id := range ids {
+		if messages[i].Thread != nil {
+			messages[i].Thread.QueuedTurn = queued[id]
+		}
+	}
+	return nil
+}
+
+func (s *Service) mayAnswerAgent(ctx context.Context, by auth.Principal, agent pgtype.UUID) (bool, error) {
+	if s.a2a == nil {
+		return false, nil
+	}
+	may, err := s.a2a.MayRunA2A(ctx, by, agent)
+	if err != nil {
+		return false, fmt.Errorf("check who may answer the waiting agent: %w", err)
+	}
+	return may, nil
+}
+
+func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, agentChat pgtype.UUID, messages []ChatMessage) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	ids, err := messageIDs(messages)
+	if err != nil {
+		return err
+	}
+	rows, err := s.db.Queries().ReadWaitingQuestions(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("read the questions agents wait on: %w", err)
+	}
+	asked := make(map[pgtype.UUID]*WaitingQuestion, len(rows))
+	for _, row := range rows {
+		if agentChat.Valid {
+			may, err := s.mayAnswerAgent(ctx, by, row.AgentID)
+			if err != nil {
+				return err
+			}
+			if !may {
+				continue
+			}
+		}
+		asked[row.ThreadID] = &WaitingQuestion{Agent: Responder{Kind: AgentKindA2A, ID: row.AgentID.String(), Name: row.AgentName}, Text: row.Text}
+	}
+	for i, id := range ids {
+		if messages[i].Thread != nil {
+			messages[i].Thread.Question = asked[id]
+		}
+	}
+	return nil
+}
+
+func (s *Service) addReactions(ctx context.Context, by auth.Principal, messages []ChatMessage) error {
+	ids, err := messageIDs(messages)
+	if err != nil {
+		return err
+	}
+	reactions, err := s.reactionsFor(ctx, by, ids)
+	if err != nil {
+		return err
+	}
+	for i, id := range ids {
+		messages[i].Reactions = nonNilReactions(reactions[id])
+	}
+	return nil
+}
+
+func (s *Service) threadParticipants(ctx context.Context, chatID pgtype.UUID, messages []ChatMessage) (map[string][]digest.Participant, error) {
+	var roots []pgtype.UUID
+	for _, m := range messages {
+		if m.Thread == nil || m.Thread.Digest == nil {
+			continue
+		}
+		id, err := db.ParseUUID(m.ID)
+		if err != nil {
+			return nil, fmt.Errorf("message id: %w", err)
+		}
+		roots = append(roots, id)
+	}
+	if len(roots) == 0 {
+		return nil, nil
+	}
+	rows, err := s.db.Queries().ListThreadParticipants(ctx, dbsqlc.ListThreadParticipantsParams{ConversationID: chatID, RootIds: roots, RecentLimit: digest.ParticipantScan, RowLimit: digest.MaxParticipants})
+	if err != nil {
+		return nil, fmt.Errorf("list thread participants: %w", err)
+	}
+	out := map[string][]digest.Participant{}
+	for _, row := range rows {
+		out[row.RootID.String()] = append(out[row.RootID.String()], digest.Participant{Kind: row.Kind, ID: optionalUUID(row.ID), Name: row.Name, AgentKind: nonEmpty(row.AgentKind), Client: nonEmpty(row.Client)})
+	}
+	return out, nil
+}
+
+type chatAccess struct {
+	readOnly bool
+	private  bool
+	agent    pgtype.UUID
+}
+
+type listedChat struct {
+	private bool
+	agent   pgtype.UUID
+}
+
+func (a chatAccess) listed(thread pgtype.UUID) listedChat {
+	if thread.Valid {
+		return listedChat{}
+	}
+	return listedChat{private: a.private, agent: a.agent}
+}
+
+func (s *Service) readableChatMessages(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (chatAccess, error) {
+	access, err := s.accessToChat(ctx, by, chatID)
+	if err == nil && !access.private {
+		s.chats.RecordSharedChatView(ctx, chatID)
+	}
+	return access, err
+}
+
+func (s *Service) accessToChat(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (chatAccess, error) {
+	chat, _, err := s.chats.Chat(ctx, by, chatID)
+	if !errors.Is(err, revisions.ErrChatNotFound) {
+		return chatAccess{readOnly: chat.ReadOnly, private: err == nil}, err
+	}
+	return s.accessToSharedChat(ctx, by, chatID)
+}
+
+func (s *Service) SharedChatAgent(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (pgtype.UUID, error) {
+	access, err := s.accessToSharedChat(ctx, by, chatID)
+	return access.agent, err
+}
+
+func (s *Service) accessToSharedChat(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (chatAccess, error) {
+	row, err := s.db.Queries().GetConversationCard(ctx, chatID)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && row.Visibility == visibilityPrivate {
+		return chatAccess{}, revisions.ErrChatNotFound
+	}
+	if err != nil {
+		return chatAccess{}, fmt.Errorf("read a chat: %w", err)
+	}
+	view, err := s.subjectOf(ctx, by, row)
+	if errors.Is(err, objects.ErrNotFound) {
+		return chatAccess{}, revisions.ErrChatNotFound
+	}
+	if err != nil {
+		return chatAccess{}, err
+	}
+	if row.SubjectKind == string(subject.Agent) {
+		return chatAccess{agent: row.AgentID, readOnly: view.place.ReadOnly}, nil
+	}
+	return chatAccess{}, nil
+}
+
+func chatMessageOf(row dbsqlc.ListChatMessagesRow) ChatMessage {
+	author := actor.Columns{Kind: row.AuthorKind, ID: row.AuthorID, Name: row.AuthorName, Origin: row.Origin, Client: row.OriginClient}
+	if row.WrittenByRun {
+		author.RunID = row.RunID
+	}
+	m := ChatMessage{
+		ID:        row.ID.String(),
+		Kind:      row.Kind,
+		Body:      row.Body,
+		Author:    actor.FromColumns(author),
+		CreatedAt: row.CreatedAt.Time.UTC(),
+		EditedAt:  timeOf(row.EditedAt),
+		Context:   contextOf(row.Refs),
+		Wake:      wakeOf(row.Kind, row.Refs),
+		RunNow:    runNowOf(row.Kind, row.Refs),
+	}
+	if row.RunID.Valid {
+		m.Run = &ChatMessageRun{ID: row.RunID.String(), Kind: row.RunKind, State: row.RunState}
+	}
+	thread := ChatMessageThread{Replies: int(row.Replies), LastReplyAt: timeOf(row.LastReplyAt), ResolvedAt: timeOf(row.ResolvedAt)}
+	var d digest.Digest
+	if len(row.Digest) > 0 && json.Unmarshal(row.Digest, &d) == nil && d.V == digest.Version {
+		thread.Digest = &d
+	}
+	if thread.Replies > 0 || thread.Digest != nil || thread.ResolvedAt != nil {
+		m.Thread = &thread
+	}
+	return m
+}
+
+func wakeOf(kind string, refs []byte) *ChatMessageWake {
+	var parsed struct {
+		Wake *ChatMessageWake `json:"wake"`
+	}
+	if kind != "wake" || json.Unmarshal(refs, &parsed) != nil || parsed.Wake == nil || parsed.Wake.TriggerID == "" {
+		return nil
+	}
+	return parsed.Wake
+}
+
+func runNowOf(kind string, refs []byte) bool {
+	var parsed struct {
+		RunNow bool `json:"run_now"`
+	}
+	return kind == "system" && json.Unmarshal(refs, &parsed) == nil && parsed.RunNow
+}
+
+func contextOf(refs []byte) json.RawMessage {
+	var parsed struct {
+		Objects json.RawMessage `json:"objects"`
+	}
+	if json.Unmarshal(refs, &parsed) != nil {
+		return json.RawMessage("[]")
+	}
+	return revisions.ContextBody(parsed.Objects)
+}
+
+func timeOf(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	at := t.Time.UTC()
+	return &at
+}
+
+func optionalUUID(id pgtype.UUID) *string {
+	if !id.Valid {
+		return nil
+	}
+	text := id.String()
+	return &text
+}
+
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

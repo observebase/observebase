@@ -1,0 +1,129 @@
+version: 2
+
+project_name: observebase
+
+builds:
+  - id: observebase
+    main: ./cmd/observebase
+    binary: observebase
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    tags:
+      - nomsgpack
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+  - id: observebase-server
+    main: ./cmd/observebase-server
+    binary: observebase-server
+    env: &server_env
+      - CGO_ENABLED=0
+    flags: &server_flags
+      - -trimpath
+    tags: &server_tags
+      - nomsgpack
+    ldflags: &server_ldflags
+      - -s -w -X main.version={{.Version}} -X main.commit={{.FullCommit}}
+    goos: [linux]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    hooks:
+      post: scripts/edition-check.sh open "{{ .Path }}"
+
+  - id: observebase-ee
+    dir: ee
+    main: ./cmd/observebase-ee
+    binary: observebase-ee
+    env: *server_env
+    flags: *server_flags
+    tags: *server_tags
+    ldflags: *server_ldflags
+    goos: [linux]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    hooks:
+      post: scripts/edition-check.sh enterprise "{{ .Path }}"
+
+archives:
+  - id: observebase
+    ids: [observebase]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: observebase_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - LICENSE
+      - NOTICE
+      - &license_texts
+        src: bin/THIRD_PARTY_LICENSES.txt
+        strip_parent: true
+
+  - id: observebase-server
+    ids: [observebase-server]
+    formats: [tar.gz]
+    name_template: observebase-server_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - LICENSE
+      - NOTICE
+      - *license_texts
+      - &javascript_packages
+        src: bin/javascript-packages.spdx.json
+        strip_parent: true
+      - &harness
+        src: bin/release/{{ .Os }}_{{ .Arch }}/observebase-harness
+        strip_parent: true
+        info:
+          mode: 0755
+
+  - id: observebase-ee
+    ids: [observebase-ee]
+    formats: [tar.gz]
+    name_template: observebase-ee_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - LICENSE
+      - NOTICE
+      - *license_texts
+      - ee/LICENSE
+      - *javascript_packages
+      - *harness
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+  extra_files:
+    - glob: bin/observebase-reference_*.tar.gz
+    - glob: bin/observebase-airgap_*.tar.gz
+
+sboms:
+  - id: observebase
+    artifacts: archive
+    cmd: ../scripts/archive-sbom.sh
+    env:
+      - SYFT_FILE_METADATA_CATALOGER_ENABLED=true
+    args: ["$artifact", "--output", "spdx-json=$document", "--enrich", "all"]
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+
+signs:
+  - id: checksums
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - --bundle=${signature}
+      - ${artifact}
+      - --yes
+
+release:
+  prerelease: auto
+  extra_files:
+    - glob: bin/observebase-reference_*.tar.gz
+    - glob: bin/observebase-airgap_*.tar.gz
+  name_template: "{{ .Tag }}"

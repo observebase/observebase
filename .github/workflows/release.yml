@@ -1,0 +1,350 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222 # 0.76.0
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      docs_commit: ${{ steps.docs.outputs.commit }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag is a release version
+        run: scripts/release-tags.sh "$GITHUB_REF_NAME"
+
+      - name: Tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: CHANGELOG has notes for this version
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > /dev/null
+
+      - name: Docs are checked against this commit
+        id: docs
+        env:
+          GH_TOKEN: ${{ secrets.DOCS_REPO_TOKEN || github.token }}
+          DOCS: repos/${{ github.repository_owner }}/docs
+        run: |
+          commit="$(gh api "$DOCS/commits/main" --jq .sha)"
+          gh api -H "Accept: application/vnd.github.raw+json" "$DOCS/contents/core-ref.txt?ref=$commit" |
+            scripts/release-docs-ref.sh "$GITHUB_SHA"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  scan:
+    name: scan ${{ matrix.image.name }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        image:
+          - name: observebase
+            repository: ghcr.io/observebase/observebase
+            edition: open
+            title: Observebase
+            description: An open-source observability workspace where a team and its agents work questions together and keep what they learn.
+            licenses: Apache-2.0
+          - name: observebase-ee
+            repository: ghcr.io/observebase/observebase-ee
+            edition: enterprise
+            title: Observebase Enterprise
+            description: The Enterprise edition of Observebase, an observability workspace where a team and its agents work questions together and keep what they learn.
+            licenses: Apache-2.0 AND LicenseRef-Observebase-Enterprise
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Remove the Enterprise code from the open build
+        if: matrix.image.edition == 'open'
+        run: rm -rf ee
+
+      - name: Release metadata
+        id: meta
+        run: |
+          version="$(scripts/release-tags.sh "$GITHUB_REF_NAME" | head -n 1)"
+          {
+            echo "version=$version"
+            echo "staging=sha-${GITHUB_SHA::12}"
+            echo "created=$(git log -1 --format=%cI)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-arch image under its staging tag
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: ${{ matrix.image.edition }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ matrix.image.repository }}:${{ steps.meta.outputs.staging }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image.title }}
+            org.opencontainers.image.description=${{ matrix.image.description }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}#readme
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.licenses=${{ matrix.image.licenses }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=release-${{ matrix.image.name }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.image.name }}
+
+      - name: Each platform's image holds the edition it is named for, its license texts and a complete SBOM
+        env:
+          EDITION: ${{ matrix.image.edition }}
+          IMAGE_REF: ${{ matrix.image.repository }}:${{ steps.meta.outputs.staging }}
+        run: |
+          for arch in amd64 arm64; do
+            container="$(docker create --pull always --platform "linux/$arch" "$IMAGE_REF")"
+            docker cp "$container:/usr/local/bin/observebase-server" "$RUNNER_TEMP/server-$arch"
+            docker cp "$container:/usr/share/doc/observebase" "$RUNNER_TEMP/licenses-$arch"
+            docker rm "$container"
+            scripts/edition-check.sh "$EDITION" "$RUNNER_TEMP/server-$arch"
+            scripts/license-check.sh "$RUNNER_TEMP/licenses-$arch" "$RUNNER_TEMP/server-$arch"
+            docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .SBOM}}' | jq --arg platform "linux/$arch" '.[$platform].SPDX' >"$RUNNER_TEMP/sbom-$arch.json"
+            scripts/sbom-check.sh "$RUNNER_TEMP/licenses-$arch/javascript-packages.spdx.json" "$RUNNER_TEMP/sbom-$arch.json"
+          done
+
+      - name: Trivy scan, fail on fixable HIGH and CRITICAL
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          TRIVY_DB_REPOSITORY: public.ecr.aws/aquasecurity/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2
+          IMAGE_REF: ${{ matrix.image.repository }}:${{ steps.meta.outputs.staging }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          for platform in linux/amd64 linux/arm64; do
+            docker run --rm \
+              -e TRIVY_USERNAME -e TRIVY_PASSWORD -e TRIVY_DB_REPOSITORY \
+              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              "$TRIVY_IMAGE" image \
+              --image-src remote --platform "$platform" \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+              "$IMAGE_REF"
+          done
+
+  promote:
+    name: promote ${{ matrix.image.name }}
+    needs: scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      matrix:
+        image:
+          - name: observebase
+            repository: ghcr.io/observebase/observebase
+          - name: observebase-ee
+            repository: ghcr.io/observebase/observebase-ee
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag the scanned image with its release tags
+        env:
+          REPOSITORY: ${{ matrix.image.repository }}
+        run: |
+          args=()
+          while read -r tag; do
+            args+=(--tag "$REPOSITORY:$tag")
+          done < <(scripts/release-tags.sh "$GITHUB_REF_NAME")
+          docker buildx imagetools create "${args[@]}" "$REPOSITORY:sha-${GITHUB_SHA::12}"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.4
+
+      - name: Sign the released image by digest and save it for the air-gap bundle
+        env:
+          NAME: ${{ matrix.image.name }}
+          REPOSITORY: ${{ matrix.image.repository }}
+        run: |
+          tag="$(scripts/release-tags.sh "$GITHUB_REF_NAME" | head -n 1)"
+          digest="$(docker buildx imagetools inspect "$REPOSITORY:$tag" --format '{{json .Manifest}}' | jq -r .digest)"
+          staged="$(docker buildx imagetools inspect "$REPOSITORY:sha-${GITHUB_SHA::12}" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "$digest" == sha256:* && "$digest" == "$staged" ]] || { echo "release tag $tag does not point at the scanned image" >&2; exit 1; }
+          mkdir -p bin/airgap-images
+          cosign sign --yes --bundle "bin/airgap-images/${NAME}_$tag.sigstore.json" "$REPOSITORY@$digest"
+          scripts/image-archive.sh "$REPOSITORY@$digest" "$REPOSITORY:$tag" "bin/airgap-images/${NAME}_$tag.oci.tar"
+
+      - name: Upload the image archive for the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: airgap-image-${{ matrix.image.name }}
+          path: bin/airgap-images/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  assets:
+    name: assets
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: web/package.json
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build the web apps, the agent process and the license texts
+        run: make release-assets VERSION="${GITHUB_REF_NAME#v}"
+
+      - name: Checkout the docs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/docs
+          ref: ${{ needs.prepare.outputs.docs_commit }}
+          token: ${{ secrets.DOCS_REPO_TOKEN || github.token }}
+          path: .docs
+          persist-credentials: false
+
+      - name: Write the docs as Markdown for the air-gap bundle
+        run: bun .docs/scripts/export-markdown.ts . bin/docs
+
+      - name: Upload them for the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            bin/release/
+            bin/THIRD_PARTY_LICENSES.txt
+            bin/javascript-packages.spdx.json
+            bin/docs/
+            internal/server/webdist/
+            internal/server/mcp/panelapp/
+            ee/edition/webdist/
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: [promote, assets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the web apps, the agent process and the license texts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+
+      - name: Download the image archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: airgap-image-*
+          merge-multiple: true
+          path: bin/airgap-images
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.4
+
+      - name: Install syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          syft-version: v1.57.1
+
+      - name: Pack the air-gap bundle
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          scripts/airgap-bundle.sh "$version" bin/docs bin/airgap-images bin/THIRD_PARTY_LICENSES.txt "bin/observebase-airgap_$version.tar.gz"
+
+      - name: Extract release notes from CHANGELOG
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Pack the reference files for the docs
+        run: |
+          mkdir -p bin
+          scripts/release-reference.sh "$GITHUB_REF_NAME" "bin/observebase-reference_${GITHUB_REF_NAME#v}.tar.gz"
+
+      - name: Build the CLI and server archives and publish the release
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.17.0
+          args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}

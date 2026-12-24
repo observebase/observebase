@@ -1,0 +1,11 @@
+replicaCount: 2
+database:
+  existingSecret: observebase-database
+  urlKey: url
+  directUrlKey: direct-url
+env:
+  - name: OBSERVEBASE_AGENT_WORKERS
+    value: "8"
+resources:
+  requests:
+    cpu: "1"

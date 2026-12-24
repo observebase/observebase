@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "observebase.fullname" . }}
+  labels:
+    {{- include "observebase.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "observebase.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- if .Values.metrics.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "observebase.fullname" . }}-metrics
+  labels:
+    {{- include "observebase.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "observebase.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: metrics
+      port: 9464
+      targetPort: metrics
+      protocol: TCP
+{{- end }}

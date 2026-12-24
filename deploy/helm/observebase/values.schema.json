@@ -1,0 +1,307 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Observebase chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "publicURL", "database"],
+  "definitions": {
+    "nonEmpty": { "type": "string", "minLength": 1 },
+    "secretRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "description": "Name of a Secret in the release namespace that you create; the chart never creates one. Empty turns the setting off."
+        },
+        "key": { "$ref": "#/definitions/nonEmpty", "description": "Key inside the Secret." }
+      }
+    },
+    "stringList": { "type": "array", "items": { "$ref": "#/definitions/nonEmpty" } }
+  },
+  "properties": {
+    "global": { "type": "object", "description": "Reserved by Helm for values shared with subcharts; this chart reads none." },
+    "edition": {
+      "enum": ["open", "enterprise"],
+      "description": "Edition of the server image: open runs image.repository, enterprise runs the repository of the same name ending in -ee. The Enterprise edition is under ee/LICENSE."
+    },
+    "license": {
+      "$ref": "#/definitions/secretRef",
+      "description": "OBSERVEBASE_LICENSE_FILE: the Secret that holds the Enterprise license file, mounted as a file. Needs edition: enterprise."
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository"],
+      "properties": {
+        "repository": { "$ref": "#/definitions/nonEmpty", "description": "Repository of the open edition's server image; edition: enterprise adds -ee to it." },
+        "tag": { "type": "string", "description": "Image tag; empty means the chart's appVersion." },
+        "digest": {
+          "type": "string",
+          "pattern": "^(sha256:[a-f0-9]{64})?$",
+          "description": "Optional image digest, appended to the tag as @sha256:..."
+        },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"], "description": "Image pull policy." }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "description": "Pull secrets for a private registry, as Kubernetes LocalObjectReference entries.",
+      "items": { "type": "object", "required": ["name"], "properties": { "name": { "$ref": "#/definitions/nonEmpty" } } }
+    },
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Server pods. One or more share one Postgres for migrations, the scheduler, events, agent runs, webhooks and OAuth tokens, and divide the limits that cap a shared resource; MCP, stream and in-flight limits are per process. Two servers behind a pooler are checked by make replicas-check; https://docs.observebase.com/operate/scaling/ says what to set."
+    },
+    "terminationGracePeriodSeconds": {
+      "type": "integer",
+      "minimum": 15,
+      "description": "Seconds Kubernetes waits after SIGTERM before it kills the pod. The server fails /readyz for 5 seconds, then stops accepting requests and gives running ones the rest of 15 seconds, so keep it at 15 or more; the default 30 leaves room for the background loops to stop."
+    },
+    "publicURL": {
+      "type": "string",
+      "pattern": "^https?://[^/?#@]+$",
+      "description": "OBSERVEBASE_PUBLIC_URL: the http or https origin users open, with no path. Register <publicURL>/api/v1/auth/callback with the identity provider. The ingress host comes from it."
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["existingSecret", "urlKey"],
+      "properties": {
+        "existingSecret": {
+          "$ref": "#/definitions/nonEmpty",
+          "description": "Secret holding the Postgres connection string for OBSERVEBASE_DATABASE_URL. The chart ships no Postgres."
+        },
+        "urlKey": { "$ref": "#/definitions/nonEmpty", "description": "Key of the connection string in that Secret." },
+        "directUrlKey": {
+          "type": "string",
+          "description": "Key in database.existingSecret holding a connection string straight to Postgres, for OBSERVEBASE_DATABASE_DIRECT_URL. Set it when database.urlKey points at a transaction-mode pooler such as PgBouncer. Empty leaves it unset."
+        }
+      }
+    },
+    "oidc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clientSecretKey"],
+      "description": "Browser sign-in. Set issuerURL, clientID and existingSecret together, or leave all three empty for a server with no identity provider; the render fails when only some are set.",
+      "properties": {
+        "issuerURL": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$",
+          "description": "OBSERVEBASE_OIDC_ISSUER_URL, used exactly as written."
+        },
+        "clientID": { "type": "string", "description": "OBSERVEBASE_OIDC_CLIENT_ID." },
+        "existingSecret": { "type": "string", "description": "Secret holding OBSERVEBASE_OIDC_CLIENT_SECRET." },
+        "clientSecretKey": { "$ref": "#/definitions/nonEmpty", "description": "Key of the client secret in that Secret." }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowedEmailDomains": {
+          "$ref": "#/definitions/stringList",
+          "description": "OBSERVEBASE_AUTH_ALLOWED_EMAIL_DOMAINS: domains that may sign in, or [\"*\"] for every account, which needs adminEmails. Required with OIDC. Without OIDC, the server refuses it unless the edition offers single sign-on."
+        },
+        "adminEmails": {
+          "$ref": "#/definitions/stringList",
+          "description": "OBSERVEBASE_ADMIN_EMAILS: addresses that are always Admins. Empty makes the earliest user to sign in the Admin, so the server refuses it with allowedEmailDomains [\"*\"]. Without OIDC, the server refuses it unless the edition offers single sign-on."
+        }
+      }
+    },
+    "secretKey": {
+      "allOf": [{ "$ref": "#/definitions/secretRef" }],
+      "description": "Secret holding OBSERVEBASE_SECRET_KEY, which encrypts stored datasource credentials, MCP source headers, Grafana connection tokens, webhook signing secrets, model provider keys and A2A agent credentials. Required, because the pods have no folder that keeps a key the server makes."
+    },
+    "logLevel": { "enum": ["debug", "info", "warn", "error"], "description": "OBSERVEBASE_LOG_LEVEL." },
+    "logFormat": { "enum": ["json", "text"], "description": "OBSERVEBASE_LOG_FORMAT." },
+    "builtinAgent": { "type": "boolean", "description": "OBSERVEBASE_BUILTIN_AGENT: false removes the built-in agent from the install, and the llm settings are then not read." },
+    "llm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": ["", "anthropic", "openai"],
+          "description": "OBSERVEBASE_LLM_PROVIDER. Empty turns the agent off."
+        },
+        "model": { "type": "string", "description": "OBSERVEBASE_LLM_MODEL; required for openai." },
+        "models": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "OBSERVEBASE_LLM_MODELS: other models of the provider that users may pick for a run."
+        },
+        "effort": { "type": "string", "description": "OBSERVEBASE_LLM_EFFORT, checked against the provider's list by the server." },
+        "apiKey": {
+          "allOf": [{ "$ref": "#/definitions/secretRef" }],
+          "description": "Secret holding the provider key, mounted as a file for OBSERVEBASE_LLM_API_KEY_FILE."
+        }
+      }
+    },
+    "outboundDomains": {
+      "$ref": "#/definitions/stringList",
+      "description": "OBSERVEBASE_OUTBOUND_DOMAINS: empty lets Admins manage the list in Settings; [\"none\"] or a list of domains locks it."
+    },
+    "trustedProxies": {
+      "$ref": "#/definitions/stringList",
+      "description": "OBSERVEBASE_TRUSTED_PROXIES: addresses and CIDR ranges of the Ingress controller or load balancer in front of the server; empty keeps the socket peer as the client address."
+    },
+    "env": {
+      "type": "array",
+      "description": "Extra container environment entries in Kubernetes EnvVar form, for any other OBSERVEBASE_* setting and for the *Env passwords the datasources file references.",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^OBSERVEBASE_[A-Z0-9_]+$" },
+          "value": { "type": "string" },
+          "valueFrom": { "type": "object" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "datasources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingConfigMap": {
+          "type": "string",
+          "description": "ConfigMap holding the datasources file; when set, datasources.datasources is ignored."
+        },
+        "key": { "$ref": "#/definitions/nonEmpty", "description": "Key of the datasources file in the ConfigMap." },
+        "datasources": {
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Entries of the datasources file, rendered into a ConfigMap. They never hold a secret: reference passwords by *Env names set through env, or by *File paths."
+        }
+      }
+    },
+    "serviceAccounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "description": "Secret holding the service-accounts file and its key files, mounted at /etc/observebase/service-accounts; each keyFile names a path in that directory. Empty sets no file."
+        },
+        "fileKey": { "$ref": "#/definitions/nonEmpty", "description": "Key of the service-accounts file in that Secret." }
+      }
+    },
+    "provisioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "internals": {
+          "type": "boolean",
+          "description": "Provision the Observebase internals dashboard into folder Observebase. It needs a Prometheus datasource with uid prom that scrapes the server."
+        },
+        "folders": {
+          "type": "array",
+          "description": "Dashboard folders, each a ConfigMap of ObserveSpec .json files mounted as one directory of the provisioning directory.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["directory", "configMap"],
+            "properties": {
+              "directory": {
+                "type": "string",
+                "pattern": "^[^/.][^/]*$",
+                "description": "Directory name, which names the folder; write % as %25 and / as %2F."
+              },
+              "configMap": { "$ref": "#/definitions/nonEmpty", "description": "ConfigMap whose keys are the .json files." }
+            }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "description": "OBSERVEBASE_METRICS: serve /metrics without sign-in on port 9464 of the pod, behind the headless Service RELEASE-metrics." },
+        "podAnnotations": {
+          "type": "boolean",
+          "description": "Add prometheus.io/scrape, prometheus.io/port and prometheus.io/path to the pod."
+        },
+        "serviceMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "description": "Create a Prometheus Operator ServiceMonitor." },
+            "interval": { "type": "string", "description": "Scrape interval; empty uses the Prometheus default." },
+            "labels": {
+              "type": "object",
+              "additionalProperties": { "type": "string" },
+              "description": "Extra labels, such as the one your Prometheus selects ServiceMonitors by."
+            }
+          }
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["ClusterIP", "NodePort", "LoadBalancer"], "description": "Service type." },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "Service port." }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Create an Ingress for the publicURL host." },
+        "className": { "type": "string", "description": "IngressClass name." },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Controller annotations; turn off response buffering for the dashboard event stream."
+        },
+        "tlsSecretName": { "type": "string", "description": "TLS Secret for the host; empty sets no tls block." }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "boolean", "description": "Create a Kubernetes ServiceAccount; its token is never mounted." },
+        "name": { "type": "string", "description": "ServiceAccount name; empty means the release's full name, or default when create is false." }
+      }
+    },
+    "podAnnotations": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Extra pod annotations." },
+    "resources": {
+      "type": "object",
+      "description": "Container resources in Kubernetes form. The defaults request 250m CPU and 256Mi memory and limit memory to 1Gi, for the server and its observebase-harness child together; there is no CPU limit. The chart sets GOMEMLIMIT to 75% of the memory limit. Your values merge into the defaults key by key, so set a key to null to drop a default."
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Create a PodDisruptionBudget when replicaCount is 2 or more; never with one replica, where it would only hold a node drain back."
+        },
+        "maxUnavailable": {
+          "oneOf": [
+            { "type": "integer", "minimum": 1 },
+            { "type": "string", "pattern": "^[1-9][0-9]*%$" }
+          ],
+          "description": "Pods a voluntary disruption, such as a node drain, may take down at once, as a number or a percentage. Pods that are not ready can always be evicted."
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Create a NetworkPolicy that stops the pod reaching link-local and cloud metadata addresses, behind the server's own refusal of them. It needs a network plugin that enforces NetworkPolicy."
+        }
+      }
+    },
+    "nodeSelector": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Pod node selector." },
+    "tolerations": { "type": "array", "items": { "type": "object" }, "description": "Pod tolerations." },
+    "affinity": { "type": "object", "description": "Pod affinity." }
+  }
+}

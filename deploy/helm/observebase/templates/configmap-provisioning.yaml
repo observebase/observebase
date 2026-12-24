@@ -1,0 +1,11 @@
+{{- if .Values.provisioning.internals }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "observebase.internalsConfigMap" . }}
+  labels:
+    {{- include "observebase.labels" . | nindent 4 }}
+data:
+  internals.json: |
+    {{- .Files.Get "dashboards/Observebase/internals.json" | trimSuffix "\n" | nindent 4 }}
+{{- end }}

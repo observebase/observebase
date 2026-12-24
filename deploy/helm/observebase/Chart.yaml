@@ -1,0 +1,13 @@
+apiVersion: v2
+name: observebase
+description: Observebase server on Kubernetes, with an external Postgres and every secret taken from a Secret you create.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://observebase.com
+sources:
+  - https://github.com/observebase/observebase
+keywords:
+  - observability
+  - dashboards
+  - prometheus

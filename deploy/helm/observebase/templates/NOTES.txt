@@ -1,0 +1,26 @@
+Observebase is installed as {{ include "observebase.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+Users open it at {{ .Values.publicURL }}.
+{{- if include "observebase.signInOn" . }}
+Sign-in needs the OIDC redirect URI {{ .Values.publicURL }}/api/v1/auth/callback registered with {{ .Values.oidc.issuerURL }}.
+{{- else if or .Values.auth.allowedEmailDomains .Values.auth.adminEmails }}
+Sign-in with OIDC is off, so the server does not start while auth.allowedEmailDomains or auth.adminEmails is set.
+Set oidc.issuerURL, oidc.clientID and oidc.existingSecret, or remove the two auth values to sign in with a one-time link.
+{{- else }}
+No identity provider is set, so an Admin signs in with a one-time link.
+The pod's log shows a setup link until the first account exists. For a later link, run:
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "observebase.fullname" . }} -- /usr/local/bin/observebase-server sign-in-link
+{{- end }}
+
+Check readiness from your machine:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "observebase.fullname" . }} 8080:{{ .Values.service.port }}
+  curl http://127.0.0.1:8080/readyz
+
+/readyz answers 200 once Postgres answers and every migration has run.
+{{- if .Values.provisioning.internals }}
+
+The internals dashboard is provisioned into folder Observebase.
+It needs a Prometheus datasource with uid prom that scrapes {{ include "observebase.fullname" . }}-metrics:9464.
+{{- end }}

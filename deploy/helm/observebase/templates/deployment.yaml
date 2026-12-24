@@ -1,0 +1,272 @@
+{{- $fullname := include "observebase.fullname" . -}}
+{{- $datasources := include "observebase.datasourcesConfigMap" . -}}
+{{- $folders := include "observebase.provisionFolders" . | fromJsonArray -}}
+{{- $provisionDir := include "observebase.provisionDir" . -}}
+{{- $signIn := include "observebase.signInOn" . -}}
+{{- $licenseSecret := include "observebase.licenseSecret" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "observebase.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "observebase.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "observebase.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/datasources: {{ include (print $.Template.BasePath "/configmap-datasources.yaml") . | sha256sum }}
+        checksum/provisioning: {{ include (print $.Template.BasePath "/configmap-provisioning.yaml") . | sha256sum }}
+        {{- if and .Values.metrics.enabled .Values.metrics.podAnnotations }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+        prometheus.io/path: /metrics
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      serviceAccountName: {{ include "observebase.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: {{ include "observebase.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+            {{- end }}
+          env:
+            - name: OBSERVEBASE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret }}
+                  key: {{ .Values.database.urlKey }}
+            {{- if .Values.database.directUrlKey }}
+            - name: OBSERVEBASE_DATABASE_DIRECT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret }}
+                  key: {{ .Values.database.directUrlKey }}
+            {{- end }}
+            - name: OBSERVEBASE_PUBLIC_URL
+              value: {{ .Values.publicURL | quote }}
+            {{- if $signIn }}
+            - name: OBSERVEBASE_OIDC_ISSUER_URL
+              value: {{ .Values.oidc.issuerURL | quote }}
+            - name: OBSERVEBASE_OIDC_CLIENT_ID
+              value: {{ .Values.oidc.clientID | quote }}
+            - name: OBSERVEBASE_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.oidc.existingSecret }}
+                  key: {{ .Values.oidc.clientSecretKey }}
+            {{- end }}
+            {{- with .Values.auth.allowedEmailDomains }}
+            - name: OBSERVEBASE_AUTH_ALLOWED_EMAIL_DOMAINS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.auth.adminEmails }}
+            - name: OBSERVEBASE_ADMIN_EMAILS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            - name: OBSERVEBASE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "secretKey.existingSecret is required: name a Secret that holds the output of openssl rand -hex 32, because the pods have no folder that keeps a key the server makes" .Values.secretKey.existingSecret }}
+                  key: {{ .Values.secretKey.key }}
+            {{- if $licenseSecret }}
+            - name: OBSERVEBASE_LICENSE_FILE
+              value: /etc/observebase/license/license
+            {{- end }}
+            - name: OBSERVEBASE_LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: OBSERVEBASE_LOG_FORMAT
+              value: {{ .Values.logFormat | quote }}
+            - name: OBSERVEBASE_METRICS
+              value: {{ .Values.metrics.enabled | quote }}
+            {{- if .Values.metrics.enabled }}
+            - name: OBSERVEBASE_METRICS_ADDR
+              value: ":9464"
+            {{- end }}
+            - name: OBSERVEBASE_BUILTIN_AGENT
+              value: {{ if eq (toString .Values.builtinAgent) "false" }}"off"{{ else }}"on"{{ end }}
+            {{- with .Values.llm.provider }}
+            - name: OBSERVEBASE_LLM_PROVIDER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.llm.model }}
+            - name: OBSERVEBASE_LLM_MODEL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.llm.models }}
+            - name: OBSERVEBASE_LLM_MODELS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.llm.effort }}
+            - name: OBSERVEBASE_LLM_EFFORT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.llm.apiKey.existingSecret }}
+            - name: OBSERVEBASE_LLM_API_KEY_FILE
+              value: /etc/observebase/llm/api-key
+            {{- end }}
+            {{- with .Values.outboundDomains }}
+            - name: OBSERVEBASE_OUTBOUND_DOMAINS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.trustedProxies }}
+            - name: OBSERVEBASE_TRUSTED_PROXIES
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- if $datasources }}
+            - name: OBSERVEBASE_DATASOURCES_FILE
+              value: /etc/observebase/datasources/{{ .Values.datasources.key }}
+            {{- end }}
+            {{- if .Values.serviceAccounts.existingSecret }}
+            - name: OBSERVEBASE_SERVICE_ACCOUNTS_FILE
+              value: /etc/observebase/service-accounts/{{ .Values.serviceAccounts.fileKey }}
+            {{- end }}
+            {{- if $folders }}
+            - name: OBSERVEBASE_PROVISION_DIR
+              value: {{ $provisionDir }}
+            {{- end }}
+            {{- with ((.Values.resources).limits).memory }}
+            {{- with include "observebase.goMemoryLimit" . }}
+            - name: GOMEMLIMIT
+              value: {{ . }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            {{- if $datasources }}
+            - name: datasources
+              mountPath: /etc/observebase/datasources
+              readOnly: true
+            {{- end }}
+            {{- if .Values.serviceAccounts.existingSecret }}
+            - name: service-accounts
+              mountPath: /etc/observebase/service-accounts
+              readOnly: true
+            {{- end }}
+            {{- if .Values.llm.apiKey.existingSecret }}
+            - name: llm-api-key
+              mountPath: /etc/observebase/llm
+              readOnly: true
+            {{- end }}
+            {{- if $licenseSecret }}
+            - name: license
+              mountPath: /etc/observebase/license
+              readOnly: true
+            {{- end }}
+            {{- if $folders }}
+            - name: provision
+              mountPath: {{ $provisionDir }}
+            {{- range $i, $folder := $folders }}
+            - name: dashboards-{{ $i }}
+              mountPath: {{ printf "%s/%s" $provisionDir $folder.directory | quote }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 360
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        {{- if $datasources }}
+        - name: datasources
+          configMap:
+            name: {{ $datasources }}
+        {{- end }}
+        {{- if .Values.serviceAccounts.existingSecret }}
+        - name: service-accounts
+          secret:
+            secretName: {{ .Values.serviceAccounts.existingSecret }}
+            defaultMode: 0440
+        {{- end }}
+        {{- with .Values.llm.apiKey.existingSecret }}
+        - name: llm-api-key
+          secret:
+            secretName: {{ . }}
+            defaultMode: 0440
+            items:
+              - key: {{ $.Values.llm.apiKey.key }}
+                path: api-key
+        {{- end }}
+        {{- with $licenseSecret }}
+        - name: license
+          secret:
+            secretName: {{ . }}
+            defaultMode: 0440
+            items:
+              - key: {{ $.Values.license.key }}
+                path: license
+        {{- end }}
+        {{- if $folders }}
+        - name: provision
+          emptyDir: {}
+        {{- range $i, $folder := $folders }}
+        - name: dashboards-{{ $i }}
+          configMap:
+            name: {{ $folder.configMap }}
+        {{- end }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

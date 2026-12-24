@@ -1,0 +1,108 @@
+edition: open
+
+license:
+  existingSecret: ""
+  key: license
+
+image:
+  repository: ghcr.io/observebase/observebase
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 1
+
+terminationGracePeriodSeconds: 30
+
+publicURL: ""
+
+database:
+  existingSecret: ""
+  urlKey: url
+  directUrlKey: ""
+
+oidc:
+  issuerURL: ""
+  clientID: ""
+  existingSecret: ""
+  clientSecretKey: client-secret
+
+auth:
+  allowedEmailDomains: []
+  adminEmails: []
+
+secretKey:
+  existingSecret: ""
+  key: secret-key
+
+logLevel: info
+logFormat: json
+
+builtinAgent: true
+
+llm:
+  provider: ""
+  model: ""
+  models: []
+  effort: ""
+  apiKey:
+    existingSecret: ""
+    key: api-key
+
+outboundDomains: []
+
+trustedProxies: []
+
+env: []
+
+datasources:
+  existingConfigMap: ""
+  key: datasources.yaml
+  datasources: []
+
+serviceAccounts:
+  existingSecret: ""
+  fileKey: service-accounts.yaml
+
+provisioning:
+  internals: true
+  folders: []
+
+metrics:
+  enabled: true
+  podAnnotations: true
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tlsSecretName: ""
+
+serviceAccount:
+  create: true
+  name: ""
+
+podAnnotations: {}
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+networkPolicy:
+  enabled: true
+nodeSelector: {}
+tolerations: []
+affinity: {}

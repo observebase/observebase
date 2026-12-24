@@ -1,0 +1,32 @@
+publicURL: http://localhost:8080
+
+database:
+  existingSecret: observebase-database
+  urlKey: url
+
+oidc:
+  issuerURL: http://oidc.invalid/dex
+  clientID: observebase
+  existingSecret: observebase-oidc
+
+auth:
+  allowedEmailDomains: [example.com]
+
+secretKey:
+  existingSecret: observebase-secret-key
+
+serviceAccounts:
+  existingSecret: observebase-service-accounts
+
+datasources:
+  datasources:
+    - uid: prom
+      type: prometheus
+      name: Prometheus
+      prometheus:
+        url: http://prometheus:9090
+        scrapeInterval: 15s
+
+resources:
+  limits:
+    memory: 512Mi

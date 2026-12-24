@@ -1,0 +1,40 @@
+{
+  "hosts": [
+    "*.basemaps.cartocdn.com",
+    "adaptivecards.io",
+    "api.anthropic.com",
+    "api.openai.com",
+    "clickhouse.com",
+    "docs.observebase.com",
+    "grafana.com",
+    "json-schema.org",
+    "observebase.com",
+    "prometheus.io",
+    "services.arcgisonline.com",
+    "tile.openstreetmap.org",
+    "www.elastic.co",
+    "www.w3.org"
+  ],
+  "files_that_open_connections": [
+    "harness/src/mcp/session.ts",
+    "harness/src/net/guarded-fetch.ts",
+    "internal/a2a/auth.go",
+    "internal/a2a/client.go",
+    "internal/app/healthcheck.go",
+    "internal/audit/export/sender.go",
+    "internal/auth/oidc.go",
+    "internal/cli/client.go",
+    "internal/datasource/auditsource/auditsource.go",
+    "internal/datasource/elasticsearch/elasticsearch.go",
+    "internal/datasource/loki/loki.go",
+    "internal/datasource/otlphttp/client.go",
+    "internal/datasource/prometheus/prometheus.go",
+    "internal/datasource/transport.go",
+    "internal/egress/authorized.go",
+    "internal/egress/dial.go",
+    "internal/egress/egress.go",
+    "internal/egress/proxy.go",
+    "internal/egress/send.go",
+    "internal/inboundmcp/connector.go"
+  ]
+}

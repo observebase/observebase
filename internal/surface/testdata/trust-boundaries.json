@@ -1,0 +1,544 @@
+[
+  {
+    "boundary": "Anyone on the network to the API",
+    "tests": [
+      {
+        "in": "internal/app",
+        "name": "TestAWorkspaceTheCallerIsNotAMemberOfIsNotFoundOnEveryRoute"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestBearerCredentialsThatAreNotLiveKeysAreRejectedAndNeverLogged"
+      }
+    ]
+  },
+  {
+    "boundary": "Identity provider to a session",
+    "tests": [
+      {
+        "in": "internal/auth",
+        "name": "TestTheCallbackRefusesEveryBrokenSignIn"
+      }
+    ]
+  },
+  {
+    "boundary": "Enterprise single sign-on to a session",
+    "tests": [
+      {
+        "in": "internal/auth",
+        "name": "TestSingleSignOnRefusesEveryBrokenAnswer"
+      }
+    ]
+  },
+  {
+    "boundary": "Server's log or host to an Admin's session",
+    "tests": [
+      {
+        "in": "internal/auth",
+        "name": "TestASetupLinkMakesTheFirstAdminOnce"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestSetupLinksOfServersStartedTogetherMakeOneAdmin"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestASignInLinkIsRefusedWhenItDoesNotApply"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestAnOperatorsLinkSignsAnExistingAdminInOnce"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestSingleSignOnTurnsLinksOffWhileItIsOffered"
+      }
+    ]
+  },
+  {
+    "boundary": "Setup account to an identity provider account",
+    "tests": [
+      {
+        "in": "internal/auth",
+        "name": "TestAnAdminFromASetupLinkKeepsTheirAccountWhenAProviderIsSet"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestSingleSignOnTakesOverTheSetupAccountOnlyWithAVerifiedAllowedAddress"
+      }
+    ]
+  },
+  {
+    "boundary": "Another site to a signed-in browser",
+    "tests": [
+      {
+        "in": "internal/auth",
+        "name": "TestCookieMutationsMustComeFromTheServersOwnOrigin"
+      },
+      {
+        "in": "internal/server/mcp",
+        "name": "TestTheHandlerRefusesForeignOriginsAndMissingOrUnknownCredentials"
+      }
+    ]
+  },
+  {
+    "boundary": "Client to its recorded address",
+    "tests": [
+      {
+        "in": "internal/server",
+        "name": "TestClientAddressComesFromForwardedForOnlyBehindTrustedProxies"
+      }
+    ]
+  },
+  {
+    "boundary": "Viewer, Commenter and Editor to Admin",
+    "tests": [
+      {
+        "in": "internal/auth",
+        "name": "TestEveryFloorButSignedInRefusesAUserWithNoRole"
+      },
+      {
+        "in": "internal/app",
+        "name": "TestEveryRouteKeepsItsListedFloorAndClass"
+      },
+      {
+        "in": "internal/datasourceadmin",
+        "name": "TestOnlyAnAdminManagesDatasources"
+      },
+      {
+        "in": "internal/agent/tools",
+        "name": "TestToolRoles"
+      }
+    ]
+  },
+  {
+    "boundary": "Auditor to a change",
+    "tests": [
+      {
+        "in": "internal/app",
+        "name": "TestAnAuditorReadsTheAuditLogAndSettingsAndIsRefusedOnEveryWriteRoute"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestOnlyASuperuserGivesOrTakesTheAuditorRole"
+      }
+    ]
+  },
+  {
+    "boundary": "Admin to Superuser",
+    "tests": [
+      {
+        "in": "internal/conversations/contract",
+        "name": "TestAPrivateAskIsReadOnlyByItsRequesterAndReadOnlyForSuperusers"
+      },
+      {
+        "in": "internal/dashboards",
+        "name": "TestOnlyTheRequesterAndASuperuserReadABuild"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestOnlyASuperuserMakesOrTouchesASuperuserServiceAccount"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestWorkDoneLaterInASuperusersNameIsCappedAtAdmin"
+      }
+    ]
+  },
+  {
+    "boundary": "App to operator",
+    "tests": [
+      {
+        "in": "internal/egress/allowlist",
+        "name": "TestConfiguredDomainsAreReadOnly"
+      },
+      {
+        "in": "internal/datasourceadmin",
+        "name": "TestServerOwnedDatasourcesAreReadOnly"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestProvisioningCreatesAndUpdatesOnlyItsOwnAccountsAndTheAPIRefusesToChangeThem"
+      }
+    ]
+  },
+  {
+    "boundary": "Workspace to workspace",
+    "tests": [
+      {
+        "in": "internal/db",
+        "name": "TestEveryTableIsInAWorkspaceOrListed"
+      },
+      {
+        "in": "internal/db",
+        "name": "TestEveryTableKeepsAWorkspaceToItsOwnRows"
+      },
+      {
+        "in": "internal/db",
+        "name": "TestAStatementAsTheAppRoleWithoutAWorkspaceFails"
+      },
+      {
+        "in": "internal/app",
+        "name": "TestAWorkspaceTheCallerIsNotAMemberOfIsNotFoundOnEveryRoute"
+      },
+      {
+        "in": "internal/secretkeys",
+        "name": "TestASecretSealedInOneWorkspaceCannotBeOpenedInAnother"
+      }
+    ]
+  },
+  {
+    "boundary": "User to a restricted folder",
+    "tests": [
+      {
+        "in": "internal/folders",
+        "name": "TestLevelForTakesTheHigherOfRoleAndGrant"
+      },
+      {
+        "in": "internal/folders",
+        "name": "TestTheDashboardMiddlewareHidesWhatTheCallerCannotSee"
+      },
+      {
+        "in": "internal/folders",
+        "name": "TestAHiddenFolderAnswersTheSame404AsAnUnknownOne"
+      }
+    ]
+  },
+  {
+    "boundary": "CLI user token to the API",
+    "tests": [
+      {
+        "in": "internal/auth",
+        "name": "TestARouteClassDecidesWhatACLISignInReaches"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestACLISignInActsWithItsUsersRoleOfTheMoment"
+      },
+      {
+        "in": "internal/app",
+        "name": "TestAnOpenStreamEndsWhenItsCLISignInLosesAccess"
+      }
+    ]
+  },
+  {
+    "boundary": "Public link visitor to a dashboard",
+    "tests": [
+      {
+        "in": "internal/public",
+        "name": "TestOnlyAManagerOfAVisibleSharedFolderHandlesPublicLinks"
+      },
+      {
+        "in": "internal/public",
+        "name": "TestAPublicLinkShowsTheLatestVersionWithoutQueryText"
+      },
+      {
+        "in": "internal/public",
+        "name": "TestAPublicLinkStopsOpeningWhenItCannotBeShared"
+      },
+      {
+        "in": "internal/queryproxy/proxyhttp",
+        "name": "TestPublicDataHidesQueryTextAndDatasourceErrors"
+      },
+      {
+        "in": "internal/queryproxy/proxyhttp",
+        "name": "TestAFreePublicLinkAcceptsOnlyComputedOptions"
+      }
+    ]
+  },
+  {
+    "boundary": "Browser to a datasource's queries",
+    "tests": [
+      {
+        "in": "internal/queryproxy/proxyhttp",
+        "name": "TestTheProxyRefusesQueryTextOnEverySavedSpecRoute"
+      },
+      {
+        "in": "internal/queryproxy/proxyhttp",
+        "name": "TestExploreRunsOneQueryUnderDraftLimits"
+      }
+    ]
+  },
+  {
+    "boundary": "Query to ClickHouse",
+    "tests": [
+      {
+        "in": "internal/datasource/clickhouse",
+        "name": "TestTheGuardAdmitsOnlyOneSelectWithoutReachingOutside"
+      },
+      {
+        "in": "internal/datasource/clickhouse",
+        "name": "TestReadOnlyCheckFailuresAreMappedToErrorKinds"
+      }
+    ]
+  },
+  {
+    "boundary": "User to an Admins-only datasource",
+    "tests": [
+      {
+        "in": "internal/datasource",
+        "name": "TestAdminsOnlyDatasourcesAreReadOnlyByAdminsOutsideAnEveryoneRun"
+      },
+      {
+        "in": "internal/queryproxy",
+        "name": "TestCheckAccessResolvesOnlyWhatTheCallerCanRead"
+      }
+    ]
+  },
+  {
+    "boundary": "Stored secrets to a response, a log or the audit trail",
+    "tests": [
+      {
+        "in": "internal/sealed",
+        "name": "TestASealedValueOpensOnlyWithTheSameKeyPurposeAndRow"
+      },
+      {
+        "in": "internal/secretkeys",
+        "name": "TestKeyMaterialNeverReachesAResponseALogOrTheAuditTrail"
+      },
+      {
+        "in": "internal/server",
+        "name": "TestTheDatasourceListNamesNoAddressOrCredentialField"
+      },
+      {
+        "in": "internal/modelproviders",
+        "name": "TestAProviderKeyNeverLeavesTheServer"
+      }
+    ]
+  },
+  {
+    "boundary": "Server to another install's secrets",
+    "tests": [
+      {
+        "in": "internal/secretkeys",
+        "name": "TestAMissingOrDifferentKeyIsNeverReplaced"
+      },
+      {
+        "in": "internal/secretkeys",
+        "name": "TestServersStartedTogetherAgreeOnOneKey"
+      },
+      {
+        "in": "internal/secretkeys",
+        "name": "TestAKeyFileThatCannotBeTrustedIsRefused"
+      }
+    ]
+  },
+  {
+    "boundary": "Built-in agent process to the server",
+    "tests": [
+      {
+        "in": "internal/server/mcp",
+        "name": "TestTheHandlerRefusesForeignOriginsAndMissingOrUnknownCredentials"
+      },
+      {
+        "in": "internal/claims",
+        "name": "TestOnlyThisServersBuiltInAndARunTakingAccountMayClaim"
+      },
+      {
+        "in": "internal/harness",
+        "name": "TestTheChildEnvironmentHoldsOnlyHarnessSettingsAndThreeInheritedNames"
+      }
+    ]
+  },
+  {
+    "boundary": "Agent in a run to the workspace",
+    "tests": [
+      {
+        "in": "internal/agent/tools",
+        "name": "TestToolsLeftOutOfRuns"
+      },
+      {
+        "in": "internal/agent/tools",
+        "name": "TestARunWritesOnlyWithinItsScope"
+      },
+      {
+        "in": "internal/agent/tools",
+        "name": "TestDashboardSavesAreRefusedWithTheirReasons"
+      }
+    ]
+  },
+  {
+    "boundary": "Connected agent to its user's access",
+    "tests": [
+      {
+        "in": "internal/mcpauth",
+        "name": "TestConsentRoutesAnswerAnotherBrowser403AndNeitherShowNorConsumeTheRequest"
+      },
+      {
+        "in": "internal/mcpauth",
+        "name": "TestAuthorizeAnswersAPageUntilTheClientAndItsRedirectAreKnown"
+      },
+      {
+        "in": "internal/mcpauth",
+        "name": "TestAuthenticateTakesOnlyALiveBearerAccessTokenForThisServer"
+      }
+    ]
+  },
+  {
+    "boundary": "A2A agent to its run",
+    "tests": [
+      {
+        "in": "internal/claims",
+        "name": "TestARunTokenOfAnA2AAgentActsWithTheLowerOfItsRoleAndTheRequesters"
+      },
+      {
+        "in": "internal/a2adispatch",
+        "name": "TestAPushWithoutTheRunsBearerIsRefusedAndChangesNothing"
+      },
+      {
+        "in": "internal/a2adispatch",
+        "name": "TestAPushReachesOnlyTheRunOfTheWorkspaceItNames"
+      }
+    ]
+  },
+  {
+    "boundary": "MCP source to the agent",
+    "tests": [
+      {
+        "in": "internal/inboundmcp",
+        "name": "TestDiscoveryOffersNewToolsAndApprovesNothing"
+      },
+      {
+        "in": "internal/inboundmcp",
+        "name": "TestToolsAreApprovedByHashAndStopBeingServedWhenChanged"
+      },
+      {
+        "in": "internal/inboundmcp",
+        "name": "TestACallReachesOnlyAnApprovedToolWithArgumentsItsSchemaAccepts"
+      },
+      {
+        "in": "internal/inboundmcp",
+        "name": "TestCallMCPToolRefusesAWriteToolInAReadOnlyRun"
+      }
+    ]
+  },
+  {
+    "boundary": "Server to other sites",
+    "tests": [
+      {
+        "in": "internal/egress",
+        "name": "TestEveryPublicFetchRefusesAPrivateOrReservedAddressBeforeConnecting"
+      },
+      {
+        "in": "internal/egress",
+        "name": "TestAnUnreadableAllowlistRefusesEveryRequest"
+      },
+      {
+        "in": "internal/egress",
+        "name": "TestRedirectsStayOnTheAllowlistAndAreRecheckedOnACacheHit"
+      },
+      {
+        "in": "internal/webhooks",
+        "name": "TestAWebhookPassesTheAllowlistOnlyForADomainItsOwnWorkspaceAllows"
+      },
+      {
+        "in": "internal/inboundmcp",
+        "name": "TestASourceIsCalledOnlyThroughTheAllowlistOfItsOwnWorkspace"
+      }
+    ]
+  },
+  {
+    "boundary": "Workspace to the server's private network",
+    "tests": [
+      {
+        "in": "internal/egress",
+        "name": "TestAWorkspaceReachesNoPrivateAddressInAnyForm"
+      },
+      {
+        "in": "internal/egress",
+        "name": "TestOnlyASuperuserGrantsAPrivateAddress"
+      },
+      {
+        "in": "internal/egress",
+        "name": "TestWebhooksAndMCPSourcesOfAWorkspaceNeverReachAPrivateAddress"
+      },
+      {
+        "in": "internal/datasourceadmin",
+        "name": "TestOnAServerWithSeveralWorkspacesOnlyASuperuserSavesAPrivateAddress"
+      },
+      {
+        "in": "internal/modelproviders",
+        "name": "TestOnAServerWithSeveralWorkspacesOnlyASuperuserSavesAPrivateModelProvider"
+      },
+      {
+        "in": "internal/grafanaconn",
+        "name": "TestOnAServerWithSeveralWorkspacesOnlyASuperusersConnectionReachesAPrivateGrafana"
+      },
+      {
+        "in": "internal/studio",
+        "name": "TestOnAServerWithSeveralWorkspacesOnlyASuperuserAddsAPrivateA2AAgent"
+      },
+      {
+        "in": "harness/test/guardedFetch.test.ts",
+        "name": "is never called at a private address"
+      }
+    ]
+  },
+  {
+    "boundary": "Server to cloud metadata",
+    "tests": [
+      {
+        "in": "internal/egress",
+        "name": "TestPrivateAndCallTrippersStillRefuseMetadataAddresses"
+      },
+      {
+        "in": "internal/datasource/provision",
+        "name": "TestNoDatasourceKindConnectsToAMetadataAddress"
+      },
+      {
+        "in": "internal/a2a",
+        "name": "TestAMetadataAddressIsRefusedForTheCardAndForCalls"
+      },
+      {
+        "in": "internal/egress",
+        "name": "TestNoClientReachesARefusedAddressBehindAProxy"
+      },
+      {
+        "in": "internal/egress",
+        "name": "TestTheProxyIsAskedForTheCheckedAddressWhileTLSVerifiesTheName"
+      },
+      {
+        "in": "internal/auth",
+        "name": "TestSignInGoesThroughTheProxyButNeverToAMetadataAddress"
+      },
+      {
+        "in": "internal/audit/export",
+        "name": "TestTheExportGoesThroughTheProxyButNeverToAMetadataAddress"
+      }
+    ]
+  },
+  {
+    "boundary": "Built-in agent process to a model provider",
+    "tests": [
+      {
+        "in": "harness/test/guardedFetch.test.ts",
+        "name": "goes to the address that was checked, whatever the name answers next"
+      },
+      {
+        "in": "harness/test/guardedFetch.test.ts",
+        "name": "to 169.254.169.254 is refused by both providers' calls and by the model list"
+      },
+      {
+        "in": "harness/test/guardedFetch.test.ts",
+        "name": "is never asked for when its address is refused"
+      }
+    ]
+  },
+  {
+    "boundary": "Dashboard content to the browser",
+    "tests": [
+      {
+        "in": "internal/server",
+        "name": "TestTheContentSecurityPolicyIsExactly"
+      },
+      {
+        "in": "pkg/spec",
+        "name": "TestParseChecksWhatTheSchemaCannot"
+      },
+      {
+        "in": "web/src/panels/text/text-panel.test.tsx",
+        "name": "removes scripts, styles, event handlers and unsafe urls"
+      }
+    ]
+  }
+]

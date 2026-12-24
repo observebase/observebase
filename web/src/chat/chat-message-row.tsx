@@ -1,0 +1,492 @@
+import { useEffect, useRef, useState, type PointerEvent } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useRouteContext } from "@tanstack/react-router"
+import {
+  BuildingIcon,
+  CrosshairIcon,
+  LayoutDashboardIcon,
+  MessageSquareIcon,
+  PencilIcon,
+  SearchIcon,
+  ServerIcon,
+  UserIcon,
+  ZapIcon,
+} from "lucide-react"
+
+import { MessageReactions, ReactButton } from "@/comments/message-reactions"
+import { AuthorMark } from "@/components/author-mark"
+import { BylineName } from "@/components/byline-name"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { actingLine, isObserverActor, markOf } from "@/lib/author"
+import { chatMessagePath, threadPath } from "@/lib/links"
+import { cn } from "@/lib/utils"
+import {
+  observebaseRequestQuery,
+  useObservebaseRequest,
+} from "@/observebase/queries"
+import { CancelWaitingButton } from "@/observebase/request-actions"
+import type { components } from "@/api/schema.gen"
+import { chatKeys } from "@/api/keys"
+
+import { queryText } from "@/conversation/context-refs"
+
+import { isWorking, type ChatMessage } from "./chat-messages"
+import { InlineAnswer } from "./inline-answer"
+import { LiveRun } from "./run-line"
+import { RunMessageActions } from "./run-message-actions"
+import {
+  awaitsAnswer,
+  bodyParts,
+  clockTime,
+  isOwnMessage,
+  messageKind,
+} from "./message-model"
+import { AnswerVersionSwitcher } from "./answer-version-switcher"
+import { watchRun } from "./arrival"
+import { shownVersionId, versionIds, type VersionPick } from "./answer-versions"
+import { CopyMessage, CopyMessageLink } from "./copy-message"
+import { MessageThreadLink } from "./message-thread-link"
+import { OwnMessage } from "./own-message"
+import { ThreadDigestCard } from "./thread-digest"
+import { wakeTrigger, wakeValue } from "./wake-text"
+import { messageActionClass, messageActionsClass } from "./message-action-class"
+
+type ContextRef = components["schemas"]["ContextRef"]
+
+const holdMs = 450
+
+type AgentOfMessage = {
+  customAgentId: string
+  trigger: string | null
+}
+
+function ContextIcon({ kind }: { kind: ContextRef["kind"] }) {
+  switch (kind) {
+    case "dashboard":
+      return <LayoutDashboardIcon aria-hidden="true" className="size-3" />
+    case "service":
+      return <CrosshairIcon aria-hidden="true" className="size-3" />
+    case "datasource":
+      return <ServerIcon aria-hidden="true" className="size-3" />
+    case "user":
+    case "agent":
+      return <UserIcon aria-hidden="true" className="size-3" />
+    case "saved_search":
+    case "query":
+      return <SearchIcon aria-hidden="true" className="size-3" />
+    default:
+      return <BuildingIcon aria-hidden="true" className="size-3" />
+  }
+}
+
+function tokenText(ref: ContextRef): string {
+  if (ref.kind === "query") return queryText(ref.query ?? "")
+  return ref.name === "" ? (ref.id ?? ref.kind) : ref.name
+}
+
+function ContextToken({
+  text,
+  kind,
+}: {
+  text: string
+  kind: ContextRef["kind"]
+}) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-control bg-primary-container px-1.5 font-medium whitespace-nowrap text-on-primary-container">
+      <ContextIcon kind={kind} />
+      {text}
+    </span>
+  )
+}
+
+function MessageBodyText({ message }: { message: ChatMessage }) {
+  const { parts, unplaced } = bodyParts(message.body, message.context)
+  const tokens = unplaced.filter((ref) => ref.kind !== "time_range")
+  return (
+    <>
+      <div className="text-sm leading-[1.55] wrap-anywhere whitespace-pre-wrap">
+        {parts.map((part, index) =>
+          part.kind === "text" ? (
+            <span key={index}>{part.text}</span>
+          ) : part.kind === "mention" ? (
+            <span
+              key={index}
+              data-mention=""
+              className="rounded-chip bg-primary-container px-[3px] font-semibold text-on-primary-container"
+            >
+              {part.text}
+            </span>
+          ) : (
+            <ContextToken key={index} text={part.text} kind={part.ref.kind} />
+          )
+        )}
+      </div>
+      {tokens.length === 0 ? null : (
+        <ul
+          aria-label="Context the message carries"
+          className="mt-1 flex list-none flex-wrap gap-1.5 p-0 text-xs"
+        >
+          {tokens.map((ref) => (
+            <li key={`${ref.kind}:${ref.id ?? ""}:${ref.parent_id ?? ""}`}>
+              <ContextToken text={tokenText(ref)} kind={ref.kind} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function WakeBody({ wake }: { wake: NonNullable<ChatMessage["wake"]> }) {
+  const value = wakeValue(wake.trigger_kind, wake.value)
+  return (
+    <div className="text-sm leading-[1.55] wrap-anywhere">
+      Woke on{" "}
+      <span className="inline-flex items-center gap-1 rounded-control bg-primary-container px-1.5 font-medium text-on-primary-container">
+        <ZapIcon aria-hidden="true" className="size-3" />
+        {wakeTrigger(wake.trigger_kind, wake.trigger_text)}
+      </span>
+      {value === ""
+        ? null
+        : wake.trigger_kind === "event"
+          ? ` ${value}`
+          : ` at ${value}`}
+    </div>
+  )
+}
+
+function MessageBody({
+  message,
+  agent,
+}: {
+  message: ChatMessage
+  agent: AgentOfMessage | undefined
+}) {
+  if (message.wake !== null) {
+    return <WakeBody wake={message.wake} />
+  }
+  if (agent !== undefined && message.run_now) {
+    return (
+      <div className="text-sm leading-[1.55]">
+        Run now by {message.actor.label}
+      </div>
+    )
+  }
+  return <MessageBodyText message={message} />
+}
+
+function WaitingForAgent({ runId }: { runId: string }) {
+  const request = useQuery({
+    ...observebaseRequestQuery(runId),
+    retry: false,
+  }).data
+  if (
+    request === undefined ||
+    request.assigned_to === null ||
+    request.state !== "queued"
+  ) {
+    return null
+  }
+  return (
+    <p
+      role="status"
+      className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+    >
+      <span>
+        Waiting for {request.assigned_to.name ?? "the agent"} to pick this up…
+      </span>
+      <CancelWaitingButton request={request} />
+    </p>
+  )
+}
+
+function useHold(onHold: () => void) {
+  const timer = useRef<number | undefined>(undefined)
+  const clear = () => window.clearTimeout(timer.current)
+  return {
+    onPointerDown: (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return
+      clear()
+      timer.current = window.setTimeout(onHold, holdMs)
+    },
+    onPointerUp: clear,
+    onPointerCancel: clear,
+    onPointerMove: clear,
+  }
+}
+
+type ChatMessageRowProps = {
+  chatId: string
+  message: ChatMessage
+  highlighted: boolean
+  threadId?: string | undefined
+  agent?: AgentOfMessage | undefined
+  onOpenRun?: ((runId: string) => void) | undefined
+  onReuse?: ((text: string) => void) | undefined
+  latest?: boolean
+  stoppedByComposer?: string | undefined
+}
+
+function PendingAnswer({
+  chatId,
+  runId,
+  stoppable,
+  onOpenRun,
+}: {
+  chatId: string
+  runId: string
+  stoppable: boolean
+  onOpenRun?: ((runId: string) => void) | undefined
+}) {
+  const request = useObservebaseRequest(runId).data
+  const queryClient = useQueryClient()
+  const ended = request !== undefined && !isWorking(request.state)
+  useEffect(() => {
+    watchRun(runId)
+  }, [runId])
+  useEffect(() => {
+    if (ended) {
+      void queryClient.invalidateQueries({ queryKey: chatKeys.detail(chatId) })
+    }
+  }, [ended, chatId, queryClient])
+  if (request === undefined || ended || request.assigned_to !== null) {
+    return null
+  }
+  return (
+    <article
+      aria-label={`Observer, ${clockTime(request.created_at)}`}
+      className="pt-1.5 pb-1"
+    >
+      <LiveRun
+        request={request}
+        stoppable={stoppable}
+        onOpen={onOpenRun === undefined ? undefined : () => onOpenRun(runId)}
+      />
+    </article>
+  )
+}
+
+export function ChatMessageRow(props: ChatMessageRowProps) {
+  const { message } = props
+  const row = <MessageRow {...props} />
+  if (
+    props.agent !== undefined ||
+    message.run === null ||
+    !awaitsAnswer(message)
+  ) {
+    return row
+  }
+  return (
+    <>
+      {row}
+      <PendingAnswer
+        chatId={props.chatId}
+        runId={message.run.id}
+        stoppable={props.stoppedByComposer !== message.run.id}
+        onOpenRun={props.onOpenRun}
+      />
+    </>
+  )
+}
+
+function MessageRow({
+  chatId,
+  message,
+  highlighted,
+  threadId,
+  agent,
+  onOpenRun,
+  onReuse,
+  latest = false,
+  stoppedByComposer,
+}: ChatMessageRowProps) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const [picking, setPicking] = useState(false)
+  const hold = useHold(() => setPicking(true))
+  const answer = messageKind(message) === "answer"
+  const own = !answer && isOwnMessage(message.actor, principal.id)
+  const named = agent !== undefined || !isObserverActor(message.actor)
+  const run = message.run
+  const queryKey = chatKeys.messages(chatId)
+  const [pick, setPick] = useState<VersionPick | null>(null)
+  const newest = useQuery({
+    ...observebaseRequestQuery(run?.id ?? ""),
+    enabled: answer && run !== null,
+  }).data
+  const ids = versionIds(newest?.versions)
+  const shownRunId = run === null ? null : shownVersionId(run.id, pick)
+  const actions = (
+    <>
+      <CopyMessage body={message.body} />
+      {own && onReuse !== undefined ? (
+        <Button
+          type="button"
+          size="icon-sm"
+          aria-label="Edit and send again"
+          title="Edit and send again"
+          className={messageActionClass}
+          onClick={() => onReuse(message.body)}
+        >
+          <PencilIcon aria-hidden="true" />
+        </Button>
+      ) : null}
+      {answer && shownRunId !== null && threadId !== message.id ? (
+        <RunMessageActions chatId={chatId} runId={shownRunId} />
+      ) : null}
+      <ReactButton
+        messageId={message.id}
+        reactions={message.reactions}
+        queryKey={queryKey}
+        open={picking}
+        onOpenChange={setPicking}
+        size="icon-sm"
+        className={messageActionClass}
+      />
+      {threadId !== undefined ? null : (
+        <MessageThreadLink
+          chatId={chatId}
+          messageId={message.id}
+          customAgentId={agent?.customAgentId}
+          aria-label="Reply in thread"
+          title="Reply in thread"
+          className={cn(
+            buttonVariants({ size: "icon-sm" }),
+            messageActionClass
+          )}
+        >
+          <MessageSquareIcon aria-hidden="true" />
+        </MessageThreadLink>
+      )}
+      <CopyMessageLink
+        link={
+          threadId === undefined
+            ? chatMessagePath(chatId, message.id)
+            : threadPath(chatId, threadId)
+        }
+      />
+    </>
+  )
+  const digest =
+    message.thread === null || threadId !== undefined ? null : (
+      <ThreadDigestCard
+        chatId={chatId}
+        message={message}
+        active={highlighted}
+        customAgentId={agent?.customAgentId}
+      />
+    )
+  const reactions =
+    message.reactions.length === 0 ? null : (
+      <div className="mt-1.5">
+        <MessageReactions
+          messageId={message.id}
+          reactions={message.reactions}
+          queryKey={queryKey}
+        />
+      </div>
+    )
+  if (own) {
+    return (
+      <OwnMessage
+        data-request={message.id}
+        createdAt={message.created_at}
+        highlighted={highlighted || picking}
+        actions={
+          <div role="toolbar" aria-label="Message actions" className="flex">
+            {actions}
+          </div>
+        }
+        actionsShown={picking}
+        after={
+          <>
+            {run === null ? null : <WaitingForAgent runId={run.id} />}
+            {digest}
+            {reactions}
+          </>
+        }
+        {...hold}
+      >
+        <MessageBody message={message} agent={agent} />
+      </OwnMessage>
+    )
+  }
+  return (
+    <article
+      data-request={message.id}
+      aria-label={`${message.actor.label}, ${clockTime(message.created_at)}`}
+      {...hold}
+      className={cn(
+        "group/message relative -mx-3 flex gap-2.5 rounded-card px-3 pt-1.5 pb-1",
+        (highlighted || picking) && "bg-muted"
+      )}
+    >
+      {named ? (
+        <div className="pt-px">
+          <AuthorMark mark={markOf(message.actor)} />
+        </div>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        {named ? (
+          <div className="flex items-baseline gap-2">
+            <BylineName
+              name={message.actor.label}
+              acting={actingLine(message.actor)}
+              className="text-13 font-semibold"
+            />
+            {agent?.trigger == null ? null : (
+              <span className="text-xs text-muted-foreground">
+                {agent.trigger}
+              </span>
+            )}
+          </div>
+        ) : null}
+        {answer && run !== null && shownRunId !== null ? (
+          <InlineAnswer
+            key={shownRunId}
+            runId={shownRunId}
+            runKind={run.kind}
+            origin={{ chat: chatId, message: message.id }}
+            body={message.body}
+            stoppable={stoppedByComposer !== shownRunId}
+            onOpenRun={
+              onOpenRun === undefined ? undefined : () => onOpenRun(shownRunId)
+            }
+            switcher={
+              ids.length < 2 ? undefined : (
+                <AnswerVersionSwitcher
+                  ids={ids}
+                  shownId={shownRunId}
+                  onPick={(runId) => setPick({ runId, newestId: run.id })}
+                />
+              )
+            }
+          />
+        ) : (
+          <MessageBody message={message} agent={agent} />
+        )}
+        {message.run !== null && !answer ? (
+          <WaitingForAgent runId={message.run.id} />
+        ) : null}
+        {digest}
+        {reactions}
+        <div
+          role="toolbar"
+          aria-label="Message actions"
+          className={cn(
+            messageActionsClass,
+            "mt-1 -ml-1.5 min-h-7",
+            (latest || picking) && "opacity-100"
+          )}
+        >
+          {actions}
+          <time
+            dateTime={message.created_at}
+            className="px-1.5 text-11 text-muted-foreground"
+          >
+            {clockTime(message.created_at)}
+          </time>
+        </div>
+      </div>
+    </article>
+  )
+}

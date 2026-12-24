@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
+
+const stickThreshold = 80
+const awayThreshold = 160
+const intentWindowMs = 1000
+
+function editable(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement)
+  )
+}
+
+export function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (
+    let parent = element.parentElement;
+    parent !== null;
+    parent = parent.parentElement
+  ) {
+    const overflow = getComputedStyle(parent).overflowY
+    if (overflow === "auto" || overflow === "scroll") return parent
+  }
+  return null
+}
+
+function offsetIn(parent: HTMLElement, section: HTMLElement): number {
+  const margin =
+    (parseFloat(getComputedStyle(section).scrollMarginTop) || 0) +
+    (parseFloat(getComputedStyle(parent).scrollPaddingTop) || 0)
+  return (
+    section.getBoundingClientRect().top -
+    parent.getBoundingClientRect().top -
+    margin
+  )
+}
+
+function showSection(parent: HTMLElement, section: HTMLElement) {
+  const offset = offsetIn(parent, section)
+  const inView = offset >= 0 && offset <= parent.clientHeight / 2
+  if (!inView) parent.scrollTop += offset
+}
+
+function followEnd(parent: HTMLElement, list: HTMLElement) {
+  const end = parent.scrollHeight - parent.clientHeight
+  const question = Array.from(
+    list.querySelectorAll<HTMLElement>("[data-own]")
+  ).at(-1)
+  const top =
+    question === undefined
+      ? end
+      : Math.min(end, parent.scrollTop + offsetIn(parent, question))
+  if (top > parent.scrollTop) parent.scrollTop = top
+}
+
+export function useChatScroll(
+  list: RefObject<HTMLElement | null>,
+  target: string | null
+) {
+  const pinned = useRef(false)
+  const aimed = useRef<HTMLElement | undefined>(undefined)
+  const scroller = useRef<HTMLElement | null>(null)
+  const [away, setAway] = useState(false)
+
+  useEffect(() => {
+    const element = list.current
+    if (element === null || target === null) return
+    const parent = scrollParent(element)
+    if (parent === null) return
+    scroller.current = parent
+    const below = () =>
+      parent.scrollHeight - parent.scrollTop - parent.clientHeight
+    const atEnd = () => below() <= stickThreshold
+    const noteAway = () => setAway(below() > awayThreshold)
+    let lastTop = parent.scrollTop
+    let lastIntent = -Infinity
+    const userMoves = () => {
+      aimed.current = undefined
+      lastIntent = performance.now()
+    }
+    const userKeys = (event: KeyboardEvent) => {
+      if (!editable(event.target)) userMoves()
+    }
+    const measure = () => {
+      noteAway()
+      const top = parent.scrollTop
+      if (top === lastTop) return
+      const byUser = performance.now() - lastIntent < intentWindowMs
+      if (aimed.current !== undefined) pinned.current = false
+      else if (atEnd()) pinned.current = true
+      else if (byUser) pinned.current = false
+      lastTop = top
+    }
+    const section =
+      target === ""
+        ? undefined
+        : Array.from(
+            element.querySelectorAll<HTMLElement>("[data-request]")
+          ).find((each) => each.dataset.request === target)
+    aimed.current = section
+    if (section === undefined) parent.scrollTop = parent.scrollHeight
+    else showSection(parent, section)
+    lastTop = parent.scrollTop
+    pinned.current = section === undefined && atEnd()
+    parent.addEventListener("scroll", measure, { passive: true })
+    parent.addEventListener("wheel", userMoves, { passive: true })
+    parent.addEventListener("touchmove", userMoves, { passive: true })
+    parent.addEventListener("pointerdown", userMoves)
+    window.addEventListener("keydown", userKeys)
+    let lastTurn = element.lastElementChild
+    let lastHeight = lastTurn?.getBoundingClientRect().height ?? 0
+    const observer = new ResizeObserver(() => {
+      const last = element.lastElementChild
+      const height = last?.getBoundingClientRect().height ?? 0
+      const grew = last !== lastTurn || height > lastHeight
+      lastTurn = last
+      lastHeight = height
+      const busy = element.querySelector('[aria-busy="true"]') !== null
+      if (aimed.current !== undefined) showSection(parent, aimed.current)
+      else if (pinned.current && (grew || busy)) followEnd(parent, element)
+      noteAway()
+    })
+    observer.observe(element)
+    return () => {
+      parent.removeEventListener("scroll", measure)
+      parent.removeEventListener("wheel", userMoves)
+      parent.removeEventListener("touchmove", userMoves)
+      parent.removeEventListener("pointerdown", userMoves)
+      window.removeEventListener("keydown", userKeys)
+      observer.disconnect()
+    }
+  }, [list, target])
+
+  const pinToEnd = useCallback(() => {
+    aimed.current = undefined
+    pinned.current = true
+    const parent = scroller.current
+    if (parent !== null) parent.scrollTop = parent.scrollHeight
+  }, [])
+
+  return { pinToEnd, away }
+}

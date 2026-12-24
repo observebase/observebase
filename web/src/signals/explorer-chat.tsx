@@ -1,0 +1,239 @@
+import { useEffect, useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import {
+  ArrowLeftIcon,
+  ExternalLinkIcon,
+  MessageSquareIcon,
+} from "lucide-react"
+
+import { chatKeys } from "@/api/keys"
+import { ChatMessageRow } from "@/chat/chat-message-row"
+import { useChatMessages } from "@/chat/chat-messages"
+import { useChat } from "@/chat/chats-queries"
+import type { ContextChip } from "@/chat/context-chips"
+import { Composer } from "@/conversation/composer"
+import { ungated } from "@/conversation/delivery"
+import { useComposer, type SentResult } from "@/conversation/use-composer"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { chatLink } from "@/lib/links"
+import { cn } from "@/lib/utils"
+import { SidePanel } from "@/shell/side-panel"
+import { TopRowActions } from "@/shell/top-row-actions"
+import { TopRowLead } from "@/shell/top-row-lead"
+
+import { chatPanelOpen, chatPanelPatch, type ChatOrigin } from "./chat-origin"
+import {
+  clampedRange,
+  explorerQuery,
+  explorerScope,
+  type ExplorerView,
+} from "./explorer-context"
+import { chipLabel } from "./result-model"
+
+function ExplorerBack({
+  chat,
+  message,
+}: {
+  chat: string
+  message: string | undefined
+}) {
+  return (
+    <TopRowLead>
+      <Link
+        {...chatLink(chat)}
+        {...(message === undefined ? {} : { search: { message } })}
+        aria-label="Back to the chat"
+        className={cn(buttonVariants({ size: "icon-sm" }), "mr-2")}
+      >
+        <ArrowLeftIcon aria-hidden="true" />
+      </Link>
+    </TopRowLead>
+  )
+}
+
+function ChatToggle({
+  shown,
+  onToggle,
+}: {
+  shown: boolean
+  onToggle: () => void
+}) {
+  return (
+    <TopRowActions>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-pressed={shown}
+        aria-label={shown ? "Chat panel, shown" : "Chat panel, hidden"}
+        onClick={onToggle}
+      >
+        <MessageSquareIcon aria-hidden="true" />
+        <span className="@max-[900px]/top:sr-only">Chat</span>
+      </Button>
+    </TopRowActions>
+  )
+}
+
+function Messages({
+  chat,
+  message,
+}: {
+  chat: string
+  message: string | undefined
+}) {
+  const { messages } = useChatMessages(chat)
+  const end = useRef<HTMLDivElement>(null)
+  const count = messages.length
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" })
+  }, [count])
+  return (
+    <div role="region" aria-label="Conversation" className="flex flex-col">
+      {messages.map((entry) => (
+        <ChatMessageRow
+          key={entry.id}
+          chatId={chat}
+          message={entry}
+          highlighted={entry.id === message}
+        />
+      ))}
+      <div ref={end} />
+    </div>
+  )
+}
+
+const queryTooLongLabel = "Query too long"
+
+function PanelComposer({
+  chat,
+  view,
+  onChat,
+}: {
+  chat: string | undefined
+  view: ExplorerView
+  onChat: (id: string) => void
+}) {
+  const queryClient = useQueryClient()
+  const viewKey = JSON.stringify([
+    view.query,
+    view.datasourceUid,
+    view.range.from,
+    view.range.to,
+  ])
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const chipShown = dismissed !== viewKey
+  const query = explorerQuery(view)
+  const chip: ContextChip = {
+    id: "results",
+    label:
+      query.state === "too_long" ? queryTooLongLabel : chipLabel(view.count),
+    covers: { kind: "datasource", id: view.datasourceUid },
+    ...(query.state === "ready" ? { ref: query.ref } : {}),
+    onRemove: () => setDismissed(viewKey),
+    removeLabel:
+      query.state === "too_long"
+        ? "Remove the query status"
+        : "Remove these results",
+  }
+  const model = useComposer({
+    subject: null,
+    place: { kind: "chat", chatId: chat ?? null },
+    gate: ungated,
+    contextChips: chipShown ? [chip] : [],
+    scope: explorerScope(view),
+    range: clampedRange(view.range),
+    onSent: (sent: SentResult) => {
+      if (sent.via === "chat" && chat === undefined) {
+        onChat(sent.request.chat_id ?? sent.request.id)
+      }
+      if (chat !== undefined) {
+        void queryClient.invalidateQueries({
+          queryKey: chatKeys.messages(chat),
+        })
+      }
+    },
+  })
+  return (
+    <div className="w-full">
+      <Composer
+        model={model}
+        size="line"
+        placeholder="Ask about these results"
+        contextChips={chipShown ? [chip] : []}
+      />
+    </div>
+  )
+}
+
+function ExplorerChatPanel({
+  chat,
+  message,
+  view,
+  onClose,
+  onChat,
+}: {
+  chat: string | undefined
+  message: string | undefined
+  view: ExplorerView
+  onClose: () => void
+  onChat: (id: string) => void
+}) {
+  const title = useChat(chat).data?.chat.title ?? "Chat"
+  return (
+    <SidePanel
+      title={title}
+      panelKey="explorer-chat"
+      kind="explorer-chat"
+      takesFocus={false}
+      onClose={onClose}
+      controls={
+        chat === undefined ? undefined : (
+          <Link
+            {...chatLink(chat)}
+            aria-label="Open the chat as a page"
+            title="Open the chat as a page"
+            className={cn(buttonVariants({ size: "icon-sm" }))}
+          >
+            <ExternalLinkIcon aria-hidden="true" />
+          </Link>
+        )
+      }
+      footer={<PanelComposer chat={chat} view={view} onChat={onChat} />}
+    >
+      {chat === undefined ? null : <Messages chat={chat} message={message} />}
+    </SidePanel>
+  )
+}
+
+export function ExplorerChat({
+  search,
+  update,
+  view,
+}: {
+  search: ChatOrigin
+  update: (patch: ChatOrigin) => void
+  view: ExplorerView
+}) {
+  const open = chatPanelOpen(search)
+  const setOpen = (next: boolean) => update(chatPanelPatch(search, next))
+  return (
+    <>
+      {search.chat === undefined ? null : (
+        <ExplorerBack chat={search.chat} message={search.message} />
+      )}
+      <ChatToggle shown={open} onToggle={() => setOpen(!open)} />
+      {open ? (
+        <ExplorerChatPanel
+          chat={search.chat}
+          message={search.message}
+          view={view}
+          onClose={() => setOpen(false)}
+          onChat={(chat) =>
+            update({ chat, message: undefined, chat_panel: undefined })
+          }
+        />
+      ) : null}
+    </>
+  )
+}

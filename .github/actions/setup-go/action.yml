@@ -1,5 +1,5 @@
 name: Set up Go
-description: Install the Go toolchain of go.mod and restore and save a module and build cache that belongs to one job kind. The cache is saved once per week and per dependency set, so most runs only restore it.
+description: Install the Go toolchain of go.mod and restore and save a module and build cache that belongs to one job kind. The cache is saved once per week, or per day, and per dependency set, so most runs only restore it.
 
 inputs:
   cache-name:
@@ -9,6 +9,10 @@ inputs:
     description: Names the slice of a matrix job. Each shard saves its own cache and starts from the latest cache of any shard of the same cache name when it has none of its own.
     required: false
     default: ""
+  renew:
+    description: Set to "day" to save a new cache each day instead of each week.
+    required: false
+    default: week
   save:
     description: Set to "false" to restore the newest cache of this name and save none, so the job ends sooner.
     required: false
@@ -29,10 +33,11 @@ runs:
       env:
         CACHE_NAME: ${{ inputs.cache-name }}
         SHARD: ${{ inputs.shard }}
+        PERIOD: ${{ inputs.renew == 'day' && '%F' || '%G-%V' }}
         RUNNER_OS_NAME: ${{ runner.os }}
       run: |
         {
-          echo "week=$(date -u +%G-%V)"
+          echo "period=$(date -u "+$PERIOD")"
           echo "family=go-$CACHE_NAME-"
           echo "prefix=go-$CACHE_NAME-${SHARD:+$SHARD-}$RUNNER_OS_NAME"
         } >> "$GITHUB_OUTPUT"
@@ -44,7 +49,7 @@ runs:
         path: |
           ~/go/pkg/mod
           ~/.cache/go-build
-        key: ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-${{ steps.names.outputs.week }}
+        key: ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-${{ steps.names.outputs.period }}
         restore-keys: |
           ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-
           ${{ steps.names.outputs.prefix }}-
@@ -57,7 +62,7 @@ runs:
         path: |
           ~/go/pkg/mod
           ~/.cache/go-build
-        key: ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-${{ steps.names.outputs.week }}
+        key: ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-${{ steps.names.outputs.period }}
         restore-keys: |
           ${{ steps.names.outputs.prefix }}-${{ hashFiles('go.mod', 'go.sum', 'tools/*/go.sum') }}-
           ${{ steps.names.outputs.prefix }}-

@@ -62,6 +62,12 @@ jobs:
         if: matrix.half == 'web'
         run: make -j2 web-deps harness-deps
 
+      - name: Set up uv
+        if: matrix.half == 'web'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: 0.11.19
+
       - name: Check what changed
         env:
           HALF: ${{ matrix.half }}
@@ -83,11 +89,11 @@ jobs:
         uses: ./.github/actions/setup-go
         with:
           cache-name: quick
-          shard: ${{ github.sha }}
+          renew: day
 
       - name: Compile what the quick check of a pull request compiles
         run: |
-          go vet ./...
+          go vet -tags e2e ./...
           (cd ee && go vet ./...)
           go test -exec true ./...
           go tool -modfile=tools/golangci-lint/go.mod golangci-lint version

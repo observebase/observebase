@@ -1,0 +1,7 @@
+[install]
+exact = true
+minimumReleaseAge = 1209600
+
+[test]
+coveragePathIgnorePatterns = ["test/**"]
+coverageThreshold = { lines = 0.88, functions = 0.75 }

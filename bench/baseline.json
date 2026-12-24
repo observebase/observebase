@@ -1,0 +1,304 @@
+{
+  "commit": null,
+  "machine": {
+    "cpu": "Apple M4",
+    "cores": 10,
+    "os": "darwin/arm64",
+    "go": "go1.27.5",
+    "load_1m_at_start": 29.99
+  },
+  "settings": {
+    "command": "make bench",
+    "count": 5,
+    "benchtime": "1s",
+    "statistic": "median of the runs"
+  },
+  "benchmarks": {
+    "internal/conversations BenchmarkChatMessagesPage": {
+      "B/op": 978111,
+      "allocs/op": 4586,
+      "ns/op": null,
+      "resp-bytes/op": 24431,
+      "stmts/op": 10.00
+    },
+    "internal/conversations BenchmarkThreadListWithAnswers": {
+      "B/op": 3364744,
+      "allocs/op": 21281,
+      "ns/op": null,
+      "resp-bytes/op": 96593,
+      "stmts/op": 190.0
+    },
+    "internal/dashboards BenchmarkGetDashboard": {
+      "B/op": 270744,
+      "allocs/op": 555,
+      "ns/op": null,
+      "resp-bytes/op": 8312,
+      "stmts/op": 4.000
+    },
+    "internal/queryproxy/proxyhttp BenchmarkCachedPanelData": {
+      "B/op": 322938,
+      "allocs/op": 598,
+      "ns/op": null,
+      "resp-bytes/op": 125391,
+      "stmts/op": 2.000
+    },
+    "internal/queryproxy/proxyhttp BenchmarkWriteCachedPanelData/series=10": {
+      "B/op": 28183,
+      "MB/s": null,
+      "allocs/op": 7,
+      "ns/op": null,
+      "resp-bytes/op": 25119
+    },
+    "internal/queryproxy/proxyhttp BenchmarkWriteCachedPanelData/series=200": {
+      "B/op": 506475,
+      "MB/s": null,
+      "allocs/op": 7,
+      "ns/op": null,
+      "resp-bytes/op": 497749
+    },
+    "internal/queryproxy/proxyhttp BenchmarkWriteCachedPanelData/series=50": {
+      "B/op": 132522,
+      "MB/s": null,
+      "allocs/op": 7,
+      "ns/op": null,
+      "resp-bytes/op": 124599
+    }
+  },
+  "web": {
+    "first_load_gzip_bytes": 1017561,
+    "measured": "gzip -6 of web/dist/index.html and every script, module preload and stylesheet it names"
+  },
+  "timings": {
+    "measured": false,
+    "reason": "the machine was busy (load_1m_at_start), so ns/op, MB/s and the load test latencies are null until a quiet run"
+  },
+  "load_test": {
+    "command": "scripts/replicas.sh up && scripts/replicas.sh load --only viewers servers2-workers8",
+    "commit": "e7f2220a0",
+    "started": "2026-12-21T20:15:38.537979Z",
+    "ended": "2026-12-21T20:22:38.63671Z",
+    "load_1m_at_start": 8.83,
+    "flags": {
+      "viewers": "200",
+      "panel_concurrency": "6",
+      "refresh": "10s",
+      "ramp": "30s",
+      "duration": "3m0s"
+    },
+    "sections": [
+      {
+        "title": "Viewers, shared range",
+        "metrics": [
+          {
+            "name": "viewers",
+            "unit": "count",
+            "value": 200
+          },
+          {
+            "name": "panel data server time p50",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data server time p95",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data client time p50",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data client time p95",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data client time p99",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "dashboard page client time p50",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "dashboard page client time p95",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "dashboard page client time p99",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "proxy cache hit share",
+            "unit": "percent",
+            "value": 96.92934285191286
+          },
+          {
+            "name": "server 1 prom slots in use, max",
+            "unit": "count",
+            "value": 0
+          },
+          {
+            "name": "server 1 prom slots limit",
+            "unit": "count",
+            "value": 16
+          },
+          {
+            "name": "server 2 prom slots in use, max",
+            "unit": "count",
+            "value": 0
+          },
+          {
+            "name": "server 2 prom slots limit",
+            "unit": "count",
+            "value": 16
+          },
+          {
+            "name": "viewer requests",
+            "unit": "count",
+            "value": 47346
+          },
+          {
+            "name": "viewer 5xx or transport errors",
+            "unit": "count",
+            "value": 0
+          },
+          {
+            "name": "viewer 4xx other than 429",
+            "unit": "count",
+            "value": 0
+          },
+          {
+            "name": "viewer 429",
+            "unit": "count",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "title": "Viewers, distinct ranges",
+        "metrics": [
+          {
+            "name": "viewers",
+            "unit": "count",
+            "value": 200
+          },
+          {
+            "name": "panel data server time p50",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data server time p95",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data client time p50",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data client time p95",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "panel data client time p99",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "dashboard page client time p50",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "dashboard page client time p95",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "dashboard page client time p99",
+            "unit": "ms",
+            "value": null
+          },
+          {
+            "name": "proxy cache hit share",
+            "unit": "percent",
+            "value": 0
+          },
+          {
+            "name": "server 1 prom slots in use, max",
+            "unit": "count",
+            "value": 3
+          },
+          {
+            "name": "server 1 prom slots limit",
+            "unit": "count",
+            "value": 16
+          },
+          {
+            "name": "server 2 prom slots in use, max",
+            "unit": "count",
+            "value": 7
+          },
+          {
+            "name": "server 2 prom slots limit",
+            "unit": "count",
+            "value": 16
+          },
+          {
+            "name": "viewer requests",
+            "unit": "count",
+            "value": 47307
+          },
+          {
+            "name": "viewer 5xx or transport errors",
+            "unit": "count",
+            "value": 0
+          },
+          {
+            "name": "viewer 4xx other than 429",
+            "unit": "count",
+            "value": 0
+          },
+          {
+            "name": "viewer 429",
+            "unit": "count",
+            "value": 0
+          }
+        ]
+      }
+    ],
+    "gates": [
+      {
+        "name": "no 5xx or transport errors in Viewers, shared range",
+        "pass": true,
+        "detail": "0 of 47346 requests"
+      },
+      {
+        "name": "4xx other than 429 under 0.1% in Viewers, shared range",
+        "pass": true,
+        "detail": "0 of 47346 requests"
+      },
+      {
+        "name": "no 5xx or transport errors in Viewers, distinct ranges",
+        "pass": true,
+        "detail": "0 of 47307 requests"
+      },
+      {
+        "name": "4xx other than 429 under 0.1% in Viewers, distinct ranges",
+        "pass": true,
+        "detail": "0 of 47307 requests"
+      }
+    ],
+    "not_run": "make loadtest, the full series of about 50 minutes; the streams, mcp and agent scenarios have no numbers here"
+  }
+}

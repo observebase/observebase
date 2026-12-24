@@ -1,0 +1,43 @@
+import { firstString } from "@/lib/search"
+
+export type ChatOrigin = {
+  chat?: string | undefined
+  message?: string | undefined
+  chat_panel?: "open" | "closed" | undefined
+}
+
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function validId(value: unknown): string | undefined {
+  const id = firstString(value)
+  return id !== undefined && uuidPattern.test(id) ? id : undefined
+}
+
+export function validChatOrigin(raw: Record<string, unknown>): ChatOrigin {
+  const chat = validId(raw.chat)
+  const panel = firstString(raw.chat_panel)
+  if (chat === undefined) {
+    return {
+      chat: undefined,
+      message: undefined,
+      chat_panel: panel === "open" ? "open" : undefined,
+    }
+  }
+  return {
+    chat,
+    message: validId(raw.message),
+    chat_panel: panel === "closed" ? "closed" : undefined,
+  }
+}
+
+export function chatPanelOpen(origin: ChatOrigin): boolean {
+  return origin.chat === undefined
+    ? origin.chat_panel === "open"
+    : origin.chat_panel !== "closed"
+}
+
+export function chatPanelPatch(origin: ChatOrigin, open: boolean): ChatOrigin {
+  if (open === (origin.chat !== undefined)) return { chat_panel: undefined }
+  return { chat_panel: open ? "open" : "closed" }
+}

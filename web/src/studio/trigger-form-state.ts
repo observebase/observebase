@@ -1,0 +1,179 @@
+import type { WakingEventType } from "@/settings/webhooks/event-types"
+
+import type { CreateTrigger, CustomAgentTrigger } from "./triggers"
+
+type Kind = CustomAgentTrigger["kind"]
+type EventFilter = NonNullable<CustomAgentTrigger["event"]>
+type RuleFilter = NonNullable<CustomAgentTrigger["rule"]>
+
+export type ScopeKind = "any" | "dashboard" | "folder" | "observation"
+
+export type TriggerFormState = {
+  kind: Kind
+  eventTypes: WakingEventType[]
+  scopeKind: ScopeKind
+  scopeId: string
+  datasourceUid: string
+  signal: RuleFilter["signal"]
+  service: string
+  comparison: RuleFilter["comparison"]
+  threshold: string
+  holdMinutes: string
+  everyMinutes: string
+  cooldownMinutes: string
+}
+
+export const emptyTriggerForm: TriggerFormState = {
+  kind: "event",
+  eventTypes: [],
+  scopeKind: "any",
+  scopeId: "",
+  datasourceUid: "",
+  signal: "error_rate",
+  service: "",
+  comparison: "above",
+  threshold: "",
+  holdMinutes: "5",
+  everyMinutes: "10",
+  cooldownMinutes: "",
+}
+
+const minSeconds = 60
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function minutesText(seconds: number): string {
+  return String(Math.round((seconds / 60) * 100) / 100)
+}
+
+function scopeOf(
+  event: EventFilter
+): Pick<TriggerFormState, "scopeKind" | "scopeId"> {
+  if (typeof event.dashboard_id === "string") {
+    return { scopeKind: "dashboard", scopeId: event.dashboard_id }
+  }
+  if (typeof event.folder_id === "string") {
+    return { scopeKind: "folder", scopeId: event.folder_id }
+  }
+  if (typeof event.observation_id === "string") {
+    return { scopeKind: "observation", scopeId: event.observation_id }
+  }
+  return { scopeKind: "any", scopeId: "" }
+}
+
+function minutes(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === "") return null
+  const value = Number(trimmed)
+  return Number.isFinite(value) ? value : null
+}
+
+function seconds(text: string): number | null {
+  const value = minutes(text)
+  return value === null ? null : Math.round(value * 60)
+}
+
+type Filter =
+  | { event: EventFilter }
+  | { rule: RuleFilter }
+  | { schedule: { interval_seconds: number } }
+
+function eventFilter(form: TriggerFormState): EventFilter | string {
+  if (form.eventTypes.length === 0) return "Pick at least one event type."
+  if (form.scopeKind === "any") return { types: form.eventTypes }
+  const id = form.scopeId.trim()
+  if (!uuidPattern.test(id)) {
+    return form.scopeKind === "folder"
+      ? "Pick a folder."
+      : `Paste the id of the ${form.scopeKind}, as it appears in its address.`
+  }
+  const scope = {
+    dashboard: { dashboard_id: id },
+    folder: { folder_id: id },
+    observation: { observation_id: id },
+  }[form.scopeKind]
+  return { types: form.eventTypes, ...scope }
+}
+
+function ruleFilter(form: TriggerFormState): RuleFilter | string {
+  if (form.datasourceUid === "") return "Pick a datasource to read from."
+  const service = form.service.trim()
+  if (service === "") return "Name the service to watch."
+  const threshold = minutes(form.threshold)
+  if (threshold === null) return "Give the threshold as a number."
+  const hold = seconds(form.holdMinutes)
+  if (hold === null || hold < 0) {
+    return "Give how long it must hold, in minutes, or 0."
+  }
+  return {
+    datasource_uid: form.datasourceUid,
+    signal: form.signal,
+    service,
+    comparison: form.comparison,
+    threshold,
+    hold_seconds: hold,
+  }
+}
+
+function filterOf(form: TriggerFormState): Filter | string {
+  if (form.kind === "event") {
+    const event = eventFilter(form)
+    return typeof event === "string" ? event : { event }
+  }
+  if (form.kind === "rule") {
+    const rule = ruleFilter(form)
+    return typeof rule === "string" ? rule : { rule }
+  }
+  const every = seconds(form.everyMinutes)
+  if (every === null || every < minSeconds) {
+    return "Give an interval of at least 1 minute."
+  }
+  return { schedule: { interval_seconds: every } }
+}
+
+function cooldownOf(
+  form: TriggerFormState
+): { cooldown_seconds?: number } | string {
+  const cooldown = seconds(form.cooldownMinutes)
+  if (form.cooldownMinutes.trim() === "") return {}
+  if (cooldown === null || cooldown < 0) {
+    return "Give the quiet time in minutes, or leave it empty."
+  }
+  return { cooldown_seconds: cooldown }
+}
+
+export function createTriggerBody(
+  form: TriggerFormState
+): { body: CreateTrigger } | { problem: string } {
+  const filter = filterOf(form)
+  if (typeof filter === "string") return { problem: filter }
+  const cooldown = cooldownOf(form)
+  if (typeof cooldown === "string") return { problem: cooldown }
+  return { body: { kind: form.kind, ...filter, ...cooldown } }
+}
+
+export function triggerFormOfDraft(trigger: CreateTrigger): TriggerFormState {
+  return {
+    ...emptyTriggerForm,
+    kind: trigger.kind,
+    ...(trigger.cooldown_seconds === undefined
+      ? {}
+      : { cooldownMinutes: minutesText(trigger.cooldown_seconds) }),
+    ...(trigger.event === undefined
+      ? {}
+      : { eventTypes: trigger.event.types, ...scopeOf(trigger.event) }),
+    ...(trigger.rule === undefined
+      ? {}
+      : {
+          datasourceUid: trigger.rule.datasource_uid,
+          signal: trigger.rule.signal,
+          service: trigger.rule.service,
+          comparison: trigger.rule.comparison,
+          threshold: String(trigger.rule.threshold),
+          holdMinutes: minutesText(trigger.rule.hold_seconds ?? 0),
+        }),
+    ...(trigger.schedule === undefined
+      ? {}
+      : { everyMinutes: minutesText(trigger.schedule.interval_seconds) }),
+  }
+}

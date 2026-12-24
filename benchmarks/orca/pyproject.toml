@@ -1,0 +1,21 @@
+[project]
+name = "observebase-bench-orca"
+version = "0.1.0"
+description = "Harbor 0.20.0 environment that runs Observebase's Observer on ORCA-bench tasks"
+requires-python = ">=3.12"
+dependencies = [
+    "harbor==0.20.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+
+[tool.uv]
+package = false
+exclude-newer = "2026-12-01T00:00:00Z"

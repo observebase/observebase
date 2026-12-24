@@ -1,0 +1,78 @@
+{
+  "prompt": "replaced by the task instruction and the harness notes",
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "list_labels",
+          "input": {
+            "datasource": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "save_answer",
+          "input": {
+            "title": "Replay answer",
+            "markdown": "This answer comes from the replay model provider, so it holds no analysis of the data.\nIt exists to prove that an ORCA-bench task runs end to end and that a report reaches the main container.",
+            "causes": [
+              {
+                "component": {
+                  "kind": "other",
+                  "name": "replay"
+                },
+                "kind": "unknown",
+                "mechanism": "The replay model names no real cause.",
+                "onset": "2026-04-18T00:00:00Z",
+                "affected": [],
+                "estimate": "low"
+              }
+            ],
+            "onset": "2026-04-18T00:00:00Z",
+            "impact": "None, this is a plumbing check.",
+            "confidence": "low",
+            "ruled_out": [],
+            "next_steps": ["Run the task with a real model."]
+          }
+        }
+      ]
+    },
+    {
+      "expect": [
+        {
+          "is_error": true
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "save_answer",
+          "input": {
+            "title": "Replay answer",
+            "markdown": "This answer comes from the replay model provider, so it holds no analysis of the data.\nIt exists to prove that an ORCA-bench task runs end to end and that a report reaches the main container.",
+            "causes": [
+              {
+                "component": {
+                  "kind": "other",
+                  "name": "replay"
+                },
+                "kind": "unknown",
+                "mechanism": "The replay model names no real cause.",
+                "onset": "2026-04-18T00:00:00Z",
+                "affected": [],
+                "estimate": "low"
+              }
+            ],
+            "onset": "2026-04-18T00:00:00Z",
+            "impact": "None, this is a plumbing check.",
+            "confidence": "low",
+            "ruled_out": [],
+            "next_steps": ["Run the task with a real model."]
+          }
+        }
+      ]
+    }
+  ]
+}

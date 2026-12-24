@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "observebase-bench"
+version = "0.1.0"
+description = "Harbor agent that runs Observebase's Observer on benchmark tasks"
+requires-python = ">=3.12"
+dependencies = [
+    "harbor==0.24.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["observebase_bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv]
+exclude-newer = "2026-12-01T00:00:00Z"

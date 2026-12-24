@@ -1,0 +1,34 @@
+services:
+  codeserver:
+    build:
+      context: ${ASTRONOMY_DIR:?}/../..
+      dockerfile: tools/codeserver/Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+    image: observebase-astronomy-codeserver:local
+    pull_policy: build
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ${ASTRONOMY_DIR:?}/.upstream/src:/code:ro
+    networks:
+      default:
+        aliases:
+          - codeserver.demo.internal
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  server:
+    environment:
+      OBSERVEBASE_MCP_SOURCES_FILE: /etc/observebase/mcp-sources.yaml
+      OBSERVEBASE_OUTBOUND_DOMAINS: codeserver.demo.internal
+    volumes:
+      - ${ASTRONOMY_DIR:?}/mcp-sources.yaml:/etc/observebase/mcp-sources.yaml:ro
+    depends_on:
+      codeserver:
+        condition: service_healthy

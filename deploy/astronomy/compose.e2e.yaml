@@ -1,0 +1,12 @@
+services:
+  server:
+    environment:
+      OBSERVEBASE_PROVISION_DIR: !reset null
+    volumes: !override
+      - ${OBSERVEBASE_COMPOSE_DIR:?}/datasources.e2e.yaml:/etc/observebase/datasources.yaml:ro
+      - ${ASTRONOMY_DIR:?}/../../e2e/fixtures/llm:/etc/observebase/llm-fixtures:ro
+      - ${ASTRONOMY_DIR:?}/service-accounts.yaml:/etc/observebase/service-accounts.yaml:ro
+      - ${ASTRONOMY_STATE_DIR:?}/keys:/astronomy-keys:ro
+  prometheus:
+    ports:
+      - 127.0.0.1:${OBSERVEBASE_PROMETHEUS_HOST_PORT:?}:9090

@@ -1,0 +1,434 @@
+[
+  {
+    "name": "OBSERVEBASE_HTTP_ADDR",
+    "key": "http.addr",
+    "default": "`:8080`, or `127.0.0.1:8080` without `OBSERVEBASE_PUBLIC_URL`",
+    "about": "Listen address as `host:port`."
+  },
+  {
+    "name": "OBSERVEBASE_DATABASE_URL",
+    "key": "database.url",
+    "default": "none",
+    "about": "Required. Postgres connection string. A secret: prefer the variable to the key in the file."
+  },
+  {
+    "name": "OBSERVEBASE_DATABASE_DIRECT_URL",
+    "key": "database.directUrl",
+    "default": "unset",
+    "about": "Connection string straight to Postgres, for use behind a pooler. A secret: prefer the variable to the key in the file."
+  },
+  {
+    "name": "OBSERVEBASE_LOG_LEVEL",
+    "key": "log.level",
+    "default": "`info`",
+    "about": "`debug`, `info`, `warn` or `error`."
+  },
+  {
+    "name": "OBSERVEBASE_LOG_FORMAT",
+    "key": "log.format",
+    "default": "`json`",
+    "about": "`json` or `text`. Logs go to standard error."
+  },
+  {
+    "name": "OBSERVEBASE_PUBLIC_URL",
+    "key": "publicUrl",
+    "default": "the listen address when it is loopback",
+    "about": "The `http` or `https` origin users use. Required on every other listen address."
+  },
+  {
+    "name": "OBSERVEBASE_OIDC_ISSUER_URL",
+    "key": "oidc.issuerUrl",
+    "default": "none",
+    "about": "The identity provider's issuer URL."
+  },
+  {
+    "name": "OBSERVEBASE_OIDC_INTERNAL_URL",
+    "key": "oidc.internalUrl",
+    "default": "unset",
+    "about": "Origin the server calls instead of the issuer's host."
+  },
+  {
+    "name": "OBSERVEBASE_OIDC_CLIENT_ID",
+    "key": "oidc.clientId",
+    "default": "none",
+    "about": "The client ID registered with the provider."
+  },
+  {
+    "name": "OBSERVEBASE_OIDC_CLIENT_SECRET",
+    "key": "oidc.clientSecret",
+    "default": "none",
+    "about": "The client secret. Never logged. A secret: prefer the variable to the key in the file."
+  },
+  {
+    "name": "OBSERVEBASE_SESSION_TTL",
+    "key": "sessionTtl",
+    "default": "`168h`",
+    "about": "A session lasts this long from sign-in, a Go duration from `5m` to `720h`."
+  },
+  {
+    "name": "OBSERVEBASE_CLI_SESSION_TTL",
+    "key": "cliSessionTtl",
+    "default": "`12h`",
+    "about": "A CLI sign-in from `observebase login --browser`, with or without `--write`, lasts this long, from `5m` up to `OBSERVEBASE_SESSION_TTL`; the default is the shorter of `12h` and the session length."
+  },
+  {
+    "name": "OBSERVEBASE_ACTIVITY_RETENTION",
+    "key": "activityRetention",
+    "default": "`4320h`",
+    "about": "Workspace setting. How long to keep events, a Go duration from `24h` to `87600h`."
+  },
+  {
+    "name": "OBSERVEBASE_TRASH_RETENTION",
+    "key": "trashRetention",
+    "default": "`720h`",
+    "about": "Workspace setting. How long an item stays in the trash, a Go duration from `24h` to `8760h`."
+  },
+  {
+    "name": "OBSERVEBASE_AUDIT_RETENTION",
+    "key": "audit.retention",
+    "default": "unset",
+    "about": "How long to keep audit events, a Go duration from `24h` to `87600h`. Unset keeps every event."
+  },
+  {
+    "name": "OBSERVEBASE_RUN_EVENTS_RETENTION",
+    "key": "runEventsRetention",
+    "default": "`4320h`",
+    "about": "How long to keep run events, a Go duration from `24h` to `87600h`."
+  },
+  {
+    "name": "OBSERVEBASE_AUDIT_OTLP_ENDPOINT",
+    "key": "audit.otlpEndpoint",
+    "default": "unset",
+    "about": "OTLP/HTTP receiver that gets every audit event. Unset turns export off."
+  },
+  {
+    "name": "OBSERVEBASE_AUDIT_OTLP_HEADERS_FILE",
+    "key": "audit.otlpHeadersFile",
+    "default": "unset",
+    "about": "File of request headers sent with every export. Needs the endpoint."
+  },
+  {
+    "name": "OBSERVEBASE_AUTH_ALLOWED_EMAIL_DOMAINS",
+    "key": "auth.allowedEmailDomains",
+    "default": "none",
+    "about": "Comma-separated domains, or `*` for every account."
+  },
+  {
+    "name": "OBSERVEBASE_AUTH_PROVIDER_NAME",
+    "key": "auth.providerName",
+    "default": "unset",
+    "about": "Provider display name, up to 64 characters."
+  },
+  {
+    "name": "OBSERVEBASE_DATASOURCES_FILE",
+    "key": "datasourcesFile",
+    "default": "unset",
+    "about": "Path to the [datasources file](datasources-file.md)."
+  },
+  {
+    "name": "OBSERVEBASE_API_CONTRACT_CHECK",
+    "key": "apiContractCheck",
+    "default": "`false`",
+    "about": "Checks every `/api/v1` request and response against the OpenAPI document."
+  },
+  {
+    "name": "OBSERVEBASE_OUTBOUND_DOMAINS",
+    "key": "outbound.domains",
+    "default": "unset",
+    "about": "Workspace setting. Locks every workspace's allowed domains: `none` or a comma-separated list."
+  },
+  {
+    "name": "OBSERVEBASE_OUTBOUND_PROXY",
+    "key": "outbound.proxy",
+    "default": "unset",
+    "about": "`http://host:port` of the proxy for every outbound connection, with an optional `user:password@` before the host. Never logged. A secret: prefer the variable to the key in the file."
+  },
+  {
+    "name": "OBSERVEBASE_OUTBOUND_PROXY_BYPASS",
+    "key": "outbound.proxyBypass",
+    "default": "`private`",
+    "about": "Comma-separated targets that the server reaches without the proxy."
+  },
+  {
+    "name": "OBSERVEBASE_PRIVATE_NETWORKS",
+    "key": "privateNetworks",
+    "default": "none",
+    "about": "On a server with several workspaces, comma-separated IP addresses and CIDR ranges that every workspace may reach."
+  },
+  {
+    "name": "OBSERVEBASE_TRUSTED_PROXIES",
+    "key": "trustedProxies",
+    "default": "unset",
+    "about": "Addresses and ranges of the proxies in front of the server."
+  },
+  {
+    "name": "OBSERVEBASE_ADMIN_EMAILS",
+    "key": "adminEmails",
+    "default": "unset",
+    "about": "Comma-separated email addresses of Admins who are also Superusers, at most 100."
+  },
+  {
+    "name": "OBSERVEBASE_OIDC_GROUP_ROLES",
+    "key": "oidc.groupRoles",
+    "default": "unset",
+    "about": "Comma-separated `group=role` entries, at most 100."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_PROVIDER",
+    "key": "llm.provider",
+    "default": "unset",
+    "about": "`anthropic`, `openai` or `replay`, in any case."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_MODEL",
+    "key": "llm.model",
+    "default": "`claude-sonnet-5-5` for `anthropic`",
+    "about": "Model name. Required for `openai`."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_MODELS",
+    "key": "llm.models",
+    "default": "unset",
+    "about": "Comma-separated models of the same provider that are always offered for a run, besides `OBSERVEBASE_LLM_MODEL` and the models the provider lists."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_API_KEY",
+    "key": "llm.apiKey",
+    "default": "unset",
+    "about": "Provider credential. A secret: prefer the variable to the key in the file."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_API_KEY_FILE",
+    "key": "llm.apiKeyFile",
+    "default": "unset",
+    "about": "File that holds the credential."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_BASE_URL",
+    "key": "llm.baseUrl",
+    "default": "the provider's endpoint",
+    "about": "Endpoint URL, with a path if needed."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_EFFORT",
+    "key": "llm.effort",
+    "default": "unset",
+    "about": "Reasoning effort, checked against the provider's list; unset on `anthropic`, an investigation and a question about a dashboard or an observation run at `high`."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_MAX_TOKENS",
+    "key": "llm.maxTokens",
+    "default": "`16000`",
+    "about": "Output token cap of a model call, `1024` to `64000`."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_REQUEST_TIMEOUT",
+    "key": "llm.requestTimeout",
+    "default": "`10m`",
+    "about": "Limit for one model call, `10s` to `60m`, or `0` for none."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_IDLE_TIMEOUT",
+    "key": "llm.idleTimeout",
+    "default": "`180s`",
+    "about": "Silence limit while a call streams, `10s` to `60m`, or `0` for none."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_REPLAY_DIR",
+    "key": "llm.replayDir",
+    "default": "unset",
+    "about": "Folder of recorded model scripts. Required for `replay`."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_LOG_PROVIDER_ERRORS",
+    "key": "llm.logProviderErrors",
+    "default": "`false`",
+    "about": "`true` logs the provider's own error message."
+  },
+  {
+    "name": "OBSERVEBASE_LLM_PRICES_FILE",
+    "key": "llm.pricesFile",
+    "default": "the built-in table",
+    "about": "YAML file of model prices."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_RUN_TIMEOUT",
+    "key": "agent.runTimeout",
+    "default": "`0`",
+    "about": "Workspace setting. Cap on one agent run. `0` is no limit."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_RUN_MAX_COST_USD",
+    "key": "agent.runMaxCostUsd",
+    "default": "`0`",
+    "about": "Workspace setting. Cost cap of a run in US dollars. `0` is no limit."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_DAILY_MAX_COST_USD",
+    "key": "agent.dailyMaxCostUsd",
+    "default": "unset",
+    "about": "Workspace setting. What the built-in agent can spend in one UTC day in US dollars. Unset or `0` is no limit."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_RUN_MAX_MODEL_CALLS",
+    "key": "agent.runMaxModelCalls",
+    "default": "unset",
+    "about": "Workspace setting. Model calls one attempt of a built-in agent's run can make, `20` to `2000`. Unset is no limit."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_SESSION_RENEW_KIB",
+    "key": "agent.sessionRenewKib",
+    "default": "`256`",
+    "about": "Session size that triggers shortening, `32` to `4096` KiB."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_WORKERS",
+    "key": "agent.workers",
+    "default": "`8`",
+    "about": "Agent requests this server runs at once, `1` to `64`."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_INVESTIGATION_CALLS",
+    "key": "agent.investigationCalls",
+    "default": "unset: by task type, `12` to `30`",
+    "about": "Model calls an investigation makes, `6` to `60`."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_INVESTIGATION_LOOP",
+    "key": "agent.investigationLoop",
+    "default": "`true`",
+    "about": "Gives investigations of the built-in agent a hypothesis ledger, stages, and a call limit that grows with progress."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX",
+    "key": "agent.investigationCallsMax",
+    "default": "`40`, or `OBSERVEBASE_AGENT_INVESTIGATION_CALLS` when that is higher",
+    "about": "The most model calls a growing investigation limit can reach, from `OBSERVEBASE_AGENT_INVESTIGATION_CALLS` (or `6`) to `60`."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_FINDING_GROUNDING",
+    "key": "agent.findingGrounding",
+    "default": "`enforce`",
+    "about": "Numbers what reads return as facts and has the built-in agent check its answer against what the run read: `off` or `enforce`; any other value stops the server at startup."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_INVESTIGATION_BRIEF",
+    "key": "agent.investigationBrief",
+    "default": "`on`",
+    "about": "Sweeps the datasources before an investigation's first model call and gives the agent the result as a starting point: `on` or `off`."
+  },
+  {
+    "name": "OBSERVEBASE_AGENT_CODE_MODE",
+    "key": "agent.codeMode",
+    "default": "`false`",
+    "about": "Gives the built-in agent's investigations and searches `run_code`, which runs a short TypeScript program over the run's read tools: `true` or `false`."
+  },
+  {
+    "name": "OBSERVEBASE_PRIVATE_CHAT_CONNECTED_AGENTS",
+    "key": "privateChat.connectedAgents",
+    "default": "`on`",
+    "about": "Workspace setting. `on` or `off`. Whether a user's connected agents may answer their private chats."
+  },
+  {
+    "name": "OBSERVEBASE_PRIVATE_CHAT_SERVICE_ACCOUNTS",
+    "key": "privateChat.serviceAccounts",
+    "default": "`on`",
+    "about": "Workspace setting. `on` or `off`. Whether service accounts that take runs may answer a private chat."
+  },
+  {
+    "name": "OBSERVEBASE_PRIVATE_CHAT_A2A_AGENTS",
+    "key": "privateChat.a2aAgents",
+    "default": "`on`",
+    "about": "Workspace setting. `on` or `off`. Whether A2A agents may answer a private chat."
+  },
+  {
+    "name": "OBSERVEBASE_PUBLIC_LINKS",
+    "key": "publicLinks",
+    "default": "`on`",
+    "about": "Public links of dashboards and RCA revisions."
+  },
+  {
+    "name": "OBSERVEBASE_MCP_SERVER",
+    "key": "mcpServer",
+    "default": "`on`",
+    "about": "The MCP server for outside clients, with OAuth and client registration."
+  },
+  {
+    "name": "OBSERVEBASE_WEBHOOKS",
+    "key": "webhooks",
+    "default": "`on`",
+    "about": "Webhooks and their deliveries."
+  },
+  {
+    "name": "OBSERVEBASE_MCP_SOURCES",
+    "key": "mcpSources",
+    "default": "`on`",
+    "about": "MCP sources and the tools that reach them."
+  },
+  {
+    "name": "OBSERVEBASE_PROVISION_DIR",
+    "key": "provision.dir",
+    "default": "unset",
+    "about": "Directory of ObserveSpec JSON files to load as dashboards into the first workspace. A subdirectory named for the slug of another served workspace holds that workspace's dashboards, `datasources.yaml`, `service-accounts.yaml`, `mcp-sources.yaml` and `model-providers.yaml`; see [Provision each workspace from its own folder](../operate/provisioning.md#provision-each-workspace-from-its-own-folder)."
+  },
+  {
+    "name": "OBSERVEBASE_METRICS",
+    "key": "metrics",
+    "default": "`true`",
+    "about": "`true` serves `/metrics` without sign-in on `OBSERVEBASE_METRICS_ADDR`; `false` serves no metrics."
+  },
+  {
+    "name": "OBSERVEBASE_METRICS_ADDR",
+    "key": "metricsAddr",
+    "default": "`127.0.0.1:9464`",
+    "about": "Listen address of `/metrics` as `host:port`. The public address never serves the metrics."
+  },
+  {
+    "name": "OBSERVEBASE_SECRET_KEY",
+    "key": "secretKey",
+    "default": "a key the server makes",
+    "about": "Key that encrypts credentials the server stores. A secret: prefer the variable to the key in the file."
+  },
+  {
+    "name": "OBSERVEBASE_DATA_DIR",
+    "key": "dataDir",
+    "default": "`observebase-data`",
+    "about": "Folder that holds the key the server makes. Read only when `OBSERVEBASE_SECRET_KEY` is unset."
+  },
+  {
+    "name": "OBSERVEBASE_SERVICE_ACCOUNTS_FILE",
+    "key": "serviceAccountsFile",
+    "default": "unset",
+    "about": "Path to a YAML file of service accounts."
+  },
+  {
+    "name": "OBSERVEBASE_MCP_SOURCES_FILE",
+    "key": "mcpSourcesFile",
+    "default": "unset",
+    "about": "Path to a YAML file of [MCP sources](../operate/mcp-sources.md#provision-sources-from-a-file) the server keeps in step with its entries."
+  },
+  {
+    "name": "OBSERVEBASE_MODEL_PROVIDERS_FILE",
+    "key": "modelProvidersFile",
+    "default": "unset",
+    "about": "Path to a YAML file of [model providers](../operate/provisioning.md#provision-model-providers) the first workspace keeps in step with its entries. Refused when `OBSERVEBASE_BUILTIN_AGENT` is `off`."
+  },
+  {
+    "name": "OBSERVEBASE_BUILTIN_AGENT",
+    "key": "builtinAgent",
+    "default": "`on`",
+    "about": "`on` or `off`. `off` removes the built-in agent from the install and locks each workspace's `builtin_agent` setting to `off`; `on` leaves it to each workspace's Admins. See [Turn the built-in agent off](../connect/llm-providers.md#turn-the-built-in-agent-off)."
+  },
+  {
+    "name": "OBSERVEBASE_LICENSE_FILE",
+    "key": "licenseFile",
+    "default": "unset",
+    "about": "Path of the license file of an [Enterprise server](../operate/enterprise-license.md), read at every start. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_AUDIT_KEY_FILE",
+    "key": "eeAuditKeyFile",
+    "default": "unset",
+    "about": "Path of the PEM file with the key that signs the [audit record](../operate/audit-record.md) of an Enterprise server. Unset turns the record off. The open edition ignores it."
+  }
+]

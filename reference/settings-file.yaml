@@ -1,0 +1,154 @@
+# The address users open. Required unless the server listens on loopback only.
+publicUrl: https://observebase.example.com
+
+http:
+  # The container image sets OBSERVEBASE_HTTP_ADDR, which wins over this key.
+  addr: 0.0.0.0:8080
+
+# Better in OBSERVEBASE_DATABASE_URL and OBSERVEBASE_DATABASE_DIRECT_URL, because they hold a password.
+database:
+  # url: postgres://observebase:PASSWORD@postgres:5432/observebase
+  # directUrl: postgres://observebase:PASSWORD@postgres-primary:5432/observebase
+
+# The key that seals stored secrets. Better in OBSERVEBASE_SECRET_KEY.
+# secretKey: OUTPUT_OF_OPENSSL_RAND_HEX_32
+# Where the server keeps a key it makes when none is set.
+# dataDir: observebase-data
+
+log:
+  level: info
+  format: json
+
+# /metrics has its own address and no sign-in.
+metrics: on
+metricsAddr: 127.0.0.1:9464
+
+# The proxies in front of the server, so the audit trail has the real client address.
+trustedProxies:
+  - 10.0.4.0/28
+
+# Browser sign-in: set the issuer, the client ID and the client secret together.
+oidc:
+  issuerUrl: https://id.example.com/realms/main
+  # internalUrl: http://dex:5556
+  clientId: observebase
+  # Better in OBSERVEBASE_OIDC_CLIENT_SECRET.
+  # clientSecret: CLIENT_SECRET
+  groupRoles:
+    - platform=admin
+    - engineering=editor
+auth:
+  # Use ["*"] for every account of the provider.
+  allowedEmailDomains:
+    - example.com
+  providerName: Example SSO
+adminEmails:
+  - ada@example.com
+sessionTtl: 168h
+cliSessionTtl: 12h
+
+# The model provider that every workspace is offered.
+llm:
+  provider: anthropic
+  model: claude-sonnet-5-5
+  # models: [claude-opus-5-5, claude-haiku-5-5]
+  # Better in OBSERVEBASE_LLM_API_KEY, or in a file as here.
+  # apiKey: API_KEY
+  apiKeyFile: /run/secrets/llm-api-key
+  # baseUrl: https://llm.example.com/v1
+  # effort: high
+  # maxTokens: 16000
+  # requestTimeout: 10m
+  # idleTimeout: 180s
+  # pricesFile: /etc/observebase/prices.yaml
+  # replayDir: /replays
+  # logProviderErrors: off
+
+# The time, cost and call limits of a run and of a day are workspace settings.
+agent:
+  workers: 8
+  # runTimeout: 1h
+  # runMaxCostUsd: 2.5
+  # dailyMaxCostUsd: 100
+  # runMaxModelCalls: 200
+  # investigationCalls: 24
+  # investigationCallsMax: 40
+  # investigationLoop: on
+  # investigationBrief: on
+  # findingGrounding: enforce
+  # sessionRenewKib: 256
+  # codeMode: off
+
+# Workspace settings: a key here fixes the value for every workspace.
+# builtinAgent: on
+# publicLinks: on
+# mcpServer: on
+# webhooks: on
+# mcpSources: on
+# activityRetention: 4320h
+# trashRetention: 720h
+privateChat:
+  # connectedAgents: on
+  # serviceAccounts: on
+  # a2aAgents: on
+
+runEventsRetention: 4320h
+audit:
+  retention: 8760h
+  otlpEndpoint: https://otlp.example.com
+  otlpHeadersFile: /run/secrets/otlp-headers
+
+# What the server may connect to.
+outbound:
+  # domains: [api.example.com, "*.example.org"]
+  # Better in OBSERVEBASE_OUTBOUND_PROXY when it has a password.
+  # proxy: http://proxy.example.com:3128
+  # proxyBypass: [private]
+# privateNetworks: [10.20.0.0/16]
+
+provision:
+  # Dashboards as ObserveSpec files, and one folder for each further workspace.
+  dir: /etc/observebase/dashboards
+  datasources:
+    - uid: prometheus
+      type: prometheus
+      name: Prometheus
+      prometheus:
+        url: http://prometheus:9090
+    - uid: clickhouse
+      type: clickhouse
+      clickhouse:
+        addr: clickhouse:9000
+        username: observebase
+        passwordEnv: OBSERVEBASE_CLICKHOUSE_PASSWORD
+  serviceAccounts:
+    - name: deploy-bot
+      role: editor
+      description: Posts deploy markers from CI
+      keyFile: /run/secrets/ci-key
+  mcpSources:
+    - uid: docs
+      name: Company docs
+      url: https://docs.example.com/mcp
+      secretHeader: Authorization
+      secretEnv: OBSERVEBASE_DOCS_TOKEN
+  modelProviders:
+    - uid: vllm
+      kind: openai_compatible
+      label: Local vLLM
+      baseUrl: http://vllm.internal.example.com:8000/v1
+      models: [llama-3.3-70b]
+      secretEnv: OBSERVEBASE_VLLM_KEY
+
+# The same lists in files of their own, instead of the ones above.
+# datasourcesFile: /etc/observebase/datasources.yaml
+# serviceAccountsFile: /etc/observebase/service-accounts.yaml
+# mcpSourcesFile: /etc/observebase/mcp-sources.yaml
+# modelProvidersFile: /etc/observebase/model-providers.yaml
+
+# Read by an Enterprise server only.
+# licenseFile: /etc/observebase/license.json
+# eeAuditKeyFile: /etc/observebase/audit-key.pem
+
+# For the end-to-end test stack only.
+# apiContractCheck: off

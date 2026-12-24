@@ -1,0 +1,139 @@
+{
+  "version": "run_input.v1",
+  "run": {
+    "id": "0b6c2f10-6f8e-4b0e-9d52-1c2f8d3a4e51",
+    "kind": "investigate",
+    "intent": "investigate",
+    "place": {
+      "chat_id": "5d2f6a3c-83b1-4f6c-8c0e-2a7f0f6f9a11",
+      "thread_id": "9a1e4c27-0b53-4a1f-b4d1-7e6c2d8f3b02",
+      "message_id": "9a1e4c27-0b53-4a1f-b4d1-7e6c2d8f3b02"
+    }
+  },
+  "layers": {
+    "definition": {
+      "kind": "observer",
+      "name": "Observer",
+      "instructions": "",
+      "scope": "Dana Rao can read the folders Payments and Platform."
+    },
+    "subject": {
+      "kind": "dashboard",
+      "id": "6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10",
+      "title": "Checkout latency",
+      "text": "Version 14, 6 panels: p99 latency, error rate, queue depth, saturation, deploys, traffic.",
+      "links": [
+        { "kind": "observation", "id": "obs3", "name": "Redis failover" }
+      ]
+    },
+    "cause": {
+      "kind": "message",
+      "message": {
+        "id": "9a1e4c27-0b53-4a1f-b4d1-7e6c2d8f3b02",
+        "author": "Dana Rao",
+        "kind": "message",
+        "created_at": "2026-12-01T10:15:00Z",
+        "body": "why did p99 jump at 10:05?",
+        "reactions": "",
+        "digested": false
+      },
+      "refs": [
+        {
+          "kind": "panel",
+          "id": "p1",
+          "parent_id": "6f1c7c52-1f3e-4a77-9a50-2d9f5b8f9a10",
+          "name": "p99 latency"
+        },
+        {
+          "kind": "time_range",
+          "from": "2026-12-01T09:50:00Z",
+          "to": "2026-12-01T10:15:00Z"
+        }
+      ],
+      "pointer": {
+        "anchor": { "kind": "time", "from": "2026-12-01T10:05:00Z" },
+        "block_id": null,
+        "observation_id": null,
+        "thread_ask": false
+      },
+      "wake": null,
+      "continue_note": ""
+    },
+    "thread": [
+      {
+        "id": "9a1e4c27-0b53-4a1f-b4d1-7e6c2d8f3b02",
+        "author": "Dana Rao",
+        "kind": "message",
+        "created_at": "2026-12-01T10:15:00Z",
+        "body": "why did p99 jump at 10:05?",
+        "reactions": "",
+        "digested": false
+      },
+      {
+        "id": "c4b8a0d2-52a7-4e4b-8d0b-3f5d7e9a1c64",
+        "author": "Lee Park",
+        "kind": "message",
+        "created_at": "2026-12-01T10:17:00Z",
+        "body": "I think it was the deploy of cart-service.",
+        "reactions": "👍 2, 👀 1",
+        "digested": false
+      }
+    ],
+    "chat": {
+      "root": {
+        "id": "2e7d1b90-6c34-4b8a-a1f2-9d0c5e3b7a48",
+        "author": "Dana Rao",
+        "kind": "message",
+        "created_at": "2026-12-01T09:40:00Z",
+        "body": "Checkout feels slow this morning.",
+        "reactions": "",
+        "digested": false
+      },
+      "digests": [
+        {
+          "thread_id": "7b3c9e15-2d60-4f8e-b7a4-1e5a8c0d6f23",
+          "text": "Is the cart service healthy?",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "Cart service healthy, no errors in the last day",
+          "leading_cause": ""
+        }
+      ],
+      "messages": []
+    },
+    "siblings": [
+      {
+        "thread_id": "e1a5d7c3-4b92-4c6f-8a0d-5f3b9c2e7d14",
+        "text": "Panel p3 shows queue depth in the wrong unit.",
+        "state": "open",
+        "result_kind": "",
+        "title": "",
+        "leading_cause": ""
+      }
+    ],
+    "references": [
+      {
+        "kind": "observation",
+        "id": "obs3",
+        "title": "Redis failover",
+        "text": "Failover on 30 Nov; replication lag peaked at 4s.",
+        "links": []
+      }
+    ],
+    "changes": [
+      "2 dashboards changed (Checkout latency: 1 new panel)",
+      "1 observation opened (Redis failover)"
+    ]
+  },
+  "left_out": {
+    "definition": 0,
+    "subject": 0,
+    "cause": 0,
+    "thread": 0,
+    "chat": 0,
+    "siblings": 0,
+    "references": 0,
+    "changes": 0
+  },
+  "finish": { "result": "save_answer", "tool": "finish_run" }
+}

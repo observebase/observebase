@@ -1,0 +1,304 @@
+{
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The run id from claim_run."
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The attempt from claim_run."
+    },
+    "claim_epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The claim_epoch from claim_run."
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "One line on what you are doing, shown in the run's steps."
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "The end of what your model is writing, shown as live text while the run is running and never stored."
+    },
+    "usage": {
+      "type": "object",
+      "description": "Your cumulative model use.",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_read_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_write_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "model_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compactions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "renewals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_save_output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nudges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "save_now_refusals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stalled_turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "one_panel_refusals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "repair_rounds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hypotheses": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 16,
+                "description": "A short id such as h1 or db-pool, kept the same across updates."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 160,
+                "description": "One sentence saying what may have failed."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "supported",
+                  "ruled_out"
+                ]
+              },
+              "closing": {
+                "type": "string",
+                "enum": [
+                  "cause",
+                  "knock_on",
+                  "background",
+                  "transient",
+                  "unrelated"
+                ],
+                "description": "How it was closed: cause, knock_on of another hypothesis, background (at a similar level before the window, which the evidence says), transient (gone on a later read, cited as a second evidence line) or unrelated."
+              },
+              "knock_on_of": {
+                "type": "string",
+                "maxLength": 16,
+                "description": "With knock_on: the id of the hypothesis it follows from."
+              },
+              "evidence": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "description": "What you read and what it showed; required for supported and ruled_out."
+              },
+              "next_check": {
+                "type": "string",
+                "maxLength": 160,
+                "description": "For an open hypothesis: the read that would settle it."
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Your hypothesis ledger, as note_hypotheses takes it."
+        },
+        "call_limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stage_at_save": {
+          "type": "string",
+          "enum": [
+            "orient",
+            "hypothesize",
+            "test",
+            "conclude"
+          ]
+        },
+        "call_ceiling": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "calls_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stage": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string",
+          "maxLength": 16
+        }
+      },
+      "additionalProperties": false
+    },
+    "agent_state": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "description": "For this attempt."
+        },
+        "carry": {
+          "description": "Also for the next attempt."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Your own state, at most 1 MiB, replacing the last; get_run_brief returns it."
+    },
+    "steps": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "discover",
+              "lint",
+              "query",
+              "save",
+              "write",
+              "ledger",
+              "repair",
+              "stage"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "budget": {
+            "type": "object",
+            "description": "A call limit raised: from, to, ceiling and the hypotheses that moved.",
+            "properties": {
+              "from": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "ceiling": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "hypotheses": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "string",
+                  "maxLength": 16
+                }
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "ceiling"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "phase",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Steps of your own for the run's steps."
+    },
+    "task": {
+      "type": "string",
+      "description": "Server's own agent only: the investigation's task type."
+    }
+  },
+  "required": [
+    "run_id",
+    "attempt"
+  ],
+  "additionalProperties": false
+}

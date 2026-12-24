@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The run id from claim_run."
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The attempt from claim_run."
+    },
+    "claim_epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The claim_epoch from claim_run."
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "restart",
+        "output_limit",
+        "pending",
+        "conflict",
+        "continue",
+        "renewed",
+        "call_timeout",
+        "no_finding",
+        "no_answer"
+      ],
+      "description": "Why a model session starts again; leave it out for the first."
+    }
+  },
+  "required": [
+    "run_id",
+    "attempt"
+  ],
+  "additionalProperties": false
+}

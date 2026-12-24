@@ -1,0 +1,223 @@
+{
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The run id from claim_run."
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The attempt from claim_run."
+    },
+    "claim_epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The claim_epoch from claim_run."
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "succeeded",
+        "failed"
+      ],
+      "description": "succeeded once saved, failed when you could not."
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Why the run failed, shown on the run."
+    },
+    "failure_code": {
+      "type": "string",
+      "description": "Model-side failure: call_timeout, rate_limited, provider_auth, provider_error, output_limit, no_tool_call, no_finding, refused, no_fixture, internal or model_call_limit; or a guard of your own: validation_exhausted, no_progress, restricted_answer or call_ceiling, with message."
+    },
+    "commit": {
+      "type": "boolean",
+      "description": "Save the finished dashboard first."
+    },
+    "usage": {
+      "type": "object",
+      "description": "Your cumulative model use.",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_read_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_write_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "model_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compactions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "renewals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_save_output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nudges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "save_now_refusals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stalled_turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "one_panel_refusals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "repair_rounds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hypotheses": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 16,
+                "description": "A short id such as h1 or db-pool, kept the same across updates."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 160,
+                "description": "One sentence saying what may have failed."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "supported",
+                  "ruled_out"
+                ]
+              },
+              "closing": {
+                "type": "string",
+                "enum": [
+                  "cause",
+                  "knock_on",
+                  "background",
+                  "transient",
+                  "unrelated"
+                ],
+                "description": "How it was closed: cause, knock_on of another hypothesis, background (at a similar level before the window, which the evidence says), transient (gone on a later read, cited as a second evidence line) or unrelated."
+              },
+              "knock_on_of": {
+                "type": "string",
+                "maxLength": 16,
+                "description": "With knock_on: the id of the hypothesis it follows from."
+              },
+              "evidence": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "description": "What you read and what it showed; required for supported and ruled_out."
+              },
+              "next_check": {
+                "type": "string",
+                "maxLength": 160,
+                "description": "For an open hypothesis: the read that would settle it."
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Your hypothesis ledger, as note_hypotheses takes it."
+        },
+        "call_limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stage_at_save": {
+          "type": "string",
+          "enum": [
+            "orient",
+            "hypothesize",
+            "test",
+            "conclude"
+          ]
+        },
+        "call_ceiling": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "calls_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stage": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string",
+          "maxLength": 16
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "run_id",
+    "attempt",
+    "outcome"
+  ],
+  "additionalProperties": false
+}

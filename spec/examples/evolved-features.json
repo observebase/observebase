@@ -1,0 +1,173 @@
+{
+  "specVersion": "0",
+  "title": "Evolved features",
+  "description": "Exercises the variable types, multi-query panels, overrides, mappings, transforms, display options, rows, text and placeholder panels",
+  "tags": ["example", "evolved"],
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "30s",
+  "timezone": "Asia/Kolkata",
+  "weekStart": "sunday",
+  "fiscalYearStartMonth": 3,
+  "nowDelay": "1m",
+  "cursorSync": "crosshair",
+  "timePicker": {
+    "refreshIntervals": ["10s", "30s", "1m", "1d"],
+    "quickRanges": [
+      { "display": "Last 2 days", "from": "now-2d", "to": "now" },
+      { "display": "Previous fiscal year", "from": "now-1y/fy", "to": "now-1y/fy" }
+    ]
+  },
+  "liveNow": true,
+  "links": [
+    { "title": "Runbook", "url": "https://example.com/runbook", "newTab": true, "keepTime": true, "includeVars": true, "tooltip": "Steps for the checkout on-call" },
+    { "type": "dashboards", "title": "Production", "tags": ["prod", "checkout"], "asDropdown": true, "keepTime": true }
+  ],
+  "variables": [
+    { "name": "pod", "type": "query", "datasource": "prom", "multi": true, "includeAll": true,
+      "query": "label_values(http_requests_total{service=\"checkout\"}, pod)", "default": "$__all" },
+    { "name": "version", "type": "query", "datasource": "prom", "query": "label_values(http_requests_total{service=\"checkout\"}, version)",
+      "staticOptions": [{ "text": "None", "value": "" }], "staticOrder": "after", "skipUrlSync": true },
+    { "name": "env", "type": "custom", "options": ["prod", "staging"], "multi": true, "default": ["prod"] },
+    { "name": "team", "type": "constant", "value": "payments" },
+    { "name": "window", "type": "interval", "options": ["1m", "5m", "1h"], "auto": true, "autoSteps": 30, "autoMin": "10s", "default": "5m" },
+    { "name": "filter", "type": "textbox", "default": "" },
+    { "name": "source", "type": "datasource", "datasourceType": "prometheus", "regex": "prom.*", "default": "prom" },
+    { "name": "adhoc", "type": "adhoc", "datasource": "prom",
+      "keys": ["service", "env", "pod"], "listedValuesOnly": true,
+      "baseFilters": [{ "key": "env", "operator": "=", "value": "prod" }],
+      "default": [{ "key": "service", "operator": "=", "value": "checkout", "keyLabel": "Service", "valueLabel": "Checkout" }] },
+    { "name": "chfilters", "type": "adhoc", "datasource": "ch", "applyToAll": true,
+      "default": [
+        { "key": "Duration", "operator": ">", "value": "100" },
+        { "key": "StatusCode", "operator": "=", "value": "Error", "condition": "or" }
+      ] },
+    { "name": "groupby", "type": "groupby", "datasource": "prom", "default": ["pod"], "keys": ["pod", "service", "env"] }
+  ],
+  "panels": [
+    { "id": "p_rps", "type": "timeseries", "title": "Requests and errors per second",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 }, "datasource": "prom", "unit": "reqps", "insertNulls": true,
+      "hideTimeOverride": true, "timezone": "utc",
+      "queries": [
+        { "query": "sum by (pod) (rate(http_requests_total{service=\"checkout\",pod=~\"$pod\"}[$__rate_interval]))", "legend": "{{pod}}", "exemplar": true },
+        { "ref": "B", "query": "sum by (pod) (rate(http_requests_total{service=\"checkout\",pod=~\"$pod\",status=~\"5..\"}[$__rate_interval]))", "legend": "errors {{pod}}", "interval": "${window}", "intervalFactor": 2 }
+      ],
+      "overrides": [
+        { "match": { "query": "B" }, "color": "critical", "lineColor": "#b91c1c", "lineStyle": "dashed", "lineDash": [6, 3], "pointShape": "square", "showValues": true },
+        { "match": { "fields": "first" }, "decimals": 1 },
+        { "match": { "value": { "reducer": "allIsZero", "op": "eq", "value": 1 } }, "hidden": true }
+      ],
+      "display": { "legend": "right", "legendValues": ["p95", "allIsNull"], "tooltip": "all" } },
+    { "id": "p_status", "type": "stat", "title": "Checkout up",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 }, "datasource": "prom",
+      "queries": [{ "query": "min(up{service=\"checkout\"})", "instant": true }],
+      "mappings": [
+        { "value": "1", "text": "Up", "color": "ok" },
+        { "range": [null, 0], "text": "Down", "color": "critical" },
+        { "regex": "^[0-9]+$", "text": "Numeric" },
+        { "special": "null", "text": "No data", "color": "info" }
+      ],
+      "thresholds": [{ "color": "critical" }, { "value": 1, "color": "ok" }],
+      "actions": [{
+        "title": "Acknowledge", "method": "POST", "url": "https://ops.example.com/api/ack",
+        "contentType": "application/json",
+        "body": "{\"service\":\"checkout\",\"env\":\"${env}\",\"reason\":\"${reason}\"}",
+        "variables": [{ "key": "reason", "name": "Reason" }],
+        "color": "warning", "oneClick": true, "confirm": "Acknowledge the checkout alert?"
+      }],
+      "display": { "graph": false, "colorMode": "background" } },
+    { "id": "p_note", "type": "text", "title": "Notes",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "content": "Notes for the on-call engineer." },
+    { "id": "p_table", "type": "table", "title": "Slowest spans",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 4 }, "datasource": "ch",
+      "queries": [{ "query": "SELECT SpanName AS span, quantile(0.99)(Duration) / 1e6 AS p99_ms, count() AS n FROM otel_traces WHERE $__timeFilter(Timestamp) GROUP BY span", "format": "table" }],
+      "transform": [
+        { "type": "calculateField", "alias": "spans per millisecond", "reduceRow": "sum", "include": ["p99_ms", "n"] },
+        { "type": "organize", "exclude": ["n"], "rename": { "p99_ms": "p99 (ms)" }, "order": ["span", "p99_ms"] },
+        { "type": "sortBy", "field": "p99_ms", "desc": true },
+        { "type": "reduce", "reducers": ["variance", "uniqueValues"] }
+      ],
+      "overrides": [{ "match": { "field": "span" }, "fieldDescription": "The operation the span measures.",
+        "tooltipField": "p99_ms", "tooltipPlacement": "right", "wrapHeader": true,
+        "cell": { "type": "markdown", "dynamicHeight": true } }],
+      "display": { "header": true, "cellHeight": "auto", "maxRowHeight": 120, "frameIndex": 0 } },
+    { "id": "p_world", "type": "placeholder", "title": "Traffic map",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 4 },
+      "reason": "Grafana panel type worldmap is not supported yet", "sourceType": "worldmap" },
+    { "id": "p_expressions", "type": "timeseries", "title": "Error ratio with expressions",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 4 }, "datasource": "prom",
+      "queries": [
+        { "ref": "A", "query": "sum(rate(http_requests_total{service=\"checkout\",status=~\"5..\"}[$__rate_interval]))", "hide": true },
+        { "ref": "B", "query": "sum(rate(http_requests_total{service=\"checkout\"}[$__rate_interval]))", "hide": true },
+        { "ref": "ratio", "expression": { "type": "math", "math": "$A / $B * 100" } },
+        { "ref": "peak", "expression": { "type": "reduce", "input": "ratio", "reducer": "max", "mode": "dropNonNumbers" } },
+        { "ref": "smooth", "expression": { "type": "resample", "input": "ratio", "window": "5m", "downsampler": "mean", "upsampler": "pad" } },
+        { "ref": "breach", "hide": true, "expression": { "type": "threshold", "input": "smooth", "evaluator": "gt", "params": [5] } }
+      ],
+      "unit": "percent" },
+    { "id": "r_logs", "type": "row", "title": "Logs", "collapsed": false,
+      "gridPos": { "x": 0, "y": 12, "w": 24, "h": 1 },
+      "panels": [
+        { "id": "p_errors", "type": "stat", "title": "Error logs",
+          "gridPos": { "x": 0, "y": 13, "w": 6, "h": 4 }, "datasource": "ch",
+          "queries": [{ "query": "SELECT count() FROM otel_logs WHERE SeverityText = 'ERROR' AND $__timeFilter(Timestamp)" }],
+          "display": { "graphStyle": "line", "percentChange": true, "percentSize": 14 } },
+        { "id": "p_reuse", "type": "table", "title": "Requests and errors as a table",
+          "gridPos": { "x": 6, "y": 13, "w": 12, "h": 4 },
+          "queries": [{ "ref": "A", "source": { "panel": "p_rps", "withTransforms": true } }] },
+        { "id": "p_candles", "type": "candlestick", "title": "Open file descriptors",
+          "gridPos": { "x": 0, "y": 17, "w": 12, "h": 8 }, "datasource": "prom",
+          "queries": [
+            { "ref": "open", "query": "min_over_time(process_open_fds[5m])" },
+            { "ref": "high", "query": "max_over_time(process_open_fds[5m])" },
+            { "ref": "low", "query": "min_over_time(process_open_fds[5m])" },
+            { "ref": "close", "query": "process_open_fds" }
+          ],
+          "display": { "legendMode": "table", "legendValues": ["mean", "p95"], "flatColor": "info" } },
+        { "id": "p_canvas", "type": "canvas", "title": "Descriptor limit",
+          "gridPos": { "x": 12, "y": 17, "w": 12, "h": 8 }, "datasource": "prom",
+          "queries": [{ "ref": "A", "query": "process_max_fds" }],
+          "display": {
+            "elements": [
+              { "id": "limit_icon", "kind": "icon", "left": 5, "top": 10, "width": 15, "height": 30,
+                "icon": "bolt", "iconColor": "info", "stroke": "critical", "strokeWidth": 2 },
+              { "id": "limit_text", "kind": "text", "left": 25, "top": 10, "width": 60, "height": 30,
+                "textTemplate": "Limit ${__data.fields.Value} descriptors", "field": "Value" }
+            ]
+          } },
+        { "id": "p_sites", "type": "geomap", "title": "Sites",
+          "gridPos": { "x": 0, "y": 25, "w": 12, "h": 8 }, "datasource": "prom",
+          "queries": [{ "query": "sum by (lat, lon, icon) (up)" }],
+          "display": { "noRepeat": true, "basemap": "xyz", "basemapUrl": "https://tile.example.com/{z}/{x}/{y}.png",
+            "basemapMinZoom": 1, "basemapMaxZoom": 12, "layers": [
+            { "type": "markers", "name": "Sites", "location": "coords", "latField": "lat", "lonField": "lon",
+              "symbolField": "icon", "text": "Site", "textAlign": "left", "textOffsetX": 6, "rotation": 45,
+              "fillOpacity": 0.6, "symbolAlign": "right", "symbolVerticalAlign": "bottom", "showLegend": true }
+          ] } },
+        { "id": "p_share", "type": "piechart", "title": "Requests by pod",
+          "gridPos": { "x": 0, "y": 33, "w": 8, "h": 8 }, "datasource": "prom",
+          "queries": [{ "query": "sum by (pod) (rate(http_requests_total{service=\"checkout\"}[5m]))", "instant": true }],
+          "display": { "sort": "asc" } },
+        { "id": "p_lines", "type": "logs", "title": "Error lines",
+          "gridPos": { "x": 8, "y": 33, "w": 16, "h": 8 }, "datasource": "ch",
+          "queries": [{ "query": "SELECT Timestamp, SeverityText, Body FROM otel_logs WHERE $__timeFilter(Timestamp) ORDER BY Timestamp DESC LIMIT 100", "format": "logs" }],
+          "display": { "showTime": true, "showLabels": true, "lineFields": ["SeverityText", "Body"], "showAttributes": false, "timePrecision": "ns" } },
+        { "id": "p_states", "type": "state-timeline", "title": "Pod states",
+          "gridPos": { "x": 0, "y": 41, "w": 12, "h": 8 }, "datasource": "prom",
+          "queries": [{ "query": "up{service=\"checkout\"}" }],
+          "display": { "perPage": 5 } },
+        { "id": "p_history", "type": "status-history", "title": "Pod status history",
+          "gridPos": { "x": 12, "y": 41, "w": 12, "h": 8 }, "datasource": "prom",
+          "queries": [{ "query": "up{service=\"checkout\"}" }],
+          "display": { "perPage": 5 } },
+        { "id": "p_drift", "type": "gauge", "title": "Clock drift",
+          "gridPos": { "x": 0, "y": 49, "w": 6, "h": 6 }, "datasource": "prom", "unit": "s",
+          "min": -50, "max": 50, "neutral": 0,
+          "queries": [{ "query": "node_timex_offset_seconds{service=\"checkout\"}", "instant": true }] },
+        { "id": "p_latency_heat", "type": "heatmap", "title": "Request latency over time",
+          "gridPos": { "x": 0, "y": 55, "w": 12, "h": 8 }, "datasource": "prom",
+          "queries": [{ "query": "http_request_duration_seconds{service=\"checkout\"}" }],
+          "display": { "calculate": true, "xBuckets": { "mode": "count", "value": 12 }, "xBucketScale": "log", "xBucketLogBase": 10 } }
+      ] }
+  ]
+}

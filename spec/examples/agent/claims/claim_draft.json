@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "wait_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 30,
+      "description": "How long to wait for a draft, 0 to 30 seconds. Default 30."
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,3440 @@
+{
+  "specVersion": "0",
+  "title": "Minimal",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": "r1",
+      "type": "row",
+      "title": "Row",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": "c0",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 1,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c1",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 2,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 3,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c3",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 4,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c4",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 5,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c5",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 6,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c6",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 7,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c7",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 8,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c8",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 9,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c9",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 10,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c10",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 11,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c11",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 12,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c12",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 13,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c13",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 14,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c14",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 15,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c15",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 16,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c16",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 17,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c17",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 18,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c18",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 19,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c19",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 20,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c20",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 21,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c21",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c22",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 23,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c23",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 24,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c24",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 25,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c25",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 26,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c26",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 27,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c27",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 28,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c28",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 29,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c29",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 30,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c30",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 31,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c31",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 32,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c32",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 33,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c33",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 34,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c34",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 35,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c35",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 36,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c36",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 37,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c37",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 38,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c38",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 39,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c39",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 40,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c40",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 41,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c41",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 42,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c42",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 43,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c43",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 44,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c44",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 45,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c45",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 46,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c46",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 47,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c47",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 48,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c48",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 49,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c49",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 50,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c50",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 51,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c51",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 52,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c52",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 53,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c53",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 54,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c54",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 55,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c55",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 56,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c56",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 57,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c57",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 58,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c58",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 59,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c59",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 60,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c60",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 61,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c61",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 62,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c62",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 63,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c63",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 64,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c64",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 65,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c65",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 66,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c66",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 67,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c67",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 68,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c68",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 69,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c69",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 70,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c70",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 71,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c71",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 72,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c72",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 73,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c73",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 74,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c74",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 75,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c75",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 76,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c76",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 77,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c77",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 78,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c78",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 79,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c79",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 80,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c80",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 81,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c81",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 82,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c82",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 83,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c83",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 84,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c84",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 85,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c85",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 86,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c86",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 87,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c87",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 88,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c88",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 89,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c89",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 90,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c90",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 91,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c91",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 92,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c92",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 93,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c93",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 94,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c94",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 95,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c95",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 96,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c96",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 97,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c97",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 98,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c98",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 99,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c99",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 100,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c100",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 101,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c101",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 102,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c102",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 103,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c103",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 104,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c104",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 105,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c105",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 106,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c106",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 107,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c107",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 108,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c108",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 109,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c109",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 110,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c110",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 111,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c111",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 112,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c112",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 113,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c113",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 114,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c114",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 115,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c115",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 116,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c116",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 117,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c117",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 118,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c118",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 119,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c119",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 120,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c120",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 121,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c121",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 122,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c122",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 123,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c123",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 124,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c124",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 125,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c125",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 126,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c126",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 127,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c127",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 128,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c128",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 129,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c129",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 130,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c130",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 131,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c131",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 132,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c132",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 133,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c133",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 134,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c134",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 135,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c135",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 136,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c136",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 137,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c137",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 138,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c138",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 139,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c139",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 140,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c140",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 141,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c141",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 142,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c142",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 143,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c143",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 144,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c144",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 145,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c145",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 146,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c146",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 147,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c147",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 148,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c148",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 149,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c149",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 150,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c150",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 151,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c151",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 152,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c152",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 153,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c153",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 154,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c154",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 155,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c155",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 156,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c156",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 157,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c157",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 158,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c158",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 159,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c159",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 160,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c160",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 161,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c161",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 162,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c162",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 163,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c163",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 164,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c164",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 165,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c165",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 166,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c166",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 167,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c167",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 168,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c168",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 169,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c169",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 170,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c170",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 171,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c171",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 172,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c172",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 173,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c173",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 174,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c174",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 175,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c175",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 176,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c176",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 177,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c177",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 178,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c178",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 179,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c179",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 180,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c180",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 181,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c181",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 182,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c182",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 183,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c183",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 184,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c184",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 185,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c185",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 186,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c186",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 187,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c187",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 188,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c188",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 189,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c189",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 190,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c190",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 191,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c191",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 192,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c192",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 193,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c193",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 194,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c194",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 195,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c195",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 196,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c196",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 197,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c197",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 198,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c198",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 199,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        },
+        {
+          "id": "c199",
+          "type": "stat",
+          "title": "Log rows",
+          "gridPos": {
+            "x": 0,
+            "y": 200,
+            "w": 24,
+            "h": 1
+          },
+          "datasource": "ch",
+          "queries": [
+            {
+              "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "last",
+      "type": "stat",
+      "title": "Log rows",
+      "gridPos": {
+        "x": 0,
+        "y": 201,
+        "w": 24,
+        "h": 1
+      },
+      "datasource": "ch",
+      "queries": [
+        {
+          "query": "SELECT count() FROM otel_logs WHERE $__timeFilter(Timestamp)"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The run id from claim_run."
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The attempt from claim_run."
+    },
+    "claim_epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The claim_epoch from claim_run."
+    }
+  },
+  "required": [
+    "run_id",
+    "attempt"
+  ],
+  "additionalProperties": false
+}

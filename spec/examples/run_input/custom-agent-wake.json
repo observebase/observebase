@@ -1,0 +1,96 @@
+{
+  "version": "run_input.v1",
+  "run": {
+    "id": "3f9d5a21-7c40-4d83-b6e2-0a1c8e4f7b95",
+    "kind": "investigate",
+    "intent": "investigate",
+    "place": {
+      "chat_id": "a8c2e4f6-1d3b-4a5c-9e7f-0b2d4f6a8c10",
+      "thread_id": "d4f6a8c0-2e4b-4c6d-8f0a-1b3d5f7a9c21",
+      "message_id": "d4f6a8c0-2e4b-4c6d-8f0a-1b3d5f7a9c21"
+    }
+  },
+  "layers": {
+    "definition": {
+      "kind": "custom_agent",
+      "name": "Latency watcher",
+      "instructions": "When checkout p99 latency crosses the threshold, find the first service whose latency moved and name the likely cause.",
+      "scope": "Reads the folders Payments."
+    },
+    "subject": {
+      "kind": "agent",
+      "id": "b1d3f5a7-9c2e-4e6a-8b0d-2f4a6c8e0b32",
+      "title": "Latency watcher",
+      "text": "Custom agent, version 3, 2 triggers.",
+      "links": []
+    },
+    "cause": {
+      "kind": "wake",
+      "message": {
+        "id": "d4f6a8c0-2e4b-4c6d-8f0a-1b3d5f7a9c21",
+        "author": "Latency watcher",
+        "kind": "wake",
+        "created_at": "2026-12-01T10:05:30Z",
+        "body": "p99 latency rule fired",
+        "reactions": "",
+        "digested": false
+      },
+      "refs": [],
+      "pointer": {
+        "anchor": null,
+        "block_id": null,
+        "observation_id": null,
+        "thread_ask": false
+      },
+      "wake": {
+        "trigger": "checkout p99 above 800ms",
+        "rule": "metric_threshold",
+        "value": "1.2s",
+        "at": "2026-12-01T10:05:00Z",
+        "hop": 0
+      },
+      "continue_note": ""
+    },
+    "thread": [
+      {
+        "id": "d4f6a8c0-2e4b-4c6d-8f0a-1b3d5f7a9c21",
+        "author": "Latency watcher",
+        "kind": "wake",
+        "created_at": "2026-12-01T10:05:30Z",
+        "body": "p99 latency rule fired",
+        "reactions": "",
+        "digested": false
+      }
+    ],
+    "chat": {
+      "root": null,
+      "digests": [],
+      "messages": []
+    },
+    "siblings": [
+      {
+        "thread_id": "f6a8c0e2-4b6d-4d8f-a0b2-3d5f7a9c1e43",
+        "text": "p99 latency rule fired",
+        "state": "resolved",
+        "result_kind": "answer",
+        "title": "cart-service deploy raised latency",
+        "leading_cause": ""
+      }
+    ],
+    "references": [],
+    "changes": [
+      "1 dashboard changed (Checkout latency: 1 new panel)"
+    ]
+  },
+  "left_out": {
+    "definition": 0,
+    "subject": 0,
+    "cause": 0,
+    "thread": 0,
+    "chat": 0,
+    "siblings": 0,
+    "references": 0,
+    "changes": 0
+  },
+  "finish": { "result": "save_answer", "tool": "finish_run" }
+}

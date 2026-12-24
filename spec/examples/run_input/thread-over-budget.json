@@ -1,0 +1,78 @@
+{
+  "version": "run_input.v1",
+  "run": {
+    "id": "8e0a2c4e-6d8f-4b0a-b2c4-6f8a0c2e4d98",
+    "kind": "investigate",
+    "intent": "investigate",
+    "place": {
+      "chat_id": "0a2c4e6a-8f0b-4c2e-a4c6-7a9c1e3b5f09",
+      "thread_id": "2c4e6a8c-0b1d-4e3f-85a7-8c0e2a4c6e1a",
+      "message_id": "2c4e6a8c-0b1d-4e3f-85a7-8c0e2a4c6e1a"
+    }
+  },
+  "layers": {
+    "definition": {
+      "kind": "observer",
+      "name": "Observer",
+      "instructions": "",
+      "scope": "Dana Rao can read the folder Payments."
+    },
+    "subject": null,
+    "cause": {
+      "kind": "message",
+      "message": {
+        "id": "2c4e6a8c-0b1d-4e3f-85a7-8c0e2a4c6e1a",
+        "author": "Dana Rao",
+        "kind": "message",
+        "created_at": "2026-12-01T12:00:00Z",
+        "body": "so what is the next step?",
+        "reactions": "",
+        "digested": false
+      },
+      "refs": [],
+      "pointer": {
+        "anchor": null,
+        "block_id": null,
+        "observation_id": null,
+        "thread_ask": false
+      },
+      "wake": null,
+      "continue_note": ""
+    },
+    "thread": [
+      {
+        "id": "4e6a8c0e-2d3f-4a5b-97c9-0a2c4e6a8c2b",
+        "author": "Dana Rao",
+        "kind": "message",
+        "created_at": "2026-12-01T11:50:00Z",
+        "body": "the first message, shortened to its digest",
+        "reactions": "",
+        "digested": true
+      },
+      {
+        "id": "2c4e6a8c-0b1d-4e3f-85a7-8c0e2a4c6e1a",
+        "author": "Dana Rao",
+        "kind": "message",
+        "created_at": "2026-12-01T12:00:00Z",
+        "body": "so what is the next step?",
+        "reactions": "",
+        "digested": false
+      }
+    ],
+    "chat": { "root": null, "digests": [], "messages": [] },
+    "siblings": [],
+    "references": [],
+    "changes": []
+  },
+  "left_out": {
+    "definition": 0,
+    "subject": 0,
+    "cause": 0,
+    "thread": 3,
+    "chat": 0,
+    "siblings": 0,
+    "references": 0,
+    "changes": 0
+  },
+  "finish": { "result": "save_answer", "tool": "finish_run" }
+}

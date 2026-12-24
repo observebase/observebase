@@ -1,0 +1,80 @@
+version: 2
+
+updates:
+  - package-ecosystem: gomod
+    directories:
+      - /
+      - /ee
+      - /tools/sqlc
+      - /tools/golangci-lint
+      - /tools/govulncheck
+      - /tools/kind
+      - /tools/helm
+      - /tools/gremlins
+      - /tools/deadcode
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: bun
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: bun
+    directory: /harness
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      agent-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "@types/bun"
+
+  - package-ecosystem: uv
+    directories:
+      - /benchmarks
+      - /benchmarks/orca
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      benchmarks-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /tools/codeserver
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      base-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: golang
+      - dependency-name: oven/bun

@@ -1,0 +1,121 @@
+import { useState, type ReactNode } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+
+import { observationKeys } from "@/api/keys"
+import { Button } from "@/components/ui/button"
+import { formatDate } from "@/lib/date-format"
+import { observebaseRequestQuery } from "@/observebase/queries"
+
+import { blockWriteProblem } from "./errors"
+import { useDiscardBlock, useKeepBlock, type Block } from "./queries"
+
+type Props = {
+  block: Block
+  children: ReactNode
+  onKept: () => void
+  onDiscarded: () => void
+}
+
+type Pressed = "keep" | "discard"
+
+function requestedCaption(
+  createdBy: Pick<Block["created_by"], "label" | "run_id" | "acting_for">,
+  runAt: string | null
+): string {
+  if (createdBy.run_id === null) return `${createdBy.label} suggests this block`
+  const asker = createdBy.acting_for?.name ?? createdBy.label
+  const ms = runAt === null ? Number.NaN : Date.parse(runAt)
+  return Number.isNaN(ms)
+    ? `Requested by ${asker}`
+    : `Requested by ${asker} · from the run at ${formatDate(ms, "HH:mm")}`
+}
+
+export function RequestedBlock({
+  block,
+  children,
+  onKept,
+  onDiscarded,
+}: Props) {
+  const queryClient = useQueryClient()
+  const keep = useKeepBlock(block.observation_id)
+  const discard = useDiscardBlock(block.observation_id)
+  const [pressed, setPressed] = useState<Pressed | null>(null)
+  const canKeep = block.allowed_actions.includes("keep")
+  const canDiscard = block.allowed_actions.includes("discard")
+  const pending = keep.isPending || discard.isPending
+
+  function fail(error: unknown) {
+    const problem = blockWriteProblem(error)
+    toast.error(problem.text)
+    if (problem.kind === "refused") {
+      void queryClient.invalidateQueries({
+        queryKey: observationKeys.one(block.observation_id),
+        exact: true,
+      })
+    }
+  }
+
+  function keepIt() {
+    if (pending) return
+    setPressed("keep")
+    keep.mutate(
+      { blockId: block.id, version: block.version },
+      { onSuccess: onKept, onError: fail }
+    )
+  }
+
+  function discardIt() {
+    if (pending) return
+    setPressed("discard")
+    discard.mutate(
+      { blockId: block.id },
+      { onSuccess: onDiscarded, onError: fail }
+    )
+  }
+
+  const runId = block.created_by.run_id
+  const run = useQuery({
+    ...observebaseRequestQuery(runId ?? ""),
+    enabled: runId !== null,
+    retry: false,
+  }).data
+  const caption = requestedCaption(
+    block.created_by,
+    run === undefined
+      ? null
+      : (run.finished_at ?? run.started_at ?? run.created_at)
+  )
+
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-dashed border-primary p-3">
+      <p className="text-xs text-muted-foreground">{caption}</p>
+      {children}
+      {canKeep || canDiscard ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {canKeep ? (
+            <Button
+              size="sm"
+              aria-disabled={pending || undefined}
+              aria-busy={pending && pressed === "keep" ? true : undefined}
+              onClick={keepIt}
+            >
+              Keep
+            </Button>
+          ) : null}
+          {canDiscard ? (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-disabled={pending || undefined}
+              aria-busy={pending && pressed === "discard" ? true : undefined}
+              onClick={discardIt}
+            >
+              Discard
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}

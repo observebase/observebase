@@ -1,0 +1,13 @@
+ee/go.mod:
+  github.com/gin-gonic/gin:
+    used_for: The handlers of the workspace management API (ee/workspaces) and of the audit record (ee/audit).
+    kept_because: The core registers every /api/v1 route on it, so an Enterprise handler takes the same request context.
+  github.com/google/uuid:
+    used_for: Workspace and member ids in the management API (ee/workspaces) and event ids in the audit record (ee/audit).
+    kept_because: The core's public packages take and return this type.
+  github.com/jackc/pgx/v5:
+    used_for: Reads and writes workspace rows (ee/workspaces) and the audit record (ee/audit) in the owner's transactions.
+    kept_because: The core's database handle passes its transactions and rows as pgx types.
+  github.com/observebase/observebase:
+    used_for: The server that the Enterprise edition extends, through its public packages.
+    kept_because: It is this repository's own core, always taken from the parent folder.

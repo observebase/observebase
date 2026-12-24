@@ -1,0 +1,107 @@
+Observebase Enterprise License
+
+Copyright 2026 The Observebase Authors
+
+This license covers everything in the "ee/" directory of the Observebase
+repository, and builds of it (the "Enterprise Code"). The rest of the repository
+is the "Core" and is not under this license; the "LICENSE" file at the root of
+the repository covers it. Nothing here limits your rights to the Core.
+
+"We" and "us" mean the owner of the Observebase project. "You" means the person
+or organization using the Enterprise Code. By using the Enterprise Code you
+accept these terms. If you have a signed agreement with us that covers the
+Enterprise Code, that agreement wins where the two differ.
+
+1. What you may do without a license file
+
+   Free of charge, you may:
+
+   a. read the Enterprise Code;
+   b. copy it, change it and build it, to develop and test it or to evaluate it;
+   c. run it, changed or not, in installs that are not used in production, such
+      as development, test and staging installs, in any number; and
+   d. run a build that contains the Enterprise Code in production while no
+      license file is loaded and the Enterprise features are therefore off.
+
+2. Production use needs a license file
+
+   "Production use" means running Enterprise features for the real work of your
+   organization or of anyone else, rather than to develop, test or evaluate
+   them.
+
+   Production use is allowed only with a valid license file: one that we issued
+   to you, that has not expired and that we have not revoked. It is allowed only
+   within the terms of that file, including its features and account limit.
+
+   a. One production deployment. Each license file covers one production
+      deployment: one server, or several replicas that serve one install from
+      one database. Another production install needs another license file.
+   b. Accounts. The account limit counts every user account that is not
+      deactivated, once across the whole install. Agents and service accounts do
+      not count.
+   c. Going over the limit. If the number of accounts goes over the limit, you
+      do not break this license as long as you settle the difference with us at
+      the next renewal at the latest, or go back under the limit before then.
+   d. Expiry. You may continue production use for 14 days after the license file
+      expires, so that you can renew it. After that, production use needs a new
+      license file, even if the software keeps working without one. The same 14
+      days apply when we revoke a license file.
+
+3. What you may not do
+
+   Unless we agree in writing, you may not:
+
+   a. sell, rent, sublicense or distribute the Enterprise Code, changed or not,
+      or offer its features to others as a hosted or managed service. You may
+      keep a fork on the platform where we publish the repository, and use it as
+      section 1 allows, if this license stays with it;
+   b. remove, disable or work around the license check in order to use
+      Enterprise features in production without a valid license file;
+   c. forge or change a license file, or share yours with anyone outside your
+      organization except a contractor who runs the software for you; or
+   d. remove or change this license or any copyright notice in the Enterprise
+      Code.
+
+4. Ownership
+
+   The Enterprise Code is licensed to you, not sold. We keep all rights that
+   these terms do not give you.
+
+   Changes you make to the Enterprise Code belong to us. To the extent the law
+   gives you rights in them, you assign those rights to us, and where they
+   cannot be assigned you give us a permanent, worldwide, royalty-free license
+   to use, change, distribute and sublicense those changes for any purpose. You
+   may use your changes under the same terms as the rest of the Enterprise Code.
+   You do not have to send them to us.
+
+   This section does not cover your own separate programs, or your configuration
+   and data.
+
+5. Third-party components
+
+   Third-party components in the Enterprise Code stay under the licenses their
+   owners gave them.
+
+6. Names and logos
+
+   This license gives you no right to the Observebase name or logo. The
+   "TRADEMARKS.md" file at the root of the repository says how you may use them.
+
+7. When your rights end
+
+   If you break these terms, your rights under this license end. You must then
+   stop using the Enterprise Code and delete your copies of it. Sections 4, 8
+   and 9 continue to apply.
+
+8. No warranty
+
+   THE ENTERPRISE CODE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+   NONINFRINGEMENT.
+
+9. Limit of liability
+
+   TO THE EXTENT THE LAW ALLOWS, WE ARE NOT LIABLE FOR ANY CLAIM, DAMAGES OR
+   OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING FROM THE
+   ENTERPRISE CODE, ITS USE OR THESE TERMS.

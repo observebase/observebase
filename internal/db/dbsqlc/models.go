@@ -1314,6 +1314,8 @@ type Webhook struct {
 	Format              string
 	WorkspaceID         pgtype.UUID
 	AssignedTo          pgtype.Text
+	AllowPrivate        bool
+	PrivateGranted      bool
 }
 
 type WebhookDelivery struct {

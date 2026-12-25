@@ -36,7 +36,7 @@ var longSourceFiles = map[string]int{
 	"internal/queryproxy/proxyhttp/http.go": 910,
 	"internal/queryproxy/variables.go":      834,
 	"internal/server/mcp/mcp.go":            801,
-	"internal/studio/a2a.go":                810,
+	"internal/studio/a2a.go":                803,
 	"pkg/grafana/dashboard.go":              870,
 	"pkg/grafana/display.go":                1193,
 	"pkg/grafana/fieldprops.go":             1785,

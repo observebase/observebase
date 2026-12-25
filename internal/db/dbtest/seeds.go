@@ -113,6 +113,7 @@ var coreSeeds = []Seed{
 	{"saved_prompts", `INSERT INTO saved_prompts (workspace_id, owner_id, name, body) VALUES (` + ws + `, ` + user + `, 'Seed', 'Seed')`},
 	{"saved_searches", `INSERT INTO saved_searches (workspace_id, kind, title, datasource_uid, query, time_from, time_to, folder_id, created_by_kind, created_by_id, created_by_name)
 		VALUES (` + ws + `, 'logs', 'Seed', 'seed', 'seed', 'now-1h', 'now', ` + its("folders") + `, 'user', ` + user + `, 'Seed')`},
+	{"observation_follow_ups", `INSERT INTO observation_follow_ups (workspace_id, observation_id, title) VALUES (` + ws + `, ` + its("observations") + `, 'Seed')`},
 	{"services", `INSERT INTO services (workspace_id, name) VALUES (` + ws + `, 'seed')`},
 	{"service_sources", `INSERT INTO service_sources (workspace_id, service_id, datasource_uid, signal, first_seen_at, last_seen_at)
 		VALUES (` + ws + `, ` + its("services") + `, 'seed', 'traces', now(), now())`},

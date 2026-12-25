@@ -11,6 +11,8 @@ Each such change is listed under "Breaking changes" with what to do.
 - Set the SMTP server that sends the workspace's email, and send a test email to a user or a user group.
   The server tries a failed email again for 24 hours and lists what became of each one.
   In the API these are `/mail-server` and `/notifications`; in the CLI, `observebase mail-server` and `observebase notifications`.
+- Add follow-ups to an observation, each with a user or a user group as its owner, and mark them done.
+  In the API these are `/observations/{id}/follow-ups`.
 - Services have a directory.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.

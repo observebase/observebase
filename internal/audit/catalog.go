@@ -57,6 +57,7 @@ var (
 	savedKeys         = []string{"title", "kind", "changed", "from_folder_id", "to_folder_id"}
 	serviceKeys       = []string{"title", "changed"}
 	obsKeys           = []string{"title", "from_title", "from_folder_id", "to_folder_id", "revision"}
+	followUpKeys      = []string{"title", "follow_up_id", "change"}
 	blockKeys         = []string{"title", "block_id", "block_kind", "block_title", "state"}
 	proposalKeys      = []string{"title", "revision", "base_version", "version", "subject"}
 	knowledgeKeys     = []string{"title", "kind", "version", "changed", "from_file"}
@@ -239,6 +240,7 @@ var catalog = map[Action]Spec{
 	"observation.block_keep":      change(CategoryContent, blockKeys),
 	"observation.block_discard":   change(CategoryContent, blockKeys),
 	"observation.block_remove":    change(CategoryContent, blockKeys),
+	"observation.follow_up":       change(CategoryContent, followUpKeys),
 	"observation.arrange":         change(CategoryContent, arrangeKeys),
 	"knowledge.create":            change(CategoryContent, knowledgeKeys),
 	"knowledge.update":            change(CategoryContent, knowledgeKeys),

@@ -893,6 +893,17 @@ type ObservationBlock struct {
 	WorkspaceID   pgtype.UUID
 }
 
+type ObservationFollowUp struct {
+	ID            pgtype.UUID
+	WorkspaceID   pgtype.UUID
+	ObservationID pgtype.UUID
+	Title         string
+	OwnerUserID   pgtype.UUID
+	OwnerTeamID   pgtype.UUID
+	DoneAt        pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+}
+
 type ObservationLink struct {
 	ID            pgtype.UUID
 	WorkspaceID   pgtype.UUID

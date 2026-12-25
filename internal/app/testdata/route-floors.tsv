@@ -27,6 +27,7 @@ DELETE	/api/v1/messages/{id}	viewer	write
 DELETE	/api/v1/messages/{id}/reactions/{emoji}	viewer	write
 DELETE	/api/v1/model-providers/{id}	admin	browser
 DELETE	/api/v1/observations/{id}	viewer	write
+DELETE	/api/v1/observations/{id}/follow-ups/{follow_up_id}	viewer	write
 DELETE	/api/v1/observations/{id}/public-links/{link_id}	viewer	write
 DELETE	/api/v1/observations/{id}/rcas/{revision}	viewer	write
 DELETE	/api/v1/outbound-domains/{domain}	admin	browser
@@ -158,6 +159,7 @@ GET	/api/v1/oauth/requests/{id}	signed_in	browser
 GET	/api/v1/objects/{kind}/card	viewer	read
 GET	/api/v1/observations	viewer	read
 GET	/api/v1/observations/{id}	viewer	read
+GET	/api/v1/observations/{id}/follow-ups	viewer	read
 GET	/api/v1/observations/{id}/rcas	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}/public-links	viewer	read
@@ -226,6 +228,7 @@ PATCH	/api/v1/me/preferences	viewer	write
 PATCH	/api/v1/messages/{id}	viewer	write
 PATCH	/api/v1/model-providers/{id}	admin	browser
 PATCH	/api/v1/observations/{id}	viewer	write
+PATCH	/api/v1/observations/{id}/follow-ups/{follow_up_id}	viewer	write
 PATCH	/api/v1/observations/{id}/public-links/{link_id}	viewer	browser
 PATCH	/api/v1/prompts/{id}	editor	write
 PATCH	/api/v1/runs/{id}	viewer	write
@@ -330,6 +333,7 @@ POST	/api/v1/observations	viewer	write
 POST	/api/v1/observations/{id}/blocks	viewer	write
 POST	/api/v1/observations/{id}/blocks/preview	viewer	read
 POST	/api/v1/observations/{id}/dashboard	viewer	write
+POST	/api/v1/observations/{id}/follow-ups	viewer	write
 POST	/api/v1/observations/{id}/move	viewer	write
 POST	/api/v1/observations/{id}/pin	viewer	write
 POST	/api/v1/observations/{id}/rcas	viewer	write

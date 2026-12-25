@@ -303,6 +303,8 @@ func describeAnnotation(e activityEvent) (string, bool) {
 		return "resolved the alert " + quotedTitle(d.Title), true
 	case "alert.verdict_given":
 		return "gave a verdict on the alert " + quotedTitle(d.Title), true
+	case "alert.recovery_checked":
+		return "checked the recovery from the alert " + quotedTitle(d.Title), true
 	}
 	return "", false
 }

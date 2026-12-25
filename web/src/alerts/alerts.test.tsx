@@ -30,6 +30,7 @@ function alert(patch: Record<string, unknown> = {}) {
     ended_at: null,
     received_at: "2026-12-10T10:05:00Z",
     count: 3,
+    recovery: null,
     ...patch,
   })
 }
@@ -142,6 +143,23 @@ describe("Alert page", () => {
       screen.getByRole("link", { name: /Open in the alerting tool/ })
     ).toHaveAttribute("href", "https://prometheus.example.com/graph")
     expect(screen.getByText("prometheus.example.com")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["pending", "Due"],
+    ["recovered", "Recovered"],
+    ["not_recovered", "Not recovered"],
+    ["unknown", "Unknown"],
+  ])("shows a recovery check that is %s", async (result, label) => {
+    app(`/alerts/${diskId}`, {
+      [`GET /alerts/${diskId}`]: alert({
+        state: "resolved",
+        ended_at: "2026-12-10T11:00:00Z",
+        recovery: { result, at: "2026-12-10T11:10:00Z" },
+      }),
+    })
+    const term = await screen.findByText("Recovery check")
+    expect(term.nextElementSibling).toHaveTextContent(new RegExp(`^${label} `))
   })
 
   it("shows what each run decided, with a link to its finding", async () => {

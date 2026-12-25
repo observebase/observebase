@@ -38,7 +38,7 @@ func eventDataOf(row dbsqlc.Alert) eventData {
 	return eventData{Title: row.Title, Severity: row.Severity, Service: row.Service}
 }
 
-func (s *store) apply(ctx context.Context, by actor.Actor, reports []report) (Received, error) {
+func (s *store) apply(ctx context.Context, by actor.Actor, reports []report, now time.Time) (Received, error) {
 	source, err := by.Columns()
 	if err != nil {
 		return Received{}, fmt.Errorf("alert source: %w", err)
@@ -51,7 +51,7 @@ func (s *store) apply(ctx context.Context, by actor.Actor, reports []report) (Re
 		}
 		var opened []pgtype.UUID
 		for _, r := range reports {
-			id, changed, err := applyOne(ctx, q, by, source, r)
+			id, changed, err := applyOne(ctx, q, by, source, r, now)
 			if err != nil {
 				return err
 			}
@@ -68,7 +68,7 @@ func (s *store) apply(ctx context.Context, by actor.Actor, reports []report) (Re
 	return out, nil
 }
 
-func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source actor.Columns, r report) (pgtype.UUID, change, error) {
+func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source actor.Columns, r report, now time.Time) (pgtype.UUID, change, error) {
 	row, err := q.GetAlertByFingerprint(ctx, dbsqlc.GetAlertByFingerprintParams{SourceID: source.ID, Fingerprint: r.fingerprint})
 	known := !errors.Is(err, pgx.ErrNoRows)
 	if err != nil && known {
@@ -115,7 +115,10 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 		Type: typ, TargetID: row.ID, Owner: activity.General(), Actor: by,
 		Data: eventDataOf(row),
 	}, nil)
-	return row.ID, changed, err
+	if err != nil {
+		return row.ID, changed, err
+	}
+	return row.ID, changed, followRecovery(ctx, q, by, row, changed, now)
 }
 
 func (s *store) get(ctx context.Context, id pgtype.UUID) (Alert, error) {
@@ -172,7 +175,7 @@ func alertOf(row dbsqlc.Alert) (Alert, error) {
 		Source: Source{Kind: row.SourceKind, ID: row.SourceID.String(), Name: row.SourceName},
 		Title:  row.Title, Summary: row.Summary, Severity: row.Severity, Service: row.Service, URL: row.Url,
 		Fingerprint: row.Fingerprint, State: row.State, Count: int(row.Count),
-		StartedAt: row.StartedAt.Time.UTC(), EndedAt: optionalTime(row.EndedAt), ReceivedAt: row.ReceivedAt.Time.UTC(),
+		StartedAt: row.StartedAt.Time.UTC(), EndedAt: optionalTime(row.EndedAt), ReceivedAt: row.ReceivedAt.Time.UTC(), Recovery: recoveryOf(row),
 	}
 	if err := errors.Join(json.Unmarshal(row.Labels, &a.Labels), json.Unmarshal(row.Annotations, &a.Annotations)); err != nil {
 		return Alert{}, fmt.Errorf("read a stored alert: %w", err)

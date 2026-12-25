@@ -11,8 +11,55 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const finishAlertRecovery = `-- name: FinishAlertRecovery :one
+UPDATE alerts SET recovery = $1::text, recovery_at = $2
+WHERE id = $3 AND recovery = 'pending' AND recovery_at = $4
+RETURNING id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at
+`
+
+type FinishAlertRecoveryParams struct {
+	Recovery  string
+	CheckedAt pgtype.Timestamptz
+	ID        pgtype.UUID
+	DueAt     pgtype.Timestamptz
+}
+
+func (q *Queries) FinishAlertRecovery(ctx context.Context, arg FinishAlertRecoveryParams) (Alert, error) {
+	row := q.db.QueryRow(ctx, finishAlertRecovery,
+		arg.Recovery,
+		arg.CheckedAt,
+		arg.ID,
+		arg.DueAt,
+	)
+	var i Alert
+	err := row.Scan(
+		&i.ID,
+		&i.SourceKind,
+		&i.SourceID,
+		&i.SourceName,
+		&i.Fingerprint,
+		&i.Title,
+		&i.Summary,
+		&i.Severity,
+		&i.Service,
+		&i.Labels,
+		&i.Annotations,
+		&i.Url,
+		&i.State,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.ReceivedAt,
+		&i.Count,
+		&i.CreatedAt,
+		&i.WorkspaceID,
+		&i.Recovery,
+		&i.RecoveryAt,
+	)
+	return i, err
+}
+
 const getAlert = `-- name: GetAlert :one
-SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id FROM alerts WHERE id = $1
+SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at FROM alerts WHERE id = $1
 `
 
 func (q *Queries) GetAlert(ctx context.Context, id pgtype.UUID) (Alert, error) {
@@ -38,12 +85,14 @@ func (q *Queries) GetAlert(ctx context.Context, id pgtype.UUID) (Alert, error) {
 		&i.Count,
 		&i.CreatedAt,
 		&i.WorkspaceID,
+		&i.Recovery,
+		&i.RecoveryAt,
 	)
 	return i, err
 }
 
 const getAlertByFingerprint = `-- name: GetAlertByFingerprint :one
-SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id FROM alerts WHERE source_id = $1 AND fingerprint = $2
+SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at FROM alerts WHERE source_id = $1 AND fingerprint = $2
 `
 
 type GetAlertByFingerprintParams struct {
@@ -74,6 +123,8 @@ func (q *Queries) GetAlertByFingerprint(ctx context.Context, arg GetAlertByFinge
 		&i.Count,
 		&i.CreatedAt,
 		&i.WorkspaceID,
+		&i.Recovery,
+		&i.RecoveryAt,
 	)
 	return i, err
 }
@@ -81,7 +132,7 @@ func (q *Queries) GetAlertByFingerprint(ctx context.Context, arg GetAlertByFinge
 const insertAlert = `-- name: InsertAlert :one
 INSERT INTO alerts (source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, started_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id
+RETURNING id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at
 `
 
 type InsertAlertParams struct {
@@ -135,6 +186,8 @@ func (q *Queries) InsertAlert(ctx context.Context, arg InsertAlertParams) (Alert
 		&i.Count,
 		&i.CreatedAt,
 		&i.WorkspaceID,
+		&i.Recovery,
+		&i.RecoveryAt,
 	)
 	return i, err
 }
@@ -223,7 +276,7 @@ func (q *Queries) ListAlertVerdicts(ctx context.Context, arg ListAlertVerdictsPa
 }
 
 const listAlerts = `-- name: ListAlerts :many
-SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id FROM alerts
+SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at FROM alerts
 WHERE ($1::text = '' OR state = $1::text)
   AND ($2::text = '' OR severity = $2::text)
   AND ($3::text = '' OR service = $3::text)
@@ -278,6 +331,62 @@ func (q *Queries) ListAlerts(ctx context.Context, arg ListAlertsParams) ([]Alert
 			&i.Count,
 			&i.CreatedAt,
 			&i.WorkspaceID,
+			&i.Recovery,
+			&i.RecoveryAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDueAlertRecoveries = `-- name: ListDueAlertRecoveries :many
+SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at FROM alerts
+WHERE recovery = 'pending' AND recovery_at <= $1
+ORDER BY recovery_at, id
+LIMIT $2
+`
+
+type ListDueAlertRecoveriesParams struct {
+	Now      pgtype.Timestamptz
+	RowLimit int32
+}
+
+func (q *Queries) ListDueAlertRecoveries(ctx context.Context, arg ListDueAlertRecoveriesParams) ([]Alert, error) {
+	rows, err := q.db.Query(ctx, listDueAlertRecoveries, arg.Now, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Alert
+	for rows.Next() {
+		var i Alert
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceKind,
+			&i.SourceID,
+			&i.SourceName,
+			&i.Fingerprint,
+			&i.Title,
+			&i.Summary,
+			&i.Severity,
+			&i.Service,
+			&i.Labels,
+			&i.Annotations,
+			&i.Url,
+			&i.State,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.ReceivedAt,
+			&i.Count,
+			&i.CreatedAt,
+			&i.WorkspaceID,
+			&i.Recovery,
+			&i.RecoveryAt,
 		); err != nil {
 			return nil, err
 		}
@@ -316,6 +425,47 @@ func (q *Queries) PruneAlerts(ctx context.Context, arg PruneAlertsParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const setAlertRecovery = `-- name: SetAlertRecovery :one
+UPDATE alerts SET recovery = $1, recovery_at = $2
+WHERE id = $3
+RETURNING id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at
+`
+
+type SetAlertRecoveryParams struct {
+	Recovery   pgtype.Text
+	RecoveryAt pgtype.Timestamptz
+	ID         pgtype.UUID
+}
+
+func (q *Queries) SetAlertRecovery(ctx context.Context, arg SetAlertRecoveryParams) (Alert, error) {
+	row := q.db.QueryRow(ctx, setAlertRecovery, arg.Recovery, arg.RecoveryAt, arg.ID)
+	var i Alert
+	err := row.Scan(
+		&i.ID,
+		&i.SourceKind,
+		&i.SourceID,
+		&i.SourceName,
+		&i.Fingerprint,
+		&i.Title,
+		&i.Summary,
+		&i.Severity,
+		&i.Service,
+		&i.Labels,
+		&i.Annotations,
+		&i.Url,
+		&i.State,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.ReceivedAt,
+		&i.Count,
+		&i.CreatedAt,
+		&i.WorkspaceID,
+		&i.Recovery,
+		&i.RecoveryAt,
+	)
+	return i, err
+}
+
 const touchAlert = `-- name: TouchAlert :exec
 UPDATE alerts SET received_at = now() WHERE id = $1
 `
@@ -330,7 +480,7 @@ UPDATE alerts
 SET source_name = $1, title = $2, summary = $3, severity = $4, service = $5, labels = $6, annotations = $7, url = $8,
   state = $9, started_at = $10, ended_at = $11, count = $12, received_at = now()
 WHERE id = $13
-RETURNING id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id
+RETURNING id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at
 `
 
 type UpdateAlertParams struct {
@@ -386,6 +536,8 @@ func (q *Queries) UpdateAlert(ctx context.Context, arg UpdateAlertParams) (Alert
 		&i.Count,
 		&i.CreatedAt,
 		&i.WorkspaceID,
+		&i.Recovery,
+		&i.RecoveryAt,
 	)
 	return i, err
 }

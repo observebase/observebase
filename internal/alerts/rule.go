@@ -28,8 +28,8 @@ func (s *Service) ReceiveFromRule(ctx context.Context, q *dbsqlc.Queries, rule a
 	var opened []pgtype.UUID
 	for _, reported := range in {
 		r, _ := readReport(reported.Incoming, now)
-		r.fingerprint = fingerprintOf(reported.Series)
-		id, changed, err := applyOne(ctx, q, actor.FromColumns(rule), rule, r)
+		r.fingerprint = FingerprintOf(reported.Series)
+		id, changed, err := applyOne(ctx, q, actor.FromColumns(rule), rule, r, now)
 		if err != nil {
 			return fmt.Errorf("store an alert of a rule: %w", err)
 		}

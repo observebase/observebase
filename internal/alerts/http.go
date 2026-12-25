@@ -46,6 +46,7 @@ type JSON struct {
 	EndedAt     *string           `json:"ended_at"`
 	ReceivedAt  string            `json:"received_at"`
 	Count       int               `json:"count"`
+	Recovery    *recoveryJSON     `json:"recovery"`
 }
 
 type verdictJSON struct {
@@ -97,7 +98,7 @@ func JSONOf(a Alert) JSON {
 		Labels: a.Labels, Annotations: a.Annotations, URL: httpapi.OptionalString(a.URL),
 		Source:    SourceJSON(a.Source),
 		StartedAt: httpapi.FormatTime(a.StartedAt), EndedAt: httpapi.FormatOptionalTime(a.EndedAt), ReceivedAt: httpapi.FormatTime(a.ReceivedAt),
-		Count: a.Count,
+		Count: a.Count, Recovery: a.Recovery.json(),
 	}
 }
 

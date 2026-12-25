@@ -82,7 +82,9 @@ func (p pathServer) user(email string, in ...workspace.Workspace) string {
 		p.t.Fatal(err)
 	}
 	var id string
-	if err := p.d.SQLDB(p.t).QueryRowContext(p.t.Context(), `INSERT INTO users (oidc_issuer, oidc_subject, email, name) VALUES ('http://127.0.0.1:1', $1, $1, $1) RETURNING id::text`, email).Scan(&id); err != nil {
+	users := p.d.SQLDB(p.t)
+	defer func() { _ = users.Close() }()
+	if err := users.QueryRowContext(p.t.Context(), `INSERT INTO users (oidc_issuer, oidc_subject, email, name) VALUES ('http://127.0.0.1:1', $1, $1, $1) RETURNING id::text`, email).Scan(&id); err != nil {
 		p.t.Fatal(err)
 	}
 	for _, w := range in {

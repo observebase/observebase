@@ -922,6 +922,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAlertRules"];
+        put?: never;
+        post: operations["createAlertRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alert-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAlertRule"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteAlertRule"];
+        options?: never;
+        head?: never;
+        patch: operations["updateAlertRule"];
+        trace?: never;
+    };
     "/annotations": {
         parameters: {
             query?: never;
@@ -5753,7 +5787,7 @@ export interface components {
             };
             url: string | null;
             source: {
-                kind: "user" | "service_account";
+                kind: "user" | "service_account" | "alert_rule";
                 id: string;
                 name: string;
             };
@@ -5765,6 +5799,65 @@ export interface components {
         AlertList: {
             alerts: components["schemas"]["Alert"][];
             next_cursor: string | null;
+        };
+        AlertRuleSource: {
+            datasource_uid: string;
+            signal: "error_rate" | "p95_latency_ms" | "request_rate";
+            service?: string;
+        };
+        AlertRuleCreate: {
+            name: string;
+            kind: "service_signal";
+            source: components["schemas"]["AlertRuleSource"];
+            comparison: "above" | "below";
+            threshold: number;
+            hold_seconds?: number;
+            interval_seconds?: number;
+            severity?: string;
+            state?: "active" | "paused";
+        };
+        AlertRuleUpdate: {
+            name?: string;
+            source?: components["schemas"]["AlertRuleSource"];
+            comparison?: "above" | "below";
+            threshold?: number;
+            hold_seconds?: number;
+            interval_seconds?: number;
+            severity?: string;
+            state?: "active" | "paused";
+        };
+        AlertRule: {
+            id: string;
+            name: string;
+            kind: "service_signal";
+            source: components["schemas"]["AlertRuleSource"];
+            comparison: "above" | "below";
+            threshold: number;
+            hold_seconds: number;
+            interval_seconds: number;
+            severity: string | null;
+            state: "active" | "paused";
+            status: "ok" | "pending" | "firing" | "no_data" | "error";
+            problem: "source_unreadable" | "read_failed" | "too_many_series" | null;
+            series: {
+                labels: {
+                    [key: string]: string;
+                };
+                state: "pending" | "firing";
+                since: string;
+                value: number;
+            }[];
+            checked_at: string | null;
+            created_by: {
+                kind: "user" | "service_account";
+                id: string;
+                name: string;
+            };
+            created_at: string;
+            updated_at: string;
+        };
+        AlertRuleList: {
+            alert_rules: components["schemas"]["AlertRule"][];
         };
         Annotation: {
             id: string;
@@ -12265,6 +12358,156 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listAlertRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
+    getAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    updateAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["Internal"];
         };
     };

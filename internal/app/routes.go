@@ -7,6 +7,7 @@ import (
 	"github.com/observebase/observebase/internal/accessrequests"
 	"github.com/observebase/observebase/internal/actions"
 	"github.com/observebase/observebase/internal/activity"
+	"github.com/observebase/observebase/internal/alertrules"
 	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
@@ -159,6 +160,7 @@ func (s *integrations) apiRoutes(open eventStreams, oauthServer *mcpauth.Server,
 		assets.NewHandler(s.assets, s.logger),
 		annotations.NewHandler(s.annotations, s.logger),
 		alerts.NewHandler(s.alerts, s.logger),
+		alertrules.NewHandler(s.alertRules, s.logger),
 		dashprovision.NewHandler(s.provisioner, s.logger),
 		stars.NewHandler(stars.New(s.database, s.folders), s.folders.RequireDashboard(folders.NeedView), s.logger),
 		viewers.NewHandler(s.viewers, s.folders, s.logger),

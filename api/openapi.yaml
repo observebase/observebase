@@ -10853,6 +10853,7 @@ components:
           enum: [active, paused]
         cooldown_seconds:
           type: integer
+          description: Quiet time after a wake. For alert events it counts for each alert, and at most 10 alerts wake the agent within one cooldown, or within 10 minutes when it is shorter.
           minimum: 0
           maximum: 604800
         event:
@@ -10914,6 +10915,7 @@ components:
           $ref: "#/components/schemas/CustomAgentScheduleFilter"
         cooldown_seconds:
           type: integer
+          description: Quiet time after a wake. For alert events it counts for each alert, and at most 10 alerts wake the agent within one cooldown, or within 10 minutes when it is shorter.
           minimum: 0
           maximum: 604800
         state:
@@ -10948,6 +10950,7 @@ components:
           $ref: "#/components/schemas/CustomAgentScheduleFilter"
         cooldown_seconds:
           type: integer
+          description: Quiet time after a wake. For alert events it counts for each alert, and at most 10 alerts wake the agent within one cooldown, or within 10 minutes when it is shorter.
           minimum: 0
           maximum: 604800
         state:

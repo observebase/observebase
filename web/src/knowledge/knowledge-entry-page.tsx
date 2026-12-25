@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ApiError, loadProblemText } from "@/api/errors"
@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { actingLine, markOf } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
+import { knowledgeProposalLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 
 import { DeleteKnowledge } from "./delete-knowledge"
@@ -25,16 +26,18 @@ import { KnowledgeForm } from "./knowledge-form"
 import { KnowledgeText } from "./knowledge-text"
 import {
   knowledgeQuery,
+  useSuggestKnowledge,
   useUpdateKnowledge,
   type KnowledgeEntry,
 } from "./queries"
 import { useKnowledgeLive } from "./use-knowledge-live"
+import { WaitingSuggestions } from "./waiting-suggestions"
 
-function KnowledgeNotFound() {
+export function KnowledgeNotFound({ what }: { what: string }) {
   return (
     <EmptyState
       framed
-      title="This entry does not exist or you cannot see it."
+      title={`This ${what} does not exist or you cannot see it.`}
       action={
         <Link
           to="/knowledge"
@@ -84,14 +87,21 @@ function Meta({ entry }: { entry: KnowledgeEntry }) {
   )
 }
 
-function versionToSend(
-  start: KnowledgeEntry,
-  entry: KnowledgeEntry,
-  problem: Error | null
-): number {
-  const warned =
-    problem instanceof ApiError && problem.code === "knowledge_changed"
-  return warned ? entry.version : start.version
+function useSeenVersion(start: KnowledgeEntry) {
+  const queryClient = useQueryClient()
+  const [version, setVersion] = useState(start.version)
+  function refused(error: unknown): never {
+    const latest = queryClient.getQueryData(knowledgeQuery(start.id).queryKey)
+    if (
+      latest !== undefined &&
+      error instanceof ApiError &&
+      error.code === "knowledge_changed"
+    ) {
+      setVersion(latest.version)
+    }
+    throw error
+  }
+  return { version, refused }
 }
 
 function EditEntry({
@@ -101,21 +111,51 @@ function EditEntry({
   entry: KnowledgeEntry
   onDone: () => void
 }) {
+  const navigate = useNavigate()
   const update = useUpdateKnowledge(entry.id)
+  const suggest = useSuggestKnowledge()
   const [start] = useState(entry)
+  const seen = useSeenVersion(start)
+  if (entry.allowed_actions.includes("edit")) {
+    return (
+      <KnowledgeForm
+        start={start}
+        suggesting={false}
+        submitLabel="Save"
+        submit={(content) =>
+          update
+            .mutateAsync({
+              version: seen.version,
+              ...changesOf(start, content),
+            })
+            .catch(seen.refused)
+        }
+        onSaved={() => {
+          toast.success("Saved")
+          onDone()
+        }}
+        onCancel={onDone}
+      />
+    )
+  }
   return (
     <KnowledgeForm
       start={start}
-      submitLabel="Save"
-      submit={(content) =>
-        update.mutateAsync({
-          version: versionToSend(start, entry, update.error),
-          ...changesOf(start, content),
-        })
+      suggesting
+      submitLabel="Suggest change"
+      submit={(content, summary) =>
+        suggest
+          .mutateAsync({
+            knowledge_id: entry.id,
+            version: seen.version,
+            ...changesOf(start, content),
+            ...(summary === "" ? {} : { summary }),
+          })
+          .catch(seen.refused)
       }
-      onSaved={() => {
-        toast.success("Saved")
-        onDone()
+      onSaved={(proposal) => {
+        toast.success("Sent for review")
+        void navigate(knowledgeProposalLink(proposal.id))
       }}
       onCancel={onDone}
     />
@@ -125,6 +165,7 @@ function EditEntry({
 function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
   useDocumentTitle(`${entry.title} - Knowledge - Observebase`)
   const [editing, setEditing] = useState(false)
+  const mayEdit = entry.allowed_actions.includes("edit")
   if (editing) {
     return (
       <>
@@ -142,8 +183,13 @@ function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
             {entry.allowed_actions.includes("delete") ? (
               <DeleteKnowledge entry={entry} />
             ) : null}
-            {entry.allowed_actions.includes("edit") ? (
-              <Button onClick={() => setEditing(true)}>Edit</Button>
+            {mayEdit || entry.allowed_actions.includes("suggest") ? (
+              <Button
+                variant={mayEdit ? "default" : "outline"}
+                onClick={() => setEditing(true)}
+              >
+                {mayEdit ? "Edit" : "Suggest a change"}
+              </Button>
             ) : null}
           </>
         }
@@ -158,6 +204,7 @@ function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
             </AlertDescription>
           </Alert>
         ) : null}
+        <WaitingSuggestions knowledgeId={entry.id} />
         <KnowledgeText body={entry.body} />
       </div>
     </>
@@ -168,7 +215,7 @@ export function KnowledgeEntryPage({ knowledgeId }: { knowledgeId: string }) {
   useKnowledgeLive()
   const query = useQuery(knowledgeQuery(knowledgeId))
   if (query.error instanceof ApiError && query.error.status === 404) {
-    return <KnowledgeNotFound />
+    return <KnowledgeNotFound what="entry" />
   }
   if (query.data !== undefined) return <LoadedEntry entry={query.data} />
   if (query.isError) {

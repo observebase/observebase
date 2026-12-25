@@ -23,6 +23,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/agentsview"
+	"github.com/observebase/observebase/internal/alertrules"
 	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
@@ -297,6 +298,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 		StartHealthRun: func(context.Context) {},
 		Annotations:    notes,
 		Alerts:         alerts.New(d.DB, access),
+		AlertRules:     alertrules.New(alertrules.Deps{DB: d.DB, Alerts: alerts.New(d.DB, access), Signals: signals.New(signals.Deps{Datasources: registry}), Logger: logger}),
 		Knowledge:      entries,
 		Activity:       activity.NewStore(d.DB, access),
 		Changes:        &transcript.Builder{Log: activity.NewStore(d.DB, access), Access: access},

@@ -93,8 +93,15 @@ func (k serviceSignal) read(ctx context.Context, raw json.RawMessage, now time.T
 	return out, nil
 }
 
-func (serviceSignal) describe(raw json.RawMessage) (string, map[string]string) {
+var signalWords = map[string]struct{ name, unit string }{
+	signals.SignalErrorRate:   {"Error rate", "%"},
+	signals.SignalP95:         {"p95 latency", " ms"},
+	signals.SignalRequestRate: {"Request rate", " requests a second"},
+}
+
+func (serviceSignal) describe(raw json.RawMessage) (string, string, map[string]string) {
 	var in signalSource
 	_ = decodeSource(raw, &in)
-	return in.Signal, nil
+	words := signalWords[in.Signal]
+	return words.name, words.unit, nil
 }

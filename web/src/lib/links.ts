@@ -116,6 +116,13 @@ export function knowledgeLink(knowledgeId: string) {
   return { to: "/knowledge/$knowledgeId", params: { knowledgeId } } as const
 }
 
+export function knowledgeProposalLink(proposalId: string) {
+  return {
+    to: "/knowledge/proposals/$proposalId",
+    params: { proposalId },
+  } as const
+}
+
 export function proposalPath(proposalId: string): string {
   return path("proposals", proposalId)
 }

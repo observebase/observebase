@@ -48,7 +48,7 @@ func TestTheStoreKeepsTheUsersOfOneIssuer(t *testing.T) {
 	if _, total, err := s.page(t.Context(), 0, 0); err != nil || total != 1 {
 		t.Errorf("%d users are left, %v, want 1", total, err)
 	}
-	if problems := extensiontest.IsolationProblems(t, d, extensiontest.Tables{Shared: map[string]string{"eescim_users": "The users whom an identity provider manages belong to the server, as those of the table users do."}}); len(problems) > 0 {
+	if problems := extensiontest.IsolationProblems(t, d, extensiontest.Tables{Shared: map[string]string{"eescim_users": "The users whom an identity provider manages belong to the server, as those of the table users do.", "eescim_groups": "Which user groups an identity provider made; the groups themselves are in the table teams."}}); len(problems) > 0 {
 		t.Error(problems)
 	}
 }

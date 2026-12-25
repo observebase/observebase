@@ -54,7 +54,7 @@ func TestTheNewestIssuedLicenseThatRunsIsInUse(t *testing.T) {
 		}
 	}
 	other := long
-	other.Features = []Feature{"scim"}
+	other.Features = []Feature{"other"}
 	if judge([]Held{other}, now, Accounts{}).Edition().MultiWorkspace {
 		t.Error("a license without the feature allows several workspaces")
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/notifications"
+	"github.com/observebase/observebase/internal/timeline"
 	"github.com/observebase/observebase/internal/workspace"
 )
 
@@ -49,6 +50,9 @@ func (s *store) apply(ctx context.Context, by actor.Actor, reports []report, now
 		if err := q.LockAlertSource(ctx, workspace.LockKey(ctx, "alerts:"+by.ID)); err != nil {
 			return err
 		}
+		if err := holdObservations(ctx, q, source.ID, reports); err != nil {
+			return err
+		}
 		var opened []pgtype.UUID
 		for _, r := range reports {
 			id, changed, err := applyOne(ctx, q, by, source, r, now)
@@ -66,6 +70,14 @@ func (s *store) apply(ctx context.Context, by actor.Actor, reports []report, now
 		return Received{}, fmt.Errorf("store alerts: %w", err)
 	}
 	return out, nil
+}
+
+func holdObservations(ctx context.Context, q *dbsqlc.Queries, source pgtype.UUID, reports []report) error {
+	fingerprints := make([]string, len(reports))
+	for i, r := range reports {
+		fingerprints[i] = r.fingerprint
+	}
+	return timeline.HoldReports(ctx, q, source, fingerprints)
 }
 
 func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source actor.Columns, r report, now time.Time) (pgtype.UUID, change, error) {
@@ -105,6 +117,9 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 		})
 	}
 	if err != nil || changed == unchanged {
+		return row.ID, changed, err
+	}
+	if err := timeline.AlertChanged(ctx, q, row.ID); err != nil {
 		return row.ID, changed, err
 	}
 	typ := activity.TypeAlertOpened

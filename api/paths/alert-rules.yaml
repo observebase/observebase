@@ -2,6 +2,8 @@ alert-rules:
   get:
     operationId: listAlertRules
     x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [list_alert_rules]
     summary: List alert rules by name.
     responses:
       "200":

@@ -10,7 +10,7 @@ import { must } from "../must"
 import { prepareFrames } from "../transforms"
 import { forceLayout } from "./force-layout"
 import { graphModel, maxNodes, missingFramesReason } from "./graph-model"
-import { gridLayout, layeredLayout } from "./layout"
+import { edgeKey, gridLayout, layeredLayout } from "./layout"
 import { initialView, maxZoom, minZoom, wheelFactor, zoomView } from "./zoom"
 
 preparePanelEnvironment(800, 500)
@@ -107,6 +107,86 @@ describe("node graph panel", () => {
     expect(screen.queryByRole("region", { name: "Details" })).toBeNull()
   })
 
+  it("draws no connection behind the services and names it passes", async () => {
+    await renderPanel(graph(), [
+      frame([str("id", ["a", "b", "c", "d"])]),
+      frame([
+        str("source", ["a", "b", "a", "c", "d"]),
+        str("target", ["b", "c", "c", "a", "b"]),
+      ]),
+    ])
+    const at = new Map(
+      ["a", "b", "c", "d"].map((id) => {
+        const place = must(
+          svg().querySelector(`[data-node="${id}"]`) ?? undefined
+        ).getAttribute("transform")
+        const [, x, y] = must(
+          /^translate\((\S+) (\S+)\)$/.exec(place ?? "") ?? undefined
+        )
+        return [id, { x: Number(x), y: Number(y) }]
+      })
+    )
+    const middle = must(at.get("b"))
+    for (const [name, way] of [
+      ["Connection a to c", 1],
+      ["Connection c to a", -1],
+    ] as const) {
+      const path = must(
+        screen.getByRole("button", { name }).querySelector("path") ?? undefined
+      ).getAttribute("d")
+      const [, y, end] = must(
+        / (\S+) H (\S+) C [^H]+ H \S+$/.exec(path ?? "") ?? undefined
+      )
+      expect(Number(end)).toBe(middle.x + way * 60)
+      expect(Number(y) < middle.y - 36 || Number(y) > middle.y + 66).toBe(true)
+    }
+  })
+
+  it("keeps the stats of connections that share a lane apart", async () => {
+    await renderPanel(graph(), [
+      frame([str("id", ["a", "b", "c", "d"])]),
+      frame([
+        str("source", ["a", "b", "d", "a", "d"]),
+        str("target", ["b", "c", "b", "c", "c"]),
+        num("mainStat", [1, 2, 3, 4, 5]),
+      ]),
+    ])
+    const places = [...svg().querySelectorAll("[data-edge] text")].map(
+      (text) =>
+        `${text.getAttribute("x") ?? ""} ${text.getAttribute("y") ?? ""}`
+    )
+    expect(places).toHaveLength(5)
+    expect(new Set(places).size).toBe(5)
+  })
+
+  it("keeps the lowest service and its owner off the edge", async () => {
+    const count = 12
+    const ids = Array.from({ length: count }, (_, i) => `n${String(i)}`)
+    await renderPanel(graph(), [
+      frame([str("id", ids), str("subtitle", ids)]),
+      frame([
+        str(
+          "source",
+          ids.slice(1).map(() => "n0")
+        ),
+        str("target", ids.slice(1)),
+      ]),
+    ])
+    const [, height, scale, center] = must(
+      /^translate\(\S+ (\S+)\) scale\((\S+)\) translate\(\S+ (\S+)\)$/.exec(
+        transform()
+      ) ?? undefined
+    )
+    const lowest = Math.max(
+      ...[...svg().querySelectorAll("[data-node]")].map((node) =>
+        Number(/ (\S+)\)$/.exec(node.getAttribute("transform") ?? "")?.[1])
+      )
+    )
+    const bottom =
+      Number(height) + Number(scale) * (lowest + 66 + Number(center))
+    expect(Number(height) * 2 - bottom).toBeGreaterThanOrEqual(15.9)
+  })
+
   it("zooms with the toolbar and the wheel and pans by dragging", async () => {
     const { user } = await renderPanel(graph({ wheelZoom: true }), [
       nodes,
@@ -187,7 +267,7 @@ describe("graph model", () => {
       { source: "b", target: "c" },
       { source: "c", target: "a" },
     ]
-    const layered = layeredLayout(services, links)
+    const layered = layeredLayout(services, links).points
     expect(must(layered.get("b")).x).toBeGreaterThan(must(layered.get("a")).x)
     expect([...gridLayout(services).values()]).toEqual([
       { x: 0, y: 0 },
@@ -210,6 +290,42 @@ describe("graph model", () => {
         )
       ).size
     ).toBe(4)
+  })
+
+  it("sends connections that skip layers through lanes between the services", () => {
+    const services = ["a", "b", "c"].map((id) => ({ id, title: id }))
+    const { points, lanes } = layeredLayout(services, [
+      { source: "a", target: "b" },
+      { source: "b", target: "c" },
+      { source: "a", target: "c" },
+      { source: "c", target: "a" },
+    ])
+    expect(lanes.get(edgeKey({ source: "a", target: "b" }))).toEqual([])
+    const there = must(lanes.get(edgeKey({ source: "a", target: "c" })))
+    const back = must(lanes.get(edgeKey({ source: "c", target: "a" })))
+    expect(there).toHaveLength(1)
+    expect(back).toHaveLength(1)
+    const heights = [there[0], back[0], points.get("b")].map(
+      (point) => must(point).y
+    )
+    expect(new Set(heights).size).toBe(3)
+  })
+
+  it("lays out the largest graph with many skipped layers", () => {
+    const services = Array.from({ length: maxNodes }, (_, i) => ({
+      id: String(i),
+      title: String(i),
+    }))
+    const links = services.flatMap((_, from) =>
+      [1, 2, 50, 150].flatMap((step) =>
+        from + step < maxNodes
+          ? [{ source: String(from), target: String(from + step) }]
+          : []
+      )
+    )
+    const { points, lanes } = layeredLayout(services, links)
+    expect(points.size).toBe(maxNodes)
+    expect(lanes.size).toBe(links.length)
   })
 
   it("zooms within limits around an anchor", () => {

@@ -205,6 +205,26 @@ describe("Alert page", () => {
     ).toBeNull()
   })
 
+  it("links the service and only web addresses among the annotations", async () => {
+    const runbook = "https://wiki.example.com/disk-full"
+    app(`/alerts/${diskId}`, {
+      [`GET /alerts/${diskId}`]: alert({
+        annotations: {
+          runbook_url: runbook,
+          script: "javascript:alert(1)",
+          path: "/runbooks/disk",
+          advice: `${runbook} says how`,
+        },
+      }),
+    })
+    expect(
+      await screen.findByRole("link", { name: "postgres" })
+    ).toHaveAttribute("href", "/services?q=postgres")
+    const annotations = screen.getByRole("region", { name: "Annotations" })
+    const links = within(annotations).getAllByRole("link")
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([runbook])
+  })
+
   it("says when an alert is gone", async () => {
     app(`/alerts/${diskId}`, {
       [`GET /alerts/${diskId}`]: problem(404, "not_found"),

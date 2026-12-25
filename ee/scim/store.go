@@ -125,3 +125,30 @@ func (s store) forget(ctx context.Context, id uuid.UUID) error {
 		return err
 	})
 }
+
+type groupRecord struct {
+	ID         uuid.UUID
+	ExternalID string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+func (s store) groups(ctx context.Context) (found []groupRecord, err error) {
+	err = s.db.ReadAcrossWithin(ctx, readTimeout, func(q workspaces.Rows) error {
+		rows, err := q.Query(ctx, `SELECT group_id, external_id, created_at, updated_at FROM eescim_groups WHERE issuer = $1 ORDER BY created_at, group_id`, s.issuer)
+		if err != nil {
+			return err
+		}
+		found, err = pgx.CollectRows(rows, pgx.RowToStructByPos[groupRecord])
+		return err
+	})
+	return found, err
+}
+
+func (s store) saveGroup(ctx context.Context, id uuid.UUID, externalID string) error {
+	return s.db.InOwnerSQL(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO eescim_groups (group_id, issuer, external_id) VALUES ($1, $2, $3)
+			ON CONFLICT (group_id) DO UPDATE SET external_id = EXCLUDED.external_id, updated_at = now() WHERE eescim_groups.issuer = EXCLUDED.issuer`, id, s.issuer, externalID)
+		return err
+	})
+}

@@ -161,7 +161,7 @@ Every path is under `/api/v1`.
 | `GET /agents/service-accounts` | Planned | Planned |
 | `GET /agents/working` | Planned | Planned |
 | `PATCH /agents/{id}` | `set_agent_run_wait`, but human-only for [A2A agents](#a2a-agents) | `observebase agents run-wait` |
-| `GET /alert-rules` | Planned | Planned |
+| `GET /alert-rules` | `list_alert_rules` | Planned |
 | `POST /alert-rules` | Planned | Planned |
 | `DELETE /alert-rules/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `GET /alert-rules/{id}` | Planned | Planned |
@@ -440,6 +440,7 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/reopen` | `reopen_observation` | `observebase o reopen` |
 | `POST /observations/{id}/resolve` | `resolve_observation` | `observebase o resolve` |
 | `POST /observations/{id}/restore` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase trash restore` |
+| `GET /observations/{id}/timeline` | Planned | Planned |
 | `GET /outbound-domains` | Human-only: [Administration](#administration) | Planned |
 | `POST /outbound-domains` | Human-only: [Administration](#administration) | Human-only: [Kept in the browser](#kept-in-the-browser) |
 | `DELETE /outbound-domains/{domain}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Human-only: [Kept in the browser](#kept-in-the-browser) |
@@ -567,6 +568,7 @@ These MCP tools have no API operation of their own.
 | Tool | Why |
 | --- | --- |
 | `call_mcp_tool` | It calls a tool of an outside MCP server for an agent; a person calls that server directly. |
+| `check_change` | It tells an agent that writes code what its change touches; a person reads the service map and each service's page. |
 | `claim_run` | Only an agent claims a run and works on it, over MCP. |
 | `find_existing` | It tells an agent that a dashboard already answers a request before it builds one; a person searches. |
 | `find_mcp_tools` | It finds a tool of an outside MCP server for an agent to call. |

@@ -279,7 +279,7 @@ const listAlerts = `-- name: ListAlerts :many
 SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at FROM alerts
 WHERE ($1::text = '' OR state = $1::text)
   AND ($2::text = '' OR severity = $2::text)
-  AND ($3::text = '' OR service = $3::text)
+  AND ($3::text = '' OR lower(service) = lower($3::text))
   AND ($4::timestamptz IS NULL
     OR (started_at, id) < ($4::timestamptz, $5::uuid))
 ORDER BY started_at DESC, id DESC

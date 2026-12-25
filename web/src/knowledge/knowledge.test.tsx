@@ -7,14 +7,16 @@ import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
 
 import {
   changesOf,
+  choicesFor,
   draftErrors,
   draftOf,
   parseKnowledgeFilter,
   parseServices,
 } from "./entry"
-import type { KnowledgeEntry } from "./queries"
+import type { KnowledgeEntry, KnowledgeProposal } from "./queries"
 
 const entryId = "0a1b2c3d-0000-4000-8000-0000000000a1"
+const proposalId = "0a1b2c3d-0000-4000-8000-0000000000b1"
 
 const content = {
   kind: "runbook" as const,
@@ -37,6 +39,32 @@ function entry(patch: Partially<KnowledgeEntry> = {}) {
   })
 }
 
+function suggestion(patch: Partially<KnowledgeProposal> = {}) {
+  return fixture(componentSchemas.KnowledgeProposal, {
+    id: proposalId,
+    kind: "knowledge",
+    knowledge_id: null,
+    entry_kind: "runbook",
+    state: "open",
+    title: content.title,
+    summary: content.title,
+    revision: 1,
+    base_version: null,
+    latest_version: null,
+    close_reason: null,
+    closed_by: null,
+    entry: content,
+    base: null,
+    current: null,
+    changed: ["kind", "title", "body", "services"],
+    conflicts: [],
+    allowed_actions: ["merge", "discard"],
+    ...patch,
+  })
+}
+
+const merged = suggestion({ state: "merged", knowledge_id: entryId })
+
 function list(entries: unknown[], may: { create: boolean; suggest: boolean }) {
   return {
     knowledge: entries,
@@ -53,6 +81,7 @@ function app(url: string, routes: Routes = {}) {
     principal: asRole("editor"),
     routes: {
       "GET /knowledge": list([entry()], editor),
+      "GET /knowledge/proposals": { proposals: [], next_cursor: null },
       [`GET /knowledge/${entryId}`]: entry(),
       ...routes,
     },
@@ -60,8 +89,13 @@ function app(url: string, routes: Routes = {}) {
 }
 
 describe("Knowledge page", () => {
-  it("lists entries", async () => {
-    app("/knowledge")
+  it("lists entries and what waits for review", async () => {
+    app("/knowledge", {
+      "GET /knowledge/proposals": {
+        proposals: [suggestion({ title: "Drain the queue" })],
+        next_cursor: null,
+      },
+    })
     const entries = await screen.findByRole("list", {
       name: "Runbooks and lessons",
     })
@@ -69,6 +103,26 @@ describe("Knowledge page", () => {
       "href",
       `/knowledge/${entryId}`
     )
+    const waiting = await screen.findByRole("list", {
+      name: "Suggestions waiting for review",
+    })
+    expect(within(waiting).getByRole("link")).toHaveTextContent(
+      "Drain the queueNew runbook"
+    )
+    expect(screen.getByRole("link", { name: "New entry" })).toBeInTheDocument()
+  })
+
+  it("offers a Commenter to suggest and a Viewer nothing", async () => {
+    const first = app("/knowledge", {
+      "GET /knowledge": list([], { create: false, suggest: true }),
+    })
+    await screen.findByRole("link", { name: "Suggest an entry" })
+    first.unmount()
+    app("/knowledge", {
+      "GET /knowledge": list([], { create: false, suggest: false }),
+    })
+    await screen.findByText("No knowledge yet.")
+    expect(screen.queryByRole("link", { name: /entry/ })).toBeNull()
   })
 
   it("sends the filters of the address", async () => {
@@ -92,31 +146,33 @@ describe("An entry", () => {
     expect(screen.getByText("Approved by Grace Hopper")).toBeInTheDocument()
   })
 
-  it("sends only what changed, and says when someone else changed it first", async () => {
+  it("warns of each change by someone else before it goes over it", async () => {
     let version = 1
     const { user, calls, queryClient } = app(`/knowledge/${entryId}`, {
       [`GET /knowledge/${entryId}`]: () => entry({ version }),
-      [`PATCH /knowledge/${entryId}`]: () => {
-        return calls("PATCH", `/knowledge/${entryId}`).length === 1
+      [`PATCH /knowledge/${entryId}`]: () =>
+        calls("PATCH", `/knowledge/${entryId}`).length < 3
           ? problem(409, "knowledge_changed")
-          : entry({ version: 3, title: "Pool full" })
-      },
+          : entry({ version: 4, title: "Pool full" }),
     })
+    const save = () => user.click(screen.getByRole("button", { name: "Save" }))
     await user.click(await screen.findByRole("button", { name: "Edit" }))
     const title = screen.getByRole("textbox", { name: "Title" })
     await user.clear(title)
     await user.type(title, "Pool full")
-    version = 2
-    await act(() => queryClient.invalidateQueries())
-    await user.click(screen.getByRole("button", { name: "Save" }))
-    await screen.findByText(/Someone changed this entry/)
-    await user.click(screen.getByRole("button", { name: "Save" }))
+    for (version of [2, 3]) {
+      await act(() => queryClient.invalidateQueries())
+      await save()
+      await screen.findByText(/Someone changed this entry/)
+    }
+    await save()
     await screen.findByRole("button", { name: "Edit" })
     expect(
       calls("PATCH", `/knowledge/${entryId}`).map((call) => call.body)
     ).toEqual([
       { version: 1, title: "Pool full" },
       { version: 2, title: "Pool full" },
+      { version: 3, title: "Pool full" },
     ])
   })
 
@@ -191,6 +247,94 @@ describe("A new entry", () => {
   })
 })
 
+describe("A suggestion", () => {
+  it("opens from the shared proposal address and merges into an entry", async () => {
+    const { user, calls, router } = app(`/proposals/${proposalId}`, {
+      [`GET /proposals/${proposalId}`]: suggestion(),
+      [`POST /proposals/${proposalId}/merge`]: () => Response.json(merged),
+    })
+    await screen.findByText(/New runbook, waiting for review/)
+    expect(router.state.location.pathname).toBe(
+      `/knowledge/proposals/${proposalId}`
+    )
+    await user.click(screen.getByRole("button", { name: "Merge" }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/knowledge/${entryId}`)
+    )
+    expect(calls("POST", `/proposals/${proposalId}/merge`)[0]?.body).toEqual({
+      revision: 1,
+    })
+  })
+
+  it("asks for a side of each conflict before it merges", async () => {
+    let version = 2
+    const { user, calls, queryClient } = app(
+      `/knowledge/proposals/${proposalId}`,
+      {
+        [`GET /proposals/${proposalId}`]: () =>
+          suggestion({
+            knowledge_id: entryId,
+            base_version: 1,
+            latest_version: version,
+            entry: { ...content, body: "Raise it to 50." },
+            base: { ...content, body: "Raise it." },
+            current: { ...content, body: "Raise it to 20." },
+            changed: ["body"],
+            conflicts: ["body"],
+          }),
+        [`POST /proposals/${proposalId}/merge`]: () => Response.json(merged),
+      }
+    )
+    expect(await screen.findByText(/^\+ Raise it to 50/)).toBeInTheDocument()
+    expect(screen.getByText("Raise it to 20.")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Merge" }))
+    expect(calls("POST", `/proposals/${proposalId}/merge`)).toHaveLength(0)
+    const take = () =>
+      user.click(screen.getByRole("radio", { name: "Take this suggestion's" }))
+    await take()
+    version = 3
+    await act(() => queryClient.invalidateQueries())
+    await user.click(screen.getByRole("button", { name: "Merge" }))
+    expect(calls("POST", `/proposals/${proposalId}/merge`)).toHaveLength(0)
+    await take()
+    await user.click(screen.getByRole("button", { name: "Merge" }))
+    await waitFor(() =>
+      expect(calls("POST", `/proposals/${proposalId}/merge`)[0]?.body).toEqual({
+        revision: 1,
+        choices: [{ kind: "field", id: "body", take: "theirs" }],
+      })
+    )
+  })
+
+  it("names the version it started from", async () => {
+    const { user, calls } = app(`/knowledge/${entryId}`, {
+      [`GET /knowledge/${entryId}`]: entry({ allowed_actions: ["suggest"] }),
+      "POST /knowledge/proposals": suggestion(),
+      [`GET /proposals/${proposalId}`]: suggestion(),
+    })
+    await user.click(await screen.findByRole("button", { name: /^Suggest/ }))
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "!")
+    await user.click(screen.getByRole("button", { name: "Suggest change" }))
+    await screen.findByText(/New runbook, waiting for review/)
+    expect(calls("POST", "/knowledge/proposals")[0]?.body).toEqual({
+      knowledge_id: entryId,
+      version: 1,
+      title: "Pool is full!",
+    })
+  })
+
+  it("leaves merging to a user who can edit", async () => {
+    app(`/knowledge/proposals/${proposalId}`, {
+      [`GET /proposals/${proposalId}`]: suggestion({
+        allowed_actions: ["discard"],
+      }),
+    })
+    await screen.findByText(/Only a user who can edit knowledge/)
+    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument()
+  })
+})
+
 describe("the filters of the address", () => {
   it("drop what is not known or empty", () => {
     expect(
@@ -205,6 +349,10 @@ describe("the entry rules", () => {
     expect(changesOf(content, { ...content, services: [] })).toEqual({
       services: [],
     })
+    expect(choicesFor(["body"], {})).toBeNull()
+    expect(choicesFor(["body"], { body: "ours" })).toEqual([
+      { field: "body", take: "ours" },
+    ])
   })
 
   it("refuses too many services", () => {

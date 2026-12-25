@@ -47,6 +47,7 @@ const kindWords: Record<TargetKind, string> = {
   custom_agent: "a custom agent",
   folder: "a folder",
   home_dashboard: "a home dashboard",
+  alert: "an alert",
 }
 
 const reasonLabels: Record<InboxReason, string> = {

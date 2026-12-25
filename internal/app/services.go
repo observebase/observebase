@@ -165,7 +165,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 		annotations:   annotationsService,
 		alerts:        alertsService,
 		knowledge:     knowledgeService,
-		alertRules:    alertrules.New(alertrules.Deps{DB: c.database, Alerts: alertsService, Signals: signalsService, Logger: c.logger}),
+		alertRules:    alertrules.New(alertrules.Deps{DB: c.database, Alerts: alertsService, Signals: signalsService, Panels: alertrules.Panels{Dashboards: dashboardsService, Folders: c.folders, Runner: runner}, Logger: c.logger}),
 		activity:      activityStore,
 		links:         linkBase,
 		search:        searchService,

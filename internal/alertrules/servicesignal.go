@@ -93,8 +93,8 @@ func (k serviceSignal) read(ctx context.Context, raw json.RawMessage, now time.T
 	return out, nil
 }
 
-func (serviceSignal) describe(raw json.RawMessage) string {
+func (serviceSignal) describe(raw json.RawMessage) (string, map[string]string) {
 	var in signalSource
 	_ = decodeSource(raw, &in)
-	return in.Signal
+	return in.Signal, nil
 }

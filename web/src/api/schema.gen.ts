@@ -5866,14 +5866,20 @@ export interface components {
             alerts: components["schemas"]["Alert"][];
             next_cursor: string | null;
         };
-        AlertRuleSource: {
+        AlertRuleSource: components["schemas"]["AlertRuleSignalSource"] | components["schemas"]["AlertRulePanelSource"];
+        AlertRulePanelSource: {
+            dashboard_id: string;
+            panel_id: string;
+            window_seconds?: number;
+        };
+        AlertRuleSignalSource: {
             datasource_uid: string;
             signal: "error_rate" | "p95_latency_ms" | "request_rate";
             service?: string;
         };
         AlertRuleCreate: {
             name: string;
-            kind: "service_signal";
+            kind: "service_signal" | "panel";
             source: components["schemas"]["AlertRuleSource"];
             comparison: "above" | "below";
             threshold: number;
@@ -5895,7 +5901,7 @@ export interface components {
         AlertRule: {
             id: string;
             name: string;
-            kind: "service_signal";
+            kind: "service_signal" | "panel";
             source: components["schemas"]["AlertRuleSource"];
             comparison: "above" | "below";
             threshold: number;
@@ -5904,7 +5910,7 @@ export interface components {
             severity: string | null;
             state: "active" | "paused";
             status: "ok" | "pending" | "firing" | "no_data" | "error";
-            problem: "source_unreadable" | "read_failed" | "too_many_series" | null;
+            problem: "source_unreadable" | "read_failed" | "too_many_series" | "duplicate_series" | null;
             series: {
                 labels: {
                     [key: string]: string;

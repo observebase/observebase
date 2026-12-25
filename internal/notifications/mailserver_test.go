@@ -3,8 +3,10 @@ package notifications
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -18,6 +20,7 @@ import (
 	"github.com/observebase/observebase/internal/egress/domains"
 	"github.com/observebase/observebase/internal/logtest"
 	"github.com/observebase/observebase/internal/sealed"
+	"github.com/observebase/observebase/internal/workspace"
 )
 
 func TestMain(m *testing.M) {
@@ -36,10 +39,27 @@ func (allowlist) Allowed(context.Context) (domains.List, error) {
 	return domains.List{p}, err
 }
 
+type outbox struct {
+	sent []egress.Mail
+	err  error
+	stop func()
+}
+
+func (o *outbox) SendMail(_ context.Context, m egress.Mail) error {
+	o.sent = append(o.sent, m)
+	if o.stop != nil {
+		o.stop()
+		return context.Canceled
+	}
+	return o.err
+}
+
 type env struct {
 	t      *testing.T
 	d      *dbtest.Database
 	svc    *Service
+	worker *Worker
+	out    *outbox
 	logs   *logtest.Capture
 	router *gin.Engine
 	caller auth.Principal
@@ -48,14 +68,20 @@ type env struct {
 func newEnv(t *testing.T, key sealed.Key) *env {
 	t.Helper()
 	logger, logs := logtest.New()
-	e := &env{t: t, d: dbtest.New(t), logs: logs, caller: auth.Principal{Kind: auth.KindUser, ID: uuid.NewString(), Name: "Ada", Role: auth.RoleAdmin}}
+	e := &env{t: t, d: dbtest.New(t), out: &outbox{}, logs: logs, caller: auth.Principal{Kind: auth.KindUser, ID: uuid.NewString(), Name: "Ada", Role: auth.RoleAdmin}}
 	e.svc = NewService(Deps{DB: e.d.DB, Domains: allowlist{}, Key: key, Logger: logger})
+	e.worker = e.workerWith(key, logger)
 	e.router = gin.New()
 	e.router.Use(func(c *gin.Context) {
 		c.Request = c.Request.WithContext(auth.WithPrincipal(c.Request.Context(), e.caller))
 	})
 	NewHandler(e.svc, logger).Register(auth.NewRoutes(e.router.Group("/api/v1")))
 	return e
+}
+
+func (e *env) workerWith(key sealed.Key, logger *slog.Logger) *Worker {
+	return NewWorker(WorkerDeps{DB: e.d.DB, Sender: e.out, Key: key, Served: workspace.NewServed(workspace.Default()), Logger: logger,
+		Base: func(context.Context) *url.URL { return &url.URL{Scheme: "https", Host: "observebase.example.com"} }})
 }
 
 func (e *env) do(method, path, body string) (int, map[string]any) {
@@ -168,5 +194,10 @@ func TestOnAServerWithSeveralWorkspacesOnlyASuperuserSavesAPrivateMailServer(t *
 	e.want(http.MethodPut, "/mail-server", private, http.StatusOK, "")
 	e.caller.Role = auth.RoleAdmin
 	e.want(http.MethodPut, "/mail-server", server(`"allow_private":true,"from_address":"pager@example.com"`), http.StatusOK, "")
+	e.want(http.MethodPost, "/notifications/test", `{"user_id":"`+e.user("grace")+`"}`, http.StatusAccepted, "")
+	e.worker.pass(t.Context())
+	if len(e.out.sent) != 1 || e.out.sent[0].Reach != egress.ReachPrivate {
+		t.Errorf("sent = %+v, want the Superuser's grant kept", e.out.sent)
+	}
 	e.want(http.MethodPut, "/mail-server", server(`"allow_private":true,"host":"other.example.com"`), http.StatusForbidden, egress.CodePrivateAddress)
 }

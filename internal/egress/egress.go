@@ -104,6 +104,7 @@ type Client struct {
 	failures  *ttlcache.Cache[string, error]
 	group     *ttlcache.Group[visited]
 	slots     chan struct{}
+	mails     chan struct{}
 }
 
 type visited struct {
@@ -169,6 +170,7 @@ func newClient(allow Allowlist, opts Options, dial dials, roots *x509.CertPool) 
 		failures:  ttlcache.New[string, error]("egress_failures", failureTTL, failureBytes),
 		group:     ttlcache.NewGroup[visited](fetchTimeout, opts.Logger),
 		slots:     make(chan struct{}, maxConcurrent),
+		mails:     make(chan struct{}, maxConcurrent),
 	}
 }
 

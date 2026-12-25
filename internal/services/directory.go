@@ -187,6 +187,13 @@ func (d *Directory) Create(ctx context.Context, by auth.Principal, name string, 
 	}
 	var id pgtype.UUID
 	err = d.write(ctx, by, change.Owner, func(q *dbsqlc.Queries, who actor.Actor) error {
+		declared, err := q.CountDeclaredServices(ctx)
+		if err != nil {
+			return err
+		}
+		if declared >= maxStored {
+			return ErrFull
+		}
 		if id, err = q.DeclareService(ctx, params); errors.Is(err, pgx.ErrNoRows) {
 			return ErrExists
 		}
@@ -257,22 +264,25 @@ func changeOf(row dbsqlc.Service, change Change) (next dbsqlc.ChangeServiceParam
 }
 
 func (d *Directory) Delete(ctx context.Context, by auth.Principal, id pgtype.UUID) error {
-	current, _, err := d.Get(ctx, id)
-	if err != nil {
+	if _, _, err := d.Get(ctx, id); err != nil {
 		return err
 	}
 	if err := mayEdit(by); err != nil {
 		return err
 	}
 	return d.write(ctx, by, nil, func(q *dbsqlc.Queries, who actor.Actor) error {
-		n, err := q.DeleteService(ctx, id)
+		row, err := q.DeleteService(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return ErrNotFound
+		data := eventData{Title: row.Name}
+		if !row.Declared {
+			return activity.AuditAlone(ctx, q, activity.Entry{Type: activity.TypeServiceDeleted, TargetID: id, Actor: who, Data: data})
 		}
-		return record(ctx, q, activity.TypeServiceDeleted, id, who, eventData{Title: current.Name})
+		return record(ctx, q, activity.TypeServiceDeleted, id, who, data)
 	})
 }
 

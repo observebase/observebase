@@ -68,7 +68,7 @@ services:
       "413":
         $ref: "../openapi.yaml#/components/responses/TooLarge"
       "422":
-        description: "`invalid_service`: the name, the owner or a link breaks a rule."
+        description: "`invalid_service`: the name, the owner or a link breaks a rule. `too_many_services`: people and agents already added 5,000."
         content:
           application/json:
             schema:

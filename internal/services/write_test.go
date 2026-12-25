@@ -59,6 +59,10 @@ func TestAnOwnerWhoLeavesNoLongerOwns(t *testing.T) {
 	viewer := w.users["viewer"].ID
 	byUser := w.do("editor", http.MethodPost, "", `{"name":"a","owner":{"kind":"user","id":"`+viewer+`"}}`, http.StatusCreated)["id"].(string)
 	byGroup := w.do("editor", http.MethodPost, "", `{"name":"b","owner":{"kind":"user_group","id":"`+group+`"}}`, http.StatusCreated)["id"].(string)
+	w.db.Exec(t, `UPDATE users SET deactivated_at = now() WHERE id = $1`, viewer)
+	want(t, "a deactivated user", []any{w.do("editor", http.MethodGet, "/"+byUser, "", http.StatusOK)["owner"], w.listed("editor", "?owner=user:"+viewer)}, []any{nil, []string{}})
+	w.do("editor", http.MethodPatch, "/"+byGroup, `{"owner":{"kind":"user","id":"`+viewer+`"}}`, http.StatusUnprocessableEntity)
+	w.db.Exec(t, `UPDATE users SET deactivated_at = NULL WHERE id = $1`, viewer)
 	w.db.Exec(t, `DELETE FROM workspace_members WHERE user_id = $1`, viewer)
 	w.db.Exec(t, `DELETE FROM teams WHERE id = $1`, group)
 	for _, id := range []string{byUser, byGroup} {
@@ -136,6 +140,25 @@ func TestAWriteTellsNothingOfAHiddenService(t *testing.T) {
 	made := w.do("editor", http.MethodPost, "", `{"name":"Vault"}`, http.StatusCreated)
 	want(t, "what the Editor sees of it", []any{made["name"], made["called_by"], made["sources"], made["last_seen_at"]}, []any{"Vault", []any{}, []any{}, nil})
 	w.do("editor", http.MethodPost, "", `{"name":"vault"}`, http.StatusConflict)
+}
+
+func TestDeletingAServiceThatNobodyAddedIsOnlyAudited(t *testing.T) {
+	t.Parallel()
+	w := newAPI(t, source("closed", datasource.AudienceAdmins, &fakeSource{kind: "jaeger", listed: []string{"vault"}}))
+	w.discover()
+	w.do("admin", http.MethodDelete, "/"+w.stored(`SELECT id::text FROM services`)[0], "", http.StatusNoContent)
+	added := w.do("editor", http.MethodPost, "", `{"name":"web"}`, http.StatusCreated)["id"].(string)
+	w.do("editor", http.MethodDelete, "/"+added, "", http.StatusNoContent)
+	want(t, "what everyone reads", w.stored(`SELECT type || ' ' || (data->>'title') FROM activity ORDER BY seq`), []string{"service.created web", "service.deleted web"})
+	want(t, "the audit record", w.stored(`SELECT target_name FROM audit_events WHERE action = 'service.delete' ORDER BY target_name`), []string{"vault", "web"})
+}
+
+func TestAnAddedServiceIsRefusedAtTheLimit(t *testing.T) {
+	t.Parallel()
+	w := newAPI(t)
+	w.db.Exec(t, `INSERT INTO services (workspace_id, name, declared) SELECT '00000000-0000-0000-0000-000000000001', 'service-' || n, n > 1 FROM generate_series(1, 5000) n`)
+	w.do("editor", http.MethodPost, "", `{"name":"a"}`, http.StatusCreated)
+	want(t, "one too many", w.do("editor", http.MethodPost, "", `{"name":"b"}`, http.StatusUnprocessableEntity)["code"], any("too_many_services"))
 }
 
 func TestAWriteThatCannotBeSavedFails(t *testing.T) {

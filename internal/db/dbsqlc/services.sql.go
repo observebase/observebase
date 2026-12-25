@@ -53,13 +53,25 @@ func (q *Queries) ChangeService(ctx context.Context, arg ChangeServiceParams) er
 	return err
 }
 
+const countDeclaredServices = `-- name: CountDeclaredServices :one
+SELECT count(*)::integer FROM services WHERE declared
+`
+
+func (q *Queries) CountDeclaredServices(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countDeclaredServices)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countServices = `-- name: CountServices :one
 SELECT count(*)::integer
 FROM services s
 LEFT JOIN workspace_members m ON m.user_id = s.owner_user_id AND m.state = 'active' AND m.workspace_id = s.workspace_id
+LEFT JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
 WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY($1::text[])))
   AND ($2::text = '' OR position(lower($2::text) IN lower(s.name)) > 0)
-  AND ($3::uuid IS NULL OR m.user_id = $3::uuid)
+  AND ($3::uuid IS NULL OR u.id = $3::uuid)
   AND ($4::uuid IS NULL OR s.owner_team_id = $4::uuid)
 `
 
@@ -124,20 +136,26 @@ func (q *Queries) DeclareService(ctx context.Context, arg DeclareServiceParams) 
 	return id, err
 }
 
-const deleteService = `-- name: DeleteService :execrows
-DELETE FROM services WHERE id = $1
+const deleteService = `-- name: DeleteService :one
+DELETE FROM services WHERE id = $1 RETURNING name, declared
 `
 
-func (q *Queries) DeleteService(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteService, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type DeleteServiceRow struct {
+	Name     string
+	Declared bool
+}
+
+func (q *Queries) DeleteService(ctx context.Context, id pgtype.UUID) (DeleteServiceRow, error) {
+	row := q.db.QueryRow(ctx, deleteService, id)
+	var i DeleteServiceRow
+	err := row.Scan(&i.Name, &i.Declared)
+	return i, err
 }
 
 const isActiveMember = `-- name: IsActiveMember :one
-SELECT EXISTS (SELECT 1 FROM workspace_members WHERE user_id = $1 AND state = 'active' AND workspace_id = current_setting('observebase.workspace_id')::uuid)
+SELECT EXISTS (
+  SELECT 1 FROM workspace_members m JOIN users u ON u.id = m.user_id
+  WHERE m.user_id = $1 AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid AND u.deactivated_at IS NULL)
 `
 
 func (q *Queries) IsActiveMember(ctx context.Context, userID pgtype.UUID) (bool, error) {
@@ -323,16 +341,16 @@ func (q *Queries) ListServiceSources(ctx context.Context, arg ListServiceSources
 
 const listServices = `-- name: ListServices :many
 SELECT s.id, s.name, s.links,
-  m.user_id AS owner_user_id, coalesce(nullif(u.name, ''), u.email, '')::text AS owner_user_name,
+  u.id AS owner_user_id, coalesce(nullif(u.name, ''), u.email, '')::text AS owner_user_name,
   s.owner_team_id, coalesce(t.name, '')::text AS owner_team_name
 FROM services s
 LEFT JOIN workspace_members m ON m.user_id = s.owner_user_id AND m.state = 'active' AND m.workspace_id = s.workspace_id
-LEFT JOIN users u ON u.id = m.user_id
+LEFT JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
 LEFT JOIN teams t ON t.id = s.owner_team_id
 WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY($1::text[])))
   AND ($2::text = '' OR position(lower($2::text) IN lower(s.name)) > 0)
   AND ($3::uuid[] IS NULL OR s.id = ANY($3::uuid[]))
-  AND ($4::uuid IS NULL OR m.user_id = $4::uuid)
+  AND ($4::uuid IS NULL OR u.id = $4::uuid)
   AND ($5::uuid IS NULL OR s.owner_team_id = $5::uuid)
 ORDER BY lower(s.name), s.id
 LIMIT $7 OFFSET $6

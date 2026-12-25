@@ -27,6 +27,7 @@ type scheduledJobs struct {
 func startJobs(ctx context.Context, e *startedEdition, stopping *stops) (*scheduledJobs, error) {
 	jobs := scheduler.New(e.logger, e.database, e.metrics.Scheduler(), e.serverID)
 	jobs.Register(healthJob, time.Hour, scheduler.PerWorkspace(e.sets.Served, e.health.Run))
+	jobs.Register("services_discover", time.Hour, scheduler.PerWorkspace(e.sets.Served, e.services.Discover))
 	jobs.Register("activity_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, activity.PruneJob(e.database, e.settings)))
 	jobs.Register("trash_purge", 24*time.Hour, scheduler.PerWorkspace(e.sets.Kept, e.trash.PurgeJob))
 	jobs.Register("audit_partitions", 24*time.Hour, e.recorder.PartitionJob())

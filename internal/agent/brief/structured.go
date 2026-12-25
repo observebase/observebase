@@ -16,6 +16,7 @@ func Structured(statuses []datasource.Status, everyone func(uid string) bool, t 
 	out := tools.RunBrief{
 		Request:     structuredRequest(t),
 		Datasources: make([]tools.BriefDatasource, len(statuses)),
+		Knowledge:   append([]tools.BriefKnowledge{}, t.Knowledge...),
 		Withheld:    t.Withheld,
 		Guide:       tools.BriefGuide{Text: prompts.GuideFor(guideTypes(statuses)), Schema: prompts.Schema()},
 	}

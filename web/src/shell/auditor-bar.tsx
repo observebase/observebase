@@ -1,6 +1,7 @@
 import { Link, useRouteContext } from "@tanstack/react-router"
 import { LogOutIcon } from "lucide-react"
 
+import { everythingOffered } from "@/api/me"
 import { Wordmark } from "@/components/brand/wordmark"
 import { Button } from "@/components/ui/button"
 
@@ -14,7 +15,7 @@ export function AuditorBar() {
     <header className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1 border-b px-6 py-2 narrow:px-4">
       <Wordmark size={17} />
       <nav aria-label="Main" className="flex items-center gap-1">
-        {visibleNavItems(principal.role, false).map((item) => (
+        {visibleNavItems(principal.role, everythingOffered).map((item) => (
           <Link
             key={item.to}
             to={item.to}

@@ -1,9 +1,10 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { PencilIcon, Trash2Icon } from "lucide-react"
 
 import { ApiError, loadProblemText } from "@/api/errors"
+import { serviceKeys } from "@/api/keys"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
@@ -92,6 +93,7 @@ function ServiceNotFound() {
 function LoadedService({ service }: { service: ServiceDetail }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const datasourceName = useDatasourceName()
   const editButton = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
@@ -186,7 +188,13 @@ function LoadedService({ service }: { service: ServiceDetail }) {
         <DeleteServiceDialog
           service={service}
           onClose={() => setDialog(null)}
-          onDeleted={() => void navigate({ to: "/services" })}
+          onDeleted={() =>
+            void navigate({ to: "/services" }).then(() =>
+              queryClient.removeQueries({
+                queryKey: serviceKeys.detail(service.id),
+              })
+            )
+          }
           finalFocus={deleteButton}
         />
       ) : null}

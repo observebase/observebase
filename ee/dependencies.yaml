@@ -1,6 +1,9 @@
 ee/go.mod:
+  github.com/beevik/etree:
+    used_for: Builds and changes the signed XML of the test identity provider (ee/samlsignin/samltest).
+    kept_because: crewjam/saml and goxmldsig take and return its elements.
   github.com/crewjam/saml:
-    used_for: Reads the metadata of a SAML identity provider (ee/samlsignin).
+    used_for: Makes the SAML request and checks the identity provider's signed answer (ee/samlsignin).
     kept_because: Checking a SAML answer by hand is where sign-in bypasses come from; this library is maintained and has no open advisory at v0.6.5.
   github.com/gin-gonic/gin:
     used_for: The handlers of the workspace management API (ee/workspaces) and of the audit record (ee/audit).
@@ -14,3 +17,6 @@ ee/go.mod:
   github.com/observebase/observebase:
     used_for: The server that the Enterprise edition extends, through its public packages.
     kept_because: It is this repository's own core, always taken from the parent folder.
+  github.com/russellhaering/goxmldsig:
+    used_for: Names the signature method of SAML requests (ee/samlsignin) and signs the answers of the identity provider in tests.
+    kept_because: crewjam/saml checks signatures with it, so the tests sign with the same code.

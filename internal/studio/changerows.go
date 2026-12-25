@@ -3,8 +3,6 @@ package studio
 import (
 	"slices"
 	"strings"
-
-	"github.com/observebase/observebase/internal/httpapi"
 )
 
 const (
@@ -196,7 +194,7 @@ func choiceOf(v *string) *string {
 func requestOfInput(in TriggerInput) TriggerRequest {
 	out := TriggerRequest{Kind: in.Kind, CooldownSeconds: in.CooldownSeconds, State: in.State}
 	if e := in.Event; e != nil {
-		out.Event = &eventFilterJSON{Types: nonNil(e.Types), DashboardID: httpapi.OptionalString(e.DashboardID), FolderID: httpapi.OptionalString(e.FolderID), ObservationID: httpapi.OptionalString(e.ObservationID)}
+		out.Event = eventFilterOf(*e)
 	}
 	if r := in.Rule; r != nil {
 		rule := ruleJSON(*r)

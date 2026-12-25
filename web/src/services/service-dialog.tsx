@@ -49,6 +49,16 @@ function filledLinks(drafts: readonly LinkDraft[]): Service["links"] {
     .filter(({ title, url }) => title !== "" || url !== "")
 }
 
+function sameLinks(left: Service["links"], right: Service["links"]): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      ({ title, url }, index) =>
+        title === right[index]?.title && url === right[index].url
+    )
+  )
+}
+
 export function ServiceDialog({
   service,
   onClose,
@@ -60,6 +70,7 @@ export function ServiceDialog({
   const create = useCreateService()
   const update = useUpdateService(service?.id ?? "")
   const pending = create.isPending || update.isPending
+  const [opened] = useState(service)
   const [name, setName] = useState("")
   const [owner, setOwner] = useState(service?.owner ?? null)
   const [links, setLinks] = useState<LinkDraft[]>(
@@ -81,10 +92,20 @@ export function ServiceDialog({
       owner: owner === null ? null : { kind: owner.kind, id: owner.id },
       links: filledLinks(links),
     }
+    const change = {
+      ...(owner?.id === opened?.owner?.id ? {} : { owner: body.owner }),
+      ...(sameLinks(body.links, opened?.links ?? [])
+        ? {}
+        : { links: body.links }),
+    }
+    if (service !== undefined && Object.keys(change).length === 0) {
+      onClose()
+      return
+    }
     const saving =
       service === undefined
         ? create.mutateAsync({ name: name.trim(), ...body })
-        : update.mutateAsync(body)
+        : update.mutateAsync(change)
     saving.then(
       (saved) => {
         toast.success(

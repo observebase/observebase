@@ -12,7 +12,6 @@ import (
 
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/auth"
-	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/signals"
 )
@@ -163,10 +162,8 @@ func (s *Service) backtestEvents(ctx context.Context, owner auth.Principal, f Ev
 	if err != nil {
 		return fmt.Errorf("read what the owner can see: %w", err)
 	}
-	filter := activity.Filter{Types: f.Types, Since: out.From, Until: out.To}
-	filter.DashboardID, _ = db.ParseUUID(f.DashboardID)
-	filter.FolderID, _ = db.ParseUUID(f.FolderID)
-	filter.ObservationID, _ = db.ParseUUID(f.ObservationID)
+	filter := f.activity()
+	filter.Since, filter.Until = out.From, out.To
 	var events []activity.Event
 	cursor := ""
 	for len(events) < backtestEvents {
@@ -244,7 +241,7 @@ func eventWakes(events []activity.Event, cooldown time.Duration) int {
 	var alertWakes []time.Time
 	alertWoke := map[string]time.Time{}
 	for _, e := range events {
-		if aboutAlert(e) {
+		if aboutAlert(e.Type) {
 			since := e.CreatedAt.Add(-alertWindow(cooldown))
 			alertWakes = slices.DeleteFunc(alertWakes, func(at time.Time) bool { return at.Before(since) })
 			woke, before := alertWoke[eventKey(e)]

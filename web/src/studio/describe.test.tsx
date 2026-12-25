@@ -970,6 +970,45 @@ describe("Editing the draft in place", () => {
     expect(within(kinds).getByText("No activity matches.")).toBeInTheDocument()
   })
 
+  it("limits an event trigger to the alerts of one alert rule", async () => {
+    const event = { kind: "event", event: { types: ["alert.opened"] } } as const
+    const ruleId = "0a1b2c3d-0000-4000-8000-0000000000f7"
+    const { user, panel, calls } = await open({
+      ...drafting("/custom-agents/draft", answer(draft({ triggers: [event] }))),
+      [patchRoute]: problem(422, "scope_not_readable", "Not there"),
+      "GET /alert-rules": fixture(componentSchemas.AlertRuleList, {
+        alert_rules: [
+          {
+            id: ruleId,
+            name: "Checkout errors",
+            kind: "service_signal",
+            source: { datasource_uid: "prom", signal: "error_rate" },
+          },
+        ],
+      }),
+    })
+    await user.click(
+      await within(panel).findByRole("button", { name: "Edit trigger" })
+    )
+    await user.click(within(panel).getByRole("combobox", { name: "Scope" }))
+    await user.click(
+      await screen.findByRole("option", { name: "One alert rule" })
+    )
+    await user.click(
+      await within(panel).findByRole("combobox", { name: "Alert rule" })
+    )
+    await user.click(
+      await screen.findByRole("option", { name: "Checkout errors" })
+    )
+    await user.click(within(panel).getByRole("button", { name: "Done" }))
+    await waitFor(() => {
+      expect(calls("PATCH", patchPath)).toHaveLength(1)
+    })
+    expect(must(calls("PATCH", patchPath)[0]).body).toMatchObject({
+      triggers: [{ event: { types: ["alert.opened"], alert_rule_id: ruleId } }],
+    })
+  })
+
   it("keeps the editor open with the server's reason when an edit is refused", async () => {
     const { user, panel } = await open({
       [patchRoute]: problem(422, "tool_not_allowed", "Not allowed"),

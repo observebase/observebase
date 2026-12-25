@@ -40,9 +40,16 @@ func (k datasourceObjects) Card(ctx context.Context, p auth.Principal, ref objec
 	}
 	text := fmt.Sprintf("Datasource %s of type %s.", in.UID, in.Datasource.Type())
 	if in.Audience == AudienceAdmins {
-		text += " Only Admins can query it."
+		text += " " + restrictedText(p)
 	}
 	return objects.Card{Ref: objects.Ref{Kind: "datasource", ID: in.UID}, Title: in.Name, Text: text, AdminsOnly: in.Audience == AudienceAdmins}, nil
+}
+
+func restrictedText(p auth.Principal) string {
+	if (Access{By: p}).Reads(AudienceAdmins) {
+		return "Only Admins can query it."
+	}
+	return "Only Admins and chosen user groups can query it."
 }
 
 func (k datasourceObjects) State(ctx context.Context, p auth.Principal, ref objects.Ref) (lifecycle.View, error) {

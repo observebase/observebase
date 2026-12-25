@@ -128,7 +128,10 @@ grep -A3 '^        - name: mcp-sources$' "$work/everything.out" | grep -q 'name:
 ! grep -q 'mcp-sources.yaml' "$work/required.out" || die "the required render sets an MCP sources file"
 run helm lint --strict "$CHART" -f "$work/required.yaml" -f "$KUBERNETES_MCP" >/dev/null
 run helm template t "$CHART" -f "$work/required.yaml" -f "$KUBERNETES_MCP" >"$work/mcp.out"
-grep -A3 '^  mcp-sources.yaml: |$' "$work/mcp.out" | grep -q '^    mcpSources:$' || die "the Kubernetes MCP values render no MCP sources file"
+for values in deploy/mcp/*.values.yaml; do
+  run helm template t "$CHART" -f "$work/required.yaml" -f "$values" >"$work/recipe.out"
+  grep -A3 '^  mcp-sources.yaml: |$' "$work/recipe.out" | grep -q '^    mcpSources:$' || die "$values renders no MCP sources file"
+done
 grep -A2 '^            - name: mcp-sources$' "$work/mcp.out" | grep -q 'readOnly: true' || die "the MCP sources file is not mounted read-only"
 
 ! grep -qi 'license\|observebase-ee' "$work/required.out" || die "the default render names a license or the Enterprise image"

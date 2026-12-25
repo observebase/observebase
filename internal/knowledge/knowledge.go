@@ -3,6 +3,7 @@ package knowledge
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,8 @@ const (
 	MaxBodyRunes    = 8000
 	MaxServices     = 10
 	MaxServiceRunes = 200
+	maxRelevant     = 8
+	maxRelevantText = 4000
 )
 
 type Action string
@@ -258,6 +261,29 @@ func (s *Service) List(ctx context.Context, by auth.Principal, query ListQuery) 
 		authors[i] = &page.Entries[i].Author
 	}
 	return page, actor.Resolve(ctx, s.db.Queries(), s.access.Sight(by), authors...)
+}
+
+func (s *Service) Relevant(ctx context.Context, by auth.Principal, services []string, text string) ([]Summary, error) {
+	place, err := s.Place(ctx, by)
+	if err != nil || !place.Abilities.View {
+		return nil, err
+	}
+	names := make([]string, len(services))
+	for i, name := range services {
+		names[i] = strings.ToLower(name)
+	}
+	if runes := []rune(text); len(runes) > maxRelevantText {
+		text = string(runes[:maxRelevantText])
+	}
+	rows, err := s.db.Queries().RelevantKnowledge(ctx, dbsqlc.RelevantKnowledgeParams{Services: names, Words: text, RowLimit: maxRelevant})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Summary{ID: r.ID.String(), Kind: r.Kind, Title: r.Title, Services: r.Services})
+	}
+	return out, nil
 }
 
 func optional(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }

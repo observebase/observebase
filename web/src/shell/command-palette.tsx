@@ -14,6 +14,7 @@ import {
   ArrowUpRightIcon,
   BookmarkIcon,
   BotIcon,
+  BookMarkedIcon,
   BookOpenIcon,
   ChartGanttIcon,
   ChartLineIcon,
@@ -34,6 +35,7 @@ import {
   SearchIcon,
   SettingsIcon,
   SirenIcon,
+  ShieldCheckIcon,
   Trash2Icon,
   SunMoonIcon,
   TerminalIcon,
@@ -76,11 +78,13 @@ const pageIcons: Record<PagePath, LucideIcon> = {
   "/observations": NotebookTextIcon,
   "/alerts": SirenIcon,
   "/dashboards": LayoutDashboardIcon,
+  "/knowledge": BookMarkedIcon,
   "/logs": LogsIcon,
   "/traces": ChartGanttIcon,
   "/explore/metrics": ChartLineIcon,
   "/services": WaypointsIcon,
   "/agents": BotIcon,
+  "/action-requests": ShieldCheckIcon,
   "/datasources": DatabaseIcon,
   "/keys": KeyIcon,
   "/users": UsersIcon,
@@ -95,6 +99,7 @@ const resultIcons: Record<ResultEntry["kind"], LucideIcon> = {
   annotation: FlagIcon,
   observation: NotebookTextIcon,
   saved_search: BookmarkIcon,
+  knowledge: BookMarkedIcon,
 }
 
 const actionIcons: Record<
@@ -163,7 +168,7 @@ function Segments({ segments }: { segments: MatchSegment[] }) {
 function PaletteBody({ close }: { close: () => void }) {
   const navigate = useNavigate()
   const builtIn = useQuery(meQuery()).data?.builtin_agent !== false
-  const { studio } = useServerOffers()
+  const offers = useServerOffers()
   const router = useRouter()
   const { principal } = useRouteContext({ from: "/_authed" })
   const [query, setQuery] = useState("")
@@ -206,7 +211,7 @@ function PaletteBody({ close }: { close: () => void }) {
     titles.data ?? [],
     search.data ?? [],
     principal.role,
-    studio,
+    offers,
     sources,
     recentObservations
   )

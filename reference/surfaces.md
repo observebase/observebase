@@ -24,6 +24,7 @@ A person does, in the web app or with the CLI.
 ### Writing to the knowledge base
 
 Agents read knowledge at the start of a run, so a person merges every entry and every change.
+An agent suggests them with `suggest_knowledge`.
 
 ### Administration
 
@@ -348,12 +349,12 @@ Every path is under `/api/v1`.
 | `POST /invites` | Human-only: [Administration](#administration) | `observebase users invite` |
 | `DELETE /invites/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase users uninvite` |
 | `GET /jobs` | Human-only: [Administration](#administration) | Planned |
-| `GET /knowledge` | Planned | Planned |
+| `GET /knowledge` | `list_knowledge` | Planned |
 | `POST /knowledge` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
 | `GET /knowledge/proposals` | Planned | Planned |
-| `POST /knowledge/proposals` | Planned | Planned |
+| `POST /knowledge/proposals` | `suggest_knowledge` | Planned |
 | `DELETE /knowledge/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
-| `GET /knowledge/{id}` | Planned | Planned |
+| `GET /knowledge/{id}` | `get_knowledge` | Planned |
 | `PATCH /knowledge/{id}` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
 | `GET /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
 | `POST /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Human-only: [The Enterprise license](#the-enterprise-license) |

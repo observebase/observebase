@@ -13,6 +13,8 @@ Each such change is listed under "Breaking changes" with what to do.
 - Services have a directory.
   The server finds the services in your logs, traces and metrics about once an hour, and records which service calls which.
   The Services page shows each one with its owner, a user or a user group, and its links, such as a runbook. The API sets them at `/services`.
+- Agents read the workspace's runbooks and lessons.
+  A run starts with the titles of those that fit its services and its request, and an agent can suggest a new one, which a user merges.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.

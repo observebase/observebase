@@ -23,6 +23,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/llm/pricing"
 	"github.com/observebase/observebase/internal/logattrs"
 	"github.com/observebase/observebase/internal/origin"
@@ -84,7 +85,12 @@ type Config struct {
 	Prices      pricing.Table
 	Settings    Settings
 	Input       *transcript.Builder
+	Knowledge   Knowledge
 	Logger      *slog.Logger
+}
+
+type Knowledge interface {
+	Relevant(ctx context.Context, by auth.Principal, services []string, text string) ([]knowledge.Summary, error)
 }
 
 type Settings interface {
@@ -104,6 +110,7 @@ type Service struct {
 	prices      pricing.Table
 	settings    Settings
 	input       *transcript.Builder
+	knowledge   Knowledge
 	logger      *slog.Logger
 	inFlight    slots
 	runLocks    runLocks
@@ -119,7 +126,7 @@ func New(c Config) *Service {
 	return &Service{
 		db: c.DB, runs: c.Runs, claims: c.Claims, builds: c.Builds, dashboards: c.Dashboards,
 		loader:   brief.Loader{Dashboards: c.Dashboards, Imports: c.Imports, Logger: c.Logger},
-		statuses: c.Statuses, datasources: c.Datasources, steps: c.Steps, prices: c.Prices, settings: c.Settings, input: c.Input, logger: c.Logger,
+		statuses: c.Statuses, datasources: c.Datasources, steps: c.Steps, prices: c.Prices, settings: c.Settings, input: c.Input, knowledge: c.Knowledge, logger: c.Logger,
 		inFlight: make(slots, max(1, c.DB.Stat().MaxConns()/2)),
 	}
 }

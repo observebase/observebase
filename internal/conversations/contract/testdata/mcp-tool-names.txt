@@ -39,6 +39,7 @@ get_chat
 get_custom_agent
 get_dashboard
 get_home_dashboard
+get_knowledge
 get_observation
 get_panels
 get_proposal
@@ -72,6 +73,7 @@ list_dashboards
 list_datasources
 list_folders
 list_inbox
+list_knowledge
 list_label_values
 list_labels
 list_mcp_sources
@@ -144,6 +146,7 @@ set_home_dashboard
 set_inbox_item_done
 show_panel
 start_run
+suggest_knowledge
 trace_error_origins
 trace_slow_path
 trace_stats

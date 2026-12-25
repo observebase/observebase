@@ -27,7 +27,13 @@ import {
   type GraphNode,
 } from "./graph-model"
 import { forceLayout } from "./force-layout"
-import { gridLayout, layeredLayout, type Layout, type Point } from "./layout"
+import {
+  edgeKey,
+  gridLayout,
+  layeredLayout,
+  type Layout,
+  type Point,
+} from "./layout"
 import {
   initialView,
   maxZoom,
@@ -38,18 +44,25 @@ import {
 } from "./zoom"
 
 const cellWidth = 200
+const turnWidth = 80
 const cellHeight = 120
 const nodeRadius = 26
 const arcWidth = 4
 const ringOuter = nodeRadius + 2 + arcWidth
 const edgeInset = ringOuter + 2
 const labelDrop = ringOuter + 14
-const sideRoom = 90
+const maxLabel = 22
+const labelReach = 80
+const minReach = 60
+const sideRoom = 10
+const margin = 16
+const noteRoom = 24
 const bottomRoom = labelDrop + 20
 const topRoom = ringOuter + 4
 const maxFit = 1.5
 const dragThreshold = 3
 const parallelShift = 5
+const backwardShift = 14
 const fullTurn = Math.PI * 2
 
 const mutedStroke = "var(--muted-foreground)"
@@ -70,38 +83,85 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-function scaled(layout: Layout): Map<string, Point> {
+type Drawing = {
+  points: Layout
+  lanes: Map<string, Point[]> | null
+  reach: number
+}
+
+function reachOf(nodes: GraphNode[]): number {
+  const longest = nodes.reduce(
+    (length, node) => Math.max(length, node.title.length, node.subtitle.length),
+    0
+  )
+  return Math.max(
+    minReach,
+    (labelReach * Math.min(longest, maxLabel)) / maxLabel
+  )
+}
+
+function scaled(points: Layout, width: number): Layout {
   return new Map(
-    [...layout].map(([id, { x, y }]) => [
+    [...points].map(([id, { x, y }]) => [
       id,
-      { x: x * cellWidth, y: y * cellHeight },
+      { x: x * width, y: y * cellHeight },
     ])
   )
 }
 
-function pointsOf(
+function drawingOf(
   nodes: GraphNode[],
   edges: GraphEdge[],
   layout: unknown
-): Map<string, Point> {
-  if (layout === "grid") return scaled(gridLayout(nodes))
-  if (layout !== "force") return scaled(layeredLayout(nodes, edges))
+): Drawing {
+  if (layout === "grid") {
+    return {
+      points: scaled(gridLayout(nodes), cellWidth),
+      lanes: null,
+      reach: labelReach,
+    }
+  }
+  if (layout !== "force") {
+    const { points, lanes } = layeredLayout(nodes, edges)
+    const reach = reachOf(nodes)
+    const layerWidth = 2 * reach + turnWidth
+    return {
+      reach,
+      points: scaled(points, layerWidth),
+      lanes: new Map(
+        [...lanes].map(([key, lane]) => [
+          key,
+          lane.map(({ x, y }) => ({ x: x * layerWidth, y: y * cellHeight })),
+        ])
+      ),
+    }
+  }
   const columns = Math.ceil(Math.sqrt(nodes.length))
-  return forceLayout(nodes, edges, {
-    width: columns * cellWidth,
-    height: Math.ceil(nodes.length / columns) * cellHeight,
-    seed: forceSeed,
-  })
+  return {
+    points: forceLayout(nodes, edges, {
+      width: columns * cellWidth,
+      height: Math.ceil(nodes.length / columns) * cellHeight,
+      seed: forceSeed,
+    }),
+    lanes: null,
+    reach: labelReach,
+  }
 }
 
-function boundsOf(points: Map<string, Point>) {
+function boundsOf({ points, lanes, reach }: Drawing) {
   const all = [...points.values()]
   const xs = all.map((point) => point.x)
   const ys = all.map((point) => point.y)
-  const left = Math.min(...xs) - sideRoom
-  const right = Math.max(...xs) + sideRoom
-  const top = Math.min(...ys) - topRoom
-  const bottom = Math.max(...ys) + bottomRoom
+  const left = Math.min(...xs) - reach - sideRoom
+  const right = Math.max(...xs) + reach + sideRoom
+  let top = Math.min(...ys) - topRoom
+  let bottom = Math.max(...ys) + bottomRoom
+  for (const lane of lanes?.values() ?? []) {
+    for (const { y } of lane) {
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  }
   return {
     centerX: (left + right) / 2,
     centerY: (top + bottom) / 2,
@@ -205,7 +265,7 @@ const NodeView = memo(function NodeView({
         fontSize={12}
         style={{ ...haloStyle, fill: strongStroke }}
       >
-        {clip(node.title, 22)}
+        {clip(node.title, maxLabel)}
       </text>
       {node.subtitle ? (
         <text
@@ -214,18 +274,18 @@ const NodeView = memo(function NodeView({
           fontSize={12}
           style={{ ...haloStyle, fill: mutedStroke }}
         >
-          {clip(node.subtitle, 22)}
+          {clip(node.subtitle, maxLabel)}
         </text>
       ) : null}
     </g>
   )
 })
 
+type EdgePath = { d: string; middle: Point }
+
 type EdgeProps = {
   edge: GraphEdge
-  from: Point
-  to: Point
-  shifted: boolean
+  path: EdgePath
   stroke: string
   markerId: string
   dimmed: boolean
@@ -233,7 +293,7 @@ type EdgeProps = {
   suppressed: RefObject<boolean>
 }
 
-function edgeEnds(from: Point, to: Point, shifted: boolean) {
+function straightPath(from: Point, to: Point, shifted: boolean): EdgePath {
   const dx = to.x - from.x
   const dy = to.y - from.y
   const length = Math.hypot(dx, dy) || 1
@@ -242,26 +302,54 @@ function edgeEnds(from: Point, to: Point, shifted: boolean) {
   const shift = shifted ? parallelShift : 0
   const ox = -uy * shift
   const oy = ux * shift
+  const x1 = from.x + ox + ux * edgeInset
+  const y1 = from.y + oy + uy * edgeInset
+  const x2 = to.x + ox - ux * edgeInset
+  const y2 = to.y + oy - uy * edgeInset
   return {
-    x1: from.x + ox + ux * edgeInset,
-    y1: from.y + oy + uy * edgeInset,
-    x2: to.x + ox - ux * edgeInset,
-    y2: to.y + oy - uy * edgeInset,
+    d: `M ${x1} ${y1} L ${x2} ${y2}`,
+    middle: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
+  }
+}
+
+function lanePath(
+  from: Point,
+  lane: Point[],
+  to: Point,
+  reach: number
+): EdgePath {
+  const way = Math.sign(to.x - from.x)
+  const shift = way < 0 ? backwardShift : 0
+  const stops = [from, ...lane, to].map(({ x, y }) => ({ x, y: y + shift }))
+  const bends = stops.slice(1).map((stop, at) => {
+    const before = stops[at] ?? from
+    const x1 = before.x + way * reach
+    const x2 = stop.x - way * reach
+    const x = (x1 + x2) / 2
+    return {
+      d: `H ${x1} C ${x} ${before.y} ${x} ${stop.y} ${x2} ${stop.y}`,
+      middle: { x, y: (before.y + stop.y) / 2 },
+    }
+  })
+  return {
+    d: [
+      `M ${from.x + way * edgeInset} ${from.y + shift}`,
+      ...bends.map((bend) => bend.d),
+      `H ${to.x - way * edgeInset}`,
+    ].join(" "),
+    middle: bends.at(way < 0 ? -1 : 0)?.middle ?? from,
   }
 }
 
 const EdgeView = memo(function EdgeView({
   edge,
-  from,
-  to,
-  shifted,
+  path,
   stroke,
   markerId,
   dimmed,
   onSelect,
   suppressed,
 }: EdgeProps) {
-  const { x1, y1, x2, y2 } = edgeEnds(from, to, shifted)
   const choose = () => {
     if (!suppressed.current) onSelect({ kind: "edge", id: edge.id })
   }
@@ -276,19 +364,15 @@ const EdgeView = memo(function EdgeView({
       onClick={choose}
       onKeyDown={(event) => activate(event, choose)}
     >
-      <line
-        x1={x1}
-        y1={y1}
-        x2={x2}
-        y2={y2}
+      <path
+        d={path.d}
+        fill="none"
         markerEnd={`url(#${markerId})`}
         style={{ stroke, strokeWidth: edge.thickness }}
       />
-      <line
-        x1={x1}
-        y1={y1}
-        x2={x2}
-        y2={y2}
+      <path
+        d={path.d}
+        fill="none"
         style={{
           stroke: "transparent",
           strokeWidth: Math.max(edge.thickness, 12),
@@ -296,8 +380,8 @@ const EdgeView = memo(function EdgeView({
       />
       {edge.mainStat ? (
         <text
-          x={(x1 + x2) / 2}
-          y={(y1 + y2) / 2}
+          x={path.middle.x}
+          y={path.middle.y}
           textAnchor="middle"
           dominantBaseline="central"
           fontSize={11}
@@ -395,19 +479,32 @@ export function Graph({
 }: GraphProps) {
   const markerPrefix = useId().replaceAll(":", "")
   const layout = display.layout
-  const points = useMemo(
-    () => pointsOf(nodes, edges, layout),
+  const drawing = useMemo(
+    () => drawingOf(nodes, edges, layout),
     [nodes, edges, layout]
   )
-  const bounds = useMemo(() => boundsOf(points), [points])
+  const { points } = drawing
+  const bounds = useMemo(() => boundsOf(drawing), [drawing])
   const nodesById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
     [nodes]
   )
-  const pairs = useMemo(
-    () => new Set(edges.map((edge) => `${edge.source}\n${edge.target}`)),
-    [edges]
-  )
+  const paths = useMemo(() => {
+    const pairs = new Set(edges.map(edgeKey))
+    return edges.map((edge) => {
+      const from = drawing.points.get(edge.source)
+      const to = drawing.points.get(edge.target)
+      if (!from || !to) return null
+      const lane = drawing.lanes?.get(edgeKey(edge))
+      return lane
+        ? lanePath(from, lane, to, drawing.reach)
+        : straightPath(
+            from,
+            to,
+            pairs.has(edgeKey({ source: edge.target, target: edge.source }))
+          )
+    })
+  }, [edges, drawing])
   const [view, setView] = useState(initialView)
   const [hovered, setHovered] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -417,13 +514,14 @@ export function Graph({
   const close = useCallback(() => setSelection(null), [])
   useDismiss(selection !== null, detailsRef, close)
 
+  const drawnHeight = height - (note ? noteRoom : 0)
   const fit = Math.min(
     maxFit,
-    Math.max(1, width) / bounds.width,
-    Math.max(1, height) / bounds.height
+    Math.max(1, width - 2 * margin) / bounds.width,
+    Math.max(1, drawnHeight - 2 * margin) / bounds.height
   )
   const scale = fit * view.zoom
-  const transform = `translate(${width / 2 + view.panX} ${height / 2 + view.panY}) scale(${scale}) translate(${-bounds.centerX} ${-bounds.centerY})`
+  const transform = `translate(${width / 2 + view.panX} ${drawnHeight / 2 + view.panY}) scale(${scale}) translate(${-bounds.centerX} ${-bounds.centerY})`
 
   const strokes = edges.map((edge) => {
     const lit =
@@ -447,14 +545,14 @@ export function Graph({
       const box = svg.getBoundingClientRect()
       const anchor = {
         x: event.clientX - box.left - width / 2,
-        y: event.clientY - box.top - height / 2,
+        y: event.clientY - box.top - drawnHeight / 2,
       }
       const factor = wheelFactor(event.deltaY, event.deltaMode)
       setView((current) => zoomView(current, factor, anchor))
     }
     svg.addEventListener("wheel", onWheel, { passive: false })
     return () => svg.removeEventListener("wheel", onWheel)
-  }, [wheelZoom, width, height])
+  }, [wheelZoom, width, drawnHeight])
 
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return
@@ -536,18 +634,15 @@ export function Graph({
         </defs>
         <g transform={transform}>
           {edges.map((edge, index) => {
-            const from = points.get(edge.source)
-            const to = points.get(edge.target)
+            const path = paths[index]
             const stroke = strokes[index]
-            if (!from || !to || stroke === undefined) return null
+            if (!path || stroke === undefined) return null
             const lit = hovered === null || stroke === strongStroke
             return (
               <EdgeView
                 key={edge.id}
                 edge={edge}
-                from={from}
-                to={to}
-                shifted={pairs.has(`${edge.target}\n${edge.source}`)}
+                path={path}
                 stroke={stroke}
                 markerId={`${markerPrefix}-${markerColors.indexOf(stroke)}`}
                 dimmed={!lit}

@@ -3,7 +3,15 @@ export type Layout = Map<string, Point>
 export type LayoutNode = { id: string; title: string }
 export type LayoutEdge = { source: string; target: string }
 
+export type LayeredLayout = { points: Layout; lanes: Map<string, Point[]> }
+
 type Adjacency = number[][]
+
+const laneSize = 1 / 4
+
+export function edgeKey({ source, target }: LayoutEdge): string {
+  return `${source}\n${target}`
+}
 
 function entry<T>(items: ArrayLike<T>, index: number): T {
   const item = items[index]
@@ -89,8 +97,9 @@ function reversed(out: Adjacency): Adjacency {
 
 function orderWithinLayers(
   layers: readonly number[],
-  out: Adjacency
-): number[][] {
+  out: Adjacency,
+  sizeOf: (node: number) => number
+): Float64Array {
   const rows: number[][] = []
   layers.forEach((layer, node) => {
     while (rows.length <= layer) rows.push([])
@@ -98,9 +107,11 @@ function orderWithinLayers(
   })
   const height = new Float64Array(layers.length)
   const center = (row: number[]) => {
-    row.forEach((node, at) => {
-      height[node] = at - (row.length - 1) / 2
-    })
+    let top = -row.reduce((sum, node) => sum + sizeOf(node), 0) / 2
+    for (const node of row) {
+      height[node] = top + sizeOf(node) / 2
+      top += sizeOf(node)
+    }
   }
   rows.forEach(center)
 
@@ -126,26 +137,63 @@ function orderWithinLayers(
   for (let layer = rows.length - 2; layer >= 0; layer--) {
     reorder(entry(rows, layer), out)
   }
-  return rows
+  return height
 }
 
 export function layeredLayout(
   nodes: readonly LayoutNode[],
   edges: readonly LayoutEdge[]
-): Layout {
+): LayeredLayout {
   const acyclic = withoutCycles(successorsOf(nodes, edges))
   const layers = longestPathLayers(acyclic)
-  const rows = orderWithinLayers(layers, acyclic)
-  const positions: Layout = new Map()
-  rows.forEach((row, layer) => {
-    row.forEach((node, at) => {
-      positions.set(entry(nodes, node).id, {
-        x: layer,
-        y: at - (row.length - 1) / 2,
-      })
-    })
+  const index = new Map(nodes.map((node, at) => [node.id, at]))
+  const out: Adjacency = nodes.map(() => [])
+  const laneAt = new Map<string, number>()
+  const lanesOf = new Map<string, number[]>()
+
+  for (const edge of edges) {
+    const source = index.get(edge.source)
+    const target = index.get(edge.target)
+    if (source === undefined || target === undefined || source === target) {
+      continue
+    }
+    const forward = entry(layers, source) < entry(layers, target)
+    const [left, right] = forward ? [source, target] : [target, source]
+    const lanes: number[] = []
+    let previous = left
+    for (
+      let layer = entry(layers, left) + 1;
+      layer < entry(layers, right);
+      layer++
+    ) {
+      const key = `${String(right)}:${String(forward)}:${String(layer)}`
+      let lane = laneAt.get(key)
+      if (lane === undefined) {
+        lane = layers.push(layer) - 1
+        out.push([])
+        laneAt.set(key, lane)
+      }
+      entry(out, previous).push(lane)
+      lanes.push(lane)
+      previous = lane
+    }
+    entry(out, previous).push(right)
+    lanesOf.set(edgeKey(edge), forward ? lanes : lanes.reverse())
+  }
+
+  const heights = orderWithinLayers(layers, out, (node) =>
+    node < nodes.length ? 1 : laneSize
+  )
+  const pointOf = (at: number): Point => ({
+    x: entry(layers, at),
+    y: entry(heights, at),
   })
-  return positions
+  return {
+    points: new Map(nodes.map((node, at) => [node.id, pointOf(at)])),
+    lanes: new Map(
+      [...lanesOf].map(([key, lanes]) => [key, lanes.map(pointOf)])
+    ),
+  }
 }
 
 function compareText(a: string, b: string): number {

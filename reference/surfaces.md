@@ -484,13 +484,13 @@ Every path is under `/api/v1`.
 | `POST /service-accounts/{id}/keys` | Human-only: [Administration](#administration) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
 | `DELETE /service-accounts/{id}/keys/{key_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
 | `PATCH /service-accounts/{id}/keys/{key_id}` | Human-only: [Administration](#administration) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
-| `GET /services` | Planned | Planned |
-| `POST /services` | Planned | Planned |
-| `GET /services/map` | Planned | Planned |
-| `GET /services/owners` | Planned | Planned |
-| `DELETE /services/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
-| `GET /services/{id}` | Planned | Planned |
-| `PATCH /services/{id}` | Planned | Planned |
+| `GET /services` | `get_service_map` | `observebase services list` |
+| `POST /services` | `save_service` | `observebase services create` |
+| `GET /services/map` | `get_service_map` | `observebase services map` |
+| `GET /services/owners` | Planned | `observebase services owners` |
+| `DELETE /services/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase services delete` |
+| `GET /services/{id}` | `get_service_map` | `observebase services get` |
+| `PATCH /services/{id}` | `save_service` | `observebase services update` |
 | `GET /signals/changed` | Planned | Planned |
 | `DELETE /signals/recent` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `GET /signals/recent` | Planned | Planned |

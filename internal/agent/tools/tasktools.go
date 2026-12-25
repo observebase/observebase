@@ -30,8 +30,8 @@ var taskTools = map[route.Task][]string{
 	route.Measure:   {nameMeasure, nameAggregate, nameQueryRange, nameQueryInstant},
 	route.Logs:      {nameQueryRange, nameAggregate, nameLogPatterns, nameLogFacets, nameLogContext, nameSampleRows},
 	route.Traces:    {nameTraceStats, nameTraceErrorOrigins, nameTraceSlowPath, nameGetTrace, nameCompareTraces, nameLogsForTrace},
-	route.Incident:  {nameListAlerts, nameListAnnotations, nameMeasure, nameQueryRange, nameTraceStats, nameTraceErrorOrigins, nameTraceSlowPath, nameLogPatterns, nameGetTrace},
-	route.Inventory: {nameListDatasources, nameListDashboards, nameListObservations, nameSearchWorkspace, nameDescribe},
+	route.Incident:  {nameListAlerts, nameGetServiceMap, nameListAnnotations, nameMeasure, nameQueryRange, nameTraceStats, nameTraceErrorOrigins, nameTraceSlowPath, nameLogPatterns, nameGetTrace},
+	route.Inventory: {nameGetServiceMap, nameListDatasources, nameListDashboards, nameListObservations, nameSearchWorkspace, nameDescribe},
 	route.Search:    {nameQueryRange, nameQueryInstant, nameMeasure, nameAggregate, nameLogPatterns, nameLogFacets, nameLogContext, nameSampleRows, nameTraceStats, nameTraceErrorOrigins, nameTraceSlowPath, nameGetTrace, nameCompareTraces, nameLogsForTrace},
 	route.Explain:   {nameGetDashboard, nameGetPanels, nameGetObservation, nameListDashboards, nameSearchWorkspace, nameGetSpecGuide, nameQueryRange, nameDescribe},
 }

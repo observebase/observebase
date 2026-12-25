@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -51,6 +52,14 @@ func (d *Directory) readable(ctx context.Context) []string {
 	return uids
 }
 
+func (d *Directory) noteReads(ctx context.Context, uids []string) {
+	for _, in := range d.sources.Visible(ctx) {
+		if slices.Contains(uids, in.UID) {
+			datasource.NoteRead(ctx, in.Audience)
+		}
+	}
+}
+
 func (d *Directory) List(ctx context.Context, filter ListFilter, page httpapi.OffsetPage) ([]Service, int, error) {
 	params := dbsqlc.ListServicesParams{Datasources: d.readable(ctx), Search: filter.Search, RowLimit: httpapi.Int32(page.Limit), RowOffset: httpapi.Int32(page.Start)}
 	params.OwnerUserID, params.OwnerGroupID = ownerColumns(filter.Owner)
@@ -64,6 +73,10 @@ func (d *Directory) List(ctx context.Context, filter ListFilter, page httpapi.Of
 
 func (d *Directory) Get(ctx context.Context, id pgtype.UUID) (Service, Map, error) {
 	return d.one(ctx, dbsqlc.ListServicesParams{Ids: []pgtype.UUID{id}})
+}
+
+func (d *Directory) Named(ctx context.Context, name string) (Service, Map, error) {
+	return d.one(ctx, dbsqlc.ListServicesParams{Name: pgtype.Text{String: name, Valid: true}})
 }
 
 func (d *Directory) one(ctx context.Context, params dbsqlc.ListServicesParams) (Service, Map, error) {
@@ -97,7 +110,9 @@ func (d *Directory) dependencies(ctx context.Context, readable []string, around 
 	out.Dependencies = make([]Dependency, len(rows))
 	ends := map[pgtype.UUID]bool{}
 	ids := []pgtype.UUID{}
+	from := []string{}
 	for i, row := range rows {
+		from = append(from, row.Datasources...)
 		out.Dependencies[i] = Dependency{
 			CallerID: row.CallerID.String(), CalleeID: row.CalleeID.String(), Datasources: row.Datasources,
 			FirstSeenAt: row.FirstSeenAt.Time.UTC(), LastSeenAt: row.LastSeenAt.Time.UTC(),
@@ -112,6 +127,7 @@ func (d *Directory) dependencies(ctx context.Context, readable []string, around 
 	if len(ids) == 0 {
 		return out, nil
 	}
+	d.noteReads(ctx, from)
 	out.Services, err = d.read(ctx, dbsqlc.ListServicesParams{Datasources: readable, Ids: ids, RowLimit: httpapi.Int32(len(ids))})
 	return out, err
 }
@@ -141,10 +157,13 @@ func (d *Directory) read(ctx context.Context, params dbsqlc.ListServicesParams) 
 	if err != nil {
 		return nil, fmt.Errorf("list service sources: %w", err)
 	}
-	for _, row := range sources {
+	from := make([]string, len(sources))
+	for i, row := range sources {
+		from[i] = row.DatasourceUid
 		s := &found[at[row.ServiceID]]
 		s.Sources = append(s.Sources, Source{DatasourceUID: row.DatasourceUid, Signal: row.Signal, FirstSeenAt: row.FirstSeenAt.Time.UTC(), LastSeenAt: row.LastSeenAt.Time.UTC()})
 	}
+	d.noteReads(ctx, from)
 	return found, nil
 }
 
@@ -261,6 +280,43 @@ func changeOf(row dbsqlc.Service, change Change) (next dbsqlc.ChangeServiceParam
 		next.Links, err = json.Marshal(*change.Links)
 	}
 	return next, changed, err
+}
+
+func (d *Directory) Save(ctx context.Context, by auth.Principal, name string, change Change) (created pgtype.UUID, err error) {
+	name, err = cleanName(name)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	found, _, err := d.Named(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return d.Create(ctx, by, name, change)
+	}
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	id, err := db.ParseUUID(found.ID)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	return pgtype.UUID{}, d.Update(ctx, by, id, change)
+}
+
+func (d *Directory) OwnerNamed(ctx context.Context, by auth.Principal, kind OwnerKind, name string) (*OwnerRef, error) {
+	name = strings.TrimSpace(name)
+	choices, err := d.Owners(ctx, by, name)
+	if err != nil {
+		return nil, err
+	}
+	for _, choice := range choices {
+		known := choice.Name
+		if kind == OwnerUser {
+			known = choice.Email
+		}
+		if choice.Kind == kind && strings.EqualFold(known, name) {
+			return parseOwner(string(kind), choice.ID)
+		}
+	}
+	return nil, errOwnerMissing
 }
 
 func (d *Directory) Delete(ctx context.Context, by auth.Principal, id pgtype.UUID) error {

@@ -93,6 +93,7 @@ var coreSeeds = []Seed{
 		VALUES (` + ws + `, ` + digest + `, ` + wsText + `, ` + user + `, 'https://seed.test/callback', 'seed', 'https://seed.test/mcp', now() + interval '1 hour')`},
 	{"oauth_tokens", `INSERT INTO oauth_tokens (workspace_id, token_hash, grant_id, kind, expires_at)
 		VALUES (` + ws + `, ` + digest + `, ` + its("oauth_grants") + `, 'access', now() + interval '1 hour')`},
+	{"observation_entries", `INSERT INTO observation_entries (workspace_id, observation_id, kind, happened_at, key) VALUES (` + ws + `, ` + its("observations") + `, 'reopened', now(), 'seed')`},
 	{"observation_links", `INSERT INTO observation_links (workspace_id, observation_id, kind, dashboard_id, annotation_id)
 		VALUES (` + ws + `, ` + its("observations") + `, 'pin', ` + its("dashboards") + `, ` + its("annotations") + `)`},
 	{"observation_rcas", `INSERT INTO observation_rcas (workspace_id, observation_id, revision, title, observation_state, content, created_by_kind, created_by_id, created_by_name)

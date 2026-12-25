@@ -440,6 +440,7 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/reopen` | `reopen_observation` | `observebase o reopen` |
 | `POST /observations/{id}/resolve` | `resolve_observation` | `observebase o resolve` |
 | `POST /observations/{id}/restore` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase trash restore` |
+| `GET /observations/{id}/timeline` | Planned | Planned |
 | `GET /outbound-domains` | Human-only: [Administration](#administration) | Planned |
 | `POST /outbound-domains` | Human-only: [Administration](#administration) | Human-only: [Kept in the browser](#kept-in-the-browser) |
 | `DELETE /outbound-domains/{domain}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Human-only: [Kept in the browser](#kept-in-the-browser) |

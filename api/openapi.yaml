@@ -455,6 +455,8 @@ paths:
     $ref: "./paths/observations.yaml#/blocks-id-data"
   /snapshots/{id}:
     $ref: "./paths/observations.yaml#/snapshots-id"
+  /observations/{id}/timeline:
+    $ref: "./paths/observation-timeline.yaml#/observations-id-timeline"
   /observations/{id}/rcas:
     $ref: "./paths/rcas.yaml#/observations-id-rcas"
   /observations/{id}/rcas/{revision}:
@@ -15714,6 +15716,69 @@ components:
         created_at:
           type: string
           format: date-time
+    ObservationTimeline:
+      type: object
+      additionalProperties: false
+      required: [entries, next_cursor]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationTimelineEntry"
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass it as `cursor` to read earlier entries. Null on the last page.
+    ObservationTimelineEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, at, text, outcome, severity, service, alert_id, run_id, actor]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [alert_opened, alert_resolved, verdict, recovery, resolved, reopened, finding, message, deploy]
+          description: >-
+            `verdict` is what a run decided about an alert, and `recovery` whether the alert's cause is gone after it resolved.
+            `resolved` and `reopened` are about the observation.
+        at:
+          type: string
+          format: date-time
+          description: When it happened.
+        text:
+          type: string
+          description: >-
+            One line of at most about 500 characters: the alert's title, the reason, the summary, the finding's title, the message or the deploy.
+            Empty for `reopened`.
+        outcome:
+          type: string
+          nullable: true
+          enum: [act_now, act_later, fix_alert, recovered, not_recovered, unknown, null]
+          description: The first three are for `verdict`, the others for `recovery`.
+        severity:
+          type: string
+          nullable: true
+          description: The alert's severity, for `alert_opened` and `alert_resolved`.
+        service:
+          type: string
+          nullable: true
+          description: The alert's service, for `alert_opened` and `alert_resolved`.
+        alert_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The alert, which may be gone, because alerts are kept for 90 days.
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          nullable: true
+          description: Who did it. Null for an alert.
     ObservationRCASummary:
       type: object
       additionalProperties: false

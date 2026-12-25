@@ -4,7 +4,7 @@ import { PencilIcon, XIcon } from "lucide-react"
 import { problemText } from "@/api/errors"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { refInputOf, withContext } from "@/conversation/context-refs"
+import { refInputsOf, withContext } from "@/conversation/context-refs"
 import { useSentChoice, withModelChoice } from "@/conversation/model-choice"
 import { cleanText } from "@/lib/user-text"
 import { maxPromptLength } from "@/prompts/rules"
@@ -63,7 +63,7 @@ export function QueuedTurnRow({
           ...(queued.thread_id === null ? {} : { threadId: queued.thread_id }),
           prompt,
           kind: queued.kind,
-          ...withContext(queued.context.map(refInputOf)),
+          ...withContext(refInputsOf(queued.context)),
         },
         sentChoice()
       ),

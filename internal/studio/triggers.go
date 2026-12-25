@@ -53,6 +53,7 @@ const (
 	MaxCooldown          = 7 * 24 * time.Hour
 	MaxHops              = 3
 	dedupeWindow         = 10 * time.Minute
+	MaxAlertWakes        = 10
 
 	CodeInvalidTrigger = "invalid_trigger"
 	CodeTriggerLimit   = "trigger_limit"

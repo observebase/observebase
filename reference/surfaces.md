@@ -143,7 +143,7 @@ Every path is under `/api/v1`.
 | `GET /agents/service-accounts` | Planned | Planned |
 | `GET /agents/working` | Planned | Planned |
 | `PATCH /agents/{id}` | `set_agent_run_wait`, but human-only for [A2A agents](#a2a-agents) | `observebase agents run-wait` |
-| `GET /alerts` | Planned | `observebase alerts list` |
+| `GET /alerts` | `list_alerts` | `observebase alerts list` |
 | `POST /alerts` | Human-only: [Reporting alerts](#reporting-alerts) | Human-only: [Reporting alerts](#reporting-alerts) |
 | `GET /alerts/{id}` | `describe` | `observebase describe` |
 | `GET /annotations` | `list_annotations` | `observebase annotations list` |

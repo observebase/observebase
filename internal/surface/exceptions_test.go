@@ -121,7 +121,6 @@ type missing struct{ mcp, cli *rule }
 
 var exceptions = map[string]missing{
 	"DELETE /annotations/{id}":                                        {mcp: noDelete},
-	"GET /alerts":                                                     {mcp: notBuilt},
 	"POST /alerts":                                                    {mcp: alertSenders, cli: alertSenders},
 	"DELETE /blocks/{id}":                                             {mcp: noDelete},
 	"POST /chats/{id}/archive":                                        {mcp: noDelete},

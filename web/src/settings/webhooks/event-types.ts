@@ -17,6 +17,8 @@ const wakingLabels = {
   "annotation.updated": "Annotation edited",
   "annotation.deleted": "Annotation removed",
   "finding.created": "Finding saved",
+  "alert.opened": "Alert opened",
+  "alert.resolved": "Alert resolved",
   "saved_search.created": "Saved search created",
   "saved_search.updated": "Saved search updated",
   "saved_search.moved": "Saved search moved",
@@ -71,8 +73,6 @@ const wakingLabels = {
 } satisfies Record<WakingEventType, string>
 
 const neverWakingLabels = {
-  "alert.opened": "Alert opened",
-  "alert.resolved": "Alert resolved",
   "home_dashboard.set": "Home dashboard set by an agent",
   "home_dashboard.cleared": "Home dashboard cleared by an agent",
   "custom_agent.created": "Custom agent created",

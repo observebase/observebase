@@ -587,6 +587,7 @@ export const observationKeys = {
   changes: (id: string, updatedAt: string) =>
     ["observations", id, "changes", updatedAt] as const,
   allChanges: (id: string) => ["observations", id, "changes"] as const,
+  timeline: (id: string) => ["observations", id, "timeline"] as const,
   rcas: (id: string) => ["observations", id, "rcas"] as const,
   rca: (id: string, revision: number) =>
     ["observations", id, "rcas", revision] as const,

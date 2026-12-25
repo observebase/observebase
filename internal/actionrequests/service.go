@@ -31,6 +31,7 @@ const (
 	MaxWaiting     = 20
 	MaxReasonRunes = 1000
 
+	listBatch      = 100
 	abandonedAfter = 5 * time.Minute
 	failureStopped = "server_stopped"
 )
@@ -147,6 +148,59 @@ func (s *Service) Get(ctx context.Context, by auth.Principal, id pgtype.UUID) (R
 	return requestOf(row.ActionRequest, row.Lapsed), nil
 }
 
+type Query struct {
+	OnlyWaiting bool
+	RunID       pgtype.UUID
+	After       *httpapi.TimeCursor
+	Limit       int
+}
+
+type Page struct {
+	Requests []Request
+	Next     *httpapi.TimeCursor
+}
+
+func (s *Service) List(ctx context.Context, by auth.Principal, q Query) (Page, error) {
+	columns, err := activity.By(ctx, by).Columns()
+	if err != nil {
+		return Page{}, fmt.Errorf("list action requests: %w", err)
+	}
+	params := dbsqlc.ListActionRequestsParams{
+		Anyone: by.Role.AtLeast(auth.RoleEditor), RequestedByKind: columns.Kind, RequestedByID: columns.ID,
+		OnlyWaiting: q.OnlyWaiting, RunID: q.RunID, RowLimit: listBatch,
+	}
+	if q.After != nil {
+		params.CursorTime, params.CursorID = pgtype.Timestamptz{Time: q.After.Time, Valid: true}, q.After.ID
+	}
+	page := Page{Requests: []Request{}}
+	for {
+		rows, err := s.db.Queries().ListActionRequests(ctx, params)
+		if err != nil {
+			return Page{}, fmt.Errorf("list action requests: %w", err)
+		}
+		for _, row := range rows {
+			visible, err := s.visible(ctx, by, row.ActionRequest, datasource.Audience(row.Audience))
+			if err != nil {
+				return Page{}, err
+			}
+			if !visible {
+				continue
+			}
+			if len(page.Requests) == q.Limit {
+				last := page.Requests[q.Limit-1]
+				page.Next = &httpapi.TimeCursor{Time: last.CreatedAt, ID: last.ID}
+				return page, nil
+			}
+			page.Requests = append(page.Requests, requestOf(row.ActionRequest, row.Lapsed))
+		}
+		if len(rows) < listBatch {
+			return page, nil
+		}
+		last := rows[len(rows)-1].ActionRequest
+		params.CursorTime, params.CursorID = last.CreatedAt, last.ID
+	}
+}
+
 func (s *Service) visible(ctx context.Context, by auth.Principal, row dbsqlc.ActionRequest, audience datasource.Audience) (bool, error) {
 	access, ok := datasource.AccessFrom(ctx)
 	if !ok {
@@ -169,11 +223,15 @@ func requestedBy(by auth.Principal, row dbsqlc.ActionRequest) bool {
 	return string(by.Kind) == row.RequestedByKind && by.ID == row.RequestedByID.String()
 }
 
-func holds(by auth.Principal, row dbsqlc.ActionRequest) func(lifecycle.Who) bool {
+func (r Request) AllowedTo(by auth.Principal) []Move {
+	return Machine.Allowed(r.State, r.heldBy(by))
+}
+
+func (r Request) heldBy(by auth.Principal) func(lifecycle.Who) bool {
 	return func(who lifecycle.Who) bool {
 		switch who {
 		case lifecycle.Requester:
-			return by.Kind == auth.KindUser && requestedBy(by, row)
+			return by.Kind == auth.KindUser && r.RequestedBy.Kind == by.Kind && r.RequestedBy.ID == by.ID
 		case lifecycle.Editor, lifecycle.Admin:
 			return by.Kind == auth.KindUser && by.Role.AtLeast(auth.RoleEditor)
 		}
@@ -212,7 +270,8 @@ func (s *Service) decide(ctx context.Context, by auth.Principal, id pgtype.UUID,
 		if err != nil {
 			return err
 		}
-		shown, can := requestOf(current.ActionRequest, current.Lapsed), holds(by, current.ActionRequest)
+		shown := requestOf(current.ActionRequest, current.Lapsed)
+		can := shown.heldBy(by)
 		if !slices.Contains(Machine.Allowed(StateWaiting, can), move) {
 			return ErrForbidden
 		}

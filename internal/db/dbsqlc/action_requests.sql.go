@@ -370,6 +370,95 @@ func (q *Queries) InsertActionRequest(ctx context.Context, arg InsertActionReque
 	return i, err
 }
 
+const listActionRequests = `-- name: ListActionRequests :many
+SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
+FROM action_requests r LEFT JOIN datasources d ON d.id = r.source_id
+WHERE ($1::boolean OR (r.requested_by_kind = $2 AND r.requested_by_id = $3::uuid))
+  AND (NOT $4::boolean OR (r.state = 'waiting' AND r.expires_at > clock_timestamp()))
+  AND ($5::uuid IS NULL OR r.run_id = $5::uuid)
+  AND ($6::timestamptz IS NULL
+    OR (r.created_at, r.id) < ($6::timestamptz, $7::uuid))
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT $8
+`
+
+type ListActionRequestsParams struct {
+	Anyone          bool
+	RequestedByKind string
+	RequestedByID   pgtype.UUID
+	OnlyWaiting     bool
+	RunID           pgtype.UUID
+	CursorTime      pgtype.Timestamptz
+	CursorID        pgtype.UUID
+	RowLimit        int32
+}
+
+type ListActionRequestsRow struct {
+	ActionRequest ActionRequest
+	Lapsed        bool
+	Audience      string
+}
+
+func (q *Queries) ListActionRequests(ctx context.Context, arg ListActionRequestsParams) ([]ListActionRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listActionRequests,
+		arg.Anyone,
+		arg.RequestedByKind,
+		arg.RequestedByID,
+		arg.OnlyWaiting,
+		arg.RunID,
+		arg.CursorTime,
+		arg.CursorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActionRequestsRow
+	for rows.Next() {
+		var i ListActionRequestsRow
+		if err := rows.Scan(
+			&i.ActionRequest.ID,
+			&i.ActionRequest.WorkspaceID,
+			&i.ActionRequest.SourceID,
+			&i.ActionRequest.SourceUid,
+			&i.ActionRequest.SourceName,
+			&i.ActionRequest.SourceUrl,
+			&i.ActionRequest.SourceAudience,
+			&i.ActionRequest.Tool,
+			&i.ActionRequest.ToolHash,
+			&i.ActionRequest.Arguments,
+			&i.ActionRequest.Digest,
+			&i.ActionRequest.Reason,
+			&i.ActionRequest.RequestedByKind,
+			&i.ActionRequest.RequestedByID,
+			&i.ActionRequest.RequestedByName,
+			&i.ActionRequest.Origin,
+			&i.ActionRequest.OriginClient,
+			&i.ActionRequest.RunID,
+			&i.ActionRequest.State,
+			&i.ActionRequest.CreatedAt,
+			&i.ActionRequest.ExpiresAt,
+			&i.ActionRequest.DecidedAt,
+			&i.ActionRequest.DecidedByID,
+			&i.ActionRequest.DecidedByName,
+			&i.ActionRequest.FinishedAt,
+			&i.ActionRequest.Failure,
+			&i.ActionRequest.Result,
+			&i.ActionRequest.ResultCut,
+			&i.Lapsed,
+			&i.Audience,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActionRequest = `-- name: LockActionRequest :one
 SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed
 FROM action_requests r

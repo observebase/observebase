@@ -15,6 +15,7 @@ DELETE	/api/v1/grafana/{id}	admin	browser
 DELETE	/api/v1/grants/{id}	admin	browser
 DELETE	/api/v1/install-superusers/{id}	install_superuser	write
 DELETE	/api/v1/invites/{id}	admin	browser
+DELETE	/api/v1/mail-server	admin	browser
 DELETE	/api/v1/mcp-sources/{uid}	admin	browser
 DELETE	/api/v1/me/cli-sessions/{id}	signed_in	read
 DELETE	/api/v1/me/grants/{id}	viewer	browser
@@ -133,6 +134,7 @@ GET	/api/v1/inbox	viewer	read
 GET	/api/v1/instance	signed_in	read
 GET	/api/v1/invites	admin	read
 GET	/api/v1/jobs	admin	read
+GET	/api/v1/mail-server	admin	read
 GET	/api/v1/mcp-sources	admin	read
 GET	/api/v1/mcp-sources/{uid}	admin	read
 GET	/api/v1/mcp-sources/{uid}/tools	admin	read
@@ -369,6 +371,7 @@ PUT	/api/v1/dashboards/{id}/star	viewer	write
 PUT	/api/v1/folders/{id}/permissions	viewer	browser
 PUT	/api/v1/inbox/items/{seq}	viewer	write
 PUT	/api/v1/install-superusers/{id}	install_superuser	write
+PUT	/api/v1/mail-server	admin	browser
 PUT	/api/v1/me/home-dashboard	viewer	write
 PUT	/api/v1/messages/{id}/reactions/{emoji}	viewer	write
 PUT	/api/v1/model-providers/default-model	admin	write

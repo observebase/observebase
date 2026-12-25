@@ -51,6 +51,10 @@ var (
 		title: "Webhooks",
 		why:   "Only an Admin reads and manages webhooks.",
 	}
+	notificationsAdminOnly = &rule{
+		title: "Notifications",
+		why:   "Only an Admin sets the mail server.",
+	}
 	mcpSources = &rule{
 		title: "MCP sources",
 		why:   "Only an Admin registers, changes and approves the MCP servers that agents may call.",
@@ -114,7 +118,7 @@ var (
 )
 
 var humanOnly = []*rule{
-	noDelete, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly,
+	noDelete, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, notificationsAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly,
 }
 
 type missing struct{ mcp, cli *rule }
@@ -181,6 +185,9 @@ var exceptions = map[string]missing{
 	"DELETE /users/{id}":                                              {mcp: noDelete},
 	"DELETE /users/{id}/membership":                                   {mcp: noDelete, cli: browserOnlyRoutes},
 	"DELETE /users/{id}/sessions":                                     {mcp: noDelete},
+	"DELETE /mail-server":                                             {mcp: notificationsAdminOnly, cli: notBuilt},
+	"GET /mail-server":                                                {mcp: notificationsAdminOnly, cli: notBuilt},
+	"PUT /mail-server":                                                {mcp: notificationsAdminOnly, cli: notBuilt},
 	"DELETE /webhooks/{id}":                                           {mcp: webhooksAdminOnly},
 	"DELETE /workspaces/{id}":                                         {mcp: installSuperusersOnly},
 	"DELETE /workspaces/{id}/members/{user_id}":                       {mcp: installSuperusersOnly},

@@ -79,6 +79,7 @@ const userKindText: Record<OutboundDomain["used_by"][number]["kind"], string> =
     datasource: "Datasource",
     mcp_source: "MCP source",
     model_provider: "Model provider",
+    mail_server: "Mail server",
   }
 
 function userText(user: OutboundDomain["used_by"][number]): string {

@@ -8,6 +8,7 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
+- Set the SMTP server that will send the workspace's email, with `/mail-server` in the API.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.

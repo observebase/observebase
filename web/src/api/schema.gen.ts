@@ -4390,6 +4390,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mail-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMailServer"];
+        put: operations["setMailServer"];
+        post?: never;
+        delete: operations["deleteMailServer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks": {
         parameters: {
             query?: never;
@@ -5717,7 +5733,7 @@ export interface components {
             domain: string;
             from_connection: boolean;
             used_by: {
-                kind: "webhook" | "grafana_connection" | "datasource" | "mcp_source" | "model_provider";
+                kind: "webhook" | "grafana_connection" | "datasource" | "mcp_source" | "model_provider" | "mail_server";
                 name: string;
             }[];
             added_at: string | null;
@@ -8779,6 +8795,31 @@ export interface components {
             updated_at: string;
         };
         WebhookFormat: "generic" | "slack" | "teams";
+        MailSecurity: "starttls" | "tls" | "none";
+        MailServer: {
+            host: string;
+            port: number;
+            security: components["schemas"]["MailSecurity"];
+            username: string | null;
+            password_set: boolean;
+            from_address: string;
+            allow_private: boolean;
+            updated_by: string;
+            updated_at: string;
+        };
+        MailServerState: {
+            mail_server: components["schemas"]["MailServer"] | null;
+            secret_key_set: boolean;
+        };
+        SetMailServerRequest: {
+            host: string;
+            port: number;
+            security: components["schemas"]["MailSecurity"];
+            username?: string;
+            password?: string;
+            from_address: string;
+            allow_private: boolean;
+        };
         WebhookList: {
             webhooks: components["schemas"]["Webhook"][];
             next_cursor: components["schemas"]["NextCursor"];
@@ -8975,6 +9016,7 @@ export interface components {
                 model_providers: number;
                 a2a_agents: number;
                 a2a_push_configs: number;
+                mail_servers: number;
                 unreadable: number;
             };
         };
@@ -22890,6 +22932,101 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServerState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    setMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMailServerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["WorkspaceNotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
         };
     };
     listWebhooks: {

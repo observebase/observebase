@@ -24,6 +24,7 @@ const (
 	PurposeModelProviderKey  = "observebase model provider key v1"
 	PurposeA2AAgentSecret    = "observebase a2a agent secret v1"
 	PurposeA2APushConfig     = "observebase a2a push config v1"
+	PurposeMailPassword      = "observebase mail server password v1"
 	purposeWorkspaceDataKey  = "observebase workspace data key v1"
 	dataKeyBytes             = 32
 	headerLen                = 7

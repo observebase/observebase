@@ -1,0 +1,87 @@
+mail-server:
+  get:
+    operationId: getMailServer
+    x-audit: { none: "read; reads are not recorded" }
+    summary: Get the workspace's mail server.
+    description: Admin only. The password is never returned.
+    responses:
+      "200":
+        description: The mail server, or null when none is set.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MailServerState"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  put:
+    operationId: setMailServer
+    x-audit: { action: mail_server.update, target: { kind: mail_server } }
+    summary: Set the SMTP server that sends the workspace's email.
+    description: >-
+      Admin only.
+      Replaces the whole setting.
+      The host must already be on the outbound allowlist.
+      A public address is needed unless `allow_private` is true.
+      On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
+      Leave `password` out to keep the stored one, which works only while `host`, `port`, `security`, `username` and `allow_private` stay the same.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/SetMailServerRequest"
+    responses:
+      "200":
+        description: The saved mail server.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/MailServer"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        description: "`forbidden_role`, `outbound_domain_not_allowed` or `private_address_refused`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`OBSERVEBASE_SECRET_KEY` is not set (`secret_key_missing`), or someone else changed the mail server at the same time (`mail_server_changed`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteMailServer
+    x-audit: { action: mail_server.delete, target: { kind: mail_server } }
+    summary: Remove the workspace's mail server.
+    description: Admin only.
+    responses:
+      "204":
+        description: The mail server is removed.
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: "No mail server is set (`mail_server_missing`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

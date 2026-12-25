@@ -139,6 +139,89 @@ func (q *Queries) InsertAlert(ctx context.Context, arg InsertAlertParams) (Alert
 	return i, err
 }
 
+const insertAlertVerdict = `-- name: InsertAlertVerdict :exec
+INSERT INTO alert_verdicts (run_id, alert_id, verdict, reason)
+VALUES ($1, $2, $3, $4)
+`
+
+type InsertAlertVerdictParams struct {
+	RunID   pgtype.UUID
+	AlertID pgtype.UUID
+	Verdict string
+	Reason  string
+}
+
+func (q *Queries) InsertAlertVerdict(ctx context.Context, arg InsertAlertVerdictParams) error {
+	_, err := q.db.Exec(ctx, insertAlertVerdict,
+		arg.RunID,
+		arg.AlertID,
+		arg.Verdict,
+		arg.Reason,
+	)
+	return err
+}
+
+const listAlertVerdicts = `-- name: ListAlertVerdicts :many
+SELECT v.run_id, v.verdict, v.reason, v.created_at, o.id AS observation_id, coalesce(g.name, r.input #>> '{scope,agent,name}', '')::text AS agent_name
+FROM alert_verdicts v
+JOIN runs r ON r.id = v.run_id
+JOIN live_observations o ON o.id = r.observation_id AND o.folder_id = ANY($1::uuid[])
+  AND EXISTS (SELECT 1 FROM observation_blocks b WHERE b.observation_id = o.id AND b.run_id = r.id AND b.state = 'live')
+JOIN folders f ON f.id = o.folder_id
+LEFT JOIN agents g ON g.id = r.agent_id
+WHERE v.alert_id = $2 AND ($3::boolean OR NOT (f.admins_only OR run_answer_kept_with_admins(r.id, '{}')))
+ORDER BY v.created_at DESC, v.run_id
+LIMIT $4
+`
+
+type ListAlertVerdictsParams struct {
+	Folders      []pgtype.UUID
+	AlertID      pgtype.UUID
+	AdminOnlyToo bool
+	RowLimit     int32
+}
+
+type ListAlertVerdictsRow struct {
+	RunID         pgtype.UUID
+	Verdict       string
+	Reason        string
+	CreatedAt     pgtype.Timestamptz
+	ObservationID pgtype.UUID
+	AgentName     string
+}
+
+func (q *Queries) ListAlertVerdicts(ctx context.Context, arg ListAlertVerdictsParams) ([]ListAlertVerdictsRow, error) {
+	rows, err := q.db.Query(ctx, listAlertVerdicts,
+		arg.Folders,
+		arg.AlertID,
+		arg.AdminOnlyToo,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAlertVerdictsRow
+	for rows.Next() {
+		var i ListAlertVerdictsRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Verdict,
+			&i.Reason,
+			&i.CreatedAt,
+			&i.ObservationID,
+			&i.AgentName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAlerts = `-- name: ListAlerts :many
 SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id FROM alerts
 WHERE ($1::text = '' OR state = $1::text)

@@ -120,7 +120,7 @@ func TestSurfacesDifferOnlyByNamedVariants(t *testing.T) {
 		}
 		for _, mode := range []Mode{ModeCreate, ModeRevise, ModeSuggest, ModeInvestigate} {
 			for _, investigation := range []bool{false, true} {
-				run := tl.ForRun(mode, investigation)
+				run := tl.ForRun(mode, investigation, true)
 				if left := placeholderPattern.FindString(run.Description + string(run.InputSchema)); left != "" || !json.Valid(run.InputSchema) || len(run.Description) >= 2000 {
 					t.Errorf("%s for a %s run (investigation %v) keeps %q, valid %v, %d bytes", tl.Name, mode, investigation, left, json.Valid(run.InputSchema), len(run.Description))
 				}

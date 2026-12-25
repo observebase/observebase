@@ -185,7 +185,7 @@ func (r *Run) withCustomAgent(agent *revisions.AgentScope) error {
 	if err != nil {
 		return err
 	}
-	r.CustomAgent, r.Tools, r.Folders = agent.ID, agent.Tools, folders
+	r.CustomAgent, r.AlertID, r.Tools, r.Folders = agent.ID, agent.AlertID, agent.Tools, folders
 	return nil
 }
 

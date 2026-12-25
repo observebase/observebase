@@ -599,6 +599,7 @@ export const alertKeys = {
   rules: ["alerts", "rules"] as const,
   list: (state: string) => ["alerts", "list", state] as const,
   detail: (id: string) => ["alerts", "detail", id] as const,
+  verdicts: (id: string) => ["alerts", "verdicts", id] as const,
 }
 
 export const trashKeys = {

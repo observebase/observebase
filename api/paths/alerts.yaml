@@ -173,3 +173,36 @@ alerts-id:
         $ref: "../openapi.yaml#/components/responses/NotFound"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
+alerts-id-verdicts:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listAlertVerdicts
+    x-surfaces:
+      mcp: [describe]
+      cli: [observebase describe]
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    summary: List the verdicts on one alert.
+    description: The verdicts of the agent runs that the alert started, the latest first, at most 20. A verdict is left out when the caller can't view the observation that holds the run's finding.
+    responses:
+      "200":
+        description: The verdicts.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AlertVerdictList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

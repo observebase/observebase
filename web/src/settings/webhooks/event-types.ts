@@ -19,6 +19,7 @@ const wakingLabels = {
   "finding.created": "Finding saved",
   "alert.opened": "Alert opened",
   "alert.resolved": "Alert resolved",
+  "alert.verdict_given": "Alert verdict given",
   "saved_search.created": "Saved search created",
   "saved_search.updated": "Saved search updated",
   "saved_search.moved": "Saved search moved",

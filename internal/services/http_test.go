@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
@@ -22,6 +23,7 @@ type api struct {
 	*world
 	engine *gin.Engine
 	users  map[string]auth.Principal
+	run    string
 }
 
 func newAPI(t *testing.T, sources ...datasource.Instance) *api {
@@ -42,7 +44,11 @@ func newAPI(t *testing.T, sources ...datasource.Instance) *api {
 
 func (w *api) as(name string) context.Context {
 	by := w.users[name]
-	return datasource.WithAccess(auth.WithPrincipal(w.Context(), by), datasource.Access{By: by})
+	ctx := w.Context()
+	if w.run != "" {
+		ctx = actor.WithRun(ctx, w.run)
+	}
+	return datasource.WithAccess(auth.WithPrincipal(ctx, by), datasource.Access{By: by})
 }
 
 type object = map[string]any

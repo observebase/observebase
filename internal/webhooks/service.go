@@ -31,6 +31,7 @@ type Deps struct {
 	Activity   *activity.Store
 	Principals Principals
 	Domains    egress.Allowlist
+	Private    egress.PrivateTargets
 	Sender     Sender
 	Key        sealed.Sealer
 	Logger     *slog.Logger
@@ -42,31 +43,34 @@ type Service struct {
 	source     source
 	principals Principals
 	domains    egress.Allowlist
+	mayReach   func(context.Context, string, egress.Saving) (bool, error)
 	sender     Sender
 	key        sealed.Sealer
 	logger     *slog.Logger
 }
 
 func NewService(d Deps) *Service {
-	return &Service{db: d.DB, activity: d.Activity, source: source{store: d.Activity}, principals: d.Principals, domains: d.Domains, sender: d.Sender, key: sealed.OrUnset(d.Key), logger: d.Logger}
+	return &Service{db: d.DB, activity: d.Activity, source: source{store: d.Activity}, principals: d.Principals, domains: d.Domains, mayReach: d.Private.Grant, sender: d.Sender, key: sealed.OrUnset(d.Key), logger: d.Logger}
 }
 
 type Input struct {
-	Name       string
-	URL        string
-	Format     string
-	EventTypes []string
-	AssignedTo string
+	Name         string
+	URL          string
+	Format       string
+	EventTypes   []string
+	AssignedTo   string
+	AllowPrivate bool
 }
 
 type Patch struct {
-	Name       *string
-	URL        *string
-	Format     *string
-	EventTypes *[]string
-	AssignedTo *string
-	Enabled    *bool
-	Owner      *string
+	Name         *string
+	URL          *string
+	Format       *string
+	EventTypes   *[]string
+	AssignedTo   *string
+	AllowPrivate *bool
+	Enabled      *bool
+	Owner        *string
 }
 
 type Created struct {
@@ -147,6 +151,14 @@ func (s *Service) checkHost(ctx context.Context, host string) error {
 	return nil
 }
 
+func (s *Service) grant(ctx context.Context, by auth.Principal, host string, allowPrivate bool, saving egress.Saving) (bool, error) {
+	if !allowPrivate {
+		return false, nil
+	}
+	saving.BySuperuser = by.Superuser()
+	return s.mayReach(ctx, host, saving)
+}
+
 func (s *Service) lockAllowedHost(ctx context.Context, q *dbsqlc.Queries, host string) error {
 	if err := egress.LockAllowlist(ctx, q); err != nil {
 		return err
@@ -165,7 +177,7 @@ func cleanInput(in Input) (cleanedInput, error) {
 	if err != nil {
 		return cleanedInput{}, err
 	}
-	address, host, err := cleanURL(in.URL)
+	address, host, err := cleanURL(in.URL, in.AllowPrivate)
 	if err != nil {
 		return cleanedInput{}, err
 	}
@@ -196,6 +208,10 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Crea
 	if err != nil {
 		return Created{}, err
 	}
+	granted, err := s.grant(ctx, by, clean.host, in.AllowPrivate, egress.Saving{})
+	if err != nil {
+		return Created{}, err
+	}
 	secret, err := newSecret()
 	if err != nil {
 		return Created{}, err
@@ -213,17 +229,10 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Crea
 		if err := checkAssignedExists(ctx, q, clean.assignedTo); err != nil {
 			return err
 		}
-		if err := q.LockWebhooks(ctx, workspace.LockKey(ctx, "webhooks")); err != nil {
+		if err := checkRoom(ctx, q); err != nil {
 			return err
 		}
-		count, err := q.CountWebhooks(ctx)
-		if err != nil {
-			return err
-		}
-		if count >= maxWebhooks {
-			return ErrTooMany
-		}
-		seq, err := recordCreated(ctx, q, by, id, recordedWebhook{Name: clean.name, Host: clean.host, EventTypes: clean.types, AssignedTo: clean.assignedTo.String})
+		seq, err := recordCreated(ctx, q, by, id, recordedWebhook{Name: clean.name, Host: clean.host, EventTypes: clean.types, AssignedTo: clean.assignedTo.String, AllowPrivate: in.AllowPrivate})
 		if err != nil {
 			return err
 		}
@@ -232,7 +241,7 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Crea
 			return err
 		}
 		if _, err := q.InsertWebhook(ctx, dbsqlc.InsertWebhookParams{
-			ID: id, Name: clean.name, Url: clean.address, Format: clean.format, SecretCiphertext: ciphertext, EventTypes: clean.types, AssignedTo: clean.assignedTo,
+			ID: id, Name: clean.name, Url: clean.address, Format: clean.format, SecretCiphertext: ciphertext, EventTypes: clean.types, AssignedTo: clean.assignedTo, AllowPrivate: in.AllowPrivate, PrivateGranted: granted,
 			OwnerKind: ownerKind, OwnerID: ownerID,
 			CursorXid: xid, CursorSeq: seq,
 		}); err != nil {
@@ -248,6 +257,20 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Crea
 	return Created{Webhook: created, Secret: secret}, nil
 }
 
+func checkRoom(ctx context.Context, q *dbsqlc.Queries) error {
+	if err := q.LockWebhooks(ctx, workspace.LockKey(ctx, "webhooks")); err != nil {
+		return err
+	}
+	count, err := q.CountWebhooks(ctx)
+	if err != nil {
+		return err
+	}
+	if count >= maxWebhooks {
+		return ErrTooMany
+	}
+	return nil
+}
+
 func view(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID) (Webhook, error) {
 	row, err := q.GetWebhook(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -261,7 +284,7 @@ func view(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID) (Webhook, erro
 
 func wrapStore(action string, err error) error {
 	switch {
-	case errors.Is(err, ErrNotFound), errors.Is(err, ErrTooMany), errors.Is(err, ErrNothingToSkip), errors.Is(err, ErrBusy), errors.Is(err, context.Canceled):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrTooMany), errors.Is(err, ErrNothingToSkip), errors.Is(err, ErrBusy), errors.Is(err, ErrChanged), errors.Is(err, context.Canceled):
 		return err
 	}
 	return fmt.Errorf("%s: %w", action, err)
@@ -396,12 +419,29 @@ type cleanedPatch struct {
 	name, address, host, format string
 	types                       []string
 	assignedTo                  *pgtype.Text
+	allowPrivate, granted       bool
 	enabled                     *bool
 	takeOwnership               bool
 }
 
-func (s *Service) clean(ctx context.Context, p Patch) (cleanedPatch, error) {
-	c := cleanedPatch{enabled: p.Enabled}
+func (c *cleanedPatch) setDestination(was destination, p Patch) error {
+	if p.AllowPrivate != nil {
+		c.allowPrivate = *p.AllowPrivate
+	}
+	if p.URL == nil && c.allowPrivate == was.allowPrivate {
+		return nil
+	}
+	address := was.url
+	if p.URL != nil {
+		address = *p.URL
+	}
+	var err error
+	c.address, c.host, err = cleanURL(address, c.allowPrivate)
+	return err
+}
+
+func cleanPatch(was destination, p Patch) (cleanedPatch, error) {
+	c := cleanedPatch{enabled: p.Enabled, allowPrivate: was.allowPrivate}
 	var err error
 	if p.Owner != nil {
 		if *p.Owner != ownerMe {
@@ -414,10 +454,8 @@ func (s *Service) clean(ctx context.Context, p Patch) (cleanedPatch, error) {
 			return cleanedPatch{}, err
 		}
 	}
-	if p.URL != nil {
-		if c.address, c.host, err = cleanURL(*p.URL); err != nil {
-			return cleanedPatch{}, err
-		}
+	if err := c.setDestination(was, p); err != nil {
+		return cleanedPatch{}, err
 	}
 	if p.Format != nil {
 		if c.format, err = cleanFormat(*p.Format); err != nil {
@@ -444,9 +482,18 @@ func (c cleanedPatch) rehomes(current dbsqlc.Webhook) bool {
 	return c.takeOwnership || reenablesOrphan
 }
 
+func destinationOf(w dbsqlc.Webhook) destination {
+	return destination{url: w.Url, allowPrivate: w.AllowPrivate, granted: w.PrivateGranted}
+}
+
+func (c cleanedPatch) moves(from destination) bool {
+	return c.allowPrivate != from.allowPrivate || (c.address != "" && c.address != from.url)
+}
+
 func (c cleanedPatch) apply(current dbsqlc.Webhook, ownerKind string, ownerID pgtype.UUID, now time.Time) dbsqlc.UpdateWebhookParams {
 	params := dbsqlc.UpdateWebhookParams{
 		Name: cmp.Or(c.name, current.Name), Url: cmp.Or(c.address, current.Url), Format: cmp.Or(c.format, current.Format), EventTypes: current.EventTypes, AssignedTo: current.AssignedTo,
+		AllowPrivate: c.allowPrivate, PrivateGranted: c.granted,
 		OwnerKind: current.OwnerKind, OwnerID: current.OwnerID,
 		ConsecutiveFailures: current.ConsecutiveFailures, DisabledAt: current.DisabledAt, DisabledReason: current.DisabledReason,
 	}
@@ -463,7 +510,7 @@ func (c cleanedPatch) apply(current dbsqlc.Webhook, ownerKind string, ownerID pg
 		params.DropsLease = true
 	}
 	enables := c.enabled != nil && *c.enabled
-	if enables || (c.address != "" && c.address != current.Url) {
+	if enables || c.moves(destinationOf(current)) {
 		params.ConsecutiveFailures, params.DueNow = 0, true
 		params.DropsLease = true
 	}
@@ -482,7 +529,19 @@ func (s *Service) Update(ctx context.Context, by auth.Principal, id pgtype.UUID,
 	if err != nil {
 		return Webhook{}, err
 	}
-	cleaned, err := s.clean(ctx, p)
+	read, err := s.db.Queries().GetWebhook(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Webhook{}, ErrNotFound
+	}
+	if err != nil {
+		return Webhook{}, fmt.Errorf("get webhook: %w", err)
+	}
+	was := destination{url: read.Url, allowPrivate: read.AllowPrivate, granted: read.PrivateGranted}
+	cleaned, err := cleanPatch(was, p)
+	if err != nil {
+		return Webhook{}, err
+	}
+	cleaned.granted, err = s.grant(ctx, by, hostOf(cmp.Or(cleaned.address, was.url)), cleaned.allowPrivate, egress.Saving{SameAddress: !cleaned.moves(was), Granted: was.granted})
 	if err != nil {
 		return Webhook{}, err
 	}
@@ -493,10 +552,7 @@ func (s *Service) Update(ctx context.Context, by auth.Principal, id pgtype.UUID,
 				return err
 			}
 		}
-		current, err := q.GetWebhookForUpdate(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
+		current, err := lockUnchanged(ctx, q, id, was)
 		if err != nil {
 			return err
 		}
@@ -522,6 +578,20 @@ func (s *Service) Update(ctx context.Context, by auth.Principal, id pgtype.UUID,
 	}
 	s.logger.InfoContext(ctx, "webhook updated", slog.String("webhook_id", updated.ID), slog.String("actor_id", by.ID))
 	return updated, nil
+}
+
+func lockUnchanged(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, was destination) (dbsqlc.Webhook, error) {
+	current, err := q.GetWebhookForUpdate(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return current, ErrNotFound
+	}
+	if err != nil {
+		return current, err
+	}
+	if destinationOf(current) != was {
+		return current, ErrChanged
+	}
+	return current, nil
 }
 
 func (s *Service) Delete(ctx context.Context, by auth.Principal, id pgtype.UUID) error {
@@ -598,7 +668,7 @@ func (s *Service) Test(ctx context.Context, id pgtype.UUID) (Delivery, error) {
 	if err != nil {
 		return Delivery{}, err
 	}
-	got, err := deliver(ctx, s.sender, time.Now(), row.Url, secret, deliveryID, typeTest, body)
+	got, err := deliver(ctx, s.sender, time.Now(), destination{url: row.Url, allowPrivate: row.AllowPrivate, granted: row.PrivateGranted}, secret, deliveryID, typeTest, body)
 	if err != nil {
 		return Delivery{}, err
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/observebase/observebase/internal/accessrequests"
 	"github.com/observebase/observebase/internal/activity"
+	"github.com/observebase/observebase/internal/alertrules"
 	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
@@ -90,6 +91,7 @@ type contentServices struct {
 	annotations   *annotations.Service
 	alerts        *alerts.Service
 	knowledge     *knowledge.Service
+	alertRules    *alertrules.Service
 	activity      *activity.Store
 	links         links.Base
 	search        *search.Service
@@ -163,6 +165,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 		annotations:   annotationsService,
 		alerts:        alertsService,
 		knowledge:     knowledgeService,
+		alertRules:    alertrules.New(alertrules.Deps{DB: c.database, Alerts: alertsService, Signals: signalsService, Logger: c.logger}),
 		activity:      activityStore,
 		links:         linkBase,
 		search:        searchService,

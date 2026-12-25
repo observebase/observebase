@@ -6,6 +6,12 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ## [Unreleased]
 
+### Added
+
+- Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
+  The domain must still be on the outbound allowlist.
+  On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
+
 ### Changed
 
 - Folder access given to a user group now follows the group, not its name, so renaming a group keeps its members' access.

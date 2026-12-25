@@ -3,15 +3,23 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/activity"
+	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/forbidden"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/placement"
 	"github.com/observebase/observebase/internal/queryproxy"
 )
 
@@ -149,4 +157,189 @@ func ownerColumns(owner *OwnerRef) (userID, groupID pgtype.UUID) {
 		groupID = owner.ID
 	}
 	return userID, groupID
+}
+
+func mayEdit(by auth.Principal) error {
+	if by.Role.AtLeast(auth.RoleEditor) {
+		return nil
+	}
+	return forbidden.Need(ErrRoleTooLow, forbidden.NeedsRole(string(auth.RoleEditor)))
+}
+
+func (d *Directory) Create(ctx context.Context, by auth.Principal, name string, change Change) (pgtype.UUID, error) {
+	if err := mayEdit(by); err != nil {
+		return pgtype.UUID{}, err
+	}
+	name, err := cleanName(name)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	links := []Link{}
+	if change.Links != nil {
+		if links, err = cleanLinks(*change.Links); err != nil {
+			return pgtype.UUID{}, err
+		}
+	}
+	params := dbsqlc.DeclareServiceParams{Name: name, Datasources: d.readable(ctx)}
+	params.OwnerUserID, params.OwnerTeamID = ownerColumns(change.Owner)
+	if params.Links, err = json.Marshal(links); err != nil {
+		return pgtype.UUID{}, err
+	}
+	var id pgtype.UUID
+	err = d.write(ctx, by, change.Owner, func(q *dbsqlc.Queries, who actor.Actor) error {
+		declared, err := q.CountDeclaredServices(ctx)
+		if err != nil {
+			return err
+		}
+		if declared >= maxStored {
+			return ErrFull
+		}
+		if id, err = q.DeclareService(ctx, params); errors.Is(err, pgx.ErrNoRows) {
+			return ErrExists
+		}
+		if err != nil {
+			return err
+		}
+		return record(ctx, q, activity.TypeServiceCreated, id, who, eventData{Title: name})
+	})
+	return id, err
+}
+
+func (d *Directory) Update(ctx context.Context, by auth.Principal, id pgtype.UUID, change Change) error {
+	if !change.SetOwner && change.Links == nil {
+		return ErrEmptyChange
+	}
+	if _, _, err := d.Get(ctx, id); err != nil {
+		return err
+	}
+	if err := mayEdit(by); err != nil {
+		return err
+	}
+	if change.Links != nil {
+		links, err := cleanLinks(*change.Links)
+		if err != nil {
+			return err
+		}
+		change.Links = &links
+	}
+	return d.write(ctx, by, change.Owner, func(q *dbsqlc.Queries, who actor.Actor) error {
+		row, err := q.LockService(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		next, changed, err := changeOf(row, change)
+		if err != nil || len(changed) == 0 {
+			return err
+		}
+		if err := q.ChangeService(ctx, next); err != nil {
+			return err
+		}
+		return record(ctx, q, activity.TypeServiceUpdated, id, who, eventData{Title: row.Name, Changed: changed})
+	})
+}
+
+func changeOf(row dbsqlc.Service, change Change) (next dbsqlc.ChangeServiceParams, changed []string, err error) {
+	next = dbsqlc.ChangeServiceParams{ID: row.ID, OwnerUserID: row.OwnerUserID, OwnerTeamID: row.OwnerTeamID, Links: row.Links}
+	if change.SetOwner {
+		next.OwnerUserID, next.OwnerTeamID = ownerColumns(change.Owner)
+		if next.OwnerUserID != row.OwnerUserID || next.OwnerTeamID != row.OwnerTeamID {
+			changed = append(changed, "owner")
+		}
+	}
+	if change.Links == nil {
+		return next, changed, nil
+	}
+	var before []Link
+	if err := json.Unmarshal(row.Links, &before); err != nil {
+		return next, nil, err
+	}
+	if !slices.Equal(*change.Links, before) {
+		changed = append(changed, "links")
+		next.Links, err = json.Marshal(*change.Links)
+	}
+	return next, changed, err
+}
+
+func (d *Directory) Delete(ctx context.Context, by auth.Principal, id pgtype.UUID) error {
+	if _, _, err := d.Get(ctx, id); err != nil {
+		return err
+	}
+	if err := mayEdit(by); err != nil {
+		return err
+	}
+	return d.write(ctx, by, nil, func(q *dbsqlc.Queries, who actor.Actor) error {
+		row, err := q.DeleteService(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		data := eventData{Title: row.Name}
+		if !row.Declared {
+			return activity.AuditAlone(ctx, q, activity.Entry{Type: activity.TypeServiceDeleted, TargetID: id, Actor: who, Data: data})
+		}
+		return record(ctx, q, activity.TypeServiceDeleted, id, who, data)
+	})
+}
+
+func (d *Directory) write(ctx context.Context, by auth.Principal, owner *OwnerRef, change func(q *dbsqlc.Queries, who actor.Actor) error) error {
+	who := actor.In(ctx, by, "")
+	err := d.db.InTx(ctx, func(q *dbsqlc.Queries) error {
+		if err := placement.RunWrite(ctx, q, who, pgtype.UUID{}); err != nil {
+			return err
+		}
+		if owner != nil && owner.Kind == OwnerUser {
+			if member, err := q.IsActiveMember(ctx, owner.ID); err != nil {
+				return err
+			} else if !member {
+				return errOwnerMissing
+			}
+		}
+		return change(q, who)
+	})
+	if db.IsForeignKeyViolation(err) {
+		return errOwnerMissing
+	}
+	return err
+}
+
+type eventData struct {
+	Title   string   `json:"title"`
+	Changed []string `json:"changed,omitempty"`
+}
+
+func record(ctx context.Context, q *dbsqlc.Queries, typ string, id pgtype.UUID, who actor.Actor, data eventData) error {
+	_, err := activity.Append(ctx, q, activity.Entry{Type: typ, TargetID: id, Owner: activity.General(), Actor: who, Data: data}, nil)
+	return err
+}
+
+type OwnerChoice struct {
+	Owner
+	Email string `json:"email,omitempty"`
+}
+
+func (d *Directory) Owners(ctx context.Context, by auth.Principal, search string) ([]OwnerChoice, error) {
+	if err := mayEdit(by); err != nil {
+		return nil, err
+	}
+	groups, err := d.db.Queries().ListServiceOwnerGroups(ctx, dbsqlc.ListServiceOwnerGroupsParams{Search: search, RowLimit: maxOwnerChoices})
+	if err != nil {
+		return nil, fmt.Errorf("list user groups: %w", err)
+	}
+	users, err := d.db.Queries().ListServiceOwnerUsers(ctx, dbsqlc.ListServiceOwnerUsersParams{Search: search, RowLimit: maxOwnerChoices})
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	choices := make([]OwnerChoice, 0, len(groups)+len(users))
+	for _, g := range groups {
+		choices = append(choices, OwnerChoice{Owner: Owner{Kind: OwnerUserGroup, ID: g.ID.String(), Name: g.Name}})
+	}
+	for _, u := range users {
+		choices = append(choices, OwnerChoice{Owner: Owner{Kind: OwnerUser, ID: u.ID.String(), Name: u.Name}, Email: u.Email})
+	}
+	return choices, nil
 }

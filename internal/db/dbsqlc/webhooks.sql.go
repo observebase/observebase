@@ -76,7 +76,7 @@ WHERE id = (
   FOR UPDATE SKIP LOCKED
   LIMIT 1
 )
-RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to
+RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to, allow_private, private_granted
 `
 
 type ClaimWebhookParams struct {
@@ -110,6 +110,8 @@ func (q *Queries) ClaimWebhook(ctx context.Context, arg ClaimWebhookParams) (Web
 		&i.Format,
 		&i.WorkspaceID,
 		&i.AssignedTo,
+		&i.AllowPrivate,
+		&i.PrivateGranted,
 	)
 	return i, err
 }
@@ -206,7 +208,7 @@ func (q *Queries) FailWebhook(ctx context.Context, arg FailWebhookParams) (int64
 }
 
 const getWebhook = `-- name: GetWebhook :one
-SELECT w.id, w.name, w.url, w.secret_ciphertext, w.event_types, w.owner_kind, w.owner_id, w.cursor_xid, w.cursor_seq, w.consecutive_failures, w.next_attempt_at, w.lease_id, w.leased_by, w.lease_until, w.disabled_at, w.disabled_reason, w.created_at, w.updated_at, w.format, w.workspace_id, w.assigned_to, coalesce(u.name, sa.name, '')::text AS owner_name
+SELECT w.id, w.name, w.url, w.secret_ciphertext, w.event_types, w.owner_kind, w.owner_id, w.cursor_xid, w.cursor_seq, w.consecutive_failures, w.next_attempt_at, w.lease_id, w.leased_by, w.lease_until, w.disabled_at, w.disabled_reason, w.created_at, w.updated_at, w.format, w.workspace_id, w.assigned_to, w.allow_private, w.private_granted, coalesce(u.name, sa.name, '')::text AS owner_name
 FROM webhooks w
 LEFT JOIN users u ON w.owner_kind = 'user' AND u.id = w.owner_id
 LEFT JOIN service_accounts sa ON w.owner_kind = 'service_account' AND sa.id = w.owner_id
@@ -235,6 +237,8 @@ type GetWebhookRow struct {
 	Format              string
 	WorkspaceID         pgtype.UUID
 	AssignedTo          pgtype.Text
+	AllowPrivate        bool
+	PrivateGranted      bool
 	OwnerName           string
 }
 
@@ -263,13 +267,15 @@ func (q *Queries) GetWebhook(ctx context.Context, id pgtype.UUID) (GetWebhookRow
 		&i.Format,
 		&i.WorkspaceID,
 		&i.AssignedTo,
+		&i.AllowPrivate,
+		&i.PrivateGranted,
 		&i.OwnerName,
 	)
 	return i, err
 }
 
 const getWebhookForSkip = `-- name: GetWebhookForSkip :one
-SELECT w.id, w.name, w.url, w.secret_ciphertext, w.event_types, w.owner_kind, w.owner_id, w.cursor_xid, w.cursor_seq, w.consecutive_failures, w.next_attempt_at, w.lease_id, w.leased_by, w.lease_until, w.disabled_at, w.disabled_reason, w.created_at, w.updated_at, w.format, w.workspace_id, w.assigned_to, coalesce(w.lease_until >= clock_timestamp(), false)::boolean AS leased
+SELECT w.id, w.name, w.url, w.secret_ciphertext, w.event_types, w.owner_kind, w.owner_id, w.cursor_xid, w.cursor_seq, w.consecutive_failures, w.next_attempt_at, w.lease_id, w.leased_by, w.lease_until, w.disabled_at, w.disabled_reason, w.created_at, w.updated_at, w.format, w.workspace_id, w.assigned_to, w.allow_private, w.private_granted, coalesce(w.lease_until >= clock_timestamp(), false)::boolean AS leased
 FROM webhooks w
 WHERE w.id = $1
 FOR UPDATE
@@ -305,13 +311,15 @@ func (q *Queries) GetWebhookForSkip(ctx context.Context, id pgtype.UUID) (GetWeb
 		&i.Webhook.Format,
 		&i.Webhook.WorkspaceID,
 		&i.Webhook.AssignedTo,
+		&i.Webhook.AllowPrivate,
+		&i.Webhook.PrivateGranted,
 		&i.Leased,
 	)
 	return i, err
 }
 
 const getWebhookForUpdate = `-- name: GetWebhookForUpdate :one
-SELECT id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to FROM webhooks WHERE id = $1 FOR UPDATE
+SELECT id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to, allow_private, private_granted FROM webhooks WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetWebhookForUpdate(ctx context.Context, id pgtype.UUID) (Webhook, error) {
@@ -339,14 +347,16 @@ func (q *Queries) GetWebhookForUpdate(ctx context.Context, id pgtype.UUID) (Webh
 		&i.Format,
 		&i.WorkspaceID,
 		&i.AssignedTo,
+		&i.AllowPrivate,
+		&i.PrivateGranted,
 	)
 	return i, err
 }
 
 const insertWebhook = `-- name: InsertWebhook :one
-INSERT INTO webhooks (id, name, url, format, secret_ciphertext, event_types, assigned_to, owner_kind, owner_id, cursor_xid, cursor_seq)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to
+INSERT INTO webhooks (id, name, url, format, secret_ciphertext, event_types, assigned_to, allow_private, private_granted, owner_kind, owner_id, cursor_xid, cursor_seq)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to, allow_private, private_granted
 `
 
 type InsertWebhookParams struct {
@@ -357,6 +367,8 @@ type InsertWebhookParams struct {
 	SecretCiphertext []byte
 	EventTypes       []string
 	AssignedTo       pgtype.Text
+	AllowPrivate     bool
+	PrivateGranted   bool
 	OwnerKind        string
 	OwnerID          pgtype.UUID
 	CursorXid        pgtype.Uint64
@@ -372,6 +384,8 @@ func (q *Queries) InsertWebhook(ctx context.Context, arg InsertWebhookParams) (W
 		arg.SecretCiphertext,
 		arg.EventTypes,
 		arg.AssignedTo,
+		arg.AllowPrivate,
+		arg.PrivateGranted,
 		arg.OwnerKind,
 		arg.OwnerID,
 		arg.CursorXid,
@@ -400,6 +414,8 @@ func (q *Queries) InsertWebhook(ctx context.Context, arg InsertWebhookParams) (W
 		&i.Format,
 		&i.WorkspaceID,
 		&i.AssignedTo,
+		&i.AllowPrivate,
+		&i.PrivateGranted,
 	)
 	return i, err
 }
@@ -502,7 +518,7 @@ func (q *Queries) ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeli
 }
 
 const listWebhooks = `-- name: ListWebhooks :many
-SELECT w.id, w.name, w.url, w.secret_ciphertext, w.event_types, w.owner_kind, w.owner_id, w.cursor_xid, w.cursor_seq, w.consecutive_failures, w.next_attempt_at, w.lease_id, w.leased_by, w.lease_until, w.disabled_at, w.disabled_reason, w.created_at, w.updated_at, w.format, w.workspace_id, w.assigned_to, coalesce(u.name, sa.name, '')::text AS owner_name
+SELECT w.id, w.name, w.url, w.secret_ciphertext, w.event_types, w.owner_kind, w.owner_id, w.cursor_xid, w.cursor_seq, w.consecutive_failures, w.next_attempt_at, w.lease_id, w.leased_by, w.lease_until, w.disabled_at, w.disabled_reason, w.created_at, w.updated_at, w.format, w.workspace_id, w.assigned_to, w.allow_private, w.private_granted, coalesce(u.name, sa.name, '')::text AS owner_name
 FROM webhooks w
 LEFT JOIN users u ON w.owner_kind = 'user' AND u.id = w.owner_id
 LEFT JOIN service_accounts sa ON w.owner_kind = 'service_account' AND sa.id = w.owner_id
@@ -537,6 +553,8 @@ type ListWebhooksRow struct {
 	Format              string
 	WorkspaceID         pgtype.UUID
 	AssignedTo          pgtype.Text
+	AllowPrivate        bool
+	PrivateGranted      bool
 	OwnerName           string
 }
 
@@ -571,6 +589,8 @@ func (q *Queries) ListWebhooks(ctx context.Context, arg ListWebhooksParams) ([]L
 			&i.Format,
 			&i.WorkspaceID,
 			&i.AssignedTo,
+			&i.AllowPrivate,
+			&i.PrivateGranted,
 			&i.OwnerName,
 		); err != nil {
 			return nil, err
@@ -633,7 +653,7 @@ const renewWebhookLease = `-- name: RenewWebhookLease :one
 UPDATE webhooks
 SET lease_until = clock_timestamp() + make_interval(secs => $1::double precision)
 WHERE id = $2 AND lease_id = $3 AND disabled_at IS NULL
-RETURNING url, format, event_types, assigned_to, secret_ciphertext, owner_kind, owner_id
+RETURNING url, allow_private, private_granted, format, event_types, assigned_to, secret_ciphertext, owner_kind, owner_id
 `
 
 type RenewWebhookLeaseParams struct {
@@ -644,6 +664,8 @@ type RenewWebhookLeaseParams struct {
 
 type RenewWebhookLeaseRow struct {
 	Url              string
+	AllowPrivate     bool
+	PrivateGranted   bool
 	Format           string
 	EventTypes       []string
 	AssignedTo       pgtype.Text
@@ -657,6 +679,8 @@ func (q *Queries) RenewWebhookLease(ctx context.Context, arg RenewWebhookLeasePa
 	var i RenewWebhookLeaseRow
 	err := row.Scan(
 		&i.Url,
+		&i.AllowPrivate,
+		&i.PrivateGranted,
 		&i.Format,
 		&i.EventTypes,
 		&i.AssignedTo,
@@ -710,7 +734,7 @@ UPDATE webhooks
 SET secret_ciphertext = $1,
   updated_at = now()
 WHERE id = $2
-RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to
+RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to, allow_private, private_granted
 `
 
 type SetWebhookSecretParams struct {
@@ -743,6 +767,8 @@ func (q *Queries) SetWebhookSecret(ctx context.Context, arg SetWebhookSecretPara
 		&i.Format,
 		&i.WorkspaceID,
 		&i.AssignedTo,
+		&i.AllowPrivate,
+		&i.PrivateGranted,
 	)
 	return i, err
 }
@@ -781,18 +807,20 @@ SET name = $1,
   format = $3,
   event_types = $4,
   assigned_to = $5,
-  owner_kind = $6,
-  owner_id = $7,
-  consecutive_failures = $8,
-  next_attempt_at = CASE WHEN $9::boolean THEN clock_timestamp() ELSE next_attempt_at END,
-  disabled_at = $10,
-  disabled_reason = $11,
-  lease_id = CASE WHEN $12::boolean THEN NULL ELSE lease_id END,
-  leased_by = CASE WHEN $12::boolean THEN NULL ELSE leased_by END,
-  lease_until = CASE WHEN $12::boolean THEN NULL ELSE lease_until END,
+  allow_private = $6,
+  private_granted = $7,
+  owner_kind = $8,
+  owner_id = $9,
+  consecutive_failures = $10,
+  next_attempt_at = CASE WHEN $11::boolean THEN clock_timestamp() ELSE next_attempt_at END,
+  disabled_at = $12,
+  disabled_reason = $13,
+  lease_id = CASE WHEN $14::boolean THEN NULL ELSE lease_id END,
+  leased_by = CASE WHEN $14::boolean THEN NULL ELSE leased_by END,
+  lease_until = CASE WHEN $14::boolean THEN NULL ELSE lease_until END,
   updated_at = now()
-WHERE id = $13
-RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to
+WHERE id = $15
+RETURNING id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq, consecutive_failures, next_attempt_at, lease_id, leased_by, lease_until, disabled_at, disabled_reason, created_at, updated_at, format, workspace_id, assigned_to, allow_private, private_granted
 `
 
 type UpdateWebhookParams struct {
@@ -801,6 +829,8 @@ type UpdateWebhookParams struct {
 	Format              string
 	EventTypes          []string
 	AssignedTo          pgtype.Text
+	AllowPrivate        bool
+	PrivateGranted      bool
 	OwnerKind           string
 	OwnerID             pgtype.UUID
 	ConsecutiveFailures int32
@@ -818,6 +848,8 @@ func (q *Queries) UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (W
 		arg.Format,
 		arg.EventTypes,
 		arg.AssignedTo,
+		arg.AllowPrivate,
+		arg.PrivateGranted,
 		arg.OwnerKind,
 		arg.OwnerID,
 		arg.ConsecutiveFailures,
@@ -850,6 +882,8 @@ func (q *Queries) UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (W
 		&i.Format,
 		&i.WorkspaceID,
 		&i.AssignedTo,
+		&i.AllowPrivate,
+		&i.PrivateGranted,
 	)
 	return i, err
 }

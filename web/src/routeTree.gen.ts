@@ -33,6 +33,8 @@ import { Route as AuthedShellChatAskRouteImport } from './routes/_authed/_shell/
 import { Route as AuthedShellAgentsIndexRouteImport } from './routes/_authed/_shell/agents/index'
 import { Route as AuthedShellAgentsAgentRefRouteImport } from './routes/_authed/_shell/agents/$agentRef'
 import { Route as AuthedShellAgentsNewRouteImport } from './routes/_authed/_shell/agents/new'
+import { Route as AuthedShellAlertsIndexRouteImport } from './routes/_authed/_shell/alerts/index'
+import { Route as AuthedShellAlertsAlertIdRouteImport } from './routes/_authed/_shell/alerts/$alertId'
 import { Route as AuthedShellAuditIndexRouteImport } from './routes/_authed/_shell/audit/index'
 import { Route as AuthedShellAuditDashboardsRouteImport } from './routes/_authed/_shell/audit/dashboards'
 import { Route as AuthedShellAuditObservationsRouteImport } from './routes/_authed/_shell/audit/observations'
@@ -185,6 +187,17 @@ const AuthedShellAgentsNewRoute = AuthedShellAgentsNewRouteImport.update({
   path: '/agents/new',
   getParentRoute: () => AuthedShellRoute,
 } as any)
+const AuthedShellAlertsIndexRoute = AuthedShellAlertsIndexRouteImport.update({
+  id: '/alerts/',
+  path: '/alerts/',
+  getParentRoute: () => AuthedShellRoute,
+} as any)
+const AuthedShellAlertsAlertIdRoute =
+  AuthedShellAlertsAlertIdRouteImport.update({
+    id: '/alerts/$alertId',
+    path: '/alerts/$alertId',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
 const AuthedShellAuditIndexRoute = AuthedShellAuditIndexRouteImport.update({
   id: '/audit/',
   path: '/audit/',
@@ -392,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/ask': typeof AuthedShellChatAskRoute
   '/agents/$agentRef': typeof AuthedShellAgentsAgentRefRoute
   '/agents/new': typeof AuthedShellAgentsNewRoute
+  '/alerts/$alertId': typeof AuthedShellAlertsAlertIdRoute
   '/audit/dashboards': typeof AuthedShellAuditDashboardsRoute
   '/audit/observations': typeof AuthedShellAuditObservationsRoute
   '/datasources/mcp-sources': typeof AuthedShellDatasourcesMcpSourcesRoute
@@ -405,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
   '/d/$dashboardId/{-$slug}': typeof AuthedDDashboardIdChar123SlugChar125Route
   '/agents/': typeof AuthedShellAgentsIndexRoute
+  '/alerts/': typeof AuthedShellAlertsIndexRoute
   '/audit/': typeof AuthedShellAuditIndexRoute
   '/dashboards/': typeof AuthedShellDashboardsIndexRoute
   '/datasources/': typeof AuthedShellDatasourcesIndexRoute
@@ -446,6 +461,7 @@ export interface FileRoutesByTo {
   '/ask': typeof AuthedShellChatAskRoute
   '/agents/$agentRef': typeof AuthedShellAgentsAgentRefRoute
   '/agents/new': typeof AuthedShellAgentsNewRoute
+  '/alerts/$alertId': typeof AuthedShellAlertsAlertIdRoute
   '/audit/dashboards': typeof AuthedShellAuditDashboardsRoute
   '/audit/observations': typeof AuthedShellAuditObservationsRoute
   '/datasources/mcp-sources': typeof AuthedShellDatasourcesMcpSourcesRoute
@@ -459,6 +475,7 @@ export interface FileRoutesByTo {
   '/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
   '/d/$dashboardId/{-$slug}': typeof AuthedDDashboardIdChar123SlugChar125Route
   '/agents': typeof AuthedShellAgentsIndexRoute
+  '/alerts': typeof AuthedShellAlertsIndexRoute
   '/audit': typeof AuthedShellAuditIndexRoute
   '/dashboards': typeof AuthedShellDashboardsIndexRoute
   '/datasources': typeof AuthedShellDatasourcesIndexRoute
@@ -503,6 +520,7 @@ export interface FileRoutesById {
   '/_authed/_shell/_chat/ask': typeof AuthedShellChatAskRoute
   '/_authed/_shell/agents/$agentRef': typeof AuthedShellAgentsAgentRefRoute
   '/_authed/_shell/agents/new': typeof AuthedShellAgentsNewRoute
+  '/_authed/_shell/alerts/$alertId': typeof AuthedShellAlertsAlertIdRoute
   '/_authed/_shell/audit/dashboards': typeof AuthedShellAuditDashboardsRoute
   '/_authed/_shell/audit/observations': typeof AuthedShellAuditObservationsRoute
   '/_authed/_shell/datasources/mcp-sources': typeof AuthedShellDatasourcesMcpSourcesRoute
@@ -517,6 +535,7 @@ export interface FileRoutesById {
   '/_authed/d/$dashboardId/{-$slug}': typeof AuthedDDashboardIdChar123SlugChar125Route
   '/_authed/_shell/_chat/': typeof AuthedShellChatIndexRoute
   '/_authed/_shell/agents/': typeof AuthedShellAgentsIndexRoute
+  '/_authed/_shell/alerts/': typeof AuthedShellAlertsIndexRoute
   '/_authed/_shell/audit/': typeof AuthedShellAuditIndexRoute
   '/_authed/_shell/dashboards/': typeof AuthedShellDashboardsIndexRoute
   '/_authed/_shell/datasources/': typeof AuthedShellDatasourcesIndexRoute
@@ -560,6 +579,7 @@ export interface FileRouteTypes {
     | '/ask'
     | '/agents/$agentRef'
     | '/agents/new'
+    | '/alerts/$alertId'
     | '/audit/dashboards'
     | '/audit/observations'
     | '/datasources/mcp-sources'
@@ -573,6 +593,7 @@ export interface FileRouteTypes {
     | '/d/$dashboardId/versions'
     | '/d/$dashboardId/{-$slug}'
     | '/agents/'
+    | '/alerts/'
     | '/audit/'
     | '/dashboards/'
     | '/datasources/'
@@ -614,6 +635,7 @@ export interface FileRouteTypes {
     | '/ask'
     | '/agents/$agentRef'
     | '/agents/new'
+    | '/alerts/$alertId'
     | '/audit/dashboards'
     | '/audit/observations'
     | '/datasources/mcp-sources'
@@ -627,6 +649,7 @@ export interface FileRouteTypes {
     | '/d/$dashboardId/versions'
     | '/d/$dashboardId/{-$slug}'
     | '/agents'
+    | '/alerts'
     | '/audit'
     | '/dashboards'
     | '/datasources'
@@ -670,6 +693,7 @@ export interface FileRouteTypes {
     | '/_authed/_shell/_chat/ask'
     | '/_authed/_shell/agents/$agentRef'
     | '/_authed/_shell/agents/new'
+    | '/_authed/_shell/alerts/$alertId'
     | '/_authed/_shell/audit/dashboards'
     | '/_authed/_shell/audit/observations'
     | '/_authed/_shell/datasources/mcp-sources'
@@ -684,6 +708,7 @@ export interface FileRouteTypes {
     | '/_authed/d/$dashboardId/{-$slug}'
     | '/_authed/_shell/_chat/'
     | '/_authed/_shell/agents/'
+    | '/_authed/_shell/alerts/'
     | '/_authed/_shell/audit/'
     | '/_authed/_shell/dashboards/'
     | '/_authed/_shell/datasources/'
@@ -882,6 +907,20 @@ declare module '@tanstack/react-router' {
       path: '/agents/new'
       fullPath: '/agents/new'
       preLoaderRoute: typeof AuthedShellAgentsNewRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
+    '/_authed/_shell/alerts/': {
+      id: '/_authed/_shell/alerts/'
+      path: '/alerts'
+      fullPath: '/alerts/'
+      preLoaderRoute: typeof AuthedShellAlertsIndexRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
+    '/_authed/_shell/alerts/$alertId': {
+      id: '/_authed/_shell/alerts/$alertId'
+      path: '/alerts/$alertId'
+      fullPath: '/alerts/$alertId'
+      preLoaderRoute: typeof AuthedShellAlertsAlertIdRouteImport
       parentRoute: typeof AuthedShellRoute
     }
     '/_authed/_shell/audit/': {
@@ -1159,6 +1198,7 @@ interface AuthedShellRouteChildren {
   AuthedShellUsersRoute: typeof AuthedShellUsersRoute
   AuthedShellAgentsAgentRefRoute: typeof AuthedShellAgentsAgentRefRoute
   AuthedShellAgentsNewRoute: typeof AuthedShellAgentsNewRoute
+  AuthedShellAlertsAlertIdRoute: typeof AuthedShellAlertsAlertIdRoute
   AuthedShellAuditDashboardsRoute: typeof AuthedShellAuditDashboardsRoute
   AuthedShellAuditObservationsRoute: typeof AuthedShellAuditObservationsRoute
   AuthedShellDatasourcesMcpSourcesRoute: typeof AuthedShellDatasourcesMcpSourcesRoute
@@ -1170,6 +1210,7 @@ interface AuthedShellRouteChildren {
   AuthedShellTTraceIdRoute: typeof AuthedShellTTraceIdRoute
   AuthedShellTracesDatasourceUidRoute: typeof AuthedShellTracesDatasourceUidRoute
   AuthedShellAgentsIndexRoute: typeof AuthedShellAgentsIndexRoute
+  AuthedShellAlertsIndexRoute: typeof AuthedShellAlertsIndexRoute
   AuthedShellAuditIndexRoute: typeof AuthedShellAuditIndexRoute
   AuthedShellDashboardsIndexRoute: typeof AuthedShellDashboardsIndexRoute
   AuthedShellDatasourcesIndexRoute: typeof AuthedShellDatasourcesIndexRoute
@@ -1200,6 +1241,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellUsersRoute: AuthedShellUsersRoute,
   AuthedShellAgentsAgentRefRoute: AuthedShellAgentsAgentRefRoute,
   AuthedShellAgentsNewRoute: AuthedShellAgentsNewRoute,
+  AuthedShellAlertsAlertIdRoute: AuthedShellAlertsAlertIdRoute,
   AuthedShellAuditDashboardsRoute: AuthedShellAuditDashboardsRoute,
   AuthedShellAuditObservationsRoute: AuthedShellAuditObservationsRoute,
   AuthedShellDatasourcesMcpSourcesRoute: AuthedShellDatasourcesMcpSourcesRoute,
@@ -1211,6 +1253,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellTTraceIdRoute: AuthedShellTTraceIdRoute,
   AuthedShellTracesDatasourceUidRoute: AuthedShellTracesDatasourceUidRoute,
   AuthedShellAgentsIndexRoute: AuthedShellAgentsIndexRoute,
+  AuthedShellAlertsIndexRoute: AuthedShellAlertsIndexRoute,
   AuthedShellAuditIndexRoute: AuthedShellAuditIndexRoute,
   AuthedShellDashboardsIndexRoute: AuthedShellDashboardsIndexRoute,
   AuthedShellDatasourcesIndexRoute: AuthedShellDatasourcesIndexRoute,

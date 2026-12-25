@@ -296,6 +296,7 @@ describe("itemLink", () => {
     ],
     [{ target: { kind: "proposal", id: "p1" } }, { to: "/proposals/p1" }],
     [{ target: { kind: "observation", id: "o1" } }, { to: "/o/o1" }],
+    [{ target: { kind: "alert", id: "a1" } }, { to: "/alerts/a1" }],
     [{ target: { kind: "run", id: "r1" } }, { to: "/c/r1" }],
     [
       {

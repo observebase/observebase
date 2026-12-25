@@ -1,0 +1,177 @@
+import { screen, waitFor, within } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
+
+import { componentSchemas } from "@/api/schema.zod.gen"
+import { fixture } from "@/test/api-fixtures"
+import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
+
+import { alertStatus, parseAlertsSearch } from "./alert-view"
+
+const diskId = "0a1b2c3d-0000-4000-8000-0000000000a1"
+const cartId = "0a1b2c3d-0000-4000-8000-0000000000a2"
+
+function alert(patch: Record<string, unknown> = {}) {
+  return fixture(componentSchemas.Alert, {
+    id: diskId,
+    title: "DiskFull",
+    summary: "The disk of db-1 is 95% full",
+    state: "firing",
+    severity: "critical",
+    service: "postgres",
+    labels: { alertname: "DiskFull", instance: "db-1" },
+    annotations: { description: "<b>Free some space</b>" },
+    url: "https://prometheus.example.com/graph",
+    source: {
+      kind: "service_account",
+      id: "0a1b2c3d-0000-4000-8000-0000000000d1",
+      name: "alertmanager",
+    },
+    started_at: "2026-12-10T10:00:00Z",
+    ended_at: null,
+    received_at: "2026-12-10T10:05:00Z",
+    count: 3,
+    ...patch,
+  })
+}
+
+function page(alerts = [alert()], next: string | null = null) {
+  return fixture(componentSchemas.AlertList, { alerts, next_cursor: next })
+}
+
+function app(
+  url = "/alerts",
+  routes: Routes = {},
+  role: "viewer" | "admin" = "viewer"
+) {
+  return renderApp(url, {
+    principal: asRole(role),
+    routes: { "GET /alerts": page(), ...routes },
+  })
+}
+
+describe("Alerts page", () => {
+  it("lists firing alerts with their summary, severity and service", async () => {
+    const { calls } = app()
+    const grid = await screen.findByRole("grid", { name: "Alerts" })
+    const link = within(grid).getByRole("link", { name: "DiskFull" })
+    expect(link).toHaveAttribute("href", `/alerts/${diskId}`)
+    const row = link.closest('[role="row"]')
+    expect(row).toHaveTextContent("The disk of db-1 is 95% full")
+    expect(row).toHaveTextContent("Firing")
+    expect(row).toHaveTextContent("critical")
+    expect(row).toHaveTextContent("postgres")
+    expect(calls("GET", "/alerts")[0]?.search.get("state")).toBe("firing")
+  })
+
+  it("filters by state and asks for every state under All", async () => {
+    const { user, calls, router } = app()
+    await user.click(await screen.findByRole("tab", { name: "Resolved" }))
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ state: "resolved" })
+    )
+    await user.click(screen.getByRole("tab", { name: "All" }))
+    await waitFor(() =>
+      expect(
+        calls("GET", "/alerts").map((call) => call.search.get("state"))
+      ).toEqual(["firing", "resolved", null])
+    )
+  })
+
+  it("adds the next page under the first", async () => {
+    const { user, calls } = app("/alerts", {
+      "GET /alerts": (request: { search: URLSearchParams }) =>
+        request.search.get("cursor") === null
+          ? page([alert()], "next")
+          : page([alert({ id: cartId, title: "SlowCarts" })]),
+    })
+    await user.click(await screen.findByRole("button", { name: "Show more" }))
+    expect(
+      await screen.findByRole("link", { name: "SlowCarts" })
+    ).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "DiskFull" })).toBeInTheDocument()
+    expect(calls("GET", "/alerts")[1]?.search.get("cursor")).toBe("next")
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
+  })
+
+  it("says that nothing fires", async () => {
+    app("/alerts", { "GET /alerts": page([]) })
+    expect(await screen.findByText("No alerts are firing.")).toBeInTheDocument()
+  })
+
+  it("offers a retry when the alerts cannot be loaded", async () => {
+    app("/alerts", { "GET /alerts": problem(500, "internal") })
+    expect(await screen.findByText("Could not load alerts")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["admin", /create a service account with the Commenter role/],
+    ["viewer", /Ask an Admin for the key/],
+  ] as const)("tells a %s how to connect Alertmanager", async (role, text) => {
+    const { user } = app("/alerts", {}, role)
+    await user.click(
+      await screen.findByRole("button", { name: "Connect Alertmanager" })
+    )
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(
+      screen.getByRole("region", { name: "Alertmanager configuration" })
+    ).toHaveTextContent("/api/v1/alerts")
+  })
+})
+
+describe("Alert page", () => {
+  it("shows an alert with its labels and annotations as plain text", async () => {
+    app(`/alerts/${diskId}`, { [`GET /alerts/${diskId}`]: alert() })
+    expect(
+      await screen.findByText("The disk of db-1 is 95% full")
+    ).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Labels" })).toHaveTextContent(
+      "instancedb-1"
+    )
+    expect(
+      screen.getByRole("region", { name: "Annotations" })
+    ).toHaveTextContent("<b>Free some space</b>")
+    expect(
+      screen.getByRole("link", { name: /Open in the alerting tool/ })
+    ).toHaveAttribute("href", "https://prometheus.example.com/graph")
+    expect(screen.getByText("prometheus.example.com")).toBeInTheDocument()
+  })
+
+  it("draws no link for an address that is not a web page", async () => {
+    app(`/alerts/${diskId}`, {
+      [`GET /alerts/${diskId}`]: alert({ url: "javascript:alert(1)" }),
+    })
+    await screen.findByText("The disk of db-1 is 95% full")
+    expect(
+      screen.queryByRole("link", { name: /Open in the alerting tool/ })
+    ).toBeNull()
+  })
+
+  it("says when an alert is gone", async () => {
+    app(`/alerts/${diskId}`, {
+      [`GET /alerts/${diskId}`]: problem(404, "not_found"),
+    })
+    expect(await screen.findByText("Alert not found")).toBeInTheDocument()
+  })
+})
+
+describe("alertStatus", () => {
+  it.each([
+    ["firing", "critical", "critical"],
+    ["firing", "warning", "warning"],
+    ["firing", null, "warning"],
+    ["resolved", "critical", "ok"],
+  ] as const)("draws a %s %s alert as %s", (state, severity, tone) => {
+    expect(alertStatus({ state, severity }).tone).toBe(tone)
+  })
+})
+
+describe("parseAlertsSearch", () => {
+  it.each([
+    [{ state: "resolved" }, "resolved"],
+    [{ state: "all" }, "all"],
+    [{ state: "firing" }, undefined],
+    [{ state: "nope" }, undefined],
+  ])("reads %o", (search, state) => {
+    expect(parseAlertsSearch(search)).toEqual({ state })
+  })
+})

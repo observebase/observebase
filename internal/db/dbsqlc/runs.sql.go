@@ -2554,7 +2554,7 @@ func (q *Queries) RunHasDraft(ctx context.Context, id pgtype.UUID) (bool, error)
 }
 
 const runHasProposal = `-- name: RunHasProposal :one
-SELECT EXISTS (SELECT 1 FROM proposals WHERE run_id = $1)
+SELECT EXISTS (SELECT 1 FROM proposals WHERE run_id = $1 AND subject_kind = 'dashboard')
 `
 
 func (q *Queries) RunHasProposal(ctx context.Context, id pgtype.UUID) (bool, error) {
@@ -2817,7 +2817,7 @@ SET state = 'succeeded',
   lease_until = NULL,
   finished_at = clock_timestamp()
 WHERE runs.id = $2 AND runs.state = ANY($3::text[]) AND runs.claim_epoch = $4
-  AND EXISTS (SELECT 1 FROM proposals p WHERE p.run_id = runs.id)
+  AND EXISTS (SELECT 1 FROM proposals p WHERE p.run_id = runs.id AND p.subject_kind = 'dashboard')
 RETURNING id
 `
 

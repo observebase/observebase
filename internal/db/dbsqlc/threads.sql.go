@@ -88,7 +88,7 @@ func (q *Queries) GetMessageThread(ctx context.Context, id pgtype.UUID) (GetMess
 }
 
 const getRunProposalTitle = `-- name: GetRunProposalTitle :one
-SELECT title FROM proposals WHERE run_id = $1 ORDER BY created_at DESC, id LIMIT 1
+SELECT title FROM proposals WHERE run_id = $1 AND subject_kind = 'dashboard' ORDER BY created_at DESC, id LIMIT 1
 `
 
 func (q *Queries) GetRunProposalTitle(ctx context.Context, runID pgtype.UUID) (string, error) {

@@ -75,7 +75,7 @@ SELECT id FROM proposals WHERE id = @id FOR KEY SHARE;
 SELECT id FROM annotations WHERE id = @id FOR KEY SHARE;
 
 -- name: GetRunProposalTitle :one
-SELECT title FROM proposals WHERE run_id = @run_id ORDER BY created_at DESC, id LIMIT 1;
+SELECT title FROM proposals WHERE run_id = @run_id AND subject_kind = 'dashboard' ORDER BY created_at DESC, id LIMIT 1;
 
 -- name: GetRunVersionSummary :one
 SELECT summary FROM dashboard_versions WHERE run_id = @run_id;

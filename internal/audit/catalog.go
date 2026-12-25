@@ -56,6 +56,7 @@ var (
 	obsKeys           = []string{"title", "from_title", "from_folder_id", "to_folder_id", "revision"}
 	blockKeys         = []string{"title", "block_id", "block_kind", "block_title", "state"}
 	proposalKeys      = []string{"title", "revision", "base_version", "version"}
+	knowledgeKeys     = []string{"title", "kind", "version", "changed", "from_file"}
 	threadKeys        = []string{"object", "title", "version", "panel_id", "message_id", "resolved_by_version", "mentioned"}
 	runKeys           = []string{"intent", "continues_id", "attempt", "result_version", "failure_code", "cost_usd", "dashboard_title", "panels_repaired", "result"}
 	messageKeys       = []string{"anchor_kind", "body_length"}
@@ -218,6 +219,9 @@ var catalog = map[Action]Spec{
 	"observation.block_discard":   change(CategoryContent, blockKeys),
 	"observation.block_remove":    change(CategoryContent, blockKeys),
 	"observation.arrange":         change(CategoryContent, arrangeKeys),
+	"knowledge.create":            change(CategoryContent, knowledgeKeys),
+	"knowledge.update":            change(CategoryContent, knowledgeKeys),
+	"knowledge.delete":            change(CategoryContent, knowledgeKeys),
 	"proposal.open":               change(CategoryContent, proposalKeys),
 	"proposal.update":             change(CategoryContent, proposalKeys),
 	"proposal.merge":              change(CategoryContent, proposalKeys),

@@ -160,7 +160,7 @@ Every path is under `/api/v1`.
 | `GET /agents/service-accounts` | Planned | Planned |
 | `GET /agents/working` | Planned | Planned |
 | `PATCH /agents/{id}` | `set_agent_run_wait`, but human-only for [A2A agents](#a2a-agents) | `observebase agents run-wait` |
-| `GET /alert-rules` | Planned | Planned |
+| `GET /alert-rules` | `list_alert_rules` | Planned |
 | `POST /alert-rules` | Planned | Planned |
 | `DELETE /alert-rules/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `GET /alert-rules/{id}` | Planned | Planned |

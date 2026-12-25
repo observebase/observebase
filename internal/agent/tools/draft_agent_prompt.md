@@ -23,7 +23,8 @@ The draft:
 - triggers: real rules, never a description of one.
   - A rule trigger reads one signal of one service on a Prometheus datasource that holds span metrics: error_rate, p95_latency_ms or request_rate, compared above or below a threshold, held for hold_seconds, read every interval_seconds.
   - Use the units of the signal: error_rate is a percent from 0 to 100 (2% is 2), p95_latency_ms is milliseconds, request_rate is requests per second.
-  - An event trigger names event types from the context, optionally on one dashboard, folder or observation.
+  - An event trigger names event types from the context, optionally on one dashboard, folder or observation. With alert_rule_id it reads only alert.opened and alert.resolved of one alert rule from the context.
+  - When an alert rule in the context already watches the condition that the request names, use an event trigger on alert.opened with its alert_rule_id, not a rule trigger.
   - A schedule trigger runs every interval_seconds, at least 60.
   - Prefer a rule or an event over a schedule when the request names a condition.
   - Never invent a service name; use the one the request names.

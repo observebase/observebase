@@ -15,6 +15,9 @@ Each such change is listed under "Breaking changes" with what to do.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.
   Agents and the `observebase services` commands read the same map.
+- Alert rules open an alert when a service signal from Prometheus, or a number in a saved panel of any datasource, passes a threshold.
+  Editors manage them under Alerts, or at `/alert-rules` in the API, and a custom agent can wake on the alerts of one rule.
+  A rule reads only what everyone in the workspace can read, and its alerts stay in Observebase: it pages nobody.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.

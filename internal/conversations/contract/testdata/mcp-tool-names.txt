@@ -59,6 +59,7 @@ list_agent_triggers
 list_agent_versions
 list_agent_wakes
 list_agents
+list_alert_rules
 list_alerts
 list_annotations
 list_audit_facets

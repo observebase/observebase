@@ -3,11 +3,12 @@
 With this recipe, an agent can look at pods, logs, events, workloads, nodes, and CPU and memory use of the cluster that Observebase runs in.
 It can't change anything, and it can't read Secrets or ConfigMaps.
 
-It uses [kubernetes-mcp-server](https://github.com/containers/kubernetes-mcp-server) 0.2.0 and three files:
+It uses [kubernetes-mcp-server](https://github.com/containers/kubernetes-mcp-server) 0.2.0 and four files:
 
 | File | What it holds |
 | --- | --- |
 | [`kubernetes.rbac.yaml`](kubernetes.rbac.yaml) | A service account that can only `get` and `list`, and its token |
+| [`kubernetes.binding.yaml`](kubernetes.binding.yaml) | The binding that gives it this access in the whole cluster |
 | [`kubernetes.server.yaml`](kubernetes.server.yaml) | Values for the chart of the MCP server |
 | [`kubernetes.values.yaml`](kubernetes.values.yaml) | Values for the Observebase chart: the source, its secret and the tools to approve |
 
@@ -17,7 +18,7 @@ The MCP server has no access of its own, so a request without a token gets nothi
 ## Before you start
 
 - Observebase runs from its [Helm chart](https://docs.observebase.com/operate/kubernetes/) in the namespace `observebase`.
-  For another namespace, change it in `kubernetes.rbac.yaml`.
+  For another namespace, change it in `kubernetes.rbac.yaml` and `kubernetes.binding.yaml`.
 - You can create a ClusterRole and a ClusterRoleBinding.
 - For CPU and memory use, the cluster runs the [Metrics Server](https://github.com/kubernetes-sigs/metrics-server).
 
@@ -25,11 +26,13 @@ Run the commands in this folder.
 
 ## Set it up
 
-1. Create the service account, its token and its role:
+1. Create the service account, its token, its role and the binding:
 
    ```sh
-   kubectl apply -f kubernetes.rbac.yaml
+   kubectl apply -f kubernetes.rbac.yaml -f kubernetes.binding.yaml
    ```
+
+   To let the agent see only some namespaces, leave out the binding, and [bind the role in each namespace](#limit-it-to-some-namespaces).
 
 2. Install the MCP server:
 
@@ -70,14 +73,15 @@ To try it, ask Observer on the **Home** page: "Which pods restarted in the last 
 
 ### Limit it to some namespaces
 
-Delete the ClusterRoleBinding, and bind the same role in each namespace that the agent may see:
+Bind the role in each namespace that the agent may see, instead of applying `kubernetes.binding.yaml`:
 
 ```sh
-kubectl delete clusterrolebinding observebase-kubernetes-reader
 kubectl -n shop create rolebinding observebase-kubernetes-reader \
   --clusterrole=observebase-kubernetes-reader \
   --serviceaccount=observebase:observebase-kubernetes-reader
 ```
+
+If you applied that file before, delete its binding with `kubectl delete -f kubernetes.binding.yaml`.
 
 The agent then has to name a namespace in each call, and can't see nodes or the list of namespaces.
 Say in the `description` of the source which namespaces there are.
@@ -124,5 +128,11 @@ Then remove the server and the role:
 
 ```sh
 helm uninstall kubernetes-mcp-server --namespace kubernetes-mcp-server
-kubectl delete -f kubernetes.rbac.yaml
+kubectl delete --ignore-not-found -f kubernetes.binding.yaml -f kubernetes.rbac.yaml
+```
+
+If you bound the role in some namespaces, delete the RoleBinding in each:
+
+```sh
+kubectl -n shop delete rolebinding observebase-kubernetes-reader
 ```

@@ -48,6 +48,7 @@ const kindWords: Record<TargetKind, string> = {
   folder: "a folder",
   home_dashboard: "a home dashboard",
   knowledge: "a runbook or lesson",
+  alert: "an alert",
 }
 
 const reasonLabels: Record<InboxReason, string> = {

@@ -28,7 +28,7 @@ SELECT u.id, m.role, f.admins_only,
   EXISTS (SELECT 1 FROM folder_permissions p WHERE p.folder_id = f.id)::boolean AS listed,
   ARRAY(
     SELECT p.level FROM folder_permissions p
-    WHERE p.folder_id = f.id AND (p.user_id = u.id OR p.group_name = ANY(u.groups || ARRAY(SELECT t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id ORDER BY t.name)))
+    WHERE p.folder_id = f.id AND (p.user_id = u.id OR p.group_name = ANY(u.groups) OR p.team_id IN (SELECT tm.team_id FROM team_members tm WHERE tm.user_id = u.id))
   )::text[] AS grants,
   coalesce(f.created_by_kind = 'user' AND f.created_by_id = u.id, false)::boolean AS creator
 FROM folders f
@@ -36,7 +36,7 @@ JOIN users u ON u.deactivated_at IS NULL AND (
   (f.created_by_kind = 'user' AND f.created_by_id = u.id)
   OR EXISTS (
     SELECT 1 FROM folder_permissions p
-    WHERE p.folder_id = f.id AND p.level = 'admin' AND (p.user_id = u.id OR p.group_name = ANY(u.groups || ARRAY(SELECT t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id ORDER BY t.name)))
+    WHERE p.folder_id = f.id AND p.level = 'admin' AND (p.user_id = u.id OR p.group_name = ANY(u.groups) OR p.team_id IN (SELECT tm.team_id FROM team_members tm WHERE tm.user_id = u.id))
   )
 )
 JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
@@ -73,7 +73,7 @@ SELECT r.id, r.target_kind::text AS target_kind, r.target_id::uuid AS target_id,
   EXISTS (SELECT 1 FROM folder_permissions p WHERE p.folder_id = f.id)::boolean AS listed,
   ARRAY(
     SELECT p.level FROM folder_permissions p
-    WHERE p.folder_id = f.id AND (p.user_id = u.id OR p.group_name = ANY(coalesce(u.groups, '{}'::text[]) || ARRAY(SELECT t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id ORDER BY t.name)))
+    WHERE p.folder_id = f.id AND (p.user_id = u.id OR p.group_name = ANY(u.groups) OR p.team_id IN (SELECT tm.team_id FROM team_members tm WHERE tm.user_id = u.id))
   )::text[] AS grants,
   coalesce(f.created_by_kind = r.requester_kind AND f.created_by_id = r.requester_id, false)::boolean AS creator
 FROM access_requests r

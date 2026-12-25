@@ -90,7 +90,7 @@ VALUES (@id, @role, @role_source, sqlc.narg('role_group'))
 ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = EXCLUDED.role, role_source = EXCLUDED.role_source, role_group = EXCLUDED.role_group;
 
 -- name: GetUserPrincipal :one
-SELECT u.id, u.email, u.name, coalesce(m.role, '')::text AS role, u.install_admin_source AS install_superuser_source, (u.groups || ARRAY(SELECT t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id ORDER BY t.name))::text[] AS groups
+SELECT u.id, u.email, u.name, coalesce(m.role, '')::text AS role, u.install_admin_source AS install_superuser_source, u.groups
 FROM users u LEFT JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
 WHERE u.id = @id AND u.deactivated_at IS NULL AND (m.user_id IS NOT NULL OR u.install_admin_source IS NOT NULL);
 

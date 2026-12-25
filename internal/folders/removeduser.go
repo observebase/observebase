@@ -29,6 +29,24 @@ func CloseListingOnly(ctx context.Context, q *dbsqlc.Queries, lockedUser pgtype.
 	return nil
 }
 
+func CloseListingOnlyTeam(ctx context.Context, q *dbsqlc.Queries, lockedTeam pgtype.UUID) error {
+	if err := q.LockFoldersListingTeam(ctx, lockedTeam); err != nil {
+		return err
+	}
+	closed, err := q.CloseFoldersListingOnlyTeam(ctx, lockedTeam)
+	if err != nil {
+		return err
+	}
+	for _, f := range closed {
+		data, _ := permissionChange([]grantRow{{TeamID: lockedTeam, Level: f.Level, TeamName: f.TeamName}}, nil)
+		data["admins_only"], data["admins_only_before"] = true, false
+		if err := recordFolder(ctx, q, "folder.permissions_change", f.ID, f.Title, "", data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func RemoveMember(ctx context.Context, q *dbsqlc.Queries, lockedUser pgtype.UUID) (int64, error) {
 	if err := CloseListingOnly(ctx, q, lockedUser); err != nil {
 		return 0, err

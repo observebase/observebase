@@ -18,6 +18,7 @@ import (
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/httpapi"
 )
 
@@ -299,11 +300,14 @@ func (h *Handler) removeTeamMember(c *gin.Context) {
 func (h *Handler) deleteTeamRecorded(ctx context.Context, id pgtype.UUID) (int64, error) {
 	var n int64
 	err := h.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		team, err := q.GetTeam(ctx, id)
+		team, err := q.LockTeam(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
+			return err
+		}
+		if err := folders.CloseListingOnlyTeam(ctx, q, id); err != nil {
 			return err
 		}
 		n, err = q.DeleteTeam(ctx, id)

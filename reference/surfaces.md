@@ -117,6 +117,11 @@ The web app loads the images and map files of a panel through these.
 
 Anyone who has a public link opens it without signing in, so no tool or command stands for it.
 
+### Reporting alerts
+
+The monitoring tool that raises an alert sends it, with the key of a service account.
+No agent tool or CLI command raises one.
+
 ### Dashboard views
 
 Only a person opening a dashboard counts as a view.
@@ -138,6 +143,9 @@ Every path is under `/api/v1`.
 | `GET /agents/service-accounts` | Planned | Planned |
 | `GET /agents/working` | Planned | Planned |
 | `PATCH /agents/{id}` | `set_agent_run_wait`, but human-only for [A2A agents](#a2a-agents) | `observebase agents run-wait` |
+| `GET /alerts` | Planned | `observebase alerts list` |
+| `POST /alerts` | Human-only: [Reporting alerts](#reporting-alerts) | Human-only: [Reporting alerts](#reporting-alerts) |
+| `GET /alerts/{id}` | `describe` | `observebase describe` |
 | `GET /annotations` | `list_annotations` | `observebase annotations list` |
 | `POST /annotations` | `create_annotation` | `observebase annotate` |
 | `DELETE /annotations/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase annotations delete` |

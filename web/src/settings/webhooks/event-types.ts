@@ -71,6 +71,8 @@ const wakingLabels = {
 } satisfies Record<WakingEventType, string>
 
 const neverWakingLabels = {
+  "alert.opened": "Alert opened",
+  "alert.resolved": "Alert resolved",
   "home_dashboard.set": "Home dashboard set by an agent",
   "home_dashboard.cleared": "Home dashboard cleared by an agent",
   "custom_agent.created": "Custom agent created",
@@ -117,6 +119,7 @@ export const eventTypeLabels: Record<ActivityType, string> = {
 }
 
 const groupLabels: Record<string, string> = {
+  alert: "Alerts",
   dashboard: "Dashboards",
   folder: "Folders",
   home_dashboard: "Home dashboards",

@@ -1,0 +1,173 @@
+alerts:
+  get:
+    operationId: listAlerts
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase alerts list]
+    summary: List alerts, the latest to fire first.
+    description: Alerts are kept for 90 days after they were last received.
+    parameters:
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum: [firing, resolved]
+      - name: severity
+        in: query
+        description: The value of the `severity` label, in any case.
+        schema:
+          type: string
+          maxLength: 200
+      - name: service
+        in: query
+        schema:
+          type: string
+          maxLength: 200
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+    responses:
+      "200":
+        description: One page of alerts.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AlertList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: receiveAlerts
+    x-audit: { action: alert.open, target: { kind: alert } }
+    summary: Receive alerts from Alertmanager.
+    description: >-
+      Takes the body that Alertmanager sends to a webhook; any tool can send the same shape, and fields not listed here are ignored.
+      Use the API key of a service account with the Commenter role as the bearer token.
+      Alerts with the same labels from the same sender are one alert, so a repeat changes the alert instead of adding one.
+      An alert that fires again after it was resolved opens again.
+      An alert without labels, a resolved alert that never fired here, and everything after the first 1000 alerts are counted in `ignored`.
+      Label and annotation values are shortened to 500 and 2000 characters, and an alert keeps at most 64 of each.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [alerts]
+            properties:
+              alerts:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      description: "`firing`, the default, or `resolved`."
+                    labels:
+                      type: object
+                      additionalProperties:
+                        type: string
+                      description: What identifies the alert. `alertname`, `severity` and `service` become its title, severity and service.
+                    annotations:
+                      type: object
+                      nullable: true
+                      additionalProperties:
+                        type: string
+                      description: Text about the alert, such as `summary` and `description`.
+                    startsAt:
+                      type: string
+                      description: RFC 3339 time. Defaults to now, and so does a time more than 5 minutes ahead.
+                    endsAt:
+                      type: string
+                      description: RFC 3339 time, read when `status` is `resolved`. Defaults to now.
+                    generatorURL:
+                      type: string
+                      description: The page of the alert in the tool that raised it. Kept when it is an http or https address.
+    responses:
+      "200":
+        description: How many alerts opened, resolved, stayed as they were or were ignored.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [opened, resolved, unchanged, ignored]
+              properties:
+                opened:
+                  type: integer
+                  minimum: 0
+                resolved:
+                  type: integer
+                  minimum: 0
+                unchanged:
+                  type: integer
+                  minimum: 0
+                ignored:
+                  type: integer
+                  minimum: 0
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The body holds no alert (`invalid_alerts`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+alerts-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getAlert
+    x-surfaces:
+      mcp: [describe]
+      cli: [observebase describe]
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    summary: Get one alert.
+    responses:
+      "200":
+        description: The alert.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Alert"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

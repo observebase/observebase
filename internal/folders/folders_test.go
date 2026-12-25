@@ -780,7 +780,7 @@ func TestSettingPermissionsRefusesABadList(t *testing.T) {
 		{map[string]any{}, 400, `{"error":"entries is required","code":"invalid_request"}`},
 		{entries(tooMany...), 400, `{"error":"at most 50 entries are allowed","code":"invalid_request"}`},
 		{entries(map[string]any{"group": "g", "level": "owner"}), 400, `{"error":"level must be view, comment, edit or admin","code":"invalid_request"}`},
-		{entries(map[string]any{"group": "g", "email": "a@b", "level": "view"}), 400, `{"error":"each entry needs exactly one of user_id, email and group","code":"invalid_request"}`},
+		{entries(map[string]any{"group": "g", "email": "a@b", "level": "view"}), 400, `{"error":"each entry needs exactly one of user_id, email, group and team_id","code":"invalid_request"}`},
 		{entries(map[string]any{"user_id": "x", "level": "view"}), 400, `{"error":"user_id must be a UUID","code":"invalid_request"}`},
 		{entries(map[string]any{"user_id": ed.ID, "level": "view"}, map[string]any{"user_id": ed.ID, "level": "edit"}), 400, `{"error":"a user can appear only once","code":"invalid_request"}`},
 		{entries(map[string]any{"email": " ", "level": "view"}), 400, `{"error":"email must be a valid address","code":"invalid_request"}`},

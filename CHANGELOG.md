@@ -6,6 +6,20 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ## [Unreleased]
 
+### Changed
+
+- Folder access given to a user group now follows the group, not its name, so renaming a group keeps its members' access.
+  Access that was given by a group's name moves to the group when the server is updated.
+  Where users also bring a group of the same name from the identity provider, both keep their access.
+- Deleting a user group removes its folder access.
+  A folder that listed only that group is then open to Admins alone.
+
+### Breaking changes
+
+- `GET /folders/{id}/permissions` returns `team_id` beside `group` for a user group.
+  Send `team_id` back in `PUT /folders/{id}/permissions` to keep the entry on the group.
+  An entry with only `group` still reaches a user group by its name, unless users bring a group of that name from the identity provider: then it reaches the provider's group alone.
+
 ## [0.1.0]
 
 Observebase v0.1 is the first public release.

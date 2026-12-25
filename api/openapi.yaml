@@ -2286,9 +2286,13 @@ components:
               $ref: "#/components/schemas/MemberRole"
         group:
           type: string
+        team_id:
+          type: string
+          format: uuid
+          description: "For a `group` that is a user group: its ID. Without it, the group comes from the sign-in provider."
         member_count:
           type: integer
-          description: "For a `group`: users who signed in with it."
+          description: "For a `group`: the members of a user group, or the users who signed in with a provider's group."
         level:
           $ref: "#/components/schemas/FolderLevel"
     FolderPermissions:

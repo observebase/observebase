@@ -442,6 +442,7 @@ type FolderPermission struct {
 	CreatedByID pgtype.UUID
 	CreatedAt   pgtype.Timestamptz
 	WorkspaceID pgtype.UUID
+	TeamID      pgtype.UUID
 }
 
 type GrafanaSync struct {

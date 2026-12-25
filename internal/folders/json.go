@@ -81,6 +81,7 @@ type permissionEntryJSON struct {
 	Kind        string           `json:"kind"`
 	User        *grantedUserJSON `json:"user,omitempty"`
 	Group       *string          `json:"group,omitempty"`
+	TeamID      *string          `json:"team_id,omitempty"`
 	MemberCount *int             `json:"member_count,omitempty"`
 	Level       string           `json:"level"`
 }
@@ -96,10 +97,14 @@ func permissionsBody(folder dbsqlc.Folder, rows []dbsqlc.ListFolderPermissionsRo
 	body := folderPermissionsJSON{Restricted: Restricted(adminsOnly, len(rows) > 0), AdminsOnly: adminsOnly, Entries: make([]permissionEntryJSON, 0, len(rows))}
 	for _, r := range rows {
 		e := permissionEntryJSON{Level: r.Level}
-		if r.GroupName.Valid {
-			group, members := r.GroupName.String, int(r.MemberCount)
-			e.Kind, e.Group, e.MemberCount = "group", &group, &members
-		} else {
+		members := int(r.MemberCount)
+		switch {
+		case r.TeamID.Valid:
+			id := r.TeamID.String()
+			e.Kind, e.Group, e.TeamID, e.MemberCount = "group", &r.TeamName, &id, &members
+		case r.GroupName.Valid:
+			e.Kind, e.Group, e.MemberCount = "group", &r.GroupName.String, &members
+		default:
 			e.Kind = "user"
 			e.User = &grantedUserJSON{ID: r.UserID.String(), Name: r.UserName, Email: r.UserEmail, Role: r.UserRole}
 		}

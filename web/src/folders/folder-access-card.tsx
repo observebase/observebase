@@ -414,7 +414,7 @@ function GranteeLabel({ entry }: { entry: Entry }) {
       ? entry.user === undefined
         ? ""
         : `${entry.user.email}, ${roleLabels[entry.user.role]} on this server`
-      : `Group, ${usersText(entry.member_count ?? 0)}`
+      : `${entry.team_id === undefined ? "Group" : "User group"}, ${usersText(entry.member_count ?? 0)}`
   return (
     <span className="flex items-center gap-2.5">
       <Mark text={name} round={entry.kind === "user"} />

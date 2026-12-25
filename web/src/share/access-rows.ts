@@ -1,4 +1,4 @@
-import { levelLabels, type Entry } from "@/folders/grants"
+import { entryKey, levelLabels, type Entry } from "@/folders/grants"
 import type { components } from "@/api/schema.gen"
 import type { Folder, FolderPermissions } from "@/folders/queries"
 
@@ -48,9 +48,14 @@ function entryRow(
     }
   }
   const group = entry.group ?? ""
-  const source = providerName ? `Group from ${providerName}` : "Group"
+  const source =
+    entry.team_id !== undefined
+      ? "User group"
+      : providerName
+        ? `Group from ${providerName}`
+        : "Group"
   return {
-    key: `group:${group}`,
+    key: entryKey(entry),
     name: group,
     detail: `${source}, ${usersText(entry.member_count ?? 0)}`,
     level: levelLabels[entry.level],

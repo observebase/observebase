@@ -23,6 +23,7 @@ type entryBody struct {
 	UserID *string `json:"user_id"`
 	Email  *string `json:"email"`
 	Group  *string `json:"group"`
+	TeamID *string `json:"team_id"`
 	Level  string  `json:"level"`
 }
 
@@ -30,6 +31,7 @@ type entry struct {
 	userID pgtype.UUID
 	email  string
 	group  string
+	teamID pgtype.UUID
 	level  Level
 }
 
@@ -45,7 +47,7 @@ func parseEntries(bodies []entryBody) ([]entry, error) {
 	if len(bodies) > maxEntries {
 		return nil, errors.New("at most 50 entries are allowed")
 	}
-	seen := seenEntries{users: map[pgtype.UUID]bool{}, emails: map[string]bool{}, groups: map[string]bool{}}
+	seen := seenEntries{users: map[pgtype.UUID]bool{}, emails: map[string]bool{}, groups: map[string]bool{}, teams: map[pgtype.UUID]bool{}}
 	entries := make([]entry, 0, len(bodies))
 	for _, b := range bodies {
 		e, err := seen.parse(b)
@@ -61,6 +63,7 @@ type seenEntries struct {
 	users  map[pgtype.UUID]bool
 	emails map[string]bool
 	groups map[string]bool
+	teams  map[pgtype.UUID]bool
 }
 
 func (s *seenEntries) parse(b entryBody) (entry, error) {
@@ -69,13 +72,13 @@ func (s *seenEntries) parse(b entryBody) (entry, error) {
 		return entry{}, errors.New("level must be view, comment, edit or admin")
 	}
 	present := 0
-	for _, p := range []*string{b.UserID, b.Email, b.Group} {
+	for _, p := range []*string{b.UserID, b.Email, b.Group, b.TeamID} {
 		if p != nil {
 			present++
 		}
 	}
 	if present != 1 {
-		return entry{}, errors.New("each entry needs exactly one of user_id, email and group")
+		return entry{}, errors.New("each entry needs exactly one of user_id, email, group and team_id")
 	}
 	e := entry{level: level}
 	var err error
@@ -84,6 +87,8 @@ func (s *seenEntries) parse(b entryBody) (entry, error) {
 		e.userID, err = s.user(*b.UserID)
 	case b.Email != nil:
 		e.email, err = s.email(*b.Email)
+	case b.TeamID != nil:
+		e.teamID, err = s.team(*b.TeamID)
 	default:
 		e.group, err = s.group(*b.Group)
 	}
@@ -112,6 +117,18 @@ func (s *seenEntries) email(raw string) (string, error) {
 	}
 	s.emails[email] = true
 	return email, nil
+}
+
+func (s *seenEntries) team(raw string) (pgtype.UUID, error) {
+	id, err := db.ParseUUID(raw)
+	if err != nil {
+		return pgtype.UUID{}, errors.New("team_id must be a UUID")
+	}
+	if s.teams[id] {
+		return pgtype.UUID{}, errors.New("a group can appear only once")
+	}
+	s.teams[id] = true
+	return id, nil
 }
 
 func (s *seenEntries) group(group string) (string, error) {

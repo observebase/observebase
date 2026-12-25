@@ -210,6 +210,13 @@ describe("accessRows", () => {
           { kind: "user", user: bob, level: "view" },
           { kind: "group", group: "sre", member_count: 1, level: "edit" },
           { kind: "group", level: "comment" },
+          {
+            kind: "group",
+            group: "On call",
+            team_id: "t1",
+            member_count: 2,
+            level: "view",
+          },
         ],
       },
       me,
@@ -235,6 +242,13 @@ describe("accessRows", () => {
         name: "",
         detail: "Group from Okta, 0 users",
         level: "Comment",
+        user: false,
+      },
+      {
+        key: "team:t1",
+        name: "On call",
+        detail: "User group, 2 users",
+        level: "View",
         user: false,
       },
       {

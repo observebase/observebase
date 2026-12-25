@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -131,6 +132,26 @@ func TestWhatOnlyAHiddenDatasourceShowsStaysHidden(t *testing.T) {
 	w.db.Exec(t, `UPDATE services SET declared = true WHERE name = 'vault'`)
 	declared := w.do("editor", http.MethodGet, vault, "", http.StatusOK)
 	want(t, "a declared service", []any{declared["called_by"], declared["sources"], declared["last_seen_at"]}, []any{[]any{}, []any{}, nil})
+}
+
+func TestNoTimeTellsThatAHiddenDatasourceSawAServiceFirst(t *testing.T) {
+	t.Parallel()
+	calls := []datasource.ServiceDependency{edge("web", "cart")}
+	w := newAPI(t,
+		source("open", datasource.AudienceEveryone, &graphSource{fakeSource: fakeSource{kind: "jaeger"}, edges: calls}),
+		source("closed", datasource.AudienceAdmins, &graphSource{fakeSource: fakeSource{kind: "jaeger"}, edges: calls}),
+	)
+	w.discover()
+	w.db.Exec(t, `UPDATE services SET created_at = '2020-01-01', updated_at = '2020-01-01'`)
+	w.db.Exec(t, `UPDATE service_sources SET first_seen_at = '2020-01-01' WHERE datasource_uid = 'closed'`)
+	w.db.Exec(t, `UPDATE service_dependencies SET first_seen_at = '2020-01-01' WHERE datasource_uid = 'closed'`)
+	web := "/" + w.stored(`SELECT id::text FROM services WHERE name = 'web'`)[0]
+	for path, adminSees := range map[string]bool{"": false, "/map": true, web: true} {
+		for as, sees := range map[string]bool{"editor": false, "admin": adminSees} {
+			body := fmt.Sprint(w.do(as, http.MethodGet, path, "", http.StatusOK))
+			want(t, as+" "+path, strings.Contains(body, "2020-01-01"), sees)
+		}
+	}
 }
 
 func TestARequestThatCannotBeAnsweredFails(t *testing.T) {

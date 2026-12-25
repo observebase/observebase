@@ -11036,7 +11036,7 @@ components:
     Service:
       type: object
       additionalProperties: false
-      required: [id, name, owner, links, last_seen_at, created_at, updated_at]
+      required: [id, name, owner, links, last_seen_at]
       properties:
         id:
           type: string
@@ -11060,12 +11060,6 @@ components:
           format: date-time
           nullable: true
           description: When a datasource the caller can read last had it. Null when none did in the last 90 days.
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
     ServiceSource:
       type: object
       additionalProperties: false
@@ -11111,7 +11105,7 @@ components:
     ServiceDetail:
       type: object
       additionalProperties: false
-      required: [id, name, owner, links, last_seen_at, created_at, updated_at, sources, calls, called_by, truncated]
+      required: [id, name, owner, links, last_seen_at, sources, calls, called_by, truncated]
       properties:
         id:
           type: string
@@ -11135,12 +11129,6 @@ components:
           format: date-time
           nullable: true
           description: When a datasource the caller can read last had it. Null when none did in the last 90 days.
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
         sources:
           type: array
           items:

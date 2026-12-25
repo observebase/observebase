@@ -23,8 +23,6 @@ type JSON struct {
 	Owner      *Owner  `json:"owner"`
 	Links      []Link  `json:"links"`
 	LastSeenAt *string `json:"last_seen_at"`
-	CreatedAt  string  `json:"created_at"`
-	UpdatedAt  string  `json:"updated_at"`
 }
 
 type sourceJSON struct {
@@ -89,7 +87,6 @@ func (h *Handler) Register(api auth.Routes) {
 func jsonOf(s Service) JSON {
 	return JSON{
 		ID: s.ID, Name: s.Name, Owner: s.Owner, Links: s.Links, LastSeenAt: httpapi.FormatOptionalTime(s.LastSeenAt()),
-		CreatedAt: httpapi.FormatTime(s.CreatedAt), UpdatedAt: httpapi.FormatTime(s.UpdatedAt),
 	}
 }
 

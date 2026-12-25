@@ -168,7 +168,7 @@ func (q *Queries) ListServiceSources(ctx context.Context, arg ListServiceSources
 }
 
 const listServices = `-- name: ListServices :many
-SELECT s.id, s.name, s.links, s.created_at, s.updated_at,
+SELECT s.id, s.name, s.links,
   m.user_id AS owner_user_id, coalesce(nullif(u.name, ''), u.email, '')::text AS owner_user_name,
   s.owner_team_id, coalesce(t.name, '')::text AS owner_team_name
 FROM services s
@@ -198,8 +198,6 @@ type ListServicesRow struct {
 	ID            pgtype.UUID
 	Name          string
 	Links         []byte
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
 	OwnerUserID   pgtype.UUID
 	OwnerUserName string
 	OwnerTeamID   pgtype.UUID
@@ -227,8 +225,6 @@ func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]L
 			&i.ID,
 			&i.Name,
 			&i.Links,
-			&i.CreatedAt,
-			&i.UpdatedAt,
 			&i.OwnerUserID,
 			&i.OwnerUserName,
 			&i.OwnerTeamID,

@@ -8260,8 +8260,6 @@ export interface components {
             owner: components["schemas"]["ServiceOwner"] | null;
             links: components["schemas"]["ServiceLink"][];
             last_seen_at: string | null;
-            created_at: string;
-            updated_at: string;
         };
         ServiceSource: {
             datasource_uid: string;
@@ -8283,8 +8281,6 @@ export interface components {
             owner: components["schemas"]["ServiceOwner"] | null;
             links: components["schemas"]["ServiceLink"][];
             last_seen_at: string | null;
-            created_at: string;
-            updated_at: string;
             sources: components["schemas"]["ServiceSource"][];
             calls: components["schemas"]["ServiceNeighbour"][];
             called_by: components["schemas"]["ServiceNeighbour"][];

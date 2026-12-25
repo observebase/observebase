@@ -45,13 +45,11 @@ type Source struct {
 }
 
 type Service struct {
-	ID        string
-	Name      string
-	Owner     *Owner
-	Links     []Link
-	Sources   []Source
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID      string
+	Name    string
+	Owner   *Owner
+	Links   []Link
+	Sources []Source
 }
 
 func (s Service) LastSeenAt() *time.Time {

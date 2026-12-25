@@ -578,6 +578,7 @@ export const observationKeys = {
 
 export const alertKeys = {
   all: ["alerts"] as const,
+  rules: ["alerts", "rules"] as const,
   list: (state: string) => ["alerts", "list", state] as const,
   detail: (id: string) => ["alerts", "detail", id] as const,
 }

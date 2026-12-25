@@ -165,6 +165,8 @@ func TestANewDashboardsBuildIsFencedThenCommittedAsItsFirstVersion(t *testing.T)
 		t.Errorf("second save = %+v ran %v", second, ran)
 	}
 
+	e.d.Exec(t, `INSERT INTO proposals (workspace_id, subject_kind, title, author_kind, author_id, author_name, run_id)
+		SELECT workspace_id, 'knowledge', 'Lesson', 'user', $2::uuid, 'ed', id FROM runs WHERE id = $1`, request, ed.ID)
 	commit, err := e.svc.CommitBuild(ctx, ed, request, 1)
 	if err != nil {
 		t.Fatal(err)

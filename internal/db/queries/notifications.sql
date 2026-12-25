@@ -26,3 +26,28 @@ RETURNING *;
 
 -- name: DeleteMailServer :one
 DELETE FROM mail_servers RETURNING *;
+
+-- name: NotifyUser :many
+INSERT INTO notifications (user_id, channel, kind)
+SELECT u.id, 'email', @kind
+FROM users u JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active'
+WHERE u.id = @user_id AND u.deactivated_at IS NULL
+RETURNING id;
+
+-- name: NotifyUserGroup :many
+INSERT INTO notifications (user_id, channel, kind)
+SELECT u.id, 'email', @kind
+FROM team_members tm
+JOIN users u ON u.id = tm.user_id
+JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active'
+WHERE tm.team_id = @team_id AND u.deactivated_at IS NULL
+RETURNING id;
+
+-- name: ListNotifications :many
+SELECT n.*, u.name AS user_name, u.email AS user_email
+FROM notifications n JOIN users u ON u.id = n.user_id
+ORDER BY n.created_at DESC, n.id DESC
+LIMIT sqlc.narg('lim')::int OFFSET @row_offset::int;
+
+-- name: CountNotifications :one
+SELECT count(*)::integer FROM notifications;

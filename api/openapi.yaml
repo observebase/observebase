@@ -547,6 +547,10 @@ paths:
     $ref: "./paths/grafana.yaml#/grafana-link"
   /mail-server:
     $ref: "./paths/notifications.yaml#/mail-server"
+  /notifications:
+    $ref: "./paths/notifications.yaml#/notifications-list"
+  /notifications/test:
+    $ref: "./paths/notifications.yaml#/notifications-test"
   /webhooks:
     $ref: "./paths/webhooks.yaml#/webhooks-list"
   /webhooks/{id}:
@@ -12797,6 +12801,97 @@ components:
           type: boolean
           default: false
           description: Lets the server be on a private network.
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, user, channel, kind, state, attempts, next_attempt_at, error_code, status_code, created_at, finished_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user:
+          type: object
+          additionalProperties: false
+          required: [id, name, email]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            email:
+              type: string
+        channel:
+          type: string
+          enum: [email]
+        kind:
+          type: string
+          enum: [test]
+          description: What the notification is about.
+        state:
+          type: string
+          enum: [waiting, sent, failed]
+          description: See https://docs.observebase.com/reference/states/.
+        attempts:
+          type: integer
+          minimum: 0
+        next_attempt_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Set while `state` is `waiting`.
+        error_code:
+          type: string
+          nullable: true
+          enum: [mail_server_missing, secret_unreadable, user_removed, invalid_address, expired, internal, unreachable, blocked_address, domain_not_allowed, tls_failed, login_refused, sender_refused, recipient_refused, message_refused]
+          description: >-
+            Why the last attempt failed.
+            The server tries again for 24 hours, except when the mail server is missing, the user is gone or has no valid address, or the mail server refuses the recipient or the message for good.
+        status_code:
+          type: integer
+          nullable: true
+          description: The mail server's reply code, when it refused.
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [notifications, next_cursor, total_count]
+      properties:
+        notifications:
+          type: array
+          maxItems: 250
+          items:
+            $ref: "#/components/schemas/Notification"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+        total_count:
+          $ref: "#/components/schemas/TotalCount"
+    TestNotificationRequest:
+      type: object
+      additionalProperties: false
+      description: Pass one of the two.
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+          description: A user group's id.
+    TestNotificationResult:
+      type: object
+      additionalProperties: false
+      required: [count]
+      properties:
+        count:
+          type: integer
+          minimum: 1
     WebhookList:
       type: object
       additionalProperties: false

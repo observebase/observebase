@@ -150,6 +150,7 @@ GET	/api/v1/me/workspaces	signed_in	read
 GET	/api/v1/model-providers	admin	read
 GET	/api/v1/models	viewer	read
 GET	/api/v1/news	viewer	read
+GET	/api/v1/notifications	admin	read
 GET	/api/v1/oauth/requests/{id}	signed_in	browser
 GET	/api/v1/objects/{kind}/card	viewer	read
 GET	/api/v1/observations	viewer	read
@@ -316,6 +317,7 @@ POST	/api/v1/mcp-sources/{uid}/tools/{name}/approve	admin	browser
 POST	/api/v1/mcp-sources/{uid}/tools/{name}/revoke	admin	browser
 POST	/api/v1/model-providers	admin	browser
 POST	/api/v1/model-providers/refresh	admin	write
+POST	/api/v1/notifications/test	admin	browser
 POST	/api/v1/oauth/requests/{id}/approve	viewer	browser
 POST	/api/v1/oauth/requests/{id}/deny	signed_in	browser
 POST	/api/v1/observations	viewer	write

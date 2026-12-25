@@ -58,7 +58,7 @@ var (
 	serviceKeys       = []string{"title", "changed"}
 	obsKeys           = []string{"title", "from_title", "from_folder_id", "to_folder_id", "revision"}
 	blockKeys         = []string{"title", "block_id", "block_kind", "block_title", "state"}
-	proposalKeys      = []string{"title", "revision", "base_version", "version"}
+	proposalKeys      = []string{"title", "revision", "base_version", "version", "subject"}
 	knowledgeKeys     = []string{"title", "kind", "version", "changed", "from_file"}
 	threadKeys        = []string{"object", "title", "version", "panel_id", "message_id", "resolved_by_version", "mentioned"}
 	runKeys           = []string{"intent", "continues_id", "attempt", "result_version", "failure_code", "cost_usd", "dashboard_title", "panels_repaired", "result"}
@@ -313,6 +313,7 @@ var catalog = map[Action]Spec{
 	"webhook.skip":                       change(CategoryAdmin),
 	"mail_server.update":                 change(CategoryAdmin, mailServerKeys),
 	"mail_server.delete":                 change(CategoryAdmin, mailServerKeys),
+	"notification.test":                  change(CategoryAdmin, countKeys),
 	"workspace.secret_key_rotate":        change(CategoryAdmin),
 	"model_provider.create":              change(CategoryAdmin, modelProviderKeys),
 	"model_provider.update":              change(CategoryAdmin, modelProviderKeys),

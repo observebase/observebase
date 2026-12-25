@@ -171,8 +171,8 @@ A proposal is a change to a dashboard that someone who can edit merges or discar
 
 | State | Meaning | Actions |
 | --- | --- | --- |
-| `open` | Waiting to be merged as the dashboard's next version or discarded: by its requester when `awaits` is `requester`, else by someone who can edit. | `update`, `merge`, `discard` |
-| `merged` | Its change was saved as a new version of the dashboard. Final. | - |
+| `open` | Waiting to be merged, as the next version of its dashboard or knowledge entry or as a new entry, or discarded: by its requester when `awaits` is `requester`, else by someone who can edit. | `update`, `merge`, `discard` |
+| `merged` | Its change was saved. Final. | - |
 | `discarded` | Closed without saving its change. Final. | - |
 
 | Action | From | To | Event | By |
@@ -296,6 +296,17 @@ This state is computed from stored fields on every read; nothing stores it.
 | `disabled` | An admin turned it off, or the server did because the receiver is gone, deliveries kept failing, its owner is no longer an admin or its secret cannot be read; disabled_reason says which. |
 | `retrying` | The last delivery failed and the server retries in order. |
 | `sending` | None of the above: deliveries go out as events happen. |
+
+## Notification
+
+`GET /notifications` returns the `state` of each notification.
+This state is computed from stored fields on every read; nothing stores it.
+
+| State | When |
+| --- | --- |
+| `waiting` | Not sent yet; after a failed attempt, error_code says why and next_attempt_at says when the server tries again. |
+| `sent` | The mail server accepted it. |
+| `failed` | The server gave up: the failure was permanent, or 24 hours passed; error_code says why. |
 
 ## Service-account key
 

@@ -23,6 +23,8 @@ Each such change is listed under "Breaking changes" with what to do.
 - When an alert opens on a service that has an owner, the owner gets an email about it, once the workspace has a mail server.
   Where a user group owns the service, each of its members gets one.
   Alerts that open within 30 seconds of each other come in one email.
+- Add follow-ups to an observation, each with a user or a user group as its owner, and mark them done.
+  In the API these are `/observations/{id}/follow-ups`.
 - Services have a directory.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.

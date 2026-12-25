@@ -301,7 +301,7 @@ func (c *client) delete(ctx context.Context, path string) ([]byte, error) {
 }
 
 func (c *client) probe(ctx context.Context, path string) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.root.JoinPath(path).String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.root.JoinPath(path).String(), nil) //nolint:gosec // the path goes to the server the user configured, with their own access
 	if err != nil {
 		return 0, nil, fmt.Errorf("build the request: %w", err)
 	}
@@ -328,7 +328,7 @@ func (c *client) send(ctx context.Context, method, path string, payload any) ([]
 }
 
 func (c *client) newRequest(ctx context.Context, method, path string, query url.Values, payload []byte, accept string) (*http.Request, error) {
-	endpoint := c.base.JoinPath("api", "v1", path)
+	endpoint := c.base.JoinPath("api", "v1", path) //nolint:gosec // the path goes to the server the user configured, with their own access
 	endpoint.RawQuery = query.Encode()
 	var body io.Reader
 	if payload != nil {

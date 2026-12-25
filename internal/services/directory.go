@@ -62,7 +62,7 @@ func (d *Directory) noteReads(ctx context.Context, uids []string) {
 
 func (d *Directory) List(ctx context.Context, filter ListFilter, page httpapi.OffsetPage) ([]Service, int, error) {
 	params := dbsqlc.ListServicesParams{Datasources: d.readable(ctx), Search: filter.Search, RowLimit: httpapi.Int32(page.Limit), RowOffset: httpapi.Int32(page.Start)}
-	params.OwnerUserID, params.OwnerGroupID = ownerColumns(filter.Owner)
+	params.OwnerUserID, params.OwnerGroupID = filter.Owner.Columns()
 	total, err := d.db.Queries().CountServices(ctx, dbsqlc.CountServicesParams{Datasources: params.Datasources, Search: params.Search, OwnerUserID: params.OwnerUserID, OwnerGroupID: params.OwnerGroupID})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count services: %w", err)
@@ -146,12 +146,7 @@ func (d *Directory) read(ctx context.Context, params dbsqlc.ListServicesParams) 
 		if err := json.Unmarshal(row.Links, &found[i].Links); err != nil {
 			return nil, fmt.Errorf("decode the links of service %s: %w", row.ID, err)
 		}
-		switch {
-		case row.OwnerUserID.Valid:
-			found[i].Owner = &Owner{Kind: OwnerUser, ID: row.OwnerUserID.String(), Name: row.OwnerUserName}
-		case row.OwnerTeamID.Valid:
-			found[i].Owner = &Owner{Kind: OwnerUserGroup, ID: row.OwnerTeamID.String(), Name: row.OwnerTeamName}
-		}
+		found[i].Owner = OwnerOf(row.OwnerUserID, row.OwnerUserName, row.OwnerTeamID, row.OwnerTeamName)
 	}
 	sources, err := d.db.Queries().ListServiceSources(ctx, dbsqlc.ListServiceSourcesParams{ServiceIds: ids, Datasources: params.Datasources})
 	if err != nil {
@@ -167,13 +162,23 @@ func (d *Directory) read(ctx context.Context, params dbsqlc.ListServicesParams) 
 	return found, nil
 }
 
-func ownerColumns(owner *OwnerRef) (userID, groupID pgtype.UUID) {
+func OwnerOf(userID pgtype.UUID, userName string, groupID pgtype.UUID, groupName string) *Owner {
 	switch {
-	case owner == nil:
-	case owner.Kind == OwnerUser:
-		userID = owner.ID
+	case userID.Valid:
+		return &Owner{Kind: OwnerUser, ID: userID.String(), Name: userName}
+	case groupID.Valid:
+		return &Owner{Kind: OwnerUserGroup, ID: groupID.String(), Name: groupName}
+	}
+	return nil
+}
+
+func (o *OwnerRef) Columns() (userID, groupID pgtype.UUID) {
+	switch {
+	case o == nil:
+	case o.Kind == OwnerUser:
+		userID = o.ID
 	default:
-		groupID = owner.ID
+		groupID = o.ID
 	}
 	return userID, groupID
 }
@@ -200,7 +205,7 @@ func (d *Directory) Create(ctx context.Context, by auth.Principal, name string, 
 		}
 	}
 	params := dbsqlc.DeclareServiceParams{Name: name, Datasources: d.readable(ctx)}
-	params.OwnerUserID, params.OwnerTeamID = ownerColumns(change.Owner)
+	params.OwnerUserID, params.OwnerTeamID = change.Owner.Columns()
 	if params.Links, err = json.Marshal(links); err != nil {
 		return pgtype.UUID{}, err
 	}
@@ -263,7 +268,7 @@ func (d *Directory) Update(ctx context.Context, by auth.Principal, id pgtype.UUI
 func changeOf(row dbsqlc.Service, change Change) (next dbsqlc.ChangeServiceParams, changed []string, err error) {
 	next = dbsqlc.ChangeServiceParams{ID: row.ID, OwnerUserID: row.OwnerUserID, OwnerTeamID: row.OwnerTeamID, Links: row.Links}
 	if change.SetOwner {
-		next.OwnerUserID, next.OwnerTeamID = ownerColumns(change.Owner)
+		next.OwnerUserID, next.OwnerTeamID = change.Owner.Columns()
 		if next.OwnerUserID != row.OwnerUserID || next.OwnerTeamID != row.OwnerTeamID {
 			changed = append(changed, "owner")
 		}
@@ -348,15 +353,26 @@ func (d *Directory) write(ctx context.Context, by auth.Principal, owner *OwnerRe
 		if err := placement.RunWrite(ctx, q, who, pgtype.UUID{}); err != nil {
 			return err
 		}
-		if owner != nil && owner.Kind == OwnerUser {
-			if member, err := q.IsActiveMember(ctx, owner.ID); err != nil {
-				return err
-			} else if !member {
-				return errOwnerMissing
-			}
+		if err := owner.Check(ctx, q); err != nil {
+			return err
 		}
 		return change(q, who)
 	})
+	return OwnerFailure(err)
+}
+
+func (o *OwnerRef) Check(ctx context.Context, q *dbsqlc.Queries) error {
+	if o == nil || o.Kind != OwnerUser {
+		return nil
+	}
+	member, err := q.IsActiveMember(ctx, o.ID)
+	if err == nil && !member {
+		return errOwnerMissing
+	}
+	return err
+}
+
+func OwnerFailure(err error) error {
 	if db.IsForeignKeyViolation(err) {
 		return errOwnerMissing
 	}

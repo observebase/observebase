@@ -425,6 +425,10 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/blocks` | `add_block` | `observebase o add` |
 | `POST /observations/{id}/blocks/preview` | Planned | Planned |
 | `POST /observations/{id}/dashboard` | `make_dashboard` | `observebase o dashboard` |
+| `GET /observations/{id}/follow-ups` | Planned | Planned |
+| `POST /observations/{id}/follow-ups` | Planned | Planned |
+| `DELETE /observations/{id}/follow-ups/{follow_up_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
+| `PATCH /observations/{id}/follow-ups/{follow_up_id}` | Planned | Planned |
 | `PUT /observations/{id}/layout` | `arrange_blocks` | `observebase o arrange` |
 | `POST /observations/{id}/move` | `move_observation` | `observebase o move` |
 | `POST /observations/{id}/pin` | `pin_observation` | `observebase o pin` |

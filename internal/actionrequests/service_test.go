@@ -315,6 +315,10 @@ func TestAnActionIsSeenOnlyWithItsSourceAndItsRun(t *testing.T) {
 	if got := seenBy(r); got != "Ada" {
 		t.Errorf("after the source was kept to Admins, seen by %q", got)
 	}
+	tracked, restricted := datasource.NotingRestrictedReads(e.as("Ada"))
+	if _, err := e.svc.Get(tracked, e.users["Ada"], r.ID); err != nil || !restricted() {
+		t.Errorf("reading a request of a source now kept to Admins counts as a restricted read: %v %v", restricted(), err)
+	}
 	e.exec(`UPDATE action_requests SET source_audience = 'admins'`)
 	e.exec(`UPDATE datasources SET audience = 'everyone' WHERE uid = 'ops'`)
 	if got := seenBy(r); got != "Ada" {

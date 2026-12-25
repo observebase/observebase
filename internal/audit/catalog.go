@@ -190,6 +190,7 @@ var catalog = map[Action]Spec{
 	"action_request.open":         change(CategoryAgent, actionRequestKeys),
 	"action_request.approve":      change(CategoryAgent, actionRequestKeys),
 	"action_request.reject":       change(CategoryAgent, actionRequestKeys),
+	"action_request.add_approval": change(CategoryAgent, actionRequestKeys),
 	"action_request.expire":       change(CategoryAgent, actionRequestKeys),
 	"action_request.succeed":      change(CategoryAgent, actionRequestKeys),
 	"action_request.fail":         change(CategoryAgent, actionRequestKeys),

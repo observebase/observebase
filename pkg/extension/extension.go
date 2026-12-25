@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/observebase/observebase/internal/actionrequests"
 	"github.com/observebase/observebase/internal/audit"
 	"github.com/observebase/observebase/internal/audit/filter"
 	"github.com/observebase/observebase/internal/audit/trail"
@@ -35,6 +36,10 @@ type (
 	Principal  = auth.Principal
 	RoleGrant  = auth.RoleGrant
 	RoleGuard  = auth.RoleGuard
+
+	ActionPolicy = actionrequests.Policy
+	ActionCall   = actionrequests.Call
+	ActionRule   = actionrequests.Rule
 
 	SignInProvider = auth.SignInProvider
 	SignInAttempt  = auth.SignInAttempt
@@ -68,6 +73,8 @@ const (
 	Write       = auth.Write
 	BrowserOnly = auth.BrowserOnly
 )
+
+const MaxActionApprovers = actionrequests.MaxApprovers
 
 const SignInCallbackPath = auth.SignInCallbackPath
 
@@ -217,6 +224,7 @@ type Parts struct {
 	Auditor   bool
 
 	DatasourceGrants DatasourceGrants
+	ActionPolicy     ActionPolicy
 }
 
 func (p Parts) Validate() error {

@@ -80,6 +80,7 @@ const wakingLabels = {
 
 const neverWakingLabels = {
   "action_request.opened": "Action request opened",
+  "action_request.approval_added": "Action request got one of its approvals",
   "action_request.approved": "Action request approved",
   "action_request.rejected": "Action request rejected",
   "action_request.expired": "Action request expired",

@@ -92,7 +92,7 @@ func (e *triggerEnv) alertOf(rule actor.Columns, service string) {
 	e.t.Helper()
 	in := alerts.RuleReport{Series: map[string]string{"service": service}, Incoming: alerts.Incoming{Status: "firing", Labels: map[string]string{"alertname": rule.Name}}}
 	if err := e.d.InTx(e.t.Context(), func(q *dbsqlc.Queries) error {
-		return alerts.New(e.d.DB).ReceiveFromRule(e.t.Context(), q, rule, []alerts.RuleReport{in}, time.Now())
+		return alerts.New(e.d.DB, e.service.Access).ReceiveFromRule(e.t.Context(), q, rule, []alerts.RuleReport{in}, time.Now())
 	}); err != nil {
 		e.t.Fatal(err)
 	}

@@ -60,7 +60,7 @@ func cardText(a Alert) string {
 		fmt.Fprintf(&b, " and resolved at %s", a.EndedAt.Format(time.RFC3339))
 	}
 	fmt.Fprintf(&b, ". Times fired: %d.", a.Count)
-	for _, line := range [][2]string{{"Severity", a.Severity}, {"Service", a.Service}, {"Summary", a.Summary}} {
+	for _, line := range [][2]string{{"Severity", a.Severity}, {"Service", a.Service}, {"Summary", oneLine(a.Summary)}} {
 		if line[1] != "" {
 			fmt.Fprintf(&b, "\n%s: %s", line[0], line[1])
 		}

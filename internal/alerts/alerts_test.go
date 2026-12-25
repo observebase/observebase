@@ -15,6 +15,7 @@ import (
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/workspace"
 )
 
 func TestMain(m *testing.M) { os.Exit(dbtest.Main(m)) }
@@ -326,5 +327,25 @@ func TestReceivingNeedsAnAlertAndADatabase(t *testing.T) {
 	}
 	if _, err := e.service.List(t.Context(), Query{Limit: 1}); err == nil {
 		t.Error("alerts were listed without a table")
+	}
+}
+
+func TestOnlyAnAlertThatOpensNotifiesTheOwnerOfItsService(t *testing.T) {
+	e := newEnv(t)
+	e.d.Exec(t, `WITH u AS (INSERT INTO users (oidc_issuer, oidc_subject, email, name) VALUES ('https://idp', 'grace', 'grace@example.com', 'Grace') RETURNING id),
+		m AS (INSERT INTO workspace_members (workspace_id, user_id, role) SELECT $1, id, 'viewer' FROM u)
+		INSERT INTO services (workspace_id, name, owner_user_id) SELECT $1, 'checkout', id FROM u`, workspace.DefaultID)
+	e.d.Exec(t, `INSERT INTO mail_servers (workspace_id, host, port, security, from_address, updated_by_name) VALUES ($1, 'smtp.example.com', 587, 'starttls', 'a@example.com', 'Ada')`, workspace.DefaultID)
+	firing := `{"status":"firing","labels":{"alertname":"Slow","service":"checkout"},"startsAt":"2026-12-25T10:00:00Z"}`
+	resolved := `{"status":"resolved","labels":{"alertname":"Slow","service":"checkout"},"startsAt":"2026-12-25T10:00:00Z","endsAt":"2026-12-25T11:00:00Z"}`
+	for i, tc := range []struct {
+		alert string
+		want  int
+	}{{firing, 1}, {firing, 1}, {resolved, 1}, {strings.Replace(firing, "T10", "T12", 1), 2}} {
+		e.post(tc.alert)
+		if count, err := e.d.Queries().CountNotifications(t.Context()); err != nil || int(count) != tc.want {
+			t.Errorf("after step %d: %d notifications (%v), want %d", i, count, err, tc.want)
+		}
+		e.d.Exec(t, `UPDATE notifications SET attempts = 1`)
 	}
 }

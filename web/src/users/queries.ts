@@ -96,6 +96,8 @@ export function useUsersLive() {
       "user.invited",
       "user.invite_updated",
       "user.invite_withdrawn",
+      "user.provisioned",
+      "user.identity_changed",
       "user.deactivated",
       "user.reactivated",
       "user.removed",

@@ -98,6 +98,8 @@ const neverWakingLabels = {
   "user.invited": "User invited",
   "user.invite_updated": "Invite changed",
   "user.invite_withdrawn": "Invite withdrawn",
+  "user.provisioned": "User added by the identity provider",
+  "user.identity_changed": "User changed by the identity provider",
   "user.deactivated": "User deactivated",
   "user.reactivated": "User reactivated",
   "user.removed": "User removed",

@@ -1,0 +1,18 @@
+env:
+  - name: OBSERVEBASE_AWS_MCP_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: observebase-aws
+        key: authorization
+mcpSources:
+  mcpSources:
+    - uid: aws
+      name: AWS
+      description: The state of the AWS account, read-only, through AWS CLI commands. Use it for CloudWatch alarms, metrics and logs, for what changed (CloudTrail, CloudFormation), and for EC2, ECS, EKS, load balancers and RDS.
+      url: http://aws-mcp-server.aws-mcp-server.svc.cluster.local:8000/mcp
+      allowPrivate: true
+      audience: admins
+      secretHeader: Authorization
+      secretEnv: OBSERVEBASE_AWS_MCP_SECRET
+      approve:
+        - call_aws

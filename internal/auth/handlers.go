@@ -332,7 +332,7 @@ func (s *Service) registerUser(ctx context.Context, id identity) (dbsqlc.UpsertU
 	attempt := func() error {
 		return s.inTx(ctx, func(q *dbsqlc.Queries) error {
 			if id.EmailVerified {
-				if err := q.MoveLinkUserToProvider(ctx, dbsqlc.MoveLinkUserToProviderParams{OidcIssuer: id.Issuer, OidcSubject: id.Subject, LinkIssuer: linkIssuer, Email: id.Email}); err != nil {
+				if _, err := q.MoveLinkUserToProvider(ctx, dbsqlc.MoveLinkUserToProviderParams{OidcIssuer: id.Issuer, OidcSubject: id.Subject, LinkIssuer: linkIssuer, Email: id.Email}); err != nil {
 					return err
 				}
 			}
@@ -374,9 +374,9 @@ func (s *Service) settleUser(ctx context.Context, q *dbsqlc.Queries, id identity
 }
 
 func (s *Service) joinWorkspace(ctx context.Context, q *dbsqlc.Queries, user dbsqlc.UpsertUserRow, id identity) error {
-	if id.EmailVerified && (user.Inserted || s.cfg.Multi) {
+	if id.EmailVerified {
 		manual, err := q.AcceptInvite(ctx, dbsqlc.AcceptInviteParams{ID: user.ID, Email: id.Email})
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) && s.cfg.Multi {
 			manual, err = q.AcceptInviteOfMember(ctx, dbsqlc.AcceptInviteOfMemberParams{ID: user.ID, Email: id.Email})
 		}
 		switch {

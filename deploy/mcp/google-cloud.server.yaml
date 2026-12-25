@@ -1,0 +1,201 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: google-cloud-mcp-server
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: google-cloud-mcp-server
+  namespace: google-cloud-mcp-server
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: google-cloud-mcp-server
+  namespace: google-cloud-mcp-server
+data:
+  tools.yaml: |
+    kind: source
+    name: logging
+    type: cloud-logging-admin
+    project: example-project
+    ---
+    kind: source
+    name: monitoring
+    type: cloud-monitoring
+    ---
+    kind: tool
+    name: list_log_names
+    type: cloud-logging-admin-list-log-names
+    source: logging
+    description: List the names of the logs in Cloud Logging.
+    ---
+    kind: tool
+    name: query_logs
+    type: cloud-logging-admin-query-logs
+    source: logging
+    description: Read log entries from Cloud Logging. Use a filter and a short time range. The Cloud Audit Logs show who changed what.
+    ---
+    kind: tool
+    name: query_metrics
+    type: cloud-monitoring-query-prometheus
+    source: monitoring
+    description: Run a PromQL query on Cloud Monitoring, for the metrics of Google Cloud services.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: google-cloud-mcp-server-token-check
+  namespace: google-cloud-mcp-server
+data:
+  default.conf.template: |
+    map_hash_bucket_size 256;
+    map $http_authorization $allowed {
+      default 0;
+      "${MCP_AUTHORIZATION}" 1;
+    }
+    server {
+      listen 5000;
+      location = /ready {
+        proxy_method GET;
+        proxy_pass http://127.0.0.1:5001/;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_intercept_errors on;
+        error_page 400 401 403 404 405 406 = @up;
+      }
+      location @up {
+        return 204;
+      }
+      location / {
+        if ($allowed = 0) {
+          return 401;
+        }
+        proxy_pass http://127.0.0.1:5001;
+        proxy_set_header Host 127.0.0.1;
+        proxy_set_header Authorization "";
+        proxy_http_version 1.1;
+        proxy_buffering off;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: google-cloud-mcp-server
+  namespace: google-cloud-mcp-server
+spec:
+  selector:
+    matchLabels:
+      app: google-cloud-mcp-server
+  template:
+    metadata:
+      labels:
+        app: google-cloud-mcp-server
+    spec:
+      serviceAccountName: google-cloud-mcp-server
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: google-cloud-mcp-server
+          image: us-central1-docker.pkg.dev/database-toolbox/toolbox/toolbox:1.21.0@sha256:66d7c88632396bc803930cfe2d3a056df7a50bace5ffee68019c99cf8283bab2
+          args:
+            - --address=127.0.0.1
+            - --port=5001
+            - --allowed-hosts=127.0.0.1
+            - --allowed-origins=http://127.0.0.1
+            - --config=/etc/toolbox/tools.yaml
+            - --disable-reload
+          env:
+            - name: HOME
+              value: /home/nonroot
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /etc/toolbox
+            - name: key
+              mountPath: /home/nonroot/.config/gcloud
+        - name: token-check
+          image: docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
+          env:
+            - name: MCP_AUTHORIZATION
+              valueFrom:
+                secretKeyRef:
+                  name: google-cloud-mcp-server-access
+                  key: authorization
+          ports:
+            - name: http
+              containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 101
+            runAsGroup: 101
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: token-check
+              mountPath: /etc/nginx/templates
+            - name: token-check-config
+              mountPath: /etc/nginx/conf.d
+            - name: token-check-tmp
+              mountPath: /tmp
+      volumes:
+        - name: token-check
+          configMap:
+            name: google-cloud-mcp-server-token-check
+        - name: token-check-config
+          emptyDir: {}
+        - name: token-check-tmp
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: google-cloud-mcp-server
+        - name: key
+          secret:
+            secretName: google-cloud-mcp-server
+            optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: google-cloud-mcp-server
+  namespace: google-cloud-mcp-server
+spec:
+  selector:
+    app: google-cloud-mcp-server
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http

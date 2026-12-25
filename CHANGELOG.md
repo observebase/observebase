@@ -40,6 +40,7 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Fixed
 
+- In a node graph with the layered layout, connections no longer run through the services and names between their ends, and the lowest service keeps a margin.
 - A call to a tool that wants some of its parameters repeated in request headers, such as the tools of GitHub's MCP server, no longer fails as unreachable.
 - A file that a tool of an MCP source returns as a text resource, such as `get_file_contents` of GitHub's MCP server, now reaches the agent.
   Before, it was left out as a part that is not text.

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/observebase/observebase/internal/accessrequests"
+	"github.com/observebase/observebase/internal/actionrequests"
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/conversations"
@@ -65,6 +66,8 @@ func stateDocs(t *testing.T) []lifecycle.Doc {
 			"An RCA revision is one published copy of an observation, returned by `GET /observations/{id}/rcas`; its state is computed on read from the newer revisions and the live public links, never stored.")),
 		machine(studio.Machine, studio.Machine.Doc("Custom agent",
 			"A custom agent is a named set of instructions, scope, tools, model and budget that its owner runs by hand or that its triggers wake, returned by `GET /api/v1/custom-agents/{id}` as `state`.")),
+		machine(actionrequests.Machine, actionrequests.Machine.Doc("Action request",
+			"An action request is one call of an MCP source's tool that may write, with its exact arguments, returned by `GET /api/v1/action-requests/{id}`. It runs only after a user approves it.")),
 		machine(proposals.ProposalMachine, proposals.ProposalMachine.Doc("Proposal",
 			"A proposal is a change to a dashboard that someone who can edit merges or discards, returned by `GET /api/v1/proposals/{id}`.")),
 		revisions.BuildStates.Doc("Build",

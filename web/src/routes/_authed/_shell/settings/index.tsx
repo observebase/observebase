@@ -23,6 +23,7 @@ import {
 } from "@/settings/sections"
 import { AboutSection } from "@/settings/about-section"
 import { GeneralSection } from "@/settings/workspace-section"
+import { NotificationsSettings } from "@/settings/notifications/notifications-settings"
 import { SettingsNav, SettingsSectionSelect } from "@/settings/settings-nav"
 import { SignInSection } from "@/settings/sign-in-section"
 import { WebhooksSettings } from "@/settings/webhooks/webhooks-settings"
@@ -158,5 +159,7 @@ function SelectedSection({
       )
     case "webhooks":
       return <WebhooksSettings panel={panel} onPanel={onPanel} />
+    case "notifications":
+      return <NotificationsSettings />
   }
 }

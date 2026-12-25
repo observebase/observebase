@@ -1,5 +1,6 @@
 {{- $fullname := include "observebase.fullname" . -}}
 {{- $datasources := include "observebase.datasourcesConfigMap" . -}}
+{{- $mcpSources := include "observebase.mcpSourcesConfigMap" . -}}
 {{- $folders := include "observebase.provisionFolders" . | fromJsonArray -}}
 {{- $provisionDir := include "observebase.provisionDir" . -}}
 {{- $signIn := include "observebase.signInOn" . -}}
@@ -21,6 +22,7 @@ spec:
         {{- include "observebase.selectorLabels" . | nindent 8 }}
       annotations:
         checksum/datasources: {{ include (print $.Template.BasePath "/configmap-datasources.yaml") . | sha256sum }}
+        checksum/mcp-sources: {{ include (print $.Template.BasePath "/configmap-mcp-sources.yaml") . | sha256sum }}
         checksum/provisioning: {{ include (print $.Template.BasePath "/configmap-provisioning.yaml") . | sha256sum }}
         {{- if and .Values.metrics.enabled .Values.metrics.podAnnotations }}
         prometheus.io/scrape: "true"
@@ -145,6 +147,10 @@ spec:
             - name: OBSERVEBASE_DATASOURCES_FILE
               value: /etc/observebase/datasources/{{ .Values.datasources.key }}
             {{- end }}
+            {{- if $mcpSources }}
+            - name: OBSERVEBASE_MCP_SOURCES_FILE
+              value: /etc/observebase/mcp-sources/{{ .Values.mcpSources.key }}
+            {{- end }}
             {{- if .Values.serviceAccounts.existingSecret }}
             - name: OBSERVEBASE_SERVICE_ACCOUNTS_FILE
               value: /etc/observebase/service-accounts/{{ .Values.serviceAccounts.fileKey }}
@@ -166,6 +172,11 @@ spec:
             {{- if $datasources }}
             - name: datasources
               mountPath: /etc/observebase/datasources
+              readOnly: true
+            {{- end }}
+            {{- if $mcpSources }}
+            - name: mcp-sources
+              mountPath: /etc/observebase/mcp-sources
               readOnly: true
             {{- end }}
             {{- if .Values.serviceAccounts.existingSecret }}
@@ -224,6 +235,11 @@ spec:
         - name: datasources
           configMap:
             name: {{ $datasources }}
+        {{- end }}
+        {{- if $mcpSources }}
+        - name: mcp-sources
+          configMap:
+            name: {{ $mcpSources }}
         {{- end }}
         {{- if .Values.serviceAccounts.existingSecret }}
         - name: service-accounts

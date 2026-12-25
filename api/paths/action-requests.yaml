@@ -1,0 +1,175 @@
+action-requests:
+  get:
+    operationId: listActionRequests
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the actions that were proposed, newest first.
+    description: >-
+      An action is one call of an MCP source's tool that may write.
+      A caller sees their own requests.
+      An Editor also sees those of runs they can read and those made outside a run, and an Admin sees all, each only on sources they may use.
+    parameters:
+      - name: state
+        in: query
+        description: "`waiting` leaves out what was decided or has expired."
+        schema:
+          type: string
+          enum: [waiting]
+      - name: run_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+    responses:
+      "200":
+        description: One page of action requests.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionRequestList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+action-requests-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getActionRequest
+    x-audit: { none: "read of one record; its decision and result are recorded" }
+    summary: Read one action request with its exact arguments and its result.
+    responses:
+      "200":
+        description: The action request.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionRequest"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+action-requests-id-approve:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: approveActionRequest
+    x-audit: { action: action_request.approve, target: { kind: action_request, id: path.id } }
+    summary: Approve an action and run it once.
+    description: >-
+      Takes the Editor role and a signed-in browser.
+      The server checks that the source and the tool are still what the request was made for, sends the call once and answers with its result, which can take a minute.
+      A call that was sent and got no answer ends as `unknown` and is never sent again.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ActionRequestDecision"
+    responses:
+      "200":
+        description: The request after the decision.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionRequest"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`invalid_transition` when it no longer waits, `action_changed` when the digest is not that of the request, or `action_stale` when the source or its tool changed since."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+action-requests-id-reject:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: rejectActionRequest
+    x-audit: { action: action_request.reject, target: { kind: action_request, id: path.id } }
+    summary: Reject an action, so that it never runs.
+    description: >-
+      The user who asked for it and any Editor can reject it, in a signed-in browser.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ActionRequestDecision"
+    responses:
+      "200":
+        description: The request after the decision.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionRequest"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`invalid_transition` when it no longer waits, `action_changed` when the digest is not that of the request, or `action_stale` when the source or its tool changed since."
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

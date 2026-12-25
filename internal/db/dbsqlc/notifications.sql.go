@@ -11,6 +11,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimNotification = `-- name: ClaimNotification :one
+UPDATE notifications
+SET lease_id = gen_random_uuid(),
+  lease_until = clock_timestamp() + make_interval(secs => $1::double precision)
+WHERE id = (
+  SELECT n.id FROM notifications n
+  WHERE n.state = 'waiting'
+    AND n.next_attempt_at <= clock_timestamp()
+    AND (n.lease_until IS NULL OR n.lease_until < clock_timestamp())
+  ORDER BY n.next_attempt_at, n.id
+  FOR UPDATE SKIP LOCKED
+  LIMIT 1
+)
+RETURNING id, user_id, channel, kind, state, attempts, next_attempt_at, lease_id, lease_until, error_code, status_code, created_at, finished_at, workspace_id, (created_at < clock_timestamp() - make_interval(secs => $2::double precision))::boolean AS expired
+`
+
+type ClaimNotificationParams struct {
+	LeaseSeconds  float64
+	GiveUpSeconds float64
+}
+
+type ClaimNotificationRow struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Channel       string
+	Kind          string
+	State         string
+	Attempts      int32
+	NextAttemptAt pgtype.Timestamptz
+	LeaseID       pgtype.UUID
+	LeaseUntil    pgtype.Timestamptz
+	ErrorCode     pgtype.Text
+	StatusCode    pgtype.Int4
+	CreatedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+	WorkspaceID   pgtype.UUID
+	Expired       bool
+}
+
+func (q *Queries) ClaimNotification(ctx context.Context, arg ClaimNotificationParams) (ClaimNotificationRow, error) {
+	row := q.db.QueryRow(ctx, claimNotification, arg.LeaseSeconds, arg.GiveUpSeconds)
+	var i ClaimNotificationRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Channel,
+		&i.Kind,
+		&i.State,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.LeaseID,
+		&i.LeaseUntil,
+		&i.ErrorCode,
+		&i.StatusCode,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.WorkspaceID,
+		&i.Expired,
+	)
+	return i, err
+}
+
 const countNotifications = `-- name: CountNotifications :one
 SELECT count(*)::integer FROM notifications
 `
@@ -44,6 +106,42 @@ func (q *Queries) DeleteMailServer(ctx context.Context) (MailServer, error) {
 		&i.WorkspaceID,
 	)
 	return i, err
+}
+
+const finishNotification = `-- name: FinishNotification :execrows
+UPDATE notifications
+SET state = $1,
+  attempts = attempts + $2::integer,
+  error_code = $3,
+  status_code = $4,
+  finished_at = clock_timestamp(),
+  lease_id = NULL,
+  lease_until = NULL
+WHERE id = $5 AND lease_id = $6 AND state = 'waiting'
+`
+
+type FinishNotificationParams struct {
+	State      string
+	Attempted  int32
+	ErrorCode  pgtype.Text
+	StatusCode pgtype.Int4
+	ID         pgtype.UUID
+	LeaseID    pgtype.UUID
+}
+
+func (q *Queries) FinishNotification(ctx context.Context, arg FinishNotificationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishNotification,
+		arg.State,
+		arg.Attempted,
+		arg.ErrorCode,
+		arg.StatusCode,
+		arg.ID,
+		arg.LeaseID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getMailServer = `-- name: GetMailServer :one
@@ -212,10 +310,28 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 	return items, nil
 }
 
+const notificationRecipient = `-- name: NotificationRecipient :one
+SELECT u.email, u.name
+FROM users u JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
+WHERE u.id = $1 AND u.deactivated_at IS NULL
+`
+
+type NotificationRecipientRow struct {
+	Email string
+	Name  string
+}
+
+func (q *Queries) NotificationRecipient(ctx context.Context, userID pgtype.UUID) (NotificationRecipientRow, error) {
+	row := q.db.QueryRow(ctx, notificationRecipient, userID)
+	var i NotificationRecipientRow
+	err := row.Scan(&i.Email, &i.Name)
+	return i, err
+}
+
 const notifyUser = `-- name: NotifyUser :many
 INSERT INTO notifications (user_id, channel, kind)
 SELECT u.id, 'email', $1
-FROM users u JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active'
+FROM users u JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
 WHERE u.id = $2 AND u.deactivated_at IS NULL
 RETURNING id
 `
@@ -250,7 +366,7 @@ INSERT INTO notifications (user_id, channel, kind)
 SELECT u.id, 'email', $1
 FROM team_members tm
 JOIN users u ON u.id = tm.user_id
-JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active'
+JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
 WHERE tm.team_id = $2 AND u.deactivated_at IS NULL
 RETURNING id
 `
@@ -278,6 +394,74 @@ func (q *Queries) NotifyUserGroup(ctx context.Context, arg NotifyUserGroupParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const pruneNotifications = `-- name: PruneNotifications :execrows
+DELETE FROM notifications
+WHERE id IN (SELECT old.id FROM notifications old WHERE old.finished_at < $1 ORDER BY old.finished_at, old.id LIMIT $2)
+`
+
+type PruneNotificationsParams struct {
+	Cutoff pgtype.Timestamptz
+	Batch  int32
+}
+
+func (q *Queries) PruneNotifications(ctx context.Context, arg PruneNotificationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneNotifications, arg.Cutoff, arg.Batch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const releaseNotification = `-- name: ReleaseNotification :execrows
+UPDATE notifications SET lease_id = NULL, lease_until = NULL WHERE id = $1 AND lease_id = $2
+`
+
+type ReleaseNotificationParams struct {
+	ID      pgtype.UUID
+	LeaseID pgtype.UUID
+}
+
+func (q *Queries) ReleaseNotification(ctx context.Context, arg ReleaseNotificationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseNotification, arg.ID, arg.LeaseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const retryNotification = `-- name: RetryNotification :execrows
+UPDATE notifications
+SET attempts = attempts + 1,
+  error_code = $1,
+  status_code = $2,
+  next_attempt_at = clock_timestamp() + make_interval(secs => $3::double precision),
+  lease_id = NULL,
+  lease_until = NULL
+WHERE id = $4 AND lease_id = $5 AND state = 'waiting'
+`
+
+type RetryNotificationParams struct {
+	ErrorCode      pgtype.Text
+	StatusCode     pgtype.Int4
+	RetryInSeconds float64
+	ID             pgtype.UUID
+	LeaseID        pgtype.UUID
+}
+
+func (q *Queries) RetryNotification(ctx context.Context, arg RetryNotificationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retryNotification,
+		arg.ErrorCode,
+		arg.StatusCode,
+		arg.RetryInSeconds,
+		arg.ID,
+		arg.LeaseID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateMailServer = `-- name: UpdateMailServer :one

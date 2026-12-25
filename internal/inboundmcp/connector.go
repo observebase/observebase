@@ -146,11 +146,7 @@ func parameterHeaders(schema json.RawMessage, params mcp.CallToolParams) http.He
 func textOf(result *mcp.CallToolResult) string {
 	var parts []string
 	for _, content := range result.Content {
-		if text, ok := mcp.AsTextContent(content); ok {
-			parts = append(parts, text.Text)
-			continue
-		}
-		parts = append(parts, leftOutPart)
+		parts = append(parts, textOfPart(content))
 	}
 	if len(parts) == 0 && result.StructuredContent != nil {
 		if raw, err := json.Marshal(result.StructuredContent); err == nil {
@@ -158,6 +154,18 @@ func textOf(result *mcp.CallToolResult) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+func textOfPart(content mcp.Content) string {
+	if text, ok := mcp.AsTextContent(content); ok {
+		return text.Text
+	}
+	if embedded, ok := mcp.AsEmbeddedResource(content); ok {
+		if text, ok := mcp.AsTextResourceContents(embedded.Resource); ok {
+			return text.Text
+		}
+	}
+	return leftOutPart
 }
 
 func (c MCPConnector) open(ctx context.Context, target Target) (*client.Client, error) {

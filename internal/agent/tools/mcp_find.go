@@ -50,6 +50,7 @@ type contextMatchOut struct {
 	InputSchema   json.RawMessage `json:"input_schema,omitempty"`
 	SchemaOmitted bool            `json:"schema_omitted,omitempty"`
 	ReadOnly      bool            `json:"read_only"`
+	Destructive   bool            `json:"destructive,omitempty"`
 }
 
 type contextFoundOut struct {
@@ -101,7 +102,7 @@ func findRefusal(in findMCPToolsInput, err error) (Result, error) {
 func contextFoundResult(in findMCPToolsInput, found ContextFound) Result {
 	out := contextFoundOut{Notice: listNotice, Query: in.Query, Matches: make([]contextMatchOut, len(found.Matches))}
 	for i, m := range found.Matches {
-		out.Matches[i] = contextMatchOut{Source: m.Source, SourceName: m.SourceName, Tool: m.Name, Description: m.Description, Arguments: m.Arguments, ReadOnly: m.ReadOnly}
+		out.Matches[i] = contextMatchOut{Source: m.Source, SourceName: m.SourceName, Tool: m.Name, Description: m.Description, Arguments: m.Arguments, ReadOnly: m.ReadOnly, Destructive: m.Destructive}
 		if len(m.InputSchema) > maxFoundContextSchemaLen {
 			out.Matches[i].SchemaOmitted = true
 		} else {

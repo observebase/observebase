@@ -2443,7 +2443,7 @@ components:
     ActionRequest:
       type: object
       additionalProperties: false
-      required: [id, state, source, tool, arguments, digest, reason, requested_by, created_at, expires_at, decided_by, decided_at, finished_at, failure, result, result_truncated, allowed_actions]
+      required: [id, state, source, tool, destructive, arguments, digest, reason, requested_by, created_at, expires_at, decided_by, decided_at, finished_at, failure, result, result_truncated, allowed_actions]
       properties:
         id:
           type: string
@@ -2466,6 +2466,9 @@ components:
               description: The host the call is sent to.
         tool:
           type: string
+        destructive:
+          type: boolean
+          description: Whether the server marks the tool destructive, so that the call can delete or overwrite something.
         arguments:
           type: string
           description: The exact arguments, as JSON text. Characters that a reader can't see are written as escapes. Show this text, because parsing it can round a large number.
@@ -3775,7 +3778,7 @@ components:
     MCPSourceDefinition:
       type: object
       additionalProperties: false
-      required: [description, input_schema, read_only, hash]
+      required: [description, input_schema, read_only, destructive, hash]
       properties:
         description:
           type: string
@@ -3784,14 +3787,17 @@ components:
           additionalProperties: true
         read_only:
           type: boolean
-          description: Whether the server marks the tool read-only (`readOnlyHint`).
+          description: Whether the server marks the tool read-only (`readOnlyHint`) and not destructive.
+        destructive:
+          type: boolean
+          description: Whether the server marks the tool destructive (`destructiveHint`).
         hash:
           type: string
           description: SHA-256 of the definition, in hex.
     MCPSourceTool:
       type: object
       additionalProperties: false
-      required: [name, state, refusal, description, input_schema, read_only, hash, seen, approved_by, approved_at, updated_at, allowed_actions]
+      required: [name, state, refusal, description, input_schema, read_only, destructive, hash, seen, approved_by, approved_at, updated_at, allowed_actions]
       properties:
         name:
           type: string
@@ -3810,8 +3816,11 @@ components:
         read_only:
           type: boolean
           description: >-
-            Whether the source marks the tool as read-only.
-            A tool without the mark can be approved by name, and can then change the system it reaches.
+            Whether the source marks the tool as read-only, and not as destructive.
+            A tool without the mark can be approved by name. Each of its calls then waits for a user's approval.
+        destructive:
+          type: boolean
+          description: Whether the source marks the tool as destructive, so that a call can delete or overwrite something.
         hash:
           type: string
           description: SHA-256 of the pinned definition, in hex.

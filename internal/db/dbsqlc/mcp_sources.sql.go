@@ -90,7 +90,7 @@ func (q *Queries) GetMCPSource(ctx context.Context, uid string) (Datasource, err
 }
 
 const getMCPSourceTool = `-- name: GetMCPSourceTool :one
-SELECT name, state, refusal, description, input_schema, hash, seen_description, seen_input_schema, seen_hash, approved_by, approved_at, updated_at, read_only, seen_read_only, workspace_id, datasource_id, datasource_kind FROM mcp_source_tools WHERE datasource_id = $1 AND name = $2 FOR UPDATE
+SELECT name, state, refusal, description, input_schema, hash, seen_description, seen_input_schema, seen_hash, approved_by, approved_at, updated_at, read_only, seen_read_only, workspace_id, datasource_id, datasource_kind, destructive, seen_destructive FROM mcp_source_tools WHERE datasource_id = $1 AND name = $2 FOR UPDATE
 `
 
 type GetMCPSourceToolParams struct {
@@ -119,6 +119,8 @@ func (q *Queries) GetMCPSourceTool(ctx context.Context, arg GetMCPSourceToolPara
 		&i.WorkspaceID,
 		&i.DatasourceID,
 		&i.DatasourceKind,
+		&i.Destructive,
+		&i.SeenDestructive,
 	)
 	return i, err
 }
@@ -218,7 +220,7 @@ func (q *Queries) ListMCPSourceToolCounts(ctx context.Context) ([]ListMCPSourceT
 }
 
 const listMCPSourceTools = `-- name: ListMCPSourceTools :many
-SELECT name, state, refusal, description, input_schema, hash, seen_description, seen_input_schema, seen_hash, approved_by, approved_at, updated_at, read_only, seen_read_only, workspace_id, datasource_id, datasource_kind FROM mcp_source_tools WHERE datasource_id = $1 ORDER BY name COLLATE "C"
+SELECT name, state, refusal, description, input_schema, hash, seen_description, seen_input_schema, seen_hash, approved_by, approved_at, updated_at, read_only, seen_read_only, workspace_id, datasource_id, datasource_kind, destructive, seen_destructive FROM mcp_source_tools WHERE datasource_id = $1 ORDER BY name COLLATE "C"
 `
 
 func (q *Queries) ListMCPSourceTools(ctx context.Context, datasourceID pgtype.UUID) ([]McpSourceTool, error) {
@@ -248,6 +250,8 @@ func (q *Queries) ListMCPSourceTools(ctx context.Context, datasourceID pgtype.UU
 			&i.WorkspaceID,
 			&i.DatasourceID,
 			&i.DatasourceKind,
+			&i.Destructive,
+			&i.SeenDestructive,
 		); err != nil {
 			return nil, err
 		}
@@ -393,12 +397,12 @@ func (q *Queries) NoteMCPSourceReachability(ctx context.Context, arg NoteMCPSour
 }
 
 const putMCPSourceTool = `-- name: PutMCPSourceTool :exec
-INSERT INTO mcp_source_tools (datasource_id, name, state, refusal, description, input_schema, read_only, hash, seen_description, seen_input_schema, seen_read_only, seen_hash, approved_by, approved_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+INSERT INTO mcp_source_tools (datasource_id, name, state, refusal, description, input_schema, read_only, destructive, hash, seen_description, seen_input_schema, seen_read_only, seen_destructive, seen_hash, approved_by, approved_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 ON CONFLICT (datasource_id, name) DO UPDATE SET
   state = EXCLUDED.state, refusal = EXCLUDED.refusal, description = EXCLUDED.description, input_schema = EXCLUDED.input_schema,
-  read_only = EXCLUDED.read_only, hash = EXCLUDED.hash, seen_description = EXCLUDED.seen_description, seen_input_schema = EXCLUDED.seen_input_schema,
-  seen_read_only = EXCLUDED.seen_read_only, seen_hash = EXCLUDED.seen_hash, approved_by = EXCLUDED.approved_by, approved_at = EXCLUDED.approved_at,
+  read_only = EXCLUDED.read_only, destructive = EXCLUDED.destructive, hash = EXCLUDED.hash, seen_description = EXCLUDED.seen_description, seen_input_schema = EXCLUDED.seen_input_schema,
+  seen_read_only = EXCLUDED.seen_read_only, seen_destructive = EXCLUDED.seen_destructive, seen_hash = EXCLUDED.seen_hash, approved_by = EXCLUDED.approved_by, approved_at = EXCLUDED.approved_at,
   updated_at = clock_timestamp()
 `
 
@@ -410,10 +414,12 @@ type PutMCPSourceToolParams struct {
 	Description     string
 	InputSchema     []byte
 	ReadOnly        bool
+	Destructive     bool
 	Hash            string
 	SeenDescription pgtype.Text
 	SeenInputSchema []byte
 	SeenReadOnly    pgtype.Bool
+	SeenDestructive pgtype.Bool
 	SeenHash        pgtype.Text
 	ApprovedBy      pgtype.UUID
 	ApprovedAt      pgtype.Timestamptz
@@ -428,10 +434,12 @@ func (q *Queries) PutMCPSourceTool(ctx context.Context, arg PutMCPSourceToolPara
 		arg.Description,
 		arg.InputSchema,
 		arg.ReadOnly,
+		arg.Destructive,
 		arg.Hash,
 		arg.SeenDescription,
 		arg.SeenInputSchema,
 		arg.SeenReadOnly,
+		arg.SeenDestructive,
 		arg.SeenHash,
 		arg.ApprovedBy,
 		arg.ApprovedAt,

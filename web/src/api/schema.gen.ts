@@ -6029,6 +6029,7 @@ export interface components {
                 host: string;
             };
             tool: string;
+            destructive: boolean;
             arguments: string;
             digest: string;
             reason: string;
@@ -6454,6 +6455,7 @@ export interface components {
                 [key: string]: unknown;
             };
             read_only: boolean;
+            destructive: boolean;
             hash: string;
         };
         MCPSourceTool: {
@@ -6465,6 +6467,7 @@ export interface components {
                 [key: string]: unknown;
             };
             read_only: boolean;
+            destructive: boolean;
             hash: string;
             seen: components["schemas"]["MCPSourceDefinition"] | null;
             approved_by: string | null;

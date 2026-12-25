@@ -16,8 +16,9 @@ func TestMCPSources(t *testing.T) {
 		`{"name":"search","state":"approved","refusal":null,"description":"Search the docs\nin full","read_only":true,"hash":"` + h("1") + `","seen":null},` +
 		`{"name":"write","state":"offered","refusal":null,"description":"Write a page","read_only":false,"hash":"` + h("2") + `","seen":null},` +
 		`{"name":"fetch","state":"changed","refusal":null,"description":"Fetch","read_only":false,"hash":"` + h("3") + `","seen":{"description":"Fetch v2","input_schema":{},"read_only":true,"hash":"` + h("4") + `"}},` +
-		`{"name":"drop","state":"refused","refusal":"marked destructive","description":"Drop","read_only":false,"hash":"` + h("5") + `","seen":null},` +
-		`{"name":"a b","state":"offered","refusal":null,"description":"","read_only":true,"hash":"` + h("6") + `","seen":null}]}`
+		`{"name":"drop","state":"refused","refusal":"too large","description":"Drop","read_only":false,"hash":"` + h("5") + `","seen":null},` +
+		`{"name":"a b","state":"offered","refusal":null,"description":"","read_only":true,"hash":"` + h("6") + `","seen":null},` +
+		`{"name":"purge","state":"offered","refusal":null,"description":"Purge a queue","read_only":false,"destructive":true,"hash":"` + h("7") + `","seen":null}]}`
 	listTools := call{req: "GET mcp-sources/docs/tools", reply: tools}
 	discovered := func(source, tally string, superseded bool) string {
 		s := "false"
@@ -115,8 +116,9 @@ func TestMCPSources(t *testing.T) {
 				"search\tapproved\tyes\tSearch the docs",
 				"write\toffered\tno\tWrite a page",
 				"fetch\tchanged\tyes\tFetch",
-				"drop\trefused\tno\trefused: marked destructive",
-				"a b\toffered\tyes\t"),
+				"drop\trefused\tno\trefused: too large",
+				"a b\toffered\tyes\t",
+				"purge\toffered\tno\tdestructive: Purge a queue"),
 		},
 		{name: "tools --json prints the body", args: []string{"--json", "mcp-sources", "tools", "docs"}, calls: []call{listTools}, out: "{reply:0}\n"},
 		{name: "tools reports an unreadable reply", args: []string{"mcp-sources", "tools", "docs"}, calls: []call{{req: "*", reply: `[]`, loose: true}}, code: 1, err: unreadableJSON},
@@ -130,14 +132,21 @@ func TestMCPSources(t *testing.T) {
 			args:  []string{"mcp-sources", "approve", "docs", "write"},
 			calls: []call{listTools, {req: "POST mcp-sources/docs/tools/write/approve", body: `{"hash":"` + h("2") + `"}`, reply: `{"name":"write"}`}},
 			out:   "Approved write\n",
-			err:   "The server does not mark write as read-only: the agent may now call it, and if it changes the system it reaches, it will change it\n",
+			err:   "The server does not mark write as read-only: an agent may now ask to call it, and each call runs only after a user approves it\n",
+		},
+		{
+			name:  "approve warns about a destructive tool",
+			args:  []string{"mcp-sources", "approve", "docs", "purge"},
+			calls: []call{listTools, {req: "POST mcp-sources/docs/tools/purge/approve", body: `{"hash":"` + h("7") + `"}`, reply: `{"name":"purge"}`}},
+			out:   "Approved purge\n",
+			err:   "The server marks purge as destructive: an agent may now ask to call it, and each call runs only after a user approves it\n",
 		},
 		{
 			name:  "approve explains a refused tool",
 			args:  []string{"mcp-sources", "approve", "docs", "drop"},
-			calls: []call{listTools, {req: "POST mcp-sources/docs/tools/drop/approve", body: `{"hash":"` + h("5") + `"}`, status: 409, reply: `{"error":"tool is refused","code":"tool_refused","refusal":"marked destructive"}`}},
+			calls: []call{listTools, {req: "POST mcp-sources/docs/tools/drop/approve", body: `{"hash":"` + h("5") + `"}`, status: 409, reply: `{"error":"tool is refused","code":"tool_refused","refusal":"too large"}`}},
 			code:  1,
-			err:   "tool is refused (tool_refused)\nA tool the server marks destructive, or whose description or input schema is too large, cannot be approved\n",
+			err:   "tool is refused (tool_refused)\nA tool whose description or input schema is too large cannot be approved\n",
 		},
 		{name: "approve passes on any other refusal", args: []string{"mcp-sources", "approve", "docs", "search"}, calls: []call{listTools, {req: "POST mcp-sources/docs/tools/search/approve", body: `{"hash":"` + h("1") + `"}`, status: 409, reply: `{"error":"tool changed","code":"hash_mismatch"}`}}, code: 1, err: "tool changed (hash_mismatch)\n"},
 		{name: "approve names a tool discovery has not found", args: []string{"mcp-sources", "approve", "docs", "nope"}, calls: []call{listTools}, code: 1, err: "MCP source docs has no tool nope; run \"observebase mcp-sources discover docs\" first\n"},

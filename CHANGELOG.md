@@ -11,6 +11,7 @@ Each such change is listed under "Breaking changes" with what to do.
 - An agent can propose an action: one exact call of an MCP source's tool that may write, with `propose_action`.
   An Editor or an Admin reads the tool, the server and the arguments under Action requests or in the chat, and approves or rejects it. An approved call is sent once.
   A request waits for an hour, and only a user who is signed in to the web app can decide on it.
+- An Admin can approve a tool that its MCP server marks destructive. It never runs by itself: each call waits until a user approves it as an action request, which says that the tool is destructive.
 - An agent that writes code can check a change before it is merged, with the MCP tool `check_change`.
   It gives the repository's address and the changed paths, not the code, and reads which services they touch, with the callers, latest alerts, runbooks and lessons of each.
   A service is matched by its links to the repository or to a folder in it.

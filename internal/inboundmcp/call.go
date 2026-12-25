@@ -130,7 +130,7 @@ func approvedOf(stored []Tool) []Tool {
 func offerOf(source Source, served []Tool) tools.ContextOffer {
 	offer := tools.ContextOffer{UID: source.UID, Name: source.Name, Description: source.Description, Host: hostOfURL(source.URL), Unreachable: source.State == StateUnreachable, Failure: source.Failure}
 	for _, tool := range served {
-		offer.Tools = append(offer.Tools, tools.ContextOfferedTool{Name: tool.Name, Description: firstLine(tool.Pinned.Description), Arguments: argumentsOf(tool.Pinned.InputSchema), ReadOnly: tool.Pinned.ReadOnly})
+		offer.Tools = append(offer.Tools, tools.ContextOfferedTool{Name: tool.Name, Description: firstLine(tool.Pinned.Description), Arguments: argumentsOf(tool.Pinned.InputSchema), ReadOnly: tool.Pinned.ReadOnly, Destructive: tool.Pinned.Destructive})
 	}
 	return offer
 }

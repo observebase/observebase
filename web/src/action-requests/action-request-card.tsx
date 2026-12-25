@@ -162,6 +162,14 @@ export function ActionRequestCard({ request }: { request: ActionRequest }) {
           <RelativeTime iso={request.created_at} />
         </p>
       </div>
+      {request.destructive ? (
+        <p className="text-13">
+          <StatusLabel tone="warning">
+            The server marks this tool as destructive. It can delete or
+            overwrite something.
+          </StatusLabel>
+        </p>
+      ) : null}
       <Part
         title="Arguments"
         action={

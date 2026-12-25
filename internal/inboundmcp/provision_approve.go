@@ -15,9 +15,10 @@ import (
 )
 
 const (
-	skipNotOffered = "the server does not offer it"
-	skipChanged    = "its definition changed since it was approved, so an Admin has to review it"
-	skipKnown      = "the server already knew it and it is not approved, so only an Admin approves it"
+	skipNotOffered  = "the server does not offer it"
+	skipChanged     = "its definition changed since it was approved, so an Admin has to review it"
+	skipDestructive = "the server marks it destructive, so only an Admin approves it"
+	skipKnown       = "the server already knew it and it is not approved, so only an Admin approves it"
 )
 
 var provisioningFile = auth.Principal{Name: "provisioning file"}
@@ -41,6 +42,8 @@ func listedApprovals(stored []Tool, names []string, known map[string]bool) ([]To
 			skipped = append(skipped, skippedTool{Name: name, Reason: skipNotOffered})
 		case t.State == ToolOffered && known[name]:
 			skipped = append(skipped, skippedTool{Name: name, Reason: skipKnown})
+		case t.State == ToolOffered && t.Pinned.Destructive:
+			skipped = append(skipped, skippedTool{Name: name, Reason: skipDestructive})
 		case t.State == ToolOffered:
 			approve = append(approve, t)
 		case t.State == ToolRefused:

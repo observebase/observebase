@@ -41,7 +41,7 @@ import {
   createBody,
   failureText,
   hasReadOnlyToApprove,
-  isMarkedReadOnly,
+  toolMark,
   sourceProblems,
   sourceStatus,
   toolStatus,
@@ -1048,24 +1048,29 @@ describe("MCP sources", () => {
     ).toBeNull()
   })
 
-  it("reads the read-only mark from the latest definition", () => {
+  it("reads the marks from the latest definition", () => {
     expect(
-      toolStatus(tool({ state: "refused", refusal: "destructive" })).detail
-    ).toBe("destructive")
+      toolStatus(tool({ state: "refused", refusal: "too long" })).detail
+    ).toBe("too long")
     expect(
-      isMarkedReadOnly(
+      toolMark(
         tool({
           read_only: true,
           seen: {
             read_only: false,
+            destructive: false,
             description: "",
             hash: "h",
             input_schema: {},
           },
         })
       )
-    ).toBe(false)
-    expect(isMarkedReadOnly(tool({ read_only: true }))).toBe(true)
+    ).toBe("Not marked read-only, each call waits for approval")
+    expect(toolMark(tool({ read_only: false, destructive: true }))).toBe(
+      "Destructive, each call waits for approval"
+    )
+    expect(toolMark(tool({ read_only: true }))).toBeNull()
+    expect(toolMark(tool({ state: "refused", read_only: false }))).toBeNull()
     expect(
       hasReadOnlyToApprove([
         tool({ state: "approved" }),

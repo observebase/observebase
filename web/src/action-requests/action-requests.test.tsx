@@ -35,6 +35,7 @@ function request(patch: Partial<ActionRequest> = {}) {
     state: "waiting",
     source: { uid: "ops", name: "Cluster tools", host: "ops.example.com" },
     tool: "scale_deployment",
+    destructive: false,
     arguments: callArguments,
     digest: "d1",
     reason: "Carts time out <b>now</b>",
@@ -65,6 +66,13 @@ function open(shown: unknown, routes: Routes = {}, role = asRole("editor")) {
 }
 
 describe("Action request page", () => {
+  it("says when the server marks the tool as destructive", async () => {
+    open(request({ destructive: true }))
+    expect(
+      await screen.findByText(/marks this tool as destructive/)
+    ).toBeVisible()
+  })
+
   it("shows the exact arguments, the tool, the server and the agent's reason as text", async () => {
     open(request())
     const shown = await screen.findByRole("region", { name: "Arguments" })

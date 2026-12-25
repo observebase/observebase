@@ -42,6 +42,7 @@ type requestJSON struct {
 	State           State        `json:"state"`
 	Source          sourceJSON   `json:"source"`
 	Tool            string       `json:"tool"`
+	Destructive     bool         `json:"destructive"`
 	Arguments       string       `json:"arguments"`
 	Digest          string       `json:"digest"`
 	Reason          string       `json:"reason"`
@@ -82,7 +83,7 @@ func (h *Handler) Register(api auth.Routes) {
 func jsonOf(by auth.Principal, r Request) requestJSON {
 	out := requestJSON{
 		ID: r.ID.String(), State: r.State, Source: sourceJSON{UID: r.Action.SourceUID, Name: r.Action.SourceName, Host: r.Action.Host()},
-		Tool: r.Action.Tool, Arguments: r.Action.Arguments, Digest: r.Digest, Reason: r.Reason, RequestedBy: r.RequestedBy.JSON(),
+		Tool: r.Action.Tool, Destructive: r.Action.Destructive, Arguments: r.Action.Arguments, Digest: r.Digest, Reason: r.Reason, RequestedBy: r.RequestedBy.JSON(),
 		CreatedAt: httpapi.FormatTime(r.CreatedAt), ExpiresAt: httpapi.FormatTime(r.ExpiresAt),
 		DecidedAt: httpapi.FormatOptionalTime(r.DecidedAt), FinishedAt: httpapi.FormatOptionalTime(r.FinishedAt),
 		Failure: httpapi.OptionalString(r.Failure), Result: httpapi.OptionalString(r.Result), ResultTruncated: r.ResultCut,

@@ -118,7 +118,7 @@ func (s *Service) Propose(ctx context.Context, by auth.Principal, p Proposal) (R
 		}
 		row, err = q.InsertActionRequest(ctx, dbsqlc.InsertActionRequestParams{
 			SourceID: action.SourceID, SourceUid: action.SourceUID, SourceName: action.SourceName, SourceUrl: action.SourceURL, SourceAudience: string(action.Audience),
-			Tool: action.Tool, ToolHash: action.ToolHash, Arguments: action.Arguments, Digest: digest, Reason: reason,
+			Tool: action.Tool, ToolHash: action.ToolHash, Destructive: action.Destructive, Arguments: action.Arguments, Digest: digest, Reason: reason,
 			RequestedByKind: columns.Kind, RequestedByID: columns.ID, RequestedByName: columns.Name, Origin: columns.Origin, OriginClient: columns.Client, RunID: columns.RunID,
 			OpenSeconds: httpapi.Int32(int(OpenFor / time.Second)),
 		})
@@ -376,7 +376,7 @@ func requesterOf(row dbsqlc.ActionRequest) actor.Actor {
 func actionOf(row dbsqlc.ActionRequest) inboundmcp.Action {
 	return inboundmcp.Action{
 		SourceID: row.SourceID, SourceUID: row.SourceUid, SourceName: row.SourceName, SourceURL: row.SourceUrl, Audience: datasource.Audience(row.SourceAudience),
-		Tool: row.Tool, ToolHash: row.ToolHash, Arguments: row.Arguments,
+		Tool: row.Tool, ToolHash: row.ToolHash, Destructive: row.Destructive, Arguments: row.Arguments,
 	}
 }
 

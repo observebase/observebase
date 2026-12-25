@@ -34,6 +34,7 @@ const changed = tool("search", {
     description: "Deletes pages",
     input_schema: {},
     read_only: false,
+    destructive: false,
     hash: seenHash,
   },
 })
@@ -57,7 +58,7 @@ describe("the tools of an MCP source", () => {
     })
     expect(await screen.findByText("Finds pages")).toBeInTheDocument()
     expect(screen.getByText("Deletes pages")).toBeInTheDocument()
-    expect(screen.getByText("Not marked read-only")).toBeInTheDocument()
+    expect(screen.getByText(/^Not marked read-only/)).toBeInTheDocument()
     await user.click(
       screen.getByRole("button", { name: "Approve the new search" })
     )
@@ -82,7 +83,7 @@ describe("the tools of an MCP source", () => {
     ])
     expect(await screen.findByText("Its name is taken")).toBeInTheDocument()
     expect(screen.getByRole("button")).toHaveAccessibleName("Revoke read")
-    expect(screen.queryByText("Not marked read-only")).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Not marked read-only/)).not.toBeInTheDocument()
   })
 
   it("offers to approve all only while a read-only tool waits", async () => {

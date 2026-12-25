@@ -23,6 +23,7 @@ func reading(t mcp.Tool) mcp.Tool {
 
 func callTools() []mcp.Tool {
 	return append(standardTools(),
+		plain("too_long", strings.Repeat("d", 4001)),
 		reading(plain("fail_check", "Run a check that fails.")),
 		reading(plain("snapshot", "Take a snapshot.")),
 		reading(plain("stats", "Read stats.")),
@@ -52,7 +53,7 @@ func TestACallReachesOnlyAnApprovedToolWithArgumentsItsSchemaAccepts(t *testing.
 	}{
 		{"an unknown source", "nope", "read_logs", `{}`, "source_not_found", `no MCP source "nope"; call list_mcp_sources`},
 		{"an unknown tool", "tools", "nothing", `{}`, "tool_not_approved", `the source tools has no approved tool "nothing"; approved tools are fail_check, read_logs, remote_ref, slow, snapshot, stats`},
-		{"a refused tool", "tools", "restart_pod", `{}`, "tool_not_approved", "the tool restart_pod of tools is not approved: it is refused: The server marks this tool as destructive."},
+		{"a refused tool", "tools", "too_long", `{}`, "tool_not_approved", "the tool too_long of tools is not approved: it is refused: The description is longer than 4000 characters."},
 		{"an offered tool", "tools", "write_note", `{}`, "tool_not_approved", "the tool write_note of tools is not approved: an Admin has not approved it"},
 		{"a missing argument", "tools", "read_logs", `{"limit":2}`, "invalid_arguments", "arguments do not match the tool's input schema: /: missing property 'query'"},
 		{"a wrong type", "tools", "read_logs", `{"query":"x","limit":"two"}`, "invalid_arguments", "arguments do not match the tool's input schema: /limit: got string, want integer"},

@@ -7,9 +7,9 @@ WHERE state = 'waiting' AND expires_at > clock_timestamp() AND requested_by_kind
 ORDER BY created_at, id;
 
 -- name: InsertActionRequest :one
-INSERT INTO action_requests (source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason,
+INSERT INTO action_requests (source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, destructive, arguments, digest, reason,
   requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, expires_at)
-VALUES (@source_id, @source_uid, @source_name, @source_url, @source_audience, @tool, @tool_hash, @arguments, @digest, @reason,
+VALUES (@source_id, @source_uid, @source_name, @source_url, @source_audience, @tool, @tool_hash, @destructive, @arguments, @digest, @reason,
   @requested_by_kind, @requested_by_id, @requested_by_name, sqlc.narg('origin'), sqlc.narg('origin_client'), sqlc.narg('run_id'), clock_timestamp() + make_interval(secs => @open_seconds::int))
 RETURNING *;
 

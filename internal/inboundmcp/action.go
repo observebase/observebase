@@ -33,14 +33,15 @@ const (
 var ErrActionStale = errors.New("the MCP source or its tool changed since this action was proposed")
 
 type Action struct {
-	SourceID   pgtype.UUID
-	SourceUID  string
-	SourceName string
-	SourceURL  string
-	Audience   datasource.Audience
-	Tool       string
-	ToolHash   string
-	Arguments  string
+	SourceID    pgtype.UUID
+	SourceUID   string
+	SourceName  string
+	SourceURL   string
+	Audience    datasource.Audience
+	Tool        string
+	ToolHash    string
+	Destructive bool
+	Arguments   string
 }
 
 func (a Action) Digest() string {
@@ -111,7 +112,7 @@ func (s *Service) PlanAction(ctx context.Context, uid, name string, arguments js
 	datasource.NoteRead(ctx, audience)
 	return Action{
 		SourceID: source.ID, SourceUID: source.UID, SourceName: source.Name, SourceURL: source.URL, Audience: audience,
-		Tool: name, ToolHash: tool.Pinned.Hash, Arguments: shown,
+		Tool: name, ToolHash: tool.Pinned.Hash, Destructive: tool.Pinned.Destructive, Arguments: shown,
 	}, nil
 }
 

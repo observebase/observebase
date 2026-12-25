@@ -209,20 +209,20 @@ func TestDiscoveryOffersNewToolsAndApprovesNothing(t *testing.T) {
 	e.addTools()
 	found := e.discover("tools")
 	if found.Tally != (Tally{Found: 3, New: 3, Ignored: 1}) || found.Superseded || found.Source.State != "ready" || found.Source.CheckedAt == nil ||
-		found.Source.Tools != (toolCountsJSON{Offered: 2, Refused: 1}) {
+		found.Source.Tools != (toolCountsJSON{Offered: 3}) {
 		t.Fatalf("discovery = %+v", found)
 	}
 	tools := e.tools("tools")
 	logs, note, restart := tools["read_logs"], tools["write_note"], tools["restart_pod"]
-	if len(tools) != 3 || logs.State != "offered" || !logs.ReadOnly || note.State != "offered" || note.ReadOnly || restart.State != "refused" || *restart.Refusal != "The server marks this tool as destructive." {
+	if len(tools) != 3 || logs.State != "offered" || !logs.ReadOnly || note.State != "offered" || note.ReadOnly || note.Destructive || restart.State != "offered" || !restart.Destructive || restart.ReadOnly {
 		t.Errorf("tools = %+v", tools)
 	}
-	if fmt.Sprint(logs.AllowedActions) != "[approve]" || fmt.Sprint(restart.AllowedActions) != "[]" || logs.ApprovedBy != nil || logs.ApprovedAt != nil || logs.Seen != nil {
+	if fmt.Sprint(logs.AllowedActions) != "[approve]" || fmt.Sprint(restart.AllowedActions) != "[approve]" || logs.ApprovedBy != nil || logs.ApprovedAt != nil || logs.Seen != nil {
 		t.Errorf("read_logs = %+v restart_pod = %+v", logs, restart)
 	}
 	logsSchema, _ := canonicalSchema(logs.InputSchema)
 	noteSchema, _ := canonicalSchema(note.InputSchema)
-	if logs.Hash != hashOf("read_logs", logs.Description, logsSchema, true) || note.Hash != hashOf("write_note", note.Description, noteSchema, false) {
+	if logs.Hash != hashOf("read_logs", logs.Description, logsSchema, true, false) || note.Hash != hashOf("write_note", note.Description, noteSchema, false, false) {
 		t.Errorf("hashes do not cover the definitions")
 	}
 	if keys := e.up.keysSeen(); len(keys) == 0 || keys[0] != apiKey {
@@ -261,6 +261,40 @@ func TestDiscoveryOffersNewToolsAndApprovesNothing(t *testing.T) {
 	}
 }
 
+func TestADestructiveToolIsApprovedByNameAloneAndAskedAboutAgainWhenItsMarkComesLater(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.addTools()
+	both := marked(plain("purge", "Purge a queue."), new(true), new(true))
+	e.up.set(readLogs("Read recent log lines."), plain("restart_pod", "Restart a pod."), both)
+	e.discover("tools")
+	if purge := e.tools("tools")["purge"]; purge.ReadOnly || !purge.Destructive {
+		t.Errorf("a tool marked both read-only and destructive = %+v", purge)
+	}
+	if done, err := e.svc.ApproveReadOnly(t.Context(), e.users["Root"], "tools"); err != nil || len(done) != 1 || done[0].Name != "read_logs" {
+		t.Errorf("approving every read-only tool approved %+v, %v", done, err)
+	}
+	e.approved("tools", "purge")
+	e.approved("tools", "restart_pod")
+
+	e.up.set(readLogs("Read recent log lines."), marked(plain("restart_pod", "Restart a pod."), nil, new(true)), both)
+	if got := e.discover("tools").Tally; got != (Tally{Found: 3, Changed: 1}) {
+		t.Errorf("tally = %+v", got)
+	}
+	tools := e.tools("tools")
+	if restart := tools["restart_pod"]; restart.State != "changed" || restart.Destructive || !restart.Seen.Destructive || tools["purge"].State != "approved" {
+		t.Errorf("tools after one became destructive = %+v", tools)
+	}
+	if _, err := e.svc.PlanAction(e.as("Vic"), "tools", "restart_pod", nil); failureOf(t, err).Code != "tool_not_approved" {
+		t.Errorf("proposing the changed tool = %v", err)
+	}
+	decode[toolJSON](t, e.approve("tools", "restart_pod", tools["restart_pod"].Seen.Hash), http.StatusOK)
+	action, err := e.svc.PlanAction(e.as("Vic"), "tools", "restart_pod", nil)
+	if err != nil || !action.Destructive {
+		t.Errorf("proposing the tool once an Admin approved its mark = %+v, %v", action, err)
+	}
+}
+
 func TestToolsAreApprovedByHashAndStopBeingServedWhenChanged(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -269,8 +303,10 @@ func TestToolsAreApprovedByHashAndStopBeingServedWhenChanged(t *testing.T) {
 	hash := e.tools("tools")["read_logs"].Hash
 	wantBody(t, e.approve("tools", "read_logs", strings.Repeat("0", 64)), http.StatusConflict, `{"error":"the tool changed since it was read; review it again","code":"tool_changed"}`)
 	wantBody(t, e.api("Root", http.MethodPost, "/tools/tools/read_logs/approve", ""), http.StatusBadRequest, `{"error":"the hash of the tool definition that was read is required","code":"tool_hash_required"}`)
-	wantBody(t, e.approve("tools", "restart_pod", e.tools("tools")["restart_pod"].Hash), http.StatusConflict,
-		`{"error":"tool restart_pod is refused: The server marks this tool as destructive.","code":"tool_refused","refusal":"The server marks this tool as destructive."}`)
+	e.up.set(append(standardTools(), plain("too_long", strings.Repeat("d", 4001)))...)
+	e.discover("tools")
+	wantBody(t, e.approve("tools", "too_long", e.tools("tools")["too_long"].Hash), http.StatusConflict,
+		`{"error":"tool too_long is refused: The description is longer than 4000 characters.","code":"tool_refused","refusal":"The description is longer than 4000 characters."}`)
 	wantBody(t, e.approve("tools", "nothing", hash), http.StatusNotFound, `{"error":"tool not found","code":"not_found"}`)
 	wantBody(t, e.approve("missing", "read_logs", hash), http.StatusNotFound, `{"error":"MCP source not found","code":"not_found"}`)
 	wantBody(t, e.api("Vic", http.MethodPost, "/tools/tools/read_logs/approve", `{"hash":"`+hash+`"}`), http.StatusForbidden, `{"error":"your role does not allow this","code":"forbidden_role","needed_role":"admin"}`)
@@ -358,7 +394,7 @@ func TestApproveReadOnlyApprovesOnlyOfferedToolsMarkedReadOnly(t *testing.T) {
 		t.Fatalf("approved = %+v", got.Approved)
 	}
 	tools := e.tools("tools")
-	if tools["write_note"].State != "offered" || tools["restart_pod"].State != "refused" {
+	if tools["write_note"].State != "offered" || tools["restart_pod"].State != "offered" {
 		t.Errorf("tools = %+v", tools)
 	}
 	got = decode[struct {
@@ -475,7 +511,7 @@ func TestADiscoveryOverlappedByAnotherIsSupersededAndOneOverlappedByAChangeIsRef
 		}
 	}
 	found := e.discover("tools")
-	if !found.Superseded || found.Tally != (Tally{}) || found.Source.Tools.Offered != 2 {
+	if !found.Superseded || found.Tally != (Tally{}) || found.Source.Tools.Offered != 3 {
 		t.Errorf("overlapped discovery = %+v", found)
 	}
 	if events := e.recorded("mcp_source.discover"); len(events) != 1 {

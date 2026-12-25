@@ -1,0 +1,166 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aws-mcp-server
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aws-mcp-server
+  namespace: aws-mcp-server
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aws-mcp-server-token-check
+  namespace: aws-mcp-server
+data:
+  default.conf.template: |
+    map_hash_bucket_size 256;
+    map $http_authorization $allowed {
+      default 0;
+      "${MCP_AUTHORIZATION}" 1;
+    }
+    server {
+      listen 8000;
+      location = /ready {
+        proxy_method GET;
+        proxy_pass http://127.0.0.1:8001/;
+        proxy_intercept_errors on;
+        error_page 400 401 403 404 405 406 = @up;
+      }
+      location @up {
+        return 204;
+      }
+      location / {
+        if ($allowed = 0) {
+          return 401;
+        }
+        proxy_pass http://127.0.0.1:8001;
+        proxy_set_header Host 127.0.0.1;
+        proxy_set_header Authorization "";
+        proxy_http_version 1.1;
+        proxy_buffering off;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aws-mcp-server
+  namespace: aws-mcp-server
+spec:
+  selector:
+    matchLabels:
+      app: aws-mcp-server
+  template:
+    metadata:
+      labels:
+        app: aws-mcp-server
+    spec:
+      serviceAccountName: aws-mcp-server
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: aws-mcp-server
+          image: public.ecr.aws/awslabs-mcp/awslabs/aws-api-mcp-server:1.6.2@sha256:2d1f6d249aa22204dc7afa85a481143f001eb0bb867c2fe488fd87b74e6065e0
+          env:
+            - name: AWS_REGION
+              value: us-east-1
+            - name: AWS_API_MCP_TRANSPORT
+              value: streamable-http
+            - name: AWS_API_MCP_HOST
+              value: 127.0.0.1
+            - name: AWS_API_MCP_ALLOWED_HOSTS
+              value: 127.0.0.1
+            - name: AWS_API_MCP_PORT
+              value: "8001"
+            - name: AUTH_TYPE
+              value: no-auth
+            - name: READ_OPERATIONS_ONLY
+              value: "true"
+            - name: AWS_API_MCP_TELEMETRY
+              value: "false"
+            - name: HOME
+              value: /tmp
+          envFrom:
+            - secretRef:
+                name: aws-mcp-server
+                optional: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+        - name: token-check
+          image: docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
+          env:
+            - name: MCP_AUTHORIZATION
+              valueFrom:
+                secretKeyRef:
+                  name: aws-mcp-server-access
+                  key: authorization
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 101
+            runAsGroup: 101
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: token-check
+              mountPath: /etc/nginx/templates
+            - name: token-check-config
+              mountPath: /etc/nginx/conf.d
+            - name: token-check-tmp
+              mountPath: /tmp
+      volumes:
+        - name: token-check
+          configMap:
+            name: aws-mcp-server-token-check
+        - name: token-check-config
+          emptyDir: {}
+        - name: token-check-tmp
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aws-mcp-server
+  namespace: aws-mcp-server
+spec:
+  selector:
+    app: aws-mcp-server
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

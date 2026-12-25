@@ -5,6 +5,7 @@ Each recipe here runs one server in your own network, gives it read access only,
 
 | Recipe | Server | Tested with |
 | --- | --- | --- |
+| [AWS](aws.md) | [AWS API MCP Server](https://github.com/awslabs/mcp/tree/main/src/aws-api-mcp-server) | 1.6.2, with an emulated AWS API |
 | [Kubernetes](kubernetes.md) | [kubernetes-mcp-server](https://github.com/containers/kubernetes-mcp-server) | 0.2.0, on Kubernetes 1.34 |
 
 ## What every recipe does

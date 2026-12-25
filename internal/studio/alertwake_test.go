@@ -72,6 +72,73 @@ func TestEachAlertWakesItsAgentOnceAndRepeatsDoNot(t *testing.T) {
 	}
 }
 
+func ofRule(id string, types ...string) TriggerInput {
+	in := eventInput(types...)
+	in.Event.AlertRuleID = id
+	return in
+}
+
+func (e *triggerEnv) alertRule(name string) actor.Columns {
+	e.t.Helper()
+	rule := actor.Columns{Name: name}
+	if err := rule.ID.Scan(e.scalar(`INSERT INTO alert_rules (workspace_id, name, kind, source, comparison, threshold, hold_seconds, interval_seconds, state, created_by_kind, created_by_id, created_by_name)
+		SELECT workspace_id, $1, 'service_signal', '{}', 'above', 5, 0, 60, 'active', 'user', $2, 'Ed' FROM agents LIMIT 1 RETURNING id::text`, name, e.users["Ed"].ID)); err != nil {
+		e.t.Fatal(err)
+	}
+	return rule
+}
+
+func (e *triggerEnv) alertOf(rule actor.Columns, service string) {
+	e.t.Helper()
+	in := alerts.RuleReport{Series: map[string]string{"service": service}, Incoming: alerts.Incoming{Status: "firing", Labels: map[string]string{"alertname": rule.Name}}}
+	if err := e.d.InTx(e.t.Context(), func(q *dbsqlc.Queries) error {
+		return alerts.New(e.d.DB).ReceiveFromRule(e.t.Context(), q, rule, []alerts.RuleReport{in}, time.Now())
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func TestATriggerOnOneAlertRuleWakesOnlyOnItsAlerts(t *testing.T) {
+	e := newTriggerEnv(t)
+	agent := e.agentWithTell("Ed", basic("Checkout watcher"), "Eve")
+	errorRate, latency := e.alertRule("Errors"), e.alertRule("Latency")
+	in := ofRule(errorRate.ID.String(), activity.TypeAlertOpened)
+	if made := e.trigger("Ed", agent, in); made.Event.AlertRuleID != errorRate.ID.String() || *TriggerJSONOf(made).Event.AlertRuleID != errorRate.ID.String() {
+		t.Errorf("trigger = %+v", made.Event)
+	}
+	e.evaluate()
+	e.alerts("firing", "Errors")
+	e.alertOf(latency, "checkout")
+	e.alertOf(errorRate, "checkout")
+	e.evaluate()
+	if len(e.runs.started) != 1 {
+		t.Errorf("%d runs, want one for the alert of the chosen rule", len(e.runs.started))
+	}
+	e.after(time.Hour)
+	if got, err := e.service.Backtest(t.Context(), e.users["Ed"], e.id(agent), in, 0); err != nil || got.Matching != 1 {
+		t.Errorf("backtest %+v %v, want 1 event", got, err)
+	}
+}
+
+func TestATriggerOutlivesItsAlertRule(t *testing.T) {
+	e := newTriggerEnv(t)
+	agent := e.create("Ed", basic("Checkout watcher"))
+	rule := e.alertRule("Errors")
+	made := e.trigger("Ed", agent, ofRule(rule.ID.String(), activity.TypeAlertOpened))
+	e.d.Exec(t, `DELETE FROM alert_rules WHERE id = $1`, rule.ID)
+	update := func(in TriggerPatch) error {
+		_, err := e.service.UpdateTrigger(t.Context(), e.users["Ed"], e.id(agent), mustUUID(t, made.ID), in)
+		return err
+	}
+	cooldown, paused, active := 120, TriggerPaused, TriggerActive
+	for _, in := range []TriggerPatch{{CooldownSeconds: &cooldown}, {State: &paused, Event: made.Event}} {
+		if err := update(in); err != nil {
+			t.Errorf("%+v: %v", in, err)
+		}
+	}
+	wantInvalid(t, update(TriggerPatch{State: &active}), CodeScopeNotRead)
+}
+
 func TestABurstOfAlertsWakesAnAgentAtMostTenTimesInACooldown(t *testing.T) {
 	e := newTriggerEnv(t)
 	agent := alertWatcher(e, 1800, activity.TypeAlertOpened)

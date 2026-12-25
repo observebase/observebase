@@ -83,6 +83,7 @@ function scopeText(
   if (typeof event.observation_id === "string") return " on one observation"
   if (typeof event.folder_id === "string")
     return ` in ${folderTitle(event.folder_id)}`
+  if (typeof event.alert_rule_id === "string") return " by one alert rule"
   return ""
 }
 

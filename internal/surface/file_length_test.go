@@ -33,7 +33,7 @@ var longSourceFiles = map[string]int{
 	"internal/dashboards/store.go":          979,
 	"internal/imports/service.go":           863,
 	"internal/observations/http.go":         966,
-	"internal/queryproxy/proxyhttp/http.go": 910,
+	"internal/queryproxy/proxyhttp/http.go": 898,
 	"internal/queryproxy/variables.go":      834,
 	"internal/studio/a2a.go":                803,
 	"pkg/grafana/dashboard.go":              870,

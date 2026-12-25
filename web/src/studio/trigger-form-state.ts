@@ -6,7 +6,8 @@ type Kind = CustomAgentTrigger["kind"]
 type EventFilter = NonNullable<CustomAgentTrigger["event"]>
 type RuleFilter = NonNullable<CustomAgentTrigger["rule"]>
 
-export type ScopeKind = "any" | "dashboard" | "folder" | "observation"
+export type ScopeKind =
+  "any" | "dashboard" | "folder" | "observation" | "alert_rule"
 
 export type TriggerFormState = {
   kind: Kind
@@ -58,6 +59,9 @@ function scopeOf(
   if (typeof event.observation_id === "string") {
     return { scopeKind: "observation", scopeId: event.observation_id }
   }
+  if (typeof event.alert_rule_id === "string") {
+    return { scopeKind: "alert_rule", scopeId: event.alert_rule_id }
+  }
   return { scopeKind: "any", scopeId: "" }
 }
 
@@ -83,14 +87,22 @@ function eventFilter(form: TriggerFormState): EventFilter | string {
   if (form.scopeKind === "any") return { types: form.eventTypes }
   const id = form.scopeId.trim()
   if (!uuidPattern.test(id)) {
-    return form.scopeKind === "folder"
-      ? "Pick a folder."
+    if (form.scopeKind === "folder") return "Pick a folder."
+    return form.scopeKind === "alert_rule"
+      ? "Pick an alert rule."
       : `Paste the id of the ${form.scopeKind}, as it appears in its address.`
+  }
+  if (
+    form.scopeKind === "alert_rule" &&
+    form.eventTypes.some((type) => !type.startsWith("alert."))
+  ) {
+    return "An alert rule only opens and resolves alerts. Clear the other activity."
   }
   const scope = {
     dashboard: { dashboard_id: id },
     folder: { folder_id: id },
     observation: { observation_id: id },
+    alert_rule: { alert_rule_id: id },
   }[form.scopeKind]
   return { types: form.eventTypes, ...scope }
 }

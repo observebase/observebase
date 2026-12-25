@@ -39,6 +39,7 @@ const states: Record<
 const featureNames: Readonly<Record<string, string>> = {
   workspaces: "Several workspaces",
   audit_record: "Audit record and auditor role",
+  saml: "SAML sign-in",
 }
 
 const sourceNames: Record<License["source"], string> = {

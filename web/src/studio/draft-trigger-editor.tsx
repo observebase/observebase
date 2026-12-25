@@ -1,6 +1,7 @@
 import { useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { alertRulesQuery } from "@/alerts/queries"
 import { Field, Pick, type Item } from "@/components/pick"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -30,6 +31,7 @@ const scopeItems: readonly Item<ScopeKind>[] = [
   { value: "dashboard", label: "One dashboard" },
   { value: "folder", label: "One folder" },
   { value: "observation", label: "One observation" },
+  { value: "alert_rule", label: "One alert rule" },
 ]
 
 const signalItems: readonly Item<TriggerFormState["signal"]>[] = [
@@ -53,6 +55,10 @@ function EventFields({
   change: Change
 }) {
   const folders = useQuery(foldersQuery()).data
+  const rules = useQuery({
+    ...alertRulesQuery,
+    enabled: form.scopeKind === "alert_rule",
+  }).data
   const [pinned] = useState(form.eventTypes)
   const [filter, setFilter] = useState("")
   const baseId = useId()
@@ -131,6 +137,17 @@ function EventFields({
               items={(folders ?? []).map((folder) => ({
                 value: folder.id,
                 label: folder.title,
+              }))}
+              onChange={(id) => change({ scopeId: id })}
+            />
+          ) : null}
+          {form.scopeKind === "alert_rule" ? (
+            <Pick
+              label="Alert rule"
+              value={form.scopeId}
+              items={(rules?.alert_rules ?? []).map((rule) => ({
+                value: rule.id,
+                label: rule.name,
               }))}
               onChange={(id) => change({ scopeId: id })}
             />

@@ -20,6 +20,7 @@ Each such change is listed under "Breaking changes" with what to do.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
 - Load MCP sources from the Helm chart, with `mcpSources`.
 - Connect a Kubernetes cluster as a read-only MCP source, with the recipe in `deploy/mcp/`.
+- Connect GitHub or GitLab as a read-only MCP source, with the recipes in `deploy/mcp/`.
 - Set the mail server, send yourself a test email and see what became of each notification under Settings, Notifications.
 
 ### Changed
@@ -32,6 +33,7 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Fixed
 
+- A call to a tool that wants some of its parameters repeated in request headers, such as the tools of GitHub's MCP server, no longer fails as unreachable.
 - A file that a tool of an MCP source returns as a text resource, such as `get_file_contents` of GitHub's MCP server, now reaches the agent.
   Before, it was left out as a part that is not text.
 - An MCP source whose server supports only protocol versions before 2026-07-28, and says so when asked, no longer fails as unreachable.

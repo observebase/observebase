@@ -1,0 +1,11 @@
+{{- if and (not .Values.mcpSources.existingConfigMap) .Values.mcpSources.mcpSources }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "observebase.mcpSourcesConfigMap" . }}
+  labels:
+    {{- include "observebase.labels" . | nindent 4 }}
+data:
+  {{ .Values.mcpSources.key }}: |
+    {{- dict "mcpSources" .Values.mcpSources.mcpSources | toYaml | nindent 4 }}
+{{- end }}

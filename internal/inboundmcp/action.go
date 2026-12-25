@@ -51,6 +51,8 @@ func (a Action) Digest() string {
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
+func (a Action) Host() string { return hostOfURL(a.SourceURL) }
+
 func (a Action) LoggedArguments() map[string]any {
 	return loggedArguments(nil, json.RawMessage(a.Arguments))
 }

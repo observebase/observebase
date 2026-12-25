@@ -61,6 +61,11 @@ datasources:
   key: datasources.yaml
   datasources: []
 
+mcpSources:
+  existingConfigMap: ""
+  key: mcp-sources.yaml
+  mcpSources: []
+
 serviceAccounts:
   existingSecret: ""
   fileKey: service-accounts.yaml

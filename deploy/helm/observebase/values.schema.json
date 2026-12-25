@@ -148,7 +148,7 @@
     },
     "env": {
       "type": "array",
-      "description": "Extra container environment entries in Kubernetes EnvVar form, for any other OBSERVEBASE_* setting and for the *Env passwords the datasources file references.",
+      "description": "Extra container environment entries in Kubernetes EnvVar form, for any other OBSERVEBASE_* setting and for the secrets that the datasources and MCP sources files name.",
       "items": {
         "type": "object",
         "required": ["name"],
@@ -173,6 +173,22 @@
           "type": "array",
           "items": { "type": "object" },
           "description": "Entries of the datasources file, rendered into a ConfigMap. They never hold a secret: reference passwords by *Env names set through env, or by *File paths."
+        }
+      }
+    },
+    "mcpSources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingConfigMap": {
+          "type": "string",
+          "description": "ConfigMap holding the MCP sources file; when set, mcpSources.mcpSources is ignored."
+        },
+        "key": { "$ref": "#/definitions/nonEmpty", "description": "Key of the MCP sources file in the ConfigMap." },
+        "mcpSources": {
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Entries of the MCP sources file, rendered into a ConfigMap. They never hold a secret: reference one by a secretEnv name set through env."
         }
       }
     },

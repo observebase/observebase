@@ -9,6 +9,7 @@ export type SettingsSectionId =
   | "agents-and-models"
   | "grafana"
   | "webhooks"
+  | "notifications"
   | "about"
 
 type CoreSection = { id: SettingsSectionId; label: string }
@@ -69,6 +70,7 @@ const adminGroups: readonly SettingsGroup[] = [
     sections: [
       { id: "grafana", label: "Grafana" },
       { id: "webhooks", label: "Webhooks" },
+      { id: "notifications", label: "Notifications" },
     ],
   },
   aboutGroup,

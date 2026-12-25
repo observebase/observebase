@@ -40,6 +40,9 @@ type (
 	SignInAttempt  = auth.SignInAttempt
 	SignInIdentity = auth.SignInIdentity
 
+	ProvisionedUser    = auth.ProvisionedUser
+	ProvisionedAccount = auth.ProvisionedAccount
+
 	RoleRefusedError = auth.RoleRefusedError
 
 	DatasourceGrants = datasource.Grants
@@ -158,6 +161,10 @@ type Usage interface {
 type Provisioning interface {
 	Deactivate(ctx context.Context, by Principal, userID uuid.UUID) error
 	Reactivate(ctx context.Context, by Principal, userID uuid.UUID) error
+	Create(ctx context.Context, by Principal, user ProvisionedUser) (uuid.UUID, error)
+	Update(ctx context.Context, by Principal, userID uuid.UUID, user ProvisionedUser) error
+	Find(ctx context.Context, issuer, subject string) (uuid.UUID, error)
+	Accounts(ctx context.Context, issuer string, userIDs []uuid.UUID) ([]ProvisionedAccount, error)
 }
 
 var (
@@ -165,6 +172,11 @@ var (
 	ErrLastAdmin      = auth.ErrLastAdmin
 	ErrDeactivateSelf = auth.ErrDeactivateSelf
 	ErrSuperuser      = users.ErrSuperuser
+
+	ErrUserExists      = auth.ErrUserExists
+	ErrNoFirstUser     = auth.ErrNoFirstUser
+	ErrAdminIdentity   = auth.ErrAdminIdentity
+	ErrIdentityRefused = auth.ErrIdentityRefused
 )
 
 type Job struct {
@@ -214,8 +226,8 @@ func validateMounts(mounts []Mount) []error {
 			errs = append(errs, fmt.Errorf("mount path %q must start with /", m.Path))
 		case m.Path == "/api" || strings.HasPrefix(m.Path, "/api/"):
 			errs = append(errs, fmt.Errorf("mount path %q is under /api, where every route goes through the auth wrappers", m.Path))
-		case strings.ContainsAny(m.Path, ":*"):
-			errs = append(errs, fmt.Errorf("mount path %q has a wildcard segment", m.Path))
+		case m.Path == "/*rest" || strings.ContainsAny(strings.TrimSuffix(m.Path, "/*rest"), ":*"):
+			errs = append(errs, fmt.Errorf("mount path %q has a wildcard segment other than a last /*rest", m.Path))
 		case seen[m.Path]:
 			errs = append(errs, fmt.Errorf("mount path %q is listed twice", m.Path))
 		}

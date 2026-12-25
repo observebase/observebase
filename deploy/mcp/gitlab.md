@@ -40,10 +40,17 @@ Run the commands in this folder.
 
    The MCP server refuses every other kind of access token, also those of a project or a group.
 
-3. Store it in a Secret:
+3. Store it in a Secret.
+   In bash or zsh, run this, paste the token, and press Enter.
+   Nothing appears while you do:
 
    ```sh
    read -rs TOKEN
+   ```
+
+   Then create the Secret:
+
+   ```sh
    printf 'Bearer %s' "$TOKEN" | kubectl -n observebase create secret generic observebase-gitlab \
      --from-file=authorization=/dev/stdin
    ```
@@ -71,9 +78,13 @@ To try it, ask Observer on the **Home** page: "Why did the last pipeline of shop
 
 - The token reads only the projects that it is made for, and only as far as the role of its user allows.
   For any other private project, GitLab answers that it isn't found.
-- When a permission is missing, the answer names it.
+- The token can also read public projects.
+- When a permission is missing, most answers name it.
+  Some leave out the data instead, and a public project can answer with only what everybody sees.
+  So if something seems to be missing, check the permissions first.
 - Files and logs can hold secrets.
-  To leave out logs, remove the permission **Job** from the token and `get_job` from the approved tools.
+  To leave out logs, remove the permission **Job** from the token.
+  Removing `get_job` from the file isn't enough: a tool that is already approved stays approved until an Admin withdraws it on the **Datasources** page.
 - Observebase cuts a result at 12 KiB.
   The agent gets better answers when it asks for one file or one job.
 
@@ -87,11 +98,17 @@ Observebase connects only to your GitLab, so the recipe works as it is.
 ## Replace the token
 
 The token expires after at most 365 days, unless an administrator allows a longer time.
-Before it does, create a new one, replace the Secret, and restart Observebase:
+Before it does, create a new one.
+In bash or zsh, run this, paste the token, and press Enter:
+
+```sh
+read -rs TOKEN
+```
+
+Then replace the Secret, and restart Observebase:
 
 ```sh
 kubectl -n observebase delete secret observebase-gitlab
-read -rs TOKEN
 printf 'Bearer %s' "$TOKEN" | kubectl -n observebase create secret generic observebase-gitlab \
   --from-file=authorization=/dev/stdin
 kubectl -n observebase rollout restart deployment observebase

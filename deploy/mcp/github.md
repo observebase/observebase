@@ -25,13 +25,20 @@ Run the commands in this folder.
 1. In GitHub, create a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens), if you can from an account that is only for Observebase:
 
    - Under **Repository access**, choose only the repositories that the agent may see.
-   - Under **Permissions**, choose **Read-only** for **Actions**, **Contents** and **Pull requests**.
+   - Under **Permissions**, choose **Read-only** for **Actions**, **Commit statuses**, **Contents** and **Pull requests**.
      GitHub adds **Metadata** by itself.
 
-2. Store it in a Secret:
+2. Store it in a Secret.
+   In bash or zsh, run this, paste the token, and press Enter.
+   Nothing appears while you do:
 
    ```sh
    read -rs TOKEN
+   ```
+
+   Then create the Secret:
+
+   ```sh
    printf 'Bearer %s' "$TOKEN" | kubectl -n observebase create secret generic observebase-github \
      --from-file=authorization=/dev/stdin
    ```
@@ -65,6 +72,8 @@ To try it, ask Observer on the **Home** page: "What was merged in acme/checkout 
 
 - The token decides which private repositories it can read.
   Any token can also read public repositories.
+- GitHub doesn't let a fine-grained token read check runs in private repositories, so `pull_request_read` can't list them there.
+  This doesn't affect the runs of GitHub Actions and their logs.
 - `--lockdown-mode` makes the server leave out much of what people without push access wrote in public repositories, because such text can try to steer the agent.
   It is a filter, not a limit on access.
 - Files and logs can hold secrets.
@@ -100,11 +109,17 @@ The copy can have another digest, so leave out the pinned one.
 ## Replace the token
 
 A fine-grained token can expire.
-Before it does, create a new one, replace the Secret, and restart Observebase:
+Before it does, create a new one.
+In bash or zsh, run this, paste the token, and press Enter:
+
+```sh
+read -rs TOKEN
+```
+
+Then replace the Secret, and restart Observebase:
 
 ```sh
 kubectl -n observebase delete secret observebase-github
-read -rs TOKEN
 printf 'Bearer %s' "$TOKEN" | kubectl -n observebase create secret generic observebase-github \
   --from-file=authorization=/dev/stdin
 kubectl -n observebase rollout restart deployment observebase

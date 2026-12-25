@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/activity"
+	"github.com/observebase/observebase/internal/alertrules"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/revisions"
@@ -586,6 +587,7 @@ type agentOffer struct {
 	datasourceItems []offeredDatasource
 	datasources     []string
 	folders         []offeredFolder
+	alertRules      []alertrules.Rule
 	tools           []AllowableTool
 	base            *studio.Base
 	previous        *AgentDraft
@@ -627,6 +629,13 @@ func (r *Registry) agentOffer(ctx context.Context, principal auth.Principal) (ag
 			}
 		}
 	}
+	if r.deps.AlertRules != nil {
+		rules, err := r.deps.AlertRules.List(ctx)
+		if err != nil {
+			return offer, err
+		}
+		offer.alertRules = rules
+	}
 	offer.tools = r.AllowableTools(ctx, principal)
 	return offer, nil
 }
@@ -641,6 +650,11 @@ func (o agentOffer) text(previous *AgentDraft) string {
 	b.WriteString("folders you may pick (id, title):\n")
 	writeLines(&b, len(o.folders), func(i int) string {
 		return fmt.Sprintf("- %s %s", o.folders[i].id, clip(o.folders[i].title, maxFactBytes))
+	})
+	b.WriteString("alert rules a trigger may name (id, name, what it watches):\n")
+	writeLines(&b, len(o.alertRules), func(i int) string {
+		rule := o.alertRules[i]
+		return fmt.Sprintf("- %s %s %s", rule.ID, clip(rule.Name, maxFactBytes), clip(string(rule.Source), maxFactBytes))
 	})
 	b.WriteString("tools you may pick (name: what it does):\n")
 	writeLines(&b, len(o.tools), func(i int) string {

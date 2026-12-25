@@ -112,7 +112,7 @@ func (q *Queries) CountPanelComments(ctx context.Context, arg CountPanelComments
 }
 
 const getProposal = `-- name: GetProposal :one
-SELECT p.id, p.dashboard_id, p.state, p.title, p.revision, p.author_kind, p.author_id, p.author_name, p.origin, p.origin_client, p.run_id, p.closed_at, p.closed_by_kind, p.closed_by_id, p.closed_by_name, p.created_at, p.updated_at, p.close_reason, p.awaits, p.workspace_id, r.base_version, r.summary, r.spec, r.checked_panels, r.panels_with_data, v.version AS merged_version
+SELECT p.id, p.dashboard_id, p.state, p.title, p.revision, p.author_kind, p.author_id, p.author_name, p.origin, p.origin_client, p.run_id, p.closed_at, p.closed_by_kind, p.closed_by_id, p.closed_by_name, p.created_at, p.updated_at, p.close_reason, p.awaits, p.workspace_id, p.subject_kind, p.knowledge_id, r.base_version, r.summary, r.spec, r.checked_panels, r.panels_with_data, v.version AS merged_version
 FROM proposals p
 JOIN proposal_revisions r ON r.proposal_id = p.id AND r.revision = p.revision
 LEFT JOIN dashboard_versions v ON v.merged_proposal_id = p.id
@@ -153,6 +153,8 @@ func (q *Queries) GetProposal(ctx context.Context, id pgtype.UUID) (GetProposalR
 		&i.Proposal.CloseReason,
 		&i.Proposal.Awaits,
 		&i.Proposal.WorkspaceID,
+		&i.Proposal.SubjectKind,
+		&i.Proposal.KnowledgeID,
 		&i.BaseVersion,
 		&i.Summary,
 		&i.Spec,
@@ -168,7 +170,7 @@ WITH made AS (
   INSERT INTO proposals (dashboard_id, title, author_kind, author_id, author_name, origin, origin_client, run_id, awaits)
   VALUES ($1, $2, $3, $4, $5,
     $6::text, $7::text, $8::uuid, $9)
-  RETURNING id, dashboard_id, state, title, revision, author_kind, author_id, author_name, origin, origin_client, run_id, closed_at, closed_by_kind, closed_by_id, closed_by_name, created_at, updated_at, close_reason, awaits, workspace_id
+  RETURNING id, dashboard_id, state, title, revision, author_kind, author_id, author_name, origin, origin_client, run_id, closed_at, closed_by_kind, closed_by_id, closed_by_name, created_at, updated_at, close_reason, awaits, workspace_id, subject_kind, knowledge_id
 ), next AS (
   UPDATE runs r SET last_output_seq = r.last_output_seq + 1, committed_kind = CASE WHEN r.committed_kind IS NULL OR r.committed_kind = 'draft' THEN 'proposal' ELSE r.committed_kind END
   FROM made p
@@ -180,7 +182,7 @@ WITH made AS (
   FROM next n
   JOIN made p ON p.run_id = n.id
 )
-SELECT id, dashboard_id, state, title, revision, author_kind, author_id, author_name, origin, origin_client, run_id, closed_at, closed_by_kind, closed_by_id, closed_by_name, created_at, updated_at, close_reason, awaits, workspace_id FROM made
+SELECT id, dashboard_id, state, title, revision, author_kind, author_id, author_name, origin, origin_client, run_id, closed_at, closed_by_kind, closed_by_id, closed_by_name, created_at, updated_at, close_reason, awaits, workspace_id, subject_kind, knowledge_id FROM made
 `
 
 type InsertProposalParams struct {
@@ -216,6 +218,8 @@ type InsertProposalRow struct {
 	CloseReason  pgtype.Text
 	Awaits       string
 	WorkspaceID  pgtype.UUID
+	SubjectKind  string
+	KnowledgeID  pgtype.UUID
 }
 
 func (q *Queries) InsertProposal(ctx context.Context, arg InsertProposalParams) (InsertProposalRow, error) {
@@ -252,6 +256,8 @@ func (q *Queries) InsertProposal(ctx context.Context, arg InsertProposalParams) 
 		&i.CloseReason,
 		&i.Awaits,
 		&i.WorkspaceID,
+		&i.SubjectKind,
+		&i.KnowledgeID,
 	)
 	return i, err
 }
@@ -285,7 +291,7 @@ func (q *Queries) InsertProposalRevision(ctx context.Context, arg InsertProposal
 }
 
 const listDashboardProposals = `-- name: ListDashboardProposals :many
-SELECT p.id, p.dashboard_id, p.state, p.title, p.revision, p.author_kind, p.author_id, p.author_name, p.origin, p.origin_client, p.run_id, p.closed_at, p.closed_by_kind, p.closed_by_id, p.closed_by_name, p.created_at, p.updated_at, p.close_reason, p.awaits, p.workspace_id, r.base_version, r.summary, v.version AS merged_version
+SELECT p.id, p.dashboard_id, p.state, p.title, p.revision, p.author_kind, p.author_id, p.author_name, p.origin, p.origin_client, p.run_id, p.closed_at, p.closed_by_kind, p.closed_by_id, p.closed_by_name, p.created_at, p.updated_at, p.close_reason, p.awaits, p.workspace_id, p.subject_kind, p.knowledge_id, r.base_version, r.summary, v.version AS merged_version
 FROM proposals p
 JOIN proposal_revisions r ON r.proposal_id = p.id AND r.revision = p.revision
 LEFT JOIN dashboard_versions v ON v.merged_proposal_id = p.id
@@ -351,6 +357,8 @@ func (q *Queries) ListDashboardProposals(ctx context.Context, arg ListDashboardP
 			&i.Proposal.CloseReason,
 			&i.Proposal.Awaits,
 			&i.Proposal.WorkspaceID,
+			&i.Proposal.SubjectKind,
+			&i.Proposal.KnowledgeID,
 			&i.BaseVersion,
 			&i.Summary,
 			&i.MergedVersion,

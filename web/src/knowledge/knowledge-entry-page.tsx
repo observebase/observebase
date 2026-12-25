@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -84,14 +84,21 @@ function Meta({ entry }: { entry: KnowledgeEntry }) {
   )
 }
 
-function versionToSend(
-  start: KnowledgeEntry,
-  entry: KnowledgeEntry,
-  problem: Error | null
-): number {
-  const warned =
-    problem instanceof ApiError && problem.code === "knowledge_changed"
-  return warned ? entry.version : start.version
+function useSeenVersion(start: KnowledgeEntry) {
+  const queryClient = useQueryClient()
+  const [version, setVersion] = useState(start.version)
+  function refused(error: unknown): never {
+    const latest = queryClient.getQueryData(knowledgeQuery(start.id).queryKey)
+    if (
+      latest !== undefined &&
+      error instanceof ApiError &&
+      error.code === "knowledge_changed"
+    ) {
+      setVersion(latest.version)
+    }
+    throw error
+  }
+  return { version, refused }
 }
 
 function EditEntry({
@@ -103,15 +110,15 @@ function EditEntry({
 }) {
   const update = useUpdateKnowledge(entry.id)
   const [start] = useState(entry)
+  const seen = useSeenVersion(start)
   return (
     <KnowledgeForm
       start={start}
       submitLabel="Save"
       submit={(content) =>
-        update.mutateAsync({
-          version: versionToSend(start, entry, update.error),
-          ...changesOf(start, content),
-        })
+        update
+          .mutateAsync({ version: seen.version, ...changesOf(start, content) })
+          .catch(seen.refused)
       }
       onSaved={() => {
         toast.success("Saved")

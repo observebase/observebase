@@ -320,6 +320,11 @@ func TestEveryVariableIsRead(t *testing.T) {
 			}
 			return read
 		}, []string{"/run/idp.xml", "/run/saml.pem", "Example SSO", "uid", "mail", "cn", "memberOf"}},
+		{"SCIM", map[string]string{"OBSERVEBASE_EE_SCIM_TOKEN": "0123456789abcdef0123456789abcdef", "OBSERVEBASE_EE_SCIM_SUBJECT": "external_id"}, func(c config.Config) any {
+			token, _ := config.EditionLookup(c.Lookup)("OBSERVEBASE_EE_SCIM_TOKEN")
+			subject, _ := config.EditionLookup(c.Lookup)("OBSERVEBASE_EE_SCIM_SUBJECT")
+			return []string{token, subject}
+		}, []string{"0123456789abcdef0123456789abcdef", "external_id"}},
 		{"required settings", nil, func(c config.Config) any { return []string{c.DatabaseURL, c.PublicURL.String()} }, []string{dbURL, publicURL}},
 	}
 	read := map[string]bool{"OBSERVEBASE_DATABASE_URL": true, "OBSERVEBASE_PUBLIC_URL": true}

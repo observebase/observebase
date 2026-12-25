@@ -33,6 +33,7 @@ const CodeInvalid = "invalid_service"
 var (
 	ErrNotFound       = errors.New("service not found")
 	ErrExists         = errors.New("a service with this name exists")
+	ErrFull           = errors.New("5,000 services were already added; delete one first")
 	ErrEmptyChange    = errors.New("give owner, links or both to change")
 	ErrRoleTooLow     = errors.New("the caller's role does not allow this")
 	errOwnerMalformed = &InvalidError{Message: "owner needs a kind, user or user_group, and the id of one"}

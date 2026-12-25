@@ -1,15 +1,15 @@
 -- name: ListServices :many
 SELECT s.id, s.name, s.links,
-  m.user_id AS owner_user_id, coalesce(nullif(u.name, ''), u.email, '')::text AS owner_user_name,
+  u.id AS owner_user_id, coalesce(nullif(u.name, ''), u.email, '')::text AS owner_user_name,
   s.owner_team_id, coalesce(t.name, '')::text AS owner_team_name
 FROM services s
 LEFT JOIN workspace_members m ON m.user_id = s.owner_user_id AND m.state = 'active' AND m.workspace_id = s.workspace_id
-LEFT JOIN users u ON u.id = m.user_id
+LEFT JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
 LEFT JOIN teams t ON t.id = s.owner_team_id
 WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY(@datasources::text[])))
   AND (@search::text = '' OR position(lower(@search::text) IN lower(s.name)) > 0)
   AND (sqlc.narg('ids')::uuid[] IS NULL OR s.id = ANY(sqlc.narg('ids')::uuid[]))
-  AND (sqlc.narg('owner_user_id')::uuid IS NULL OR m.user_id = sqlc.narg('owner_user_id')::uuid)
+  AND (sqlc.narg('owner_user_id')::uuid IS NULL OR u.id = sqlc.narg('owner_user_id')::uuid)
   AND (sqlc.narg('owner_group_id')::uuid IS NULL OR s.owner_team_id = sqlc.narg('owner_group_id')::uuid)
 ORDER BY lower(s.name), s.id
 LIMIT @row_limit OFFSET @row_offset;
@@ -18,9 +18,10 @@ LIMIT @row_limit OFFSET @row_offset;
 SELECT count(*)::integer
 FROM services s
 LEFT JOIN workspace_members m ON m.user_id = s.owner_user_id AND m.state = 'active' AND m.workspace_id = s.workspace_id
+LEFT JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
 WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY(@datasources::text[])))
   AND (@search::text = '' OR position(lower(@search::text) IN lower(s.name)) > 0)
-  AND (sqlc.narg('owner_user_id')::uuid IS NULL OR m.user_id = sqlc.narg('owner_user_id')::uuid)
+  AND (sqlc.narg('owner_user_id')::uuid IS NULL OR u.id = sqlc.narg('owner_user_id')::uuid)
   AND (sqlc.narg('owner_group_id')::uuid IS NULL OR s.owner_team_id = sqlc.narg('owner_group_id')::uuid);
 
 -- name: ListServiceSources :many
@@ -56,11 +57,13 @@ UPDATE services
 SET declared = true, owner_user_id = sqlc.narg('owner_user_id')::uuid, owner_team_id = sqlc.narg('owner_team_id')::uuid, links = @links::jsonb, updated_at = clock_timestamp()
 WHERE id = @id;
 
--- name: DeleteService :execrows
-DELETE FROM services WHERE id = @id;
+-- name: DeleteService :one
+DELETE FROM services WHERE id = @id RETURNING name, declared;
 
 -- name: IsActiveMember :one
-SELECT EXISTS (SELECT 1 FROM workspace_members WHERE user_id = @user_id AND state = 'active' AND workspace_id = current_setting('observebase.workspace_id')::uuid);
+SELECT EXISTS (
+  SELECT 1 FROM workspace_members m JOIN users u ON u.id = m.user_id
+  WHERE m.user_id = @user_id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid AND u.deactivated_at IS NULL);
 
 -- name: ListServiceOwnerUsers :many
 SELECT u.id, coalesce(nullif(u.name, ''), u.email)::text AS name, u.email
@@ -86,6 +89,9 @@ ON CONFLICT (workspace_id, lower(name)) DO NOTHING;
 
 -- name: CountStoredServices :one
 SELECT count(*)::integer FROM services;
+
+-- name: CountDeclaredServices :one
+SELECT count(*)::integer FROM services WHERE declared;
 
 -- name: RecordServiceSources :exec
 INSERT INTO service_sources (service_id, datasource_uid, signal, first_seen_at, last_seen_at)

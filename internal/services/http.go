@@ -294,6 +294,8 @@ func (h *Handler) fail(c *gin.Context, action string, err error) {
 		httpapi.AbortError(c, http.StatusNotFound, "not_found", ErrNotFound.Error())
 	case errors.Is(err, ErrExists):
 		httpapi.AbortError(c, http.StatusConflict, "service_exists", ErrExists.Error())
+	case errors.Is(err, ErrFull):
+		httpapi.AbortError(c, http.StatusUnprocessableEntity, "too_many_services", ErrFull.Error())
 	case errors.Is(err, ErrEmptyChange):
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", ErrEmptyChange.Error())
 	case errors.Is(err, ErrRoleTooLow):

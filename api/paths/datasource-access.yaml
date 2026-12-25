@@ -210,3 +210,80 @@ datasource-access-requests-id-decline:
               $ref: "../openapi.yaml#/components/schemas/Error"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
+datasources-uid-user-groups:
+  parameters:
+    - name: uid
+      in: path
+      required: true
+      schema:
+        type: string
+  get:
+    operationId: getDatasourceUserGroups
+    x-edition: enterprise
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: datasource, id: path.uid } }
+    summary: List the user groups that may query an Admins only datasource.
+    description: Enterprise only. Admin only.
+    responses:
+      "200":
+        description: The user groups, empty when only Admins may query it.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceUserGroups"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  put:
+    operationId: setDatasourceUserGroups
+    x-edition: enterprise
+    x-audit: { action: datasource.user_groups_change, target: { kind: datasource, id: path.uid } }
+    summary: Choose the user groups that may query an Admins only datasource.
+    description: >-
+      Enterprise only. Admin only, from a browser session.
+      Replaces the whole list.
+      Members of the groups can query the datasource and list it; what they read stays Admins only data, so dashboards that use it stay in Admins only folders.
+      Opening the datasource to everyone clears the list.
+      When the license no longer covers this, only Admins can query the datasource.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/SetDatasourceUserGroupsRequest"
+    responses:
+      "200":
+        description: The user groups that may query it now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/DatasourceUserGroups"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `datasource_not_restricted` (everyone can query it, so there is nothing to open), or the change adds a group and the license refuses it (`not_licensed` or `license_read_only`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`unknown_user_group`: one of the ids is not a user group of the workspace."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

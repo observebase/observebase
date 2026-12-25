@@ -60,7 +60,7 @@ Dates are midnight UTC, and the license stops at the start of the `-ends` day.
 The command opens the signed license with the keys of its own release before it writes the file, and it never replaces a file.
 Record the printed `license_id` with the customer, because withdrawing a license needs it.
 
-The features are `workspaces`, `audit_record` and `saml`.
+The features are `workspaces`, `audit_record`, `saml` and `datasource_access`.
 
 `go run ./cmd/observebase-license show acme-2027.json` checks a file and prints its terms.
 

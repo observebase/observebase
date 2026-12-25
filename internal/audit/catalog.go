@@ -73,7 +73,7 @@ var (
 	accessKeys        = []string{"object", "title", "general", "requested_by"}
 	dsAccessKeys      = []string{"uid", "name", "requested_by"}
 	accountKeys       = []string{"name", "role", "takes_runs", "takes_a2a_tasks", "key_id", "key_name", "expires_at", "renamed", "description_changed"}
-	userKeys          = []string{"name", "email", "role", "from_role", "to_role", "manual", "source", "sessions", "grants"}
+	userKeys          = []string{"name", "email", "role", "from_role", "to_role", "manual", "source", "sessions", "grants", "changed"}
 	webhookKeys       = []string{"name", "host", "event_types", "changes", "url_changed", "private"}
 	grantKeys         = []string{"client", "user_id", "user_name", "mode", "reason"}
 	domainKeys        = []string{"domain"}
@@ -84,6 +84,7 @@ var (
 	modelProviderKeys = []string{"uid", "kind", "label", "host", "models", "changes", "key_changed"}
 	grafanaKeys       = []string{"name", "host", "changes", "token_changed"}
 	sourceKeys        = []string{"uid", "type", "name", "host", "changes", "address_changed", "settings_changed", "credentials_changed"}
+	sourceGroupKeys   = []string{"uid", "name", "added", "removed"}
 	audienceKeys      = []string{"uid", "type", "name", "host", "from", "to"}
 	contextKeys       = []string{"name", "host", "private", "audience", "changes", "url_changed", "credential_changed"}
 	probeKeys         = []string{"host", "private", "found", "new", "changed", "gone", "ignored"}
@@ -306,6 +307,8 @@ var catalog = map[Action]Spec{
 	"user.invite":                        change(CategoryAdmin, userKeys),
 	"user.invite_update":                 change(CategoryAdmin, userKeys),
 	"user.invite_withdraw":               change(CategoryAdmin, userKeys),
+	"user.provision":                     change(CategoryAdmin, userKeys),
+	"user.identity_change":               change(CategoryAdmin, userKeys),
 	"user.deactivate":                    change(CategoryAdmin, userKeys),
 	"user.reactivate":                    change(CategoryAdmin, userKeys),
 	"user.remove":                        change(CategoryAdmin, userKeys),
@@ -356,6 +359,7 @@ var catalog = map[Action]Spec{
 	"datasource.update":                  change(CategoryAdmin, sourceKeys),
 	"datasource.delete":                  change(CategoryAdmin, sourceKeys),
 	"datasource.audience_change":         change(CategoryAdmin, audienceKeys),
+	"datasource.user_groups_change":      change(CategoryAdmin, sourceGroupKeys),
 	"datasource.test":                    change(CategoryAdmin, testKeys),
 	"grafana_connection.test":            change(CategoryAdmin, connTestKeys),
 	"grafana_connection.fetch_dashboard": change(CategoryAdmin, fetchKeys),
@@ -402,7 +406,7 @@ var installActions = []Action{
 	"workspace.create", "workspace.update", "workspace.suspend", "workspace.resume", "workspace.delete", "workspace.purge",
 	"member.add", "member.set_role", "member.remove", "install_superuser.grant", "install_superuser.revoke",
 	"license.load", "audit.install_search",
-	"user.sign_out_everywhere", "user.deactivate", "user.reactivate", "user.remove",
+	"user.sign_out_everywhere", "user.provision", "user.identity_change", "user.deactivate", "user.reactivate", "user.remove",
 }
 
 func InstallLevel(a Action) bool {

@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/mail"
 	"net/url"
@@ -30,6 +31,7 @@ const (
 	firstRetry    = 15 * time.Second
 	longestRetry  = 15 * time.Minute
 	giveUpAfter   = 24 * time.Hour
+	maxAlerts     = 20
 
 	errorNoMailServer     = "mail_server_missing"
 	errorSecret           = "secret_unreadable"
@@ -145,7 +147,7 @@ func (w *Worker) attempt(ctx context.Context, row dbsqlc.ClaimNotificationRow) (
 	if row.Expired {
 		return result{code: errorExpired, permanent: true, unsent: true}, nil
 	}
-	to, failed, err := w.recipient(ctx, row.UserID)
+	to, failed, err := w.recipient(ctx, row)
 	if err != nil || failed != "" {
 		return result{code: failed, permanent: true, unsent: true}, err
 	}
@@ -168,7 +170,7 @@ func (w *Worker) attempt(ctx context.Context, row dbsqlc.ClaimNotificationRow) (
 		return result{}, err
 	}
 	base := w.Base(ctx)
-	message, err := render(Kind(row.Kind), base)
+	message, err := w.message(ctx, row, base)
 	if err != nil {
 		return result{}, err
 	}
@@ -193,8 +195,25 @@ func (w *Worker) attempt(ctx context.Context, row dbsqlc.ClaimNotificationRow) (
 	return got, nil
 }
 
-func (w *Worker) recipient(ctx context.Context, userID pgtype.UUID) (to *mail.Address, failed string, err error) {
-	user, err := w.DB.Queries().NotificationRecipient(ctx, userID)
+func (w *Worker) message(ctx context.Context, row dbsqlc.ClaimNotificationRow, base *url.URL) (message, error) {
+	switch Kind(row.Kind) {
+	case KindTest:
+		return testMessage(base), nil
+	case KindAlert:
+		alerts, err := w.DB.Queries().ListNotifiedAlerts(ctx, dbsqlc.ListNotifiedAlertsParams{Ids: row.AlertIds, RowLimit: maxAlerts})
+		if err != nil {
+			return message{}, err
+		}
+		if len(alerts) == 0 {
+			return message{}, errors.New("the alerts of a notification are gone")
+		}
+		return alertMessage(alerts, len(row.AlertIds), base), nil
+	}
+	return message{}, fmt.Errorf("no message for notification kind %q", row.Kind)
+}
+
+func (w *Worker) recipient(ctx context.Context, row dbsqlc.ClaimNotificationRow) (to *mail.Address, failed string, err error) {
+	user, err := w.DB.Queries().NotificationRecipient(ctx, dbsqlc.NotificationRecipientParams{UserID: row.UserID, Kind: row.Kind})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errorUserRemoved, nil
 	}

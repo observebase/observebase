@@ -36,6 +36,7 @@ import (
 	"github.com/observebase/observebase/internal/health"
 	"github.com/observebase/observebase/internal/homedash"
 	"github.com/observebase/observebase/internal/imports"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/links"
 	"github.com/observebase/observebase/internal/llm/catalogue"
 	"github.com/observebase/observebase/internal/logattrs"
@@ -90,8 +91,6 @@ func FailureCode(err error) string {
 	}
 	return FailureToolFailed
 }
-
-var resultLimits = map[string]int{nameGetDashboard: MaxModelSpecBytes, nameGetSpecGuide: maxSpecGuideBytes, nameUpdateDashboard: maxSuggestResult, nameGetPanels: MaxModelSpecBytes, nameUpdatePanels: maxSuggestResult, nameGetRunBrief: maxBriefBytes, nameGetProposal: MaxModelSpecBytes, nameReadSeries: maxReadSeriesBytes + 8<<10, nameClaimDraft: maxDraftJobBytes, nameFinishDraft: maxDraftJobBytes}
 
 const defaultNarrowing = "narrow the request"
 
@@ -203,6 +202,7 @@ type Deps struct {
 	StartHealthRun func(context.Context)
 	Annotations    *annotations.Service
 	Alerts         *alerts.Service
+	Knowledge      *knowledge.Service
 	Activity       *activity.Store
 	Changes        ChangeReader
 	Audit          *trail.Reader

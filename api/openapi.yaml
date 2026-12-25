@@ -4660,7 +4660,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [dashboard, annotation, observation, comment, saved_search]
+          enum: [dashboard, annotation, observation, comment, saved_search, knowledge]
         id:
           type: string
           format: uuid

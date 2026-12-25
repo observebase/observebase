@@ -374,6 +374,16 @@ export const runBrief = z.object({
     })
   ),
   run_input: runInput.nullish().catch(null),
+  knowledge: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.enum(["runbook", "lesson"]),
+        title: z.string(),
+        services: z.array(z.string()).default([]),
+      })
+    )
+    .default([]),
   withheld: z.boolean().default(false),
   guide: z.object({ text: z.string(), schema: z.unknown() }),
   draft: z.unknown().nullish(),

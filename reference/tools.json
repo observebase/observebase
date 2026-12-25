@@ -1,5 +1,5 @@
 {
-  "offered": {"chat_question":107,"create":104,"investigate":105,"investigate_with_loop":106,"revise":104,"suggest":69},
+  "offered": {"chat_question":110,"create":107,"investigate":108,"investigate_with_loop":109,"revise":107,"suggest":71},
   "tools": [
     {"name":"add_block","min_role":"viewer"},
     {"name":"aggregate_audit_events","min_role":"admin"},
@@ -43,6 +43,7 @@
     {"name":"get_custom_agent","min_role":"viewer","left_out_of_runs":true},
     {"name":"get_dashboard","min_role":"viewer"},
     {"name":"get_home_dashboard","min_role":"viewer"},
+    {"name":"get_knowledge","min_role":"viewer"},
     {"name":"get_observation","min_role":"viewer"},
     {"name":"get_panels","min_role":"viewer"},
     {"name":"get_proposal","min_role":"viewer"},
@@ -76,6 +77,7 @@
     {"name":"list_datasources","min_role":"viewer"},
     {"name":"list_folders","min_role":"viewer"},
     {"name":"list_inbox","min_role":"viewer"},
+    {"name":"list_knowledge","min_role":"viewer"},
     {"name":"list_label_values","min_role":"viewer"},
     {"name":"list_labels","min_role":"viewer"},
     {"name":"list_mcp_sources","min_role":"viewer"},
@@ -149,6 +151,7 @@
     {"name":"set_inbox_item_done","min_role":"viewer","destructive":true},
     {"name":"show_panel","min_role":"viewer","left_out_of_runs":true},
     {"name":"start_run","min_role":"viewer","left_out_of_runs":true},
+    {"name":"suggest_knowledge","min_role":"viewer"},
     {"name":"trace_error_origins","min_role":"viewer"},
     {"name":"trace_slow_path","min_role":"viewer"},
     {"name":"trace_stats","min_role":"viewer"},

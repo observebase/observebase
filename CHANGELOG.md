@@ -8,6 +8,8 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
+- Agents read the workspace's runbooks and lessons.
+  A run starts with the titles of those that fit its services and its request, and an agent can suggest a new one, which a user merges.
 - Set the SMTP server that sends the workspace's email, and send a test email to a user or a user group.
   The server tries a failed email again for 24 hours and lists what became of each one.
   In the API these are `/mail-server` and `/notifications`; in the CLI, `observebase mail-server` and `observebase notifications`.
@@ -22,6 +24,9 @@ Each such change is listed under "Breaking changes" with what to do.
 - Connect a Kubernetes cluster as a read-only MCP source, with the recipe in `deploy/mcp/`.
 - Connect GitHub or GitLab as a read-only MCP source, with the recipes in `deploy/mcp/`.
 - Set the mail server, send yourself a test email and see what became of each notification under Settings, Notifications.
+- Keep runbooks and lessons in the workspace.
+  The Knowledge page lists them, and search finds them for everyone who can view the General folder.
+  In the API these are `/knowledge` and `/knowledge/proposals`.
 
 ### Changed
 

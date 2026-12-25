@@ -114,7 +114,7 @@ func TestSearch(t *testing.T) {
 			err:   "Showing 2, and more exist. More: --cursor n, or --all for every page.\n",
 		},
 		{name: "search continues from a cursor", args: []string{"search", "x", "--cursor", "c"}, calls: []call{{req: "GET search?cursor=c&limit=20&q=x", reply: `{"results":[],"next_cursor":null}`}}, out: "No results.\n"},
-		{name: "search refuses an unknown kind", args: []string{"search", "x", "--kind", "folder"}, code: 2, err: "--kind must be one of dashboard, annotation, observation, comment, saved_search, not \"folder\"\n"},
+		{name: "search refuses an unknown kind", args: []string{"search", "x", "--kind", "folder"}, code: 2, err: "--kind must be one of dashboard, annotation, observation, comment, saved_search, knowledge, not \"folder\"\n"},
 		{name: "search refuses a bad limit", args: []string{"search", "x", "--limit", "51"}, code: 2, err: "--limit must be 1 to 50\n"},
 		{name: "search refuses --all with --cursor", args: []string{"search", "x", "--all", "--cursor", "c"}, code: 2, err: "--all reads every page from the start, so it cannot be combined with --cursor\n"},
 		{name: "search needs words", args: []string{"search"}, code: 2, err: "observebase search takes at least one word to search for\n"},

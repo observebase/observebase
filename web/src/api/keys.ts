@@ -1,4 +1,5 @@
 import type { components, paths } from "@/api/schema.gen"
+import type { KnowledgeFilter } from "@/knowledge/entry"
 
 export type Selections = Record<string, string[]>
 
@@ -492,6 +493,12 @@ export const annotationKeys = {
 
 export type HomeSearch = { q?: string; tag: string[] }
 
+export const knowledgeKeys = {
+  all: ["knowledge"] as const,
+  list: (filter: KnowledgeFilter) => ["knowledge", "list", filter] as const,
+  detail: (id: string) => ["knowledge", "detail", id] as const,
+}
+
 export const searchKeys = {
   all: ["search"] as const,
   results: (q: string) => ["search", "results", q] as const,
@@ -638,6 +645,15 @@ export const proposalKeys = {
   ) => ["proposal-preview", id, revision, "variables", name, params] as const,
   run: (dashboardId: string, runId: string) =>
     ["proposals", "run", dashboardId, runId] as const,
+}
+
+export type ActionRequestFilter = "waiting" | "all"
+
+export const actionRequestKeys = {
+  all: ["action-requests"] as const,
+  list: (filter: ActionRequestFilter) =>
+    ["action-requests", "list", filter] as const,
+  detail: (id: string) => ["action-requests", "detail", id] as const,
 }
 
 export type InboxView = "for_you" | "everything" | "proposals" | "mentions"

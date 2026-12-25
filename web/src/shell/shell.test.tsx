@@ -551,8 +551,8 @@ describe("command palette", () => {
   it("says when nothing matches", async () => {
     const { user } = app()
     const { input } = await openPalette(user)
-    await user.type(input, "q")
-    expect(await screen.findByText('Nothing matches "q".')).toBeInTheDocument()
+    await user.type(input, "z")
+    expect(await screen.findByText('Nothing matches "z".')).toBeInTheDocument()
   })
 
   it("offers to retry a failed search", async () => {

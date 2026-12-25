@@ -21,6 +21,7 @@ import (
 	"github.com/observebase/observebase/internal/logattrs"
 	"github.com/observebase/observebase/internal/placement"
 	"github.com/observebase/observebase/internal/revisions"
+	"github.com/observebase/observebase/internal/timeline"
 	"github.com/observebase/observebase/internal/usertext"
 )
 
@@ -99,7 +100,10 @@ func (s *Service) insertRunBlock(ctx context.Context, q *dbsqlc.Queries, parent 
 		return fmt.Errorf("encode run block: %w", err)
 	}
 	_, err = s.insertBlock(ctx, q, parent, preparedBlock{kind: KindRun, body: body, width: WidthFull, position: under, run: runID}, state, who)
-	return err
+	if err != nil {
+		return err
+	}
+	return timeline.RunOpened(ctx, q, parent.ID, runID)
 }
 
 func (s *Service) placeRun(ctx context.Context, in RunOpen) (runPlace, bool, error) {

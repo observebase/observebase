@@ -149,6 +149,7 @@ var exceptions = map[string]missing{
 	"DELETE /dashboards/{id}/public-links/{link_id}":                  {mcp: noDelete},
 	"PATCH /dashboards/{id}/public-links/{link_id}":                   {mcp: notBuilt},
 	"PATCH /observations/{id}/public-links/{link_id}":                 {mcp: notBuilt},
+	"GET /observations/{id}/timeline":                                 {mcp: notBuilt, cli: notBuilt},
 	"GET /services":                                                   {mcp: notBuilt, cli: notBuilt},
 	"GET /services/map":                                               {mcp: notBuilt, cli: notBuilt},
 	"POST /services":                                                  {mcp: notBuilt, cli: notBuilt},

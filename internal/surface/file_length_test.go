@@ -32,7 +32,7 @@ var longSourceFiles = map[string]int{
 	"internal/dashboards/service.go":        967,
 	"internal/dashboards/store.go":          979,
 	"internal/imports/service.go":           863,
-	"internal/observations/http.go":         966,
+	"internal/observations/http.go":         960,
 	"internal/queryproxy/proxyhttp/http.go": 910,
 	"internal/queryproxy/variables.go":      834,
 	"internal/server/mcp/mcp.go":            801,

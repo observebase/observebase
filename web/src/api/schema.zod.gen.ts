@@ -503,6 +503,8 @@ const schemaRCABlock = z.union([z.strictObject({ kind: z.literal("text"), markdo
 const schemaRCARevisionState = z.enum(["published","superseded","shared"])
 const schemaRCARevisionAction = z.enum(["share","unshare","withdraw"])
 const schemaObservationRCA = z.strictObject({ id: z.string(), observation_id: z.string(), revision: z.number(), title: z.string(), summary: z.nullable(z.string()), observation_state: schemaObservationState, state: schemaRCARevisionState, allowed_actions: z.array(schemaRCARevisionAction), from: z.nullable(z.string()), to: z.nullable(z.string()), blocks: z.array(schemaRCABlock), created_by: schemaActor, created_at: z.string() })
+const schemaObservationTimelineEntry = z.strictObject({ id: z.string(), kind: z.enum(["alert_opened","alert_resolved","verdict","recovery","resolved","reopened","finding","message","deploy"]), at: z.string(), text: z.string(), outcome: z.union([z.literal("act_now"), z.literal("act_later"), z.literal("fix_alert"), z.literal("recovered"), z.literal("not_recovered"), z.literal("unknown"), z.null()]), severity: z.nullable(z.string()), service: z.nullable(z.string()), alert_id: z.nullable(z.string()), run_id: z.nullable(z.string()), actor: z.nullable(schemaActor) })
+const schemaObservationTimeline = z.strictObject({ entries: z.array(schemaObservationTimelineEntry), next_cursor: z.nullable(z.string()) })
 const schemaObservationRCASummary = z.strictObject({ id: z.string(), revision: z.number(), title: z.string(), summary: z.nullable(z.string()), observation_state: schemaObservationState, state: schemaRCARevisionState, allowed_actions: z.array(schemaRCARevisionAction), created_by: schemaActor, created_at: z.string() })
 const schemaRCARefusal = z.strictObject({ error: z.string(), code: z.enum(["rca_limit","rca_unchanged","observation_changed","rca_shared"]), state: z.string(), allowed_actions: z.array(z.string()) })
 const schemaRCAPublicLink = z.strictObject({ id: z.string(), revision: z.number(), prefix: z.string(), expires_at: z.nullable(z.string()), created_by: schemaActor, created_at: z.string(), last_viewed_at: z.nullable(z.string()), expired: z.boolean(), state: z.enum(["expired","active"]) })
@@ -1031,6 +1033,8 @@ export const componentSchemas = {
   RCARevisionState: schemaRCARevisionState,
   RCARevisionAction: schemaRCARevisionAction,
   ObservationRCA: schemaObservationRCA,
+  ObservationTimelineEntry: schemaObservationTimelineEntry,
+  ObservationTimeline: schemaObservationTimeline,
   ObservationRCASummary: schemaObservationRCASummary,
   RCARefusal: schemaRCARefusal,
   RCAPublicLink: schemaRCAPublicLink,
@@ -1261,6 +1265,7 @@ export const responseSchemas = {
   "/blocks/{id}/discard": { post: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaBlockConflict, schemaInvalidTransition]), 500: schemaError } },
   "/blocks/{id}/data": { get: { 200: schemaPanelData, 400: schemaPanelDataError, 401: schemaError, 403: schemaError, 404: schemaPanelDataError, 422: schemaPanelDataError, 429: schemaError, 500: schemaPanelDataError, 502: schemaPanelDataError, 504: schemaPanelDataError } },
   "/snapshots/{id}": { get: { 200: schemaSnapshot, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
+  "/observations/{id}/timeline": { get: { 200: schemaObservationTimeline, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/observations/{id}/rcas": { get: { 200: z.strictObject({ rcas: z.array(schemaObservationRCASummary) }), 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError }, post: { 201: z.strictObject({ rca: schemaObservationRCA }), 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaRCARefusal, schemaError, schemaRestrictedContentError]), 422: schemaValidationError, 500: schemaError } },
   "/observations/{id}/rcas/{revision}": { get: { 200: z.strictObject({ rca: schemaObservationRCA }), 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError }, delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaRCARefusal, schemaError]), 500: schemaError } },
   "/observations/{id}/rcas/{revision}/restore": { post: { 200: z.strictObject({ rca: schemaObservationRCA }), 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError } },

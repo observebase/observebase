@@ -22,9 +22,15 @@ func (s *Service) ReceiveFromRule(ctx context.Context, q *dbsqlc.Queries, rule a
 	if err := q.LockAlertSource(ctx, workspace.LockKey(ctx, "alerts:"+rule.ID.String())); err != nil {
 		return fmt.Errorf("lock the alerts of a rule: %w", err)
 	}
-	for _, reported := range in {
-		r, _ := readReport(reported.Incoming, now)
-		r.fingerprint = fingerprintOf(reported.Series)
+	reports := make([]report, len(in))
+	for i, reported := range in {
+		reports[i], _ = readReport(reported.Incoming, now)
+		reports[i].fingerprint = fingerprintOf(reported.Series)
+	}
+	if err := holdObservations(ctx, q, rule.ID, reports); err != nil {
+		return fmt.Errorf("store the alerts of a rule: %w", err)
+	}
+	for _, r := range reports {
 		if _, err := applyOne(ctx, q, by, rule, r); err != nil {
 			return fmt.Errorf("store an alert of a rule: %w", err)
 		}

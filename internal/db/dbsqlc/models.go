@@ -862,6 +862,27 @@ type ObservationBlock struct {
 	WorkspaceID   pgtype.UUID
 }
 
+type ObservationEntry struct {
+	ID            pgtype.UUID
+	WorkspaceID   pgtype.UUID
+	ObservationID pgtype.UUID
+	Kind          string
+	HappenedAt    pgtype.Timestamptz
+	Text          string
+	Outcome       pgtype.Text
+	Severity      string
+	Service       string
+	AlertID       pgtype.UUID
+	RunID         pgtype.UUID
+	Key           string
+	CreatedByKind pgtype.Text
+	CreatedByID   pgtype.UUID
+	CreatedByName pgtype.Text
+	Origin        pgtype.Text
+	OriginClient  pgtype.Text
+	CreatedAt     pgtype.Timestamptz
+}
+
 type ObservationLink struct {
 	ID            pgtype.UUID
 	WorkspaceID   pgtype.UUID

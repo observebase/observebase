@@ -158,6 +158,7 @@ GET	/api/v1/observations/{id}	viewer	read
 GET	/api/v1/observations/{id}/rcas	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}/public-links	viewer	read
+GET	/api/v1/observations/{id}/timeline	viewer	read
 GET	/api/v1/outbound-domains	editor	read
 GET	/api/v1/prompts	viewer	read
 GET	/api/v1/proposals/{id}	viewer	read

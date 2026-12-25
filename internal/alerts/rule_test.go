@@ -37,6 +37,10 @@ func TestAnAlertOfARuleFollowsItsSeriesWhenTheRuleIsRenamed(t *testing.T) {
 	if report(stopped, "Errors", StateFiring) == nil {
 		t.Error("an alert was stored after the check stopped")
 	}
+	e.d.Exec(t, `DROP FUNCTION observation_entry_key`)
+	if report(t.Context(), "Errors", StateFiring) == nil {
+		t.Error("an alert was stored without its timeline entry")
+	}
 	e.d.Exec(t, `DROP TABLE alerts`)
 	if report(t.Context(), "Errors", StateFiring) == nil {
 		t.Error("an alert was stored without a table")

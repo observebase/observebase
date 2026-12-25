@@ -75,6 +75,12 @@ publish_rca freezes it as an RCA revision without query text; it never makes a p
 create_public_link shares a dashboard, or an RCA revision with observation_id and revision, with users who have no account, and list_public_links lists the links; both need Manage on the folder, so make a link only when the user asks for one and hand them its url, which is shown once.
 pin_observation pins an observation to a dashboard as an annotation, and make_dashboard turns its panel blocks into a dashboard in My Dashboards; both can be repeated safely.
 
+## Know the services
+
+get_service_map reads the saved map: which service calls which, and with service, one service's owner, links, callers and callees. Read it before you query to see what a failing service depends on.
+It is updated about once an hour, so check last_seen_at; list_services reads what telemetry holds now.
+save_service sets the owner or the links of a service and adds one that is missing; no tool renames or deletes one.
+
 ## Search logs and traces
 
 draft_query turns a question into a checked query for one datasource, PromQL on a Prometheus datasource; run it with query_instant.

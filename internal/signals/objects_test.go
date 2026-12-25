@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/objects"
 	"github.com/observebase/observebase/internal/queryproxy"
+	"github.com/observebase/observebase/internal/services"
 )
 
 type audiences []datasource.Instance
@@ -91,5 +94,50 @@ func TestAServiceOnADatasourceMustBeOneItLists(t *testing.T) {
 		if _, err := r.State(t.Context(), ada, ref); !errors.Is(err, objects.ErrNotFound) {
 			t.Errorf("%s state = %v", name, err)
 		}
+	}
+}
+
+type fakeDirectory func(ctx context.Context, name string) (services.Service, services.Map, error)
+
+func (f fakeDirectory) Named(ctx context.Context, name string) (services.Service, services.Map, error) {
+	return f(ctx, name)
+}
+
+func TestAServiceInTheDirectoryIsDescribedWithItsOwnerLinksAndCalls(t *testing.T) {
+	t.Parallel()
+	seen := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	around := services.Map{Services: []services.Service{{ID: "web", Name: "web"}}, Dependencies: []services.Dependency{{CallerID: "web", CalleeID: "cart", LastSeenAt: seen}}}
+	for i := range maxCardNeighbours + 1 {
+		id := "db-" + strconv.Itoa(i)
+		around.Services = append(around.Services, services.Service{ID: id, Name: id})
+		around.Dependencies = append(around.Dependencies, services.Dependency{CallerID: "cart", CalleeID: id, LastSeenAt: seen})
+	}
+	broken := errors.New("broken")
+	directory := fakeDirectory(func(ctx context.Context, name string) (services.Service, services.Map, error) {
+		access, _ := datasource.AccessFrom(ctx)
+		switch {
+		case access.By.ID != "vic":
+			return services.Service{}, services.Map{}, broken
+		case name != "cart":
+			return services.Service{}, services.Map{}, services.ErrNotFound
+		}
+		return services.Service{ID: "cart", Owner: &services.Owner{Kind: services.OwnerUserGroup, Name: "Payments"}, Links: []services.Link{{Title: "Runbook", URL: "https://e.com"}}}, around, nil
+	})
+	r := objects.New(New(Deps{Datasources: audiences{}, Directory: directory}).Objects()...)
+	vic := auth.Principal{Kind: auth.KindUser, ID: "vic", Role: auth.RoleViewer}
+	card, err := r.Card(t.Context(), vic, objects.Ref{Kind: "service", ID: "cart"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"Service cart.\nOwner: Payments (user group).\nLink: Runbook, https://e.com\nCalls: db-0 (last seen 2026-01-02T03:04:05Z), db-1", " and 1 more.\nCalled by: web (last seen 2026-01-02T03:04:05Z)."} {
+		if !strings.Contains(card.Text, part) {
+			t.Errorf("%q is not in %q", part, card.Text)
+		}
+	}
+	if card, err := r.Card(t.Context(), vic, objects.Ref{Kind: "service", ID: "bank"}, 0); err != nil || card.Text != "Service bank." {
+		t.Errorf("a service outside the directory = %+v, %v", card, err)
+	}
+	if _, err := r.Card(t.Context(), auth.Principal{ID: "ada"}, objects.Ref{Kind: "service", ID: "cart"}, 0); !errors.Is(err, broken) {
+		t.Errorf("a broken directory = %v", err)
 	}
 }

@@ -2,18 +2,25 @@ package signals
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/lifecycle"
 	"github.com/observebase/observebase/internal/objects"
 	"github.com/observebase/observebase/internal/queryproxy"
+	"github.com/observebase/observebase/internal/services"
 	"github.com/observebase/observebase/internal/usertext"
 )
 
-const maxServiceNameRunes = 200
+const (
+	maxServiceNameRunes = 200
+	maxCardNeighbours   = 20
+)
 
 func (s *Service) Objects() []objects.Kind {
 	return []objects.Kind{serviceObjects{s}}
@@ -33,7 +40,50 @@ func (k serviceObjects) Card(ctx context.Context, p auth.Principal, ref objects.
 		card.Text = "Service " + ref.ID + ", seen through datasource " + ref.Parent + "."
 		card.Links = []objects.Ref{{Kind: "datasource", ID: ref.Parent}}
 	}
-	return card, nil
+	about, err := k.s.directoryText(datasource.AccessFor(ctx, p), ref.ID)
+	card.Text += about
+	return card, err
+}
+
+func (s *Service) directoryText(ctx context.Context, name string) (string, error) {
+	if s.deps.Directory == nil {
+		return "", nil
+	}
+	found, around, err := s.deps.Directory.Named(ctx, name)
+	if errors.Is(err, services.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	var text strings.Builder
+	if found.Owner != nil {
+		fmt.Fprintf(&text, "\nOwner: %s (%s).", found.Owner.Name, strings.ReplaceAll(string(found.Owner.Kind), "_", " "))
+	}
+	for _, link := range found.Links {
+		fmt.Fprintf(&text, "\nLink: %s, %s", link.Title, link.URL)
+	}
+	calls, calledBy := around.Around(found.ID)
+	for _, side := range []struct {
+		label string
+		found []services.Neighbour
+	}{{"Calls", calls}, {"Called by", calledBy}} {
+		if len(side.found) == 0 {
+			continue
+		}
+		fmt.Fprintf(&text, "\n%s: ", side.label)
+		for i, n := range side.found[:min(len(side.found), maxCardNeighbours)] {
+			if i > 0 {
+				text.WriteString(", ")
+			}
+			fmt.Fprintf(&text, "%s (last seen %s)", n.Service.Name, n.LastSeenAt.UTC().Format(time.RFC3339))
+		}
+		if more := len(side.found) - maxCardNeighbours; more > 0 {
+			fmt.Fprintf(&text, " and %d more", more)
+		}
+		text.WriteString(".")
+	}
+	return text.String(), nil
 }
 
 func (k serviceObjects) State(ctx context.Context, p auth.Principal, ref objects.Ref) (lifecycle.View, error) {

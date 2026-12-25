@@ -349,16 +349,18 @@ LEFT JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
 LEFT JOIN teams t ON t.id = s.owner_team_id
 WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY($1::text[])))
   AND ($2::text = '' OR position(lower($2::text) IN lower(s.name)) > 0)
-  AND ($3::uuid[] IS NULL OR s.id = ANY($3::uuid[]))
-  AND ($4::uuid IS NULL OR u.id = $4::uuid)
-  AND ($5::uuid IS NULL OR s.owner_team_id = $5::uuid)
+  AND ($3::text IS NULL OR lower(s.name) = lower($3::text))
+  AND ($4::uuid[] IS NULL OR s.id = ANY($4::uuid[]))
+  AND ($5::uuid IS NULL OR u.id = $5::uuid)
+  AND ($6::uuid IS NULL OR s.owner_team_id = $6::uuid)
 ORDER BY lower(s.name), s.id
-LIMIT $7 OFFSET $6
+LIMIT $8 OFFSET $7
 `
 
 type ListServicesParams struct {
 	Datasources  []string
 	Search       string
+	Name         pgtype.Text
 	Ids          []pgtype.UUID
 	OwnerUserID  pgtype.UUID
 	OwnerGroupID pgtype.UUID
@@ -380,6 +382,7 @@ func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]L
 	rows, err := q.db.Query(ctx, listServices,
 		arg.Datasources,
 		arg.Search,
+		arg.Name,
 		arg.Ids,
 		arg.OwnerUserID,
 		arg.OwnerGroupID,

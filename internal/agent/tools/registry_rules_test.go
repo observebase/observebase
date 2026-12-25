@@ -137,7 +137,7 @@ func TestToolsLeftOutOfRuns(t *testing.T) {
 		"finish_draft", "finish_model_list", "finish_run", "get_custom_agent", "get_run_brief", "list_agent_triggers", "list_agent_versions",
 		"list_agent_wakes", "list_agents", "list_custom_agents", "list_models", "list_public_links", "make_dashboard", "merge_agent_draft",
 		"merge_proposal", "open_chat", "open_thread", "pause_custom_agent", "post_message", "release_run", "reopen_thread", "report_run", "rerun_run",
-		"resolve_thread", "restore_dashboard_version", "resume_custom_agent", "retry_run", "run_custom_agent", "run_dashboard_health", "save_run_answer",
+		"resolve_thread", "restore_dashboard_version", "resume_custom_agent", "retry_run", "run_custom_agent", "run_dashboard_health", "save_run_answer", "save_service",
 		"set_agent_run_wait", "set_chat_scope", "set_chat_state", "show_panel", "start_run", "update_agent_trigger", "update_custom_agent",
 	}
 	if got := slices.Sorted(maps.Keys(leftOutOfRuns)); !slices.Equal(got, want) {
@@ -177,6 +177,7 @@ func TestToolRoles(t *testing.T) {
 	t.Parallel()
 	exceptions := map[string]auth.Role{
 		"save_answer":            auth.RoleEditor,
+		"save_service":           auth.RoleEditor,
 		"run_dashboard_health":   auth.RoleAdmin,
 		"aggregate_audit_events": auth.RoleAdmin,
 		"get_audit_event":        auth.RoleAdmin,
@@ -451,7 +452,7 @@ func TestEveryToolThatWritesSaysHowItsWriteIsRecorded(t *testing.T) {
 		"rename_folder": "folder.rename", "rename_run": "run.update", "reopen_observation": "observation.reopen", "reopen_thread": "thread.reopen",
 		"request_comment_access": "access_request.open", "rerun_run": "run.queue", "resolve_observation": "observation.resolve", "resolve_thread": "thread.resolve",
 		"restore_dashboard_version": "dashboard.restore", "resume_custom_agent": "custom_agent.resume", "retry_run": "run.queue", "run_custom_agent": "custom_agent.run",
-		"run_dashboard_health": "job.run", "save_answer": "finding.create", "save_result": itsCall, "save_run_answer": "finding.create", "save_search": "saved_search.create", "set_agent_run_wait": "agent.update",
+		"run_dashboard_health": "job.run", "save_answer": "finding.create", "save_result": itsCall, "save_run_answer": "finding.create", "save_search": "saved_search.create", "save_service": "service.update", "set_agent_run_wait": "agent.update",
 		"set_chat_scope": "chat.scope", "set_chat_state": itsCall, "set_home_dashboard": "home_dashboard.set", "set_inbox_item_done": itsCall, "start_run": "run.queue",
 		"unarchive_run": "run.unarchive", "unpin_dashboard": itsCall, "unpin_run": "run.update", "unreact": itsCall, "update_agent_trigger": "custom_agent.trigger_update",
 		"update_annotation": "annotation.update", "update_block": "observation.block_update", "update_custom_agent": "custom_agent.update", "update_dashboard": "dashboard.update",

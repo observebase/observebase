@@ -47,6 +47,7 @@ get_run
 get_run_brief
 get_run_build
 get_schema
+get_service_map
 get_spec_guide
 get_trace
 import_grafana_dashboard
@@ -133,6 +134,7 @@ save_answer
 save_result
 save_run_answer
 save_search
+save_service
 search_audit_events
 search_workspace
 set_agent_run_wait

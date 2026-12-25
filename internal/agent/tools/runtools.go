@@ -40,6 +40,7 @@ const (
 	reasonCustomAgents = "custom agents are set up and run by users or by a client acting for them; an agent in a run never creates, changes or runs another agent, which would escape the limits of this run"
 	reasonAgentList    = "the list of every agent with its owner, last run and spend is for users and the clients acting for them; a run works inside the scope its requester gave it"
 	reasonAgentWait    = "how long runs wait for an outside agent is set by the user who connected it or an Admin; a run that set it would change how other users' runs are kept or failed"
+	reasonServices     = "who owns a service and where its links lead is decided by a user, or a client acting for them, and everyone in the workspace reads it"
 	reasonPublic       = "a public link shows work to users outside the team, which a user decides, or a client acting for them; an agent in a run never does"
 )
 
@@ -78,6 +79,7 @@ var leftOutOfRuns = map[string]string{
 	nameRunDashboardHealth:      reasonHealth,
 	nameShowPanel:               reasonApp,
 	nameCreatePublicLink:        reasonPublic,
+	nameSaveService:             reasonServices,
 	nameListPublicLinks:         reasonPublic,
 	nameListModels:              reasonModels,
 	nameListAgents:              reasonAgentList,

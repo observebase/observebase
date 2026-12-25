@@ -310,6 +310,9 @@ func describe(e activityEvent) string {
 	if phrase, ok := describeSavedSearch(e); ok {
 		return phrase
 	}
+	if phrase, ok := describeService(e); ok {
+		return phrase
+	}
 	if phrase, ok := describeDashboard(e); ok {
 		return phrase
 	}
@@ -461,6 +464,19 @@ func describeSavedSearch(e activityEvent) (string, bool) {
 		return "moved the saved search " + title, true
 	case "saved_search.deleted":
 		return "deleted the saved search " + title, true
+	}
+	return "", false
+}
+
+func describeService(e activityEvent) (string, bool) {
+	title := `"` + text(e.Data.Title) + `"`
+	switch e.Type {
+	case "service.created":
+		return "added the service " + title, true
+	case "service.updated":
+		return "changed the " + text(strings.Join(e.Data.Changed, " and ")) + " of the service " + title, true
+	case "service.deleted":
+		return "deleted the service " + title, true
 	}
 	return "", false
 }

@@ -192,6 +192,7 @@ func toolDeps(a *agentServices) tools.Deps {
 		Findings:       a.findings,
 		Observations:   a.observations,
 		SavedSearches:  a.savedSearches,
+		Services:       a.services,
 		CustomAgents:   a.customAgents,
 		AgentList:      a.agentList,
 		Objects:        a.objects,

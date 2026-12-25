@@ -888,6 +888,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAlerts"];
+        put?: never;
+        post: operations["receiveAlerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAlert"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/annotations": {
         parameters: {
             query?: never;
@@ -5652,6 +5686,34 @@ export interface components {
         };
         SavedPromptList: {
             prompts: components["schemas"]["SavedPrompt"][];
+        };
+        Alert: {
+            id: string;
+            title: string;
+            summary: string;
+            state: "firing" | "resolved";
+            severity: string | null;
+            service: string | null;
+            labels: {
+                [key: string]: string;
+            };
+            annotations: {
+                [key: string]: string;
+            };
+            url: string | null;
+            source: {
+                kind: "user" | "service_account";
+                id: string;
+                name: string;
+            };
+            started_at: string;
+            ended_at: string | null;
+            received_at: string;
+            count: number;
+        };
+        AlertList: {
+            alerts: components["schemas"]["Alert"][];
+            next_cursor: string | null;
         };
         Annotation: {
             id: string;
@@ -11983,6 +12045,117 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["WorkspaceNotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listAlerts: {
+        parameters: {
+            query?: {
+                state?: "firing" | "resolved";
+                severity?: string;
+                service?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    receiveAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    alerts: {
+                        status?: string;
+                        labels?: {
+                            [key: string]: string;
+                        };
+                        annotations?: {
+                            [key: string]: string;
+                        } | null;
+                        startsAt?: string;
+                        endsAt?: string;
+                        generatorURL?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        opened: number;
+                        resolved: number;
+                        unchanged: number;
+                        ignored: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
+    getAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alert"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["Internal"];
         };
     };
@@ -23282,7 +23455,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "service" | "thread";
+                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "service" | "thread";
             };
             cookie?: never;
         };

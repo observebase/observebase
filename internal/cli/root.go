@@ -193,7 +193,7 @@ func (a *app) command() *cobra.Command {
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.Version = a.version
 	root.SetVersionTemplate("{{.Version}}\n")
-	root.AddCommand(a.foldersCommand(), a.annotationsCommand())
+	root.AddCommand(a.foldersCommand(), a.annotationsCommand(), a.alertsCommand())
 
 	flags := root.PersistentFlags()
 	flags.StringVar(&a.server, "server", "", "server address (env OBSERVEBASE_SERVER)")

@@ -84,7 +84,7 @@ func newAgents(s *contentServices) *agentServices {
 	s.settings.WhenBuiltInAgentTurnedOff(revisionsService.RefuseQueuedBuiltIn)
 	objectKinds := objects.New(slices.Concat(
 		s.dashboards.Objects(), s.observations.Objects(), s.proposals.Objects(), s.findings.Objects(),
-		s.savedSearches.Objects(), s.registry.Objects(), s.signals.Objects(), customAgentsService.Objects(), s.threads.Objects(),
+		s.savedSearches.Objects(), s.registry.Objects(), s.signals.Objects(), customAgentsService.Objects(), s.threads.Objects(), s.alerts.Objects(),
 	)...)
 	s.threads.ReadAgentChatsWith(agentChatPlace(customAgentsService, s.observations))
 	revisionsService.ObjectsWith(objectKinds)

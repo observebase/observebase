@@ -21,6 +21,7 @@ type permissionEntry struct {
 		Role  string `json:"role"`
 	} `json:"user"`
 	Group       string `json:"group"`
+	TeamID      string `json:"team_id"`
 	MemberCount *int   `json:"member_count"`
 	Level       string `json:"level"`
 }
@@ -81,6 +82,9 @@ func (t permissionTarget) entry(level string) map[string]string {
 func (e permissionEntry) payload() map[string]string {
 	if e.User != nil {
 		return map[string]string{"user_id": e.User.ID, "level": e.Level}
+	}
+	if e.TeamID != "" {
+		return map[string]string{"team_id": e.TeamID, "level": e.Level}
 	}
 	return map[string]string{"group": e.Group, "level": e.Level}
 }
@@ -176,7 +180,7 @@ func (a *app) permissionsGrantCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "grant <folder-id> (--user <id> | --email <address> | --group <name>) --level <level>",
 		Short:   "Give a user or group a level on a folder, or change theirs",
-		Long:    "grant adds one entry to the folder's access list, or changes the level of the entry that names the same user or group, and leaves the others as they are.\nThe first entry restricts the folder to the list.\n--email matches a user who has signed in, ignoring case, and --group an identity-provider group name exactly.",
+		Long:    "grant adds one entry to the folder's access list, or changes the level of the entry that names the same user or group, and leaves the others as they are.\nThe first entry restricts the folder to the list.\n--email matches a user who has signed in, ignoring case, and --group the exact name of a user group or an identity-provider group.",
 		Example: "  observebase folders permissions grant <folder-id> --email ada@example.com --level edit\n  observebase folders permissions grant <folder-id> --group payments --level view",
 		Args:    exactArgs(1, "one folder id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -202,9 +206,12 @@ func (a *app) permissionsGrantCommand() *cobra.Command {
 			replaced := false
 			for _, e := range current.Entries {
 				if target.matches(e) {
-					entries = append(entries, target.entry(level))
 					replaced = true
-					continue
+					if e.TeamID == "" {
+						entries = append(entries, target.entry(level))
+						continue
+					}
+					e.Level = level
 				}
 				entries = append(entries, e.payload())
 			}
@@ -219,7 +226,7 @@ func (a *app) permissionsGrantCommand() *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&target.user, "user", "", "the id of a user who has signed in")
 	flags.StringVar(&target.email, "email", "", "the email of a user who has signed in")
-	flags.StringVar(&target.group, "group", "", "an identity-provider group name")
+	flags.StringVar(&target.group, "group", "", "the name of a user group or an identity-provider group")
 	flags.StringVar(&level, "level", "", "view, comment, edit or admin")
 	return cmd
 }
@@ -268,7 +275,7 @@ func (a *app) permissionsRevokeCommand() *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&target.user, "user", "", "the id of a user who has signed in")
 	flags.StringVar(&target.email, "email", "", "the email of a user who has signed in")
-	flags.StringVar(&target.group, "group", "", "an identity-provider group name")
+	flags.StringVar(&target.group, "group", "", "the name of a user group or an identity-provider group")
 	flags.BoolVar(&yes, "yes", false, "confirm removing the last entry")
 	return cmd
 }

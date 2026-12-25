@@ -53,6 +53,46 @@ func (q *Queries) CloseFoldersListingOnly(ctx context.Context, userID pgtype.UUI
 	return items, nil
 }
 
+const closeFoldersListingOnlyTeam = `-- name: CloseFoldersListingOnlyTeam :many
+UPDATE folders f SET admins_only = true, updated_at = now()
+FROM folder_permissions p JOIN teams t ON t.id = p.team_id
+WHERE p.folder_id = f.id AND p.team_id = $1 AND NOT f.admins_only
+  AND NOT EXISTS (SELECT 1 FROM folder_permissions o WHERE o.folder_id = f.id AND o.team_id IS DISTINCT FROM $1)
+RETURNING f.id, f.title, p.level, t.name AS team_name
+`
+
+type CloseFoldersListingOnlyTeamRow struct {
+	ID       pgtype.UUID
+	Title    string
+	Level    string
+	TeamName string
+}
+
+func (q *Queries) CloseFoldersListingOnlyTeam(ctx context.Context, teamID pgtype.UUID) ([]CloseFoldersListingOnlyTeamRow, error) {
+	rows, err := q.db.Query(ctx, closeFoldersListingOnlyTeam, teamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CloseFoldersListingOnlyTeamRow
+	for rows.Next() {
+		var i CloseFoldersListingOnlyTeamRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Level,
+			&i.TeamName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createFolder = `-- name: CreateFolder :one
 INSERT INTO folders (title, created_by_kind, created_by_id, created_by_name)
 VALUES ($1, $2, $3, $4)
@@ -116,7 +156,8 @@ SELECT
   EXISTS (SELECT 1 FROM folder_permissions p WHERE p.folder_id = f.id)::boolean AS listed,
   ARRAY(
     SELECT p.level FROM folder_permissions p
-    WHERE p.folder_id = f.id AND (p.user_id = $1::uuid OR p.group_name = ANY($2::text[]))
+    WHERE p.folder_id = f.id AND (p.user_id = $1::uuid OR p.group_name = ANY($2::text[])
+      OR p.team_id IN (SELECT tm.team_id FROM team_members tm WHERE tm.user_id = $1::uuid))
   )::text[] AS grants,
   coalesce(f.created_by_kind = $3::text AND f.created_by_id = $4::uuid, false)::boolean AS creator
 FROM dashboards d
@@ -261,7 +302,8 @@ SELECT f.id,
   EXISTS (SELECT 1 FROM folder_permissions p WHERE p.folder_id = f.id)::boolean AS listed,
   ARRAY(
     SELECT p.level FROM folder_permissions p
-    WHERE p.folder_id = f.id AND (p.user_id = $1::uuid OR p.group_name = ANY($2::text[]))
+    WHERE p.folder_id = f.id AND (p.user_id = $1::uuid OR p.group_name = ANY($2::text[])
+      OR p.team_id IN (SELECT tm.team_id FROM team_members tm WHERE tm.user_id = $1::uuid))
   )::text[] AS grants,
   coalesce(f.created_by_kind = $3::text AND f.created_by_id = $4::uuid, false)::boolean AS creator
 FROM folders f
@@ -363,14 +405,15 @@ func (q *Queries) GetFolder(ctx context.Context, id pgtype.UUID) (Folder, error)
 }
 
 const insertFolderPermission = `-- name: InsertFolderPermission :exec
-INSERT INTO folder_permissions (folder_id, user_id, group_name, level, created_by_id)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO folder_permissions (folder_id, user_id, group_name, team_id, level, created_by_id)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertFolderPermissionParams struct {
 	FolderID    pgtype.UUID
 	UserID      pgtype.UUID
 	GroupName   pgtype.Text
+	TeamID      pgtype.UUID
 	Level       string
 	CreatedByID pgtype.UUID
 }
@@ -380,6 +423,7 @@ func (q *Queries) InsertFolderPermission(ctx context.Context, arg InsertFolderPe
 		arg.FolderID,
 		arg.UserID,
 		arg.GroupName,
+		arg.TeamID,
 		arg.Level,
 		arg.CreatedByID,
 	)
@@ -396,8 +440,8 @@ SELECT f.id, f.title, f.general, f.created_by_kind, f.created_by_id, f.created_b
       FROM folder_permissions p JOIN users u ON u.id = p.user_id
       WHERE p.folder_id = f.id
       UNION ALL
-      SELECT 1, p.group_name FROM folder_permissions p
-      WHERE p.folder_id = f.id AND p.group_name IS NOT NULL
+      SELECT 1, coalesce(t.name, p.group_name) FROM folder_permissions p LEFT JOIN teams t ON t.id = p.team_id
+      WHERE p.folder_id = f.id AND p.user_id IS NULL
     ) g
     ORDER BY g.kind, lower(g.name), g.name
     LIMIT 5
@@ -450,18 +494,21 @@ func (q *Queries) ListFolderDetails(ctx context.Context, ids []pgtype.UUID) ([]L
 }
 
 const listFolderGrantsForAudit = `-- name: ListFolderGrantsForAudit :many
-SELECT p.user_id, p.group_name, p.level, coalesce(u.name, '')::text AS user_name
+SELECT p.user_id, p.group_name, p.team_id, p.level, coalesce(u.name, '')::text AS user_name, coalesce(t.name, '')::text AS team_name
 FROM folder_permissions p
 LEFT JOIN users u ON u.id = p.user_id
+LEFT JOIN teams t ON t.id = p.team_id
 WHERE p.folder_id = $1
-ORDER BY (p.group_name IS NOT NULL), p.group_name, p.user_id
+ORDER BY (p.user_id IS NULL), coalesce(t.name, p.group_name), p.team_id, p.user_id
 `
 
 type ListFolderGrantsForAuditRow struct {
 	UserID    pgtype.UUID
 	GroupName pgtype.Text
+	TeamID    pgtype.UUID
 	Level     string
 	UserName  string
+	TeamName  string
 }
 
 func (q *Queries) ListFolderGrantsForAudit(ctx context.Context, folderID pgtype.UUID) ([]ListFolderGrantsForAuditRow, error) {
@@ -476,8 +523,10 @@ func (q *Queries) ListFolderGrantsForAudit(ctx context.Context, folderID pgtype.
 		if err := rows.Scan(
 			&i.UserID,
 			&i.GroupName,
+			&i.TeamID,
 			&i.Level,
 			&i.UserName,
+			&i.TeamName,
 		); err != nil {
 			return nil, err
 		}
@@ -490,25 +539,29 @@ func (q *Queries) ListFolderGrantsForAudit(ctx context.Context, folderID pgtype.
 }
 
 const listFolderPermissions = `-- name: ListFolderPermissions :many
-SELECT p.user_id, p.group_name, p.level,
+SELECT p.user_id, p.group_name, p.team_id, p.level,
+  coalesce(t.name, '')::text AS team_name,
   coalesce(nullif(u.name, ''), u.email, '')::text AS user_name,
   coalesce(u.email, '')::text AS user_email,
   coalesce(wm.role, '')::text AS user_role,
-  CASE WHEN p.group_name IS NULL THEN 0
-    ELSE (SELECT count(*) FROM users m WHERE p.group_name = ANY(m.groups)
-      OR EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = m.id AND t.name = p.group_name))
+  CASE WHEN p.team_id IS NOT NULL THEN (SELECT count(*) FROM team_members tm WHERE tm.team_id = p.team_id)
+    WHEN p.group_name IS NOT NULL THEN (SELECT count(*) FROM users m WHERE p.group_name = ANY(m.groups))
+    ELSE 0
   END::integer AS member_count
 FROM folder_permissions p
 LEFT JOIN users u ON u.id = p.user_id
+LEFT JOIN teams t ON t.id = p.team_id
 LEFT JOIN workspace_members wm ON wm.user_id = u.id AND wm.state = 'active' AND wm.workspace_id = current_setting('observebase.workspace_id')::uuid
 WHERE p.folder_id = $1
-ORDER BY (p.group_name IS NOT NULL), lower(coalesce(nullif(u.name, ''), u.email, p.group_name)), p.created_at
+ORDER BY (p.user_id IS NULL), lower(coalesce(nullif(u.name, ''), u.email, t.name, p.group_name)), p.created_at
 `
 
 type ListFolderPermissionsRow struct {
 	UserID      pgtype.UUID
 	GroupName   pgtype.Text
+	TeamID      pgtype.UUID
 	Level       string
+	TeamName    string
 	UserName    string
 	UserEmail   string
 	UserRole    string
@@ -527,7 +580,9 @@ func (q *Queries) ListFolderPermissions(ctx context.Context, folderID pgtype.UUI
 		if err := rows.Scan(
 			&i.UserID,
 			&i.GroupName,
+			&i.TeamID,
 			&i.Level,
+			&i.TeamName,
 			&i.UserName,
 			&i.UserEmail,
 			&i.UserRole,
@@ -579,6 +634,18 @@ func (q *Queries) LockFoldersListing(ctx context.Context, userID pgtype.UUID) er
 	return err
 }
 
+const lockFoldersListingTeam = `-- name: LockFoldersListingTeam :exec
+SELECT f.id FROM folders f
+WHERE EXISTS (SELECT 1 FROM folder_permissions p WHERE p.folder_id = f.id AND p.team_id = $1)
+ORDER BY f.id
+FOR UPDATE
+`
+
+func (q *Queries) LockFoldersListingTeam(ctx context.Context, teamID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockFoldersListingTeam, teamID)
+	return err
+}
+
 const renameFolder = `-- name: RenameFolder :one
 UPDATE folders SET title = $1, updated_at = now()
 WHERE id = $2 AND NOT general AND NOT personal
@@ -622,6 +689,18 @@ type SetFolderAdminsOnlyParams struct {
 func (q *Queries) SetFolderAdminsOnly(ctx context.Context, arg SetFolderAdminsOnlyParams) error {
 	_, err := q.db.Exec(ctx, setFolderAdminsOnly, arg.AdminsOnly, arg.ID)
 	return err
+}
+
+const teamForGroupName = `-- name: TeamForGroupName :one
+SELECT t.id FROM teams t
+WHERE t.name = $1 AND NOT EXISTS (SELECT 1 FROM users u WHERE $1 = ANY(u.groups))
+`
+
+func (q *Queries) TeamForGroupName(ctx context.Context, name string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, teamForGroupName, name)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const usersByEmail = `-- name: UsersByEmail :many

@@ -8,6 +8,7 @@ export type PutEntry = {
   user_id?: string
   email?: string
   group?: string
+  team_id?: string
   level: Level
 }
 
@@ -72,13 +73,17 @@ export function parseGrantee(text: string): GranteeInput | { error: string } {
 export function entryKey(entry: Entry): string {
   return entry.kind === "user" && entry.user !== undefined
     ? `user:${entry.user.id}`
-    : `group:${entry.group ?? ""}`
+    : entry.team_id !== undefined
+      ? `team:${entry.team_id}`
+      : `group:${entry.group ?? ""}`
 }
 
 function putEntry(entry: Entry, level: Level = entry.level): PutEntry {
   return entry.kind === "user" && entry.user !== undefined
     ? { user_id: entry.user.id, level }
-    : { group: entry.group ?? "", level }
+    : entry.team_id !== undefined
+      ? { team_id: entry.team_id, level }
+      : { group: entry.group ?? "", level }
 }
 
 function withGrantee(

@@ -35,6 +35,9 @@ func recordFolder(ctx context.Context, q *dbsqlc.Queries, action audit.Action, i
 type grantRow = dbsqlc.ListFolderGrantsForAuditRow
 
 func grantKey(r grantRow) string {
+	if r.TeamID.Valid {
+		return "team:" + r.TeamID.String()
+	}
 	if r.GroupName.Valid {
 		return "group:" + r.GroupName.String
 	}
@@ -42,6 +45,9 @@ func grantKey(r grantRow) string {
 }
 
 func recordedGrantOf(r grantRow) recordedGrant {
+	if r.TeamID.Valid {
+		return recordedGrant{Kind: "group", ID: r.TeamID.String(), Name: r.TeamName, Level: r.Level}
+	}
 	if r.GroupName.Valid {
 		return recordedGrant{Kind: "group", Name: r.GroupName.String, Level: r.Level}
 	}

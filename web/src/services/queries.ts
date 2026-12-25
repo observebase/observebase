@@ -105,10 +105,11 @@ export function useDeleteService(id: string) {
   return useMutation({
     mutationFn: () =>
       api.DELETE("/services/{id}", { params: { path: { id } } }).then(unwrap),
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: serviceKeys.detail(id) })
-      return queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: serviceKeys.all,
+        refetchType: "none",
+      }),
   })
 }
 

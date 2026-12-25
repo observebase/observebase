@@ -1,21 +1,14 @@
-import { useId, useState, type ReactNode } from "react"
+import { useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { Field, Pick, type Item } from "@/components/pick"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { UnitInput } from "@/components/ui/unit-input"
 import { datasourcesQuery } from "@/datasources/queries"
 import { foldersQuery } from "@/folders/queries"
 import { sameJson } from "@/lib/json"
-import { cn } from "@/lib/utils"
 import {
   eventTypeLabels,
   toggleEventType,
@@ -31,8 +24,6 @@ import {
 } from "./trigger-form-state"
 import { signalText, signalUnit } from "./trigger-text"
 import type { CreateTrigger } from "./triggers"
-
-type Item<T extends string> = { value: T; label: string }
 
 const scopeItems: readonly Item<ScopeKind>[] = [
   { value: "any", label: "Anything the owner can see" },
@@ -51,54 +42,6 @@ const comparisonItems: readonly Item<TriggerFormState["comparison"]>[] = [
   { value: "above", label: "above" },
   { value: "below", label: "below" },
 ]
-
-function Pick<T extends string>({
-  label,
-  value,
-  items,
-  onChange,
-  className = "min-w-40",
-}: {
-  label: string
-  value: T
-  items: readonly Item<T>[]
-  onChange: (next: T) => void
-  className?: string
-}) {
-  return (
-    <Select
-      items={items}
-      value={value}
-      onValueChange={(next: string | null) => {
-        const chosen = items.find((item) => item.value === next)
-        if (chosen !== undefined) onChange(chosen.value)
-      }}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className={cn(className, "bg-background")}
-      >
-        <SelectValue placeholder={label} />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} align="start">
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-    </div>
-  )
-}
 
 type Change = (patch: Partial<TriggerFormState>) => void
 

@@ -22,6 +22,11 @@ Each such change is listed under "Breaking changes" with what to do.
 - Deleting a user group removes its folder access.
   A folder that listed only that group is then open to Admins alone.
 
+### Fixed
+
+- A file that a tool of an MCP source returns as a text resource, such as `get_file_contents` of GitHub's MCP server, now reaches the agent.
+  Before, it was left out as a part that is not text.
+
 ### Breaking changes
 
 - `GET /folders/{id}/permissions` returns `team_id` beside `group` for a user group.

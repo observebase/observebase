@@ -49,6 +49,7 @@ type webhookJSON struct {
 	Format              string       `json:"format"`
 	EventTypes          []string     `json:"event_types"`
 	AssignedTo          *string      `json:"assigned_to"`
+	AllowPrivate        bool         `json:"allow_private"`
 	Owner               actor.JSON   `json:"owner"`
 	Enabled             bool         `json:"enabled"`
 	State               string       `json:"state"`
@@ -95,7 +96,7 @@ type deliveryJSON struct {
 
 func newWebhookJSON(w Webhook) webhookJSON {
 	out := webhookJSON{
-		ID: w.ID, Name: w.Name, URL: w.URL, Format: w.Format, EventTypes: w.EventTypes, AssignedTo: httpapi.OptionalString(w.AssignedTo), Owner: w.Owner.JSON(), Enabled: w.Enabled, State: stateOf(w.Enabled, w.ConsecutiveFailures),
+		ID: w.ID, Name: w.Name, URL: w.URL, Format: w.Format, EventTypes: w.EventTypes, AssignedTo: httpapi.OptionalString(w.AssignedTo), AllowPrivate: w.AllowPrivate, Owner: w.Owner.JSON(), Enabled: w.Enabled, State: stateOf(w.Enabled, w.ConsecutiveFailures),
 		DisabledReason: httpapi.OptionalString(w.DisabledReason), ConsecutiveFailures: w.ConsecutiveFailures,
 		NextAttemptAt: httpapi.FormatTime(w.NextAttemptAt), CreatedAt: httpapi.FormatTime(w.CreatedAt), UpdatedAt: httpapi.FormatTime(w.UpdatedAt),
 	}
@@ -141,11 +142,12 @@ func (h *Handler) list(c *gin.Context) {
 
 func (h *Handler) create(c *gin.Context) {
 	var body struct {
-		Name       *string   `json:"name"`
-		URL        *string   `json:"url"`
-		Format     *string   `json:"format"`
-		EventTypes *[]string `json:"event_types"`
-		AssignedTo *string   `json:"assigned_to"`
+		Name         *string   `json:"name"`
+		URL          *string   `json:"url"`
+		Format       *string   `json:"format"`
+		EventTypes   *[]string `json:"event_types"`
+		AssignedTo   *string   `json:"assigned_to"`
+		AllowPrivate bool      `json:"allow_private"`
 	}
 	if !httpapi.DecodeBody(c, &body, maxBodyBytes) {
 		return
@@ -154,7 +156,7 @@ func (h *Handler) create(c *gin.Context) {
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "name, url and event_types are required")
 		return
 	}
-	created, err := h.svc.Create(c.Request.Context(), httpapi.Caller(c), Input{Name: *body.Name, URL: *body.URL, Format: deref(body.Format), EventTypes: *body.EventTypes, AssignedTo: deref(body.AssignedTo)})
+	created, err := h.svc.Create(c.Request.Context(), httpapi.Caller(c), Input{Name: *body.Name, URL: *body.URL, Format: deref(body.Format), EventTypes: *body.EventTypes, AssignedTo: deref(body.AssignedTo), AllowPrivate: body.AllowPrivate})
 	if err != nil {
 		h.fail(c, "create webhook", err)
 		return
@@ -168,18 +170,19 @@ func (h *Handler) update(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Name       *string   `json:"name"`
-		URL        *string   `json:"url"`
-		Format     *string   `json:"format"`
-		EventTypes *[]string `json:"event_types"`
-		AssignedTo *string   `json:"assigned_to"`
-		Enabled    *bool     `json:"enabled"`
-		Owner      *string   `json:"owner"`
+		Name         *string   `json:"name"`
+		URL          *string   `json:"url"`
+		Format       *string   `json:"format"`
+		EventTypes   *[]string `json:"event_types"`
+		AssignedTo   *string   `json:"assigned_to"`
+		AllowPrivate *bool     `json:"allow_private"`
+		Enabled      *bool     `json:"enabled"`
+		Owner        *string   `json:"owner"`
 	}
 	if !httpapi.DecodeBody(c, &body, maxBodyBytes) {
 		return
 	}
-	updated, err := h.svc.Update(c.Request.Context(), httpapi.Caller(c), id, Patch{Name: body.Name, URL: body.URL, Format: body.Format, EventTypes: body.EventTypes, AssignedTo: body.AssignedTo, Enabled: body.Enabled, Owner: body.Owner})
+	updated, err := h.svc.Update(c.Request.Context(), httpapi.Caller(c), id, Patch{Name: body.Name, URL: body.URL, Format: body.Format, EventTypes: body.EventTypes, AssignedTo: body.AssignedTo, AllowPrivate: body.AllowPrivate, Enabled: body.Enabled, Owner: body.Owner})
 	if err != nil {
 		h.fail(c, "update webhook", err)
 		return
@@ -285,10 +288,14 @@ func (h *Handler) fail(c *gin.Context, action string, err error) {
 		httpapi.AbortError(c, http.StatusConflict, "secret_unreadable", err.Error())
 	case errors.Is(err, ErrNothingToSkip):
 		httpapi.AbortError(c, http.StatusConflict, "nothing_to_skip", "the webhook has no failing event to skip; skipping applies only while it is retrying")
+	case errors.Is(err, ErrChanged):
+		httpapi.AbortError(c, http.StatusConflict, "webhook_changed", err.Error())
 	case errors.Is(err, ErrBusy):
 		httpapi.AbortError(c, http.StatusConflict, "webhook_busy", err.Error())
 	case errors.Is(err, ErrTooMany):
 		httpapi.AbortError(c, http.StatusUnprocessableEntity, "too_many_webhooks", "at most 20 webhooks can be set up")
+	case errors.Is(err, egress.ErrPrivateAddress):
+		httpapi.AbortError(c, http.StatusForbidden, egress.CodePrivateAddress, egress.ErrPrivateAddress.Error())
 	case errors.Is(err, egress.ErrNotAllowed) && errors.As(err, &hostErr):
 		httpapi.AbortError(c, http.StatusForbidden, "outbound_domain_not_allowed", hostErr.Host+" is not on the outbound allowlist.")
 	default:

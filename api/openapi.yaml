@@ -12159,7 +12159,7 @@ components:
     Webhook:
       type: object
       additionalProperties: false
-      required: [id, name, url, format, event_types, assigned_to, owner, enabled, state, disabled_reason, disabled_at, consecutive_failures, next_attempt_at, waiting_events, created_at, updated_at]
+      required: [id, name, url, format, event_types, assigned_to, allow_private, owner, enabled, state, disabled_reason, disabled_at, consecutive_failures, next_attempt_at, waiting_events, created_at, updated_at]
       properties:
         id:
           type: string
@@ -12171,7 +12171,7 @@ components:
         url:
           type: string
           maxLength: 2048
-          description: The https address events are posted to.
+          description: The address events are posted to.
         format:
           $ref: "#/components/schemas/WebhookFormat"
         event_types:
@@ -12188,6 +12188,9 @@ components:
             `agent:<id>`, `mcp:<id>` for a connected agent's grant or `service_account:<id>`.
             Null sends every chosen type.
             Matches nothing once the agent is deleted.
+        allow_private:
+          type: boolean
+          description: Whether the address may be on a private network, use plain HTTP and use any port.
         owner:
           $ref: "#/components/schemas/Actor"
         enabled:
@@ -12826,7 +12829,9 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
-          description: An https address on port 443 with a domain name, no user info and no fragment.
+          description: >-
+            An https address on port 443 with a domain name, no user info and no fragment.
+            With `allow_private`, plain HTTP and other ports are accepted too.
         format:
           $ref: "#/components/schemas/WebhookFormat"
         event_types:
@@ -12842,6 +12847,10 @@ components:
             Sends only the `run.*` events of runs this agent took:
             `agent:<id>`, `mcp:<id>` for a connected agent's grant or `service_account:<id>`.
             Leave it out to send every chosen type.
+        allow_private:
+          type: boolean
+          default: false
+          description: Lets the webhook reach a private address, use plain HTTP and use any port.
     UpdateWebhookRequest:
       type: object
       additionalProperties: false
@@ -12866,6 +12875,9 @@ components:
         assigned_to:
           type: string
           description: As when creating. Empty clears it.
+        allow_private:
+          type: boolean
+          description: As when creating. Turning it off is refused while the address needs it.
         enabled:
           type: boolean
         owner:

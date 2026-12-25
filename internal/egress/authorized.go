@@ -15,11 +15,7 @@ func (c *Client) FetchAuthorized(ctx context.Context, req AuthorizedRequest) ([]
 		return nil, ErrInvalidURL
 	}
 	u.Fragment, u.RawFragment = "", ""
-	hostRule := hostOf
-	if req.Reach != ReachPublic {
-		hostRule = anyPortHostOf
-	}
-	host, err := hostRule(u)
+	host, err := req.Reach.hostOf(u)
 	if err != nil {
 		return nil, err
 	}

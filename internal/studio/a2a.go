@@ -104,14 +104,7 @@ type connection struct {
 	granted      bool
 }
 
-func (c connection) reach() egress.Reach { return A2AReach(c.allowPrivate, c.granted) }
-
-func A2AReach(allowPrivate, granted bool) egress.Reach {
-	if !allowPrivate {
-		return egress.ReachPublic
-	}
-	return egress.ReachOf(granted)
-}
+func (c connection) reach() egress.Reach { return egress.ReachFor(c.allowPrivate, c.granted) }
 
 type fetched struct {
 	card   a2a.Card

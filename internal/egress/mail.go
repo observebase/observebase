@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/smtp"
 	"net/textproto"
@@ -21,7 +22,8 @@ const (
 	MailTLS      = "tls"
 	MailPlain    = "none"
 
-	mailTimeout = 30 * time.Second
+	mailTimeout    = 30 * time.Second
+	maxMailReplies = 1 << 20
 )
 
 var (
@@ -70,7 +72,8 @@ func (c *Client) SendMail(ctx context.Context, m Mail) error {
 	if !list.Allows(host) {
 		return &HostError{Host: host, Err: ErrNotAllowed}
 	}
-	if m.Security == MailPlain && m.Username != "" {
+	encrypted := m.Security == MailTLS || m.Security == MailStartTLS
+	if !encrypted && (m.Security != MailPlain || m.Username != "") {
 		return &MailError{Kind: ErrMailTLS}
 	}
 	t := &trail{list: list, hosts: []string{host}}
@@ -100,7 +103,7 @@ func (c *Client) SendMail(ctx context.Context, m Mail) error {
 	config := transport.TLSClientConfig.Clone()
 	config.ServerName = host
 	config.NextProtos = nil
-	err = m.deliver(ctx, conn, host, config)
+	err = m.deliver(ctx, &cappedConn{Conn: conn, replies: io.LimitReader(conn, maxMailReplies)}, host, config)
 	var refused *MailError
 	switch {
 	case err == nil:
@@ -112,6 +115,13 @@ func (c *Client) SendMail(ctx context.Context, m Mail) error {
 	}
 	return t.fail(err)
 }
+
+type cappedConn struct {
+	net.Conn
+	replies io.Reader
+}
+
+func (c *cappedConn) Read(p []byte) (int, error) { return c.replies.Read(p) }
 
 func (m Mail) deliver(ctx context.Context, conn net.Conn, host string, config *tls.Config) error {
 	if m.Security == MailTLS {

@@ -98,6 +98,11 @@ function LoadedAlert({ alert }: { alert: Alert }) {
           <RelativeTime iso={alert.received_at} />
         </Fact>
         <Fact label="Times fired">{alert.count}</Fact>
+        {url === "" ? null : (
+          <Fact label="Alerting tool">
+            {new URL(url, location.origin).host}
+          </Fact>
+        )}
       </dl>
       <Pairs title="Labels" pairs={alert.labels} />
       <Pairs title="Annotations" pairs={alert.annotations} />

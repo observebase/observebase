@@ -218,6 +218,7 @@ export function resizeItemPushing(
   )
   for (const collision of collisions) {
     if (collision.moved) continue
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- react-grid-layout has no replacement before 3.0
     result = moveElement(
       result,
       collision,
@@ -244,6 +245,7 @@ export function moveItemHorizontally(
   const x = clamp(item.x + direction, 0, columns - item.w)
   if (x === item.x) return layout
   return settle(
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- react-grid-layout has no replacement before 3.0
     moveElement(working, item, x, item.y, true, false, "vertical", columns),
     membership
   )

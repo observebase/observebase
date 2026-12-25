@@ -49,6 +49,16 @@ export const verdictStatus: Record<
   fix_alert: { tone: "none", label: "Fix the alert" },
 }
 
+export const recoveryStatus: Record<
+  NonNullable<Alert["recovery"]>["result"],
+  { tone: StatusTone; label: string }
+> = {
+  pending: { tone: "none", label: "Due" },
+  recovered: { tone: "ok", label: "Recovered" },
+  not_recovered: { tone: "critical", label: "Not recovered" },
+  unknown: { tone: "warning", label: "Unknown" },
+}
+
 export const emptyTitles: Record<AlertStateFilter, string> = {
   firing: "No alerts are firing.",
   resolved: "No resolved alerts.",

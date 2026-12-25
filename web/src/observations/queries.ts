@@ -485,6 +485,19 @@ export function useAddBlock(id: string) {
   )
 }
 
+export function useDraftPostmortem(id: string) {
+  return useBlockMutation(
+    id,
+    () =>
+      api
+        .POST("/observations/{id}/postmortem-draft", {
+          params: { path: { id } },
+        })
+        .then(unwrap),
+    () => {}
+  )
+}
+
 export function useAddBlockTo() {
   return useBlockMutation(
     ({ observationId }: AddBlockInput & { observationId: string }) =>
@@ -596,25 +609,33 @@ export function useObservationLive(
 ) {
   const queryClient = useQueryClient()
   const discussion = threadKeys.list(`observation:${observation.id}`)
+  const timeline = observationKeys.timeline(observation.id)
+  const followUps = observationKeys.followUps(observation.id)
   useActivitySubscription({
     folderId: observation.folder_id,
     onEvent: (event) => {
       const touched = touchesObservation(event, observation)
+      if (touched !== null) {
+        void queryClient.invalidateQueries({ queryKey: timeline })
+      }
       if (touched === "observation" || touched === "both") {
         void queryClient.invalidateQueries({
           queryKey: observationKeys.one(observation.id),
           exact: true,
         })
+        void queryClient.invalidateQueries({ queryKey: followUps })
       }
       if (touched === "discussion" || touched === "both") {
         void queryClient.invalidateQueries({ queryKey: discussion })
       }
     },
     onGap: () => {
+      void queryClient.invalidateQueries({ queryKey: timeline })
       void queryClient.invalidateQueries({
         queryKey: observationKeys.one(observation.id),
         exact: true,
       })
+      void queryClient.invalidateQueries({ queryKey: followUps })
       void queryClient.invalidateQueries({ queryKey: discussion })
     },
   })

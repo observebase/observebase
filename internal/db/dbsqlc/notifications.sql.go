@@ -315,7 +315,7 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 }
 
 const listNotifiedAlerts = `-- name: ListNotifiedAlerts :many
-SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id FROM alerts WHERE id = ANY($1::uuid[]) ORDER BY started_at DESC, id LIMIT $2
+SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at FROM alerts WHERE id = ANY($1::uuid[]) ORDER BY started_at DESC, id LIMIT $2
 `
 
 type ListNotifiedAlertsParams struct {
@@ -352,6 +352,8 @@ func (q *Queries) ListNotifiedAlerts(ctx context.Context, arg ListNotifiedAlerts
 			&i.Count,
 			&i.CreatedAt,
 			&i.WorkspaceID,
+			&i.Recovery,
+			&i.RecoveryAt,
 		); err != nil {
 			return nil, err
 		}

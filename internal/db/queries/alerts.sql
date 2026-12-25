@@ -51,3 +51,19 @@ LEFT JOIN agents g ON g.id = r.agent_id
 WHERE v.alert_id = @alert_id AND (@admin_only_too::boolean OR NOT (f.admins_only OR run_answer_kept_with_admins(r.id, '{}')))
 ORDER BY v.created_at DESC, v.run_id
 LIMIT @row_limit;
+
+-- name: SetAlertRecovery :one
+UPDATE alerts SET recovery = sqlc.narg('recovery'), recovery_at = sqlc.narg('recovery_at')
+WHERE id = @id
+RETURNING *;
+
+-- name: ListDueAlertRecoveries :many
+SELECT * FROM alerts
+WHERE recovery = 'pending' AND recovery_at <= @now
+ORDER BY recovery_at, id
+LIMIT @row_limit;
+
+-- name: FinishAlertRecovery :one
+UPDATE alerts SET recovery = @recovery::text, recovery_at = @checked_at
+WHERE id = @id AND recovery = 'pending' AND recovery_at = @due_at
+RETURNING *;

@@ -55,7 +55,7 @@ func readReport(in Incoming, now time.Time) (report, bool) {
 	}
 	labels, annotations := pairs(in.Labels, maxLabelRunes), pairs(in.Annotations, maxTextRunes)
 	r := report{
-		fingerprint: fingerprintOf(in.Labels),
+		fingerprint: FingerprintOf(in.Labels),
 		title:       titleOf(labels, annotations),
 		summary:     cmp.Or(annotations["summary"], annotations["description"], annotations["message"]),
 		severity:    shorten(oneLine(strings.ToLower(labels["severity"])), maxSeverityRunes),
@@ -70,7 +70,7 @@ func readReport(in Incoming, now time.Time) (report, bool) {
 	return r, true
 }
 
-func fingerprintOf(labels map[string]string) string {
+func FingerprintOf(labels map[string]string) string {
 	raw, _ := json.Marshal(labels)
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])

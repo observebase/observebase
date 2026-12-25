@@ -183,6 +183,7 @@ var catalog = map[Action]Spec{
 	"alert.open":                  change(CategoryContent, alertKeys),
 	"alert.resolve":               change(CategoryContent, alertKeys),
 	"alert.give_verdict":          change(CategoryContent, alertKeys, []string{"verdict", "run_id"}),
+	"alert.check_recovery":        change(CategoryContent, alertKeys, []string{"result"}),
 	"alert_rule.create":           change(CategoryContent, alertRuleKeys),
 	"alert_rule.update":           change(CategoryContent, alertRuleKeys),
 	"alert_rule.delete":           change(CategoryContent, alertRuleKeys),

@@ -33,6 +33,9 @@ func startJobs(ctx context.Context, e *startedEdition, stopping *stops) (*schedu
 	jobs.Register("activity_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, activity.PruneJob(e.database, e.settings)))
 	jobs.Register("alerts_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, alerts.PruneJob(e.database)))
 	jobs.Register("alert_rules", time.Minute, scheduler.PerWorkspace(e.sets.Served, e.alertRules.CheckDue))
+	jobs.Register("alert_recovery", time.Minute, scheduler.PerWorkspace(e.sets.Served, func(ctx context.Context) error {
+		return e.alerts.CheckRecoveries(ctx, e.alertRules.Recheck)
+	}))
 	jobs.Register("trash_purge", 24*time.Hour, scheduler.PerWorkspace(e.sets.Kept, e.trash.PurgeJob))
 	jobs.Register("audit_partitions", 24*time.Hour, e.recorder.PartitionJob())
 	jobs.Register("run_event_partitions", 24*time.Hour, e.runEvents.Job())

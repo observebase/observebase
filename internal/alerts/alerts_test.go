@@ -156,7 +156,7 @@ func TestAnAlertResolvesAndOpensAgainWhenItFiresAnew(t *testing.T) {
 	for _, line := range e.events() {
 		types = append(types, strings.Fields(line)[0])
 	}
-	if got := strings.Join(types, " "); got != "alert.opened alert.resolved alert.opened" {
+	if got := strings.Join(types, " "); got != "alert.opened alert.resolved alert.opened alert.recovery_checked" {
 		t.Errorf("events = %s", got)
 	}
 }

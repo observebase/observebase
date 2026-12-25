@@ -432,6 +432,7 @@ Every path is under `/api/v1`.
 | `PUT /observations/{id}/layout` | `arrange_blocks` | `observebase o arrange` |
 | `POST /observations/{id}/move` | `move_observation` | `observebase o move` |
 | `POST /observations/{id}/pin` | `pin_observation` | `observebase o pin` |
+| `POST /observations/{id}/postmortem-draft` | Planned | Planned |
 | `DELETE /observations/{id}/public-links/{link_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase o rca-links revoke` |
 | `PATCH /observations/{id}/public-links/{link_id}` | Planned | `observebase o rca-links update` |
 | `GET /observations/{id}/rcas` | `list_rcas` | `observebase o rcas` |
@@ -444,7 +445,7 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/reopen` | `reopen_observation` | `observebase o reopen` |
 | `POST /observations/{id}/resolve` | `resolve_observation` | `observebase o resolve` |
 | `POST /observations/{id}/restore` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase trash restore` |
-| `GET /observations/{id}/timeline` | Planned | Planned |
+| `GET /observations/{id}/timeline` | `get_observation_timeline` | `observebase o timeline` |
 | `GET /outbound-domains` | Human-only: [Administration](#administration) | Planned |
 | `POST /outbound-domains` | Human-only: [Administration](#administration) | Human-only: [Kept in the browser](#kept-in-the-browser) |
 | `DELETE /outbound-domains/{domain}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Human-only: [Kept in the browser](#kept-in-the-browser) |

@@ -41,12 +41,12 @@ func CausesMarkdown(causes []Cause) string {
 }
 
 func causeLine(c Cause, all []Cause) string {
-	head := []string{"**" + escape(c.Component.Text()) + "**"}
+	head := []string{"**" + EscapeMarkdown(c.Component.Text()) + "**"}
 	if c.Component.Kind != "" && c.Component.Kind != "other" {
 		head = append(head, c.Component.Kind)
 	}
 	if c.KnockOnOf != nil && *c.KnockOnOf < len(all) {
-		head = append(head, "knock-on of "+escape(all[*c.KnockOnOf].Component.Text()))
+		head = append(head, "knock-on of "+EscapeMarkdown(all[*c.KnockOnOf].Component.Text()))
 	}
 	switch {
 	case c.Band != "" && c.Score != nil:
@@ -54,11 +54,11 @@ func causeLine(c Cause, all []Cause) string {
 	case c.Estimate != "":
 		head = append(head, "estimated "+c.Estimate+", not scored")
 	}
-	parts := []string{strings.Join(head, " · ") + ": " + sentenceOf(escape(c.Mechanism))}
+	parts := []string{strings.Join(head, " · ") + ": " + sentenceOf(EscapeMarkdown(c.Mechanism))}
 	if t := c.Trigger; t != nil {
-		trigger := "Trigger: " + strings.ReplaceAll(t.Kind, "_", " ") + " " + escape(t.Key)
+		trigger := "Trigger: " + strings.ReplaceAll(t.Kind, "_", " ") + " " + EscapeMarkdown(t.Key)
 		if t.Value != "" {
-			trigger += " = " + escape(t.Value)
+			trigger += " = " + EscapeMarkdown(t.Value)
 		}
 		parts = append(parts, trigger+".")
 	}
@@ -68,7 +68,7 @@ func causeLine(c Cause, all []Cause) string {
 	return strings.Join(parts, " ")
 }
 
-func escape(text string) string {
+func EscapeMarkdown(text string) string {
 	return markdownEscaper.Replace(text)
 }
 

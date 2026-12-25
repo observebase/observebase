@@ -201,6 +201,8 @@ type Alert struct {
 	Count       int32
 	CreatedAt   pgtype.Timestamptz
 	WorkspaceID pgtype.UUID
+	Recovery    pgtype.Text
+	RecoveryAt  pgtype.Timestamptz
 }
 
 type AlertRule struct {

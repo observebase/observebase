@@ -16,6 +16,7 @@ import { appUrl } from "@/lib/workspace-base"
 
 import { DeleteObservationsDialog } from "./delete-dialog"
 import {
+  useDraftPostmortem,
   useMakeDashboard,
   usePinObservation,
   type Observation,
@@ -59,6 +60,7 @@ export function ObservationMenu({
 }) {
   const canMove = observation.allowed_actions.includes("move")
   const canDelete = observation.allowed_actions.includes("delete")
+  const canDraft = observation.allowed_actions.includes("update")
   const canPin = observation.can_pin
   const canMake = (observation.blocks ?? []).some(
     (block) => block.kind === "panel" && block.state === "live"
@@ -67,11 +69,12 @@ export function ObservationMenu({
   const navigate = useNavigate()
   const pin = usePinObservation(observation.id)
   const make = useMakeDashboard({ observationId: observation.id })
+  const draft = useDraftPostmortem(observation.id)
   const pinned = observation.pinned || pin.isSuccess
 
   return (
     <>
-      {canMove || canDelete || canPin || canMake || rca !== null ? (
+      {canDraft || canMove || canDelete || canPin || canMake || rca !== null ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -92,6 +95,20 @@ export function ObservationMenu({
                 {rca.label}
               </DropdownMenuItem>
             )}
+            {canDraft ? (
+              <DropdownMenuItem
+                disabled={draft.isPending}
+                onClick={() =>
+                  draft.mutate(undefined, {
+                    onSuccess: () =>
+                      toast.success("Added a postmortem draft to the page"),
+                    onError: (error) => toast.error(problemText(error)),
+                  })
+                }
+              >
+                Draft a postmortem
+              </DropdownMenuItem>
+            ) : null}
             {canPin ? (
               <DropdownMenuItem
                 disabled={pinned || pin.isPending}

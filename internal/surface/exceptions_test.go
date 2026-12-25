@@ -159,7 +159,7 @@ var exceptions = map[string]missing{
 	"DELETE /dashboards/{id}/public-links/{link_id}":                  {mcp: noDelete},
 	"PATCH /dashboards/{id}/public-links/{link_id}":                   {mcp: notBuilt},
 	"PATCH /observations/{id}/public-links/{link_id}":                 {mcp: notBuilt},
-	"GET /observations/{id}/timeline":                                 {mcp: notBuilt, cli: notBuilt},
+	"POST /observations/{id}/postmortem-draft":                        {mcp: notBuilt, cli: notBuilt},
 	"DELETE /dashboards/{id}/star":                                    {cli: notBuilt},
 	"DELETE /datasource-access-requests/{id}":                         {mcp: usersDecisions, cli: usersDecisions},
 	"DELETE /datasources/{uid}":                                       {mcp: noDelete},

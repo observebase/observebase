@@ -120,7 +120,7 @@ func (d *Dispatcher) withPush(run revisions.Run, rec *record, msg *a2a.Message) 
 	}
 	token, hash := a2a.NewPushToken()
 	rec.PushHash = hash
-	msg.Push = &a2a.Push{URL: d.pushTo.JoinPath("a2a", "push", run.WorkspaceID.String(), run.ID.String()).String(), Token: token}
+	msg.Push = &a2a.Push{URL: d.pushTo.JoinPath("a2a", "push", run.WorkspaceID.String(), run.ID.String()).String(), Token: token} //nolint:gosec // both segments are UUIDs
 }
 
 func (d *Dispatcher) send(ctx context.Context, agent a2a.Agent, msg a2a.Message) (a2a.Task, error) {

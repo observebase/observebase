@@ -60,7 +60,7 @@ knowledge:
     summary: Add a runbook or a lesson.
     description: >-
       Needs Edit on the General folder.
-      Only a signed-in user adds an entry directly.
+      Only a signed-in user adds an entry directly; an agent suggests one with `POST /knowledge/proposals`.
     requestBody:
       required: true
       content:
@@ -204,5 +204,137 @@ knowledge-id:
           application/json:
             schema:
               $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+knowledge-proposals:
+  get:
+    operationId: listKnowledgeProposals
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List suggested runbooks and lessons, newest first.
+    description: >-
+      Holds new entries and changes to existing ones, open by default.
+      A caller without View on the General folder gets an empty list.
+    parameters:
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum: [open, merged, discarded, all]
+          default: open
+      - name: knowledge_id
+        in: query
+        description: Only the suggestions about this entry.
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: cursor
+        in: query
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of proposals without their text.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/KnowledgeProposalList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: suggestKnowledge
+    x-audit: { action: proposal.open, target: { kind: proposal } }
+    summary: Suggest a runbook or a lesson, or a change to one.
+    description: >-
+      Needs Comment on the General folder.
+      The suggestion is a proposal: a user who can edit merges or discards it, and agents read it only once it is merged.
+      Another suggestion on the same entry by the same author, or in the same run, adds a revision to the open proposal.
+      At most 200 suggestions wait at once.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              knowledge_id:
+                type: string
+                format: uuid
+                description: The entry to change. Leave it out for a new entry, which needs `kind`, `title` and `body`.
+              version:
+                type: integer
+                minimum: 1
+                description: The version of the entry you read; needed with `knowledge_id`.
+              kind:
+                type: string
+                enum: [runbook, lesson]
+              title:
+                type: string
+                description: 1 to 120 visible characters on one line.
+              body:
+                type: string
+                description: 1 to 8000 characters of Markdown.
+              services:
+                type: array
+                maxItems: 10
+                items:
+                  type: string
+              summary:
+                type: string
+                maxLength: 200
+                description: Why the suggestion is worth keeping, on one line.
+    responses:
+      "201":
+        description: The proposal.
+        headers:
+          Location:
+            required: true
+            description: "`/api/v1/proposals/{id}` of the proposal."
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/KnowledgeProposal"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: |-
+          - `knowledge_changed`: the entry has another version than the one sent.
+          - `provisioned`: the entry comes from a file in the provisioning directory.
+          - `too_many_suggestions`: 200 suggestions already wait.
+          - `restricted_content`: the run read an Admins-only `datasource`, so its suggestion can't leave the Admins-only folders.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/KnowledgeChanged"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidKnowledge"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"

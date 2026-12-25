@@ -102,6 +102,9 @@ func TestColumnsRoundTripAndFeedTheAuditLog(t *testing.T) {
 	if !reflect.DeepEqual(by, want) {
 		t.Errorf("AuditBy = %+v, want %+v", by, want)
 	}
+	if ruled := (Columns{Kind: string(KindAlertRule), Name: "Errors"}).AuditBy(); ruled.Actor.Kind != audit.ActorSystem || ruled.Actor.Name != "Errors" {
+		t.Errorf("AuditBy of an alert rule = %+v, want the system by the rule's name", ruled.Actor)
+	}
 	noRun, err := Actor{Kind: auth.KindUser, ID: userID}.Columns()
 	if err != nil || noRun.RunID.Valid || noRun.Origin.Valid {
 		t.Errorf("no run columns = %+v, %v", noRun, err)

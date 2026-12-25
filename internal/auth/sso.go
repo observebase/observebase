@@ -34,6 +34,7 @@ type SignInIdentity struct {
 	EmailVerified bool
 	Name          string
 	Groups        []string
+	GroupsLeftOut bool
 }
 
 type SignInProvider interface {
@@ -142,6 +143,10 @@ func (s *Service) ssoCallback(c *gin.Context) {
 		return
 	}
 	if failure := s.emailRefusal(answered.Email, answered.EmailVerified); failure != nil {
+		s.refuse(c, failure)
+		return
+	}
+	if failure := s.groupsRefusal(answered.Email, answered.EmailVerified, answered.GroupsLeftOut); failure != nil {
 		s.refuse(c, failure)
 		return
 	}

@@ -12,6 +12,7 @@ type AuthorMarkKind =
   | "claude-agent"
   | "key-agent"
   | "a2a-agent"
+  | "alert-rule"
 
 export type UserTint = 1 | 2 | 3 | 4 | 5 | 6
 
@@ -62,6 +63,8 @@ export function markOfAuthor(
   author: Pick<Actor, "kind" | "id" | "name">
 ): AuthorMarkModel {
   if (author.kind === "service_account") return keyAgentMark(author.name)
+  if (author.kind === "alert_rule")
+    return { kind: "alert-rule", text: initials(author.name), tint: null }
   return {
     kind: "person",
     text: initials(author.name),

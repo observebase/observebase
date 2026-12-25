@@ -10,14 +10,14 @@ import (
 	"github.com/observebase/observebase/internal/workspace"
 )
 
-const SourceRule = "alert_rule"
+const SourceRule = string(actor.KindAlertRule)
 
 type RuleReport struct {
 	Series map[string]string
 	Incoming
 }
 
-func (s *Service) ReceiveFromRule(ctx context.Context, q *dbsqlc.Queries, rule actor.Columns, by actor.Actor, in []RuleReport, now time.Time) error {
+func (s *Service) ReceiveFromRule(ctx context.Context, q *dbsqlc.Queries, rule actor.Columns, in []RuleReport, now time.Time) error {
 	rule.Kind = SourceRule
 	if err := q.LockAlertSource(ctx, workspace.LockKey(ctx, "alerts:"+rule.ID.String())); err != nil {
 		return fmt.Errorf("lock the alerts of a rule: %w", err)
@@ -31,7 +31,7 @@ func (s *Service) ReceiveFromRule(ctx context.Context, q *dbsqlc.Queries, rule a
 		return fmt.Errorf("store the alerts of a rule: %w", err)
 	}
 	for _, r := range reports {
-		if _, err := applyOne(ctx, q, by, rule, r); err != nil {
+		if _, err := applyOne(ctx, q, actor.FromColumns(rule), rule, r); err != nil {
 			return fmt.Errorf("store an alert of a rule: %w", err)
 		}
 	}

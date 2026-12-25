@@ -1,5 +1,5 @@
 {
-  "offered": {"chat_question":106,"create":103,"investigate":104,"investigate_with_loop":105,"revise":103,"suggest":68},
+  "offered": {"chat_question":107,"create":104,"investigate":105,"investigate_with_loop":106,"revise":104,"suggest":69},
   "tools": [
     {"name":"add_block","min_role":"viewer"},
     {"name":"aggregate_audit_events","min_role":"admin"},
@@ -51,6 +51,7 @@
     {"name":"get_run_brief","min_role":"viewer","left_out_of_runs":true},
     {"name":"get_run_build","min_role":"viewer"},
     {"name":"get_schema","min_role":"viewer"},
+    {"name":"get_service_map","min_role":"viewer"},
     {"name":"get_spec_guide","min_role":"viewer"},
     {"name":"get_trace","min_role":"viewer"},
     {"name":"import_grafana_dashboard","min_role":"viewer"},
@@ -138,6 +139,7 @@
     {"name":"save_result","min_role":"viewer","agent_only":true},
     {"name":"save_run_answer","min_role":"viewer","left_out_of_runs":true},
     {"name":"save_search","min_role":"viewer"},
+    {"name":"save_service","min_role":"editor","left_out_of_runs":true},
     {"name":"search_audit_events","min_role":"admin"},
     {"name":"search_workspace","min_role":"viewer"},
     {"name":"set_agent_run_wait","min_role":"viewer","destructive":true,"left_out_of_runs":true},

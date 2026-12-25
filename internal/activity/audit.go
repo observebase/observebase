@@ -44,6 +44,14 @@ var auditActions = map[string]auditMapping{
 	TypeAlertOpened:   {action: "alert.open"},
 	TypeAlertResolved: {action: "alert.resolve"},
 
+	TypeActionRequestOpened:    {action: "action_request.open"},
+	TypeActionRequestApproved:  {action: "action_request.approve"},
+	TypeActionRequestRejected:  {action: "action_request.reject"},
+	TypeActionRequestExpired:   {action: "action_request.expire"},
+	TypeActionRequestSucceeded: {action: "action_request.succeed"},
+	TypeActionRequestFailed:    {action: "action_request.fail"},
+	TypeActionRequestUnknown:   {action: "action_request.lose"},
+
 	TypeSavedSearchCreated: {action: "saved_search.create"},
 	TypeSavedSearchUpdated: {action: "saved_search.update"},
 	TypeSavedSearchMoved:   {action: "saved_search.move"},

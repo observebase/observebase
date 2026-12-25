@@ -10,6 +10,7 @@ import (
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/queryproxy"
+	"github.com/observebase/observebase/internal/services"
 	"github.com/observebase/observebase/internal/ttlcache"
 )
 
@@ -40,10 +41,15 @@ type Datasources interface {
 	Visible(ctx context.Context) []datasource.Instance
 }
 
+type Directory interface {
+	Named(ctx context.Context, name string) (services.Service, services.Map, error)
+}
+
 type Deps struct {
 	Datasources Datasources
 	Runner      Runner
 	Dashboards  Dashboards
+	Directory   Directory
 	DB          *db.DB
 	Logger      *slog.Logger
 	Now         func() time.Time

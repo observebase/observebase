@@ -74,14 +74,16 @@ proposals-id:
       mcp: [get_proposal]
       cli: [observebase proposals show]
     summary: Get a proposal.
-    description: Needs View on the dashboard. `conflicts` lists what a merge needs a choice for.
+    description: Needs View on the dashboard, or on the General folder for a proposal with `kind` `knowledge`. `conflicts` lists what a merge needs a choice for.
     responses:
       "200":
         description: The proposal.
         content:
           application/json:
             schema:
-              $ref: "../openapi.yaml#/components/schemas/Proposal"
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/Proposal"
+                - $ref: "../openapi.yaml#/components/schemas/KnowledgeProposal"
       "400":
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":
@@ -104,12 +106,13 @@ proposals-id-merge:
     x-surfaces:
       mcp: [merge_proposal]
       cli: [observebase proposals merge]
-    summary: Merge a proposal into its dashboard.
+    summary: Merge a proposal into its dashboard or knowledge entry.
     description: >-
       Needs Edit on the dashboard and a connection that isn't in propose mode.
       Saves the head revision as the next version, with the checks of any save.
       On 409 `version_conflict`, send a `choices` entry for each of `conflicts`.
       A merge that changes nothing closes the proposal with `merged_version` null.
+      A proposal on knowledge needs Edit on the General folder and a signed-in user, answers `user_session_required` to an agent, and adds or changes the entry in `knowledge_id`.
     requestBody:
       required: true
       content:
@@ -121,13 +124,15 @@ proposals-id-merge:
         description: The merged proposal.
         headers:
           Location:
-            description: The saved version. Absent when nothing was saved.
+            description: The saved version, or the knowledge entry. Absent when nothing was saved.
             schema:
               type: string
         content:
           application/json:
             schema:
-              $ref: "../openapi.yaml#/components/schemas/ProposalSummary"
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/ProposalSummary"
+                - $ref: "../openapi.yaml#/components/schemas/KnowledgeProposal"
       "400":
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":
@@ -138,16 +143,17 @@ proposals-id-merge:
         $ref: "../openapi.yaml#/components/responses/NotFound"
       "409":
         description: |-
-          - `version_conflict`: newer versions changed the same units, in `conflicts`.
+          - `version_conflict`: newer versions changed the same units, in `conflicts`, or the same fields of a knowledge entry, in `fields`.
           - `proposal_changed`: a newer revision exists.
           - `invalid_transition`: the proposal is closed.
           - `restricted_content`: it reads an Admins-only `datasource`, so the folder must be Admins-only too.
-          - `provisioned`: a starter dashboard can't change.
+          - `provisioned`: a starter dashboard, or a knowledge entry from a file, can't change.
         content:
           application/json:
             schema:
               oneOf:
                 - $ref: "../openapi.yaml#/components/schemas/VersionConflict"
+                - $ref: "../openapi.yaml#/components/schemas/KnowledgeMergeConflict"
                 - $ref: "../openapi.yaml#/components/schemas/ProposalChanged"
                 - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
                 - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
@@ -191,7 +197,9 @@ proposals-id-discard:
         content:
           application/json:
             schema:
-              $ref: "../openapi.yaml#/components/schemas/ProposalSummary"
+              oneOf:
+                - $ref: "../openapi.yaml#/components/schemas/ProposalSummary"
+                - $ref: "../openapi.yaml#/components/schemas/KnowledgeProposal"
       "400":
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":

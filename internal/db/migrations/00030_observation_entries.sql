@@ -31,7 +31,7 @@ CREATE TABLE observation_entries (
         ELSE false END),
     CONSTRAINT observation_entries_text_check CHECK (char_length(text) <= 500),
     CONSTRAINT observation_entries_created_by_check CHECK ((created_by_kind IS NULL) = (created_by_id IS NULL) AND (created_by_kind IS NULL) = (created_by_name IS NULL)),
-    CONSTRAINT observation_entries_created_by_kind_check CHECK (created_by_kind IN ('user', 'service_account')),
+    CONSTRAINT observation_entries_created_by_kind_check CHECK (created_by_kind IN ('user', 'service_account', 'alert_rule')),
     CONSTRAINT observation_entries_origin_check CHECK (origin IN ('web', 'cli', 'mcp', 'api')),
     CONSTRAINT observation_entries_origin_client_check CHECK (origin_client IS NULL OR (origin IS NOT NULL AND origin = 'mcp' AND length(origin_client) BETWEEN 1 AND 64))
 );

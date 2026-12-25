@@ -1,11 +1,13 @@
 package services_test
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/observebase/observebase/internal/datasource"
+	"github.com/observebase/observebase/internal/services"
 )
 
 func (w *api) group(name string) string {
@@ -159,6 +161,62 @@ func TestAnAddedServiceIsRefusedAtTheLimit(t *testing.T) {
 	w.db.Exec(t, `INSERT INTO services (workspace_id, name, declared) SELECT '00000000-0000-0000-0000-000000000001', 'service-' || n, n > 1 FROM generate_series(1, 5000) n`)
 	w.do("editor", http.MethodPost, "", `{"name":"a"}`, http.StatusCreated)
 	want(t, "one too many", w.do("editor", http.MethodPost, "", `{"name":"b"}`, http.StatusUnprocessableEntity)["code"], any("too_many_services"))
+}
+
+func TestAServiceAndItsOwnerAreFoundByName(t *testing.T) {
+	t.Parallel()
+	w := newAPI(t, source("closed", datasource.AudienceAdmins, &fakeSource{kind: "loki", listed: []string{"vault"}}))
+	w.discover()
+	w.group("Editors")
+	editor, ctx := w.users["editor"], w.as("editor")
+	if created, err := w.directory.Save(ctx, editor, "batch", services.Change{}); err != nil || !created.Valid {
+		t.Errorf("save a new one = %v, %v", created, err)
+	}
+	if created, err := w.directory.Save(ctx, editor, "Batch", services.Change{Links: &[]services.Link{{Title: "Code", URL: "https://git.example.com"}}}); err != nil || created.Valid {
+		t.Errorf("save = %v, %v", created, err)
+	}
+	if _, err := w.directory.Save(ctx, editor, "", services.Change{}); err == nil {
+		t.Error("saved a service without a name")
+	}
+	if found, _, err := w.directory.Named(ctx, "BATCH"); err != nil || len(found.Links) != 1 {
+		t.Errorf("batch = %+v, %v", found, err)
+	}
+	if _, _, err := w.directory.Named(ctx, "vault"); !errors.Is(err, services.ErrNotFound) {
+		t.Errorf("a hidden service = %v", err)
+	}
+	for kind, name := range map[services.OwnerKind]string{services.OwnerUser: "Viewer@example.com", services.OwnerUserGroup: "editors"} {
+		if owner, err := w.directory.OwnerNamed(ctx, editor, kind, name); err != nil || owner.Kind != kind {
+			t.Errorf("%s = %v, %v", name, owner, err)
+		}
+	}
+	var bad *services.InvalidError
+	if _, err := w.directory.OwnerNamed(ctx, editor, services.OwnerUser, "nobody@example.com"); !errors.As(err, &bad) {
+		t.Errorf("nobody = %v", err)
+	}
+	if _, err := w.directory.OwnerNamed(ctx, w.users["viewer"], services.OwnerUser, "x"); !errors.Is(err, services.ErrRoleTooLow) {
+		t.Errorf("as a viewer = %v", err)
+	}
+}
+
+func TestReadingWhatAnAdminOnlyDatasourceShowsIsNoted(t *testing.T) {
+	t.Parallel()
+	w := newAPI(t,
+		source("open", datasource.AudienceEveryone, &fakeSource{kind: "loki", listed: []string{"web", "cart"}}),
+		source("closed", datasource.AudienceAdmins, &graphSource{fakeSource: fakeSource{kind: "jaeger"}, edges: []datasource.ServiceDependency{edge("web", "vault")}}),
+	)
+	w.discover()
+	for name, noted := range map[string]bool{"cart": false, "vault": true, "web": true} {
+		ctx, restricted := datasource.NotingRestrictedReads(w.as("admin"))
+		if _, _, err := w.directory.Named(ctx, name); err != nil || restricted() != noted {
+			t.Errorf("%s = %v, noted %t", name, err, restricted())
+		}
+	}
+	for as, noted := range map[string]bool{"admin": true, "editor": false} {
+		ctx, restricted := datasource.NotingRestrictedReads(w.as(as))
+		if _, err := w.directory.Map(ctx); err != nil || restricted() != noted {
+			t.Errorf("the map as %s = %v, noted %t", as, err, restricted())
+		}
+	}
 }
 
 func TestAWriteThatCannotBeSavedFails(t *testing.T) {

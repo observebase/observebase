@@ -136,6 +136,7 @@ GET	/api/v1/instance	signed_in	read
 GET	/api/v1/invites	admin	read
 GET	/api/v1/jobs	admin	read
 GET	/api/v1/knowledge	viewer	read
+GET	/api/v1/knowledge/proposals	viewer	read
 GET	/api/v1/knowledge/{id}	viewer	read
 GET	/api/v1/mail-server	admin	read
 GET	/api/v1/mcp-sources	admin	read
@@ -311,6 +312,7 @@ POST	/api/v1/imports/preview	viewer	read
 POST	/api/v1/inbox/read	viewer	write
 POST	/api/v1/invites	admin	browser
 POST	/api/v1/knowledge	viewer	write
+POST	/api/v1/knowledge/proposals	viewer	write
 POST	/api/v1/mcp-sources	admin	browser
 POST	/api/v1/mcp-sources/{uid}/discover	admin	write
 POST	/api/v1/mcp-sources/{uid}/tools/approve-read-only	admin	browser

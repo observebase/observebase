@@ -140,6 +140,20 @@ describe("markOf", () => {
     ).toMatchObject({ kind })
   })
 
+  it("draws the mark of an alert rule that opened an alert", () => {
+    expect(
+      markOf({
+        kind: "alert_rule",
+        id: "r1",
+        name: "Checkout errors",
+        origin: null,
+        client: null,
+        run_id: null,
+        agent: null,
+      })
+    ).toMatchObject({ kind: "alert-rule", tint: null })
+  })
+
   it("draws the user's own mark for a user acting through an MCP client", () => {
     expect(
       markOf({

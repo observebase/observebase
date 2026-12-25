@@ -168,6 +168,11 @@ func TestAResultAboutAnAlertGoesOnceToEachObservationThatHoldsIt(t *testing.T) {
 			t.Errorf("entries = %q, want %q", got, want)
 		}
 	}
+	ruled := entry
+	ruled.At, ruled.Key, ruled.Actor.Kind = at.Add(time.Minute), "recovery:2", actor.KindAlertRule
+	if err := timeline.AddToAlert(t.Context(), e.d.Queries(), alert, ruled); err != nil {
+		t.Errorf("an entry by an alert rule: %v", err)
+	}
 	var text string
 	if err := e.d.SQLDB(t).QueryRowContext(t.Context(), `SELECT text FROM observation_entries WHERE kind = 'recovery' LIMIT 1`).Scan(&text); err != nil {
 		t.Fatal(err)

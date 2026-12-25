@@ -434,7 +434,7 @@ LEFT JOIN LATERAL (
   SELECT p.id, p.state,
     (SELECT v.version FROM dashboard_versions v WHERE v.merged_proposal_id = p.id) AS merged_version,
     (p.state = 'discarded' AND p.closed_by_kind = p.author_kind AND p.closed_by_id = p.author_id) AS withdrawn
-  FROM proposals p WHERE p.run_id = q.id ORDER BY p.created_at DESC, p.id DESC LIMIT 1
+  FROM proposals p WHERE p.run_id = q.id AND p.subject_kind = 'dashboard' ORDER BY p.created_at DESC, p.id DESC LIMIT 1
 ) rp ON true
 `
 

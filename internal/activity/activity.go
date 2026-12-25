@@ -58,6 +58,10 @@ const (
 	TypeProposalMerged    = "proposal.merged"
 	TypeProposalDiscarded = "proposal.discarded"
 
+	TypeKnowledgeCreated = "knowledge.created"
+	TypeKnowledgeUpdated = "knowledge.updated"
+	TypeKnowledgeDeleted = "knowledge.deleted"
+
 	TypeThreadOpened    = "thread.opened"
 	TypeThreadReplied   = "thread.replied"
 	TypeThreadEdited    = "thread.edited"
@@ -228,6 +232,9 @@ var workspaceTypes = []string{
 	TypeProposalUpdated,
 	TypeProposalMerged,
 	TypeProposalDiscarded,
+	TypeKnowledgeCreated,
+	TypeKnowledgeUpdated,
+	TypeKnowledgeDeleted,
 	TypeThreadOpened,
 	TypeThreadReplied,
 	TypeThreadEdited,

@@ -53,7 +53,7 @@ type apiDashboard struct {
 }
 
 func (c grafanaClient) get(ctx context.Context, query url.Values, into any, path ...string) ([]byte, error) {
-	u := c.base.JoinPath(path...)
+	u := c.base.JoinPath(path...) //nolint:gosec // the one segment that is not fixed is escaped by its caller
 	u.RawQuery = query.Encode()
 	body, err := c.egress.FetchAuthorized(ctx, egress.AuthorizedRequest{
 		Request:       egress.Request{URL: u.String(), Accept: []string{"application/json"}, MaxBytes: maxResponseBytes},
@@ -119,7 +119,7 @@ func (c grafanaClient) datasources(ctx context.Context) ([]apiDatasource, error)
 
 func (c grafanaClient) dashboard(ctx context.Context, uid string) ([]byte, int, error) {
 	var parsed apiDashboard
-	body, err := c.get(ctx, nil, &parsed, "api", "dashboards", "uid", uid)
+	body, err := c.get(ctx, nil, &parsed, "api", "dashboards", "uid", url.PathEscape(uid))
 	if err != nil {
 		return nil, 0, err
 	}

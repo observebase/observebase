@@ -98,12 +98,12 @@ func withQuery(address string, query url.Values) string {
 }
 
 func join(base *url.URL, segments ...string) string {
+	escaped := make([]string, len(segments))
+	for i, s := range segments {
+		escaped[i] = url.PathEscape(s)
+	}
 	if base == nil {
-		escaped := make([]string, len(segments))
-		for i, s := range segments {
-			escaped[i] = url.PathEscape(s)
-		}
 		return "/" + strings.Join(escaped, "/")
 	}
-	return base.JoinPath(segments...).String()
+	return base.JoinPath(escaped...).String() //nolint:gosec // every segment is escaped above
 }

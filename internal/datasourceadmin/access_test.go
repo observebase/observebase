@@ -1,11 +1,13 @@
 package datasourceadmin_test
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
@@ -124,6 +126,20 @@ func TestGrantingARequestOnAnOpenDatasourceSettlesIt(t *testing.T) {
 	if got := decode[accessBody](t, rec); rec.Code != http.StatusOK || got.State != "granted" {
 		t.Errorf("grant = %d %s", rec.Code, rec.Body)
 	}
+}
+
+func TestAUserWithAGrantHasNothingToAskFor(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, options{})
+	e.adminsOnly(t, "secret")
+	e.registry.GrantWith(func(_ context.Context, id uuid.UUID) ([]string, error) {
+		if id.String() == viewer.ID {
+			return []string{"secret"}, nil
+		}
+		return nil, nil
+	})
+	wantError(t, e.do(t, viewer, http.MethodPost, "/datasources/secret/access-requests", `{}`), http.StatusConflict, datasourceadmin.CodeAlreadyReadable, datasourceadmin.ErrAlreadyReadable.Error())
+	e.ask(t, editor, "secret", "")
 }
 
 func TestOnlyASignedInUserAsksForOrDecidesAccess(t *testing.T) {

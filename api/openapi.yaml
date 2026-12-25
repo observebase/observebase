@@ -11391,6 +11391,11 @@ components:
           type: string
           format: uuid
           nullable: true
+        alert_rule_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Only alerts that this alert rule opened or resolved. The types can then only be `alert.opened` and `alert.resolved`, and the other IDs stay empty.
     CustomAgentRuleFilter:
       type: object
       additionalProperties: false

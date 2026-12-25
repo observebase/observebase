@@ -1,0 +1,29 @@
+env:
+  - name: OBSERVEBASE_GITHUB_MCP_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: observebase-github
+        key: authorization
+mcpSources:
+  mcpSources:
+    - uid: github
+      name: GitHub
+      description: Code and changes on GitHub, read-only. Use it to find what changed before a problem - commits, pull requests, releases, and GitHub Actions runs and their logs.
+      url: http://github-mcp-server.github-mcp-server.svc.cluster.local:8082/
+      allowPrivate: true
+      audience: admins
+      secretHeader: Authorization
+      secretEnv: OBSERVEBASE_GITHUB_MCP_SECRET
+      approve:
+        - actions_get
+        - actions_list
+        - get_commit
+        - get_file_blame
+        - get_file_contents
+        - get_job_logs
+        - get_latest_release
+        - list_commits
+        - list_pull_requests
+        - list_releases
+        - pull_request_read
+        - search_code

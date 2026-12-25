@@ -50,6 +50,7 @@ func TestOperationsChangeTheAttributesThatProvidersSend(t *testing.T) {
 		"an unknown operation":       {`{"op":"move","path":"active"}`, errInvalidSyntax},
 		"a removal without a path":   {`{"op":"remove"}`, errNoTarget},
 		"a value that is no object":  {`{"op":"add","value":"x"}`, errInvalidValue},
+		"too many added addresses":   {`{"op":"add","path":"emails","value":[{}` + strings.Repeat(",{}", maxEmails) + `]}`, errInvalidValue},
 		"added addresses as text":    {`{"op":"add","path":"emails","value":"x"}`, errInvalidValue},
 		"active as a word":           {`{"op":"replace","path":"active","value":"maybe"}`, errInvalidValue},
 		"a number as a name":         {`{"op":"replace","value":{"displayName":5}}`, errInvalidValue},

@@ -160,6 +160,9 @@ func (c *change) addEmails(value json.RawMessage) error {
 	if err := into(&added, value); err != nil {
 		return err
 	}
+	if len(added) > maxEmails {
+		return errInvalidValue
+	}
 	for _, e := range added {
 		kept := []Email{}
 		for _, old := range c.Emails {

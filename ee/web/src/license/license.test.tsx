@@ -17,7 +17,7 @@ const superuser: Principal = { ...manager, install_superuser: true }
 const license = fixture(componentSchemas.License, {
   id: "0a1b2c3d-0000-4000-8000-0000000000a1",
   customer: "Acme",
-  features: ["workspaces", "scim"],
+  features: ["workspaces", "other"],
   accounts: 2500,
   trial: false,
   issued_at: "2027-03-01T09:00:00Z",
@@ -73,7 +73,7 @@ describe("the license page", () => {
       "Acme",
       "Paid",
       "Up to 2,500",
-      "Several workspaces, scim (not in this version)",
+      "Several workspaces, other (not in this version)",
       "The file in OBSERVEBASE_LICENSE_FILE",
     ]) {
       expect(current.getByText(text)).toBeInTheDocument()

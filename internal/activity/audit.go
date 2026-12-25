@@ -49,6 +49,10 @@ var auditActions = map[string]auditMapping{
 	TypeSavedSearchMoved:   {action: "saved_search.move"},
 	TypeSavedSearchDeleted: {action: "saved_search.delete"},
 
+	TypeServiceCreated: {action: "service.create"},
+	TypeServiceUpdated: {action: "service.update"},
+	TypeServiceDeleted: {action: "service.delete"},
+
 	TypeObservationCreated:        {action: "observation.create"},
 	TypeObservationUpdated:        {action: "observation.update"},
 	TypeObservationMoved:          {action: "observation.move"},

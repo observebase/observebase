@@ -37,6 +37,10 @@ const (
 	TypeSavedSearchMoved   = "saved_search.moved"
 	TypeSavedSearchDeleted = "saved_search.deleted"
 
+	TypeServiceCreated = "service.created"
+	TypeServiceUpdated = "service.updated"
+	TypeServiceDeleted = "service.deleted"
+
 	TypeObservationCreated        = "observation.created"
 	TypeObservationUpdated        = "observation.updated"
 	TypeObservationMoved          = "observation.moved"
@@ -213,6 +217,9 @@ var workspaceTypes = []string{
 	TypeSavedSearchUpdated,
 	TypeSavedSearchMoved,
 	TypeSavedSearchDeleted,
+	TypeServiceCreated,
+	TypeServiceUpdated,
+	TypeServiceDeleted,
 	TypeObservationCreated,
 	TypeObservationUpdated,
 	TypeObservationMoved,

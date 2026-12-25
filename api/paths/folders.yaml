@@ -237,7 +237,8 @@ folders-id-permissions:
     description: |-
       Needs Manage on the folder. Replaces every entry; an empty list opens the folder to everyone by role.
 
-      - An entry names one `user_id`, `email` (of a user who has signed in) or `group` (exact OIDC name). At most 50, without repeats.
+      - An entry names one `user_id`, `email` (of a user who has signed in), `team_id` (a user group) or `group`. At most 50, without repeats.
+      - `group` is the exact name of a group from the sign-in provider. A name that no user has from the provider, but that a user group has, is stored as that user group.
       - An entry can raise a user above their role, but never lowers anyone.
       - `admins_only: true` with no entries lets only Admins read the folder, not even its creator. Only an Admin can set it, and any other change clears it.
       - Content that only Admins may read can't be opened to others (409).
@@ -268,6 +269,9 @@ folders-id-permissions:
                       type: string
                     group:
                       type: string
+                    team_id:
+                      type: string
+                      format: uuid
                     level:
                       $ref: "../openapi.yaml#/components/schemas/FolderLevel"
     responses:
@@ -301,7 +305,7 @@ folders-id-permissions:
         $ref: "../openapi.yaml#/components/responses/TooLarge"
       "422":
         description: >-
-          `unknown_user` (no signed-in user matches), an email of more than one user, or `invalid_request` (`admins_only` with entries).
+          `unknown_user` (no signed-in user matches), `unknown_group` (no user group has the `team_id`), an email of more than one user, or `invalid_request` (`admins_only` with entries).
         content:
           application/json:
             schema:

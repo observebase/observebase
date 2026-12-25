@@ -51,6 +51,16 @@ func (e *env) grant(folder pgtype.UUID, column string, to any, level string) {
 	e.d.Exec(e.t, `INSERT INTO folder_permissions (workspace_id, folder_id, `+column+`, level) VALUES ('`+workspace.DefaultID+`', $1, $2, $3)`, folder, to, level)
 }
 
+func (e *env) team(name string) string {
+	e.t.Helper()
+	return scalar[string](e.t, e.d, `INSERT INTO teams (workspace_id, name) VALUES ('`+workspace.DefaultID+`', $1) RETURNING id::text`, name)
+}
+
+func (e *env) join(team string, member auth.Principal) {
+	e.t.Helper()
+	e.d.Exec(e.t, `INSERT INTO team_members (workspace_id, team_id, user_id) VALUES ('`+workspace.DefaultID+`', $1, $2)`, team, member.ID)
+}
+
 func (e *env) restrictedMadeBy(title string, by auth.Principal) pgtype.UUID {
 	e.t.Helper()
 	id := foldertest.Restricted(e.t, e.d, title, "strangers")
@@ -76,11 +86,13 @@ func (e *env) accessMatrix() accessMatrix {
 	last := func() *placedDashboard { return &m.dashboards[len(m.dashboards)-1] }
 
 	var named []auth.Principal
+	payments := e.team("Payments")
 	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleCommenter, auth.RoleEditor, auth.RoleAdmin, auth.RoleSuperuser, "", "guest"} {
 		as := cmp.Or(string(role), "nobody")
 		plain := e.user("Plain "+as, auth.RoleViewer)
 		inIdentityGroup := e.user("Grouped "+as, auth.RoleViewer, "sre", "sre-leads")
-		inTeam := e.user("Team "+as, auth.RoleViewer, "Payments")
+		inTeam := e.user("Team "+as, auth.RoleViewer)
+		e.join(payments, inTeam)
 		withGrant := e.user("Named "+as, auth.RoleViewer)
 		key := e.key("Key "+as, role)
 		sameIDAsPlain := auth.Principal{Kind: auth.KindServiceAccount, ID: plain.ID, Name: "Key with the id of " + plain.Name, Role: role}
@@ -105,7 +117,7 @@ func (e *env) accessMatrix() accessMatrix {
 		e.grant(group, "group_name", "sre", level)
 		add("granted to an identity group at "+level, group)
 		team := foldertest.Open(e.t, e.d, "Team "+level)
-		e.grant(team, "group_name", "Payments", level)
+		e.grant(team, "team_id", payments, level)
 		add("granted to a team at "+level, team)
 		users := foldertest.Open(e.t, e.d, "Users "+level)
 		for _, p := range named {

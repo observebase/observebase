@@ -27,9 +27,11 @@ const (
 )
 
 var (
-	errFolderGone    = errors.New("folder is gone")
-	errGeneralFolder = errors.New("general folder")
-	errDuplicateUser = errors.New("duplicate user")
+	errFolderGone     = errors.New("folder is gone")
+	errGeneralFolder  = errors.New("general folder")
+	errDuplicateUser  = errors.New("duplicate user")
+	errDuplicateGroup = errors.New("duplicate group")
+	errUnknownGroup   = errors.New("unknown group")
 )
 
 type unknownUserError struct {
@@ -278,45 +280,68 @@ func (h *Handler) respondPermissions(c *gin.Context, id pgtype.UUID) {
 type grant struct {
 	userID pgtype.UUID
 	group  pgtype.Text
+	teamID pgtype.UUID
 	level  Level
 }
 
 func resolveGrants(ctx context.Context, q *dbsqlc.Queries, entries []entry) ([]grant, error) {
 	grants := make([]grant, 0, len(entries))
-	seen := map[pgtype.UUID]bool{}
+	users, teams := map[pgtype.UUID]bool{}, map[pgtype.UUID]bool{}
 	for _, e := range entries {
-		g := grant{level: e.level}
+		g, err := resolveGrant(ctx, q, e)
+		if err != nil {
+			return nil, err
+		}
 		switch {
-		case e.group != "":
-			g.group = pgtype.Text{String: e.group, Valid: true}
-		case e.email != "":
-			ids, err := q.UsersByEmail(ctx, e.email)
-			if err != nil {
-				return nil, err
-			}
-			if len(ids) != 1 {
-				return nil, &unknownUserError{email: e.email, ambiguous: len(ids) > 1}
-			}
-			g.userID = ids[0]
-		default:
-			exists, err := q.UserExists(ctx, e.userID)
-			if err != nil {
-				return nil, err
-			}
-			if !exists {
-				return nil, &unknownUserError{}
-			}
-			g.userID = e.userID
+		case g.userID.Valid && users[g.userID]:
+			return nil, errDuplicateUser
+		case g.teamID.Valid && teams[g.teamID]:
+			return nil, errDuplicateGroup
 		}
-		if g.userID.Valid {
-			if seen[g.userID] {
-				return nil, errDuplicateUser
-			}
-			seen[g.userID] = true
-		}
+		users[g.userID], teams[g.teamID] = true, true
 		grants = append(grants, g)
 	}
 	return grants, nil
+}
+
+func resolveGrant(ctx context.Context, q *dbsqlc.Queries, e entry) (grant, error) {
+	g := grant{level: e.level}
+	switch {
+	case e.teamID.Valid:
+		_, err := q.GetTeam(ctx, e.teamID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return grant{}, errUnknownGroup
+		}
+		g.teamID = e.teamID
+		return g, err
+	case e.group != "":
+		team, err := q.TeamForGroupName(ctx, e.group)
+		if errors.Is(err, pgx.ErrNoRows) {
+			g.group = pgtype.Text{String: e.group, Valid: true}
+			return g, nil
+		}
+		g.teamID = team
+		return g, err
+	case e.email != "":
+		ids, err := q.UsersByEmail(ctx, e.email)
+		if err != nil {
+			return grant{}, err
+		}
+		if len(ids) != 1 {
+			return grant{}, &unknownUserError{email: e.email, ambiguous: len(ids) > 1}
+		}
+		g.userID = ids[0]
+		return g, nil
+	}
+	exists, err := q.UserExists(ctx, e.userID)
+	if err != nil {
+		return grant{}, err
+	}
+	if !exists {
+		return grant{}, &unknownUserError{}
+	}
+	g.userID = e.userID
+	return g, nil
 }
 
 type sharing struct {
@@ -352,7 +377,7 @@ func (h *Handler) replacePermissions(ctx context.Context, by auth.Principal, fol
 		}
 		for _, g := range grants {
 			err := q.InsertFolderPermission(ctx, dbsqlc.InsertFolderPermissionParams{
-				FolderID: folderID, UserID: g.userID, GroupName: g.group, Level: g.level.String(), CreatedByID: grantedBy,
+				FolderID: folderID, UserID: g.userID, GroupName: g.group, TeamID: g.teamID, Level: g.level.String(), CreatedByID: grantedBy,
 			})
 			if err != nil {
 				return err
@@ -405,6 +430,10 @@ func abortPermissionsRefusal(c *gin.Context, err error) bool {
 		abortGeneralFolder(c, "the General folder is open to everyone and cannot be restricted")
 	case errors.Is(err, errDuplicateUser):
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "a user can appear only once")
+	case errors.Is(err, errDuplicateGroup):
+		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "a group can appear only once")
+	case errors.Is(err, errUnknownGroup):
+		httpapi.AbortError(c, http.StatusUnprocessableEntity, "unknown_group", "no user group has this team_id")
 	case errors.As(err, &unknown):
 		abortUnknownUser(c, unknown)
 	case AbortRestricted(c, err):

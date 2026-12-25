@@ -174,7 +174,7 @@ func arrivesLate(current episode, r report) bool {
 	case !r.resolved && current.state == StateResolved:
 		return true
 	}
-	return r.startedAt.Before(current.startedAt) && (!r.resolved || r.endedAt.Before(current.startedAt))
+	return r.startedAt.Before(current.startedAt) && (!r.resolved || !r.endedAt.After(current.startedAt))
 }
 
 func (out *Received) add(c change) {

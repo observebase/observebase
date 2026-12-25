@@ -322,6 +322,15 @@ const schemaCustomAgentTriggers = z.strictObject({ triggers: z.array(schemaCusto
 const schemaBacktestDraftCustomAgentTriggerRequest = z.strictObject({ trigger: schemaCreateCustomAgentTriggerRequest, datasource_uids: z.exactOptional(z.array(z.string())), cost_cap_usd: z.exactOptional(z.number()) })
 const schemaUpdateCustomAgentTriggerRequest = z.strictObject({ event: z.exactOptional(schemaCustomAgentEventFilter), rule: z.exactOptional(schemaCustomAgentRuleFilter), schedule: z.exactOptional(schemaCustomAgentScheduleFilter), cooldown_seconds: z.exactOptional(z.number()), state: z.exactOptional(z.enum(["active","paused"])) })
 const schemaCustomAgentTriggerBacktest = z.strictObject({ kind: z.enum(["event","rule","schedule"]), from: z.string(), to: z.string(), matching: z.number(), would_wake: z.number(), truncated: z.boolean(), no_data: z.boolean(), series: z.array(z.strictObject({ at: z.string(), value: z.number() })), threshold: z.nullable(z.number()), estimated_spend_usd: z.nullable(z.number()), upper_bound_spend_usd: z.number() })
+const schemaServiceOwner = z.strictObject({ kind: z.enum(["user","user_group"]), id: z.string(), name: z.string() })
+const schemaServiceLink = z.strictObject({ title: z.string(), url: z.string() })
+const schemaService = z.strictObject({ id: z.string(), name: z.string(), owner: z.nullable(schemaServiceOwner), links: z.array(schemaServiceLink), last_seen_at: z.nullable(z.string()), created_at: z.string(), updated_at: z.string() })
+const schemaServiceSource = z.strictObject({ datasource_uid: z.string(), signal: z.enum(["logs","traces","metrics"]), first_seen_at: z.string(), last_seen_at: z.string() })
+const schemaServiceNeighbour = z.strictObject({ id: z.string(), name: z.string(), owner: z.nullable(schemaServiceOwner), datasource_uids: z.array(z.string()), first_seen_at: z.string(), last_seen_at: z.string() })
+const schemaServiceDetail = z.strictObject({ id: z.string(), name: z.string(), owner: z.nullable(schemaServiceOwner), links: z.array(schemaServiceLink), last_seen_at: z.nullable(z.string()), created_at: z.string(), updated_at: z.string(), sources: z.array(schemaServiceSource), calls: z.array(schemaServiceNeighbour), called_by: z.array(schemaServiceNeighbour), truncated: z.boolean() })
+const schemaServiceList = z.strictObject({ services: z.array(schemaService), next_cursor: schemaNextCursor, total_count: schemaTotalCount })
+const schemaServiceDependency = z.strictObject({ caller_id: z.string(), callee_id: z.string(), datasource_uids: z.array(z.string()), first_seen_at: z.string(), last_seen_at: z.string() })
+const schemaSavedServiceMap = z.strictObject({ services: z.array(schemaService), dependencies: z.array(schemaServiceDependency), truncated: z.boolean() })
 const schemaSavedSearch = z.strictObject({ id: z.string(), kind: z.enum(["logs","traces","metrics"]), title: z.string(), datasource_uid: z.string(), query: z.nullable(z.string()), filters: schemaSavedSearchFilters, from: z.string(), to: z.string(), folder: schemaDashboardFolder, permissions: schemaPermissions, actor: schemaActor, created_at: z.string(), updated_at: z.string(), url: z.string() })
 const schemaSavedSearchReplayed = z.strictObject({ id: z.string(), kind: z.enum(["logs","traces","metrics"]), title: z.string(), datasource_uid: z.string(), query: z.nullable(z.string()), filters: schemaSavedSearchFilters, from: z.string(), to: z.string(), folder: schemaDashboardFolder, permissions: schemaPermissions, actor: schemaActor, created_at: z.string(), updated_at: z.string(), url: z.string(), replayed: z.boolean() })
 const schemaTrashItem = z.strictObject({ kind: z.enum(["dashboard","observation","rca"]), id: z.string(), title: z.string(), folder: z.strictObject({ id: z.string(), title: z.string(), general: z.boolean(), personal: z.boolean() }), observation_id: z.nullable(z.string()), revision: z.nullable(z.number()), deleted_at: z.string(), deleted_by: schemaActor, purge_at: z.string() })
@@ -817,6 +826,15 @@ export const componentSchemas = {
   BacktestDraftCustomAgentTriggerRequest: schemaBacktestDraftCustomAgentTriggerRequest,
   UpdateCustomAgentTriggerRequest: schemaUpdateCustomAgentTriggerRequest,
   CustomAgentTriggerBacktest: schemaCustomAgentTriggerBacktest,
+  ServiceOwner: schemaServiceOwner,
+  ServiceLink: schemaServiceLink,
+  Service: schemaService,
+  ServiceSource: schemaServiceSource,
+  ServiceNeighbour: schemaServiceNeighbour,
+  ServiceDetail: schemaServiceDetail,
+  ServiceList: schemaServiceList,
+  ServiceDependency: schemaServiceDependency,
+  SavedServiceMap: schemaSavedServiceMap,
   SavedSearch: schemaSavedSearch,
   SavedSearchReplayed: schemaSavedSearchReplayed,
   TrashItem: schemaTrashItem,
@@ -1216,6 +1234,9 @@ export const responseSchemas = {
   "/custom-agents/{id}/wakes": { get: { 200: schemaCustomAgentWakes, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
   "/custom-agents/{id}/threads": { get: { 200: schemaCustomAgentRunThreads, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
   "/saved-searches": { get: { 200: schemaSavedSearchList, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError }, post: { 200: schemaSavedSearchReplayed, 201: schemaSavedSearch, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaRestrictedContentError, 413: schemaError, 422: schemaError, 500: schemaError } },
+  "/services": { get: { 200: schemaServiceList, 400: schemaError, 401: schemaError, 500: schemaError } },
+  "/services/map": { get: { 200: schemaSavedServiceMap, 401: schemaError, 500: schemaError } },
+  "/services/{id}": { get: { 200: schemaServiceDetail, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
   "/trash": { get: { 200: schemaTrashList, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
   "/trash/{kind}/{id}": { delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/saved-searches/{id}": { delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, patch: { 200: schemaSavedSearch, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaError, schemaRestrictedContentError]), 413: schemaError, 422: schemaError, 500: schemaError } },

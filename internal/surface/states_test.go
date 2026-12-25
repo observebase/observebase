@@ -18,6 +18,7 @@ import (
 	"github.com/observebase/observebase/internal/inboundmcp"
 	"github.com/observebase/observebase/internal/lifecycle"
 	"github.com/observebase/observebase/internal/mcpauth"
+	"github.com/observebase/observebase/internal/notifications"
 	"github.com/observebase/observebase/internal/observations"
 	"github.com/observebase/observebase/internal/presence"
 	"github.com/observebase/observebase/internal/proposals"
@@ -84,6 +85,8 @@ func stateDocs(t *testing.T) []lifecycle.Doc {
 			"`GET /dashboard-health` returns the `outcome` of a dashboard's latest repair beside the repair run's own `state`."),
 		webhooks.States.Doc("Webhook",
 			"`GET /webhooks` returns the `state` of each webhook."),
+		notifications.States.Doc("Notification",
+			"`GET /notifications` returns the `state` of each notification."),
 		auth.KeyStates.Doc("Service-account key",
 			"`GET /service-accounts/{id}/keys` returns the `state` of each key."),
 		mcpauth.GrantStates.Doc("Connected agent",

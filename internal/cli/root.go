@@ -65,6 +65,8 @@ type app struct {
 	activity          activityOptions
 	audit             auditOptions
 	webhooks          webhooksOptions
+	mailServer        mailServerOptions
+	notifications     notificationsOptions
 	modelProviders    modelProviderOptions
 	users             usersOptions
 	inbox             inboxOptions
@@ -204,7 +206,7 @@ func (a *app) command() *cobra.Command {
 	a.addPromptFlags(root)
 	a.addOpenFlag(root)
 
-	root.AddCommand(a.completionCommand(), a.statusCommand(), a.cancelCommand(), a.continueCommand(), a.retryCommand(), a.rerunCommand(), a.concludeCommand(), a.resumeCommand(), a.saveAnswerCommand(), a.answerCommand(), a.dashboardsCommand(), a.threadsCommand(), a.reactCommand(), a.importCommand(), a.runCommand(), a.investigateCommand(), a.loginCommand(), a.logoutCommand(), a.versionCommand(), a.annotateCommand(), a.healthCommand(), a.openCommand(), a.doctorCommand(), a.modelsCommand(), a.logsCommand(), a.tracesCommand(), a.metricsGroupCommand(), a.grafanaCommand(), a.activityCommand(), a.auditCommand(), a.skillCommand(), a.webhooksCommand(), a.workspaceCommand(), a.workspacesCommand(), a.membersCommand(), a.installSuperusersCommand(), a.usersCommand(), a.teamsCommand(), a.savedSearchesCommand(), a.trashCommand(), a.agentsCommand(), a.searchCommand(), a.describeCommand(), a.observationsCommand(), a.proposalsCommand(), a.requestsCommand(), a.chatsCommand(), a.datasourcesCommand(), a.accessCommand(), a.mcpSourcesCommand(), a.sessionsCommand(), a.inboxCommand(), a.starsCommand(), a.homeDashboardCommand(), a.serviceAccountsCommand())
+	root.AddCommand(a.completionCommand(), a.statusCommand(), a.cancelCommand(), a.continueCommand(), a.retryCommand(), a.rerunCommand(), a.concludeCommand(), a.resumeCommand(), a.saveAnswerCommand(), a.answerCommand(), a.dashboardsCommand(), a.threadsCommand(), a.reactCommand(), a.importCommand(), a.runCommand(), a.investigateCommand(), a.loginCommand(), a.logoutCommand(), a.versionCommand(), a.annotateCommand(), a.healthCommand(), a.openCommand(), a.doctorCommand(), a.modelsCommand(), a.logsCommand(), a.tracesCommand(), a.metricsGroupCommand(), a.grafanaCommand(), a.activityCommand(), a.auditCommand(), a.skillCommand(), a.webhooksCommand(), a.mailServerCommand(), a.notificationsCommand(), a.workspaceCommand(), a.workspacesCommand(), a.membersCommand(), a.installSuperusersCommand(), a.usersCommand(), a.teamsCommand(), a.savedSearchesCommand(), a.trashCommand(), a.agentsCommand(), a.searchCommand(), a.describeCommand(), a.observationsCommand(), a.proposalsCommand(), a.requestsCommand(), a.chatsCommand(), a.datasourcesCommand(), a.accessCommand(), a.mcpSourcesCommand(), a.sessionsCommand(), a.inboxCommand(), a.starsCommand(), a.homeDashboardCommand(), a.serviceAccountsCommand())
 	root.Long += quotedCommandsNote(root)
 	return root
 }

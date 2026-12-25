@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countNotifications = `-- name: CountNotifications :one
+SELECT count(*)::integer FROM notifications
+`
+
+func (q *Queries) CountNotifications(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countNotifications)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteMailServer = `-- name: DeleteMailServer :one
 DELETE FROM mail_servers RETURNING id, host, port, security, username, password_ciphertext, from_address, allow_private, private_granted, updated_by_name, updated_at, workspace_id
 `
@@ -131,6 +142,142 @@ func (q *Queries) InsertMailServer(ctx context.Context, arg InsertMailServerPara
 		&i.WorkspaceID,
 	)
 	return i, err
+}
+
+const listNotifications = `-- name: ListNotifications :many
+SELECT n.id, n.user_id, n.channel, n.kind, n.state, n.attempts, n.next_attempt_at, n.lease_id, n.lease_until, n.error_code, n.status_code, n.created_at, n.finished_at, n.workspace_id, u.name AS user_name, u.email AS user_email
+FROM notifications n JOIN users u ON u.id = n.user_id
+ORDER BY n.created_at DESC, n.id DESC
+LIMIT $2::int OFFSET $1::int
+`
+
+type ListNotificationsParams struct {
+	RowOffset int32
+	Lim       pgtype.Int4
+}
+
+type ListNotificationsRow struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Channel       string
+	Kind          string
+	State         string
+	Attempts      int32
+	NextAttemptAt pgtype.Timestamptz
+	LeaseID       pgtype.UUID
+	LeaseUntil    pgtype.Timestamptz
+	ErrorCode     pgtype.Text
+	StatusCode    pgtype.Int4
+	CreatedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+	WorkspaceID   pgtype.UUID
+	UserName      string
+	UserEmail     string
+}
+
+func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error) {
+	rows, err := q.db.Query(ctx, listNotifications, arg.RowOffset, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNotificationsRow
+	for rows.Next() {
+		var i ListNotificationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Channel,
+			&i.Kind,
+			&i.State,
+			&i.Attempts,
+			&i.NextAttemptAt,
+			&i.LeaseID,
+			&i.LeaseUntil,
+			&i.ErrorCode,
+			&i.StatusCode,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.WorkspaceID,
+			&i.UserName,
+			&i.UserEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const notifyUser = `-- name: NotifyUser :many
+INSERT INTO notifications (user_id, channel, kind)
+SELECT u.id, 'email', $1
+FROM users u JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active'
+WHERE u.id = $2 AND u.deactivated_at IS NULL
+RETURNING id
+`
+
+type NotifyUserParams struct {
+	Kind   string
+	UserID pgtype.UUID
+}
+
+func (q *Queries) NotifyUser(ctx context.Context, arg NotifyUserParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, notifyUser, arg.Kind, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const notifyUserGroup = `-- name: NotifyUserGroup :many
+INSERT INTO notifications (user_id, channel, kind)
+SELECT u.id, 'email', $1
+FROM team_members tm
+JOIN users u ON u.id = tm.user_id
+JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active'
+WHERE tm.team_id = $2 AND u.deactivated_at IS NULL
+RETURNING id
+`
+
+type NotifyUserGroupParams struct {
+	Kind   string
+	TeamID pgtype.UUID
+}
+
+func (q *Queries) NotifyUserGroup(ctx context.Context, arg NotifyUserGroupParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, notifyUserGroup, arg.Kind, arg.TeamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateMailServer = `-- name: UpdateMailServer :one

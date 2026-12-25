@@ -57,7 +57,7 @@ var (
 	}
 	notificationsAdminOnly = &rule{
 		title: "Notifications",
-		why:   "Only an Admin sets the mail server.",
+		why:   "Only an Admin sets the mail server and reads who was notified.",
 	}
 	mcpSources = &rule{
 		title: "MCP sources",
@@ -189,9 +189,11 @@ var exceptions = map[string]missing{
 	"DELETE /users/{id}":                                              {mcp: noDelete},
 	"DELETE /users/{id}/membership":                                   {mcp: noDelete, cli: browserOnlyRoutes},
 	"DELETE /users/{id}/sessions":                                     {mcp: noDelete},
-	"DELETE /mail-server":                                             {mcp: notificationsAdminOnly, cli: notBuilt},
-	"GET /mail-server":                                                {mcp: notificationsAdminOnly, cli: notBuilt},
-	"PUT /mail-server":                                                {mcp: notificationsAdminOnly, cli: notBuilt},
+	"DELETE /mail-server":                                             {mcp: notificationsAdminOnly},
+	"GET /mail-server":                                                {mcp: notificationsAdminOnly},
+	"GET /notifications":                                              {mcp: notificationsAdminOnly},
+	"POST /notifications/test":                                        {mcp: notificationsAdminOnly},
+	"PUT /mail-server":                                                {mcp: notificationsAdminOnly},
 	"DELETE /webhooks/{id}":                                           {mcp: webhooksAdminOnly},
 	"DELETE /workspaces/{id}":                                         {mcp: installSuperusersOnly},
 	"DELETE /workspaces/{id}/members/{user_id}":                       {mcp: installSuperusersOnly},

@@ -2,6 +2,7 @@ package surface
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"maps"
 	"os"
@@ -45,6 +46,9 @@ func shippedSource(t *testing.T, visit func(name, body string)) {
 	repo := os.DirFS("../..")
 	for _, root := range []string{"cmd", "ee", "harness/src", "internal", "pkg", "web/index.html", "web/src"} {
 		err := fs.WalkDir(repo, root, func(name string, entry fs.DirEntry, err error) error {
+			if name == "ee" && errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
@@ -86,6 +90,9 @@ func TestTheCodeNamesOnlyTheListedInternetHosts(t *testing.T) {
 		if !slices.Contains(hosts, host) {
 			t.Errorf("%s names %s; add the host to reference/outbound.json and to the docs page operate/security-review with what it's for", file, host)
 		}
+	}
+	if _, err := os.Stat("../../ee"); errors.Is(err, fs.ErrNotExist) {
+		return
 	}
 	for _, host := range hosts {
 		if named[host] == "" {

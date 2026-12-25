@@ -432,6 +432,7 @@ Every path is under `/api/v1`.
 | `PUT /observations/{id}/layout` | `arrange_blocks` | `observebase o arrange` |
 | `POST /observations/{id}/move` | `move_observation` | `observebase o move` |
 | `POST /observations/{id}/pin` | `pin_observation` | `observebase o pin` |
+| `POST /observations/{id}/postmortem-draft` | Planned | Planned |
 | `DELETE /observations/{id}/public-links/{link_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase o rca-links revoke` |
 | `PATCH /observations/{id}/public-links/{link_id}` | Planned | `observebase o rca-links update` |
 | `GET /observations/{id}/rcas` | `list_rcas` | `observebase o rcas` |

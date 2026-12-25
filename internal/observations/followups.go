@@ -52,7 +52,11 @@ func (s *Service) FollowUps(ctx context.Context, by auth.Principal, id pgtype.UU
 	if _, _, _, err := s.open(ctx, by, id); err != nil {
 		return nil, err
 	}
-	rows, err := s.store.db.Queries().ListFollowUps(ctx, id)
+	return followUpsOf(ctx, s.store.db.Queries(), id)
+}
+
+func followUpsOf(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID) ([]FollowUp, error) {
+	rows, err := q.ListFollowUps(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("list follow-ups: %w", err)
 	}

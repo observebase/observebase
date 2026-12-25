@@ -1,0 +1,47 @@
+observations-id-postmortem-draft:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: draftObservationPostmortem
+    x-audit: { action: observation.block_add, target: { kind: observation, id: path.id } }
+    summary: Write a postmortem draft from an observation's timeline.
+    description: >-
+      Needs Edit on the observation.
+      Adds six text blocks at the end of the page: incident summary, impact, timeline, root cause, what helped and what slowed us down, and follow-ups.
+      They are ordinary blocks, so they can be edited and published as an RCA.
+      The draft states only what is stored and leaves a prompt where nothing is. No model writes it.
+      It holds only what everyone who can view the observation may read, whoever asks for it.
+    responses:
+      "201":
+        description: The blocks it added, in the order of the page.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/BlockList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The page already has a draft (`postmortem_exists`), because one of its blocks starts with the heading Incident summary.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "422":
+        description: The page has no room for the blocks (`too_many_blocks`). None is added.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

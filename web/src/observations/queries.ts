@@ -485,6 +485,19 @@ export function useAddBlock(id: string) {
   )
 }
 
+export function useDraftPostmortem(id: string) {
+  return useBlockMutation(
+    id,
+    () =>
+      api
+        .POST("/observations/{id}/postmortem-draft", {
+          params: { path: { id } },
+        })
+        .then(unwrap),
+    () => {}
+  )
+}
+
 export function useAddBlockTo() {
   return useBlockMutation(
     ({ observationId }: AddBlockInput & { observationId: string }) =>

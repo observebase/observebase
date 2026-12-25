@@ -109,6 +109,7 @@ func NewRCAHandler(service *Service, logger *slog.Logger) *RCAHandler {
 
 func (h *RCAHandler) Register(api auth.Routes) {
 	api.POST("/observations/:id/rcas", auth.RoleViewer, auth.Write, h.publish)
+	api.POST("/observations/:id/postmortem-draft", auth.RoleViewer, auth.Write, h.draft)
 	api.GET("/observations/:id/rcas", auth.RoleViewer, auth.Read, h.list)
 	api.GET("/observations/:id/rcas/:revision", auth.RoleViewer, auth.Read, h.get)
 	api.DELETE("/observations/:id/rcas/:revision", auth.RoleViewer, auth.Write, h.withdraw)

@@ -12,12 +12,13 @@ import (
 
 var (
 	proposalStates = []string{"open", "merged", "discarded", "all"}
-	choiceKinds    = []string{"panel", "variable", "setting"}
+	choiceKinds    = []string{"panel", "variable", "setting", "field"}
 	choiceSides    = []string{"ours", "theirs"}
 )
 
 type proposalRow struct {
 	ID     string `json:"id"`
+	Kind   string `json:"kind"`
 	State  string `json:"state"`
 	Title  string `json:"title"`
 	Author struct {
@@ -116,8 +117,8 @@ type proposalMergeBody struct {
 func (a *app) proposalsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "proposals",
-		Short: "List, read, merge and discard proposed changes to dashboards",
-		Long:  "proposals works the changes waiting to be merged into a dashboard: a save by someone who cannot edit it or whose connection is in propose mode ends in one, and so does a revise run of a service account, of a connection in propose mode or of a health repair, and a draft that someone who may only propose saves.\nA user who can edit merges a proposal into the dashboard as a new version, or discards it.",
+		Short: "List, read, merge and discard proposed changes to dashboards and knowledge",
+		Long:  "proposals works the changes waiting to be merged into a dashboard: a save by someone who cannot edit it or whose connection is in propose mode ends in one, and so does a revise run of a service account, of a connection in propose mode or of a health repair, and a draft that someone who may only propose saves.\nA user who can edit merges a proposal into the dashboard as a new version, or discards it.\nshow, merge and discard also take a change suggested to a runbook or a lesson, from observebase knowledge proposals.",
 		Args:  groupArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
@@ -196,6 +197,20 @@ func (a *app) proposalsShowCommand() *cobra.Command {
 				return err
 			}
 			return a.observationCall(cmd, http.MethodGet, "proposals/"+id, nil, func(out *output, data []byte) error {
+				head, err := decode[struct {
+					Kind string `json:"kind"`
+				}](data)
+				if err != nil {
+					return err
+				}
+				if head.Kind == "knowledge" {
+					suggested, err := decode[knowledgeProposalRow](data)
+					if err != nil {
+						return err
+					}
+					printKnowledgeProposal(out, suggested)
+					return nil
+				}
 				shown, err := decode[proposalDetail](data)
 				if err != nil {
 					return err
@@ -295,8 +310,8 @@ func (a *app) proposalsMergeCommand() *cobra.Command {
 	var takes []string
 	cmd := &cobra.Command{
 		Use:   "merge <proposal-id> --revision <n> [--take <kind>:<id>=ours|theirs]...",
-		Short: "Merge a proposal into its dashboard as a new version",
-		Long:  "merge saves the proposal as the next version of its dashboard; it needs Edit on the dashboard and a connection that is not in propose mode.\n--revision is the revision from observebase proposals show; a proposal that gained a newer revision answers proposal_changed.\nWhere the dashboard and the proposal changed the same unit, --take names the side to keep: ours keeps the dashboard's unit and theirs takes the proposal's, for example --take panel:p1=theirs.\nThe merge runs the queries of the panels it changes before it saves.",
+		Short: "Merge a proposal into its dashboard or knowledge entry",
+		Long:  "merge saves the proposal as the next version of its dashboard; it needs Edit on the dashboard and a connection that is not in propose mode.\n--revision is the revision from observebase proposals show; a proposal that gained a newer revision answers proposal_changed.\nWhere the dashboard and the proposal changed the same unit, --take names the side to keep: ours keeps the dashboard's unit and theirs takes the proposal's, for example --take panel:p1=theirs.\nThe merge runs the queries of the panels it changes before it saves.\nA proposal on knowledge saves the runbook or the lesson; its conflicts are fields, for example --take field:body=theirs.",
 		Args:  exactArgs(1, "one proposal id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseID(args[0])
@@ -319,6 +334,8 @@ func (a *app) proposalsMergeCommand() *cobra.Command {
 				}
 				dropped := droppedUnits(choices)
 				switch {
+				case merged.Kind == "knowledge":
+					out.confirm("Merged into the knowledge base")
 				case merged.MergedVersion != nil:
 					out.confirm("Merged as version %d", *merged.MergedVersion)
 				case dropped != "":
@@ -327,7 +344,7 @@ func (a *app) proposalsMergeCommand() *cobra.Command {
 					out.confirm("Already in the dashboard")
 				}
 				if dropped != "" {
-					out.confirm("The proposed change to %s was dropped; the dashboard keeps its own", dropped)
+					out.confirm("The proposed change to %s was dropped; %s keeps its own", dropped, keeperOf(merged.Kind))
 				}
 				out.warnOfEdit(merged.Warning)
 				return nil
@@ -337,6 +354,13 @@ func (a *app) proposalsMergeCommand() *cobra.Command {
 	cmd.Flags().IntVar(&revision, "revision", 0, "the proposal's revision from observebase proposals show")
 	cmd.Flags().StringArrayVar(&takes, "take", nil, "which side wins a conflict, <kind>:<id>=ours|theirs; repeat for each conflict")
 	return cmd
+}
+
+func keeperOf(kind string) string {
+	if kind == "knowledge" {
+		return "the entry"
+	}
+	return "the dashboard"
 }
 
 func parseTake(raw string) (mergeChoice, error) {

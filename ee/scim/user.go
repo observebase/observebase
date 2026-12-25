@@ -3,6 +3,8 @@ package scim
 import (
 	"cmp"
 	"encoding/json"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -94,8 +96,8 @@ type operation struct {
 }
 
 func (c *change) apply(op operation) error {
-	remove := strings.EqualFold(op.Op, "remove")
-	if !remove && !strings.EqualFold(op.Op, "add") && !strings.EqualFold(op.Op, "replace") {
+	remove, add := strings.EqualFold(op.Op, "remove"), strings.EqualFold(op.Op, "add")
+	if !remove && !add && !strings.EqualFold(op.Op, "replace") {
 		return errInvalidSyntax
 	}
 	if op.Path == "" {
@@ -106,20 +108,20 @@ func (c *change) apply(op operation) error {
 		if err := json.Unmarshal(op.Value, &values); err != nil {
 			return errInvalidValue
 		}
-		for path, value := range values {
-			if err := c.set(path, value); err != nil {
+		for _, path := range slices.Sorted(maps.Keys(values)) {
+			if err := c.set(path, values[path], add); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
 	if remove {
-		return c.set(op.Path, nil)
+		return c.set(op.Path, nil, false)
 	}
-	return c.set(op.Path, op.Value)
+	return c.set(op.Path, op.Value, add)
 }
 
-func (c *change) set(path string, value json.RawMessage) error {
+func (c *change) set(path string, value json.RawMessage, add bool) error {
 	if len(path) > len(userSchema) && strings.EqualFold(path[:len(userSchema)], userSchema) {
 		path = path[len(userSchema)+1:]
 	}
@@ -142,10 +144,33 @@ func (c *change) set(path string, value json.RawMessage) error {
 	case "name.familyname":
 		return into(&c.Name.FamilyName, value)
 	case "emails":
+		if add {
+			return c.addEmails(value)
+		}
 		return into(&c.Emails, value)
 	}
 	if strings.HasPrefix(path, "emails[") {
 		return c.setEmail(strings.TrimPrefix(path, "emails["), value)
+	}
+	return nil
+}
+
+func (c *change) addEmails(value json.RawMessage) error {
+	var added []Email
+	if err := into(&added, value); err != nil {
+		return err
+	}
+	for _, e := range added {
+		kept := []Email{}
+		for _, old := range c.Emails {
+			if strings.EqualFold(old.Value, e.Value) && strings.EqualFold(old.Type, e.Type) {
+				continue
+			}
+			old.Primary = old.Primary && !e.Primary
+			kept = append(kept, old)
+		}
+		kept = append(kept, e)
+		c.Emails = kept
 	}
 	return nil
 }

@@ -19,6 +19,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { focusFirstInvalid } from "@/components/ui/field-error"
 import { Skeleton } from "@/components/ui/skeleton"
+import { edition } from "@/edition"
 import { couldNotLoad } from "@/lib/copy"
 import { SidePanel } from "@/shell/side-panel"
 
@@ -191,6 +192,7 @@ function Editor({
   const mode = target.mode
   const uid = target.mode === "edit" ? target.uid : ""
   const [values, setValues] = useState(initial)
+  const [chosenGroups, setChosenGroups] = useState<string[]>()
   const [problems, setProblems] = useState<Problems>({})
   const [general, setGeneral] = useState<string[]>([])
   const [outcome, setOutcome] = useState<TestOutcome | null>(null)
@@ -198,6 +200,11 @@ function Editor({
   const update = useUpdateDatasource(uid)
   const test = useTestDatasource()
   const save = mode === "create" ? create : update
+  const GroupPicker =
+    mode === "edit" && values.audience === "admins"
+      ? edition.datasourceUserGroups?.Picker
+      : undefined
+  const userGroups = GroupPicker === undefined ? undefined : chosenGroups
   const busy = save.isPending || test.isPending
   const feedback = useRef<HTMLDivElement>(null)
   const listed =
@@ -209,7 +216,7 @@ function Editor({
     listed
   )
   const guard = useDiscardGuard({
-    unsaved: !deepEqual(values, initial),
+    unsaved: !deepEqual(values, initial) || userGroups !== undefined,
     title:
       mode === "create"
         ? "Discard this datasource?"
@@ -269,7 +276,7 @@ function Editor({
       onError: (error: Error) => showServerProblem(error, values.type),
     }
     if (mode === "create") create.mutate(draft, done)
-    else update.mutate(draft, done)
+    else update.mutate({ draft, userGroups }, done)
   }
 
   function runTest() {
@@ -381,6 +388,15 @@ function Editor({
           onChange={change}
           onPickMcp={onPickMcp}
           firstInputRef={firstInput}
+          userGroups={
+            GroupPicker === undefined ? null : (
+              <GroupPicker
+                uid={uid}
+                chosen={chosenGroups}
+                onChoose={setChosenGroups}
+              />
+            )
+          }
           {...(types === undefined ? {} : { types })}
         />
         <div ref={feedback} aria-live="polite" className="flex flex-col gap-2">

@@ -4,6 +4,7 @@ knowledge:
     x-audit: { none: "list read; lists are not recorded" }
     x-surfaces:
       mcp: [list_knowledge]
+      cli: [observebase knowledge list]
     summary: List runbooks and lessons, last changed first.
     description: >-
       Knowledge belongs to the whole workspace, and access to the General folder decides who reads and changes it.
@@ -109,6 +110,7 @@ knowledge-id:
     x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: knowledge, id: path.id } }
     x-surfaces:
       mcp: [get_knowledge]
+      cli: [observebase knowledge show]
     summary: Get a runbook or a lesson with its text.
     description: Needs View on the General folder.
     responses:
@@ -214,6 +216,8 @@ knowledge-proposals:
   get:
     operationId: listKnowledgeProposals
     x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase knowledge proposals]
     summary: List suggested runbooks and lessons, newest first.
     description: >-
       Holds new entries and changes to existing ones, open by default.

@@ -1,0 +1,47 @@
+observations-id-timeline:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getObservationTimeline
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: observation, id: path.id } }
+    summary: Read what happened around an observation, the latest first.
+    description: >-
+      Anyone who can view the observation's folder may read it.
+      Holds the alerts that a run in the observation was about, each time they fired and resolved, the findings on the page, the messages of its discussion, and when the observation was resolved or reopened.
+      A deploy is an annotation without a dashboard that is tagged `deploy`, `deployment` or `release`.
+      It is listed when it is in the observation's time range, while one of its alerts fired, or in the hour before either.
+    parameters:
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+    responses:
+      "200":
+        description: One page of the timeline.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationTimeline"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

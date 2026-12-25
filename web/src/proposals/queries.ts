@@ -8,6 +8,7 @@ import { api } from "@/api/client"
 import { ApiError, unwrap } from "@/api/errors"
 import {
   dashboardKeys,
+  knowledgeKeys,
   proposalKeys,
   threadKeys,
   type ProposalState,
@@ -39,7 +40,7 @@ export function proposalQuery(id: string) {
   })
 }
 
-function anyProposalQuery(id: string) {
+export function anyProposalQuery(id: string) {
   return queryOptions({
     queryKey: proposalKeys.detail(id),
     queryFn: ({ signal }) =>
@@ -126,6 +127,9 @@ export function useDiscardProposal(id: string) {
         })
         .then(unwrap),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: proposalKeys.all }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: proposalKeys.all }),
+        queryClient.invalidateQueries({ queryKey: knowledgeKeys.all }),
+      ]),
   })
 }

@@ -202,6 +202,7 @@ func toolDeps(a *agentServices) tools.Deps {
 		Health:         a.health,
 		Annotations:    a.annotations,
 		Alerts:         a.alerts,
+		AlertRules:     a.alertRules,
 		Knowledge:      a.knowledge,
 		Activity:       a.activity,
 		Changes:        a.runInputs,

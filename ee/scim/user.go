@@ -3,7 +3,6 @@ package scim
 import (
 	"cmp"
 	"encoding/json"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -76,56 +75,28 @@ func (u User) email() string {
 	return ""
 }
 
+func validText(values ...string) bool {
+	return !slices.ContainsFunc(values, func(v string) bool {
+		return utf8.RuneCountInString(v) > maxAttributeRunes || strings.ContainsFunc(v, unicode.IsControl)
+	})
+}
+
 func (u User) valid() bool {
 	values := []string{u.UserName, u.ExternalID, u.DisplayName, u.Name.Formatted, u.Name.GivenName, u.Name.FamilyName}
 	for _, e := range u.Emails {
 		values = append(values, e.Value, e.Type)
 	}
-	for _, v := range values {
-		if utf8.RuneCountInString(v) > maxAttributeRunes || strings.ContainsFunc(v, unicode.IsControl) {
-			return false
-		}
+	if !validText(values...) {
+		return false
 	}
 	return u.UserName != "" && len(u.Emails) <= maxEmails
 }
 
-type operation struct {
-	Op    string          `json:"op"`
-	Path  string          `json:"path"`
-	Value json.RawMessage `json:"value"`
-}
-
-func (c *change) apply(op operation) error {
-	remove, add := strings.EqualFold(op.Op, "remove"), strings.EqualFold(op.Op, "add")
-	if !remove && !add && !strings.EqualFold(op.Op, "replace") {
-		return errInvalidSyntax
+func (c *change) set(path string, value json.RawMessage, kind opKind) error {
+	if kind == opRemove {
+		value = nil
 	}
-	if op.Path == "" {
-		var values map[string]json.RawMessage
-		if remove {
-			return errNoTarget
-		}
-		if err := json.Unmarshal(op.Value, &values); err != nil {
-			return errInvalidValue
-		}
-		for _, path := range slices.Sorted(maps.Keys(values)) {
-			if err := c.set(path, values[path], add); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if remove {
-		return c.set(op.Path, nil, false)
-	}
-	return c.set(op.Path, op.Value, add)
-}
-
-func (c *change) set(path string, value json.RawMessage, add bool) error {
-	if len(path) > len(userSchema) && strings.EqualFold(path[:len(userSchema)], userSchema) {
-		path = path[len(userSchema)+1:]
-	}
-	path = strings.ToLower(strings.TrimSpace(path))
+	path = attributePath(path, userSchema)
 	switch path {
 	case "username":
 		return into(&c.UserName, value)
@@ -144,7 +115,7 @@ func (c *change) set(path string, value json.RawMessage, add bool) error {
 	case "name.familyname":
 		return into(&c.Name.FamilyName, value)
 	case "emails":
-		if add {
+		if kind == opAdd {
 			return c.addEmails(value)
 		}
 		return into(&c.Emails, value)
@@ -175,17 +146,6 @@ func (c *change) addEmails(value json.RawMessage) error {
 		kept = append(kept, e)
 		c.Emails = kept
 	}
-	return nil
-}
-
-func into[T any](field *T, value json.RawMessage) error {
-	var next T
-	if value != nil {
-		if err := json.Unmarshal(value, &next); err != nil {
-			return errInvalidValue
-		}
-	}
-	*field = next
 	return nil
 }
 
@@ -222,19 +182,4 @@ func (c *change) setEmail(path string, value json.RawMessage) error {
 	}
 	c.Emails = kept
 	return nil
-}
-
-func equals(filter string) (attribute, value string, ok bool) {
-	words := strings.SplitN(strings.TrimSpace(filter), " ", 3)
-	if len(words) != 3 || !strings.EqualFold(words[1], "eq") {
-		return "", "", false
-	}
-	raw := strings.TrimSpace(words[2])
-	if raw == "true" || raw == "false" {
-		return strings.ToLower(words[0]), raw, true
-	}
-	if err := json.Unmarshal([]byte(raw), &value); err != nil {
-		return "", "", false
-	}
-	return strings.ToLower(words[0]), value, true
 }

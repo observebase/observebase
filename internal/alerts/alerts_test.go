@@ -315,6 +315,18 @@ func TestOneAlertIsReadByItsID(t *testing.T) {
 	}
 }
 
+func TestAnAlertWhoseTimelineEntryFailsIsNotStored(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.d.Exec(t, `DROP FUNCTION observation_entry_key`)
+	if _, err := e.service.Receive(t.Context(), e.as, []Incoming{{Labels: map[string]string{"alertname": "x"}}}); err == nil {
+		t.Error("no error")
+	}
+	if got := e.list(Query{}); len(got) != 0 || len(e.events()) != 0 {
+		t.Errorf("alerts = %+v, events = %q", got, e.events())
+	}
+}
+
 func TestReceivingNeedsAnAlertAndADatabase(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

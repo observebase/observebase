@@ -2,6 +2,7 @@ package extension_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,8 +11,12 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/observebase/observebase/pkg/extension"
 	"github.com/observebase/observebase/pkg/extension/extensiontest"
+	"github.com/observebase/observebase/pkg/extension/workspaces"
 )
 
 func TestMain(m *testing.M) { os.Exit(extensiontest.Main(m)) }
@@ -203,5 +208,40 @@ func TestACommandReadsItsSettingsFromAVariableOrTheFile(t *testing.T) {
 	}
 	if _, _, err := extension.CommandSettings(func(name string) (string, bool) { return path + ".gone", name == configFile }); err == nil {
 		t.Error("a settings file that does not exist was accepted")
+	}
+}
+
+func TestAChangeAndItsAuditEventAreKeptOrDroppedTogether(t *testing.T) {
+	t.Parallel()
+	d := extensiontest.NewDatabase(t)
+	database := extensiontest.OpenMigrated(t, d.URL())
+	ctx := workspaces.In(t.Context(), workspaces.First)
+	refused := errors.New("refused")
+	for name, want := range map[string]error{"kept": nil, "dropped": refused} {
+		if err := database.InSQL(ctx, func(tx extension.Tx) error {
+			if _, err := tx.Exec(ctx, `INSERT INTO teams (name) VALUES ($1)`, name); err != nil {
+				return err
+			}
+			change := extension.AuditChange{Action: "team.create", TargetKind: "team", TargetID: uuid.NewString(), TargetName: name}
+			return errors.Join(extension.RecordChange(ctx, tx, change), want)
+		}); !errors.Is(err, want) {
+			t.Fatalf("%s = %v, want %v", name, err, want)
+		}
+	}
+	for what, query := range map[string]string{
+		"user groups":  `SELECT string_agg(name, ' ') FROM teams`,
+		"audit events": `SELECT string_agg(target_name, ' ') FROM audit_events WHERE action = 'team.create'`,
+	} {
+		var got string
+		if err := database.ReadWithin(ctx, time.Minute, func(q workspaces.Rows) error {
+			rows, err := q.Query(ctx, query)
+			if err != nil {
+				return err
+			}
+			got, err = pgx.CollectExactlyOneRow(rows, pgx.RowTo[string])
+			return err
+		}); err != nil || got != "kept" {
+			t.Errorf("%s = %q, %v, want only the kept one", what, got, err)
+		}
 	}
 }

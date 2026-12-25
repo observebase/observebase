@@ -23,6 +23,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/agent/route"
+	"github.com/observebase/observebase/internal/alertrules"
 	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
@@ -202,6 +203,7 @@ type Deps struct {
 	StartHealthRun func(context.Context)
 	Annotations    *annotations.Service
 	Alerts         *alerts.Service
+	AlertRules     *alertrules.Service
 	Knowledge      *knowledge.Service
 	Activity       *activity.Store
 	Changes        ChangeReader
@@ -672,6 +674,7 @@ var runEnding = []error{
 	errHealthNotConfigured,
 	errAnnotationsNotConfigured,
 	errAlertsNotConfigured,
+	errAlertRulesNotConfigured,
 	errClaimsNotConfigured,
 	errRunKindsNotConfigured,
 	errMCPSourcesNotConfigured,
@@ -1021,21 +1024,6 @@ func jsonValueName(v string) string {
 		return "a boolean"
 	}
 	return ""
-}
-
-func fit[T any](items []T, budget int) ([]T, bool) {
-	size := 0
-	for i, item := range items {
-		b, err := json.Marshal(item)
-		if err != nil {
-			return items[:i], true
-		}
-		size += len(b) + 1
-		if size > budget {
-			return items[:i], true
-		}
-	}
-	return items, false
 }
 
 type truncation struct {

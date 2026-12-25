@@ -159,5 +159,5 @@ func (e *enterprise) offerSCIM(ctx context.Context, env extension.Env, parts *ex
 		env.Logger.WarnContext(ctx, "SCIM is off, because no license covers it together with SAML sign-in")
 		return
 	}
-	parts.Mounts = append(parts.Mounts, scim.NewHandler(e.scim, provider.Issuer(), env.DB, env.Provisioning, env.PublicURL, env.Logger).Mount())
+	parts.Mounts = append(parts.Mounts, scim.NewHandler(e.scim, provider.Issuer(), env.DB, env.Provisioning, env.UserGroups, env.PublicURL, env.Logger).Mount())
 }

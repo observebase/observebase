@@ -26,6 +26,9 @@ Each such change is listed under "Breaking changes" with what to do.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.
   Agents and the `observebase services` commands read the same map.
+- Alert rules open an alert when a service signal from Prometheus, or a number in a saved panel of any datasource, passes a threshold.
+  Editors manage them under Alerts, or at `/alert-rules` in the API, and a custom agent can wake on the alerts of one rule.
+  A rule reads only what everyone in the workspace can read, and its alerts reach a service's owner by email like any other alert.
 - On an Enterprise server whose license covers `datasource_access`, choose the user groups that can use an Admins only datasource.
   Their members can explore it and ask agents about it. Dashboards that use it stay in Admins only folders.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
@@ -38,12 +41,14 @@ Each such change is listed under "Breaking changes" with what to do.
 - Connect Azure or Google Cloud as a read-only MCP source, with the recipes in `deploy/mcp/`.
 - Set the mail server, send yourself a test email and see what became of each notification under Settings, Notifications.
 - Keep runbooks and lessons in the workspace.
-  The Knowledge page lists them, and search finds them for everyone who can view the General folder.
+  The Knowledge page is where users read, add and edit them, and search finds them for everyone who can view the General folder.
+  Users and agents can also suggest entries, and agents read a suggestion only after a user merges it.
   In the API these are `/knowledge` and `/knowledge/proposals`.
 - Load runbooks and lessons from Markdown files in the provisioning directory, and read them with `observebase knowledge`.
 
 ### Changed
 
+- On the Alerts page, a service links to its place in the service directory, and an alert's labels and annotations link the web addresses in them, such as a runbook's.
 - Folder access given to a user group now follows the group, not its name, so renaming a group keeps its members' access.
   Access that was given by a group's name moves to the group when the server is updated.
   Where users also bring a group of the same name from the identity provider, both keep their access.
@@ -52,6 +57,7 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Fixed
 
+- In a node graph with the layered layout, connections no longer run through the services and names between their ends, and the lowest service keeps a margin.
 - A call to a tool that wants some of its parameters repeated in request headers, such as the tools of GitHub's MCP server, no longer fails as unreachable.
 - A file that a tool of an MCP source returns as a text resource, such as `get_file_contents` of GitHub's MCP server, now reaches the agent.
   Before, it was left out as a part that is not text.

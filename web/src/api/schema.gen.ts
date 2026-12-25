@@ -3642,6 +3642,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/observations/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getObservationTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/observations/{id}/rcas": {
         parameters: {
             query?: never;
@@ -9988,6 +10006,22 @@ export interface components {
             blocks: components["schemas"]["RCABlock"][];
             created_by: components["schemas"]["Actor"];
             created_at: string;
+        };
+        ObservationTimeline: {
+            entries: components["schemas"]["ObservationTimelineEntry"][];
+            next_cursor: string | null;
+        };
+        ObservationTimelineEntry: {
+            id: string;
+            kind: "alert_opened" | "alert_resolved" | "verdict" | "recovery" | "resolved" | "reopened" | "finding" | "message" | "deploy";
+            at: string;
+            text: string;
+            outcome: "act_now" | "act_later" | "fix_alert" | "recovered" | "not_recovered" | "unknown" | null;
+            severity: string | null;
+            service: string | null;
+            alert_id: string | null;
+            run_id: string | null;
+            actor: components["schemas"]["Actor"] | null;
         };
         ObservationRCASummary: {
             id: string;
@@ -21309,6 +21343,35 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getObservationTimeline: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationTimeline"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             500: components["responses"]["Internal"];
         };

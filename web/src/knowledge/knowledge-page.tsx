@@ -26,6 +26,7 @@ import { kindsText, knowledgeKinds, type KnowledgeFilter } from "./entry"
 import { KnowledgeRow, RowList, ShowMore } from "./knowledge-rows"
 import { knowledgeListQuery } from "./queries"
 import { useKnowledgeLive } from "./use-knowledge-live"
+import { WaitingSuggestions } from "./waiting-suggestions"
 
 type Props = {
   filter: KnowledgeFilter
@@ -97,7 +98,7 @@ function Entries({ filter }: { filter: KnowledgeFilter }) {
     return (
       <EmptyState framed title="No knowledge yet.">
         Write down a runbook or a lesson. Agents read the ones that fit when
-        they start.
+        they start, and suggest new ones for you to review.
       </EmptyState>
     )
   }
@@ -129,13 +130,16 @@ export function KnowledgePage({ filter, onFilter }: Props) {
       <PageHeader
         title="Knowledge"
         actions={
-          first?.can_create === true ? (
+          first?.can_create === true || first?.can_suggest === true ? (
             <Link to="/knowledge/new" className={cn(buttonVariants())}>
-              New entry
+              {first.can_create ? "New entry" : "Suggest an entry"}
             </Link>
           ) : null
         }
       />
+      <div className="mb-6 empty:hidden">
+        <WaitingSuggestions />
+      </div>
       <section aria-label="Entries">
         <FilterToolbar
           label="Knowledge filters"

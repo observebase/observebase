@@ -8555,6 +8555,7 @@ export interface components {
             dashboard_id?: string | null;
             folder_id?: string | null;
             observation_id?: string | null;
+            alert_rule_id?: string | null;
         };
         CustomAgentRuleFilter: {
             datasource_uid: string;

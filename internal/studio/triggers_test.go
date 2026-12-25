@@ -18,6 +18,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/folders/foldertest"
 	"github.com/observebase/observebase/internal/httpapi"
@@ -35,6 +36,7 @@ type fakeRules struct {
 	deadline []time.Duration
 	capped   bool
 	keeps    time.Duration
+	audience []datasource.Audience
 }
 
 func (f *fakeRules) CheckSeries(context.Context, string, string) error { return f.checkErr }
@@ -43,6 +45,8 @@ func (f *fakeRules) Series(ctx context.Context, req signals.SeriesRequest) (sign
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reads = append(f.reads, req)
+	access, _ := datasource.AccessFrom(ctx)
+	f.audience = append(f.audience, access.Audience)
 	if at, ok := ctx.Deadline(); ok {
 		f.deadline = append(f.deadline, time.Until(at))
 	}
@@ -342,6 +346,19 @@ func TestARuleWithNoDataOrAFailingReadNeverWakes(t *testing.T) {
 				t.Errorf("state %q, %d runs, %d wakes, want %s and no wake", got, len(e.runs.started), len(e.wakes(agent)), c.state)
 			}
 		})
+	}
+}
+
+func TestARuleOfAUserWhoIsNotAnAdminReadsOnlyWhatEveryoneReads(t *testing.T) {
+	e := newTriggerEnv(t)
+	e.trigger("Ed", e.create("Ed", basic("Checkout watcher")), ruleInput("checkout", 5))
+	e.trigger("Ada", e.create("Ada", basic("Admin watcher")), ruleInput("checkout", 5))
+
+	e.after(2 * time.Minute)
+	e.evaluate()
+	slices.Sort(e.rules.audience)
+	if !slices.Equal(e.rules.audience, []datasource.Audience{datasource.AudienceCaller, datasource.AudienceEveryone}) {
+		t.Errorf("the rules read for %q, want the Admin's own access and everyone's", e.rules.audience)
 	}
 }
 
@@ -869,6 +886,10 @@ func TestTriggerInputIsCheckedBeforeItIsStored(t *testing.T) {
 		"an event on a bad folder id":        {TriggerInput{Kind: KindEvent, Event: &EventFilter{Types: []string{activity.TypeObservationCreated}, FolderID: "x"}}, CodeInvalidTrigger},
 		"an event on a folder not readable":  {TriggerInput{Kind: KindEvent, Event: &EventFilter{Types: []string{activity.TypeObservationCreated}, FolderID: folder}}, CodeScopeNotRead},
 		"an event on an observation hidden":  {TriggerInput{Kind: KindEvent, Event: &EventFilter{Types: []string{activity.TypeObservationCreated}, ObservationID: folder}}, CodeScopeNotRead},
+		"an event on a bad alert rule id":    {ofRule("x", activity.TypeAlertOpened), CodeInvalidTrigger},
+		"an event on no alert rule":          {ofRule(folder, activity.TypeAlertOpened), CodeScopeNotRead},
+		"an alert rule on one dashboard":     {TriggerInput{Kind: KindEvent, Event: &EventFilter{Types: []string{activity.TypeAlertOpened}, AlertRuleID: folder, DashboardID: folder}}, CodeInvalidTrigger},
+		"other activity of an alert rule":    {ofRule(folder, activity.TypeAlertOpened, activity.TypeObservationCreated), CodeInvalidTrigger},
 		"a rule with an unknown signal":      {badRule(func(r *RuleFilter) { r.Signal = "cpu" }), CodeInvalidTrigger},
 		"a rule with a bad service":          {badRule(func(r *RuleFilter) { r.Service = "a{b}" }), CodeInvalidTrigger},
 		"a rule with a bad comparison":       {badRule(func(r *RuleFilter) { r.Comparison = "equal" }), CodeInvalidTrigger},

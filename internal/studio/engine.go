@@ -223,12 +223,8 @@ func (s *Service) pollEvents(ctx context.Context, t *tick, trigger dbsqlc.AgentT
 	if err != nil {
 		return fmt.Errorf("read what the owner of a trigger can see: %w", err)
 	}
-	filter := activity.Filter{Types: f.Types}
-	filter.DashboardID, _ = db.ParseUUID(f.DashboardID)
-	filter.FolderID, _ = db.ParseUUID(f.FolderID)
-	filter.ObservationID, _ = db.ParseUUID(f.ObservationID)
 	from := activity.At(trigger.CursorXid.Uint64, trigger.CursorSeq.Int64)
-	page, to, _, err := s.Activity.Next(ctx, audience, filter, from, eventPage)
+	page, to, _, err := s.Activity.Next(ctx, audience, f.activity(), from, eventPage)
 	if err != nil {
 		s.Logger.WarnContext(ctx, "trigger events were not read", logattrs.Failure(failEventsRead, err, slog.String("trigger_id", trigger.ID.String()))...)
 		return fmt.Errorf("read activity for a trigger: %w", err)
@@ -283,7 +279,7 @@ func (s *Service) eventCause(ctx context.Context, trigger dbsqlc.AgentTrigger, r
 		Key:         eventKey(e),
 		Hop:         hop,
 	}
-	if aboutAlert(e) {
+	if aboutAlert(e.Type) {
 		cause.Alert = &revisions.ContextRef{Kind: e.TargetKind, ID: e.TargetID, Name: plainEventTitle(e)}
 	}
 	return cause, true
@@ -291,7 +287,7 @@ func (s *Service) eventCause(ctx context.Context, trigger dbsqlc.AgentTrigger, r
 
 func eventKey(e activity.Event) string { return e.Type + ":" + e.TargetID }
 
-func aboutAlert(e activity.Event) bool { return strings.HasPrefix(e.Type, "alert.") }
+func aboutAlert(eventType string) bool { return strings.HasPrefix(eventType, "alert.") }
 
 const maxEventTitleRunes = 80
 

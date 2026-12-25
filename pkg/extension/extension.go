@@ -16,6 +16,7 @@ import (
 	"github.com/observebase/observebase/internal/audit/trail"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/config"
+	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/server"
 	"github.com/observebase/observebase/internal/users"
@@ -39,6 +40,8 @@ type (
 	SignInIdentity = auth.SignInIdentity
 
 	RoleRefusedError = auth.RoleRefusedError
+
+	DatasourceGrants = datasource.Grants
 
 	DB = db.DB
 
@@ -168,6 +171,8 @@ type Parts struct {
 	RoleGuard RoleGuard
 	SignIn    SignInProvider
 	Auditor   bool
+
+	DatasourceGrants DatasourceGrants
 }
 
 func (p Parts) Validate() error {

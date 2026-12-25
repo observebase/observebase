@@ -39,7 +39,7 @@ func (s *server) Tools(context.Context, inboundmcp.Target) ([]inboundmcp.Found, 
 	return []inboundmcp.Found{{Name: "restart", Description: "Restart a service."}}, nil
 }
 
-func (s *server) Call(_ context.Context, _ inboundmcp.Target, name string, arguments map[string]any) (inboundmcp.Called, error) {
+func (s *server) Call(_ context.Context, _ inboundmcp.Target, name string, _ json.RawMessage, arguments map[string]any) (inboundmcp.Called, error) {
 	raw, _ := json.Marshal(arguments)
 	s.mu.Lock()
 	defer s.mu.Unlock()

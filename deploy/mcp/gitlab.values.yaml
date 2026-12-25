@@ -1,0 +1,30 @@
+env:
+  - name: OBSERVEBASE_GITLAB_MCP_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: observebase-gitlab
+        key: authorization
+mcpSources:
+  mcpSources:
+    - uid: gitlab
+      name: GitLab
+      description: Code and changes on GitLab, read-only. Use it to find what changed before a problem - commits, merge requests, releases, and pipelines, their jobs and logs.
+      url: https://gitlab.example.com/api/v4/mcp
+      allowPrivate: true
+      audience: admins
+      secretHeader: Authorization
+      secretEnv: OBSERVEBASE_GITLAB_MCP_SECRET
+      approve:
+        - get_commit
+        - get_job
+        - get_merge_request
+        - get_pipeline
+        - get_project
+        - get_repository_file
+        - list_commits
+        - list_merge_requests
+        - list_pipelines
+        - list_projects
+        - list_releases
+        - list_repository_tree
+        - search

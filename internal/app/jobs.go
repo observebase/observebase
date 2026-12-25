@@ -8,6 +8,7 @@ import (
 	"github.com/observebase/observebase/internal/a2a/inbound"
 	"github.com/observebase/observebase/internal/a2adispatch"
 	"github.com/observebase/observebase/internal/activity"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/claims"
 	"github.com/observebase/observebase/internal/loginstates"
 	"github.com/observebase/observebase/internal/mcpauth"
@@ -28,6 +29,7 @@ func startJobs(ctx context.Context, e *startedEdition, stopping *stops) (*schedu
 	jobs := scheduler.New(e.logger, e.database, e.metrics.Scheduler(), e.serverID)
 	jobs.Register(healthJob, time.Hour, scheduler.PerWorkspace(e.sets.Served, e.health.Run))
 	jobs.Register("activity_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, activity.PruneJob(e.database, e.settings)))
+	jobs.Register("alerts_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, alerts.PruneJob(e.database)))
 	jobs.Register("trash_purge", 24*time.Hour, scheduler.PerWorkspace(e.sets.Kept, e.trash.PurgeJob))
 	jobs.Register("audit_partitions", 24*time.Hour, e.recorder.PartitionJob())
 	jobs.Register("run_event_partitions", 24*time.Hour, e.runEvents.Job())

@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/auth"
@@ -33,6 +36,7 @@ const (
 	ProblemUnreadable    = "source_unreadable"
 	ProblemReadFailed    = "read_failed"
 	ProblemTooManySeries = "too_many_series"
+	ProblemDuplicate     = "duplicate_series"
 
 	ComparisonAbove = "above"
 	ComparisonBelow = "below"
@@ -118,7 +122,7 @@ type sample struct {
 type source interface {
 	clean(ctx context.Context, raw json.RawMessage, comparison string) (json.RawMessage, error)
 	read(ctx context.Context, raw json.RawMessage, now time.Time) ([]sample, error)
-	describe(raw json.RawMessage) string
+	describe(raw json.RawMessage) (what string, where map[string]string)
 }
 
 type SignalReader interface {
@@ -130,6 +134,7 @@ type Deps struct {
 	DB      *db.DB
 	Alerts  *alerts.Service
 	Signals SignalReader
+	Panels  Panels
 	Logger  *slog.Logger
 	Now     func() time.Time
 }
@@ -148,11 +153,12 @@ func New(d Deps) *Service {
 	}
 	return &Service{db: d.DB, alerts: d.Alerts, logger: d.Logger, now: d.Now, sources: map[string]source{
 		KindServiceSignal: serviceSignal{d.Signals},
+		KindPanel:         d.Panels,
 	}}
 }
 
 func asEveryone(ctx context.Context) context.Context {
-	return datasource.WithAccess(ctx, datasource.Access{By: auth.Principal{Role: auth.RoleViewer}, Audience: datasource.AudienceEveryone})
+	return datasource.WithAccess(ctx, datasource.Access{By: auth.Principal{Kind: auth.KindServiceAccount, ID: uuid.Nil.String(), Role: auth.RoleViewer}, Audience: datasource.AudienceEveryone})
 }
 
 func (s *Service) List(ctx context.Context) ([]Rule, error) {
@@ -174,7 +180,7 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Rule
 		return Rule{}, invalid("a rule needs a name, a kind, a source, a comparison and a threshold")
 	}
 	if s.sources[in.Kind] == nil {
-		return Rule{}, invalid("kind must be %s", KindServiceSignal)
+		return Rule{}, invalid("kind must be one of %s", strings.Join(slices.Sorted(maps.Keys(s.sources)), ", "))
 	}
 	r, err := s.changed(ctx, Rule{Kind: in.Kind, Interval: MinInterval, State: StateActive}, in)
 	if err != nil {

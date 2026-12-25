@@ -33,6 +33,7 @@ import {
   ScrollTextIcon,
   SearchIcon,
   SettingsIcon,
+  SirenIcon,
   Trash2Icon,
   SunMoonIcon,
   TerminalIcon,
@@ -72,6 +73,7 @@ import { useSignOut } from "./use-sign-out"
 const pageIcons: Record<PagePath, LucideIcon> = {
   "/": HouseIcon,
   "/observations": NotebookTextIcon,
+  "/alerts": SirenIcon,
   "/dashboards": LayoutDashboardIcon,
   "/logs": LogsIcon,
   "/traces": ChartGanttIcon,

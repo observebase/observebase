@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	readTimeout   = 10 * time.Second
+	readTimeout   = 15 * time.Second
 	checksAtOnce  = 4
 	earlyBy       = 10 * time.Second
 	failRead      = "alert_rule_read_failed"
@@ -64,6 +64,8 @@ func (s *Service) checkOne(ctx context.Context, row dbsqlc.AlertRule, now time.T
 		checked.Status, checked.Problem = StatusError, ProblemUnreadable
 	case errors.Is(err, errTooManySeries):
 		checked.Status, checked.Problem = StatusError, ProblemTooManySeries
+	case errors.Is(err, errDuplicateSeries):
+		checked.Status, checked.Problem = StatusError, ProblemDuplicate
 	case err != nil:
 		s.logger.WarnContext(ctx, "alert rule was not read", logattrs.Failure(failRead, err, slog.String("alert_rule_id", rule.ID))...)
 		checked.Status, checked.Problem = StatusError, ProblemReadFailed
@@ -188,13 +190,10 @@ func (s *Service) reportOf(rule Rule, series Series, endedAt *time.Time) alerts.
 	if endedAt != nil {
 		in.Status, in.EndsAt = alerts.StateResolved, endedAt.Format(time.RFC3339Nano)
 	}
-	in.Annotations = map[string]string{"summary": s.sentence(rule, series)}
+	what, where := s.sources[rule.Kind].describe(rule.Source)
+	in.Annotations = map[string]string{"summary": fmt.Sprintf("%s is %s. The rule fires when it is %s %s.", what, number(series.Value), rule.Condition.Comparison, number(rule.Condition.Threshold))}
+	maps.Copy(in.Annotations, where)
 	return alerts.RuleReport{Series: series.Labels, Incoming: in}
-}
-
-func (s *Service) sentence(rule Rule, series Series) string {
-	what := s.sources[rule.Kind].describe(rule.Source)
-	return fmt.Sprintf("%s is %s. The rule fires when it is %s %s.", what, number(series.Value), rule.Condition.Comparison, number(rule.Condition.Threshold))
 }
 
 func number(v float64) string { return strconv.FormatFloat(v, 'g', 6, 64) }

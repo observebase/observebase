@@ -17,7 +17,7 @@ import (
 	"github.com/observebase/observebase/internal/sealed"
 )
 
-const scaleSchema = `{"type":"object","properties":{"service":{"type":"string"},"replicas":{"type":"integer"},"pin":{"type":"string","writeOnly":true}},"required":["service"]}`
+const scaleSchema = `{"type":"object","properties":{"service":{"type":"string","x-mcp-header":"service"},"replicas":{"type":"integer"},"pin":{"type":"string","writeOnly":true}},"required":["service"]}`
 
 func (e *env) actionable() {
 	e.t.Helper()

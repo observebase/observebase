@@ -44,6 +44,7 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Changed
 
+- On the Alerts page, a service links to its place in the service directory, and an alert's labels and annotations link the web addresses in them, such as a runbook's.
 - Folder access given to a user group now follows the group, not its name, so renaming a group keeps its members' access.
   Access that was given by a group's name moves to the group when the server is updated.
   Where users also bring a group of the same name from the identity provider, both keep their access.

@@ -188,8 +188,8 @@ func (s *Service) reportOf(rule Rule, series Series, endedAt *time.Time) alerts.
 	if endedAt != nil {
 		in.Status, in.EndsAt = alerts.StateResolved, endedAt.Format(time.RFC3339Nano)
 	}
-	what, where := s.sources[rule.Kind].describe(rule.Source)
-	in.Annotations = map[string]string{"summary": fmt.Sprintf("%s is %s. The rule fires when it is %s %s.", what, number(series.Value), rule.Condition.Comparison, number(rule.Condition.Threshold))}
+	what, unit, where := s.sources[rule.Kind].describe(rule.Source)
+	in.Annotations = map[string]string{"summary": fmt.Sprintf("%s is %s%s. The rule fires when it is %s %s%s.", what, number(series.Value), unit, rule.Condition.Comparison, number(rule.Condition.Threshold), unit)}
 	maps.Copy(in.Annotations, where)
 	return alerts.RuleReport{Series: series.Labels, Incoming: in}
 }

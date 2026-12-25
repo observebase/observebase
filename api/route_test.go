@@ -28,7 +28,7 @@ func TestAnEncodedSlashStaysInsideItsPathParameter(t *testing.T) {
 			t.Errorf("%s: %v", label, err)
 			continue
 		}
-		if route.Path != "/datasources/{uid}/labels/{name}/values" || params["uid"] != "loki" {
+		if route.Path != "/datasources/{uid}/labels/{name}/values" || params["uid"] != "loki" || params["name"] != label {
 			t.Errorf("%s: got %s with %v", label, route.Path, params)
 		}
 		if r.URL.String() != sent {

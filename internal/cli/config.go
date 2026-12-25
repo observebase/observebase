@@ -75,7 +75,7 @@ func (a address) base() *url.URL {
 	if a.workspace == "" {
 		return a.root
 	}
-	return a.root.JoinPath(workspacepath.Base(a.workspace))
+	return a.root.JoinPath(workspacepath.Base(a.workspace)) //nolint:gosec // the path goes to the server the user configured, with their own access
 }
 
 func configPath() (string, error) {

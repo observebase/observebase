@@ -84,6 +84,7 @@ var (
 	modelProviderKeys = []string{"uid", "kind", "label", "host", "models", "changes", "key_changed"}
 	grafanaKeys       = []string{"name", "host", "changes", "token_changed"}
 	sourceKeys        = []string{"uid", "type", "name", "host", "changes", "address_changed", "settings_changed", "credentials_changed"}
+	sourceGroupKeys   = []string{"uid", "name", "added", "removed"}
 	audienceKeys      = []string{"uid", "type", "name", "host", "from", "to"}
 	contextKeys       = []string{"name", "host", "private", "audience", "changes", "url_changed", "credential_changed"}
 	probeKeys         = []string{"host", "private", "found", "new", "changed", "gone", "ignored"}
@@ -356,6 +357,7 @@ var catalog = map[Action]Spec{
 	"datasource.update":                  change(CategoryAdmin, sourceKeys),
 	"datasource.delete":                  change(CategoryAdmin, sourceKeys),
 	"datasource.audience_change":         change(CategoryAdmin, audienceKeys),
+	"datasource.user_groups_change":      change(CategoryAdmin, sourceGroupKeys),
 	"datasource.test":                    change(CategoryAdmin, testKeys),
 	"grafana_connection.test":            change(CategoryAdmin, connTestKeys),
 	"grafana_connection.fetch_dashboard": change(CategoryAdmin, fetchKeys),

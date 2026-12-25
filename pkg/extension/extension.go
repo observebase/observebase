@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/observebase/observebase/internal/audit"
 	"github.com/observebase/observebase/internal/audit/filter"
 	"github.com/observebase/observebase/internal/audit/trail"
 	"github.com/observebase/observebase/internal/auth"
@@ -44,6 +45,7 @@ type (
 	DatasourceGrants = datasource.Grants
 
 	DB = db.DB
+	Tx = db.Tx
 
 	MigrationSet = db.MigrationSet
 )
@@ -68,6 +70,20 @@ const SignInCallbackPath = auth.SignInCallbackPath
 
 func PrincipalFrom(ctx context.Context) (Principal, bool) {
 	return auth.FromContext(ctx)
+}
+
+type AuditChange struct {
+	Action     string
+	TargetKind string
+	TargetID   string
+	TargetName string
+	Data       map[string]any
+}
+
+func RecordChange(ctx context.Context, tx Tx, c AuditChange) error {
+	return audit.Record(ctx, tx.Queries, audit.Event{
+		Action: audit.Action(c.Action), Target: audit.Target{Kind: c.TargetKind, ID: c.TargetID, Name: c.TargetName}, Data: c.Data,
+	})
 }
 
 type Edition struct {

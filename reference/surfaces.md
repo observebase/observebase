@@ -317,6 +317,8 @@ Every path is under `/api/v1`.
 | `POST /datasources/{uid}/trace-slow-path` | `trace_slow_path` | `observebase traces slow-path` |
 | `POST /datasources/{uid}/trace-stats` | `trace_stats` | `observebase datasources trace-stats` |
 | `GET /datasources/{uid}/traces/{trace_id}` | `get_trace` | `observebase traces` |
+| `GET /datasources/{uid}/user-groups` (Enterprise only) | Human-only: [Administration](#administration) | Planned |
+| `PUT /datasources/{uid}/user-groups` (Enterprise only) | Human-only: [Administration](#administration) | Human-only: [Administration](#administration) |
 | `DELETE /drafts/{id}` | Human-only: [Drafts of a query or a custom agent](#drafts-of-a-query-or-a-custom-agent) | `observebase logs`, `observebase traces`, `observebase metrics query`, `observebase agents draft` |
 | `GET /drafts/{id}` | `draft_query`, `draft_agent` | `observebase logs`, `observebase traces`, `observebase metrics query`, `observebase agents draft` |
 | `GET /folders` | `list_folders` | `observebase folders list` |

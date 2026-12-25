@@ -753,6 +753,23 @@ type ModelProvider struct {
 	PrivateGranted bool
 }
 
+type Notification struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Channel       string
+	Kind          string
+	State         string
+	Attempts      int32
+	NextAttemptAt pgtype.Timestamptz
+	LeaseID       pgtype.UUID
+	LeaseUntil    pgtype.Timestamptz
+	ErrorCode     pgtype.Text
+	StatusCode    pgtype.Int4
+	CreatedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+	WorkspaceID   pgtype.UUID
+}
+
 type OauthClient struct {
 	ID           string
 	Name         pgtype.Text

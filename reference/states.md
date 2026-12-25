@@ -297,6 +297,17 @@ This state is computed from stored fields on every read; nothing stores it.
 | `retrying` | The last delivery failed and the server retries in order. |
 | `sending` | None of the above: deliveries go out as events happen. |
 
+## Notification
+
+`GET /notifications` returns the `state` of each notification.
+This state is computed from stored fields on every read; nothing stores it.
+
+| State | When |
+| --- | --- |
+| `waiting` | Not sent yet; after a failed attempt, error_code says why and next_attempt_at says when the server tries again. |
+| `sent` | The mail server accepted it. |
+| `failed` | The server gave up: the failure was permanent, or 24 hours passed; error_code says why. |
+
 ## Service-account key
 
 `GET /service-accounts/{id}/keys` returns the `state` of each key.

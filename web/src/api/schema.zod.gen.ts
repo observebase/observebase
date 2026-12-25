@@ -387,6 +387,10 @@ const schemaMailSecurity = z.enum(["starttls","tls","none"])
 const schemaMailServer = z.strictObject({ host: z.string(), port: z.number(), security: schemaMailSecurity, username: z.nullable(z.string()), password_set: z.boolean(), from_address: z.string(), allow_private: z.boolean(), updated_by: z.string(), updated_at: z.string() })
 const schemaMailServerState = z.strictObject({ mail_server: z.nullable(schemaMailServer), secret_key_set: z.boolean() })
 const schemaSetMailServerRequest = z.strictObject({ host: z.string(), port: z.number(), security: schemaMailSecurity, username: z.exactOptional(z.string()), password: z.exactOptional(z.string()), from_address: z.string(), allow_private: z.boolean() })
+const schemaNotification = z.strictObject({ id: z.string(), user: z.strictObject({ id: z.string(), name: z.string(), email: z.string() }), channel: z.literal("email"), kind: z.literal("test"), state: z.enum(["waiting","sent","failed"]), attempts: z.number(), next_attempt_at: z.nullable(z.string()), error_code: z.nullable(z.enum(["mail_server_missing","secret_unreadable","user_removed","invalid_address","expired","internal","unreachable","blocked_address","domain_not_allowed","tls_failed","login_refused","sender_refused","recipient_refused","message_refused"])), status_code: z.nullable(z.number()), created_at: z.string(), finished_at: z.nullable(z.string()) })
+const schemaNotificationList = z.strictObject({ notifications: z.array(schemaNotification), next_cursor: schemaNextCursor, total_count: schemaTotalCount })
+const schemaTestNotificationRequest = z.strictObject({ user_id: z.exactOptional(z.string()), team_id: z.exactOptional(z.string()) })
+const schemaTestNotificationResult = z.strictObject({ count: z.number() })
 const schemaWebhookList = z.strictObject({ webhooks: z.array(schemaWebhook), next_cursor: schemaNextCursor, total_count: schemaTotalCount })
 const schemaWebhookWithSecret = z.strictObject({ webhook: schemaWebhook, secret: z.string() })
 const schemaWorkspace = z.strictObject({ id: z.string(), slug: z.string(), name: z.string(), state: z.enum(["active","suspended","deleting"]), first: z.boolean(), member_count: z.number(), created_at: z.string(), state_changed_at: z.string(), allowed_actions: z.array(z.enum(["rename","suspend","resume","delete"])) })
@@ -911,6 +915,10 @@ export const componentSchemas = {
   MailServer: schemaMailServer,
   MailServerState: schemaMailServerState,
   SetMailServerRequest: schemaSetMailServerRequest,
+  Notification: schemaNotification,
+  NotificationList: schemaNotificationList,
+  TestNotificationRequest: schemaTestNotificationRequest,
+  TestNotificationResult: schemaTestNotificationResult,
   WebhookList: schemaWebhookList,
   WebhookWithSecret: schemaWebhookWithSecret,
   Workspace: schemaWorkspace,
@@ -1306,6 +1314,8 @@ export const responseSchemas = {
   "/grafana/resolve/{uid}": { get: { 200: schemaGrafanaResolved, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/grafana/link": { post: { 200: schemaGrafanaLinkedDashboard, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 422: schemaError, 500: schemaError, 502: schemaError } },
   "/mail-server": { get: { 200: schemaMailServerState, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, put: { 200: schemaMailServer, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 500: schemaError }, delete: { 204: null, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
+  "/notifications": { get: { 200: schemaNotificationList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
+  "/notifications/test": { post: { 202: schemaTestNotificationResult, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
   "/webhooks": { get: { 200: schemaWebhookList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, post: { 201: schemaWebhookWithSecret, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
   "/webhooks/{id}": { delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, patch: { 200: schemaWebhook, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 500: schemaError } },
   "/webhooks/{id}/secret": { post: { 200: schemaWebhookWithSecret, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError } },

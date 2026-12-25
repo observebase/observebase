@@ -70,7 +70,7 @@ Only an Admin reads and manages webhooks.
 
 ### Notifications
 
-Only an Admin sets the mail server.
+Only an Admin sets the mail server and reads who was notified.
 
 ### MCP sources
 
@@ -356,9 +356,9 @@ Every path is under `/api/v1`.
 | `GET /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
 | `POST /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Human-only: [The Enterprise license](#the-enterprise-license) |
 | `GET /license/usage` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
-| `DELETE /mail-server` | Human-only: [Notifications](#notifications) | Planned |
-| `GET /mail-server` | Human-only: [Notifications](#notifications) | Planned |
-| `PUT /mail-server` | Human-only: [Notifications](#notifications) | Planned |
+| `DELETE /mail-server` | Human-only: [Notifications](#notifications) | `observebase mail-server delete` |
+| `GET /mail-server` | Human-only: [Notifications](#notifications) | `observebase mail-server show` |
+| `PUT /mail-server` | Human-only: [Notifications](#notifications) | `observebase mail-server set` |
 | `GET /mcp-sources` | Human-only: [Administration](#administration) | `observebase mcp-sources list` |
 | `POST /mcp-sources` | Human-only: [MCP sources](#mcp-sources) | `observebase mcp-sources add` |
 | `DELETE /mcp-sources/{uid}` | Human-only: [MCP sources](#mcp-sources) | `observebase mcp-sources remove` |
@@ -396,6 +396,8 @@ Every path is under `/api/v1`.
 | `PUT /model-providers/{id}/hidden-models` | Human-only: [Model providers](#model-providers) | `observebase models providers hide`, `observebase models providers show` |
 | `GET /models` | `list_models` | `observebase models` |
 | `GET /news` | Planned | Planned |
+| `GET /notifications` | Human-only: [Notifications](#notifications) | `observebase notifications list` |
+| `POST /notifications/test` | Human-only: [Notifications](#notifications) | `observebase notifications test` |
 | `GET /oauth/requests/{id}` | Human-only: [Approving an MCP client](#approving-an-mcp-client) | Human-only: [Approving an MCP client](#approving-an-mcp-client) |
 | `POST /oauth/requests/{id}/approve` | Human-only: [Approving an MCP client](#approving-an-mcp-client) | Human-only: [Approving an MCP client](#approving-an-mcp-client) |
 | `POST /oauth/requests/{id}/deny` | Human-only: [Approving an MCP client](#approving-an-mcp-client) | Human-only: [Approving an MCP client](#approving-an-mcp-client) |

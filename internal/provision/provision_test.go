@@ -25,6 +25,7 @@ import (
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/folders/foldertest"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/logtest"
 	"github.com/observebase/observebase/internal/provision"
 	"github.com/observebase/observebase/internal/queryproxy"
@@ -95,7 +96,7 @@ func newEnv(t *testing.T) *env {
 	access := folders.NewAccess(d.DB)
 	dash := dashboards.New(d.DB, queryproxy.NewRunner(reg, logger), access, logger)
 	dir := t.TempDir()
-	prov := provision.New(logger, dash, access, d.DB, dir)
+	prov := provision.New(logger, dash, knowledge.New(d.DB, access), access, d.DB, dir)
 	applier := provision.NewApplier(d.DB, dash, access)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -211,7 +212,7 @@ func (e *env) applyAudits(t *testing.T) []string {
 func TestProvisioningIsOffWithoutADirectory(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	off := provision.New(e.logger, e.dash, folders.NewAccess(e.db.DB), e.db.DB, "")
+	off := provision.New(e.logger, e.dash, knowledge.New(e.db.DB, folders.NewAccess(e.db.DB)), folders.NewAccess(e.db.DB), e.db.DB, "")
 	if err := off.Run(t.Context()); !errors.Is(err, provision.ErrOff) {
 		t.Errorf("run = %v", err)
 	}
@@ -414,7 +415,7 @@ func TestAnErrorOfAFileThatIsGoneIsCleared(t *testing.T) {
 func TestAnUnreadableDirectoryFailsTheRun(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	missing := provision.New(e.logger, e.dash, folders.NewAccess(e.db.DB), e.db.DB, filepath.Join(e.dir, "missing"))
+	missing := provision.New(e.logger, e.dash, knowledge.New(e.db.DB, folders.NewAccess(e.db.DB)), folders.NewAccess(e.db.DB), e.db.DB, filepath.Join(e.dir, "missing"))
 	if err := missing.Run(t.Context()); !errors.Is(err, provision.ErrDirUnreadable) {
 		t.Errorf("run = %v", err)
 	}

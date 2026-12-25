@@ -9,6 +9,7 @@ import { api } from "@/api/client"
 import { ApiError, toApiError, unwrap } from "@/api/errors"
 import { datasourceKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
+import { edition } from "@/edition"
 import { validItems } from "@/lib/parse"
 
 import type { DatasourceDraft } from "./draft"
@@ -112,14 +113,24 @@ export function useUpdateDatasource(uid: string) {
   const queryClient = useQueryClient()
   return useMutation({
     gcTime: 0,
-    mutationFn: (draft: DatasourceDraft) =>
-      api
+    mutationFn: async ({
+      draft,
+      userGroups,
+    }: {
+      draft: DatasourceDraft
+      userGroups?: readonly string[] | undefined
+    }) => {
+      await api
         .PATCH("/datasources/{uid}", {
           params: { path: { uid } },
           body: draft,
         })
-        .then(settle),
-    onSuccess: () =>
+        .then(settle)
+      if (userGroups !== undefined) {
+        await edition.datasourceUserGroups?.save(uid, userGroups)
+      }
+    },
+    onSettled: () =>
       queryClient.invalidateQueries({ queryKey: datasourceKeys.all }),
   })
 }

@@ -40,7 +40,7 @@ func startIntegrations(ctx context.Context, j *scheduledJobs, stopping *stops) (
 	stopAuditFolder := startInBackground(ctx, auditSeeder.Start)
 	stopping.add(stopAuditFolder)
 
-	provisioner := dashprovision.NewSet(j.logger, j.dashboards, j.folders, j.database, j.files.targets, j.sets.OtherSlugs)
+	provisioner := dashprovision.NewSet(j.logger, j.dashboards, j.knowledge, j.folders, j.database, j.files.targets, j.sets.OtherSlugs)
 	provisionCtx, stopProvisioning := context.WithCancel(ctx)
 	provisionDone := make(chan struct{})
 	go func() {

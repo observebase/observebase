@@ -10,6 +10,7 @@ import (
 	"github.com/observebase/observebase/internal/dashboards"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/workspace"
 )
 
@@ -26,9 +27,9 @@ type Set struct {
 	by map[uuid.UUID]*Provisioner
 }
 
-func NewSet(logger *slog.Logger, dash *dashboards.Service, access *folders.Access, database *db.DB, targets []Target, otherFolders func() []string) *Set {
+func NewSet(logger *slog.Logger, dash *dashboards.Service, entries *knowledge.Service, access *folders.Access, database *db.DB, targets []Target, otherFolders func() []string) *Set {
 	set := &Set{
-		open: func(dir string) *Provisioner { return New(logger, dash, access, database, dir) },
+		open: func(dir string) *Provisioner { return New(logger, dash, entries, access, database, dir) },
 		skip: otherFolders,
 		by:   make(map[uuid.UUID]*Provisioner, len(targets)),
 	}

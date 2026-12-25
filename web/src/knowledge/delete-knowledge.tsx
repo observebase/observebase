@@ -25,22 +25,16 @@ import {
 
 export function DeleteKnowledge({ entry }: { entry: KnowledgeEntry }) {
   const navigate = useNavigate()
-  const remove = useDeleteKnowledge(entry.id)
+  const remove = useDeleteKnowledge(entry.id, () => {
+    toast.success(`Deleted ${entry.title}`)
+    void navigate({ to: "/knowledge", replace: true })
+  })
   const [open, setOpen] = useState(false)
 
   function changeOpen(next: boolean) {
     if (!next && remove.isPending) return
     setOpen(next)
     if (!next) remove.reset()
-  }
-
-  function confirm() {
-    remove.mutate(undefined, {
-      onSuccess: () => {
-        toast.success(`Deleted ${entry.title}`)
-        void navigate({ to: "/knowledge", replace: true })
-      },
-    })
   }
 
   return (
@@ -75,7 +69,7 @@ export function DeleteKnowledge({ entry }: { entry: KnowledgeEntry }) {
               disabled={remove.isPending}
               focusableWhenDisabled
               aria-busy={remove.isPending}
-              onClick={confirm}
+              onClick={() => remove.mutate()}
             >
               {remove.isPending ? (
                 <LoaderCircleIcon

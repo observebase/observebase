@@ -245,6 +245,11 @@ VALUES ('00000000-0000-0000-0000-000000000001', 'runbook', 'Checkout pool', 'res
 	if len(seen) != 7 || len(slices.Compact(seen)) != 7 {
 		t.Errorf("paging returns %v", seen)
 	}
+
+	e.d.Exec(t, `INSERT INTO folder_permissions (workspace_id, folder_id, group_name, level) SELECT workspace_id, id, 'sre', 'view' FROM folders WHERE general`)
+	if code, body, raw := e.search("Ed", "q=checkout&kind=knowledge&limit=1"); code != http.StatusOK || len(body.Results) != 0 || body.NextCursor != nil {
+		t.Errorf("without View on the General folder: %d %s", code, raw)
+	}
 }
 
 func TestSearchRefusesABadRequest(t *testing.T) {

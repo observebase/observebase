@@ -59,12 +59,13 @@ export function refreshKnowledge(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: knowledgeKeys.all })
 }
 
-export function useDeleteKnowledge(id: string) {
+export function useDeleteKnowledge(id: string, onDeleted: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
       api.DELETE("/knowledge/{id}", { params: { path: { id } } }).then(unwrap),
     onSuccess: () => {
+      onDeleted()
       queryClient.removeQueries({ queryKey: knowledgeKeys.detail(id) })
       return refreshKnowledge(queryClient)
     },

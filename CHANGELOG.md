@@ -8,6 +8,9 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
+- An agent can propose an action: one exact call of an MCP source's tool that may write, with `propose_action`.
+  An Editor or an Admin reads the tool, the server and the arguments under Action requests or in the chat, and approves or rejects it. An approved call is sent once.
+  A request waits for an hour, and only a user who is signed in to the web app can decide on it.
 - An agent that writes code can check a change before it is merged, with the MCP tool `check_change`.
   It gives the repository's address and the changed paths, not the code, and reads which services they touch, with the callers, latest alerts, runbooks and lessons of each.
   A service is matched by its links to the repository or to a folder in it.
@@ -64,6 +67,9 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Breaking changes
 
+- `call_mcp_tool` calls only tools that their server marks read-only, and refuses any other with `needs_approval`, for runs and for direct MCP clients.
+  Before, an agent could call any tool that an Admin had approved.
+  Ask for such a call with `propose_action`, and add `propose_action` and `get_action_request` to the tool list of a custom agent that has `call_mcp_tool` on it.
 - `GET /folders/{id}/permissions` returns `team_id` beside `group` for a user group.
   Send `team_id` back in `PUT /folders/{id}/permissions` to keep the entry on the group.
   An entry with only `group` still reaches a user group by its name, unless users bring a group of that name from the identity provider: then it reaches the provider's group alone.

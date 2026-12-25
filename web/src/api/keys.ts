@@ -655,6 +655,7 @@ export const actionRequestKeys = {
   all: ["action-requests"] as const,
   list: (filter: ActionRequestFilter) =>
     ["action-requests", "list", filter] as const,
+  ofRun: (runId: string) => ["action-requests", "run", runId] as const,
   detail: (id: string) => ["action-requests", "detail", id] as const,
 }
 

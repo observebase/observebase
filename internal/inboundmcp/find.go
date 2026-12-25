@@ -45,7 +45,6 @@ func (s *Service) searchable(ctx context.Context, access datasource.Access, uid 
 		}
 		sources = sources[i : i+1]
 	}
-	usable := usableIn(ctx)
 	var out []searchable
 	for _, source := range sources {
 		if source.Tools.Approved == 0 || !access.Reads(source.Audience) {
@@ -58,7 +57,7 @@ func (s *Service) searchable(ctx context.Context, access datasource.Access, uid 
 		if err != nil {
 			return nil, err
 		}
-		for _, tool := range usable.of(stored) {
+		for _, tool := range approvedOf(stored) {
 			out = append(out, searchableOf(source, tool))
 		}
 	}

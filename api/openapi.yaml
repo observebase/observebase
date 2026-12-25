@@ -7733,7 +7733,7 @@ components:
         source:
           type: string
           maxLength: 64
-          description: The MCP source a `call_mcp_tool` step called. Absent on a `redacted` run.
+          description: The MCP source of a step that called or proposed one of its tools. Absent on a `redacted` run.
         status:
           type: string
           enum: [ok, error]
@@ -7763,7 +7763,7 @@ components:
           description: >-
             The arguments of the tool call as JSON, cut at 4,096 bytes, with secrets masked as `***`.
             Only on `GET /runs/{id}`, once the run has ended, for its requester and Superusers.
-            For `call_mcp_tool` each argument is cut at 200 bytes.
+            For `call_mcp_tool` and `propose_action` each argument is cut at 200 bytes.
             Absent for `import_grafana_dashboard`.
         input_truncated:
           type: boolean
@@ -7773,7 +7773,7 @@ components:
           maxLength: 4096
           description: >-
             What the tool returned, masked, cut and readable like `input`.
-            Absent for `call_mcp_tool` and `import_grafana_dashboard`.
+            Absent for `call_mcp_tool`, `propose_action` and `import_grafana_dashboard`.
         output_truncated:
           type: boolean
           description: True when `output` was cut at 4096 bytes; absent otherwise.
@@ -7807,7 +7807,7 @@ components:
               source:
                 type: string
                 nullable: true
-                description: The MCP source, for `call_mcp_tool`. Null when the run is redacted for the caller.
+                description: The MCP source, for a tool that calls one or proposes a call. Null when the run is redacted for the caller.
     AgentStepQuery:
       type: object
       additionalProperties: false

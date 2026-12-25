@@ -134,7 +134,7 @@ type missing struct{ mcp, cli *rule }
 var exceptions = map[string]missing{
 	"DELETE /annotations/{id}":                                        {mcp: noDelete},
 	"GET /action-requests":                                            {mcp: notBuilt, cli: notBuilt},
-	"GET /action-requests/{id}":                                       {mcp: notBuilt, cli: notBuilt},
+	"GET /action-requests/{id}":                                       {cli: notBuilt},
 	"POST /action-requests/{id}/approve":                              {mcp: actionDecisions, cli: actionDecisions},
 	"POST /action-requests/{id}/reject":                               {mcp: actionDecisions, cli: actionDecisions},
 	"POST /alerts":                                                    {mcp: alertSenders, cli: alertSenders},
@@ -405,6 +405,7 @@ var exceptions = map[string]missing{
 }
 
 var toolsWithoutAnOperation = map[string]string{
+	"propose_action":   "It asks a user to approve one call of an outside MCP server's tool; a person calls that server directly.",
 	"call_mcp_tool":    "It calls a tool of an outside MCP server for an agent; a person calls that server directly.",
 	"find_mcp_tools":   "It finds a tool of an outside MCP server for an agent to call.",
 	"list_mcp_sources": "It lists the outside MCP servers an agent may call; an Admin sees them with `observebase mcp-sources list`.",

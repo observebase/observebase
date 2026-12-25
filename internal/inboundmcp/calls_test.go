@@ -17,13 +17,17 @@ import (
 	"github.com/observebase/observebase/internal/datasource"
 )
 
+func reading(t mcp.Tool) mcp.Tool {
+	return marked(t, new(true), nil)
+}
+
 func callTools() []mcp.Tool {
 	return append(standardTools(),
-		plain("fail_check", "Run a check that fails."),
-		plain("snapshot", "Take a snapshot."),
-		plain("stats", "Read stats."),
-		plain("slow", "Answer slowly."),
-		mcp.NewToolWithRawSchema("remote_ref", "Loads another schema.", json.RawMessage(`{"type":"object","properties":{"a":{"$ref":"https://schemas.example/a.json"}}}`)),
+		reading(plain("fail_check", "Run a check that fails.")),
+		reading(plain("snapshot", "Take a snapshot.")),
+		reading(plain("stats", "Read stats.")),
+		reading(plain("slow", "Answer slowly.")),
+		reading(mcp.NewToolWithRawSchema("remote_ref", "Loads another schema.", json.RawMessage(`{"type":"object","properties":{"a":{"$ref":"https://schemas.example/a.json"}}}`))),
 	)
 }
 
@@ -78,7 +82,7 @@ func TestACallReachesOnlyAnApprovedToolWithArgumentsItsSchemaAccepts(t *testing.
 		{"snapshot", "", "before\n[a part of the result that is not text was left out]\npackage main\n[a part of the result that is not text was left out]"},
 	} {
 		res, err := e.svc.Call(e.as("Vic"), "tools", tc.tool, json.RawMessage(tc.args))
-		if err != nil || res.Text != tc.text || res.Bytes != len(tc.text) || res.Cut || res.IsError || res.ReadOnly != (tc.tool == "read_logs") {
+		if err != nil || res.Text != tc.text || res.Bytes != len(tc.text) || res.Cut || res.IsError || !res.ReadOnly {
 			t.Errorf("%s = %+v %v", tc.tool, res, err)
 		}
 	}

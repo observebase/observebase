@@ -181,7 +181,8 @@ export function useProposalActions({
       .refetchQueries({ queryKey: query.queryKey, exact: true })
       .then(() => {
         const fresh = queryClient.getQueryData(query.queryKey)
-        const present = new Set((fresh?.conflicts ?? []).map(unitKey))
+        const conflicts = fresh?.kind === "dashboard" ? fresh.conflicts : []
+        const present = new Set(conflicts.map(unitKey))
         onPicksChange((current) =>
           Object.fromEntries(
             Object.entries(current).filter(([key]) => present.has(key))

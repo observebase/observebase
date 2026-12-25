@@ -19,6 +19,7 @@ type authorJSON struct {
 
 type SummaryJSON struct {
 	ID             string      `json:"id"`
+	Kind           string      `json:"kind"`
 	DashboardID    string      `json:"dashboard_id"`
 	State          string      `json:"state"`
 	Title          string      `json:"title"`
@@ -113,6 +114,7 @@ func NewSummaryJSON(i Item) SummaryJSON {
 	}
 	out := SummaryJSON{
 		ID:             i.ID,
+		Kind:           SubjectDashboard,
 		DashboardID:    i.DashboardID,
 		State:          string(i.State),
 		Title:          i.Title,

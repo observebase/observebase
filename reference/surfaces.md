@@ -350,6 +350,8 @@ Every path is under `/api/v1`.
 | `GET /jobs` | Human-only: [Administration](#administration) | Planned |
 | `GET /knowledge` | Planned | Planned |
 | `POST /knowledge` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
+| `GET /knowledge/proposals` | Planned | Planned |
+| `POST /knowledge/proposals` | Planned | Planned |
 | `DELETE /knowledge/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `GET /knowledge/{id}` | Planned | Planned |
 | `PATCH /knowledge/{id}` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |

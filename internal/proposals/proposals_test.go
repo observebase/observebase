@@ -384,6 +384,7 @@ func TestAHiddenOrUnknownProposalAnswersNotFound(t *testing.T) {
 		wantError(t, e.api.do(t, "editor", http.MethodGet, "/api/v1/proposals/"+id, ""), 404, "not_found", "proposal not found")
 		wantError(t, e.api.do(t, "editor", http.MethodPost, "/api/v1/proposals/"+id+"/merge", `{"revision":1}`), 404, "not_found", "proposal not found")
 		wantError(t, e.api.do(t, "editor", http.MethodPost, "/api/v1/proposals/"+id+"/discard", ""), 404, "not_found", "proposal not found")
+		wantError(t, e.api.do(t, "editor", http.MethodPost, "/api/v1/proposals/"+id+"/discard", `{"reason":"`+strings.Repeat("a", 501)+`"}`), 404, "not_found", "proposal not found")
 	}
 	wantError(t, e.api.do(t, "editor", http.MethodGet, "/api/v1/dashboards/"+e.board.String()+"/proposals", ""), 404, "not_found", "dashboard not found")
 	wantError(t, e.api.do(t, "editor", http.MethodGet, "/api/v1/proposals/nope", ""), 400, "invalid_request", "id must be a UUID")

@@ -588,6 +588,7 @@ export const observationKeys = {
 
 export const alertKeys = {
   all: ["alerts"] as const,
+  rules: ["alerts", "rules"] as const,
   list: (state: string) => ["alerts", "list", state] as const,
   detail: (id: string) => ["alerts", "detail", id] as const,
 }
@@ -604,6 +605,8 @@ export const serviceKeys = {
   all: ["services"] as const,
   page: (params: ServiceListParams, page: number, pageSize: number) =>
     ["services", "list", params, page, pageSize] as const,
+  map: () => ["services", "map"] as const,
+  owners: (search: string) => ["services", "owners", search] as const,
   detail: (id: string) => ["services", "detail", id] as const,
 }
 

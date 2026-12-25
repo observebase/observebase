@@ -69,6 +69,7 @@ func insertSecrets(t *testing.T, d *dbtest.Database, workspaceID uuid.UUID, tag 
 		{table: "datasources", kind: "import", column: "secrets", purpose: sealed.PurposeGrafanaToken, plain: tag + "-grafana"},
 		{table: "webhooks", column: "secret_ciphertext", purpose: sealed.PurposeWebhookSecret, plain: "whsec_" + tag},
 		{table: "model_providers", column: "key_ciphertext", purpose: sealed.PurposeModelProviderKey, plain: "sk-" + tag},
+		{table: "mail_servers", column: "password_ciphertext", purpose: sealed.PurposeMailPassword, plain: tag + "-mail"},
 		{table: "agents", column: "secret", purpose: sealed.PurposeA2AAgentSecret, plain: `{"secret":"` + tag + `-a2a"}`},
 		{table: "runs", column: "push_config", purpose: sealed.PurposeA2APushConfig, plain: `{"url":"https://hooks.example.com/` + tag + `"}`},
 	}
@@ -85,6 +86,8 @@ func insertSecrets(t *testing.T, d *dbtest.Database, workspaceID uuid.UUID, tag 
 			d.Exec(t, `INSERT INTO agents (id, workspace_id, name, owner_kind, owner_id, cost_cap_usd, protocol, card_url, endpoint_url, secret, kind) VALUES ($1, $2, $3, 'user', gen_random_uuid(), 1, 'a2a', 'https://agent.example.com', 'https://agent.example.com/a2a', $4, 'a2a')`, s.id, workspaceID, "a2a-"+tag, sealedValue)
 		case "runs":
 			d.Exec(t, `INSERT INTO runs (id, workspace_id, kind, intent, input, requested_by_kind, requested_by_id, requested_by_name, origin, push_config) VALUES ($1, $2, 'ask', 'ask', '{}'::jsonb, 'service_account', gen_random_uuid(), 'bot', 'a2a', $3)`, s.id, workspaceID, sealedValue)
+		case "mail_servers":
+			d.Exec(t, `INSERT INTO mail_servers (id, workspace_id, host, port, security, username, password_ciphertext, from_address, updated_by_name) VALUES ($1, $2, 'mail.example.com', 587, 'starttls', 'ops', $3, 'ops@example.com', 'Ada')`, s.id, workspaceID, sealedValue)
 		case "webhooks":
 			d.Exec(t, `INSERT INTO webhooks (id, workspace_id, name, url, secret_ciphertext, event_types, owner_kind, owner_id, cursor_xid, cursor_seq) VALUES ($1, $2, $3, 'https://hooks.example.com/x', $4, ARRAY['run.failed'], 'user', gen_random_uuid(), '0'::xid8, 0)`, s.id, workspaceID, "w-"+tag, sealedValue)
 		}
@@ -202,7 +205,7 @@ func TestMergedDatasourcesAreResealedUnderTheirKindsPurpose(t *testing.T) {
 	}
 
 	rotation, err := k.Rotate(defaultCtx(t))
-	if err != nil || rotation.Resealed != (Resealed{Datasources: 1, MCPSources: 2, GrafanaConnections: 2, Webhooks: 1, ModelProviders: 1, A2AAgents: 1, A2APushConfigs: 1}) {
+	if err != nil || rotation.Resealed != (Resealed{Datasources: 1, MCPSources: 2, GrafanaConnections: 2, Webhooks: 1, ModelProviders: 1, A2AAgents: 1, A2APushConfigs: 1, MailServers: 1}) {
 		t.Fatalf("rotation = %+v, %v; want every merged row counted and none unreadable", rotation, err)
 	}
 	for i, v := range versionsOf(t, d, all) {
@@ -313,7 +316,7 @@ func TestARotationSealsEverythingWithTheNewKeyAndKeepsTheOldOnesOpenable(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rotation.Version != 2 || rotation.Resealed != (Resealed{Datasources: 1, MCPSources: 1, GrafanaConnections: 1, Webhooks: 1, ModelProviders: 1, A2AAgents: 1, A2APushConfigs: 1}) {
+	if rotation.Version != 2 || rotation.Resealed != (Resealed{Datasources: 1, MCPSources: 1, GrafanaConnections: 1, Webhooks: 1, ModelProviders: 1, A2AAgents: 1, A2APushConfigs: 1, MailServers: 1}) {
 		t.Errorf("rotation = %+v", rotation)
 	}
 	for i, v := range versionsOf(t, d, all) {

@@ -68,6 +68,10 @@ Only an Admin adds, changes or removes a model provider, and no tool reads its a
 
 Only an Admin reads and manages webhooks.
 
+### Notifications
+
+Only an Admin sets the mail server.
+
 ### MCP sources
 
 Only an Admin registers, changes and approves the MCP servers that agents may call.
@@ -352,6 +356,9 @@ Every path is under `/api/v1`.
 | `GET /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
 | `POST /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Human-only: [The Enterprise license](#the-enterprise-license) |
 | `GET /license/usage` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
+| `DELETE /mail-server` | Human-only: [Notifications](#notifications) | Planned |
+| `GET /mail-server` | Human-only: [Notifications](#notifications) | Planned |
+| `PUT /mail-server` | Human-only: [Notifications](#notifications) | Planned |
 | `GET /mcp-sources` | Human-only: [Administration](#administration) | `observebase mcp-sources list` |
 | `POST /mcp-sources` | Human-only: [MCP sources](#mcp-sources) | `observebase mcp-sources add` |
 | `DELETE /mcp-sources/{uid}` | Human-only: [MCP sources](#mcp-sources) | `observebase mcp-sources remove` |

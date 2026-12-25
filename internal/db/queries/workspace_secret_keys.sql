@@ -38,6 +38,12 @@ SELECT id, secret_ciphertext FROM webhooks ORDER BY id FOR UPDATE;
 -- name: ResealWebhookSecret :exec
 UPDATE webhooks SET secret_ciphertext = @secret_ciphertext WHERE id = @id;
 
+-- name: ListSealedMailPasswords :many
+SELECT id, password_ciphertext FROM mail_servers WHERE password_ciphertext IS NOT NULL ORDER BY id FOR UPDATE;
+
+-- name: ResealMailPassword :exec
+UPDATE mail_servers SET password_ciphertext = @password_ciphertext WHERE id = @id;
+
 -- name: ListSealedA2AAgentSecrets :many
 SELECT id, secret FROM agents WHERE secret IS NOT NULL ORDER BY id FOR UPDATE;
 

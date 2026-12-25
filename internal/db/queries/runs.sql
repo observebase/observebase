@@ -622,7 +622,7 @@ WHERE runs.id = @id AND runs.state = ANY(@from_states::text[]) AND runs.claim_ep
 RETURNING id;
 
 -- name: RunHasProposal :one
-SELECT EXISTS (SELECT 1 FROM proposals WHERE run_id = @id);
+SELECT EXISTS (SELECT 1 FROM proposals WHERE run_id = @id AND subject_kind = 'dashboard');
 
 -- name: SucceedProposalRun :one
 UPDATE runs
@@ -632,7 +632,7 @@ SET state = 'succeeded',
   lease_until = NULL,
   finished_at = clock_timestamp()
 WHERE runs.id = @id AND runs.state = ANY(@from_states::text[]) AND runs.claim_epoch = @claim_epoch
-  AND EXISTS (SELECT 1 FROM proposals p WHERE p.run_id = runs.id)
+  AND EXISTS (SELECT 1 FROM proposals p WHERE p.run_id = runs.id AND p.subject_kind = 'dashboard')
 RETURNING id;
 
 -- name: RunHasDraft :one

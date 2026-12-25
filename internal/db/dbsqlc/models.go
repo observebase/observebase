@@ -486,6 +486,28 @@ type Job struct {
 	State          []byte
 }
 
+type Knowledge struct {
+	ID             pgtype.UUID
+	WorkspaceID    pgtype.UUID
+	Kind           string
+	Title          string
+	Body           string
+	Services       []string
+	Version        int32
+	CreatedByKind  string
+	CreatedByID    pgtype.UUID
+	CreatedByName  string
+	Origin         pgtype.Text
+	OriginClient   pgtype.Text
+	RunID          pgtype.UUID
+	ApprovedByID   pgtype.UUID
+	ApprovedByName pgtype.Text
+	SourcePath     pgtype.Text
+	SourceGone     bool
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type LiveDashboard struct {
 	ID                     pgtype.UUID
 	Title                  string
@@ -839,6 +861,8 @@ type Proposal struct {
 	CloseReason  pgtype.Text
 	Awaits       string
 	WorkspaceID  pgtype.UUID
+	SubjectKind  string
+	KnowledgeID  pgtype.UUID
 }
 
 type ProposalRevision struct {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -34,6 +35,7 @@ func (p *exampleSignIn) Finish(_ context.Context, attempt extension.SignInAttemp
 
 func TestAnEnterpriseFeaturePlugsIntoEveryExtensionPoint(t *testing.T) {
 	var core extension.Env
+	var granted atomic.Pointer[uuid.UUID]
 	s := extensiontest.Run(t, extension.Set{Name: "enterprise", Start: func(_ context.Context, env extension.Env) (extension.Parts, error) {
 		core = env
 		return extension.Parts{
@@ -43,6 +45,12 @@ func TestAnEnterpriseFeaturePlugsIntoEveryExtensionPoint(t *testing.T) {
 					return &extension.RoleRefusedError{NeededRole: extension.RoleInstallSuperuser}
 				}
 				return nil
+			},
+			DatasourceGrants: func(_ context.Context, userID uuid.UUID) ([]string, error) {
+				if holder := granted.Load(); holder != nil && *holder == userID {
+					return []string{"orders"}, nil
+				}
+				return nil, nil
 			},
 		}, nil
 	}})
@@ -54,6 +62,25 @@ func TestAnEnterpriseFeaturePlugsIntoEveryExtensionPoint(t *testing.T) {
 		t.Fatalf("the session of a single sign-on = %+v, %v", me, err)
 	}
 	id := uuid.MustParse(me.ID)
+
+	restricted := `{"uid":"orders","type":"prometheus","name":"Orders","address":"http://127.0.0.1:1","audience":"admins"}`
+	if got := s.Send(t, admin, http.MethodPost, "/api/v1/datasources", restricted); got.Status != http.StatusCreated {
+		t.Fatalf("create a datasource = %d %s", got.Status, got.Body)
+	}
+	seen := func() bool {
+		return strings.Contains(string(s.Send(t, kim, http.MethodGet, "/api/v1/datasources", "").Body), `"uid":"orders"`)
+	}
+	if seen() {
+		t.Error("a user without a grant sees a restricted datasource")
+	}
+	granted.Store(&id)
+	if !seen() {
+		t.Error("a user with a grant does not see the datasource")
+	}
+	granted.Store(nil)
+	if seen() {
+		t.Error("a user keeps a datasource after the grant is gone")
+	}
 
 	for _, c := range []struct {
 		session, role string

@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   type RefObject,
 } from "react"
 import { MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
@@ -313,11 +314,13 @@ function Details({
   title,
   subtitle,
   rows,
+  action,
   panelRef,
 }: {
   title: string
   subtitle: string
   rows: GraphDetail[]
+  action?: ReactNode
   panelRef: RefObject<HTMLDivElement | null>
 }) {
   return (
@@ -341,6 +344,7 @@ function Details({
           ))}
         </dl>
       ) : null}
+      {action}
     </div>
   )
 }
@@ -377,9 +381,18 @@ type GraphProps = {
   display: Record<string, unknown>
   width: number
   height: number
+  nodeAction?: (node: GraphNode) => ReactNode
 }
 
-function Graph({ nodes, edges, note, display, width, height }: GraphProps) {
+export function Graph({
+  nodes,
+  edges,
+  note,
+  display,
+  width,
+  height,
+  nodeAction,
+}: GraphProps) {
   const markerPrefix = useId().replaceAll(":", "")
   const layout = display.layout
   const points = useMemo(
@@ -602,6 +615,7 @@ function Graph({ nodes, edges, note, display, width, height }: GraphProps) {
           title={selectedNode.title}
           subtitle={selectedNode.subtitle}
           rows={nodeRows(selectedNode)}
+          action={nodeAction?.(selectedNode)}
         />
       ) : null}
       {selectedEdge ? (

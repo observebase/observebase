@@ -141,6 +141,28 @@ type AgentTriggerFiring struct {
 	MessageID    pgtype.UUID
 }
 
+type Alert struct {
+	ID          pgtype.UUID
+	SourceKind  string
+	SourceID    pgtype.UUID
+	SourceName  string
+	Fingerprint string
+	Title       string
+	Summary     string
+	Severity    string
+	Service     string
+	Labels      []byte
+	Annotations []byte
+	Url         string
+	State       string
+	StartedAt   pgtype.Timestamptz
+	EndedAt     pgtype.Timestamptz
+	ReceivedAt  pgtype.Timestamptz
+	Count       int32
+	CreatedAt   pgtype.Timestamptz
+	WorkspaceID pgtype.UUID
+}
+
 type Annotation struct {
 	ID                     pgtype.UUID
 	DashboardID            pgtype.UUID

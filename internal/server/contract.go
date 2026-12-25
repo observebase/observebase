@@ -76,7 +76,7 @@ func newContract(ctx context.Context, logger *slog.Logger) (*contract, error) {
 
 func (ct *contract) middleware(c *gin.Context) {
 	ctx := c.Request.Context()
-	route, pathParams, err := ct.router.FindRoute(c.Request)
+	route, pathParams, err := api.FindRoute(ct.router, c.Request)
 	if err != nil {
 		ct.violation(c, nil, "no documented operation", 0)
 		return

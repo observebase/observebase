@@ -15,12 +15,10 @@ import (
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/logattrs"
 	"github.com/observebase/observebase/internal/queryproxy"
-	"github.com/observebase/observebase/internal/usertext"
 	"github.com/observebase/observebase/pkg/telemetry"
 )
 
 const (
-	maxNameRunes      = 200
 	maxStored         = 5000
 	keepUnseen        = 90 * 24 * time.Hour
 	discoverWindow    = time.Hour
@@ -133,7 +131,7 @@ func (d *Directory) save(ctx context.Context, seen sighting) error {
 }
 
 func unfit(name string) bool {
-	cleaned, err := usertext.Clean("name", name, usertext.Line(maxNameRunes))
+	cleaned, err := cleanName(name)
 	return err != nil || cleaned != name
 }
 

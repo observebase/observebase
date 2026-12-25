@@ -30,6 +30,7 @@ const kindWords: Record<TargetKind, string> = {
   annotation: "an annotation",
   finding: "an observation",
   saved_search: "a saved search",
+  service: "a service",
   observation: "an observation",
   proposal: "a proposal",
   thread: "a thread",

@@ -14,6 +14,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/db/dbtest"
+	"github.com/observebase/observebase/internal/folders"
 )
 
 func TestMain(m *testing.M) { os.Exit(dbtest.Main(m)) }
@@ -28,7 +29,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	d := dbtest.New(t)
-	e := &env{t: t, d: d, service: New(d.DB)}
+	e := &env{t: t, d: d, service: New(d.DB, folders.NewAccess(d.DB))}
 	e.service.now = func() time.Time { return at("2026-12-26T00:00:00Z") }
 	e.as = e.sender("alertmanager", auth.RoleCommenter)
 	return e
@@ -319,7 +320,7 @@ func TestReceivingNeedsAnAlertAndADatabase(t *testing.T) {
 	if _, err := e.service.Receive(t.Context(), e.as, nil); !errors.Is(err, ErrNoAlerts) {
 		t.Errorf("no alerts = %v", err)
 	}
-	e.d.Exec(t, `DROP TABLE alerts`)
+	e.d.Exec(t, `DROP TABLE alerts CASCADE`)
 	if _, err := e.service.Receive(t.Context(), e.as, []Incoming{{Labels: map[string]string{"alertname": "x"}}}); err == nil {
 		t.Error("an alert was received without a table")
 	}

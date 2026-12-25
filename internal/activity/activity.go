@@ -29,8 +29,9 @@ const (
 
 	TypeFindingCreated = "finding.created"
 
-	TypeAlertOpened   = "alert.opened"
-	TypeAlertResolved = "alert.resolved"
+	TypeAlertOpened       = "alert.opened"
+	TypeAlertResolved     = "alert.resolved"
+	TypeAlertVerdictGiven = "alert.verdict_given"
 
 	TypeActionRequestOpened    = "action_request.opened"
 	TypeActionRequestApproved  = "action_request.approved"
@@ -221,6 +222,7 @@ var workspaceTypes = []string{
 	TypeFindingCreated,
 	TypeAlertOpened,
 	TypeAlertResolved,
+	TypeAlertVerdictGiven,
 	TypeActionRequestOpened,
 	TypeActionRequestApproved,
 	TypeActionRequestRejected,

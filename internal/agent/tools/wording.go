@@ -180,10 +180,10 @@ func (t Tool) ForAgent() Tool {
 	return t
 }
 
-func (t Tool) ForRun(mode Mode, investigation bool) Tool {
+func (t Tool) ForRun(mode Mode, investigation, onAlert bool) Tool {
 	t = t.ForAgent()
 	if t.Name == nameSaveAnswer {
-		return findingForRun(t, mode, investigation)
+		return findingForRun(t, mode, investigation, onAlert)
 	}
 	return t
 }

@@ -35,3 +35,18 @@ LIMIT @row_limit;
 -- name: PruneAlerts :execrows
 DELETE FROM alerts
 WHERE id IN (SELECT old.id FROM alerts old WHERE old.received_at < @cutoff ORDER BY old.received_at, old.id LIMIT @batch);
+
+-- name: InsertAlertVerdict :exec
+INSERT INTO alert_verdicts (run_id, alert_id, verdict, reason)
+VALUES (@run_id, @alert_id, @verdict, @reason);
+
+-- name: ListAlertVerdicts :many
+SELECT v.run_id, v.verdict, v.reason, v.created_at, o.id AS observation_id, coalesce(g.name, r.input #>> '{scope,agent,name}', '')::text AS agent_name
+FROM alert_verdicts v
+JOIN runs r ON r.id = v.run_id
+JOIN live_observations o ON o.id = r.observation_id AND o.folder_id = ANY(@folders::uuid[])
+  AND EXISTS (SELECT 1 FROM observation_blocks b WHERE b.observation_id = o.id AND b.run_id = r.id AND b.state = 'live')
+LEFT JOIN agents g ON g.id = r.agent_id
+WHERE v.alert_id = @alert_id AND (@caller_admin::boolean OR NOT run_answer_kept_with_admins(r.id, '{}'))
+ORDER BY v.created_at DESC, v.run_id
+LIMIT @row_limit;

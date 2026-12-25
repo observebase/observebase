@@ -58,6 +58,7 @@ GET	/api/v1/alert-rules	viewer	read
 GET	/api/v1/alert-rules/{id}	viewer	read
 GET	/api/v1/alerts	viewer	read
 GET	/api/v1/alerts/{id}	viewer	read
+GET	/api/v1/alerts/{id}/verdicts	viewer	read
 GET	/api/v1/annotations	viewer	read
 GET	/api/v1/assets/geojson	viewer	read
 GET	/api/v1/assets/image	viewer	read

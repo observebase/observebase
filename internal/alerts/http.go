@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/clientgone"
@@ -47,6 +48,19 @@ type JSON struct {
 	Count       int               `json:"count"`
 }
 
+type verdictJSON struct {
+	Verdict       string `json:"verdict"`
+	Reason        string `json:"reason"`
+	RunID         string `json:"run_id"`
+	ObservationID string `json:"observation_id"`
+	AgentName     string `json:"agent_name"`
+	CreatedAt     string `json:"created_at"`
+}
+
+type verdictsJSON struct {
+	Verdicts []verdictJSON `json:"verdicts"`
+}
+
 type listJSON struct {
 	Alerts     []JSON  `json:"alerts"`
 	NextCursor *string `json:"next_cursor"`
@@ -72,6 +86,7 @@ func (h *Handler) Register(api auth.Routes) {
 	g := api.Group("/alerts")
 	g.GET("", auth.RoleViewer, auth.Read, h.list)
 	g.GET("/:id", auth.RoleViewer, auth.Read, h.get)
+	g.GET("/:id/verdicts", auth.RoleViewer, auth.Read, h.verdicts)
 	g.POST("", auth.RoleCommenter, auth.Write, h.receive)
 }
 
@@ -115,20 +130,43 @@ func (h *Handler) receive(c *gin.Context) {
 }
 
 func (h *Handler) get(c *gin.Context) {
+	if _, a, ok := h.open(c); ok {
+		c.JSON(http.StatusOK, JSONOf(a))
+	}
+}
+
+func (h *Handler) open(c *gin.Context) (pgtype.UUID, Alert, bool) {
 	id, ok := httpapi.UUIDParam(c, "id")
 	if !ok {
-		return
+		return id, Alert{}, false
 	}
 	a, err := h.alerts.Get(c.Request.Context(), id)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpapi.AbortError(c, http.StatusNotFound, "not_found", ErrNotFound.Error())
-		return
+		return id, Alert{}, false
 	case err != nil:
 		h.fail(c, "get alert", err)
+		return id, Alert{}, false
+	}
+	return id, a, true
+}
+
+func (h *Handler) verdicts(c *gin.Context) {
+	id, _, ok := h.open(c)
+	if !ok {
 		return
 	}
-	c.JSON(http.StatusOK, JSONOf(a))
+	given, err := h.alerts.Verdicts(c.Request.Context(), httpapi.Caller(c), id)
+	if err != nil {
+		h.fail(c, "list the verdicts on an alert", err)
+		return
+	}
+	body := verdictsJSON{Verdicts: make([]verdictJSON, len(given))}
+	for i, v := range given {
+		body.Verdicts[i] = verdictJSON{Verdict: v.Action, Reason: v.Reason, RunID: v.RunID, ObservationID: v.ObservationID, AgentName: v.AgentName, CreatedAt: httpapi.FormatTime(v.At)}
+	}
+	c.JSON(http.StatusOK, body)
 }
 
 func (h *Handler) list(c *gin.Context) {

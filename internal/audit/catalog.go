@@ -179,6 +179,7 @@ var catalog = map[Action]Spec{
 	"finding.create":              change(CategoryContent, titleKeys, []string{"agent_request_id"}),
 	"alert.open":                  change(CategoryContent, alertKeys),
 	"alert.resolve":               change(CategoryContent, alertKeys),
+	"alert.give_verdict":          change(CategoryContent, alertKeys, []string{"verdict", "run_id"}),
 	"alert_rule.create":           change(CategoryContent, alertRuleKeys),
 	"alert_rule.update":           change(CategoryContent, alertRuleKeys),
 	"alert_rule.delete":           change(CategoryContent, alertRuleKeys),

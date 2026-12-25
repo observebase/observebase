@@ -271,7 +271,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 	searches := savedsearches.New(d.DB, access, registry, linkBase, logger)
 	objectKinds := objects.New(slices.Concat(
 		dash.Objects(), obs.Objects(), props.Objects(), entries.Objects(), answerSvc.Objects(), searches.Objects(),
-		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(), alerts.New(d.DB).Objects(),
+		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(), alerts.New(d.DB, access).Objects(),
 	)...)
 	runs.ObjectsWith(objectKinds)
 	deps := tools.Deps{
@@ -295,7 +295,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 		Health:         health.New(health.Deps{DB: d.DB, Runner: runner, Access: access, Links: linkBase, Logger: logger, Job: "dashboard_health"}),
 		StartHealthRun: func(context.Context) {},
 		Annotations:    notes,
-		Alerts:         alerts.New(d.DB),
+		Alerts:         alerts.New(d.DB, access),
 		Activity:       activity.NewStore(d.DB, access),
 		Changes:        &transcript.Builder{Log: activity.NewStore(d.DB, access), Access: access},
 		Audit:          trail.NewReader(d.DB, logger),

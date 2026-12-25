@@ -159,6 +159,7 @@ Every path is under `/api/v1`.
 | `GET /alerts` | `list_alerts` | `observebase alerts list` |
 | `POST /alerts` | Human-only: [Reporting alerts](#reporting-alerts) | Human-only: [Reporting alerts](#reporting-alerts) |
 | `GET /alerts/{id}` | `describe` | `observebase describe` |
+| `GET /alerts/{id}/verdicts` | `describe` | `observebase describe` |
 | `GET /annotations` | `list_annotations` | `observebase annotations list` |
 | `POST /annotations` | `create_annotation` | `observebase annotate` |
 | `DELETE /annotations/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase annotations delete` |

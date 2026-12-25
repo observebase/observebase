@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/audit"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/dashboards"
@@ -89,6 +90,7 @@ type SaveInput struct {
 	Coverage        Coverage
 	Windows         map[string]Window
 	ClaimEpoch      int
+	Verdict         *alerts.VerdictOn
 }
 
 func (s *Service) Save(ctx context.Context, by auth.Principal, in SaveInput) (Answer, bool, error) {

@@ -73,7 +73,7 @@ func newPanelEnv(t *testing.T) *panelEnv {
 	access := folders.NewAccess(e.d.DB)
 	saver := dashboards.New(e.d.DB, runnerOver(t, source, datasource.AudienceEveryone), access, slog.New(slog.DiscardHandler))
 	runner := runnerOver(t, source, datasource.AudienceAdmins)
-	e.rules = New(Deps{DB: e.d.DB, Alerts: alerts.New(e.d.DB), Signals: e.reads, Panels: Panels{Dashboards: saver, Folders: access, Runner: runner}, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return e.reads.now }})
+	e.rules = New(Deps{DB: e.d.DB, Alerts: alerts.New(e.d.DB, access), Signals: e.reads, Panels: Panels{Dashboards: saver, Folders: access, Runner: runner}, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return e.reads.now }})
 	ctx := datasource.WithAccess(auth.WithPrincipal(t.Context(), e.as), datasource.Access{By: auth.Principal{Role: auth.RoleAdmin}})
 	made, _, err := saver.Create(ctx, e.as, pgtype.UUID{}, []byte(lokiDashboard), "")
 	if err != nil {

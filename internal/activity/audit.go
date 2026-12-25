@@ -41,8 +41,9 @@ var auditActions = map[string]auditMapping{
 
 	TypeFindingCreated: {action: "finding.create"},
 
-	TypeAlertOpened:   {action: "alert.open"},
-	TypeAlertResolved: {action: "alert.resolve"},
+	TypeAlertOpened:       {action: "alert.open"},
+	TypeAlertResolved:     {action: "alert.resolve"},
+	TypeAlertVerdictGiven: {action: "alert.give_verdict"},
 
 	TypeActionRequestOpened:    {action: "action_request.open"},
 	TypeActionRequestApproved:  {action: "action_request.approve"},

@@ -149,6 +149,10 @@ paths:
     $ref: "./paths/alerts.yaml#/alerts"
   /alerts/{id}:
     $ref: "./paths/alerts.yaml#/alerts-id"
+  /alert-rules:
+    $ref: "./paths/alert-rules.yaml#/alert-rules"
+  /alert-rules/{id}:
+    $ref: "./paths/alert-rules.yaml#/alert-rules-id"
   /annotations:
     $ref: "./paths/annotations.yaml#/annotations"
   /annotations/{id}:
@@ -491,6 +495,8 @@ paths:
     $ref: "./paths/services.yaml#/services"
   /services/map:
     $ref: "./paths/services.yaml#/services-map"
+  /services/owners:
+    $ref: "./paths/services.yaml#/services-owners"
   /services/{id}:
     $ref: "./paths/services.yaml#/services-id"
   /trash:
@@ -2419,11 +2425,11 @@ components:
           type: object
           additionalProperties: false
           required: [kind, id, name]
-          description: Who sent the alert.
+          description: Who sent the alert, or the alert rule that opened it.
           properties:
             kind:
               type: string
-              enum: [user, service_account]
+              enum: [user, service_account, alert_rule]
             id:
               type: string
               format: uuid
@@ -2459,6 +2465,202 @@ components:
         next_cursor:
           type: string
           nullable: true
+    AlertRuleSource:
+      type: object
+      description: What a rule of the kind `service_signal` reads. Span metrics in Prometheus hold these signals.
+      additionalProperties: false
+      required: [datasource_uid, signal]
+      properties:
+        datasource_uid:
+          type: string
+          minLength: 1
+        signal:
+          type: string
+          enum: [error_rate, p95_latency_ms, request_rate]
+        service:
+          type: string
+          maxLength: 200
+          description: One service. Without it the rule watches every service, each with its own alert, and can only fire above its threshold.
+    AlertRuleCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind, source, comparison, threshold]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Becomes the title of the alerts that the rule opens.
+        kind:
+          type: string
+          enum: [service_signal]
+        source:
+          $ref: "#/components/schemas/AlertRuleSource"
+        comparison:
+          type: string
+          enum: [above, below]
+        threshold:
+          type: number
+          minimum: -1000000000000
+          maximum: 1000000000000
+        hold_seconds:
+          type: integer
+          minimum: 0
+          maximum: 21600
+          description: How long a series must stay past the threshold before its alert opens. Defaults to 0.
+        interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: How often the server checks the rule. Defaults to 60.
+        severity:
+          type: string
+          maxLength: 40
+          description: The severity of the alerts that the rule opens, such as `critical`.
+        state:
+          type: string
+          enum: [active, paused]
+    AlertRuleUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Becomes the title of the alerts that the rule opens.
+        source:
+          $ref: "#/components/schemas/AlertRuleSource"
+        comparison:
+          type: string
+          enum: [above, below]
+        threshold:
+          type: number
+          minimum: -1000000000000
+          maximum: 1000000000000
+        hold_seconds:
+          type: integer
+          minimum: 0
+          maximum: 21600
+          description: How long a series must stay past the threshold before its alert opens. Defaults to 0.
+        interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: How often the server checks the rule. Defaults to 60.
+        severity:
+          type: string
+          maxLength: 40
+          description: The severity of the alerts that the rule opens, such as `critical`.
+        state:
+          type: string
+          enum: [active, paused]
+    AlertRule:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind, source, comparison, threshold, hold_seconds, interval_seconds, severity, state, status, problem, series, checked_at, created_by, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Becomes the title of the alerts that the rule opens.
+        kind:
+          type: string
+          enum: [service_signal]
+        source:
+          $ref: "#/components/schemas/AlertRuleSource"
+        comparison:
+          type: string
+          enum: [above, below]
+        threshold:
+          type: number
+          minimum: -1000000000000
+          maximum: 1000000000000
+        hold_seconds:
+          type: integer
+          minimum: 0
+          maximum: 21600
+          description: How long a series must stay past the threshold before its alert opens. Defaults to 0.
+        interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: How often the server checks the rule. Defaults to 60.
+        severity:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum: [active, paused]
+        status:
+          type: string
+          enum: [ok, pending, firing, no_data, error]
+          description: What the last check found.
+        problem:
+          type: string
+          nullable: true
+          enum: [source_unreadable, read_failed, too_many_series, null]
+          description: Why the last check failed. The rule keeps its open alerts until a check works again.
+        series:
+          type: array
+          maxItems: 100
+          description: The series that are past the threshold.
+          items:
+            type: object
+            additionalProperties: false
+            required: [labels, state, since, value]
+            properties:
+              labels:
+                type: object
+                additionalProperties:
+                  type: string
+              state:
+                type: string
+                enum: [pending, firing]
+              since:
+                type: string
+                format: date-time
+              value:
+                type: number
+                description: The value that the last check read.
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_by:
+          type: object
+          additionalProperties: false
+          required: [kind, id, name]
+          properties:
+            kind:
+              type: string
+              enum: [user, service_account]
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AlertRuleList:
+      type: object
+      additionalProperties: false
+      required: [alert_rules]
+      properties:
+        alert_rules:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/AlertRule"
     Annotation:
       type: object
       additionalProperties: false
@@ -3989,13 +4191,13 @@ components:
               type: boolean
     ActivityType:
       type: string
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
     WakingActivityType:
       type: string
       description: >-
         The activity types an event trigger can read.
         Administrative, `home_dashboard.` and `custom_agent.` types never wake an agent.
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
     ActivityEvent:
       type: object
       additionalProperties: false
@@ -4015,7 +4217,7 @@ components:
           properties:
             kind:
               type: string
-              enum: [dashboard, annotation, alert, finding, saved_search, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
+              enum: [dashboard, annotation, alert, finding, saved_search, service, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
             id:
               type: string
               format: uuid
@@ -4166,7 +4368,7 @@ components:
           properties:
             kind:
               type: string
-              enum: [dashboard, annotation, alert, finding, saved_search, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
+              enum: [dashboard, annotation, alert, finding, saved_search, service, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
             id:
               type: string
               format: uuid
@@ -11191,6 +11393,17 @@ components:
         name:
           type: string
           description: The user group's name, or the user's name, or their email address without one.
+    ServiceOwnerRef:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind:
+          type: string
+          enum: [user, user_group]
+        id:
+          type: string
+          format: uuid
     ServiceLink:
       type: object
       additionalProperties: false
@@ -11367,6 +11580,68 @@ components:
         truncated:
           type: boolean
           description: True when the directory holds more calls than the 2,000 most recently seen.
+    ServiceOwnerChoices:
+      type: object
+      additionalProperties: false
+      required: [owners]
+      properties:
+        owners:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, id, name]
+            properties:
+              kind:
+                type: string
+                enum: [user, user_group]
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              email:
+                type: string
+                description: Only on a user.
+    CreateServiceRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        owner:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ServiceOwnerRef"
+          description: An active user or a user group of the workspace. Null for no owner.
+        links:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ServiceLink"
+          description: At most 20 links.
+    UpdateServiceRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        owner:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ServiceOwnerRef"
+          description: An active user or a user group of the workspace. Null for no owner.
+        links:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ServiceLink"
+          description: Replaces every link.
     SavedSearch:
       type: object
       additionalProperties: false
@@ -12327,7 +12602,7 @@ components:
     Webhook:
       type: object
       additionalProperties: false
-      required: [id, name, url, format, event_types, assigned_to, owner, enabled, state, disabled_reason, disabled_at, consecutive_failures, next_attempt_at, waiting_events, created_at, updated_at]
+      required: [id, name, url, format, event_types, assigned_to, allow_private, owner, enabled, state, disabled_reason, disabled_at, consecutive_failures, next_attempt_at, waiting_events, created_at, updated_at]
       properties:
         id:
           type: string
@@ -12339,7 +12614,7 @@ components:
         url:
           type: string
           maxLength: 2048
-          description: The https address events are posted to.
+          description: The address events are posted to.
         format:
           $ref: "#/components/schemas/WebhookFormat"
         event_types:
@@ -12356,6 +12631,9 @@ components:
             `agent:<id>`, `mcp:<id>` for a connected agent's grant or `service_account:<id>`.
             Null sends every chosen type.
             Matches nothing once the agent is deleted.
+        allow_private:
+          type: boolean
+          description: Whether the address may be on a private network, use plain HTTP and use any port.
         owner:
           $ref: "#/components/schemas/Actor"
         enabled:
@@ -12994,7 +13272,9 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
-          description: An https address on port 443 with a domain name, no user info and no fragment.
+          description: >-
+            An https address on port 443 with a domain name, no user info and no fragment.
+            With `allow_private`, plain HTTP and other ports are accepted too.
         format:
           $ref: "#/components/schemas/WebhookFormat"
         event_types:
@@ -13010,6 +13290,10 @@ components:
             Sends only the `run.*` events of runs this agent took:
             `agent:<id>`, `mcp:<id>` for a connected agent's grant or `service_account:<id>`.
             Leave it out to send every chosen type.
+        allow_private:
+          type: boolean
+          default: false
+          description: Lets the webhook reach a private address, use plain HTTP and use any port.
     UpdateWebhookRequest:
       type: object
       additionalProperties: false
@@ -13034,6 +13318,9 @@ components:
         assigned_to:
           type: string
           description: As when creating. Empty clears it.
+        allow_private:
+          type: boolean
+          description: As when creating. Turning it off is refused while the address needs it.
         enabled:
           type: boolean
         owner:

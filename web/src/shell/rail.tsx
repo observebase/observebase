@@ -13,6 +13,7 @@ import {
   PanelLeftOpenIcon,
   ScrollTextIcon,
   SettingsIcon,
+  SirenIcon,
   Trash2Icon,
   UsersIcon,
   type LucideIcon,
@@ -49,6 +50,7 @@ import { useSidebarStore } from "./sidebar-store"
 export const navIcons: Record<NavPath, LucideIcon> = {
   "/": HouseIcon,
   "/observations": NotebookTextIcon,
+  "/alerts": SirenIcon,
   "/dashboards": LayoutDashboardIcon,
   "/logs": LogsIcon,
   "/traces": ChartGanttIcon,

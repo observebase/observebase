@@ -5,8 +5,8 @@ SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
 SELECT count(*) FROM webhooks;
 
 -- name: InsertWebhook :one
-INSERT INTO webhooks (id, name, url, format, secret_ciphertext, event_types, assigned_to, owner_kind, owner_id, cursor_xid, cursor_seq)
-VALUES (@id, @name, @url, @format, @secret_ciphertext, @event_types, sqlc.narg('assigned_to'), @owner_kind, @owner_id, @cursor_xid, @cursor_seq)
+INSERT INTO webhooks (id, name, url, format, secret_ciphertext, event_types, assigned_to, allow_private, private_granted, owner_kind, owner_id, cursor_xid, cursor_seq)
+VALUES (@id, @name, @url, @format, @secret_ciphertext, @event_types, sqlc.narg('assigned_to'), @allow_private, @private_granted, @owner_kind, @owner_id, @cursor_xid, @cursor_seq)
 RETURNING *;
 
 -- name: ListWebhooks :many
@@ -40,6 +40,8 @@ SET name = @name,
   format = @format,
   event_types = @event_types,
   assigned_to = sqlc.narg('assigned_to'),
+  allow_private = @allow_private,
+  private_granted = @private_granted,
   owner_kind = @owner_kind,
   owner_id = @owner_id,
   consecutive_failures = @consecutive_failures,
@@ -84,7 +86,7 @@ RETURNING *;
 UPDATE webhooks
 SET lease_until = clock_timestamp() + make_interval(secs => @lease_seconds::double precision)
 WHERE id = @id AND lease_id = @lease_id AND disabled_at IS NULL
-RETURNING url, format, event_types, assigned_to, secret_ciphertext, owner_kind, owner_id;
+RETURNING url, allow_private, private_granted, format, event_types, assigned_to, secret_ciphertext, owner_kind, owner_id;
 
 -- name: AdvanceWebhook :execrows
 UPDATE webhooks

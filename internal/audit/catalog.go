@@ -51,9 +51,11 @@ var (
 	versionKeys       = []string{"version", "parent_version", "restored_from", "title", "summary"}
 	annotKeys         = []string{"title", "panel_id", "tags", "time_from", "time_to"}
 	alertKeys         = []string{"title", "severity", "service"}
+	alertRuleKeys     = []string{"name", "state"}
 	agentUpdateKeys   = []string{"version", "before", "after", "how"}
 	agentKeys         = []string{"name", "from_name", "changed", "run_id", "spent_usd", "monthly_cap_usd", "count", "trigger_id", "trigger_kind", "trigger_state", "firing_id", "reason", "hop", "build_new", "protocol"}
 	savedKeys         = []string{"title", "kind", "changed", "from_folder_id", "to_folder_id"}
+	serviceKeys       = []string{"title", "changed"}
 	obsKeys           = []string{"title", "from_title", "from_folder_id", "to_folder_id", "revision"}
 	blockKeys         = []string{"title", "block_id", "block_kind", "block_title", "state"}
 	proposalKeys      = []string{"title", "revision", "base_version", "version"}
@@ -72,7 +74,7 @@ var (
 	dsAccessKeys      = []string{"uid", "name", "requested_by"}
 	accountKeys       = []string{"name", "role", "takes_runs", "takes_a2a_tasks", "key_id", "key_name", "expires_at", "renamed", "description_changed"}
 	userKeys          = []string{"name", "email", "role", "from_role", "to_role", "manual", "source", "sessions", "grants"}
-	webhookKeys       = []string{"name", "host", "event_types", "changes", "url_changed"}
+	webhookKeys       = []string{"name", "host", "event_types", "changes", "url_changed", "private"}
 	grantKeys         = []string{"client", "user_id", "user_name", "mode", "reason"}
 	domainKeys        = []string{"domain"}
 	settingsKeys      = []string{"changed", "reset", "limits_changed"}
@@ -175,11 +177,17 @@ var catalog = map[Action]Spec{
 	"finding.create":              change(CategoryContent, titleKeys, []string{"agent_request_id"}),
 	"alert.open":                  change(CategoryContent, alertKeys),
 	"alert.resolve":               change(CategoryContent, alertKeys),
+	"alert_rule.create":           change(CategoryContent, alertRuleKeys),
+	"alert_rule.update":           change(CategoryContent, alertRuleKeys),
+	"alert_rule.delete":           change(CategoryContent, alertRuleKeys),
 	"finding.pin":                 change(CategoryContent, []string{"annotation_id"}),
 	"saved_search.create":         change(CategoryContent, savedKeys),
 	"saved_search.update":         change(CategoryContent, savedKeys),
 	"saved_search.move":           change(CategoryContent, savedKeys),
 	"saved_search.delete":         change(CategoryContent, savedKeys),
+	"service.create":              change(CategoryContent, serviceKeys),
+	"service.update":              change(CategoryContent, serviceKeys),
+	"service.delete":              change(CategoryContent, serviceKeys),
 	"custom_agent.create":         change(CategoryContent, agentKeys),
 	"custom_agent.update":         change(CategoryContent, agentKeys, agentUpdateKeys),
 	"custom_agent.pause":          change(CategoryContent, agentKeys),

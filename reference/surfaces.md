@@ -147,6 +147,11 @@ Every path is under `/api/v1`.
 | `GET /agents/service-accounts` | Planned | Planned |
 | `GET /agents/working` | Planned | Planned |
 | `PATCH /agents/{id}` | `set_agent_run_wait`, but human-only for [A2A agents](#a2a-agents) | `observebase agents run-wait` |
+| `GET /alert-rules` | Planned | Planned |
+| `POST /alert-rules` | Planned | Planned |
+| `DELETE /alert-rules/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
+| `GET /alert-rules/{id}` | Planned | Planned |
+| `PATCH /alert-rules/{id}` | Planned | Planned |
 | `GET /alerts` | `list_alerts` | `observebase alerts list` |
 | `POST /alerts` | Human-only: [Reporting alerts](#reporting-alerts) | Human-only: [Reporting alerts](#reporting-alerts) |
 | `GET /alerts/{id}` | `describe` | `observebase describe` |
@@ -471,8 +476,12 @@ Every path is under `/api/v1`.
 | `DELETE /service-accounts/{id}/keys/{key_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
 | `PATCH /service-accounts/{id}/keys/{key_id}` | Human-only: [Administration](#administration) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
 | `GET /services` | Planned | Planned |
+| `POST /services` | Planned | Planned |
 | `GET /services/map` | Planned | Planned |
+| `GET /services/owners` | Planned | Planned |
+| `DELETE /services/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `GET /services/{id}` | Planned | Planned |
+| `PATCH /services/{id}` | Planned | Planned |
 | `GET /signals/changed` | Planned | Planned |
 | `DELETE /signals/recent` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `GET /signals/recent` | Planned | Planned |

@@ -9,6 +9,7 @@ export type WebhookInput = {
   url: string
   format: WebhookFormat
   events: ActivityType[]
+  allowPrivate: boolean
 }
 
 export const formatLabels: Record<WebhookFormat, string> = {
@@ -34,12 +35,13 @@ export function webhookProblems(raw: WebhookInput): WebhookProblems {
   }
   const url = addressProblem(input.url, {
     example: "https://hooks.example.com/observebase",
-    https: true,
+    https: !input.allowPrivate,
     empty: "Enter the address that receives the events.",
     maxBytes: maxURLBytes,
     publicHost: "hooks.example.com",
     check: (parsed) => {
-      if (parsed.port !== "") return "The address must use port 443."
+      if (parsed.port !== "" && !input.allowPrivate)
+        return "The address must use port 443."
       if (parsed.username !== "" || parsed.password !== "") {
         return "The address cannot hold a user name or password."
       }
@@ -69,6 +71,10 @@ export function webhookProblemText(error: unknown): string {
       return "At most 20 webhooks can exist. Delete one first."
     case "nothing_to_skip":
       return "This webhook is no longer holding an event back, so there is nothing to skip."
+    case "private_address_refused":
+      return "Only a Superuser can save a private address on this server."
+    case "webhook_changed":
+      return "Someone else changed this webhook at the same time. Try again."
     case "webhook_busy":
       return "The webhook is sending right now. Try again in a few seconds."
   }

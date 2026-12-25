@@ -23,6 +23,7 @@ type SendRequest struct {
 	Header        http.Header
 	Authorization string
 	Body          []byte
+	Reach         Reach
 }
 
 type SendResult struct {
@@ -35,7 +36,7 @@ func (c *Client) Send(ctx context.Context, req SendRequest) (SendResult, error) 
 	if err != nil {
 		return SendResult{}, ErrInvalidURL
 	}
-	host, err := hostOf(u)
+	host, err := req.Reach.hostOf(u)
 	if err != nil {
 		return SendResult{}, err
 	}
@@ -59,7 +60,7 @@ func (c *Client) Send(ctx context.Context, req SendRequest) (SendResult, error) 
 	}
 
 	client := &http.Client{
-		Transport:     c.fetches[ReachPublic],
+		Transport:     c.fetches[req.Reach],
 		Timeout:       fetchTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}

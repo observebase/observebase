@@ -32,12 +32,13 @@ webhooks-list:
     x-audit: { action: webhook.create, target: { kind: webhook } }
     x-surfaces:
       cli: [observebase webhooks add]
-    summary: Send workspace activity to an https address.
+    summary: Send workspace activity to an address.
     description: >-
       Admin only.
       Sends later activity events of the chosen types, signed and in order.
       The caller becomes the owner, and the webhook sends only what its owner can read.
-      The address is https on port 443, and its domain must already be on the outbound allowlist.
+      The address is https on port 443, unless `allow_private` is true, and its domain must already be on the outbound allowlist.
+      On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
       The signing secret is returned only here.
       At most 20 webhooks.
     requestBody:
@@ -58,7 +59,7 @@ webhooks-list:
       "401":
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
       "403":
-        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        description: "`forbidden_role`, `outbound_domain_not_allowed` or `private_address_refused`."
         content:
           application/json:
             schema:
@@ -117,13 +118,19 @@ webhooks-id:
       "401":
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
       "403":
-        description: "`forbidden_role` or `outbound_domain_not_allowed`."
+        description: "`forbidden_role`, `outbound_domain_not_allowed` or `private_address_refused`."
         content:
           application/json:
             schema:
               $ref: "../openapi.yaml#/components/schemas/Error"
       "404":
         $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: The webhook's address changed at the same time (`webhook_changed`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
       "413":
         $ref: "../openapi.yaml#/components/responses/TooLarge"
       "500":

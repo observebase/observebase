@@ -596,6 +596,7 @@ export function useObservationLive(
 ) {
   const queryClient = useQueryClient()
   const discussion = threadKeys.list(`observation:${observation.id}`)
+  const followUps = observationKeys.followUps(observation.id)
   useActivitySubscription({
     folderId: observation.folder_id,
     onEvent: (event) => {
@@ -605,6 +606,7 @@ export function useObservationLive(
           queryKey: observationKeys.one(observation.id),
           exact: true,
         })
+        void queryClient.invalidateQueries({ queryKey: followUps })
       }
       if (touched === "discussion" || touched === "both") {
         void queryClient.invalidateQueries({ queryKey: discussion })
@@ -615,6 +617,7 @@ export function useObservationLive(
         queryKey: observationKeys.one(observation.id),
         exact: true,
       })
+      void queryClient.invalidateQueries({ queryKey: followUps })
       void queryClient.invalidateQueries({ queryKey: discussion })
     },
   })

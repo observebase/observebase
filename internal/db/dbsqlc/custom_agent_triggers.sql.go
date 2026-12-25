@@ -172,6 +172,23 @@ func (q *Queries) AgentTriggerWokeSince(ctx context.Context, arg AgentTriggerWok
 	return column_1, err
 }
 
+const countAgentTriggerWakesSince = `-- name: CountAgentTriggerWakesSince :one
+SELECT count(*) FROM agent_trigger_firings
+WHERE trigger_id = $1 AND outcome = 'woke' AND fired_at >= $2::timestamptz
+`
+
+type CountAgentTriggerWakesSinceParams struct {
+	TriggerID pgtype.UUID
+	Since     pgtype.Timestamptz
+}
+
+func (q *Queries) CountAgentTriggerWakesSince(ctx context.Context, arg CountAgentTriggerWakesSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAgentTriggerWakesSince, arg.TriggerID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRuleTriggers = `-- name: CountRuleTriggers :one
 SELECT count(*)::int FROM agent_triggers WHERE kind = 'rule'
 `

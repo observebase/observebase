@@ -253,7 +253,7 @@ func Types() []string { return slices.Clone(knownTypes) }
 func IsAdminType(t string) bool { return slices.Contains(adminTypes, t) }
 
 func WakesAgents(t string) bool {
-	return Known(t) && !IsAdminType(t) && !strings.HasPrefix(t, "custom_agent.") && !strings.HasPrefix(t, "home_dashboard.") && !strings.HasPrefix(t, "alert.")
+	return Known(t) && !IsAdminType(t) && !strings.HasPrefix(t, "custom_agent.") && !strings.HasPrefix(t, "home_dashboard.")
 }
 
 func Known(t string) bool { return slices.Contains(knownTypes, t) }

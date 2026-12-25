@@ -430,5 +430,47 @@
     "key": "eeAuditKeyFile",
     "default": "unset",
     "about": "Path of the PEM file with the key that signs the [audit record](../operate/audit-record.md) of an Enterprise server. Unset turns the record off. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_SAML_METADATA_FILE",
+    "key": "eeSamlMetadataFile",
+    "default": "unset",
+    "about": "Path of the metadata file of a SAML identity provider, whose root element is `EntityDescriptor`. It turns SAML sign-in on, on an Enterprise server whose license covers `saml`. Read at every start; nothing is fetched from the provider. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_SAML_KEY_FILE",
+    "key": "eeSamlKeyFile",
+    "default": "unset",
+    "about": "Path of a PEM file with an RSA private key and its certificate. The server then signs its SAML requests and accepts encrypted assertions. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_SAML_LABEL",
+    "key": "eeSamlLabel",
+    "default": "`single sign-on`",
+    "about": "What the sign-in page calls the SAML identity provider, after `Continue with`, up to 64 characters. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_SAML_ID_ATTRIBUTE",
+    "key": "eeSamlIdAttribute",
+    "default": "the NameID",
+    "about": "SAML attribute with an ID of the user that never changes and is never given to another user. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_SAML_EMAIL_ATTRIBUTE",
+    "key": "eeSamlEmailAttribute",
+    "default": "the usual names",
+    "about": "SAML attribute with the user's email address. The server trusts the address, so only administrators of the identity provider may be able to change it. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_SAML_NAME_ATTRIBUTE",
+    "key": "eeSamlNameAttribute",
+    "default": "the usual names",
+    "about": "SAML attribute with the user's display name. The open edition ignores it."
+  },
+  {
+    "name": "OBSERVEBASE_EE_SAML_GROUPS_ATTRIBUTE",
+    "key": "eeSamlGroupsAttribute",
+    "default": "the usual names",
+    "about": "SAML attribute with the user's groups, which `OBSERVEBASE_OIDC_GROUP_ROLES` maps to roles. The open edition ignores it."
   }
 ]

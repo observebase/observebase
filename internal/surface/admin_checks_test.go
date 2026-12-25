@@ -13,6 +13,7 @@ var (
 )
 
 var adminFloorsKept = map[string]int{
+	"actionrequests/service.go":     1,
 	"agent/tools/folders.go":        1,
 	"agent/tools/restricted.go":     1,
 	"agent/tools/runfor.go":         1,

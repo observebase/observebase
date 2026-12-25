@@ -320,6 +320,16 @@ export const webhookKeys = {
     ["webhooks", id, "deliveries", "page", page, pageSize] as const,
 }
 
+export const notificationKeys = {
+  all: ["notifications"] as const,
+  page: (page: number, pageSize: number) =>
+    ["notifications", "page", page, pageSize] as const,
+}
+
+export const mailServerKeys = {
+  all: ["mail-server"] as const,
+}
+
 export const repairKeys = {
   all: ["repairs"] as const,
   list: (folderId: string | null, page: number, pageSize: number) =>
@@ -586,6 +596,15 @@ export const trashKeys = {
   all: ["trash"] as const,
   page: (kind: string | undefined, page: number, pageSize: number) =>
     ["trash", kind ?? "all", page, pageSize] as const,
+}
+
+export type ServiceListParams = { q?: string; owner?: string }
+
+export const serviceKeys = {
+  all: ["services"] as const,
+  page: (params: ServiceListParams, page: number, pageSize: number) =>
+    ["services", "list", params, page, pageSize] as const,
+  detail: (id: string) => ["services", "detail", id] as const,
 }
 
 export const rcaKeys = {

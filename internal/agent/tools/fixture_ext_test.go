@@ -60,6 +60,7 @@ import (
 	"github.com/observebase/observebase/internal/savedsearches"
 	"github.com/observebase/observebase/internal/sealed"
 	"github.com/observebase/observebase/internal/search"
+	"github.com/observebase/observebase/internal/services"
 	"github.com/observebase/observebase/internal/signals"
 	"github.com/observebase/observebase/internal/stars"
 	"github.com/observebase/observebase/internal/studio"
@@ -289,6 +290,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 		Findings:       answerSvc,
 		Observations:   obs,
 		SavedSearches:  searches,
+		Services:       services.New(d.DB, registry, runner, logger),
 		Objects:        objectKinds,
 		Health:         health.New(health.Deps{DB: d.DB, Runner: runner, Access: access, Links: linkBase, Logger: logger, Job: "dashboard_health"}),
 		StartHealthRun: func(context.Context) {},

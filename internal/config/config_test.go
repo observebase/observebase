@@ -309,6 +309,17 @@ func TestEveryVariableIsRead(t *testing.T) {
 			v, _ := config.EditionLookup(c.Lookup)("OBSERVEBASE_EE_AUDIT_KEY_FILE")
 			return v
 		}, "/run/audit-key.pem"},
+		{"SAML", map[string]string{
+			"OBSERVEBASE_EE_SAML_METADATA_FILE": "/run/idp.xml", "OBSERVEBASE_EE_SAML_KEY_FILE": "/run/saml.pem", "OBSERVEBASE_EE_SAML_LABEL": "Example SSO", "OBSERVEBASE_EE_SAML_ID_ATTRIBUTE": "uid",
+			"OBSERVEBASE_EE_SAML_EMAIL_ATTRIBUTE": "mail", "OBSERVEBASE_EE_SAML_NAME_ATTRIBUTE": "cn", "OBSERVEBASE_EE_SAML_GROUPS_ATTRIBUTE": "memberOf",
+		}, func(c config.Config) any {
+			var read []string
+			for _, name := range []string{"METADATA_FILE", "KEY_FILE", "LABEL", "ID_ATTRIBUTE", "EMAIL_ATTRIBUTE", "NAME_ATTRIBUTE", "GROUPS_ATTRIBUTE"} {
+				v, _ := config.EditionLookup(c.Lookup)("OBSERVEBASE_EE_SAML_" + name)
+				read = append(read, v)
+			}
+			return read
+		}, []string{"/run/idp.xml", "/run/saml.pem", "Example SSO", "uid", "mail", "cn", "memberOf"}},
 		{"required settings", nil, func(c config.Config) any { return []string{c.DatabaseURL, c.PublicURL.String()} }, []string{dbURL, publicURL}},
 	}
 	read := map[string]bool{"OBSERVEBASE_DATABASE_URL": true, "OBSERVEBASE_PUBLIC_URL": true}

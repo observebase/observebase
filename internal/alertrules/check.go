@@ -16,7 +16,6 @@ import (
 
 	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/alerts"
-	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/logattrs"
 )
@@ -169,12 +168,11 @@ func (s *Service) report(ctx context.Context, q *dbsqlc.Queries, rule Rule, reso
 	for _, one := range resolved {
 		reports = append(reports, s.reportOf(rule, one, &now))
 	}
-	by := actor.Actor{Kind: auth.PrincipalKind(rule.CreatedBy.Kind), ID: rule.CreatedBy.ID, Name: rule.CreatedBy.Name}
 	from := actor.Columns{Name: rule.Name}
 	if err := from.ID.Scan(rule.ID); err != nil {
 		return err
 	}
-	return s.alerts.ReceiveFromRule(ctx, q, from, by, reports, now)
+	return s.alerts.ReceiveFromRule(ctx, q, from, reports, now)
 }
 
 func (s *Service) reportOf(rule Rule, series Series, endedAt *time.Time) alerts.RuleReport {

@@ -1,4 +1,7 @@
 ee/go.mod:
+  github.com/crewjam/saml:
+    used_for: Reads the metadata of a SAML identity provider (ee/samlsignin).
+    kept_because: Checking a SAML answer by hand is where sign-in bypasses come from; this library is maintained and has no open advisory at v0.6.5.
   github.com/gin-gonic/gin:
     used_for: The handlers of the workspace management API (ee/workspaces) and of the audit record (ee/audit).
     kept_because: The core registers every /api/v1 route on it, so an Enterprise handler takes the same request context.

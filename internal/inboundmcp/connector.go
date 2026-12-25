@@ -133,11 +133,7 @@ func (c MCPConnector) Call(ctx context.Context, target Target, name string, argu
 func textOf(result *mcp.CallToolResult) string {
 	var parts []string
 	for _, content := range result.Content {
-		if text, ok := mcp.AsTextContent(content); ok {
-			parts = append(parts, text.Text)
-			continue
-		}
-		parts = append(parts, leftOutPart)
+		parts = append(parts, textOfPart(content))
 	}
 	if len(parts) == 0 && result.StructuredContent != nil {
 		if raw, err := json.Marshal(result.StructuredContent); err == nil {
@@ -145,6 +141,18 @@ func textOf(result *mcp.CallToolResult) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+func textOfPart(content mcp.Content) string {
+	if text, ok := mcp.AsTextContent(content); ok {
+		return text.Text
+	}
+	if embedded, ok := mcp.AsEmbeddedResource(content); ok {
+		if text, ok := mcp.AsTextResourceContents(embedded.Resource); ok {
+			return text.Text
+		}
+	}
+	return leftOutPart
 }
 
 func (c MCPConnector) open(ctx context.Context, target Target) (*client.Client, error) {
@@ -205,14 +213,30 @@ func (c MCPConnector) session(ctx context.Context, target Target, dial dialer) (
 		_ = mc.Close()
 		return nil, err
 	}
-	if _, err := mc.Initialize(ctx, mcp.InitializeRequest{Params: mcp.InitializeParams{
-		ProtocolVersion: mcp.LATEST_PROTOCOL_VERSION,
-		ClientInfo:      mcp.Implementation{Name: "observebase", Version: c.Version},
-	}}); err != nil {
+	if err := c.handshake(ctx, mc); err != nil {
 		_ = mc.Close()
 		return nil, err
 	}
 	return mc, nil
+}
+
+func (c MCPConnector) handshake(ctx context.Context, mc *client.Client) error {
+	err := c.initialize(ctx, mc, mcp.LATEST_PROTOCOL_VERSION)
+	if err == nil || classify(ctx, err).Code != FailureUnreachable {
+		return err
+	}
+	if c.initialize(ctx, mc, mcp.LATEST_LEGACY_PROTOCOL_VERSION) != nil {
+		return err
+	}
+	return nil
+}
+
+func (c MCPConnector) initialize(ctx context.Context, mc *client.Client, version string) error {
+	_, err := mc.Initialize(ctx, mcp.InitializeRequest{Params: mcp.InitializeParams{
+		ProtocolVersion: version,
+		ClientInfo:      mcp.Implementation{Name: "observebase", Version: c.Version},
+	}})
+	return err
 }
 
 func classify(ctx context.Context, err error) *Failure {

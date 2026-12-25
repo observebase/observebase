@@ -39,6 +39,7 @@ import {
   TerminalIcon,
   UploadIcon,
   UsersIcon,
+  WaypointsIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -78,6 +79,7 @@ const pageIcons: Record<PagePath, LucideIcon> = {
   "/logs": LogsIcon,
   "/traces": ChartGanttIcon,
   "/explore/metrics": ChartLineIcon,
+  "/services": WaypointsIcon,
   "/agents": BotIcon,
   "/datasources": DatabaseIcon,
   "/keys": KeyIcon,

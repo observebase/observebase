@@ -195,6 +195,7 @@ type Deps struct {
 	Findings       *answers.Service
 	Observations   *observations.Service
 	SavedSearches  *savedsearches.Service
+	Services       *ServiceDirectory
 	CustomAgents   *studio.Service
 	AgentList      AgentLister
 	Objects        *objects.Registry
@@ -227,8 +228,7 @@ type Deps struct {
 	PublicLinks    *public.Service
 	Links          links.Base
 	Logger         *slog.Logger
-
-	LedgerTool bool
+	LedgerTool     bool
 
 	BuiltinAgentOff bool
 	BuiltinAgent    func(context.Context) bool

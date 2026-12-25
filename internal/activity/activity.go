@@ -32,6 +32,14 @@ const (
 	TypeAlertOpened   = "alert.opened"
 	TypeAlertResolved = "alert.resolved"
 
+	TypeActionRequestOpened    = "action_request.opened"
+	TypeActionRequestApproved  = "action_request.approved"
+	TypeActionRequestRejected  = "action_request.rejected"
+	TypeActionRequestExpired   = "action_request.expired"
+	TypeActionRequestSucceeded = "action_request.succeeded"
+	TypeActionRequestFailed    = "action_request.failed"
+	TypeActionRequestUnknown   = "action_request.unknown"
+
 	TypeSavedSearchCreated = "saved_search.created"
 	TypeSavedSearchUpdated = "saved_search.updated"
 	TypeSavedSearchMoved   = "saved_search.moved"
@@ -213,6 +221,13 @@ var workspaceTypes = []string{
 	TypeFindingCreated,
 	TypeAlertOpened,
 	TypeAlertResolved,
+	TypeActionRequestOpened,
+	TypeActionRequestApproved,
+	TypeActionRequestRejected,
+	TypeActionRequestExpired,
+	TypeActionRequestSucceeded,
+	TypeActionRequestFailed,
+	TypeActionRequestUnknown,
 	TypeSavedSearchCreated,
 	TypeSavedSearchUpdated,
 	TypeSavedSearchMoved,
@@ -267,7 +282,7 @@ func Types() []string { return slices.Clone(knownTypes) }
 func IsAdminType(t string) bool { return slices.Contains(adminTypes, t) }
 
 func WakesAgents(t string) bool {
-	return Known(t) && !IsAdminType(t) && !strings.HasPrefix(t, "custom_agent.") && !strings.HasPrefix(t, "home_dashboard.")
+	return Known(t) && !IsAdminType(t) && !strings.HasPrefix(t, "custom_agent.") && !strings.HasPrefix(t, "home_dashboard.") && !strings.HasPrefix(t, "action_request.")
 }
 
 func Known(t string) bool { return slices.Contains(knownTypes, t) }

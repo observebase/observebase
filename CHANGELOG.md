@@ -38,7 +38,8 @@ Each such change is listed under "Breaking changes" with what to do.
 - Connect Azure or Google Cloud as a read-only MCP source, with the recipes in `deploy/mcp/`.
 - Set the mail server, send yourself a test email and see what became of each notification under Settings, Notifications.
 - Keep runbooks and lessons in the workspace.
-  The Knowledge page lists them, and search finds them for everyone who can view the General folder.
+  The Knowledge page is where users read, add and edit them, and search finds them for everyone who can view the General folder.
+  Users and agents can also suggest entries, and agents read a suggestion only after a user merges it.
   In the API these are `/knowledge` and `/knowledge/proposals`.
 - Load runbooks and lessons from Markdown files in the provisioning directory, and read them with `observebase knowledge`.
 

@@ -9,12 +9,13 @@ import { PageHeader } from "@/components/page-header"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
-import { knowledgeLink } from "@/lib/links"
+import { knowledgeLink, knowledgeProposalLink } from "@/lib/links"
 
 import { KnowledgeForm } from "./knowledge-form"
 import {
   knowledgeListQuery,
   useCreateKnowledge,
+  useSuggestKnowledge,
   type KnowledgeContent,
 } from "./queries"
 
@@ -29,8 +30,10 @@ export function NewKnowledgePage() {
   const navigate = useNavigate()
   const query = useInfiniteQuery(knowledgeListQuery({}))
   const create = useCreateKnowledge()
+  const suggest = useSuggestKnowledge()
   const may = query.data?.pages[0]
-  useDocumentTitle("New entry - Knowledge - Observebase")
+  const title = may?.can_create === false ? "Suggest an entry" : "New entry"
+  useDocumentTitle(`${title} - Knowledge - Observebase`)
   const cancel = () => void navigate({ to: "/knowledge" })
 
   if (may === undefined) {
@@ -45,29 +48,52 @@ export function NewKnowledgePage() {
       <Skeleton aria-busy="true" className="h-72 rounded-card" />
     )
   }
-  if (!may.can_create) {
+  if (!may.can_create && !may.can_suggest) {
     return (
       <>
-        <PageHeader title="New entry" />
+        <PageHeader title={title} />
         <EmptyState framed title="You can read knowledge but not add to it.">
-          Ask an Admin for the Editor role to add entries.
+          Ask an Admin for the Commenter role to suggest entries.
         </EmptyState>
       </>
     )
   }
   return (
     <>
-      <PageHeader title="New entry" />
-      <KnowledgeForm
-        start={blank}
-        submitLabel="Add entry"
-        submit={(content) => create.mutateAsync(content)}
-        onSaved={(entry) => {
-          toast.success(`Added ${entry.title}`)
-          void navigate({ ...knowledgeLink(entry.id), replace: true })
-        }}
-        onCancel={cancel}
-      />
+      <PageHeader title={title} />
+      {may.can_create ? (
+        <KnowledgeForm
+          start={blank}
+          suggesting={false}
+          submitLabel="Add entry"
+          submit={(content) => create.mutateAsync(content)}
+          onSaved={(entry) => {
+            toast.success(`Added ${entry.title}`)
+            void navigate({ ...knowledgeLink(entry.id), replace: true })
+          }}
+          onCancel={cancel}
+        />
+      ) : (
+        <KnowledgeForm
+          start={blank}
+          suggesting
+          submitLabel="Suggest entry"
+          submit={(content, summary) =>
+            suggest.mutateAsync({
+              ...content,
+              ...(summary === "" ? {} : { summary }),
+            })
+          }
+          onSaved={(proposal) => {
+            toast.success("Sent for review")
+            void navigate({
+              ...knowledgeProposalLink(proposal.id),
+              replace: true,
+            })
+          }}
+          onCancel={cancel}
+        />
+      )}
     </>
   )
 }

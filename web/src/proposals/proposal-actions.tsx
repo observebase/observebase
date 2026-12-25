@@ -58,18 +58,18 @@ const whoMergesText =
   "Only someone who can edit this dashboard can merge a proposal."
 const authorDiscardText = `${whoMergesText} You can discard this one because you opened it.`
 
-function DiscardButton({
-  proposal,
+export function DiscardButton({
+  proposalId,
   onStale,
 }: {
-  proposal: Proposal
+  proposalId: string
   onStale: (problem: string) => void
 }) {
   const [open, setOpen] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [reason, setReason] = useState("")
   const reasonId = useId()
-  const discard = useDiscardProposal(proposal.id)
+  const discard = useDiscardProposal(proposalId)
 
   function changeOpen(next: boolean) {
     if (!next && discard.isPending) return
@@ -244,7 +244,7 @@ export function useProposalActions({
       <>
         {canDiscard ? (
           <DiscardButton
-            proposal={proposal}
+            proposalId={proposal.id}
             onStale={(text) => {
               setProblem(text)
               refetch()

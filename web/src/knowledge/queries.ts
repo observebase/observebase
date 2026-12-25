@@ -8,7 +8,7 @@ import {
 
 import { api } from "@/api/client"
 import { unwrap, type ProblemTexts } from "@/api/errors"
-import { knowledgeKeys } from "@/api/keys"
+import { knowledgeKeys, proposalKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
 import { noCursor } from "@/lib/paging"
 
@@ -17,6 +17,12 @@ import type { KnowledgeFilter } from "./entry"
 export type KnowledgeEntry = components["schemas"]["KnowledgeEntry"]
 export type KnowledgeSummary = components["schemas"]["KnowledgeSummary"]
 export type KnowledgeContent = components["schemas"]["KnowledgeContent"]
+export type KnowledgeField = components["schemas"]["KnowledgeField"]
+export type KnowledgeProposal = components["schemas"]["KnowledgeProposal"]
+export type KnowledgeProposalSummary =
+  components["schemas"]["KnowledgeProposalSummary"]
+export type KnowledgeChoice = { field: KnowledgeField; take: "ours" | "theirs" }
+
 const pageSize = 50
 
 export function knowledgeListQuery(filter: KnowledgeFilter) {
@@ -55,8 +61,34 @@ export function knowledgeQuery(id: string) {
   })
 }
 
+export function waitingKnowledgeQuery(knowledgeId?: string) {
+  return infiniteQueryOptions({
+    queryKey: knowledgeKeys.waiting(knowledgeId ?? null),
+    queryFn: ({ pageParam, signal }) =>
+      api
+        .GET("/knowledge/proposals", {
+          params: {
+            query: {
+              ...(knowledgeId === undefined
+                ? {}
+                : { knowledge_id: knowledgeId }),
+              ...(pageParam === undefined ? {} : { cursor: pageParam }),
+              limit: pageSize,
+            },
+          },
+          signal,
+        })
+        .then(unwrap),
+    initialPageParam: noCursor,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  })
+}
+
 export function refreshKnowledge(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: knowledgeKeys.all })
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: knowledgeKeys.all }),
+    queryClient.invalidateQueries({ queryKey: proposalKeys.all }),
+  ])
 }
 
 export function useCreateKnowledge() {
@@ -92,8 +124,50 @@ export function useDeleteKnowledge(id: string, onDeleted: () => void) {
   })
 }
 
+export type KnowledgeSuggestion = Partial<KnowledgeContent> & {
+  knowledge_id?: string
+  version?: number
+  summary?: string
+}
+
+export function useSuggestKnowledge() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: KnowledgeSuggestion) =>
+      api.POST("/knowledge/proposals", { body }).then(unwrap),
+    onSettled: () => refreshKnowledge(queryClient),
+  })
+}
+
+export function useMergeKnowledge(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { revision: number; choices: KnowledgeChoice[] }) =>
+      api
+        .POST("/proposals/{id}/merge", {
+          params: { path: { id } },
+          body: {
+            revision: input.revision,
+            ...(input.choices.length > 0
+              ? {
+                  choices: input.choices.map(({ field, take }) => ({
+                    kind: "field" as const,
+                    id: field,
+                    take,
+                  })),
+                }
+              : {}),
+          },
+        })
+        .then(unwrap),
+    onSettled: () => refreshKnowledge(queryClient),
+  })
+}
+
 export const knowledgeProblems: ProblemTexts = {
   codes: {
+    too_many_suggestions:
+      "200 suggestions already wait for review. Try again once some are settled.",
     knowledge_changed:
       "Someone changed this entry while you were editing. Sending it again replaces only the parts you changed.",
     provisioned:

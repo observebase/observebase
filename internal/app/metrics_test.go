@@ -8,13 +8,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/config"
 	"github.com/observebase/observebase/internal/metrics"
 )
 
 func TestMetricsAreServedOnTheirOwnAddressUntilStopped(t *testing.T) {
 	t.Parallel()
-	addr := freeAddr(t)
+	addr := apptest.FreeAddr(t)
 	stop, err := serveMetrics(t.Context(), slog.New(slog.DiscardHandler), config.Config{Metrics: true, MetricsAddr: addr}, metrics.New().Handler())
 	if err != nil {
 		t.Fatal(err)

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/opaquetoken"
 	"github.com/observebase/observebase/internal/workspace"
@@ -86,7 +87,7 @@ func TestTheServerMigratesServesAndRecordsItsLifecycle(t *testing.T) {
 	sources := writeFile(t, dir, "datasources.yaml", "datasources:\n  - uid: vault\n    type: prometheus\n    audience: admins\n    prometheus:\n      url: http://127.0.0.1:1\n    limits:\n      maxConcurrentQueries: 2\n", 0o600)
 	tokenFile := filepath.Join(dir, "harness.token")
 	t.Setenv("PATH", fakeHarnessDir(t, tokenFile)+":"+os.Getenv("PATH"))
-	addr, metricsAddr := freeAddr(t), freeAddr(t)
+	addr, metricsAddr := apptest.FreeAddr(t), apptest.FreeAddr(t)
 	setSettings(t, map[string]string{
 		"OBSERVEBASE_DATABASE_URL":               d.URL(),
 		"OBSERVEBASE_PUBLIC_URL":                 "http://" + addr,
@@ -280,7 +281,7 @@ func bootAdmin(t *testing.T, extra map[string]string) (b booted, key string, sto
 	keyFile := writeFile(t, dir, "ci.key", key, 0o600)
 	accounts := writeFile(t, dir, "accounts.yaml", "serviceAccounts:\n  - name: ci-bot\n    role: admin\n    keyFile: "+keyFile+"\n", 0o600)
 	t.Setenv("PATH", cmp.Or(extra["PATH"], t.TempDir()))
-	addr := freeAddr(t)
+	addr := apptest.FreeAddr(t)
 	settings := map[string]string{
 		"OBSERVEBASE_DATABASE_URL":               d.URL(),
 		"OBSERVEBASE_PUBLIC_URL":                 "http://" + addr,

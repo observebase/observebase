@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/observebase/observebase/api"
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/opaquetoken"
 	"github.com/observebase/observebase/internal/workspace"
@@ -120,7 +121,7 @@ func runPathServer(t *testing.T, set extension.Set, prepare func(*dbtest.Databas
 	prepare(d)
 	dir := t.TempDir()
 	t.Setenv("PATH", fakeHarnessDir(t, filepath.Join(dir, "harness.token"))+":"+os.Getenv("PATH"))
-	addr := freeAddr(t)
+	addr := apptest.FreeAddr(t)
 	settings := map[string]string{
 		"OBSERVEBASE_DATABASE_URL": d.URL(),
 		"OBSERVEBASE_PUBLIC_URL":   "http://" + addr,

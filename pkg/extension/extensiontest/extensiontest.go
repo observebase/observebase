@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/app"
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/audit/trail"
 	"github.com/observebase/observebase/internal/audit/trail/trailtest"
 	"github.com/observebase/observebase/internal/auth"
@@ -112,12 +112,7 @@ type Server struct {
 func Run(t *testing.T, set extension.Set) Server {
 	t.Helper()
 	d := dbtest.New(t)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := listener.Addr().String()
-	_ = listener.Close()
+	addr := apptest.FreeAddr(t)
 	for name, value := range map[string]string{
 		"OBSERVEBASE_DATABASE_URL":               d.URL(),
 		"OBSERVEBASE_PUBLIC_URL":                 "http://" + addr,

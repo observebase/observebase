@@ -149,6 +149,10 @@ paths:
     $ref: "./paths/alerts.yaml#/alerts"
   /alerts/{id}:
     $ref: "./paths/alerts.yaml#/alerts-id"
+  /alert-rules:
+    $ref: "./paths/alert-rules.yaml#/alert-rules"
+  /alert-rules/{id}:
+    $ref: "./paths/alert-rules.yaml#/alert-rules-id"
   /annotations:
     $ref: "./paths/annotations.yaml#/annotations"
   /annotations/{id}:
@@ -2415,11 +2419,11 @@ components:
           type: object
           additionalProperties: false
           required: [kind, id, name]
-          description: Who sent the alert.
+          description: Who sent the alert, or the alert rule that opened it.
           properties:
             kind:
               type: string
-              enum: [user, service_account]
+              enum: [user, service_account, alert_rule]
             id:
               type: string
               format: uuid
@@ -2455,6 +2459,202 @@ components:
         next_cursor:
           type: string
           nullable: true
+    AlertRuleSource:
+      type: object
+      description: What a rule of the kind `service_signal` reads. Span metrics in Prometheus hold these signals.
+      additionalProperties: false
+      required: [datasource_uid, signal]
+      properties:
+        datasource_uid:
+          type: string
+          minLength: 1
+        signal:
+          type: string
+          enum: [error_rate, p95_latency_ms, request_rate]
+        service:
+          type: string
+          maxLength: 200
+          description: One service. Without it the rule watches every service, each with its own alert, and can only fire above its threshold.
+    AlertRuleCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind, source, comparison, threshold]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Becomes the title of the alerts that the rule opens.
+        kind:
+          type: string
+          enum: [service_signal]
+        source:
+          $ref: "#/components/schemas/AlertRuleSource"
+        comparison:
+          type: string
+          enum: [above, below]
+        threshold:
+          type: number
+          minimum: -1000000000000
+          maximum: 1000000000000
+        hold_seconds:
+          type: integer
+          minimum: 0
+          maximum: 21600
+          description: How long a series must stay past the threshold before its alert opens. Defaults to 0.
+        interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: How often the server checks the rule. Defaults to 60.
+        severity:
+          type: string
+          maxLength: 40
+          description: The severity of the alerts that the rule opens, such as `critical`.
+        state:
+          type: string
+          enum: [active, paused]
+    AlertRuleUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Becomes the title of the alerts that the rule opens.
+        source:
+          $ref: "#/components/schemas/AlertRuleSource"
+        comparison:
+          type: string
+          enum: [above, below]
+        threshold:
+          type: number
+          minimum: -1000000000000
+          maximum: 1000000000000
+        hold_seconds:
+          type: integer
+          minimum: 0
+          maximum: 21600
+          description: How long a series must stay past the threshold before its alert opens. Defaults to 0.
+        interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: How often the server checks the rule. Defaults to 60.
+        severity:
+          type: string
+          maxLength: 40
+          description: The severity of the alerts that the rule opens, such as `critical`.
+        state:
+          type: string
+          enum: [active, paused]
+    AlertRule:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind, source, comparison, threshold, hold_seconds, interval_seconds, severity, state, status, problem, series, checked_at, created_by, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Becomes the title of the alerts that the rule opens.
+        kind:
+          type: string
+          enum: [service_signal]
+        source:
+          $ref: "#/components/schemas/AlertRuleSource"
+        comparison:
+          type: string
+          enum: [above, below]
+        threshold:
+          type: number
+          minimum: -1000000000000
+          maximum: 1000000000000
+        hold_seconds:
+          type: integer
+          minimum: 0
+          maximum: 21600
+          description: How long a series must stay past the threshold before its alert opens. Defaults to 0.
+        interval_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: How often the server checks the rule. Defaults to 60.
+        severity:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum: [active, paused]
+        status:
+          type: string
+          enum: [ok, pending, firing, no_data, error]
+          description: What the last check found.
+        problem:
+          type: string
+          nullable: true
+          enum: [source_unreadable, read_failed, too_many_series, null]
+          description: Why the last check failed. The rule keeps its open alerts until a check works again.
+        series:
+          type: array
+          maxItems: 100
+          description: The series that are past the threshold.
+          items:
+            type: object
+            additionalProperties: false
+            required: [labels, state, since, value]
+            properties:
+              labels:
+                type: object
+                additionalProperties:
+                  type: string
+              state:
+                type: string
+                enum: [pending, firing]
+              since:
+                type: string
+                format: date-time
+              value:
+                type: number
+                description: The value that the last check read.
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_by:
+          type: object
+          additionalProperties: false
+          required: [kind, id, name]
+          properties:
+            kind:
+              type: string
+              enum: [user, service_account]
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AlertRuleList:
+      type: object
+      additionalProperties: false
+      required: [alert_rules]
+      properties:
+        alert_rules:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/AlertRule"
     Annotation:
       type: object
       additionalProperties: false

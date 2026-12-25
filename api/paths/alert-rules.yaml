@@ -1,0 +1,145 @@
+alert-rules:
+  get:
+    operationId: listAlertRules
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List alert rules by name.
+    responses:
+      "200":
+        description: Every alert rule of the workspace.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AlertRuleList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createAlertRule
+    x-audit: { action: alert_rule.create, target: { kind: alert_rule } }
+    summary: Create an alert rule.
+    description: >-
+      The server checks the rule on its interval.
+      Each series that passes the threshold for `hold_seconds` opens an alert, and the alert is resolved when the series comes back.
+      A series that disappears resolves its alert in a rule that fires above its threshold, and keeps it in one that fires below.
+      A rule reads only what every member of the workspace can read, because everyone can read its alerts.
+      A workspace has at most 200 rules.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/AlertRuleCreate"
+    responses:
+      "201":
+        description: The new rule.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AlertRule"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The rule does not hold together, or what it reads is not open to everyone in the workspace (`invalid_alert_rule`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+alert-rules-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getAlertRule
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded" }
+    summary: Get one alert rule.
+    responses:
+      "200":
+        description: The rule.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AlertRule"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateAlertRule
+    x-audit: { action: alert_rule.update, target: { kind: alert_rule } }
+    summary: Change, pause or resume an alert rule.
+    description: A change to the source, comparison, threshold, hold or state resolves the open alerts of the rule and starts it afresh.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/AlertRuleUpdate"
+    responses:
+      "200":
+        description: The changed rule.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AlertRule"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The rule does not hold together, or what it reads is not open to everyone in the workspace (`invalid_alert_rule`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteAlertRule
+    x-audit: { action: alert_rule.delete, target: { kind: alert_rule } }
+    summary: Delete an alert rule and resolve its open alerts.
+    responses:
+      "204":
+        description: The rule is gone.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

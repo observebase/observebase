@@ -1,3 +1,4 @@
+DELETE	/api/v1/alert-rules/{id}	editor	write
 DELETE	/api/v1/annotations/{id}	viewer	write
 DELETE	/api/v1/blocks/{id}	viewer	write
 DELETE	/api/v1/chats/{id}/queued-turn	viewer	write
@@ -50,6 +51,8 @@ GET	/api/v1/agents/connected	viewer	read
 GET	/api/v1/agents/runs	viewer	read
 GET	/api/v1/agents/service-accounts	viewer	read
 GET	/api/v1/agents/working	viewer	read
+GET	/api/v1/alert-rules	viewer	read
+GET	/api/v1/alert-rules/{id}	viewer	read
 GET	/api/v1/alerts	viewer	read
 GET	/api/v1/alerts/{id}	viewer	read
 GET	/api/v1/annotations	viewer	read
@@ -194,6 +197,7 @@ GET	/api/v1/webhooks	admin	read
 GET	/api/v1/webhooks/{id}/deliveries	admin	read
 GET	/api/v1/workspace/settings	admin	read
 PATCH	/api/v1/agents/{id}	viewer	write
+PATCH	/api/v1/alert-rules/{id}	editor	write
 PATCH	/api/v1/annotations/{id}	viewer	write
 PATCH	/api/v1/blocks/{id}	viewer	write
 PATCH	/api/v1/custom-agents/drafts/{id}	editor	write
@@ -222,6 +226,7 @@ PATCH	/api/v1/webhooks/{id}	admin	browser
 PATCH	/api/v1/workspace	admin	write
 PATCH	/api/v1/workspace/settings	admin	browser
 POST	/api/v1/access-requests	viewer	write
+POST	/api/v1/alert-rules	editor	write
 POST	/api/v1/alerts	commenter	write
 POST	/api/v1/annotations	viewer	write
 POST	/api/v1/auth/cli/requests/{id}/approve	signed_in	browser

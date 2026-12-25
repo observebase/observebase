@@ -22,6 +22,48 @@ func (q *Queries) CountAlertRules(ctx context.Context) (int32, error) {
 	return column_1, err
 }
 
+const deleteAlertRule = `-- name: DeleteAlertRule :exec
+DELETE FROM alert_rules WHERE id = $1
+`
+
+func (q *Queries) DeleteAlertRule(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAlertRule, id)
+	return err
+}
+
+const getAlertRule = `-- name: GetAlertRule :one
+SELECT id, name, kind, source, comparison, threshold, hold_seconds, interval_seconds, severity, state, status, problem, series, checked_at, next_due_at, created_by_kind, created_by_id, created_by_name, created_at, updated_at, workspace_id FROM alert_rules WHERE id = $1
+`
+
+func (q *Queries) GetAlertRule(ctx context.Context, id pgtype.UUID) (AlertRule, error) {
+	row := q.db.QueryRow(ctx, getAlertRule, id)
+	var i AlertRule
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.Source,
+		&i.Comparison,
+		&i.Threshold,
+		&i.HoldSeconds,
+		&i.IntervalSeconds,
+		&i.Severity,
+		&i.State,
+		&i.Status,
+		&i.Problem,
+		&i.Series,
+		&i.CheckedAt,
+		&i.NextDueAt,
+		&i.CreatedByKind,
+		&i.CreatedByID,
+		&i.CreatedByName,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.WorkspaceID,
+	)
+	return i, err
+}
+
 const insertAlertRule = `-- name: InsertAlertRule :one
 INSERT INTO alert_rules (name, kind, source, comparison, threshold, hold_seconds, interval_seconds, severity, state, created_by_kind, created_by_id, created_by_name)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
@@ -179,6 +221,39 @@ func (q *Queries) ListDueAlertRules(ctx context.Context, now pgtype.Timestamptz)
 	return items, nil
 }
 
+const lockAlertRule = `-- name: LockAlertRule :one
+SELECT id, name, kind, source, comparison, threshold, hold_seconds, interval_seconds, severity, state, status, problem, series, checked_at, next_due_at, created_by_kind, created_by_id, created_by_name, created_at, updated_at, workspace_id FROM alert_rules WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockAlertRule(ctx context.Context, id pgtype.UUID) (AlertRule, error) {
+	row := q.db.QueryRow(ctx, lockAlertRule, id)
+	var i AlertRule
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.Source,
+		&i.Comparison,
+		&i.Threshold,
+		&i.HoldSeconds,
+		&i.IntervalSeconds,
+		&i.Severity,
+		&i.State,
+		&i.Status,
+		&i.Problem,
+		&i.Series,
+		&i.CheckedAt,
+		&i.NextDueAt,
+		&i.CreatedByKind,
+		&i.CreatedByID,
+		&i.CreatedByName,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.WorkspaceID,
+	)
+	return i, err
+}
+
 const setAlertRuleChecked = `-- name: SetAlertRuleChecked :execrows
 UPDATE alert_rules
 SET status = $1, problem = $2, series = $3, checked_at = $4, next_due_at = $5
@@ -209,4 +284,69 @@ func (q *Queries) SetAlertRuleChecked(ctx context.Context, arg SetAlertRuleCheck
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateAlertRule = `-- name: UpdateAlertRule :one
+UPDATE alert_rules
+SET name = $1, source = $2, comparison = $3, threshold = $4, hold_seconds = $5, interval_seconds = $6,
+  severity = $7, state = $8, status = $9, problem = $10, series = $11, next_due_at = now(), updated_at = clock_timestamp()
+WHERE id = $12
+RETURNING id, name, kind, source, comparison, threshold, hold_seconds, interval_seconds, severity, state, status, problem, series, checked_at, next_due_at, created_by_kind, created_by_id, created_by_name, created_at, updated_at, workspace_id
+`
+
+type UpdateAlertRuleParams struct {
+	Name            string
+	Source          []byte
+	Comparison      string
+	Threshold       float64
+	HoldSeconds     int32
+	IntervalSeconds int32
+	Severity        string
+	State           string
+	Status          string
+	Problem         string
+	Series          []byte
+	ID              pgtype.UUID
+}
+
+func (q *Queries) UpdateAlertRule(ctx context.Context, arg UpdateAlertRuleParams) (AlertRule, error) {
+	row := q.db.QueryRow(ctx, updateAlertRule,
+		arg.Name,
+		arg.Source,
+		arg.Comparison,
+		arg.Threshold,
+		arg.HoldSeconds,
+		arg.IntervalSeconds,
+		arg.Severity,
+		arg.State,
+		arg.Status,
+		arg.Problem,
+		arg.Series,
+		arg.ID,
+	)
+	var i AlertRule
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.Source,
+		&i.Comparison,
+		&i.Threshold,
+		&i.HoldSeconds,
+		&i.IntervalSeconds,
+		&i.Severity,
+		&i.State,
+		&i.Status,
+		&i.Problem,
+		&i.Series,
+		&i.CheckedAt,
+		&i.NextDueAt,
+		&i.CreatedByKind,
+		&i.CreatedByID,
+		&i.CreatedByName,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.WorkspaceID,
+	)
+	return i, err
 }

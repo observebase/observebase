@@ -177,6 +177,8 @@ var catalog = map[Action]Spec{
 	"alert.open":                  change(CategoryContent, alertKeys),
 	"alert.resolve":               change(CategoryContent, alertKeys),
 	"alert_rule.create":           change(CategoryContent, alertRuleKeys),
+	"alert_rule.update":           change(CategoryContent, alertRuleKeys),
+	"alert_rule.delete":           change(CategoryContent, alertRuleKeys),
 	"finding.pin":                 change(CategoryContent, []string{"annotation_id"}),
 	"saved_search.create":         change(CategoryContent, savedKeys),
 	"saved_search.update":         change(CategoryContent, savedKeys),

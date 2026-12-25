@@ -87,6 +87,7 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 		return pgtype.UUID{}, unchanged, err
 	}
 	var current *episode
+	since := row.StartedAt.Time
 	if known {
 		current = &episode{state: row.State, startedAt: row.StartedAt.Time.UTC(), endedAt: optionalTime(row.EndedAt), count: int(row.Count)}
 	}
@@ -133,7 +134,7 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 	if err != nil {
 		return row.ID, changed, err
 	}
-	return row.ID, changed, followRecovery(ctx, q, by, row, changed, now)
+	return row.ID, changed, followRecovery(ctx, q, by, row, changed, since, now)
 }
 
 func (s *store) get(ctx context.Context, id pgtype.UUID) (Alert, error) {

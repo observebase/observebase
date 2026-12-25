@@ -6,7 +6,10 @@ ON CONFLICT ON CONSTRAINT observation_entries_key_key DO NOTHING;
 
 -- name: HoldObservationsOfAlert :many
 SELECT observations.id FROM observations
-WHERE observations.deleted_at IS NULL AND observations.id IN (SELECT e.observation_id FROM observation_entries e WHERE e.alert_id = @alert_id::uuid AND e.kind = 'alert_opened')
+WHERE observations.deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM observation_entries e
+  WHERE e.observation_id = observations.id AND e.alert_id = @alert_id::uuid AND e.kind = 'alert_opened'
+    AND (observations.state = 'open' OR e.key = observation_entry_key('alert_opened', @alert_id, @since)))
 ORDER BY observations.id
 FOR KEY SHARE;
 

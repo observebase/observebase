@@ -13,6 +13,7 @@ import (
 	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/timeline"
 )
 
 const (
@@ -65,6 +66,9 @@ func (s *Service) checkRecovery(ctx context.Context, row dbsqlc.Alert, recheck R
 		}
 	}
 	return s.store.db.InTx(ctx, func(q *dbsqlc.Queries) error {
+		if _, err := timeline.HoldAlert(ctx, q, row.ID, row.StartedAt.Time); err != nil {
+			return err
+		}
 		checked, err := q.FinishAlertRecovery(ctx, dbsqlc.FinishAlertRecoveryParams{ID: row.ID, DueAt: row.RecoveryAt, Recovery: result, CheckedAt: timestamp(&now)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -72,11 +76,11 @@ func (s *Service) checkRecovery(ctx context.Context, row dbsqlc.Alert, recheck R
 		if err != nil {
 			return err
 		}
-		return tellRecovery(ctx, q, actor.FromColumns(actor.Columns{Kind: row.SourceKind, ID: row.SourceID, Name: row.SourceName}), checked)
+		return tellRecovery(ctx, q, actor.FromColumns(actor.Columns{Kind: row.SourceKind, ID: row.SourceID, Name: row.SourceName}), checked, row.StartedAt.Time)
 	})
 }
 
-func followRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.Alert, changed change, now time.Time) error {
+func followRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.Alert, changed change, since, now time.Time) error {
 	params := dbsqlc.SetAlertRecoveryParams{ID: row.ID}
 	switch {
 	case changed == resolves:
@@ -91,11 +95,18 @@ func followRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row 
 	if err != nil || set.Recovery.String != NotRecovered {
 		return err
 	}
-	return tellRecovery(ctx, q, by, set)
+	return tellRecovery(ctx, q, by, set, since)
 }
 
-func tellRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.Alert) error {
-	_, err := activity.Append(ctx, q, activity.Entry{
+func tellRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.Alert, since time.Time) error {
+	err := timeline.AddToAlert(ctx, q, row.ID, since, timeline.Entry{
+		Kind: timeline.KindRecovery, At: row.RecoveryAt.Time, Text: row.Title, Outcome: row.Recovery.String,
+		Key: "recovery:" + row.ID.String() + ":" + since.UTC().Format(time.RFC3339Nano), Actor: by,
+	})
+	if err != nil {
+		return err
+	}
+	_, err = activity.Append(ctx, q, activity.Entry{
 		Type: activity.TypeAlertRecoveryChecked, TargetID: row.ID, Owner: activity.General(), Actor: by,
 		Data: recoveryEvent{eventData: eventDataOf(row), Result: row.Recovery.String},
 	}, nil)

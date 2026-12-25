@@ -13,7 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/db"
+	"github.com/observebase/observebase/internal/folders/foldertest"
 	"github.com/observebase/observebase/internal/objects"
+	"github.com/observebase/observebase/internal/origin"
 )
 
 func (e *env) after(d time.Duration) {
@@ -166,5 +169,75 @@ func TestACheckGivesWayToAnAlertThatFiredWhileItRead(t *testing.T) {
 	})
 	if got := e.recovery(); got != "" || e.recoveriesTold() != 0 {
 		t.Errorf("recovery = %q, told %d times", got, e.recoveriesTold())
+	}
+}
+
+func (e *env) observationSince(state, startedAt string) pgtype.UUID {
+	e.t.Helper()
+	_, observation := e.runInAnObservation()
+	e.d.Exec(e.t, `UPDATE observations SET state = $2, summary = 'x', resolved_at = CASE $2 WHEN 'resolved' THEN now() END WHERE id = $1`, observation, state)
+	e.d.Exec(e.t, `INSERT INTO observation_entries (workspace_id, observation_id, kind, happened_at, alert_id, key)
+		SELECT workspace_id, $1, 'alert_opened', $2::timestamptz, id, observation_entry_key('alert_opened', id, $2::timestamptz) FROM alerts`, observation, startedAt)
+	return observation
+}
+
+func (e *env) results(observation pgtype.UUID) string {
+	e.t.Helper()
+	var out string
+	err := e.d.SQLDB(e.t).QueryRowContext(e.t.Context(), `SELECT coalesce(string_agg(kind || ' ' || outcome || ' ' || text, ', ' ORDER BY created_at), '')
+		FROM observation_entries WHERE observation_id = $1 AND outcome IS NOT NULL`, observation).Scan(&out)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return out
+}
+
+func TestARecoveryIsOnTheTimelinesThatFollowTheAlert(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	foldertest.Open(t, e.d, "Checkout")
+	e.post(firing("DiskFull", "2026-12-25T10:00:00Z"))
+	open := e.observationSince("open", "2026-12-24T10:00:00Z")
+	resolvedSince := e.observationSince("resolved", "2026-12-25T10:00:00Z")
+	earlier := e.observationSince("resolved", "2026-12-24T10:00:00Z")
+	want := func(when, first, second, third string) {
+		t.Helper()
+		if a, b, c := e.results(open), e.results(resolvedSince), e.results(earlier); a != first || b != second || c != third {
+			t.Errorf("%s: open = %q, resolved = %q, of an earlier episode = %q", when, a, b, c)
+		}
+	}
+	e.post(resolved("DiskFull", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z"))
+	want("before the check", "", "", "")
+	e.post(firing("DiskFull", "2026-12-25T12:00:00Z"))
+	again := "recovery not_recovered DiskFull"
+	want("after it fired again", again, again, "")
+	e.post(resolved("DiskFull", "2026-12-25T12:00:00Z", "2026-12-25T13:00:00Z"))
+	e.after(recoveryDelay)
+	e.checkRecoveries(noRule)
+	e.checkRecoveries(noRule)
+	want("after the check", again+", recovery recovered DiskFull", again, "")
+}
+
+func TestAResultWhoseTimelineEntryFailsIsNotStored(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	foldertest.Open(t, e.d, "Checkout")
+	e.post(firing("DiskFull", "2026-12-25T10:00:00Z"))
+	observation := e.observationSince("open", "2026-12-25T10:00:00Z")
+	e.post(resolved("DiskFull", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z"))
+	e.after(recoveryDelay)
+	alert, err := db.ParseUUID(e.list(Query{})[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := VerdictOn{AlertID: alert, Verdict: Verdict{Action: ActNow, Reason: "The disk is full."}}
+	for _, broken := range []string{`ALTER TABLE observation_entries ADD CONSTRAINT refuse CHECK (outcome IS NULL)`, `DROP TABLE observation_entries CASCADE`} {
+		e.d.Exec(t, broken)
+		if err := e.service.CheckRecoveries(t.Context(), noRule); err == nil || !strings.HasPrefix(e.recovery(), RecoveryPending) || e.recoveriesTold() != 0 {
+			t.Errorf("%s: err = %v, recovery = %q, told %d times", broken, err, e.recovery(), e.recoveriesTold())
+		}
+		if err := GiveVerdict(t.Context(), e.d.Queries(), actor.Of(e.as, origin.Origin{}, ""), on, observation, observation); err == nil {
+			t.Errorf("%s: a verdict without its entry was stored", broken)
+		}
 	}
 }

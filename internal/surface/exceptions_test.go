@@ -115,6 +115,10 @@ var (
 		title: "Reporting alerts",
 		why:   "The monitoring tool that raises an alert sends it, with the key of a service account. No agent tool or CLI command raises one.",
 	}
+	actionDecisions = &rule{
+		title: "Approving an action",
+		why:   "A user approves or rejects an action in the browser, where they see the exact call. No agent, key, MCP tool or CLI command decides on one.",
+	}
 	viewsUsersOnly = &rule{
 		title: "Dashboard views",
 		why:   "Only a person opening a dashboard counts as a view.",
@@ -122,13 +126,17 @@ var (
 )
 
 var humanOnly = []*rule{
-	noDelete, knowledgeByPeople, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, notificationsAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly,
+	noDelete, knowledgeByPeople, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, notificationsAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly, actionDecisions,
 }
 
 type missing struct{ mcp, cli *rule }
 
 var exceptions = map[string]missing{
 	"DELETE /annotations/{id}":                                        {mcp: noDelete},
+	"GET /action-requests":                                            {mcp: notBuilt, cli: notBuilt},
+	"GET /action-requests/{id}":                                       {mcp: notBuilt, cli: notBuilt},
+	"POST /action-requests/{id}/approve":                              {mcp: actionDecisions, cli: actionDecisions},
+	"POST /action-requests/{id}/reject":                               {mcp: actionDecisions, cli: actionDecisions},
 	"POST /alerts":                                                    {mcp: alertSenders, cli: alertSenders},
 	"DELETE /alert-rules/{id}":                                        {mcp: noDelete, cli: notBuilt},
 	"GET /alert-rules":                                                {mcp: notBuilt, cli: notBuilt},

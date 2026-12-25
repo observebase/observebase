@@ -57,6 +57,14 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 {{- end -}}
 
+{{- define "observebase.mcpSourcesConfigMap" -}}
+{{- if .Values.mcpSources.existingConfigMap -}}
+{{- .Values.mcpSources.existingConfigMap -}}
+{{- else if .Values.mcpSources.mcpSources -}}
+{{- printf "%s-mcp-sources" (include "observebase.fullname" .) -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "observebase.internalsConfigMap" -}}
 {{- printf "%s-dashboards-observebase" (include "observebase.fullname" .) -}}
 {{- end -}}

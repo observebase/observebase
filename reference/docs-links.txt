@@ -13,6 +13,8 @@ get-started/known-limitations
 get-started/quick-start
 operate/demo
 operate/kubernetes
+operate/mcp-sources
+operate/mcp-sources#troubleshoot-a-source
 operate/models-and-providers
 operate/production
 operate/scaling

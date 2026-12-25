@@ -459,6 +459,8 @@ paths:
     $ref: "./paths/observation-follow-ups.yaml#/observations-id-follow-ups"
   /observations/{id}/follow-ups/{follow_up_id}:
     $ref: "./paths/observation-follow-ups.yaml#/observations-id-follow-ups-id"
+  /observations/{id}/postmortem-draft:
+    $ref: "./paths/observation-postmortem.yaml#/observations-id-postmortem-draft"
   /observations/{id}/timeline:
     $ref: "./paths/observation-timeline.yaml#/observations-id-timeline"
   /observations/{id}/rcas:
@@ -15464,6 +15466,15 @@ components:
       properties:
         block:
           $ref: "#/components/schemas/ObservationBlock"
+    BlockList:
+      type: object
+      additionalProperties: false
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationBlock"
     BlockConflict:
       type: object
       additionalProperties: false

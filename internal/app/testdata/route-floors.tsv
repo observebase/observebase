@@ -338,6 +338,7 @@ POST	/api/v1/observations/{id}/dashboard	viewer	write
 POST	/api/v1/observations/{id}/follow-ups	viewer	write
 POST	/api/v1/observations/{id}/move	viewer	write
 POST	/api/v1/observations/{id}/pin	viewer	write
+POST	/api/v1/observations/{id}/postmortem-draft	viewer	write
 POST	/api/v1/observations/{id}/rcas	viewer	write
 POST	/api/v1/observations/{id}/rcas/{revision}/public-links	viewer	browser
 POST	/api/v1/observations/{id}/rcas/{revision}/restore	viewer	write

@@ -501,6 +501,7 @@ const schemaConfined = z.strictObject({ reason: z.enum(["permanent","run_in_flig
 const schemaObservationEnvelope = z.strictObject({ observation: schemaObservation, folder: schemaDashboardFolder, permissions: schemaPermissions, confined: z.exactOptional(schemaConfined), chat_id: z.nullable(z.string()) })
 const schemaObservationList = z.strictObject({ observations: z.array(schemaObservation), next_cursor: schemaNextCursor, total_count: schemaTotalCount })
 const schemaBlockEnvelope = z.strictObject({ block: schemaObservationBlock })
+const schemaBlockList = z.strictObject({ blocks: z.array(schemaObservationBlock) })
 const schemaBlockConflict = z.strictObject({ error: z.string(), code: z.literal("version_conflict"), current: schemaObservationBlock })
 const schemaCreateObservationRequest = z.strictObject({ title: z.string(), folder_id: z.exactOptional(z.string()), from: z.exactOptional(z.string()), to: z.exactOptional(z.string()), first_block: z.exactOptional(z.strictObject({ kind: z.enum(["text","panel"]), body: z.exactOptional(z.record(z.string(), z.unknown())), width: z.exactOptional(schemaObservationBlockWidth) })) })
 const schemaUpdateObservationRequest = z.strictObject({ title: z.exactOptional(z.string()), from: z.exactOptional(z.nullable(z.string())), to: z.exactOptional(z.nullable(z.string())) })
@@ -1047,6 +1048,7 @@ export const componentSchemas = {
   ObservationEnvelope: schemaObservationEnvelope,
   ObservationList: schemaObservationList,
   BlockEnvelope: schemaBlockEnvelope,
+  BlockList: schemaBlockList,
   BlockConflict: schemaBlockConflict,
   CreateObservationRequest: schemaCreateObservationRequest,
   UpdateObservationRequest: schemaUpdateObservationRequest,
@@ -1306,6 +1308,7 @@ export const responseSchemas = {
   "/snapshots/{id}": { get: { 200: schemaSnapshot, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
   "/observations/{id}/follow-ups": { get: { 200: schemaFollowUpList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, post: { 201: schemaFollowUpList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
   "/observations/{id}/follow-ups/{follow_up_id}": { delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, patch: { 200: schemaFollowUpList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
+  "/observations/{id}/postmortem-draft": { post: { 201: schemaBlockList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 422: schemaError, 500: schemaError } },
   "/observations/{id}/timeline": { get: { 200: schemaObservationTimeline, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/observations/{id}/rcas": { get: { 200: z.strictObject({ rcas: z.array(schemaObservationRCASummary) }), 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError }, post: { 201: z.strictObject({ rca: schemaObservationRCA }), 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaRCARefusal, schemaError, schemaRestrictedContentError]), 422: schemaValidationError, 500: schemaError } },
   "/observations/{id}/rcas/{revision}": { get: { 200: z.strictObject({ rca: schemaObservationRCA }), 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError }, delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaRCARefusal, schemaError]), 500: schemaError } },

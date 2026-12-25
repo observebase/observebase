@@ -277,3 +277,22 @@ func TestTheSingleSignOnCookieIsSentWithACrossSiteAnswerOnlyOverHTTPS(t *testing
 		}
 	}
 }
+
+func TestSingleSignOnWithoutTheUsersGroupsIsRefusedOnlyWhenRolesNeedThem(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		policy RolePolicy
+		want   string
+	}{
+		"groups give roles":     {RolePolicy{GroupRoles: []GroupRole{{Group: "ops", Role: RoleAdmin}}}, "/login?error=groups_left_out"},
+		"a listed Admin":        {RolePolicy{GroupRoles: []GroupRole{{Group: "ops", Role: RoleAdmin}}, AdminEmails: []string{"pat@example.com"}}, "/"},
+		"no role needs a group": {RolePolicy{}, "/"},
+	} {
+		e, sso := newSSOEnv(t, func(c *Config, _ *fakeIssuer) { c.RolePolicy = tc.policy })
+		sso.answers["pat"] = SignInIdentity{Issuer: "idp", Subject: "pat", Email: "pat@example.com", EmailVerified: true, GroupsLeftOut: true}
+		state, login := e.startSSO("/")
+		if got := e.answerSSO(state, "pat", login).Header().Get("Location"); got != tc.want {
+			t.Errorf("%s = %s, want %s", name, got, tc.want)
+		}
+	}
+}

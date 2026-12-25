@@ -2468,6 +2468,30 @@ components:
           type: string
           nullable: true
     AlertRuleSource:
+      oneOf:
+        - $ref: "#/components/schemas/AlertRuleSignalSource"
+        - $ref: "#/components/schemas/AlertRulePanelSource"
+    AlertRulePanelSource:
+      type: object
+      description: |-
+        What a rule of the kind `panel` reads: the saved panel, with the saved values of its dashboard's variables.
+        Everyone in the workspace must be able to read the dashboard and its datasources.
+        Each series, or each row of a table with its text columns as labels, is compared on its own.
+      additionalProperties: false
+      required: [dashboard_id, panel_id]
+      properties:
+        dashboard_id:
+          type: string
+          format: uuid
+        panel_id:
+          type: string
+          minLength: 1
+        window_seconds:
+          type: integer
+          minimum: 300
+          maximum: 21600
+          description: How far back the panel's queries reach, in place of the dashboard's time range. Defaults to 900.
+    AlertRuleSignalSource:
       type: object
       description: What a rule of the kind `service_signal` reads. Span metrics in Prometheus hold these signals.
       additionalProperties: false
@@ -2495,7 +2519,7 @@ components:
           description: Becomes the title of the alerts that the rule opens.
         kind:
           type: string
-          enum: [service_signal]
+          enum: [service_signal, panel]
         source:
           $ref: "#/components/schemas/AlertRuleSource"
         comparison:
@@ -2573,7 +2597,7 @@ components:
           description: Becomes the title of the alerts that the rule opens.
         kind:
           type: string
-          enum: [service_signal]
+          enum: [service_signal, panel]
         source:
           $ref: "#/components/schemas/AlertRuleSource"
         comparison:
@@ -2606,7 +2630,7 @@ components:
         problem:
           type: string
           nullable: true
-          enum: [source_unreadable, read_failed, too_many_series, null]
+          enum: [source_unreadable, read_failed, too_many_series, duplicate_series, null]
           description: Why the last check failed. The rule keeps its open alerts until a check works again.
         series:
           type: array

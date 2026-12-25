@@ -58,22 +58,22 @@ WITH firing AS (
   WHERE opened.observation_id = @observation_id AND opened.kind = 'alert_opened'
   UNION ALL
   SELECT o.time_from, o.time_to FROM live_observations o WHERE o.id = @observation_id AND o.time_from IS NOT NULL
+), readable_runs AS (
+  SELECT b.run_id FROM observation_blocks b
+  WHERE b.observation_id = @observation_id AND b.run_id IS NOT NULL
+    AND (b.state = 'live' OR @can_edit::boolean OR (b.created_by_kind = @viewer_kind::text AND b.created_by_id = @viewer_id::uuid))
+    AND (EXISTS (SELECT 1 FROM live_observations o JOIN folders d ON d.id = o.folder_id WHERE o.id = @observation_id AND d.admins_only)
+      OR NOT coalesce(run_answer_kept_with_admins(b.run_id, ARRAY[@observation_id::uuid]), false))
 ), entries AS (
   SELECT e.id, e.kind, e.happened_at, e.text, coalesce(e.outcome, '')::text AS outcome, e.severity, e.service, e.alert_id, e.run_id,
     e.created_by_kind, e.created_by_id, e.created_by_name, e.origin, e.origin_client
   FROM observation_entries e
-  WHERE e.observation_id = @observation_id
+  WHERE e.observation_id = @observation_id AND (e.kind <> 'verdict' OR e.run_id IN (SELECT readable_runs.run_id FROM readable_runs))
   UNION ALL
   SELECT f.answer_id, 'finding', f.created_at, f.title, '', '', '', NULL, f.run_id,
     f.created_by_kind, f.created_by_id, f.created_by_name, f.origin, f.origin_client
   FROM answers f
-  WHERE f.observation_id = @observation_id AND f.run_id IS NOT NULL
-    AND EXISTS (
-      SELECT 1 FROM observation_blocks b
-      WHERE b.observation_id = f.observation_id AND b.run_id = f.run_id
-        AND (b.state = 'live' OR @can_edit::boolean OR (b.created_by_kind = @viewer_kind::text AND b.created_by_id = @viewer_id::uuid)))
-    AND (EXISTS (SELECT 1 FROM live_observations o JOIN folders d ON d.id = o.folder_id WHERE o.id = f.observation_id AND d.admins_only)
-      OR NOT coalesce(run_answer_kept_with_admins(f.run_id, ARRAY[f.observation_id]), false))
+  WHERE f.observation_id = @observation_id AND f.run_id IN (SELECT readable_runs.run_id FROM readable_runs)
   UNION ALL
   SELECT m.id, 'message', m.created_at, m.body, '', '', '', NULL, NULL,
     m.author_kind, m.author_id, m.author_name, m.origin, m.origin_client

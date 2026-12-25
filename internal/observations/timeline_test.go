@@ -6,8 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/observations"
+	"github.com/observebase/observebase/internal/origin"
+	"github.com/observebase/observebase/internal/timeline"
 )
 
 func (w *world) timeline(t *testing.T, as, observation, query string) observations.TimelineJSON {
@@ -93,14 +96,32 @@ func TestTheTimelineShowsOnlyWhatItsReaderMaySee(t *testing.T) {
 	}
 	w.db.Exec(t, `INSERT INTO answers (workspace_id, run_id, answer_id, observation_id, title, markdown, time_from, time_to, created_by_kind, created_by_id, created_by_name)
 		VALUES ('00000000-0000-0000-0000-000000000001', $1, gen_random_uuid(), $2, 'A bad deploy', 'It broke', now() - interval '1 hour', now(), 'user', $3, 'co')`, run, o.ID, co.ID)
-	for as, want := range map[string]string{"ed": "finding A bad deploy", "co": "finding A bad deploy", "vi": ""} {
+	verdict := timeline.Entry{
+		ObservationID: id(t, o.ID), Kind: timeline.KindVerdict, At: time.Now().Add(-time.Minute), Text: "Errors go up", Outcome: "act_now",
+		AlertID: id(t, unknownID), RunID: run, Key: "verdict", Actor: actor.Of(co, origin.Origin{}, ""),
+	}
+	if err := timeline.Add(t.Context(), w.db.Queries(), verdict); err != nil {
+		t.Fatal(err)
+	}
+	both := "finding A bad deploy | verdict Errors go up"
+	for as, want := range map[string]string{"ed": both, "co": both, "vi": ""} {
 		if got := lines(w.timeline(t, as, o.ID, "")); got != want {
 			t.Errorf("%s reads %q, want %q", as, got, want)
 		}
 	}
 	w.db.Exec(t, `UPDATE runs SET read_restricted = true WHERE id = $1`, run)
 	if got := lines(w.timeline(t, "ed", o.ID, "")); got != "" {
-		t.Errorf("a finding kept with Admins is read as %q", got)
+		t.Errorf("a finding and a verdict kept with Admins are read as %q", got)
+	}
+	w.db.Exec(t, `UPDATE runs SET read_restricted = false WHERE id = $1`, run)
+	w.db.Exec(t, `UPDATE observation_blocks SET state = 'live' WHERE run_id = $1`, run)
+	if got := lines(w.timeline(t, "vi", o.ID, "")); got != both {
+		t.Errorf("a Viewer reads %q of a live block, want %q", got, both)
+	}
+	w.db.Exec(t, `DELETE FROM answers WHERE run_id = $1`, run)
+	w.db.Exec(t, `UPDATE observation_entries SET run_id = NULL WHERE kind = 'verdict'`)
+	if got := lines(w.timeline(t, "ed", o.ID, "")); got != "" {
+		t.Errorf("a verdict without its run is read as %q", got)
 	}
 	shared := w.uuid(t, `INSERT INTO conversations (workspace_id, subject_kind, observation_id, visibility) VALUES ('00000000-0000-0000-0000-000000000001', 'observation', $1, 'shared') RETURNING id`, o.ID)
 	w.db.Exec(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body) VALUES ('00000000-0000-0000-0000-000000000001', $1, 'message', 'user', $2, 'ed', 'Rolling back')`, shared, ed.ID)

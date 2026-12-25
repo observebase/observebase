@@ -3,11 +3,13 @@ module github.com/observebase/observebase/ee
 go 1.27.5
 
 require (
+	github.com/beevik/etree v1.8.1
 	github.com/crewjam/saml v0.6.5
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/observebase/observebase v0.0.0
+	github.com/russellhaering/goxmldsig v1.6.1
 )
 
 require (
@@ -19,7 +21,6 @@ require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/a2aproject/a2a-go/v2 v2.9.0 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
-	github.com/beevik/etree v1.8.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
 	github.com/bytedance/sonic v1.15.0 // indirect
@@ -95,7 +96,6 @@ require (
 	github.com/prometheus/prometheus v0.316.0 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/quic-go/quic-go v0.59.1 // indirect
-	github.com/russellhaering/goxmldsig v1.6.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shirou/gopsutil/v4 v4.26.6 // indirect

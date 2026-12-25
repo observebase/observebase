@@ -11,6 +11,10 @@ var (
 		title: "Deletes and the trash",
 		why:   "No MCP tool deletes anything, and none lists, restores from or empties the trash. A person does, in the web app or with the CLI.",
 	}
+	knowledgeByPeople = &rule{
+		title: "Writing to the knowledge base",
+		why:   "Agents read knowledge at the start of a run, so a person merges every entry and every change.",
+	}
 	adminHumanOnly = &rule{
 		title: "Administration",
 		why:   "Users, invites, teams, service accounts, connected MCP clients, folder permissions, datasource and MCP source settings, outbound domains, provisioning, scheduled jobs and the audit export are for people. An Admin works on them in the web app or with the CLI.",
@@ -50,6 +54,10 @@ var (
 	webhooksAdminOnly = &rule{
 		title: "Webhooks",
 		why:   "Only an Admin reads and manages webhooks.",
+	}
+	notificationsAdminOnly = &rule{
+		title: "Notifications",
+		why:   "Only an Admin sets the mail server.",
 	}
 	mcpSources = &rule{
 		title: "MCP sources",
@@ -114,7 +122,7 @@ var (
 )
 
 var humanOnly = []*rule{
-	noDelete, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly,
+	noDelete, knowledgeByPeople, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, notificationsAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly,
 }
 
 type missing struct{ mcp, cli *rule }
@@ -176,6 +184,9 @@ var exceptions = map[string]missing{
 	"DELETE /users/{id}":                                              {mcp: noDelete},
 	"DELETE /users/{id}/membership":                                   {mcp: noDelete, cli: browserOnlyRoutes},
 	"DELETE /users/{id}/sessions":                                     {mcp: noDelete},
+	"DELETE /mail-server":                                             {mcp: notificationsAdminOnly, cli: notBuilt},
+	"GET /mail-server":                                                {mcp: notificationsAdminOnly, cli: notBuilt},
+	"PUT /mail-server":                                                {mcp: notificationsAdminOnly, cli: notBuilt},
 	"DELETE /webhooks/{id}":                                           {mcp: webhooksAdminOnly},
 	"DELETE /workspaces/{id}":                                         {mcp: installSuperusersOnly},
 	"DELETE /workspaces/{id}/members/{user_id}":                       {mcp: installSuperusersOnly},
@@ -205,6 +216,11 @@ var exceptions = map[string]missing{
 	"GET /dashboards/{id}/suggestions/{suggestion_id}":                {mcp: notBuilt, cli: notBuilt},
 	"GET /dashboards/{id}/versions/{version}/panels/{panel_id}/data":  {mcp: notBuilt, cli: notBuilt},
 	"GET /dashboards/{id}/versions/{version}/variables/{name}/values": {mcp: notBuilt, cli: notBuilt},
+	"DELETE /knowledge/{id}":                                          {mcp: noDelete, cli: notBuilt},
+	"GET /knowledge":                                                  {mcp: notBuilt, cli: notBuilt},
+	"GET /knowledge/{id}":                                             {mcp: notBuilt, cli: notBuilt},
+	"PATCH /knowledge/{id}":                                           {mcp: knowledgeByPeople, cli: notBuilt},
+	"POST /knowledge":                                                 {mcp: knowledgeByPeople, cli: notBuilt},
 	"GET /datasources/{uid}/access-requests":                          {mcp: usersDecisions, cli: usersDecisions},
 	"GET /datasources/{uid}/config":                                   {mcp: adminHumanOnly},
 	"GET /datasources/{uid}/tail":                                     {mcp: notBuilt},

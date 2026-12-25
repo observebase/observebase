@@ -1254,6 +1254,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listKnowledge"];
+        put?: never;
+        post: operations["createKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getKnowledge"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteKnowledge"];
+        options?: never;
+        head?: never;
+        patch: operations["updateKnowledge"];
+        trace?: never;
+    };
     "/proposals/{id}": {
         parameters: {
             query?: never;
@@ -4390,6 +4424,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mail-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMailServer"];
+        put: operations["setMailServer"];
+        post?: never;
+        delete: operations["deleteMailServer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks": {
         parameters: {
             query?: never;
@@ -5717,7 +5767,7 @@ export interface components {
             domain: string;
             from_connection: boolean;
             used_by: {
-                kind: "webhook" | "grafana_connection" | "datasource" | "mcp_source" | "model_provider";
+                kind: "webhook" | "grafana_connection" | "datasource" | "mcp_source" | "model_provider" | "mail_server";
                 name: string;
             }[];
             added_at: string | null;
@@ -5816,14 +5866,20 @@ export interface components {
             alerts: components["schemas"]["Alert"][];
             next_cursor: string | null;
         };
-        AlertRuleSource: {
+        AlertRuleSource: components["schemas"]["AlertRuleSignalSource"] | components["schemas"]["AlertRulePanelSource"];
+        AlertRulePanelSource: {
+            dashboard_id: string;
+            panel_id: string;
+            window_seconds?: number;
+        };
+        AlertRuleSignalSource: {
             datasource_uid: string;
             signal: "error_rate" | "p95_latency_ms" | "request_rate";
             service?: string;
         };
         AlertRuleCreate: {
             name: string;
-            kind: "service_signal";
+            kind: "service_signal" | "panel";
             source: components["schemas"]["AlertRuleSource"];
             comparison: "above" | "below";
             threshold: number;
@@ -5845,7 +5901,7 @@ export interface components {
         AlertRule: {
             id: string;
             name: string;
-            kind: "service_signal";
+            kind: "service_signal" | "panel";
             source: components["schemas"]["AlertRuleSource"];
             comparison: "above" | "below";
             threshold: number;
@@ -5854,7 +5910,7 @@ export interface components {
             severity: string | null;
             state: "active" | "paused";
             status: "ok" | "pending" | "firing" | "no_data" | "error";
-            problem: "source_unreadable" | "read_failed" | "too_many_series" | null;
+            problem: "source_unreadable" | "read_failed" | "too_many_series" | "duplicate_series" | null;
             series: {
                 labels: {
                     [key: string]: string;
@@ -6732,6 +6788,52 @@ export interface components {
         ProposalList: {
             proposals: components["schemas"]["ProposalSummary"][];
             next_cursor: string | null;
+        };
+        KnowledgeContent: {
+            kind: "runbook" | "lesson";
+            title: string;
+            body: string;
+            services?: string[];
+        };
+        KnowledgeSummary: {
+            id: string;
+            kind: "runbook" | "lesson";
+            title: string;
+            services: string[];
+            version: number;
+            author: components["schemas"]["Actor"];
+            approved_by: string | null;
+            source_path: string | null;
+            source_gone: boolean;
+            created_at: string;
+            updated_at: string;
+            allowed_actions: ("edit" | "delete" | "suggest")[];
+        };
+        KnowledgeEntry: {
+            id: string;
+            kind: "runbook" | "lesson";
+            title: string;
+            services: string[];
+            version: number;
+            author: components["schemas"]["Actor"];
+            approved_by: string | null;
+            source_path: string | null;
+            source_gone: boolean;
+            created_at: string;
+            updated_at: string;
+            allowed_actions: ("edit" | "delete" | "suggest")[];
+            body: string;
+        };
+        KnowledgeList: {
+            knowledge: components["schemas"]["KnowledgeSummary"][];
+            next_cursor: string | null;
+            can_create: boolean;
+            can_suggest: boolean;
+        };
+        KnowledgeChanged: {
+            error: string;
+            code: "knowledge_changed";
+            version: number;
         };
         ProposalCreated: {
             outcome: "proposed";
@@ -8779,6 +8881,31 @@ export interface components {
             updated_at: string;
         };
         WebhookFormat: "generic" | "slack" | "teams";
+        MailSecurity: "starttls" | "tls" | "none";
+        MailServer: {
+            host: string;
+            port: number;
+            security: components["schemas"]["MailSecurity"];
+            username: string | null;
+            password_set: boolean;
+            from_address: string;
+            allow_private: boolean;
+            updated_by: string;
+            updated_at: string;
+        };
+        MailServerState: {
+            mail_server: components["schemas"]["MailServer"] | null;
+            secret_key_set: boolean;
+        };
+        SetMailServerRequest: {
+            host: string;
+            port: number;
+            security: components["schemas"]["MailSecurity"];
+            username?: string;
+            password?: string;
+            from_address: string;
+            allow_private: boolean;
+        };
         WebhookList: {
             webhooks: components["schemas"]["Webhook"][];
             next_cursor: components["schemas"]["NextCursor"];
@@ -8975,6 +9102,7 @@ export interface components {
                 model_providers: number;
                 a2a_agents: number;
                 a2a_push_configs: number;
+                mail_servers: number;
                 unreadable: number;
             };
         };
@@ -9921,6 +10049,30 @@ export interface components {
             };
         };
         ProposalForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        KnowledgeForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        KnowledgeConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["KnowledgeChanged"] | components["schemas"]["Error"];
+            };
+        };
+        InvalidKnowledge: {
             headers: {
                 [name: string]: unknown;
             };
@@ -13661,6 +13813,163 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listKnowledge: {
+        parameters: {
+            query?: {
+                kind?: "runbook" | "lesson";
+                service?: string;
+                q?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeContent"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["KnowledgeForbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidKnowledge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["KnowledgeForbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
+    updateKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    kind?: "runbook" | "lesson";
+                    title?: string;
+                    body?: string;
+                    services?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["KnowledgeForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["KnowledgeConflict"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidKnowledge"];
             500: components["responses"]["Internal"];
         };
     };
@@ -22892,6 +23201,101 @@ export interface operations {
             };
         };
     };
+    getMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServerState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    setMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMailServerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["WorkspaceNotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
     listWebhooks: {
         parameters: {
             query?: {
@@ -24069,7 +24473,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "service" | "thread";
+                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "knowledge" | "service" | "thread";
             };
             cookie?: never;
         };

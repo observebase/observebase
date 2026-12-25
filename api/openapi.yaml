@@ -187,6 +187,10 @@ paths:
     $ref: "./paths/dashboards.yaml#/dashboards-id-diff"
   /dashboards/{id}/proposals:
     $ref: "./paths/proposals.yaml#/dashboards-id-proposals"
+  /knowledge:
+    $ref: "./paths/knowledge.yaml#/knowledge"
+  /knowledge/{id}:
+    $ref: "./paths/knowledge.yaml#/knowledge-id"
   /proposals/{id}:
     $ref: "./paths/proposals.yaml#/proposals-id"
   /proposals/{id}/merge:
@@ -541,6 +545,8 @@ paths:
     $ref: "./paths/grafana.yaml#/grafana-resolve-uid"
   /grafana/link:
     $ref: "./paths/grafana.yaml#/grafana-link"
+  /mail-server:
+    $ref: "./paths/notifications.yaml#/mail-server"
   /webhooks:
     $ref: "./paths/webhooks.yaml#/webhooks-list"
   /webhooks/{id}:
@@ -2161,7 +2167,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [webhook, grafana_connection, datasource, mcp_source, model_provider]
+                enum: [webhook, grafana_connection, datasource, mcp_source, model_provider, mail_server]
               name:
                 type: string
         added_at:
@@ -2462,6 +2468,30 @@ components:
           type: string
           nullable: true
     AlertRuleSource:
+      oneOf:
+        - $ref: "#/components/schemas/AlertRuleSignalSource"
+        - $ref: "#/components/schemas/AlertRulePanelSource"
+    AlertRulePanelSource:
+      type: object
+      description: |-
+        What a rule of the kind `panel` reads: the saved panel, with the saved values of its dashboard's variables.
+        Everyone in the workspace must be able to read the dashboard and its datasources.
+        Each series, or each row of a table with its text columns as labels, is compared on its own.
+      additionalProperties: false
+      required: [dashboard_id, panel_id]
+      properties:
+        dashboard_id:
+          type: string
+          format: uuid
+        panel_id:
+          type: string
+          minLength: 1
+        window_seconds:
+          type: integer
+          minimum: 300
+          maximum: 21600
+          description: How far back the panel's queries reach, in place of the dashboard's time range. Defaults to 900.
+    AlertRuleSignalSource:
       type: object
       description: What a rule of the kind `service_signal` reads. Span metrics in Prometheus hold these signals.
       additionalProperties: false
@@ -2489,7 +2519,7 @@ components:
           description: Becomes the title of the alerts that the rule opens.
         kind:
           type: string
-          enum: [service_signal]
+          enum: [service_signal, panel]
         source:
           $ref: "#/components/schemas/AlertRuleSource"
         comparison:
@@ -2567,7 +2597,7 @@ components:
           description: Becomes the title of the alerts that the rule opens.
         kind:
           type: string
-          enum: [service_signal]
+          enum: [service_signal, panel]
         source:
           $ref: "#/components/schemas/AlertRuleSource"
         comparison:
@@ -2600,7 +2630,7 @@ components:
         problem:
           type: string
           nullable: true
-          enum: [source_unreadable, read_failed, too_many_series, null]
+          enum: [source_unreadable, read_failed, too_many_series, duplicate_series, null]
           description: Why the last check failed. The rule keeps its open alerts until a check works again.
         series:
           type: array
@@ -5301,6 +5331,170 @@ components:
         next_cursor:
           type: string
           nullable: true
+    KnowledgeContent:
+      type: object
+      additionalProperties: false
+      required: [kind, title, body]
+      properties:
+        kind:
+          type: string
+          enum: [runbook, lesson]
+          description: "`runbook` holds steps to follow, `lesson` something learned."
+        title:
+          type: string
+          description: 1 to 120 visible characters on one line.
+        body:
+          type: string
+          description: 1 to 8000 characters of Markdown.
+        services:
+          type: array
+          maxItems: 10
+          description: The services the entry is about, by name.
+          items:
+            type: string
+    KnowledgeSummary:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, services, version, author, approved_by, source_path, source_gone, created_at, updated_at, allowed_actions]
+      description: A runbook or a lesson without its text.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [runbook, lesson]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        services:
+          type: array
+          maxItems: 10
+          description: The services the entry is about, by name.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        version:
+          type: integer
+          minimum: 1
+        author:
+          $ref: "#/components/schemas/Actor"
+        approved_by:
+          type: string
+          nullable: true
+          description: The name of the user who last saved or merged the text. Null for an entry from a file.
+        source_path:
+          type: string
+          nullable: true
+          description: The file in the provisioning directory that the entry comes from.
+        source_gone:
+          type: boolean
+          description: True once that file is gone. Agents don't get such an entry at the start of a run.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          uniqueItems: true
+          description: What the caller may do now.
+          items:
+            type: string
+            enum: [edit, delete, suggest]
+    KnowledgeEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, services, version, author, approved_by, source_path, source_gone, created_at, updated_at, allowed_actions, body]
+      description: A runbook or a lesson.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [runbook, lesson]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        services:
+          type: array
+          maxItems: 10
+          description: The services the entry is about, by name.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        version:
+          type: integer
+          minimum: 1
+        author:
+          $ref: "#/components/schemas/Actor"
+        approved_by:
+          type: string
+          nullable: true
+          description: The name of the user who last saved or merged the text. Null for an entry from a file.
+        source_path:
+          type: string
+          nullable: true
+          description: The file in the provisioning directory that the entry comes from.
+        source_gone:
+          type: boolean
+          description: True once that file is gone. Agents don't get such an entry at the start of a run.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          uniqueItems: true
+          description: What the caller may do now.
+          items:
+            type: string
+            enum: [edit, delete, suggest]
+        body:
+          type: string
+          minLength: 1
+          maxLength: 8000
+          description: Markdown.
+    KnowledgeList:
+      type: object
+      additionalProperties: false
+      required: [knowledge, next_cursor, can_create, can_suggest]
+      properties:
+        knowledge:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/KnowledgeSummary"
+        next_cursor:
+          type: string
+          nullable: true
+        can_create:
+          type: boolean
+          description: The caller may add an entry.
+        can_suggest:
+          type: boolean
+          description: The caller may suggest an entry.
+    KnowledgeChanged:
+      type: object
+      additionalProperties: false
+      required: [error, code, version]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [knowledge_changed]
+        version:
+          type: integer
+          minimum: 1
     ProposalCreated:
       type: object
       additionalProperties: false
@@ -12523,6 +12717,86 @@ components:
       description: >-
         `generic` is the signed JSON envelope.
         `slack` and `teams` post one line with the actor, the event type and its title.
+    MailSecurity:
+      type: string
+      enum: [starttls, tls, none]
+      description: >-
+        `starttls` starts encryption after connecting and refuses a server without it.
+        `tls` is encrypted from the first byte.
+        `none` is not encrypted and takes no username or password.
+    MailServer:
+      type: object
+      additionalProperties: false
+      required: [host, port, security, username, password_set, from_address, allow_private, updated_by, updated_at]
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        security:
+          $ref: "#/components/schemas/MailSecurity"
+        username:
+          type: string
+          nullable: true
+        password_set:
+          type: boolean
+        from_address:
+          type: string
+        allow_private:
+          type: boolean
+          description: Whether the server may be on a private network.
+        updated_by:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+    MailServerState:
+      type: object
+      additionalProperties: false
+      required: [mail_server, secret_key_set]
+      properties:
+        mail_server:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/MailServer"
+        secret_key_set:
+          type: boolean
+          description: Whether `OBSERVEBASE_SECRET_KEY` is set, which a password needs.
+    SetMailServerRequest:
+      type: object
+      additionalProperties: false
+      required: [host, port, security, from_address]
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 253
+          description: A domain name, not an IP address.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        security:
+          $ref: "#/components/schemas/MailSecurity"
+        username:
+          type: string
+          maxLength: 1024
+          description: Leave it out for a server without a sign-in.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        from_address:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: The sender, such as `alerts@example.com` or `Observebase <alerts@example.com>`.
+        allow_private:
+          type: boolean
+          default: false
+          description: Lets the server be on a private network.
     WebhookList:
       type: object
       additionalProperties: false
@@ -13063,7 +13337,7 @@ components:
         resealed:
           type: object
           additionalProperties: false
-          required: [datasources, mcp_sources, grafana_connections, webhooks, model_providers, a2a_agents, a2a_push_configs, unreadable]
+          required: [datasources, mcp_sources, grafana_connections, webhooks, model_providers, a2a_agents, a2a_push_configs, mail_servers, unreadable]
           properties:
             datasources:
               type: integer
@@ -13087,6 +13361,9 @@ components:
               type: integer
               minimum: 0
               description: Push notification configs of A2A tasks not delivered yet.
+            mail_servers:
+              type: integer
+              minimum: 0
             unreadable:
               type: integer
               minimum: 0
@@ -15821,6 +16098,28 @@ components:
             $ref: "#/components/schemas/Error"
     ProposalForbidden:
       description: "`forbidden_role`, or `propose_mode` for a connected agent that can only propose."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    KnowledgeForbidden:
+      description: "`forbidden_role`, or `user_session_required` for an agent, a service account or a connection in propose mode."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    KnowledgeConflict:
+      description: |-
+        - `knowledge_changed`: the entry has another version than the one sent.
+        - `provisioned`: the entry comes from a file in the provisioning directory.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/KnowledgeChanged"
+              - $ref: "#/components/schemas/Error"
+    InvalidKnowledge:
+      description: "`invalid_knowledge`: a field is missing, too long or has refused characters."
       content:
         application/json:
           schema:

@@ -44,6 +44,7 @@ import (
 	"github.com/observebase/observebase/internal/homedash"
 	"github.com/observebase/observebase/internal/imports"
 	"github.com/observebase/observebase/internal/inboundmcp"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/links"
 	"github.com/observebase/observebase/internal/livetext"
 	"github.com/observebase/observebase/internal/llm/catalogue"
@@ -268,7 +269,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 	runs.CustomAgentsWith(customAgents)
 	searches := savedsearches.New(d.DB, access, registry, linkBase, logger)
 	objectKinds := objects.New(slices.Concat(
-		dash.Objects(), obs.Objects(), props.Objects(), answerSvc.Objects(), searches.Objects(),
+		dash.Objects(), obs.Objects(), props.Objects(), knowledge.New(d.DB, access).Objects(), answerSvc.Objects(), searches.Objects(),
 		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(), alerts.New(d.DB).Objects(),
 	)...)
 	runs.ObjectsWith(objectKinds)

@@ -83,7 +83,7 @@ func newAgents(s *contentServices) *agentServices {
 	s.threads.A2AAgentsWith(customAgentsService)
 	s.settings.WhenBuiltInAgentTurnedOff(revisionsService.RefuseQueuedBuiltIn)
 	objectKinds := objects.New(slices.Concat(
-		s.dashboards.Objects(), s.observations.Objects(), s.proposals.Objects(), s.findings.Objects(),
+		s.dashboards.Objects(), s.observations.Objects(), s.proposals.Objects(), s.knowledge.Objects(), s.findings.Objects(),
 		s.savedSearches.Objects(), s.registry.Objects(), s.signals.Objects(), customAgentsService.Objects(), s.threads.Objects(), s.alerts.Objects(),
 	)...)
 	s.threads.ReadAgentChatsWith(agentChatPlace(customAgentsService, s.observations))

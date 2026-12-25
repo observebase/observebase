@@ -134,6 +134,8 @@ var coreSeeds = []Seed{
 		VALUES (` + ws + `, 'Seed', 'https://hooks.seed.test', '\x01', ARRAY['dashboard.created'], 'user', ` + user + `, '1'::xid8, 0)`},
 	{"webhook_deliveries", `INSERT INTO webhook_deliveries (workspace_id, webhook_id, delivery_id, event_type, duration_ms, outcome)
 		VALUES (` + ws + `, ` + its("webhooks") + `, 'seed', 'webhook.test', 1, 'delivered')`},
+	{"mail_servers", `INSERT INTO mail_servers (workspace_id, host, port, security, from_address, updated_by_name)
+		VALUES (` + ws + `, 'mail.seed.test', 587, 'starttls', 'seed@seed.test', 'Seed')`},
 	{"workspace_secret_keys", `INSERT INTO workspace_secret_keys (workspace_id, version, sealed_key) VALUES (` + ws + `, 1, '\x01')`},
 	{"workspace_settings", `INSERT INTO workspace_settings (workspace_id, key, value) VALUES (` + ws + `, 'seed', 'seed')`},
 	{"audit_events", `INSERT INTO audit_events (workspace_id, id, occurred_at, category, action, outcome, actor_kind, initiator, origin, server_id, server_version)

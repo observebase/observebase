@@ -1,0 +1,208 @@
+knowledge:
+  get:
+    operationId: listKnowledge
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List runbooks and lessons, last changed first.
+    description: >-
+      Knowledge belongs to the whole workspace, and access to the General folder decides who reads and changes it.
+      A caller without View on that folder gets an empty list.
+      Agents get the titles of the entries that fit a run when it starts.
+    parameters:
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum: [runbook, lesson]
+      - name: service
+        in: query
+        description: Only entries about this service, whatever its case.
+        schema:
+          type: string
+          maxLength: 200
+      - name: q
+        in: query
+        description: Only entries that hold every word in their title, services or text.
+        schema:
+          type: string
+          maxLength: 200
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One page of entries without their text.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/KnowledgeList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createKnowledge
+    x-audit: { action: knowledge.create, target: { kind: knowledge } }
+    summary: Add a runbook or a lesson.
+    description: >-
+      Needs Edit on the General folder.
+      Only a signed-in user adds an entry directly.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/KnowledgeContent"
+    responses:
+      "201":
+        description: The entry is added.
+        headers:
+          Location:
+            required: true
+            description: "`/api/v1/knowledge/{id}` of the new entry."
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/KnowledgeEntry"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/KnowledgeForbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidKnowledge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+knowledge-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getKnowledge
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: knowledge, id: path.id } }
+    summary: Get a runbook or a lesson with its text.
+    description: Needs View on the General folder.
+    responses:
+      "200":
+        description: The entry.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/KnowledgeEntry"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateKnowledge
+    x-audit: { action: knowledge.update, target: { kind: knowledge, id: path.id } }
+    summary: Change a runbook or a lesson.
+    description: >-
+      Needs Edit on the General folder and a signed-in user.
+      Send `version` as you read it and only the fields that change.
+      An entry whose file is gone becomes an ordinary entry when it is changed.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [version]
+            properties:
+              version:
+                type: integer
+                minimum: 1
+                description: The version you read. Another one answers 409 `knowledge_changed`.
+              kind:
+                type: string
+                enum: [runbook, lesson]
+              title:
+                type: string
+                description: 1 to 120 visible characters on one line.
+              body:
+                type: string
+                description: 1 to 8000 characters of Markdown.
+              services:
+                type: array
+                maxItems: 10
+                items:
+                  type: string
+    responses:
+      "200":
+        description: The entry as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/KnowledgeEntry"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/KnowledgeForbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        $ref: "../openapi.yaml#/components/responses/KnowledgeConflict"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/InvalidKnowledge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteKnowledge
+    x-audit: { action: knowledge.delete, target: { kind: knowledge, id: path.id } }
+    summary: Delete a runbook or a lesson for good.
+    description: >-
+      Needs Edit on the General folder and a signed-in user.
+      The proposals about the entry go with it.
+    responses:
+      "204":
+        description: The entry is deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/KnowledgeForbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`provisioned`: the entry comes from a file in the provisioning directory."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

@@ -19,6 +19,7 @@ type Resealed struct {
 	ModelProviders     int `json:"model_providers"`
 	A2AAgents          int `json:"a2a_agents"`
 	A2APushConfigs     int `json:"a2a_push_configs"`
+	MailServers        int `json:"mail_servers"`
 	Unreadable         int `json:"unreadable"`
 }
 
@@ -89,6 +90,21 @@ var columns = []column{
 		},
 		write: func(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, value []byte) error {
 			return q.ResealModelProviderKey(ctx, dbsqlc.ResealModelProviderKeyParams{ID: id, KeyCiphertext: value})
+		},
+	},
+	{
+		purpose: sealed.PurposeMailPassword,
+		count:   func(r *Resealed) *int { return &r.MailServers },
+		list: func(ctx context.Context, q *dbsqlc.Queries) ([]stored, error) {
+			rows, err := q.ListSealedMailPasswords(ctx)
+			out := make([]stored, len(rows))
+			for i, r := range rows {
+				out[i] = stored{r.ID, r.PasswordCiphertext}
+			}
+			return out, err
+		},
+		write: func(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, value []byte) error {
+			return q.ResealMailPassword(ctx, dbsqlc.ResealMailPasswordParams{ID: id, PasswordCiphertext: value})
 		},
 	},
 	{

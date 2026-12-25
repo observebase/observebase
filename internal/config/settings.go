@@ -157,4 +157,6 @@ var settings = []setting{
 	{env: editionSAMLEmailAttribute, kind: textSetting, def: "the usual names", about: "SAML attribute with the user's email address. The server trusts the address, so only administrators of the identity provider may be able to change it. The open edition ignores it."},
 	{env: editionSAMLNameAttribute, kind: textSetting, def: "the usual names", about: "SAML attribute with the user's display name. The open edition ignores it."},
 	{env: editionSAMLGroupsAttribute, kind: textSetting, def: "the usual names", about: "SAML attribute with the user's groups, which `OBSERVEBASE_OIDC_GROUP_ROLES` maps to roles. The open edition ignores it."},
+	{env: editionSCIMToken, kind: textSetting, secret: true, def: "unset", about: "Bearer token of 32 to 512 characters with which the SAML identity provider adds, changes and deactivates users at `/scim/v2`. It turns SCIM on, on an Enterprise server that signs in with SAML and whose license covers `scim`. The open edition ignores it."},
+	{env: editionSCIMSubject, kind: textSetting, def: "`user_name`", about: "`user_name` or `external_id`: the SCIM attribute that holds the ID with which the user signs in with SAML. The open edition ignores it."},
 }

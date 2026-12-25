@@ -310,11 +310,11 @@ type Run struct {
 	Datasources   []string
 	Services      []string
 	CustomAgent   string
+	AlertID       string
 	Tools         []string
 	Folders       []pgtype.UUID
 
-	KindChanges []string
-
+	KindChanges     []string
 	BuildNew        bool
 	ExistingChecked bool
 	Existing        []ExistingMatch

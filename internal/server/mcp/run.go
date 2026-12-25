@@ -38,6 +38,16 @@ var (
 	errResultNotEncodable = errors.New("tool result not encodable")
 )
 
+type runShape struct {
+	mode          tools.Mode
+	investigation bool
+	onAlert       bool
+}
+
+func (s runShape) mayOffer(t tools.Tool) bool {
+	return t.OfferedIn(s.mode) || t.AlsoInChats && !s.investigation
+}
+
 type runRequestKey struct{}
 
 func withRunRequest(ctx context.Context, req revisions.Request) context.Context {
@@ -87,7 +97,7 @@ func (h *handler) serveRun(w http.ResponseWriter, r *http.Request, cred Credenti
 				h.logger.ErrorContext(ctx, "open run session", logattrs.Failure("run_scope_failed", err, slog.String("agent_request_id", req.ID))...)
 				return nil, nil, err
 			}
-			transport, ok := h.runTransports[runShape{scope.Mode, scope.Investigation}]
+			transport, ok := h.runTransports[runShape{scope.Mode, scope.Investigation, scope.AlertID != ""}]
 			if !ok {
 				h.logger.ErrorContext(ctx, "open run session", logattrs.Failure("run_scope_failed", errNoRunTransport, slog.String("agent_request_id", req.ID))...)
 				return nil, nil, errNoRunTransport

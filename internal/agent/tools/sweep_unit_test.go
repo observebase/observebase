@@ -26,6 +26,7 @@ import (
 	"github.com/observebase/observebase/internal/health"
 	"github.com/observebase/observebase/internal/homedash"
 	"github.com/observebase/observebase/internal/imports"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/links"
 	"github.com/observebase/observebase/internal/observations"
 	"github.com/observebase/observebase/internal/proposals"
@@ -97,7 +98,7 @@ func brokenDeps() Deps {
 		Datasources: &datasource.Registry{}, Runner: &queryproxy.Runner{}, Dashboards: &dashboards.Service{}, Threads: &conversations.Service{},
 		Asks: &conversations.Asks{}, Proposals: &proposals.Service{}, Imports: &imports.Service{}, Folders: &folders.Access{},
 		Findings: &answers.Service{}, Observations: &observations.Service{}, SavedSearches: &savedsearches.Service{}, Services: &services.Directory{},
-		Health: &health.Service{}, Annotations: &annotations.Service{}, Alerts: &alerts.Service{}, AlertRules: &alertrules.Service{},
+		Health: &health.Service{}, Annotations: &annotations.Service{}, Alerts: &alerts.Service{}, AlertRules: &alertrules.Service{}, Knowledge: &knowledge.Service{},
 		Activity: &activity.Store{}, Audit: &trail.Reader{},
 		Search: &search.Service{}, Stars: &stars.Service{}, AccessRequests: &accessrequests.Service{}, Viewers: &viewers.Service{},
 		Home: &homedash.Service{}, Links: links.NewBase(&url.URL{Scheme: "https", Host: "observebase.example"}, nil, false),

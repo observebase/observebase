@@ -156,6 +156,9 @@ provision:
 # eeSamlEmailAttribute: mail
 # eeSamlNameAttribute: displayName
 # eeSamlGroupsAttribute: memberOf
+# Better in OBSERVEBASE_EE_SCIM_TOKEN.
+# eeScimToken: OUTPUT_OF_OPENSSL_RAND_HEX_32
+# eeScimSubject: external_id
 
 # For the end-to-end test stack only.
 # apiContractCheck: off

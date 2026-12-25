@@ -146,7 +146,7 @@ func TestSignedTermsAreStillCheckedStrictly(t *testing.T) {
 		want    string
 	}{
 		{"as issued", raw, ""},
-		{"a feature this version does not know", with("features", []string{"workspaces", "scim"}), ""},
+		{"a feature this version does not know", with("features", []string{"workspaces", "other"}), ""},
 		{"another product", with("product", "other"), "wrong_product"},
 		{"an unknown field", with("seats", 5), "malformed"},
 		{"a repeated field", bytes.Replace(raw, []byte("{"), []byte(`{"accounts":9999,`), 1), "malformed"},

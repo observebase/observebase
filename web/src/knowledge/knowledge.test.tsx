@@ -92,31 +92,33 @@ describe("An entry", () => {
     expect(screen.getByText("Approved by Grace Hopper")).toBeInTheDocument()
   })
 
-  it("sends only what changed, and says when someone else changed it first", async () => {
+  it("warns of each change by someone else before it goes over it", async () => {
     let version = 1
     const { user, calls, queryClient } = app(`/knowledge/${entryId}`, {
       [`GET /knowledge/${entryId}`]: () => entry({ version }),
-      [`PATCH /knowledge/${entryId}`]: () => {
-        return calls("PATCH", `/knowledge/${entryId}`).length === 1
+      [`PATCH /knowledge/${entryId}`]: () =>
+        calls("PATCH", `/knowledge/${entryId}`).length < 3
           ? problem(409, "knowledge_changed")
-          : entry({ version: 3, title: "Pool full" })
-      },
+          : entry({ version: 4, title: "Pool full" }),
     })
+    const save = () => user.click(screen.getByRole("button", { name: "Save" }))
     await user.click(await screen.findByRole("button", { name: "Edit" }))
     const title = screen.getByRole("textbox", { name: "Title" })
     await user.clear(title)
     await user.type(title, "Pool full")
-    version = 2
-    await act(() => queryClient.invalidateQueries())
-    await user.click(screen.getByRole("button", { name: "Save" }))
-    await screen.findByText(/Someone changed this entry/)
-    await user.click(screen.getByRole("button", { name: "Save" }))
+    for (version of [2, 3]) {
+      await act(() => queryClient.invalidateQueries())
+      await save()
+      await screen.findByText(/Someone changed this entry/)
+    }
+    await save()
     await screen.findByRole("button", { name: "Edit" })
     expect(
       calls("PATCH", `/knowledge/${entryId}`).map((call) => call.body)
     ).toEqual([
       { version: 1, title: "Pool full" },
       { version: 2, title: "Pool full" },
+      { version: 3, title: "Pool full" },
     ])
   })
 

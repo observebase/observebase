@@ -1,6 +1,7 @@
 package surface
 
 import (
+	"errors"
 	"io/fs"
 	"maps"
 	"os"
@@ -22,6 +23,9 @@ func productSources(t *testing.T, root fs.FS) []string {
 	var sources []string
 	for _, dir := range []string{"cmd", "internal", "pkg", "web/src", "harness/src", "ee"} {
 		err := fs.WalkDir(root, dir, func(name string, entry fs.DirEntry, err error) error {
+			if name == "ee" && errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}

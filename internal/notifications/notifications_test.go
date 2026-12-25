@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/egress"
 	"github.com/observebase/observebase/internal/logtest"
 	"github.com/observebase/observebase/internal/sealed"
@@ -295,7 +297,147 @@ func TestEnqueueNeedsOneRecipient(t *testing.T) {
 	if _, err := Enqueue(t.Context(), nil, To{}, KindTest); err == nil {
 		t.Error("nobody was accepted")
 	}
-	if _, err := render("other", nil); err == nil {
+	if _, err := (&Worker{}).message(t.Context(), dbsqlc.ClaimNotificationRow{Kind: "other"}, nil); err == nil {
 		t.Error("an unknown kind has a message")
+	}
+}
+
+func (e *env) service(name, user, group string) {
+	e.t.Helper()
+	e.d.Exec(e.t, `INSERT INTO services (workspace_id, name, owner_user_id, owner_team_id) VALUES ($1, $2, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid)`, workspace.DefaultID, name, user, group)
+}
+
+func (e *env) opens(services ...string) {
+	e.t.Helper()
+	ids := make([]pgtype.UUID, len(services))
+	for i, service := range services {
+		id := uuid.New()
+		ids[i] = pgtype.UUID{Bytes: id, Valid: true}
+		e.d.Exec(e.t, `INSERT INTO alerts (id, workspace_id, source_kind, source_id, source_name, fingerprint, title, severity, service, labels, annotations, started_at)
+			VALUES ($1::uuid, $2, 'user', $1::uuid, 'Seed', $1::text, 'High error rate', 'critical', $3, '{}', '{}', '2026-12-25T10:00:00Z')`, id.String(), workspace.DefaultID, service)
+	}
+	if err := e.d.InTx(e.t.Context(), func(q *dbsqlc.Queries) error { return EnqueueAlerts(e.t.Context(), q, ids) }); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) sentTo(address string) []*mail.Message {
+	e.t.Helper()
+	var out []*mail.Message
+	for _, m := range e.out.sent {
+		if m.To != address {
+			continue
+		}
+		read, err := mail.ReadMessage(strings.NewReader(string(m.Message)))
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		out = append(out, read)
+	}
+	return out
+}
+
+func textOf(t *testing.T, m *mail.Message) string {
+	t.Helper()
+	text, err := io.ReadAll(quotedprintable.NewReader(m.Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.ReplaceAll(string(text), "\r\n", "\n")
+}
+
+func TestAnAlertGoesToTheOwnersOfItsService(t *testing.T) {
+	e := newEnv(t, testKey)
+	grace, linus, off, auditor := e.user("grace"), e.user("linus"), e.user("off"), e.user("auditor")
+	e.d.Exec(t, `UPDATE users SET deactivated_at = now() WHERE id = $1`, off)
+	e.d.Exec(t, `UPDATE workspace_members SET role = 'auditor' WHERE user_id = $1`, auditor)
+	e.service("Checkout", grace, "")
+	e.service("cart", "", e.group(grace, linus, off, auditor))
+	e.service("search", "", "")
+	e.opens("checkout")
+	if got := e.notifications(); len(got) != 0 {
+		t.Fatalf("queued without a mail server: %v", got)
+	}
+	e.want(http.MethodPut, "/mail-server", server(""), http.StatusOK, "")
+	e.opens("checkout", "cart", "search", "unknown", "")
+	e.worker.pass(t.Context())
+	if len(e.out.sent) != 0 {
+		t.Fatal("an alert went out before others could join it")
+	}
+	e.due()
+	e.worker.pass(t.Context())
+	if len(e.out.sent) != 2 {
+		t.Fatalf("sent = %+v", e.out.sent)
+	}
+	one, both := e.sentTo("linus@example.com")[0], e.sentTo("grace@example.com")[0]
+	if got := one.Header.Get("Subject"); got != "Alert on cart: High error rate" {
+		t.Errorf("subject = %q", got)
+	}
+	text := textOf(t, one)
+	if !strings.HasPrefix(text, "High error rate\nService: cart\nSeverity: critical\nStarted: 2026-12-25 10:00 UTC\nhttps://observebase.example.com/alerts/") || strings.Contains(text, "checkout") {
+		t.Errorf("text = %q", text)
+	}
+	if got := both.Header.Get("Subject"); got != "2 alerts on your services" {
+		t.Errorf("subject = %q", got)
+	}
+	if text := textOf(t, both); !strings.Contains(text, "Service: cart") || !strings.Contains(text, "Service: checkout") || strings.Contains(text, "search") {
+		t.Errorf("text = %q", text)
+	}
+}
+
+func TestAnAlertDoesNotJoinAnEmailThatAShutdownCutOff(t *testing.T) {
+	e := newEnv(t, testKey)
+	e.service("checkout", e.user("grace"), "")
+	e.want(http.MethodPut, "/mail-server", server(""), http.StatusOK, "")
+	e.opens("checkout")
+	e.due()
+	ctx, cancel := context.WithCancel(t.Context())
+	e.out.stop = cancel
+	e.worker.pass(ctx)
+	e.opens("checkout")
+	if got := e.notifications(); len(got) != 2 {
+		t.Errorf("notifications = %v", got)
+	}
+}
+
+func TestAnAlertDoesNotGoToAUserWhoBecameAnAuditor(t *testing.T) {
+	e := newEnv(t, testKey)
+	e.service("checkout", e.user("grace"), "")
+	e.want(http.MethodPut, "/mail-server", server(""), http.StatusOK, "")
+	e.opens("checkout")
+	e.d.Exec(t, `UPDATE workspace_members SET role = 'auditor'`)
+	e.due()
+	e.worker.pass(t.Context())
+	if n := e.notifications()[0]; n["state"] != StateFailed || n["error_code"] != errorUserRemoved || len(e.out.sent) != 0 {
+		t.Errorf("notification = %v", n)
+	}
+}
+
+func TestAlertsThatOpenTogetherShareOneEmailUntilItIsTried(t *testing.T) {
+	e := newEnv(t, testKey)
+	e.service("checkout", e.user("grace"), "")
+	e.want(http.MethodPut, "/mail-server", server(""), http.StatusOK, "")
+	for range maxAlerts + 5 {
+		e.opens("checkout")
+	}
+	if got := e.notifications(); len(got) != 1 || got[0]["kind"] != "alert" {
+		t.Fatalf("notifications = %v", got)
+	}
+	e.out.err = &egress.HostError{Host: "smtp.example.com", Err: egress.ErrUnavailable}
+	e.due()
+	e.worker.pass(t.Context())
+	e.opens("checkout")
+	if got := e.notifications(); len(got) != 2 {
+		t.Fatalf("an alert joined an email that may have arrived: %v", got)
+	}
+	e.out.err = nil
+	e.due()
+	e.worker.pass(t.Context())
+	sent := e.sentTo("grace@example.com")
+	if len(sent) != 3 {
+		t.Fatalf("sent %d emails", len(sent))
+	}
+	if text := textOf(t, sent[0]); strings.Count(text, "Service: checkout") != maxAlerts || !strings.Contains(text, "5 more alerts are not in this email.") {
+		t.Errorf("text = %q", text)
 	}
 }

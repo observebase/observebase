@@ -9160,7 +9160,7 @@ export interface components {
                 email: string;
             };
             channel: "email";
-            kind: "test";
+            kind: "test" | "alert";
             state: "waiting" | "sent" | "failed";
             attempts: number;
             next_attempt_at: string | null;

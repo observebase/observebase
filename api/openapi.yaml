@@ -13220,8 +13220,8 @@ components:
           enum: [email]
         kind:
           type: string
-          enum: [test]
-          description: What the notification is about.
+          enum: [test, alert]
+          description: "What the notification is about. `alert` goes to the user or user group that owns the service of an alert that opened."
         state:
           type: string
           enum: [waiting, sent, failed]

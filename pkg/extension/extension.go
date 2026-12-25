@@ -123,6 +123,7 @@ type Env struct {
 	InstallAudit Registrar
 	Usage        Usage
 	Provisioning Provisioning
+	UserGroups   UserGroups
 	AuditTrail   AuditTrail
 }
 
@@ -160,7 +161,22 @@ type Provisioning interface {
 	Reactivate(ctx context.Context, by Principal, userID uuid.UUID) error
 }
 
+type UserGroup = users.UserGroup
+
+type UserGroups interface {
+	Create(ctx context.Context, by Principal, name string) (uuid.UUID, error)
+	Rename(ctx context.Context, by Principal, groupID uuid.UUID, name string) error
+	Delete(ctx context.Context, by Principal, groupID uuid.UUID) error
+	SetMembers(ctx context.Context, by Principal, groupID uuid.UUID, add, remove []uuid.UUID) error
+	List(ctx context.Context, groupIDs []uuid.UUID) ([]UserGroup, error)
+}
+
 var (
+	ErrNoGroup       = users.ErrNoGroup
+	ErrGroupExists   = users.ErrGroupExists
+	ErrGroupName     = users.ErrGroupName
+	ErrTooManyGroups = users.ErrTooManyGroups
+
 	ErrNoUser         = auth.ErrNoUser
 	ErrLastAdmin      = auth.ErrLastAdmin
 	ErrDeactivateSelf = auth.ErrDeactivateSelf

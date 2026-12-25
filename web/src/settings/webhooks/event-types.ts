@@ -76,6 +76,13 @@ const wakingLabels = {
 } satisfies Record<WakingEventType, string>
 
 const neverWakingLabels = {
+  "action_request.opened": "Action request opened",
+  "action_request.approved": "Action request approved",
+  "action_request.rejected": "Action request rejected",
+  "action_request.expired": "Action request expired",
+  "action_request.succeeded": "Action request succeeded",
+  "action_request.failed": "Action request failed",
+  "action_request.unknown": "Action request left without an answer",
   "home_dashboard.set": "Home dashboard set by an agent",
   "home_dashboard.cleared": "Home dashboard cleared by an agent",
   "custom_agent.created": "Custom agent created",
@@ -123,6 +130,7 @@ export const eventTypeLabels: Record<ActivityType, string> = {
 
 const groupLabels: Record<string, string> = {
   alert: "Alerts",
+  action_request: "Action requests",
   dashboard: "Dashboards",
   folder: "Folders",
   home_dashboard: "Home dashboards",

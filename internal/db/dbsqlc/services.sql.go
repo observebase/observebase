@@ -30,6 +30,35 @@ func (q *Queries) AddSeenServices(ctx context.Context, arg AddSeenServicesParams
 	return err
 }
 
+const countServices = `-- name: CountServices :one
+SELECT count(*)::integer
+FROM services s
+LEFT JOIN workspace_members m ON m.user_id = s.owner_user_id AND m.state = 'active' AND m.workspace_id = s.workspace_id
+WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY($1::text[])))
+  AND ($2::text = '' OR position(lower($2::text) IN lower(s.name)) > 0)
+  AND ($3::uuid IS NULL OR m.user_id = $3::uuid)
+  AND ($4::uuid IS NULL OR s.owner_team_id = $4::uuid)
+`
+
+type CountServicesParams struct {
+	Datasources  []string
+	Search       string
+	OwnerUserID  pgtype.UUID
+	OwnerGroupID pgtype.UUID
+}
+
+func (q *Queries) CountServices(ctx context.Context, arg CountServicesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countServices,
+		arg.Datasources,
+		arg.Search,
+		arg.OwnerUserID,
+		arg.OwnerGroupID,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countStoredServices = `-- name: CountStoredServices :one
 SELECT count(*)::integer FROM services
 `
@@ -39,6 +68,180 @@ func (q *Queries) CountStoredServices(ctx context.Context) (int32, error) {
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const listServiceDependencies = `-- name: ListServiceDependencies :many
+SELECT caller_id, callee_id, min(first_seen_at)::timestamptz AS first_seen_at, max(last_seen_at)::timestamptz AS last_seen_at,
+  array_agg(datasource_uid ORDER BY datasource_uid)::text[] AS datasources
+FROM service_dependencies
+WHERE datasource_uid = ANY($1::text[])
+  AND ($2::uuid IS NULL OR caller_id = $2::uuid OR callee_id = $2::uuid)
+GROUP BY caller_id, callee_id
+ORDER BY max(last_seen_at) DESC, caller_id, callee_id
+LIMIT $3
+`
+
+type ListServiceDependenciesParams struct {
+	Datasources []string
+	ServiceID   pgtype.UUID
+	RowLimit    int32
+}
+
+type ListServiceDependenciesRow struct {
+	CallerID    pgtype.UUID
+	CalleeID    pgtype.UUID
+	FirstSeenAt pgtype.Timestamptz
+	LastSeenAt  pgtype.Timestamptz
+	Datasources []string
+}
+
+func (q *Queries) ListServiceDependencies(ctx context.Context, arg ListServiceDependenciesParams) ([]ListServiceDependenciesRow, error) {
+	rows, err := q.db.Query(ctx, listServiceDependencies, arg.Datasources, arg.ServiceID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListServiceDependenciesRow
+	for rows.Next() {
+		var i ListServiceDependenciesRow
+		if err := rows.Scan(
+			&i.CallerID,
+			&i.CalleeID,
+			&i.FirstSeenAt,
+			&i.LastSeenAt,
+			&i.Datasources,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServiceSources = `-- name: ListServiceSources :many
+SELECT service_id, datasource_uid, signal, first_seen_at, last_seen_at
+FROM service_sources
+WHERE service_id = ANY($1::uuid[]) AND datasource_uid = ANY($2::text[])
+ORDER BY service_id, datasource_uid, signal
+`
+
+type ListServiceSourcesParams struct {
+	ServiceIds  []pgtype.UUID
+	Datasources []string
+}
+
+type ListServiceSourcesRow struct {
+	ServiceID     pgtype.UUID
+	DatasourceUid string
+	Signal        string
+	FirstSeenAt   pgtype.Timestamptz
+	LastSeenAt    pgtype.Timestamptz
+}
+
+func (q *Queries) ListServiceSources(ctx context.Context, arg ListServiceSourcesParams) ([]ListServiceSourcesRow, error) {
+	rows, err := q.db.Query(ctx, listServiceSources, arg.ServiceIds, arg.Datasources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListServiceSourcesRow
+	for rows.Next() {
+		var i ListServiceSourcesRow
+		if err := rows.Scan(
+			&i.ServiceID,
+			&i.DatasourceUid,
+			&i.Signal,
+			&i.FirstSeenAt,
+			&i.LastSeenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServices = `-- name: ListServices :many
+SELECT s.id, s.name, s.links, s.created_at, s.updated_at,
+  m.user_id AS owner_user_id, coalesce(nullif(u.name, ''), u.email, '')::text AS owner_user_name,
+  s.owner_team_id, coalesce(t.name, '')::text AS owner_team_name
+FROM services s
+LEFT JOIN workspace_members m ON m.user_id = s.owner_user_id AND m.state = 'active' AND m.workspace_id = s.workspace_id
+LEFT JOIN users u ON u.id = m.user_id
+LEFT JOIN teams t ON t.id = s.owner_team_id
+WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY($1::text[])))
+  AND ($2::text = '' OR position(lower($2::text) IN lower(s.name)) > 0)
+  AND ($3::uuid[] IS NULL OR s.id = ANY($3::uuid[]))
+  AND ($4::uuid IS NULL OR m.user_id = $4::uuid)
+  AND ($5::uuid IS NULL OR s.owner_team_id = $5::uuid)
+ORDER BY lower(s.name), s.id
+LIMIT $7 OFFSET $6
+`
+
+type ListServicesParams struct {
+	Datasources  []string
+	Search       string
+	Ids          []pgtype.UUID
+	OwnerUserID  pgtype.UUID
+	OwnerGroupID pgtype.UUID
+	RowOffset    int32
+	RowLimit     int32
+}
+
+type ListServicesRow struct {
+	ID            pgtype.UUID
+	Name          string
+	Links         []byte
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	OwnerUserID   pgtype.UUID
+	OwnerUserName string
+	OwnerTeamID   pgtype.UUID
+	OwnerTeamName string
+}
+
+func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]ListServicesRow, error) {
+	rows, err := q.db.Query(ctx, listServices,
+		arg.Datasources,
+		arg.Search,
+		arg.Ids,
+		arg.OwnerUserID,
+		arg.OwnerGroupID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListServicesRow
+	for rows.Next() {
+		var i ListServicesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Links,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.OwnerUserID,
+			&i.OwnerUserName,
+			&i.OwnerTeamID,
+			&i.OwnerTeamName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const pruneSeenServices = `-- name: PruneSeenServices :exec

@@ -3899,6 +3899,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getServiceMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getService"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trash": {
         parameters: {
             query?: never;
@@ -8194,6 +8244,68 @@ export interface components {
             threshold: number | null;
             estimated_spend_usd: number | null;
             upper_bound_spend_usd: number;
+        };
+        ServiceOwner: {
+            kind: "user" | "user_group";
+            id: string;
+            name: string;
+        };
+        ServiceLink: {
+            title: string;
+            url: string;
+        };
+        Service: {
+            id: string;
+            name: string;
+            owner: components["schemas"]["ServiceOwner"] | null;
+            links: components["schemas"]["ServiceLink"][];
+            last_seen_at: string | null;
+            created_at: string;
+            updated_at: string;
+        };
+        ServiceSource: {
+            datasource_uid: string;
+            signal: "logs" | "traces" | "metrics";
+            first_seen_at: string;
+            last_seen_at: string;
+        };
+        ServiceNeighbour: {
+            id: string;
+            name: string;
+            owner: components["schemas"]["ServiceOwner"] | null;
+            datasource_uids: string[];
+            first_seen_at: string;
+            last_seen_at: string;
+        };
+        ServiceDetail: {
+            id: string;
+            name: string;
+            owner: components["schemas"]["ServiceOwner"] | null;
+            links: components["schemas"]["ServiceLink"][];
+            last_seen_at: string | null;
+            created_at: string;
+            updated_at: string;
+            sources: components["schemas"]["ServiceSource"][];
+            calls: components["schemas"]["ServiceNeighbour"][];
+            called_by: components["schemas"]["ServiceNeighbour"][];
+            truncated: boolean;
+        };
+        ServiceList: {
+            services: components["schemas"]["Service"][];
+            next_cursor: components["schemas"]["NextCursor"];
+            total_count: components["schemas"]["TotalCount"];
+        };
+        ServiceDependency: {
+            caller_id: string;
+            callee_id: string;
+            datasource_uids: string[];
+            first_seen_at: string;
+            last_seen_at: string;
+        };
+        SavedServiceMap: {
+            services: components["schemas"]["Service"][];
+            dependencies: components["schemas"]["ServiceDependency"][];
+            truncated: boolean;
         };
         SavedSearch: {
             id: string;
@@ -21205,6 +21317,80 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["Internal"];
+        };
+    };
+    listServices: {
+        parameters: {
+            query?: {
+                search?: string;
+                owner?: string;
+                limit?: components["parameters"]["PageLimit"];
+                cursor?: components["parameters"]["PageCursor"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getServiceMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedServiceMap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["Internal"];
         };
     };

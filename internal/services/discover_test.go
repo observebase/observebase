@@ -10,13 +10,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/queryproxy"
 	"github.com/observebase/observebase/internal/services"
 )
 
-func TestMain(m *testing.M) { os.Exit(dbtest.Main(m)) }
+func TestMain(m *testing.M) {
+	gin.SetMode(gin.TestMode)
+	os.Exit(dbtest.Main(m))
+}
 
 type fakeSource struct {
 	datasource.Datasource

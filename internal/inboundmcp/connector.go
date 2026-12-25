@@ -57,7 +57,9 @@ type Connector interface {
 }
 
 type Failure struct {
-	Code string
+	Code       string
+	Refused    bool
+	Unanswered bool
 }
 
 func (f *Failure) Error() string { return "MCP source: " + f.Code }
@@ -114,9 +116,16 @@ func (c MCPConnector) Call(ctx context.Context, target Target, name string, argu
 		return Called{}, classify(ctx, err)
 	}
 	defer func() { _ = mc.Close() }()
+	client.WithManualInputRoundTrips()(mc)
 	result, err := mc.CallTool(ctx, mcp.CallToolRequest{Params: mcp.CallToolParams{Name: name, Arguments: arguments}})
 	if err != nil {
-		return Called{}, classify(ctx, err)
+		failure := classify(ctx, err)
+		failure.Refused = isRefusal(err)
+		failure.Unanswered = !failure.Refused && failure.Code != FailureNotAllowed && failure.Code != FailureUnauthorized
+		return Called{}, failure
+	}
+	if result.NeedsInput() {
+		return Called{}, &Failure{Code: FailureUnreachable, Refused: true}
 	}
 	return Called{Text: textOf(result), IsError: result.IsError}, nil
 }
@@ -225,4 +234,8 @@ func isProtocolError(err error) bool {
 	var syntax *json.SyntaxError
 	var typeErr *json.UnmarshalTypeError
 	return errors.As(err, &syntax) || errors.As(err, &typeErr)
+}
+
+func isRefusal(err error) bool {
+	return errors.Is(err, mcp.ErrInvalidParams) || errors.Is(err, mcp.ErrInvalidRequest) || errors.Is(err, mcp.ErrMethodNotFound) || errors.Is(err, mcp.ErrParseError)
 }

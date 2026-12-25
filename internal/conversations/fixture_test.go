@@ -33,6 +33,7 @@ import (
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/links"
 	"github.com/observebase/observebase/internal/llm/catalogue"
 	"github.com/observebase/observebase/internal/objects"
@@ -159,7 +160,7 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.ann = annotations.New(d.DB, access, annotations.WithPanels(w.dash))
 	w.obs = observations.New(d.DB, access, freezer{}, links.NewBase(&url.URL{Scheme: "https", Host: "observebase.example.com"}, nil, false), quiet,
 		observations.WithOutputs(w.dash, w.ann), observations.WithPlacement(w.dash.Placement()))
-	w.props = proposals.New(d.DB, access, w.dash, quiet)
+	w.props = proposals.New(d.DB, access, w.dash, knowledge.New(d.DB, access), quiet)
 	w.dash.SetProposer(w.props.Propose)
 	if w.answers, err = answers.New(d.DB, access, w.dash, w.obs, quiet); err != nil {
 		t.Fatal(err)

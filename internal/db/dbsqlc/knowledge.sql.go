@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countOpenKnowledgeProposals = `-- name: CountOpenKnowledgeProposals :one
+SELECT count(*) FROM proposals WHERE subject_kind = 'knowledge' AND state = 'open'
+`
+
+func (q *Queries) CountOpenKnowledgeProposals(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countOpenKnowledgeProposals)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteKnowledge = `-- name: DeleteKnowledge :exec
 DELETE FROM knowledge WHERE id = $1
 `
@@ -115,6 +126,65 @@ func (q *Queries) InsertKnowledge(ctx context.Context, arg InsertKnowledgeParams
 	return i, err
 }
 
+const insertKnowledgeProposal = `-- name: InsertKnowledgeProposal :one
+INSERT INTO proposals (subject_kind, knowledge_id, title, author_kind, author_id, author_name, origin, origin_client, run_id, awaits)
+VALUES ('knowledge', $1::uuid, $2, $3, $4, $5,
+  $6::text, $7::text, $8::uuid, $9)
+RETURNING id, dashboard_id, state, title, revision, author_kind, author_id, author_name, origin, origin_client, run_id, closed_at, closed_by_kind, closed_by_id, closed_by_name, created_at, updated_at, close_reason, awaits, workspace_id, subject_kind, knowledge_id
+`
+
+type InsertKnowledgeProposalParams struct {
+	KnowledgeID  pgtype.UUID
+	Title        string
+	AuthorKind   string
+	AuthorID     pgtype.UUID
+	AuthorName   string
+	Origin       pgtype.Text
+	OriginClient pgtype.Text
+	RunID        pgtype.UUID
+	Awaits       string
+}
+
+func (q *Queries) InsertKnowledgeProposal(ctx context.Context, arg InsertKnowledgeProposalParams) (Proposal, error) {
+	row := q.db.QueryRow(ctx, insertKnowledgeProposal,
+		arg.KnowledgeID,
+		arg.Title,
+		arg.AuthorKind,
+		arg.AuthorID,
+		arg.AuthorName,
+		arg.Origin,
+		arg.OriginClient,
+		arg.RunID,
+		arg.Awaits,
+	)
+	var i Proposal
+	err := row.Scan(
+		&i.ID,
+		&i.DashboardID,
+		&i.State,
+		&i.Title,
+		&i.Revision,
+		&i.AuthorKind,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.RunID,
+		&i.ClosedAt,
+		&i.ClosedByKind,
+		&i.ClosedByID,
+		&i.ClosedByName,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CloseReason,
+		&i.Awaits,
+		&i.WorkspaceID,
+		&i.SubjectKind,
+		&i.KnowledgeID,
+	)
+	return i, err
+}
+
 const listKnowledge = `-- name: ListKnowledge :many
 SELECT id, workspace_id, kind, title, body, services, version, created_by_kind, created_by_id, created_by_name, origin, origin_client, run_id, approved_by_id, approved_by_name, source_path, source_gone, created_at, updated_at FROM knowledge
 WHERE ($1::text IS NULL OR kind = $1::text)
@@ -181,6 +251,89 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 	return items, nil
 }
 
+const listKnowledgeProposals = `-- name: ListKnowledgeProposals :many
+SELECT p.id, p.dashboard_id, p.state, p.title, p.revision, p.author_kind, p.author_id, p.author_name, p.origin, p.origin_client, p.run_id, p.closed_at, p.closed_by_kind, p.closed_by_id, p.closed_by_name, p.created_at, p.updated_at, p.close_reason, p.awaits, p.workspace_id, p.subject_kind, p.knowledge_id, r.base_version, r.summary, r.spec, coalesce(k.version, 0)::integer AS latest_version
+FROM proposals p
+JOIN proposal_revisions r ON r.proposal_id = p.id AND r.revision = p.revision
+LEFT JOIN knowledge k ON k.id = p.knowledge_id
+WHERE p.subject_kind = 'knowledge'
+  AND ($1::text IS NULL OR p.state = $1::text)
+  AND ($2::uuid IS NULL OR p.knowledge_id = $2::uuid)
+  AND ($3::timestamptz IS NULL
+    OR (p.created_at, p.id) < ($3::timestamptz, $4::uuid))
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT $5
+`
+
+type ListKnowledgeProposalsParams struct {
+	State       pgtype.Text
+	KnowledgeID pgtype.UUID
+	BeforeAt    pgtype.Timestamptz
+	BeforeID    pgtype.UUID
+	RowLimit    int32
+}
+
+type ListKnowledgeProposalsRow struct {
+	Proposal      Proposal
+	BaseVersion   int32
+	Summary       string
+	Spec          []byte
+	LatestVersion int32
+}
+
+func (q *Queries) ListKnowledgeProposals(ctx context.Context, arg ListKnowledgeProposalsParams) ([]ListKnowledgeProposalsRow, error) {
+	rows, err := q.db.Query(ctx, listKnowledgeProposals,
+		arg.State,
+		arg.KnowledgeID,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKnowledgeProposalsRow
+	for rows.Next() {
+		var i ListKnowledgeProposalsRow
+		if err := rows.Scan(
+			&i.Proposal.ID,
+			&i.Proposal.DashboardID,
+			&i.Proposal.State,
+			&i.Proposal.Title,
+			&i.Proposal.Revision,
+			&i.Proposal.AuthorKind,
+			&i.Proposal.AuthorID,
+			&i.Proposal.AuthorName,
+			&i.Proposal.Origin,
+			&i.Proposal.OriginClient,
+			&i.Proposal.RunID,
+			&i.Proposal.ClosedAt,
+			&i.Proposal.ClosedByKind,
+			&i.Proposal.ClosedByID,
+			&i.Proposal.ClosedByName,
+			&i.Proposal.CreatedAt,
+			&i.Proposal.UpdatedAt,
+			&i.Proposal.CloseReason,
+			&i.Proposal.Awaits,
+			&i.Proposal.WorkspaceID,
+			&i.Proposal.SubjectKind,
+			&i.Proposal.KnowledgeID,
+			&i.BaseVersion,
+			&i.Summary,
+			&i.Spec,
+			&i.LatestVersion,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockKnowledge = `-- name: LockKnowledge :one
 SELECT id, workspace_id, kind, title, body, services, version, created_by_kind, created_by_id, created_by_name, origin, origin_client, run_id, approved_by_id, approved_by_name, source_path, source_gone, created_at, updated_at FROM knowledge WHERE id = $1 FOR UPDATE
 `
@@ -210,6 +363,57 @@ func (q *Queries) LockKnowledge(ctx context.Context, id pgtype.UUID) (Knowledge,
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const lockKnowledgeProposals = `-- name: LockKnowledgeProposals :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+func (q *Queries) LockKnowledgeProposals(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockKnowledgeProposals, key)
+	return err
+}
+
+const lockOpenKnowledgeProposal = `-- name: LockOpenKnowledgeProposal :one
+SELECT id FROM proposals
+WHERE knowledge_id = $1 AND state = 'open' AND author_kind = $2 AND author_id = $3
+  AND run_id IS NOT DISTINCT FROM $4::uuid
+ORDER BY created_at DESC, id
+LIMIT 1
+FOR UPDATE
+`
+
+type LockOpenKnowledgeProposalParams struct {
+	KnowledgeID pgtype.UUID
+	AuthorKind  string
+	AuthorID    pgtype.UUID
+	RunID       pgtype.UUID
+}
+
+func (q *Queries) LockOpenKnowledgeProposal(ctx context.Context, arg LockOpenKnowledgeProposalParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockOpenKnowledgeProposal,
+		arg.KnowledgeID,
+		arg.AuthorKind,
+		arg.AuthorID,
+		arg.RunID,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const setProposalKnowledge = `-- name: SetProposalKnowledge :exec
+UPDATE proposals SET knowledge_id = $1 WHERE id = $2
+`
+
+type SetProposalKnowledgeParams struct {
+	KnowledgeID pgtype.UUID
+	ID          pgtype.UUID
+}
+
+func (q *Queries) SetProposalKnowledge(ctx context.Context, arg SetProposalKnowledgeParams) error {
+	_, err := q.db.Exec(ctx, setProposalKnowledge, arg.KnowledgeID, arg.ID)
+	return err
 }
 
 const updateKnowledge = `-- name: UpdateKnowledge :one

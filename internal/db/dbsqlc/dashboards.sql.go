@@ -611,7 +611,7 @@ func (q *Queries) GetDashboardVersionWithoutSpec(ctx context.Context, arg GetDas
 
 const getRunProposal = `-- name: GetRunProposal :one
 SELECT id, dashboard_id, revision FROM proposals
-WHERE run_id = $1
+WHERE run_id = $1 AND subject_kind = 'dashboard'
 ORDER BY created_at DESC, id DESC
 LIMIT 1
 `

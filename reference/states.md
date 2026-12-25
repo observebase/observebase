@@ -171,8 +171,8 @@ A proposal is a change to a dashboard that someone who can edit merges or discar
 
 | State | Meaning | Actions |
 | --- | --- | --- |
-| `open` | Waiting to be merged as the dashboard's next version or discarded: by its requester when `awaits` is `requester`, else by someone who can edit. | `update`, `merge`, `discard` |
-| `merged` | Its change was saved as a new version of the dashboard. Final. | - |
+| `open` | Waiting to be merged, as the next version of its dashboard or knowledge entry or as a new entry, or discarded: by its requester when `awaits` is `requester`, else by someone who can edit. | `update`, `merge`, `discard` |
+| `merged` | Its change was saved. Final. | - |
 | `discarded` | Closed without saving its change. Final. | - |
 
 | Action | From | To | Event | By |

@@ -103,21 +103,27 @@ export function withContext(refs: readonly ContextRef[] | undefined): {
   return refs === undefined || refs.length === 0 ? {} : { context: [...refs] }
 }
 
-export function refInputOf(
-  ref: components["schemas"]["ContextRef"]
-): ContextRef {
-  return {
-    kind: ref.kind,
-    ...(ref.id === null ? {} : { id: ref.id }),
-    ...(ref.parent_id === null ? {} : { parent_id: ref.parent_id }),
-    ...(ref.from === null ? {} : { from: ref.from }),
-    ...(ref.to === null ? {} : { to: ref.to }),
-    ...(ref.language === undefined ? {} : { language: ref.language }),
-    ...(ref.query === undefined ? {} : { query: ref.query }),
-  }
+export function refInputsOf(
+  refs: readonly components["schemas"]["ContextRef"][]
+): ContextRef[] {
+  return refs.flatMap((ref) =>
+    ref.kind === "alert"
+      ? []
+      : [
+          {
+            kind: ref.kind,
+            ...(ref.id === null ? {} : { id: ref.id }),
+            ...(ref.parent_id === null ? {} : { parent_id: ref.parent_id }),
+            ...(ref.from === null ? {} : { from: ref.from }),
+            ...(ref.to === null ? {} : { to: ref.to }),
+            ...(ref.language === undefined ? {} : { language: ref.language }),
+            ...(ref.query === undefined ? {} : { query: ref.query }),
+          },
+        ]
+  )
 }
 
-const kindWords: Record<ContextRef["kind"], string> = {
+const kindWords: Record<components["schemas"]["ContextRef"]["kind"], string> = {
   dashboard: "Dashboard",
   panel: "Panel",
   observation: "Observation",
@@ -128,6 +134,7 @@ const kindWords: Record<ContextRef["kind"], string> = {
   user: "User",
   agent: "Agent",
   query: "Query",
+  alert: "Alert",
 }
 
 const queryTextLength = 60

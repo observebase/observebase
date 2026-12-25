@@ -22,6 +22,10 @@ Each such change is listed under "Breaking changes" with what to do.
 - Deleting a user group removes its folder access.
   A folder that listed only that group is then open to Admins alone.
 
+### Fixed
+
+- An MCP source whose server supports only protocol versions before 2026-07-28, and says so when asked, no longer fails as unreachable.
+
 ### Breaking changes
 
 - `GET /folders/{id}/permissions` returns `team_id` beside `group` for a user group.

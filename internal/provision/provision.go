@@ -21,6 +21,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/logattrs"
 	"github.com/observebase/observebase/internal/origin"
 	"github.com/observebase/observebase/internal/specfiles"
@@ -51,6 +52,7 @@ var Principal = auth.Principal{
 type Provisioner struct {
 	logger     *slog.Logger
 	dashboards *dashboards.Service
+	knowledge  *knowledge.Service
 	folders    *folders.Access
 	store      store
 	dir        string
@@ -64,10 +66,11 @@ type Provisioner struct {
 	saves   int
 }
 
-func New(logger *slog.Logger, dash *dashboards.Service, access *folders.Access, database *db.DB, dir string) *Provisioner {
+func New(logger *slog.Logger, dash *dashboards.Service, entries *knowledge.Service, access *folders.Access, database *db.DB, dir string) *Provisioner {
 	return &Provisioner{
 		logger:     logger,
 		dashboards: dash,
+		knowledge:  entries,
 		folders:    access,
 		store:      store{db: database},
 		dir:        dir,
@@ -157,6 +160,11 @@ func (p *Provisioner) provisionAll(ctx context.Context, requested bool) error {
 		}
 		failing = failing || failed
 	}
+	failed, err := p.provisionKnowledge(ctx, present)
+	if err != nil {
+		return err
+	}
+	failing = failing || failed
 	if err := p.clearRemovedErrors(ctx, present); err != nil {
 		return err
 	}
@@ -347,9 +355,12 @@ func describe(err error) (message, code string) {
 	var restricted *folders.RestrictedContentError
 	var conflict *dashboards.ConflictError
 	var pathErr *fs.PathError
+	var invalidEntry *knowledge.InvalidError
 	switch {
 	case errors.As(err, &invalid):
 		return issuesMessage(invalid.Issues), "invalid_spec"
+	case errors.As(err, &invalidEntry):
+		return truncate(invalidEntry.Error(), maxMessageBytes), "invalid_knowledge"
 	case errors.As(err, &conflict):
 		return "the dashboard got a newer version while the file was saved; the next run saves it again", "version_conflict"
 	case errors.As(err, &restricted):
@@ -390,8 +401,12 @@ func fingerprint(dir string, skip []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	notes, err := specfiles.ScanMarkdown(dir, skip...)
+	if err != nil {
+		return "", err
+	}
 	h := sha256.New()
-	for _, f := range files {
+	for _, f := range append(files, notes...) {
 		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f.Path)))
 		if err != nil {
 			_, _ = fmt.Fprintf(h, "%s\x00missing\n", f.Path)

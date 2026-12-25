@@ -32,6 +32,7 @@ Each such change is listed under "Breaking changes" with what to do.
 - Keep runbooks and lessons in the workspace.
   The Knowledge page lists them, and search finds them for everyone who can view the General folder.
   In the API these are `/knowledge` and `/knowledge/proposals`.
+- Load runbooks and lessons from Markdown files in the provisioning directory, and read them with `observebase knowledge`.
 
 ### Changed
 

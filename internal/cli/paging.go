@@ -22,6 +22,7 @@ const (
 	maxObservationPage = 100
 	maxSavedSearchPage = 100
 	maxProposalPage    = 100
+	maxKnowledgePage   = 200
 	maxRequestPage     = 100
 	maxThreadPage      = 500
 	maxAnnotationPage  = 500

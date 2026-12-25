@@ -251,6 +251,42 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 	return items, nil
 }
 
+const listKnowledgeFiles = `-- name: ListKnowledgeFiles :many
+SELECT id, source_path::text AS source_path, source_gone, updated_at FROM knowledge WHERE source_path IS NOT NULL ORDER BY source_path COLLATE "C"
+`
+
+type ListKnowledgeFilesRow struct {
+	ID         pgtype.UUID
+	SourcePath string
+	SourceGone bool
+	UpdatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) ListKnowledgeFiles(ctx context.Context) ([]ListKnowledgeFilesRow, error) {
+	rows, err := q.db.Query(ctx, listKnowledgeFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKnowledgeFilesRow
+	for rows.Next() {
+		var i ListKnowledgeFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourcePath,
+			&i.SourceGone,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listKnowledgeProposals = `-- name: ListKnowledgeProposals :many
 SELECT p.id, p.dashboard_id, p.state, p.title, p.revision, p.author_kind, p.author_id, p.author_name, p.origin, p.origin_client, p.run_id, p.closed_at, p.closed_by_kind, p.closed_by_id, p.closed_by_name, p.created_at, p.updated_at, p.close_reason, p.awaits, p.workspace_id, p.subject_kind, p.knowledge_id, r.base_version, r.summary, r.spec, coalesce(k.version, 0)::integer AS latest_version
 FROM proposals p
@@ -365,6 +401,37 @@ func (q *Queries) LockKnowledge(ctx context.Context, id pgtype.UUID) (Knowledge,
 	return i, err
 }
 
+const lockKnowledgeFile = `-- name: LockKnowledgeFile :one
+SELECT id, workspace_id, kind, title, body, services, version, created_by_kind, created_by_id, created_by_name, origin, origin_client, run_id, approved_by_id, approved_by_name, source_path, source_gone, created_at, updated_at FROM knowledge WHERE source_path = $1::text FOR UPDATE
+`
+
+func (q *Queries) LockKnowledgeFile(ctx context.Context, sourcePath string) (Knowledge, error) {
+	row := q.db.QueryRow(ctx, lockKnowledgeFile, sourcePath)
+	var i Knowledge
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Kind,
+		&i.Title,
+		&i.Body,
+		&i.Services,
+		&i.Version,
+		&i.CreatedByKind,
+		&i.CreatedByID,
+		&i.CreatedByName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.RunID,
+		&i.ApprovedByID,
+		&i.ApprovedByName,
+		&i.SourcePath,
+		&i.SourceGone,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockKnowledgeProposals = `-- name: LockKnowledgeProposals :exec
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 `
@@ -454,6 +521,20 @@ func (q *Queries) RelevantKnowledge(ctx context.Context, arg RelevantKnowledgePa
 		return nil, err
 	}
 	return items, nil
+}
+
+const setKnowledgeSourceGone = `-- name: SetKnowledgeSourceGone :exec
+UPDATE knowledge SET source_gone = $1 WHERE id = $2
+`
+
+type SetKnowledgeSourceGoneParams struct {
+	Gone bool
+	ID   pgtype.UUID
+}
+
+func (q *Queries) SetKnowledgeSourceGone(ctx context.Context, arg SetKnowledgeSourceGoneParams) error {
+	_, err := q.db.Exec(ctx, setKnowledgeSourceGone, arg.Gone, arg.ID)
+	return err
 }
 
 const setProposalKnowledge = `-- name: SetProposalKnowledge :exec

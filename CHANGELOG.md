@@ -17,6 +17,8 @@ Each such change is listed under "Breaking changes" with what to do.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.
   Agents and the `observebase services` commands read the same map.
+- On an Enterprise server whose license covers `datasource_access`, choose the user groups that can use an Admins only datasource.
+  Their members can explore it and ask agents about it. Dashboards that use it stay in Admins only folders.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
@@ -22,7 +23,10 @@ import (
 	"github.com/observebase/observebase/internal/usertext"
 )
 
-func TestMain(m *testing.M) { os.Exit(dbtest.MainOnDemand(m)) }
+func TestMain(m *testing.M) {
+	gin.SetMode(gin.TestMode)
+	os.Exit(dbtest.MainOnDemand(m))
+}
 
 type server struct {
 	mu     sync.Mutex

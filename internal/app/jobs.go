@@ -45,6 +45,7 @@ func startJobs(ctx context.Context, e *startedEdition, stopping *stops) (*schedu
 	jobs.Register("run_tokens_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, claims.PruneJob(e.database)))
 	jobs.Register("agent_workers_prune", time.Hour, claims.PruneWorkersJob(e.database))
 	jobs.Register("agent_requests_sweep", time.Minute, scheduler.PerWorkspace(e.sets.Served, e.revisions.Sweep))
+	jobs.Register("action_requests_sweep", time.Minute, scheduler.PerWorkspace(e.sets.Kept, e.actionRequests.Sweep))
 	jobs.Register("drafts_sweep", time.Minute, scheduler.PerWorkspace(e.sets.Served, e.drafts.Sweep))
 	jobs.Register("custom_agent_budgets", time.Minute, scheduler.PerWorkspace(e.sets.Served, e.customAgents.EnforceBudgets))
 	dispatcher := a2adispatch.New(a2adispatch.Config{

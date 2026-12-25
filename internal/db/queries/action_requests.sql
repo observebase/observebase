@@ -18,6 +18,17 @@ SELECT sqlc.embed(r), (r.state = 'waiting' AND r.expires_at <= clock_timestamp()
 FROM action_requests r LEFT JOIN datasources d ON d.id = r.source_id
 WHERE r.id = @id;
 
+-- name: ListActionRequests :many
+SELECT sqlc.embed(r), (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
+FROM action_requests r LEFT JOIN datasources d ON d.id = r.source_id
+WHERE (@anyone::boolean OR (r.requested_by_kind = @requested_by_kind AND r.requested_by_id = @requested_by_id::uuid))
+  AND (NOT @only_waiting::boolean OR (r.state = 'waiting' AND r.expires_at > clock_timestamp()))
+  AND (sqlc.narg('run_id')::uuid IS NULL OR r.run_id = sqlc.narg('run_id')::uuid)
+  AND (sqlc.narg('cursor_time')::timestamptz IS NULL
+    OR (r.created_at, r.id) < (sqlc.narg('cursor_time')::timestamptz, sqlc.narg('cursor_id')::uuid))
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT @row_limit;
+
 -- name: LockActionRequest :one
 SELECT sqlc.embed(r), (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed
 FROM action_requests r

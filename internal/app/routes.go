@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/observebase/observebase/internal/accessrequests"
+	"github.com/observebase/observebase/internal/actionrequests"
 	"github.com/observebase/observebase/internal/actions"
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/alertrules"
@@ -178,6 +179,7 @@ func (s *integrations) apiRoutes(open eventStreams, oauthServer *mcpauth.Server,
 		discoveryhttp.NewHandler(s.tools, s.proxy, s.logger),
 		datasourceadmin.NewHandler(s.datasourceAdmin, s.logger),
 		s.features.mcpSources.routes(inboundmcp.NewHandler(s.mcpSources, s.logger)),
+		s.features.mcpSources.routes(actionrequests.NewHandler(s.actionRequests, s.logger)),
 		s.module.routes(modelproviders.NewHandler(s.providers, s.logger)),
 		open.tail,
 		signals.NewHandler(s.signals, s.logger),

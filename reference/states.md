@@ -165,6 +165,28 @@ A custom agent is a named set of instructions, scope, tools, model and budget th
 | `reachable` | `unreachable` | `active` | `custom_agent.reachable` | server |
 | `delete` | `active`, `paused`, `paused_budget`, `paused_admin`, `stopped_lost_access`, `unreachable` | - | `custom_agent.delete` | requester, admin |
 
+## Action request
+
+An action request is one call of an MCP source's tool that may write, with its exact arguments, returned by `GET /api/v1/action-requests/{id}`. It runs only after a user approves it.
+
+| State | Meaning | Actions |
+| --- | --- | --- |
+| `waiting` | The call waits for a user to approve or reject it. Nothing has been sent to the server. | `approve`, `reject` |
+| `running` | A user approved the call and it is being sent, once. | - |
+| `succeeded` | The server answered that the call worked; the result is kept. Final. | - |
+| `failed` | The call was not sent, or the server answered that it failed. Final. | - |
+| `unknown` | The call was sent and no answer came back, so it may have run. It is never sent again. Final. | - |
+| `rejected` | A user rejected the call. It was not sent. Final. | - |
+| `expired` | Nobody decided within an hour. It was not sent. Final. | - |
+
+| Action | From | To | Event | By |
+| --- | --- | --- | --- | --- |
+| `propose` | - | `waiting` | `action_request.opened` | requester |
+| `approve` | `waiting` | `running` | `action_request.approved` | editor, admin |
+| `reject` | `waiting` | `rejected` | `action_request.rejected` | requester, editor, admin |
+| `expire` | `waiting` | `expired` | `action_request.expired` | server |
+| `finish` | `running` | `succeeded`, `failed`, `unknown` | `action_request.succeeded` or `action_request.failed` or `action_request.unknown` | server |
+
 ## Proposal
 
 A proposal is a change to a dashboard that someone who can edit merges or discards, returned by `GET /api/v1/proposals/{id}`.

@@ -30,6 +30,7 @@ type Task struct {
 	TimeZone      string
 	AsOf          *time.Time
 	Withheld      bool
+	Knowledge     []tools.BriefKnowledge
 	Pointer       Pointer
 
 	Datasources []string

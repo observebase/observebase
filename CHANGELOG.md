@@ -8,6 +8,8 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
+- Agents read the workspace's runbooks and lessons.
+  A run starts with the titles of those that fit its services and its request, and an agent can suggest a new one, which a user merges.
 - Set the SMTP server that sends the workspace's email, and send a test email to a user or a user group.
   The server tries a failed email again for 24 hours and lists what became of each one.
   In the API these are `/mail-server` and `/notifications`; in the CLI, `observebase mail-server` and `observebase notifications`.

@@ -149,7 +149,7 @@ Every path is under `/api/v1`.
 | `GET /access-requests` | `list_access_requests` | `observebase access requests` |
 | `POST /access-requests` | `request_comment_access` | `observebase access request` |
 | `GET /action-requests` | Planned | Planned |
-| `GET /action-requests/{id}` | Planned | Planned |
+| `GET /action-requests/{id}` | `get_action_request` | Planned |
 | `POST /action-requests/{id}/approve` | Human-only: [Approving an action](#approving-an-action) | Human-only: [Approving an action](#approving-an-action) |
 | `POST /action-requests/{id}/reject` | Human-only: [Approving an action](#approving-an-action) | Human-only: [Approving an action](#approving-an-action) |
 | `GET /activity` | `list_activity` | `observebase activity` |
@@ -571,6 +571,7 @@ These MCP tools have no API operation of their own.
 | `get_run_brief` | Only an agent claims a run and works on it, over MCP. |
 | `get_spec_guide` | It is the guide an agent reads before it writes a dashboard; a person reads the docs. |
 | `list_mcp_sources` | It lists the outside MCP servers an agent may call; an Admin sees them with `observebase mcp-sources list`. |
+| `propose_action` | It asks a user to approve one call of an outside MCP server's tool; a person calls that server directly. |
 | `release_run` | Only an agent claims a run and works on it, over MCP. |
 | `report_run` | Only an agent claims a run and works on it, over MCP. |
 | `show_panel` | It draws a panel inside an MCP client's own window; a person opens the panel. |

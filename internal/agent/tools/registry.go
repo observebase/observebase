@@ -224,6 +224,7 @@ type Deps struct {
 	ModelListQueue ModelListQueue
 	DraftAsker     DraftAsker
 	MCPSources     MCPSources
+	Actions        ActionRequests
 	Models         catalogue.Source
 	PublicLinks    *public.Service
 	Links          links.Base
@@ -413,11 +414,6 @@ func WithRun(ctx context.Context, run Run) context.Context {
 func RunFrom(ctx context.Context) (Run, bool) {
 	run, ok := ctx.Value(runKey{}).(Run)
 	return run, ok
-}
-
-func InReadOnlyRun(ctx context.Context) bool {
-	run, inRun := RunFrom(ctx)
-	return inRun && run.Mode.ReadOnly()
 }
 
 type handler func(ctx context.Context, input json.RawMessage) (Result, error)
@@ -679,6 +675,7 @@ var runEnding = []error{
 	errClaimsNotConfigured,
 	errRunKindsNotConfigured,
 	errMCPSourcesNotConfigured,
+	errActionsNotConfigured,
 }
 
 func endsRun(ctx context.Context, err error) bool {

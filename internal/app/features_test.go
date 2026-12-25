@@ -49,7 +49,7 @@ func areas() []area {
 		{
 			setting: config.KeyMCPSources, env: "OBSERVEBASE_MCP_SOURCES",
 			signedIn: []probe{{http.MethodGet, "/api/v1/mcp-sources", ""}, {http.MethodPost, "/api/v1/mcp-sources", `{}`}, {http.MethodGet, "/api/v1/mcp-sources/none/tools", ""}},
-			tools:    []string{"list_mcp_sources", "find_mcp_tools", "call_mcp_tool"},
+			tools:    []string{"list_mcp_sources", "find_mcp_tools", "call_mcp_tool", "propose_action", "get_action_request"},
 		},
 		{
 			setting: config.KeyMCPServer, env: "OBSERVEBASE_MCP_SERVER",

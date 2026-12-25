@@ -32,6 +32,8 @@ const dataReadTools: ReadonlySet<string> = new Set([
 
 export const sweepTools: ReadonlySet<string> = new Set(["read_series"])
 
+const requestTools: ReadonlySet<string> = new Set(["propose_action"])
+
 const reactionTools: ReadonlySet<string> = new Set(["react", "unreact"])
 
 export function isReaction(tool: string): boolean {
@@ -49,6 +51,9 @@ export function readsData(tool: string): boolean {
 export function offersWrite(specs: readonly ToolSpec[]): boolean {
   return specs.some(
     (spec) =>
-      spec.readOnly === false && !isSave(spec.name) && !isReaction(spec.name)
+      spec.readOnly === false &&
+      !isSave(spec.name) &&
+      !isReaction(spec.name) &&
+      !requestTools.has(spec.name)
   )
 }

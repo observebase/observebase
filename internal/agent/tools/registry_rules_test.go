@@ -229,7 +229,7 @@ func registerProbe(change func(*Tool)) (panicked any) {
 func TestEveryToolHintFollowsWhatItDoes(t *testing.T) {
 	t.Parallel()
 	reads := []string{"aggregate", "backtest", "call", "change", "compare", "describe", "diff", "draft", "find", "get", "lint", "list", "log", "logs", "measure", "note", "preview", "query", "read", "recheck", "sample", "search", "show", "trace", "whats"}
-	writes := []string{"add", "apply", "archive", "claim", "conclude", "continue", "create", "duplicate", "finish", "import", "keep", "make", "move", "open", "pause", "pin", "post", "publish", "react", "release", "reopen", "reply", "report", "request", "rerun", "resolve", "resume", "retry", "run", "save", "share", "start", "suggest", "unarchive", "unpin", "unreact"}
+	writes := []string{"add", "apply", "archive", "claim", "conclude", "continue", "create", "duplicate", "finish", "import", "keep", "make", "move", "open", "pause", "pin", "post", "propose", "publish", "react", "release", "reopen", "reply", "report", "request", "rerun", "resolve", "resume", "retry", "run", "save", "share", "start", "suggest", "unarchive", "unpin", "unreact"}
 	overwrites := []string{"arrange", "cancel", "clear", "discard", "edit", "merge", "rename", "restore", "set", "update"}
 	deletes := regexp.MustCompile(`(^|_)(delete|remove|drop|purge|destroy|revoke|erase)(_|$)`)
 
@@ -268,7 +268,7 @@ func TestEveryToolHintFollowsWhatItDoes(t *testing.T) {
 
 func TestToolsOfferedInInvestigationsAndChatQuestionsOnly(t *testing.T) {
 	t.Parallel()
-	if got := slices.Sorted(maps.Keys(contextReads)); !slices.Equal(got, []string{"call_mcp_tool", "find_mcp_tools", "list_mcp_sources"}) {
+	if got := slices.Sorted(maps.Keys(contextReads)); !slices.Equal(got, []string{"call_mcp_tool", "find_mcp_tools", "get_action_request", "list_mcp_sources", "propose_action"}) {
 		t.Errorf("contextReads = %v", got)
 	}
 	r := registry(true)
@@ -287,18 +287,6 @@ func TestToolsOfferedInInvestigationsAndChatQuestionsOnly(t *testing.T) {
 	res, ok := offered(toolByName(t, r, nameListMCPSources), Run{Mode: ModeCreate}, true)
 	if ok || !strings.Contains(res.Content.(errorBody).Message, "works only in an investigation or a chat question") {
 		t.Errorf("list_mcp_sources in a build = %+v", res)
-	}
-}
-
-func TestOnlyCreateAndReviseRunsAreNotReadOnly(t *testing.T) {
-	t.Parallel()
-	for mode, want := range map[Mode]bool{ModeCreate: false, ModeRevise: false, ModeSuggest: true, ModeInvestigate: true, "": true} {
-		if got := InReadOnlyRun(WithRun(t.Context(), Run{Mode: mode})); got != want {
-			t.Errorf("a run in mode %q reads only = %v, want %v", mode, got, want)
-		}
-	}
-	if InReadOnlyRun(t.Context()) {
-		t.Error("a call outside a run counts as a read-only run")
 	}
 }
 
@@ -448,7 +436,7 @@ func TestEveryToolThatWritesSaysHowItsWriteIsRecorded(t *testing.T) {
 		"finish_run": "run.finish", "import_grafana_dashboard": "dashboard.create", "keep_block": "observation.block_keep", "make_dashboard": "dashboard.create",
 		"merge_agent_draft": "custom_agent.create", "merge_proposal": "proposal.merge", "move_dashboard": "dashboard.move", "move_observation": "observation.move",
 		"open_chat": "chat.create", "open_thread": "thread.open", "pause_custom_agent": "custom_agent.pause", "pin_dashboard": itsCall, "pin_observation": "observation.update",
-		"pin_run": "run.update", "post_message": "thread.message", "publish_rca": "observation.publish", "react": itsCall, "release_run": "run.release",
+		"pin_run": "run.update", "post_message": "thread.message", "propose_action": "action_request.open", "publish_rca": "observation.publish", "react": itsCall, "release_run": "run.release",
 		"rename_folder": "folder.rename", "rename_run": "run.update", "reopen_observation": "observation.reopen", "reopen_thread": "thread.reopen",
 		"request_comment_access": "access_request.open", "rerun_run": "run.queue", "resolve_observation": "observation.resolve", "resolve_thread": "thread.resolve",
 		"restore_dashboard_version": "dashboard.restore", "resume_custom_agent": "custom_agent.resume", "retry_run": "run.queue", "run_custom_agent": "custom_agent.run",

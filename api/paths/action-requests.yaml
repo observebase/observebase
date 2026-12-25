@@ -59,6 +59,8 @@ action-requests-id:
   get:
     operationId: getActionRequest
     x-audit: { none: "read of one record; its decision and result are recorded" }
+    x-surfaces:
+      mcp: [get_action_request]
     summary: Read one action request with its exact arguments and its result.
     responses:
       "200":

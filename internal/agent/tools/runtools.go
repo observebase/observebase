@@ -101,9 +101,11 @@ var leftOutOfRuns = map[string]string{
 }
 
 var contextReads = map[string]string{
-	nameListMCPSources: reasonContext,
-	nameCallMCPTool:    reasonContext,
-	nameFindMCPTools:   reasonContext,
+	nameListMCPSources:   reasonContext,
+	nameCallMCPTool:      reasonContext,
+	nameFindMCPTools:     reasonContext,
+	nameProposeAction:    reasonContext,
+	nameGetActionRequest: reasonContext,
 }
 
 var creatingWrites = map[string]bool{
@@ -252,6 +254,7 @@ var writeTargets = map[string]func(json.RawMessage) []Target{
 	nameUnarchiveRun:         fieldTarget(TargetRun, "id"),
 	nameReact:                reactedMessage,
 	nameUnreact:              reactedMessage,
+	nameProposeAction:        newObject,
 }
 
 var userStateWrites = map[string]bool{
@@ -320,7 +323,7 @@ func writeScopeViolation(tool string, run Run, scope WriteScope, targets []Targe
 		return scopeRefusal(tool, fmt.Sprintf("this run already created %d objects, the most it may track", MaxCreatedIDs))
 	case user && !run.Chat():
 		return scopeRefusal(tool, "it changes the requester's own pins, inbox or run list, which only a chat run may do")
-	case !user && !IsReaction(tool) && run.privateAsk():
+	case !user && !IsReaction(tool) && tool != nameProposeAction && run.privateAsk():
 		return scopeRefusal(tool, "a private ask writes nothing shared; ask in a thread on the page, or do it on the page")
 	}
 	for _, target := range targets {

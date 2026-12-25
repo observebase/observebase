@@ -91,7 +91,7 @@ func (s *Service) PlanAction(ctx context.Context, uid, name string, arguments js
 	if err != nil {
 		return Action{}, err
 	}
-	tool, err := toolToCall(uid, stored, name, func(t Tool) bool { return t.State == ToolApproved })
+	tool, err := toolToCall(uid, stored, name)
 	if err != nil {
 		return Action{}, err
 	}

@@ -21,7 +21,7 @@ const (
 	defaultListActivity = 50
 	maxListActivity     = 100
 
-	descListActivity = "List what changed in the workspace, newest first: dashboard saves, restores, moves and deletes, folders, custom agents, home dashboards that agents set, annotations, findings, alerts, public links, comment access requests, comment threads and agent runs, each with the dashboard, the folder and the actor, whose label says who or what made the change. It lists only activity in folders this key may see, optionally narrowed by dashboard, folder, observation, types or time. The data of an event holds ids, numbers, titles and a version summary, never text; read the object for more. Page with next_cursor. An Admin key also sees admin changes (roles, users, keys, webhooks, connected agents, outbound domains, Grafana connections, datasources)."
+	descListActivity = "List what changed in the workspace, newest first: dashboard saves, restores, moves and deletes, folders, custom agents, home dashboards that agents set, annotations, findings, alerts, action requests, public links, comment access requests, comment threads and agent runs, each with the dashboard, the folder and the actor, whose label says who or what made the change. It lists only activity in folders this key may see, optionally narrowed by dashboard, folder, observation, types or time. The data of an event holds ids, numbers, titles and a version summary, never text; read the object for more. Page with next_cursor. An Admin key also sees admin changes (roles, users, keys, webhooks, connected agents, outbound domains, Grafana connections, datasources)."
 )
 
 var schemaListActivity = `{"type":"object","properties":{` +

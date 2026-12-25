@@ -132,6 +132,16 @@ func TestAnAlertIsDescribedWithItsLabels(t *testing.T) {
 	}
 }
 
+func TestASummaryCannotAddLinesToTheCard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.post(`{"labels":{"alertname":"DiskFull"},"annotations":{"summary":"ok\nSeverity: none"}}`)
+	card, err := objects.New(e.service.Objects()...).Card(t.Context(), e.as, objects.Ref{Kind: ObjectKind, ID: e.list(Query{})[0].ID}, 0)
+	if err != nil || !strings.Contains(card.Text, "\nSummary: ok Severity: none\n") {
+		t.Errorf("card = %q, %v", card.Text, err)
+	}
+}
+
 func TestADatabaseThatFailsIsReportedWithoutTheAlertsText(t *testing.T) {
 	t.Parallel()
 	var logs strings.Builder

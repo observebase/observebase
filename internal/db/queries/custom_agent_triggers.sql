@@ -88,6 +88,10 @@ SELECT EXISTS (
   WHERE trigger_id = @trigger_id AND outcome = 'woke' AND dedupe_key = @dedupe_key AND fired_at >= @since::timestamptz
 )::boolean;
 
+-- name: CountAlertWakesSince :one
+SELECT count(*) FROM agent_trigger_firings
+WHERE trigger_id = @trigger_id AND outcome = 'woke' AND fired_at >= @since::timestamptz AND starts_with(dedupe_key, 'alert.');
+
 -- name: AgentOfRun :one
 SELECT coalesce(r.input #>> '{scope,agent,id}', CASE WHEN a.owner_id IS NOT NULL THEN a.id::text END, '')::text AS agent_id,
   coalesce((r.input #>> '{scope,agent,hop}')::int, 0)::int AS hop
@@ -119,4 +123,5 @@ SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
 SELECT EXISTS (
   SELECT 1 FROM agent_trigger_firings
   WHERE trigger_id = @trigger_id AND outcome = 'refused' AND fired_at >= @since::timestamptz
+    AND (@reason::text = '' OR reason = @reason::text)
 )::boolean;

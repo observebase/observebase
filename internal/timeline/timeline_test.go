@@ -2,6 +2,7 @@ package timeline_test
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -101,6 +102,10 @@ func clock(at string) string {
 	return time.Now().UTC().Add(-24*time.Hour).Format(time.DateOnly) + "T" + at + ":00Z"
 }
 
+func alertChanges(entries string) string {
+	return regexp.MustCompile(`, recovery [0-9:]+`).ReplaceAllString(entries, "")
+}
+
 func TestAnAlertThatARunIsAboutIsFollowedInItsObservation(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -115,13 +120,13 @@ func TestAnAlertThatARunIsAboutIsFollowedInItsObservation(t *testing.T) {
 	}
 	e.report("resolved", clock("10:00"), clock("10:20"))
 	e.report("firing", clock("11:00"), "")
-	if got := e.entries(observation); got != "alert_opened 10:00, alert_resolved 10:20, alert_opened 11:00" {
+	if got := alertChanges(e.entries(observation)); got != "alert_opened 10:00, alert_resolved 10:20, alert_opened 11:00" {
 		t.Errorf("after it fired again = %q", got)
 	}
 	e.d.Exec(t, `UPDATE observations SET state = 'resolved', summary = 'done', resolved_at = now() WHERE id = $1`, observation)
 	e.report("resolved", clock("11:00"), clock("11:20"))
 	e.report("firing", clock("12:00"), "")
-	if got := e.entries(observation); got != "alert_opened 10:00, alert_resolved 10:20, alert_opened 11:00, alert_resolved 11:20" {
+	if got := alertChanges(e.entries(observation)); got != "alert_opened 10:00, alert_resolved 10:20, alert_opened 11:00, alert_resolved 11:20" {
 		t.Errorf("after the observation was resolved = %q", got)
 	}
 	if got := e.entries(other); got != "" {
@@ -159,7 +164,7 @@ func TestAResultAboutAnAlertGoesOnceToEachObservationThatHoldsIt(t *testing.T) {
 	}
 	entry := timeline.Entry{Kind: timeline.KindRecovery, At: at, Outcome: "recovered", Text: "Back\n  to " + strings.Repeat("é", 600), Key: "recovery:1", Actor: actor.Of(e.sender, origin.Origin{}, "")}
 	for range 2 {
-		if err := timeline.AddToAlert(t.Context(), e.d.Queries(), alert, entry); err != nil {
+		if err := timeline.AddToAlert(t.Context(), e.d.Queries(), alert, at, entry); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -170,7 +175,7 @@ func TestAResultAboutAnAlertGoesOnceToEachObservationThatHoldsIt(t *testing.T) {
 	}
 	ruled := entry
 	ruled.At, ruled.Key, ruled.Actor.Kind = at.Add(time.Minute), "recovery:2", actor.KindAlertRule
-	if err := timeline.AddToAlert(t.Context(), e.d.Queries(), alert, ruled); err != nil {
+	if err := timeline.AddToAlert(t.Context(), e.d.Queries(), alert, at, ruled); err != nil {
 		t.Errorf("an entry by an alert rule: %v", err)
 	}
 	var text string
@@ -198,7 +203,7 @@ func TestAnEntryThatCannotBeStoredIsAnError(t *testing.T) {
 	} {
 		add := timeline.Add
 		if entry.Kind == timeline.KindRecovery {
-			if timeline.AddToAlert(ctx, q, alert, entry) == nil {
+			if timeline.AddToAlert(ctx, q, alert, time.Now(), entry) == nil {
 				t.Errorf("%s was stored on an alert", name)
 			}
 			continue
@@ -212,7 +217,7 @@ func TestAnEntryThatCannotBeStoredIsAnError(t *testing.T) {
 		"hold":    timeline.HoldReports(ctx, q, alert, []string{"x"}),
 		"changed": timeline.AlertChanged(ctx, q, alert),
 		"opened":  timeline.RunOpened(ctx, q, observation, alert),
-		"add":     timeline.AddToAlert(ctx, q, alert, timeline.Entry{}),
+		"add":     timeline.AddToAlert(ctx, q, alert, time.Now(), timeline.Entry{}),
 	} {
 		if err == nil {
 			t.Errorf("%s: no error without a table", name)

@@ -16,6 +16,7 @@ import (
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/timeline"
 	"github.com/observebase/observebase/internal/usertext"
 )
 
@@ -73,6 +74,13 @@ func GiveVerdict(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, on Verd
 		return nil
 	case err != nil:
 		return fmt.Errorf("read the alert of a verdict: %w", err)
+	}
+	err = timeline.Add(ctx, q, timeline.Entry{
+		ObservationID: observationID, Kind: timeline.KindVerdict, At: time.Now(), Text: on.Verdict.Reason, Outcome: on.Verdict.Action,
+		AlertID: alert.ID, RunID: runID, Key: "verdict:" + runID.String(), Actor: by,
+	})
+	if err != nil {
+		return err
 	}
 	if err := q.InsertAlertVerdict(ctx, dbsqlc.InsertAlertVerdictParams{RunID: runID, AlertID: alert.ID, Verdict: on.Verdict.Action, Reason: on.Verdict.Reason}); err != nil {
 		return fmt.Errorf("store a verdict: %w", err)

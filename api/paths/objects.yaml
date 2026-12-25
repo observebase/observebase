@@ -16,7 +16,7 @@ objects-card:
         required: true
         schema:
           type: string
-          enum: [alert, answer, block, chat, dashboard, datasource, observation, panel, proposal, custom_agent, saved_search, service, thread]
+          enum: [alert, answer, block, chat, dashboard, datasource, observation, panel, proposal, custom_agent, saved_search, knowledge, service, thread]
       - name: id
         in: query
         required: true

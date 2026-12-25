@@ -183,6 +183,10 @@ paths:
     $ref: "./paths/dashboards.yaml#/dashboards-id-diff"
   /dashboards/{id}/proposals:
     $ref: "./paths/proposals.yaml#/dashboards-id-proposals"
+  /knowledge:
+    $ref: "./paths/knowledge.yaml#/knowledge"
+  /knowledge/{id}:
+    $ref: "./paths/knowledge.yaml#/knowledge-id"
   /proposals/{id}:
     $ref: "./paths/proposals.yaml#/proposals-id"
   /proposals/{id}/merge:
@@ -5099,6 +5103,170 @@ components:
         next_cursor:
           type: string
           nullable: true
+    KnowledgeContent:
+      type: object
+      additionalProperties: false
+      required: [kind, title, body]
+      properties:
+        kind:
+          type: string
+          enum: [runbook, lesson]
+          description: "`runbook` holds steps to follow, `lesson` something learned."
+        title:
+          type: string
+          description: 1 to 120 visible characters on one line.
+        body:
+          type: string
+          description: 1 to 8000 characters of Markdown.
+        services:
+          type: array
+          maxItems: 10
+          description: The services the entry is about, by name.
+          items:
+            type: string
+    KnowledgeSummary:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, services, version, author, approved_by, source_path, source_gone, created_at, updated_at, allowed_actions]
+      description: A runbook or a lesson without its text.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [runbook, lesson]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        services:
+          type: array
+          maxItems: 10
+          description: The services the entry is about, by name.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        version:
+          type: integer
+          minimum: 1
+        author:
+          $ref: "#/components/schemas/Actor"
+        approved_by:
+          type: string
+          nullable: true
+          description: The name of the user who last saved or merged the text. Null for an entry from a file.
+        source_path:
+          type: string
+          nullable: true
+          description: The file in the provisioning directory that the entry comes from.
+        source_gone:
+          type: boolean
+          description: True once that file is gone. Agents don't get such an entry at the start of a run.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          uniqueItems: true
+          description: What the caller may do now.
+          items:
+            type: string
+            enum: [edit, delete, suggest]
+    KnowledgeEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, services, version, author, approved_by, source_path, source_gone, created_at, updated_at, allowed_actions, body]
+      description: A runbook or a lesson.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [runbook, lesson]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        services:
+          type: array
+          maxItems: 10
+          description: The services the entry is about, by name.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        version:
+          type: integer
+          minimum: 1
+        author:
+          $ref: "#/components/schemas/Actor"
+        approved_by:
+          type: string
+          nullable: true
+          description: The name of the user who last saved or merged the text. Null for an entry from a file.
+        source_path:
+          type: string
+          nullable: true
+          description: The file in the provisioning directory that the entry comes from.
+        source_gone:
+          type: boolean
+          description: True once that file is gone. Agents don't get such an entry at the start of a run.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          uniqueItems: true
+          description: What the caller may do now.
+          items:
+            type: string
+            enum: [edit, delete, suggest]
+        body:
+          type: string
+          minLength: 1
+          maxLength: 8000
+          description: Markdown.
+    KnowledgeList:
+      type: object
+      additionalProperties: false
+      required: [knowledge, next_cursor, can_create, can_suggest]
+      properties:
+        knowledge:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/KnowledgeSummary"
+        next_cursor:
+          type: string
+          nullable: true
+        can_create:
+          type: boolean
+          description: The caller may add an entry.
+        can_suggest:
+          type: boolean
+          description: The caller may suggest an entry.
+    KnowledgeChanged:
+      type: object
+      additionalProperties: false
+      required: [error, code, version]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [knowledge_changed]
+        version:
+          type: integer
+          minimum: 1
     ProposalCreated:
       type: object
       additionalProperties: false
@@ -15531,6 +15699,28 @@ components:
             $ref: "#/components/schemas/Error"
     ProposalForbidden:
       description: "`forbidden_role`, or `propose_mode` for a connected agent that can only propose."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    KnowledgeForbidden:
+      description: "`forbidden_role`, or `user_session_required` for an agent, a service account or a connection in propose mode."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    KnowledgeConflict:
+      description: |-
+        - `knowledge_changed`: the entry has another version than the one sent.
+        - `provisioned`: the entry comes from a file in the provisioning directory.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/KnowledgeChanged"
+              - $ref: "#/components/schemas/Error"
+    InvalidKnowledge:
+      description: "`invalid_knowledge`: a field is missing, too long or has refused characters."
       content:
         application/json:
           schema:

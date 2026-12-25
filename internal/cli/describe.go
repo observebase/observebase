@@ -35,9 +35,9 @@ type cardBody struct {
 func (a *app) describeCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "describe <kind> <id> [--dashboard <id>] [--observation <id>] [--datasource <uid>] [--budget 2000]",
-		Short: "Print the card of one dashboard, panel, observation, block, proposal, answer, saved search, datasource, service or custom agent",
+		Short: "Print the card of one dashboard, panel, observation, block, proposal, answer, saved search, knowledge entry, datasource, service or custom agent",
 		Long: "describe prints an object's card: its title, a short text, the objects it links to and its state with the actions you may take.\n" +
-			"kind is dashboard, panel, observation, block, proposal, answer, saved_search, datasource, service, custom_agent, chat or thread; a datasource's id is its uid and a service's id is its name.\n" +
+			"kind is dashboard, panel, observation, block, proposal, answer, saved_search, knowledge, datasource, service, custom_agent, chat or thread; a datasource's id is its uid and a service's id is its name.\n" +
 			"A panel needs --dashboard and a block --observation; a service may take --datasource, and is then found only if that datasource lists it.\n" +
 			"An object you cannot read answers not found, the same as an unknown id.",
 		Example: "  observebase describe dashboard 0190a5c0-0000-7000-8000-000000000001\n" +

@@ -1,6 +1,10 @@
 package workspaces
 
 import (
+	"context"
+
+	"github.com/google/uuid"
+
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/lifecycle"
 	"github.com/observebase/observebase/internal/workspace"
@@ -47,3 +51,8 @@ var (
 	ValidSlug           = workspacepath.ValidSlug
 	ReservedSettingKeys = workspacesettings.ReservedKeys
 )
+
+func IDFrom(ctx context.Context) (uuid.UUID, bool) {
+	w, ok := workspace.From(ctx)
+	return w.ID, ok
+}

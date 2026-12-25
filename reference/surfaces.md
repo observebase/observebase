@@ -138,7 +138,7 @@ Only a person opening a dashboard counts as a view.
 ### Approving an action
 
 A user approves or rejects an action in the browser, where they see the exact call.
-No agent, key, MCP tool or CLI command decides on one.
+No agent, key, MCP tool or CLI command decides on one, or changes which approvals it needs.
 
 ## Operations
 
@@ -148,6 +148,8 @@ Every path is under `/api/v1`.
 | --- | --- | --- |
 | `GET /access-requests` | `list_access_requests` | `observebase access requests` |
 | `POST /access-requests` | `request_comment_access` | `observebase access request` |
+| `GET /action-approval-rules` (Enterprise only) | Human-only: [Approving an action](#approving-an-action) | Human-only: [Approving an action](#approving-an-action) |
+| `PUT /action-approval-rules` (Enterprise only) | Human-only: [Approving an action](#approving-an-action) | Human-only: [Approving an action](#approving-an-action) |
 | `GET /action-requests` | Planned | Planned |
 | `GET /action-requests/{id}` | `get_action_request` | Planned |
 | `POST /action-requests/{id}/approve` | Human-only: [Approving an action](#approving-an-action) | Human-only: [Approving an action](#approving-an-action) |

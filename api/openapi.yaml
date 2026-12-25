@@ -145,6 +145,8 @@ paths:
     $ref: "./paths/audit.yaml#/audit-export"
   /search:
     $ref: "./paths/search.yaml#/search"
+  /action-approval-rules:
+    $ref: "./paths/action-approval-rules.yaml#/action-approval-rules"
   /action-requests:
     $ref: "./paths/action-requests.yaml#/action-requests"
   /action-requests/{id}:
@@ -2565,6 +2567,67 @@ components:
           items:
             type: string
             enum: [approve, reject]
+    ActionApprovalRule:
+      type: object
+      additionalProperties: false
+      required: [source, only_destructive, approvers, user_group_ids, not_requester]
+      properties:
+        source:
+          type: string
+          nullable: true
+          description: The `uid` of the MCP source whose actions it covers. Null covers every source.
+        only_destructive:
+          type: boolean
+          description: Whether it covers only the tools that a source marks destructive. A tool without a mark is then not covered.
+        approvers:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: How many users have to approve.
+        user_group_ids:
+          type: array
+          maxItems: 20
+          description: Only members of these user groups count. Empty when anyone who may approve counts.
+          items:
+            type: string
+            format: uuid
+        not_requester:
+          type: boolean
+          description: >-
+            Whether the approval of the user who asked for the action doesn't count.
+            An action asked for with a service account's API key names no user, so nobody is left out there.
+    ActionApprovalRules:
+      type: object
+      additionalProperties: false
+      required: [revision, rules, updated_by, updated_at]
+      properties:
+        revision:
+          type: integer
+        rules:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ActionApprovalRule"
+        updated_by:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    ReplaceActionApprovalRulesRequest:
+      type: object
+      additionalProperties: false
+      required: [revision, rules]
+      properties:
+        revision:
+          type: integer
+          description: The `revision` that was read. The change is refused when another one came first.
+        rules:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ActionApprovalRule"
     ActionRequestList:
       type: object
       additionalProperties: false

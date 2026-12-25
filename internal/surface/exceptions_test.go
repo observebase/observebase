@@ -117,7 +117,7 @@ var (
 	}
 	actionDecisions = &rule{
 		title: "Approving an action",
-		why:   "A user approves or rejects an action in the browser, where they see the exact call. No agent, key, MCP tool or CLI command decides on one.",
+		why:   "A user approves or rejects an action in the browser, where they see the exact call. No agent, key, MCP tool or CLI command decides on one, or changes which approvals it needs.",
 	}
 	viewsUsersOnly = &rule{
 		title: "Dashboard views",
@@ -133,6 +133,8 @@ type missing struct{ mcp, cli *rule }
 
 var exceptions = map[string]missing{
 	"DELETE /annotations/{id}":                                        {mcp: noDelete},
+	"GET /action-approval-rules":                                      {mcp: actionDecisions, cli: actionDecisions},
+	"PUT /action-approval-rules":                                      {mcp: actionDecisions, cli: actionDecisions},
 	"GET /action-requests":                                            {mcp: notBuilt, cli: notBuilt},
 	"GET /action-requests/{id}":                                       {cli: notBuilt},
 	"POST /action-requests/{id}/approve":                              {mcp: actionDecisions, cli: actionDecisions},

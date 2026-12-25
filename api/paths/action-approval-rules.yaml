@@ -1,0 +1,65 @@
+action-approval-rules:
+  get:
+    operationId: getActionApprovalRules
+    x-edition: enterprise
+    x-audit: { none: "a settings read; settings reads are not recorded" }
+    summary: Read the rules that say which approvals an action needs.
+    description: >-
+      Admin only, in the Enterprise edition.
+      An action runs once every rule that covers it has its approvals.
+      Stored rules stay in force without a license, and nobody can change or remove them until it is renewed.
+      A rule whose user groups were all deleted blocks the actions that it covers until an Admin changes the rule.
+    responses:
+      "200":
+        description: The rules. `revision` is 0 before the first change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionApprovalRules"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  put:
+    operationId: replaceActionApprovalRules
+    x-edition: enterprise
+    x-audit: { action: action_approval_rules.update, target: { kind: action_approval_rules } }
+    summary: Replace the rules that say which approvals an action needs.
+    description: >-
+      Admin only, in a signed-in browser, in the Enterprise edition.
+      Requests that wait for approval follow the new rules at once.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ReplaceActionApprovalRulesRequest"
+    responses:
+      "200":
+        description: The rules after the change.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ActionApprovalRules"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "409":
+        description: "`rules_changed` when the revision is not the stored one, `license_read_only` (the license ended) or `not_licensed`."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

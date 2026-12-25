@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/observebase/observebase/ee/approvals"
 	"github.com/observebase/observebase/ee/audit"
 	"github.com/observebase/observebase/ee/datasourceaccess"
 	"github.com/observebase/observebase/ee/licensing"
@@ -31,7 +32,7 @@ func Set() extension.Set {
 func set(trust licensing.Trust) extension.Set {
 	e := &enterprise{trust: trust}
 	return extension.Set{
-		Name: "enterprise", Configure: e.configure, Migrations: []extension.MigrationSet{licensing.Migrations(), audit.Migrations(), datasourceaccess.Migrations(), scim.Migrations()}, Web: web(), Start: e.start, License: e.license,
+		Name: "enterprise", Configure: e.configure, Migrations: []extension.MigrationSet{licensing.Migrations(), audit.Migrations(), datasourceaccess.Migrations(), scim.Migrations(), approvals.Migrations()}, Web: web(), Start: e.start, License: e.license,
 	}
 }
 
@@ -99,9 +100,11 @@ func (e *enterprise) start(ctx context.Context, env extension.Env) (extension.Pa
 	if err := e.licenses.Start(ctx, env.Usage); err != nil {
 		return extension.Parts{}, err
 	}
+	rules := approvals.New(env.DB, e.licenses.MayChangeActionApprovals)
 	parts := extension.Parts{
-		API:  []extension.Registrar{licensing.NewHandler(e.licenses, env.Workspaces, e.enabled)},
-		Jobs: []extension.Job{{Name: "license_clock", Every: licensing.ClockInterval, Run: e.licenses.RecordClock}},
+		API:          []extension.Registrar{licensing.NewHandler(e.licenses, env.Workspaces, e.enabled), approvals.NewHandler(rules, env.Workspaces)},
+		ActionPolicy: rules.Policy,
+		Jobs:         []extension.Job{{Name: "license_clock", Every: licensing.ClockInterval, Run: e.licenses.RecordClock}},
 	}
 	if e.enabled.Workspaces {
 		service := workspaces.New(env.DB, env.Workspaces, e.licenses.AdmitWorkspace, env.Logger)

@@ -45,7 +45,7 @@ func (s *Service) instance(c *gin.Context) {
 
 func (s *Service) mcpURL(c *gin.Context) *url.URL {
 	if named, ok := workspace.Named(c.Request.Context()); ok {
-		return s.cfg.PublicURL.JoinPath(named.Base(), "mcp")
+		return s.cfg.PublicURL.JoinPath(named.Base(), "mcp") //nolint:gosec // the segment is a stored workspace slug
 	}
 	return s.cfg.PublicURL.JoinPath("mcp")
 }

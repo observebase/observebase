@@ -1,5 +1,5 @@
 {
-  "offered": {"chat_question":111,"create":108,"investigate":109,"investigate_with_loop":110,"revise":108,"suggest":72},
+  "offered": {"chat_question":112,"create":109,"investigate":110,"investigate_with_loop":111,"revise":109,"suggest":73},
   "tools": [
     {"name":"add_block","min_role":"viewer"},
     {"name":"aggregate_audit_events","min_role":"admin"},
@@ -46,6 +46,7 @@
     {"name":"get_home_dashboard","min_role":"viewer"},
     {"name":"get_knowledge","min_role":"viewer"},
     {"name":"get_observation","min_role":"viewer"},
+    {"name":"get_observation_timeline","min_role":"viewer"},
     {"name":"get_panels","min_role":"viewer"},
     {"name":"get_proposal","min_role":"viewer"},
     {"name":"get_rca","min_role":"viewer"},

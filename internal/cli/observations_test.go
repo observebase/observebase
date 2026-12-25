@@ -159,6 +159,12 @@ func TestObservations(t *testing.T) {
 		{name: "rcas refuses a bad revision", args: []string{"o", "rcas", id1, "0"}, code: 2, err: "\"0\" is not a revision; a revision is a positive number\n"},
 		{name: "rcas reports an unreadable list", args: []string{"o", "rcas", id1}, calls: []call{{req: "GET observations/" + id1 + "/rcas", reply: `[]`, loose: true}}, code: 1, err: unreadableJSON},
 		{name: "rcas reports an unreadable revision", args: []string{"o", "rcas", id1, "1"}, calls: []call{{req: "GET observations/" + id1 + "/rcas/1", reply: `[]`, loose: true}}, code: 1, err: unreadableJSON},
+		{
+			name:  "timeline lists what happened",
+			args:  []string{"o", "timeline", id1},
+			calls: []call{{req: "GET observations/" + id1 + "/timeline?limit=50", reply: `{"entries":[{"kind":"verdict","at":"` + at1 + `","text":"Errors go up","outcome":"act_now","actor":{"label":"Ada"}},{"kind":"alert_opened","at":"` + at1 + `","text":"HighErrorRate","outcome":null,"actor":null}],"next_cursor":null}`}},
+			out:   tab("TIME\tWHAT\tOUTCOME\tBY\tTEXT", "2026-01-02T03:04Z\tverdict\tact_now\tAda\tErrors go up", "2026-01-02T03:04Z\talert opened\t-\t-\tHighErrorRate"),
+		},
 		{name: "withdraw needs --yes", args: []string{"o", "withdraw", id1, "2"}, code: 2, err: "withdrawing revision 2 moves it to the trash for everyone; rerun with --yes\n"},
 		{name: "withdraw refuses a bad revision", args: []string{"o", "withdraw", id1, "x"}, code: 2, err: "\"x\" is not a revision; a revision is a positive number\n"},
 		{name: "withdraw deletes the revision", args: []string{"o", "withdraw", id1, "2", "--yes"}, calls: []call{{req: "DELETE observations/" + id1 + "/rcas/2", status: 204}}, out: "Withdrew revision 2 of " + id1 + "\n"},
@@ -169,7 +175,7 @@ func TestObservations(t *testing.T) {
 		{name: "dashboard refuses a bad block", args: []string{"o", "dashboard", id1, "--block", "b"}, code: 2, err: "\"b\" is not a valid id\n"},
 	})
 	var badIDs []cliCase
-	for _, args := range [][]string{{"o", "resolve", "x"}, {"o", "delete", "x"}, {"o", "keep", "x"}, {"o", "discard", "x"}, {"o", "publish", "x"}, {"o", "edit", "x"}, {"o", "move", "x"}, {"o", "reopen", "x"}, {"o", "rcas", "x"}, {"o", "withdraw", "x", "1"}, {"o", "pin", "x"}, {"o", "dashboard", "x"}, {"o", "arrange", "x", id1}} {
+	for _, args := range [][]string{{"o", "resolve", "x"}, {"o", "delete", "x"}, {"o", "keep", "x"}, {"o", "discard", "x"}, {"o", "publish", "x"}, {"o", "edit", "x"}, {"o", "move", "x"}, {"o", "reopen", "x"}, {"o", "rcas", "x"}, {"o", "timeline", "x"}, {"o", "withdraw", "x", "1"}, {"o", "pin", "x"}, {"o", "dashboard", "x"}, {"o", "arrange", "x", id1}} {
 		badIDs = append(badIDs, cliCase{name: strings.Join(args, " ") + " refuses a bad id", args: args, code: 2, err: "\"x\" is not a valid id\n"})
 	}
 	runCases(t, badIDs)

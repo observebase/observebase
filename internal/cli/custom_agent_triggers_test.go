@@ -143,8 +143,8 @@ func TestCustomAgentTriggers(t *testing.T) {
 		{name: "wakes refuses a bad agent id", args: []string{"agents", "wakes", "x"}, code: 2, err: "\"x\" is not a valid id\n"},
 		{
 			name:  "create sends every event scope and a rule interval",
-			args:  []string{"agents", "triggers", "create", id1, "--kind", "event", "--event-type", "run.failed", "--dashboard", id2, "--observation", id2},
-			calls: []call{{req: "POST custom-agents/" + id1 + "/triggers", body: `{"event":{"dashboard_id":"` + id2 + `","observation_id":"` + id2 + `","types":["run.failed"]},"kind":"event"}`, status: 201, reply: event}},
+			args:  []string{"agents", "triggers", "create", id1, "--kind", "event", "--event-type", "run.failed", "--dashboard", id2, "--observation", id2, "--alert-rule", id2},
+			calls: []call{{req: "POST custom-agents/" + id1 + "/triggers", body: `{"event":{"alert_rule_id":"` + id2 + `","dashboard_id":"` + id2 + `","observation_id":"` + id2 + `","types":["run.failed"]},"kind":"event"}`, status: 201, reply: event}},
 			out:   id3 + "  active\n", err: "Added trigger " + id3 + "\n",
 		},
 		{

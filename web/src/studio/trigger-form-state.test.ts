@@ -42,8 +42,33 @@ describe("createTriggerBody", () => {
     })
   })
 
+  it("keeps the alert rule that a trigger names", () => {
+    const trigger = {
+      kind: "event" as const,
+      event: { types: ["alert.opened" as const], alert_rule_id: id },
+    }
+    expect(createTriggerBody(triggerFormOfDraft(trigger))).toEqual({
+      body: trigger,
+    })
+    expect(triggerSentence(trigger, () => "")).toBe(
+      "Alert opened by one alert rule"
+    )
+  })
+
   it.each([
     [form({}), "Pick at least one event type."],
+    [
+      form({ eventTypes: ["alert.opened"], scopeKind: "alert_rule" }),
+      "Pick an alert rule.",
+    ],
+    [
+      form({
+        eventTypes: ["alert.opened", "dashboard.moved"],
+        scopeKind: "alert_rule",
+        scopeId: id,
+      }),
+      "An alert rule only opens and resolves alerts. Clear the other activity.",
+    ],
     [
       form({
         eventTypes: ["dashboard.moved"],

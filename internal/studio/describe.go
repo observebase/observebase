@@ -143,14 +143,14 @@ func covers(have, wanted []string) bool {
 type watch struct {
 	kind                                    string
 	types                                   []string
-	dashboard, folder, observation          string
+	dashboard, folder, observation, rule    string
 	datasource, signal, service, comparison string
 	threshold                               float64
 }
 
 func (w watch) same(other watch) bool {
 	return w.kind == other.kind && slices.Equal(w.types, other.types) &&
-		w.dashboard == other.dashboard && w.folder == other.folder && w.observation == other.observation &&
+		w.dashboard == other.dashboard && w.folder == other.folder && w.observation == other.observation && w.rule == other.rule &&
 		w.datasource == other.datasource && w.signal == other.signal && w.service == other.service &&
 		w.comparison == other.comparison && w.threshold == other.threshold
 }
@@ -164,7 +164,7 @@ func watchOf(kind string, filter []byte) (watch, bool) {
 		}
 		types := slices.Clone(event.Types)
 		slices.Sort(types)
-		return watch{kind: kind, types: types, dashboard: event.DashboardID, folder: event.FolderID, observation: event.ObservationID}, true
+		return watch{kind: kind, types: types, dashboard: event.DashboardID, folder: event.FolderID, observation: event.ObservationID, rule: event.AlertRuleID}, true
 	case KindRule:
 		rule := decodeFilter[RuleFilter](filter)
 		if rule == nil {

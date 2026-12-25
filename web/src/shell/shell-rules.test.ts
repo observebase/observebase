@@ -58,6 +58,7 @@ describe("visibleNavItems", () => {
       "Observations",
       "Alerts",
       "Dashboards",
+      "Knowledge",
       "Logs",
       "Traces",
       "Metrics",

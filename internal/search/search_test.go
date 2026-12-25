@@ -187,11 +187,15 @@ func TestSearchFindsEachKindOnlyWhereTheCallerMayLook(t *testing.T) {
 	saved := e.scalar(`INSERT INTO saved_searches (workspace_id, kind, title, datasource_uid, query, filters, time_from, time_to, folder_id, created_by_kind, created_by_id, created_by_name)
 VALUES ('00000000-0000-0000-0000-000000000001', 'logs', 'Checkout errors', 'loki', 'checkout', '{"columns":["msg"]}', 'now-1h', 'now', $1, 'user', gen_random_uuid(), 'Ed') RETURNING id::text`, general)
 
+	entry := e.scalar(`INSERT INTO knowledge (workspace_id, kind, title, body, created_by_kind, created_by_id, created_by_name, approved_by_id, approved_by_name)
+VALUES ('00000000-0000-0000-0000-000000000001', 'runbook', 'Checkout pool', 'restart checkout', 'user', gen_random_uuid(), 'Ed', gen_random_uuid(), 'Ed') RETURNING id::text`)
+
 	want := map[Kind][]string{
 		KindDashboard:   {dash + " /d/" + dash + "/checkout-latency"},
 		KindAnnotation:  {annotation + " /d/" + dash + "/checkout-latency?from=1772365500000&to=1772367300000", loose + " "},
 		KindObservation: {observation + " /o/" + observation},
 		KindComment:     {comment + " /d/" + dash + "/checkout-latency"},
+		KindKnowledge:   {entry + " /knowledge/" + entry},
 		KindSavedSearch: {saved + " /logs/loki?cols=msg&from=now-1h&q=checkout&to=now"},
 	}
 	for kind, expected := range want {
@@ -218,8 +222,8 @@ VALUES ('00000000-0000-0000-0000-000000000001', 'logs', 'Checkout errors', 'loki
 		t.Errorf("comment = %+v %+v", c, c.Target)
 	}
 	_, all, _ := e.search("Ed", "q=chec")
-	if len(all.Results) != 6 {
-		t.Errorf("a prefix finds %d results, want 6 without the hidden dashboard", len(all.Results))
+	if len(all.Results) != 7 {
+		t.Errorf("a prefix finds %d results, want 7 without the hidden dashboard", len(all.Results))
 	}
 
 	var seen []string
@@ -238,8 +242,13 @@ VALUES ('00000000-0000-0000-0000-000000000001', 'logs', 'Checkout errors', 'loki
 		query = "q=checkout&limit=4&cursor=" + *page.NextCursor
 	}
 	slices.Sort(seen)
-	if len(seen) != 6 || len(slices.Compact(seen)) != 6 {
+	if len(seen) != 7 || len(slices.Compact(seen)) != 7 {
 		t.Errorf("paging returns %v", seen)
+	}
+
+	e.d.Exec(t, `INSERT INTO folder_permissions (workspace_id, folder_id, group_name, level) SELECT workspace_id, id, 'sre', 'view' FROM folders WHERE general`)
+	if code, body, raw := e.search("Ed", "q=checkout&kind=knowledge&limit=1"); code != http.StatusOK || len(body.Results) != 0 || body.NextCursor != nil {
+		t.Errorf("without View on the General folder: %d %s", code, raw)
 	}
 }
 
@@ -252,7 +261,7 @@ func TestSearchRefusesABadRequest(t *testing.T) {
 		status    int
 		want      string
 	}{
-		{"Ed", "q=cpu&kind=panel", 400, `{"error":"kind must be one of dashboard, observation, annotation, comment, saved_search","code":"invalid_request"}`},
+		{"Ed", "q=cpu&kind=panel", 400, `{"error":"kind must be one of dashboard, observation, annotation, comment, saved_search, knowledge","code":"invalid_request"}`},
 		{"Ed", "q=cpu&limit=51", 400, `{"error":"limit must be an integer from 1 to 50","code":"invalid_request"}`},
 		{"Ed", "q=", 400, `{"error":"q must be 1 to 200 characters","code":"invalid_request"}`},
 		{"Ed", "q=cpu&cursor=zz", 400, `{"error":"cursor is not valid","code":"invalid_request"}`},

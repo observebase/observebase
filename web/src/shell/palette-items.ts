@@ -76,6 +76,7 @@ export type PaletteGroup = {
     | "Comments"
     | "Annotations"
     | "Saved searches"
+    | "Knowledge"
     | "Actions"
     | "Search"
     | "Help"
@@ -139,6 +140,7 @@ const serverGroups = [
   { value: "Comments", kind: "comment" },
   { value: "Annotations", kind: "annotation" },
   { value: "Saved searches", kind: "saved_search" },
+  { value: "Knowledge", kind: "knowledge" },
 ] as const
 
 function folderText(result: SearchResult): MatchSegment[] {

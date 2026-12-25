@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react"
 import { Link, useRouteContext } from "@tanstack/react-router"
 import {
+  BookMarkedIcon,
   BotIcon,
   ChartGanttIcon,
   ChartLineIcon,
@@ -53,6 +54,7 @@ export const navIcons: Record<NavPath, LucideIcon> = {
   "/observations": NotebookTextIcon,
   "/alerts": SirenIcon,
   "/dashboards": LayoutDashboardIcon,
+  "/knowledge": BookMarkedIcon,
   "/logs": LogsIcon,
   "/traces": ChartGanttIcon,
   "/explore/metrics": ChartLineIcon,

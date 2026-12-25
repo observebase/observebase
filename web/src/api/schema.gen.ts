@@ -6697,7 +6697,7 @@ export interface components {
             title: string;
         } | null;
         SearchResult: {
-            kind: "dashboard" | "annotation" | "observation" | "comment" | "saved_search";
+            kind: "dashboard" | "annotation" | "observation" | "comment" | "saved_search" | "knowledge";
             id: string;
             title: string;
             snippet: components["schemas"]["SearchSnippetSegment"][];
@@ -12665,7 +12665,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
-                kind?: ("dashboard" | "annotation" | "observation" | "comment" | "saved_search")[];
+                kind?: ("dashboard" | "annotation" | "observation" | "comment" | "saved_search" | "knowledge")[];
                 cursor?: string;
                 limit?: number;
             };

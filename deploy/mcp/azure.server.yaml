@@ -27,6 +27,9 @@ data:
       location = /ready {
         proxy_method GET;
         proxy_pass http://127.0.0.1:8081/;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
         proxy_intercept_errors on;
         error_page 400 401 403 404 405 406 = @up;
       }

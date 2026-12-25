@@ -42,6 +42,7 @@ Run the commands in this folder.
    ```
 
    To let the agent see less, use a resource group as the scope.
+   Tools that ask about the whole subscription, such as `resourcehealth_health-events_list`, may then fail or show less.
    In any other cluster, create a service principal with the role instead, and [store its secret](#outside-aks).
 
 2. In `azure.server.yaml`, add the client ID of the identity to the ServiceAccount:

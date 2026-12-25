@@ -10,6 +10,7 @@ function participantOf(actor: Actor): Participant {
     case "custom-agent":
     case "key-agent":
     case "a2a-agent":
+    case "alert-rule":
       return {
         key: `agent:${actor.agent?.kind ?? actor.kind}:${actor.agent?.name ?? actor.id}`,
         mark,

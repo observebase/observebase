@@ -6468,7 +6468,7 @@ export interface components {
             email?: string;
         };
         Actor: {
-            kind: "user" | "service_account" | "agent";
+            kind: "user" | "service_account" | "agent" | "alert_rule";
             id: string;
             name: string;
             origin: "web" | "cli" | "mcp" | "api" | null;

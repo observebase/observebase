@@ -55,7 +55,10 @@ SELECT 'observation', o.id, o.title FROM live_observations o
 WHERE o.id = ANY(@observation_ids::uuid[]) AND (@reads_private::boolean OR o.folder_id = ANY(@folders::uuid[]))
 UNION ALL
 SELECT 'proposal', p.id, p.title FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id
-WHERE p.id = ANY(@proposal_ids::uuid[]) AND (@reads_private::boolean OR d.folder_id = ANY(@folders::uuid[]));
+WHERE p.id = ANY(@proposal_ids::uuid[]) AND (@reads_private::boolean OR d.folder_id = ANY(@folders::uuid[]))
+UNION ALL
+SELECT 'proposal', p.id, p.title FROM proposals p
+WHERE p.id = ANY(@proposal_ids::uuid[]) AND p.subject_kind = 'knowledge' AND (@reads_private::boolean OR general_folder_id() = ANY(@folders::uuid[]));
 
 -- name: InboxThreadTexts :many
 SELECT m.id, m.body, q.body AS question

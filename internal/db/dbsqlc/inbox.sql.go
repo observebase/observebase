@@ -49,6 +49,9 @@ WHERE o.id = ANY($4::uuid[]) AND ($2::boolean OR o.folder_id = ANY($3::uuid[]))
 UNION ALL
 SELECT 'proposal', p.id, p.title FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id
 WHERE p.id = ANY($5::uuid[]) AND ($2::boolean OR d.folder_id = ANY($3::uuid[]))
+UNION ALL
+SELECT 'proposal', p.id, p.title FROM proposals p
+WHERE p.id = ANY($5::uuid[]) AND p.subject_kind = 'knowledge' AND ($2::boolean OR general_folder_id() = ANY($3::uuid[]))
 `
 
 type InboxObjectTitlesParams struct {

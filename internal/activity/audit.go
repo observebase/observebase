@@ -70,6 +70,10 @@ var auditActions = map[string]auditMapping{
 	TypeProposalMerged:    {action: "proposal.merge"},
 	TypeProposalDiscarded: {action: "proposal.discard"},
 
+	TypeKnowledgeCreated: {action: "knowledge.create"},
+	TypeKnowledgeUpdated: {action: "knowledge.update"},
+	TypeKnowledgeDeleted: {action: "knowledge.delete"},
+
 	TypeThreadOpened:    {action: "thread.open"},
 	TypeThreadReplied:   {action: "thread.message"},
 	TypeThreadEdited:    {action: "thread.message_edit"},

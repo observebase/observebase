@@ -105,6 +105,7 @@ var coreSeeds = []Seed{
 		VALUES (` + ws + `, ` + its("dashboards") + `, 'dashboard', 1, 1, '{}', '{}', '{}', '{}', '{}', '{}', '{}', 0, 0, false)`},
 	{"run_tokens", `INSERT INTO run_tokens (workspace_id, token_hash, run_id, attempt, expires_at, claim_epoch)
 		VALUES (` + ws + `, ` + digest + `, ` + its("runs") + `, 1, now() + interval '1 hour', 1)`},
+	{"knowledge", `INSERT INTO knowledge (workspace_id, kind, title, body, created_by_kind, created_by_id, created_by_name, approved_by_id, approved_by_name) VALUES (` + ws + `, 'lesson', 'Seed', 'Seed', 'user', ` + user + `, 'Seed', ` + user + `, 'Seed')`},
 	{"saved_prompts", `INSERT INTO saved_prompts (workspace_id, owner_id, name, body) VALUES (` + ws + `, ` + user + `, 'Seed', 'Seed')`},
 	{"saved_searches", `INSERT INTO saved_searches (workspace_id, kind, title, datasource_uid, query, time_from, time_to, folder_id, created_by_kind, created_by_id, created_by_name)
 		VALUES (` + ws + `, 'logs', 'Seed', 'seed', 'seed', 'now-1h', 'now', ` + its("folders") + `, 'user', ` + user + `, 'Seed')`},

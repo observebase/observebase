@@ -39,7 +39,7 @@ const (
 		`"hold_seconds":{"type":"integer","minimum":0,"maximum":21600,"description":"How long the signal must stay past the threshold. Default 0."},` +
 		`"interval_seconds":{"type":"integer","minimum":60,"description":"How often it is read. Default 60."}},"required":["datasource_uid","signal","service","comparison","threshold"],"additionalProperties":false},` +
 		`"schedule":{"type":"object","properties":{"interval_seconds":{"type":"integer","minimum":60}},"required":["interval_seconds"],"additionalProperties":false},` +
-		`"cooldown_seconds":{"type":"integer","minimum":0,"maximum":604800,"description":"Quiet time after a wake. Default 1800 (0 for a schedule). For alert events it counts for each alert, and at most 10 alerts wake the agent within one cooldown, or within 10 minutes when it is shorter."},` +
+		`"cooldown_seconds":{"type":"integer","minimum":0,"maximum":604800,"description":"Quiet time after a wake. Default 1800 (0 for a schedule). For alert events it counts for each alert, and alerts wake the agent at most 10 times within one cooldown, or within 10 minutes when it is shorter."},` +
 		`"state":{"type":"string","enum":["active","paused"]}`
 
 	schemaTriggerItem          = `{"type":"object","properties":{"kind":{"type":"string","enum":["event","rule","schedule"]},` + propTriggerFilters + `},"required":["kind"],"additionalProperties":false}`

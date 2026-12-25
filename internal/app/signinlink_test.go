@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/config"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/pkg/extension"
@@ -33,7 +34,7 @@ func fragmentOf(t *testing.T, printed, name string) string {
 
 func startWith(t *testing.T, env map[string]string) (string, func()) {
 	t.Helper()
-	addr := freeAddr(t)
+	addr := apptest.FreeAddr(t)
 	env["OBSERVEBASE_HTTP_ADDR"] = addr
 	setSettings(t, env)
 	ctx, stop := context.WithCancel(t.Context())
@@ -122,7 +123,7 @@ func TestAServerWithOnlyADatabaseTakesAnAdminAndKeepsTheirSecrets(t *testing.T) 
 	}
 
 	env["OBSERVEBASE_DATA_DIR"] = t.TempDir()
-	env["OBSERVEBASE_HTTP_ADDR"] = freeAddr(t)
+	env["OBSERVEBASE_HTTP_ADDR"] = apptest.FreeAddr(t)
 	setSettings(t, env)
 	record, _ := exitRecord(t, Run(t.Context(), extension.Set{}))
 	if record["error_code"] != "secret_key_unavailable" || !strings.Contains(record["detail"].(string), "OBSERVEBASE_DATA_DIR") {

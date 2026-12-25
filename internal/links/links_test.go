@@ -75,3 +75,13 @@ func TestASegmentWithASlashStaysOneSegmentWithAndWithoutABase(t *testing.T) {
 		}
 	}
 }
+
+func TestActionRequestsAndKnowledgeHaveTheirOwnPages(t *testing.T) {
+	t.Parallel()
+	if got := ActionRequest(nil, "1"); got != "/action-requests/1" {
+		t.Errorf("ActionRequest = %s", got)
+	}
+	if got := Knowledge(nil, "1"); got != "/knowledge/1" {
+		t.Errorf("Knowledge = %s", got)
+	}
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/config"
 	"github.com/observebase/observebase/internal/db"
@@ -177,7 +178,7 @@ func (r testEditionRoutes) Register(api extension.Routes) {
 
 func editionSettings(t *testing.T, d *dbtest.Database, extra map[string]string) string {
 	t.Helper()
-	addr := freeAddr(t)
+	addr := apptest.FreeAddr(t)
 	env := map[string]string{
 		"OBSERVEBASE_DATABASE_URL": d.URL(),
 		"OBSERVEBASE_PUBLIC_URL":   "http://" + addr,

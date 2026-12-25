@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -508,19 +507,6 @@ type provisionless struct{ datasource.Datasource }
 
 func (provisionless) Type() string { return "prometheus" }
 func (provisionless) Close() error { return nil }
-
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	for range 100 {
-		addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(20000+rand.IntN(10000))) //nolint:gosec // a port needs no secrecy
-		if l, err := net.Listen("tcp", addr); err == nil {
-			_ = l.Close()
-			return addr
-		}
-	}
-	t.Fatal("no free port below the ones that the system hands out")
-	return ""
-}
 
 func writeFile(t *testing.T, dir, name, content string, mode os.FileMode) string {
 	t.Helper()

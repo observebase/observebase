@@ -55,6 +55,21 @@ func TestKnowledge(t *testing.T) {
 			code:  1,
 			err:   "the server sent a response the CLI cannot read; check that the CLI and the server versions match\n",
 		},
+		{
+			name:  "show says when the reply is not one it knows",
+			args:  []string{"knowledge", "show", id1},
+			calls: []call{{req: "GET knowledge/" + id1, reply: `{"title":1}`, loose: true}},
+			code:  1,
+			err:   "the server sent a response the CLI cannot read; check that the CLI and the server versions match\n",
+		},
+		{
+			name:  "a proposal says when the reply is not one it knows",
+			args:  []string{"proposals", "show", id1},
+			calls: []call{{req: "GET proposals/" + id1, reply: `{"kind":"knowledge","title":1}`, loose: true}},
+			code:  1,
+			err:   "the server sent a response the CLI cannot read; check that the CLI and the server versions match\n",
+		},
+		{name: "proposals refuses a bad limit", args: []string{"knowledge", "proposals", "--limit", "0"}, code: 2, err: "--limit must be 1 to 100\n"},
 		{name: "show refuses a bad id", args: []string{"knowledge", "show", "x"}, code: 2, err: "\"x\" is not a valid id\n"},
 		{
 			name:  "proposals prints what waits",

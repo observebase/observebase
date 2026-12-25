@@ -32,7 +32,10 @@ def resolve(schema: dict[str, Any]) -> dict[str, Any]:
 def field(schema: dict[str, Any], path: str) -> dict[str, Any]:
     for name in path.split("."):
         schema = resolve(schema)
-        schema = schema["items"] if name == "[]" else schema["properties"][name]
+        if name == "[]":
+            schema = schema["items"]
+        else:
+            schema = next(found["properties"][name] for found in map(resolve, schema.get("oneOf", [schema])) if name in found["properties"])
     return resolve(schema)
 
 

@@ -103,13 +103,21 @@ func (q *Queries) AddRunAlertEntries(ctx context.Context, arg AddRunAlertEntries
 
 const holdObservationsOfAlert = `-- name: HoldObservationsOfAlert :many
 SELECT observations.id FROM observations
-WHERE observations.deleted_at IS NULL AND observations.id IN (SELECT e.observation_id FROM observation_entries e WHERE e.alert_id = $1::uuid AND e.kind = 'alert_opened')
+WHERE observations.deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM observation_entries e
+  WHERE e.observation_id = observations.id AND e.alert_id = $1::uuid AND e.kind = 'alert_opened'
+    AND (observations.state = 'open' OR e.key = observation_entry_key('alert_opened', $1, $2)))
 ORDER BY observations.id
 FOR KEY SHARE
 `
 
-func (q *Queries) HoldObservationsOfAlert(ctx context.Context, alertID pgtype.UUID) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, holdObservationsOfAlert, alertID)
+type HoldObservationsOfAlertParams struct {
+	AlertID pgtype.UUID
+	Since   pgtype.Timestamptz
+}
+
+func (q *Queries) HoldObservationsOfAlert(ctx context.Context, arg HoldObservationsOfAlertParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, holdObservationsOfAlert, arg.AlertID, arg.Since)
 	if err != nil {
 		return nil, err
 	}

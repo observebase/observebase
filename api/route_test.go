@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/observebase/observebase/api"
@@ -35,4 +36,26 @@ func TestAnEncodedSlashStaysInsideItsPathParameter(t *testing.T) {
 			t.Errorf("%s: the request changed to %s", label, r.URL)
 		}
 	}
+}
+
+func TestAPathThatNoOperationOrNoEncodingFitsHasNoRoute(t *testing.T) {
+	t.Parallel()
+	params := map[string]string{"name": "50%2"}
+	for name, router := range map[string]routerFunc{
+		"no operation": func(*http.Request) (*routers.Route, map[string]string, error) {
+			return nil, nil, routers.ErrPathNotFound
+		},
+		"no encoding": func(*http.Request) (*routers.Route, map[string]string, error) { return &routers.Route{}, params, nil },
+	} {
+		route, params, err := api.FindRoute(router, httptest.NewRequest(http.MethodGet, "/a%2Fb", nil))
+		if err == nil || route != nil || params != nil {
+			t.Errorf("%s: got %v, %v, %v", name, route, params, err)
+		}
+	}
+}
+
+type routerFunc func(*http.Request) (*routers.Route, map[string]string, error)
+
+func (f routerFunc) FindRoute(r *http.Request) (*routers.Route, map[string]string, error) {
+	return f(r)
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/observebase/observebase/internal/app"
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/pkg/extension"
 )
@@ -32,19 +32,6 @@ type stack struct {
 	base    string
 	harness string
 	client  *http.Client
-}
-
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := l.Addr().String()
-	if err := l.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return addr
 }
 
 func stubHarness(t *testing.T) string {
@@ -83,7 +70,7 @@ func boot(t *testing.T, d *dbtest.Database) *stack { return bootIn(t, d, agentOn
 
 func bootIn(t *testing.T, d *dbtest.Database, mode agentMode) *stack {
 	t.Helper()
-	addr := freeAddr(t)
+	addr := apptest.FreeAddr(t)
 	base := "http://" + addr
 	tokenFile := ""
 	settings := map[string]string{

@@ -79,6 +79,9 @@ func TestAVerdictIsKeptAndToldWithoutItsReason(t *testing.T) {
 	if err := GiveVerdict(t.Context(), e.d.Queries(), by, VerdictOn{AlertID: id, Verdict: verdict}, run, observation); err == nil {
 		t.Error("a second verdict of one run was stored")
 	}
+	if got := e.results(observation); got != "verdict act_now The disk fills within the hour." {
+		t.Errorf("timeline = %q", got)
+	}
 	if told := strings.Join(e.events(), "\n"); !strings.Contains(told, `"verdict": "act_now"`) || strings.Contains(told, "within the hour") {
 		t.Errorf("event data = %s", told)
 	}

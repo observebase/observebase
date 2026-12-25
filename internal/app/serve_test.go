@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/observebase/observebase/internal/app/apptest"
 	"github.com/observebase/observebase/internal/config"
 	"github.com/observebase/observebase/internal/server"
 )
@@ -18,7 +19,7 @@ import (
 func TestTheHarnessRunsOnlyWhileTheServerListens(t *testing.T) {
 	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
-	cfg := config.Config{HTTPAddr: freeAddr(t)}
+	cfg := config.Config{HTTPAddr: apptest.FreeAddr(t)}
 	var started, stopped int
 	serveUntilTheHarnessStarts := func() error {
 		ctx, cancel := context.WithCancel(t.Context())

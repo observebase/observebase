@@ -61,10 +61,18 @@ func Add(ctx context.Context, q *dbsqlc.Queries, e Entry) error {
 	return nil
 }
 
-func AddToAlert(ctx context.Context, q *dbsqlc.Queries, alertID pgtype.UUID, e Entry) error {
-	holding, err := q.HoldObservationsOfAlert(ctx, alertID)
+func HoldAlert(ctx context.Context, q *dbsqlc.Queries, alertID pgtype.UUID, since time.Time) ([]pgtype.UUID, error) {
+	holding, err := q.HoldObservationsOfAlert(ctx, dbsqlc.HoldObservationsOfAlertParams{AlertID: alertID, Since: pgtype.Timestamptz{Time: since, Valid: true}})
 	if err != nil {
-		return fmt.Errorf("lock the observations of an alert: %w", err)
+		return nil, fmt.Errorf("lock the observations of an alert: %w", err)
+	}
+	return holding, nil
+}
+
+func AddToAlert(ctx context.Context, q *dbsqlc.Queries, alertID pgtype.UUID, since time.Time, e Entry) error {
+	holding, err := HoldAlert(ctx, q, alertID, since)
+	if err != nil {
+		return err
 	}
 	e.AlertID = alertID
 	for _, id := range holding {

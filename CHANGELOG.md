@@ -8,6 +8,9 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
+- An agent can propose an action: one exact call of an MCP source's tool that may write, with `propose_action`.
+  An Editor or an Admin reads the tool, the server and the arguments under Action requests or in the chat, and approves or rejects it. An approved call is sent once.
+  A request waits for an hour, and only a user who is signed in to the web app can decide on it.
 - Agents read the workspace's runbooks and lessons.
   A run starts with the titles of those that fit its services and its request, and an agent can suggest a new one, which a user merges.
 - Set the SMTP server that sends the workspace's email, and send a test email to a user or a user group.
@@ -20,6 +23,8 @@ Each such change is listed under "Breaking changes" with what to do.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.
   Agents and the `observebase services` commands read the same map.
+- On an Enterprise server whose license covers `datasource_access`, choose the user groups that can use an Admins only datasource.
+  Their members can explore it and ask agents about it. Dashboards that use it stay in Admins only folders.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
@@ -32,9 +37,7 @@ Each such change is listed under "Breaking changes" with what to do.
 - Keep runbooks and lessons in the workspace.
   The Knowledge page lists them, and search finds them for everyone who can view the General folder.
   In the API these are `/knowledge` and `/knowledge/proposals`.
-- An agent can propose an action: one exact call of an MCP source's tool that may write, with `propose_action`.
-  An Editor or an Admin reads the tool, the server and the arguments under Action requests or in the chat, and approves or rejects it. An approved call is sent once.
-  A request waits for an hour, and only a user who is signed in to the web app can decide on it.
+- Load runbooks and lessons from Markdown files in the provisioning directory, and read them with `observebase knowledge`.
 
 ### Changed
 
@@ -53,12 +56,12 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Breaking changes
 
-- `GET /folders/{id}/permissions` returns `team_id` beside `group` for a user group.
-  Send `team_id` back in `PUT /folders/{id}/permissions` to keep the entry on the group.
-  An entry with only `group` still reaches a user group by its name, unless users bring a group of that name from the identity provider: then it reaches the provider's group alone.
 - `call_mcp_tool` calls only tools that their server marks read-only, and refuses any other with `needs_approval`, for runs and for direct MCP clients.
   Before, an agent could call any tool that an Admin had approved.
   Ask for such a call with `propose_action`, and add `propose_action` and `get_action_request` to the tool list of a custom agent that has `call_mcp_tool` on it.
+- `GET /folders/{id}/permissions` returns `team_id` beside `group` for a user group.
+  Send `team_id` back in `PUT /folders/{id}/permissions` to keep the entry on the group.
+  An entry with only `group` still reaches a user group by its name, unless users bring a group of that name from the identity provider: then it reaches the provider's group alone.
 
 ## [0.1.0]
 

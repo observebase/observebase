@@ -59,6 +59,26 @@ export function refreshKnowledge(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: knowledgeKeys.all })
 }
 
+export function useCreateKnowledge() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: KnowledgeContent) =>
+      api.POST("/knowledge", { body }).then(unwrap),
+    onSuccess: () => refreshKnowledge(queryClient),
+  })
+}
+
+export function useUpdateKnowledge(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Partial<KnowledgeContent> & { version: number }) =>
+      api
+        .PATCH("/knowledge/{id}", { params: { path: { id } }, body })
+        .then(unwrap),
+    onSettled: () => refreshKnowledge(queryClient),
+  })
+}
+
 export function useDeleteKnowledge(id: string, onDeleted: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -74,6 +94,8 @@ export function useDeleteKnowledge(id: string, onDeleted: () => void) {
 
 export const knowledgeProblems: ProblemTexts = {
   codes: {
+    knowledge_changed:
+      "Someone changed this entry while you were editing. Sending it again replaces only the parts you changed.",
     provisioned:
       "This entry comes from a file, so it can only be changed in that file.",
   },

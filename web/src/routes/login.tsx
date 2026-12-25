@@ -75,7 +75,7 @@ export const Route = createFileRoute("/login")({
 function Login() {
   const { return_to, error } = Route.useSearch()
   const { sessionUnavailable, sessionEnded, options } = Route.useRouteContext()
-  const { ssoLabel, signInOff } = options
+  const { ssoLabel, ssoOnly, signInOff } = options
   const navigate = Route.useNavigate()
   const hash = useLocation({ select: (location) => location.hash })
   const [link] = useState(() => oneTimeLink(hash))
@@ -88,6 +88,7 @@ function Login() {
         : undefined)
   const signInOffOnly = code === "sign_in_off"
   const action = signInAction(code)
+  const oneButton = ssoOnly === true && action.kind === "sign-in"
   const signInOffered = !sessionUnavailable && !signInOff
 
   useEffect(() => {
@@ -137,25 +138,30 @@ function Login() {
                 {signInMessage(code)}
               </p>
             ) : null}
-            <a
-              href={
-                action.kind === "docs"
-                  ? action.href
-                  : loginHref(localPath(return_to))
-              }
-              className={cn(
-                buttonVariants(
-                  action.kind === "docs" ? { variant: "outline" } : {}
-                ),
-                "w-full"
-              )}
-            >
-              {action.label}
-            </a>
+            {oneButton ? null : (
+              <a
+                href={
+                  action.kind === "docs"
+                    ? action.href
+                    : loginHref(localPath(return_to))
+                }
+                className={cn(
+                  buttonVariants(
+                    action.kind === "docs" ? { variant: "outline" } : {}
+                  ),
+                  "w-full"
+                )}
+              >
+                {action.label}
+              </a>
+            )}
             {ssoLabel === undefined ? null : (
               <a
                 href={ssoHref(localPath(return_to))}
-                className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+                className={cn(
+                  buttonVariants(oneButton ? {} : { variant: "outline" }),
+                  "w-full"
+                )}
               >
                 Continue with {ssoLabel}
               </a>

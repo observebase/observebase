@@ -1,5 +1,7 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { toast } from "sonner"
 
 import { ApiError, loadProblemText } from "@/api/errors"
 import { AuthorMark } from "@/components/author-mark"
@@ -10,7 +12,7 @@ import { PageHeader } from "@/components/page-header"
 import { RelativeTime } from "@/components/relative-time"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { actingLine, markOf } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
@@ -18,9 +20,14 @@ import { useDocumentTitle } from "@/lib/document-title"
 import { cn } from "@/lib/utils"
 
 import { DeleteKnowledge } from "./delete-knowledge"
-import { kindText } from "./entry"
+import { changesOf, kindText } from "./entry"
+import { KnowledgeForm } from "./knowledge-form"
 import { KnowledgeText } from "./knowledge-text"
-import { knowledgeQuery, type KnowledgeEntry } from "./queries"
+import {
+  knowledgeQuery,
+  useUpdateKnowledge,
+  type KnowledgeEntry,
+} from "./queries"
 import { useKnowledgeLive } from "./use-knowledge-live"
 
 function KnowledgeNotFound() {
@@ -77,16 +84,68 @@ function Meta({ entry }: { entry: KnowledgeEntry }) {
   )
 }
 
+function versionToSend(
+  start: KnowledgeEntry,
+  entry: KnowledgeEntry,
+  problem: Error | null
+): number {
+  const warned =
+    problem instanceof ApiError && problem.code === "knowledge_changed"
+  return warned ? entry.version : start.version
+}
+
+function EditEntry({
+  entry,
+  onDone,
+}: {
+  entry: KnowledgeEntry
+  onDone: () => void
+}) {
+  const update = useUpdateKnowledge(entry.id)
+  const [start] = useState(entry)
+  return (
+    <KnowledgeForm
+      start={start}
+      submitLabel="Save"
+      submit={(content) =>
+        update.mutateAsync({
+          version: versionToSend(start, entry, update.error),
+          ...changesOf(start, content),
+        })
+      }
+      onSaved={() => {
+        toast.success("Saved")
+        onDone()
+      }}
+      onCancel={onDone}
+    />
+  )
+}
+
 function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
   useDocumentTitle(`${entry.title} - Knowledge - Observebase`)
+  const [editing, setEditing] = useState(false)
+  if (editing) {
+    return (
+      <>
+        <PageHeader title={entry.title} />
+        <EditEntry entry={entry} onDone={() => setEditing(false)} />
+      </>
+    )
+  }
   return (
     <>
       <PageHeader
         title={entry.title}
         actions={
-          entry.allowed_actions.includes("delete") ? (
-            <DeleteKnowledge entry={entry} />
-          ) : null
+          <>
+            {entry.allowed_actions.includes("delete") ? (
+              <DeleteKnowledge entry={entry} />
+            ) : null}
+            {entry.allowed_actions.includes("edit") ? (
+              <Button onClick={() => setEditing(true)}>Edit</Button>
+            ) : null}
+          </>
         }
       />
       <div className="flex flex-col gap-6">
@@ -95,7 +154,7 @@ function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
           <Alert>
             <AlertDescription>
               This file is gone, so agents no longer get this entry when they
-              start.
+              start. Edit the entry to keep it, or delete it.
             </AlertDescription>
           </Alert>
         ) : null}

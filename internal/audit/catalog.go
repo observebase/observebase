@@ -54,6 +54,7 @@ var (
 	agentUpdateKeys   = []string{"version", "before", "after", "how"}
 	agentKeys         = []string{"name", "from_name", "changed", "run_id", "spent_usd", "monthly_cap_usd", "count", "trigger_id", "trigger_kind", "trigger_state", "firing_id", "reason", "hop", "build_new", "protocol"}
 	savedKeys         = []string{"title", "kind", "changed", "from_folder_id", "to_folder_id"}
+	serviceKeys       = []string{"title", "changed"}
 	obsKeys           = []string{"title", "from_title", "from_folder_id", "to_folder_id", "revision"}
 	blockKeys         = []string{"title", "block_id", "block_kind", "block_title", "state"}
 	proposalKeys      = []string{"title", "revision", "base_version", "version"}
@@ -180,6 +181,9 @@ var catalog = map[Action]Spec{
 	"saved_search.update":         change(CategoryContent, savedKeys),
 	"saved_search.move":           change(CategoryContent, savedKeys),
 	"saved_search.delete":         change(CategoryContent, savedKeys),
+	"service.create":              change(CategoryContent, serviceKeys),
+	"service.update":              change(CategoryContent, serviceKeys),
+	"service.delete":              change(CategoryContent, serviceKeys),
 	"custom_agent.create":         change(CategoryContent, agentKeys),
 	"custom_agent.update":         change(CategoryContent, agentKeys, agentUpdateKeys),
 	"custom_agent.pause":          change(CategoryContent, agentKeys),

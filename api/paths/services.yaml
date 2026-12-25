@@ -33,6 +33,48 @@ services:
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: createService
+    x-audit: { action: service.create, target: { kind: service } }
+    summary: Add a service to the directory.
+    description: >-
+      Needs the Editor role. Give the name that telemetry uses, so what the server sees is kept with it.
+      Everyone in the workspace can read a service that was added.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/CreateServiceRequest"
+    responses:
+      "201":
+        description: The new service.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ServiceDetail"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "409":
+        description: "`service_exists`: the directory has a service with this name, in any case. `restricted_answer`: the run read Admin-only data."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_service`: the name, the owner or a link breaks a rule."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
 services-map:
   get:
     operationId: getServiceMap
@@ -50,6 +92,31 @@ services-map:
               $ref: "../openapi.yaml#/components/schemas/SavedServiceMap"
       "401":
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+services-owners:
+  get:
+    operationId: listServiceOwners
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: Find who can own a service.
+    description: Needs the Editor role. The first 20 user groups and the first 20 active users that match.
+    parameters:
+      - name: search
+        in: query
+        description: Only names or email addresses that contain this text, in any case.
+        schema:
+          type: string
+    responses:
+      "200":
+        description: User groups, then users.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ServiceOwnerChoices"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
 services-id:
@@ -75,6 +142,68 @@ services-id:
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  patch:
+    operationId: updateService
+    x-audit: { action: service.update, target: { kind: service, id: path.id } }
+    summary: Change the owner or the links of a service.
+    description: >-
+      Needs the Editor role. A field left out does not change, and the name never does.
+      Everyone in the workspace can read a service after a change to it.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/UpdateServiceRequest"
+    responses:
+      "200":
+        description: The service as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ServiceDetail"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`restricted_answer`: the run read Admin-only data."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_service`: the owner or a link breaks a rule."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteService
+    x-audit: { action: service.delete, target: { kind: service, id: path.id } }
+    summary: Delete a service with its owner, links and calls.
+    description: Needs the Editor role. A service that telemetry still names comes back, without an owner or links, the next time the server looks.
+    responses:
+      "204":
+        description: The service is gone.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
       "404":
         $ref: "../openapi.yaml#/components/responses/NotFound"
       "500":

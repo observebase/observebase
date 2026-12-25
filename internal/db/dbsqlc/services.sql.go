@@ -30,6 +30,29 @@ func (q *Queries) AddSeenServices(ctx context.Context, arg AddSeenServicesParams
 	return err
 }
 
+const changeService = `-- name: ChangeService :exec
+UPDATE services
+SET declared = true, owner_user_id = $1::uuid, owner_team_id = $2::uuid, links = $3::jsonb, updated_at = clock_timestamp()
+WHERE id = $4
+`
+
+type ChangeServiceParams struct {
+	OwnerUserID pgtype.UUID
+	OwnerTeamID pgtype.UUID
+	Links       []byte
+	ID          pgtype.UUID
+}
+
+func (q *Queries) ChangeService(ctx context.Context, arg ChangeServiceParams) error {
+	_, err := q.db.Exec(ctx, changeService,
+		arg.OwnerUserID,
+		arg.OwnerTeamID,
+		arg.Links,
+		arg.ID,
+	)
+	return err
+}
+
 const countServices = `-- name: CountServices :one
 SELECT count(*)::integer
 FROM services s
@@ -68,6 +91,60 @@ func (q *Queries) CountStoredServices(ctx context.Context) (int32, error) {
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const declareService = `-- name: DeclareService :one
+INSERT INTO services (name, declared, owner_user_id, owner_team_id, links)
+VALUES ($1, true, $2::uuid, $3::uuid, $4::jsonb)
+ON CONFLICT (workspace_id, lower(name)) DO UPDATE
+SET name = excluded.name, declared = true, owner_user_id = excluded.owner_user_id, owner_team_id = excluded.owner_team_id, links = excluded.links, updated_at = clock_timestamp()
+WHERE NOT services.declared AND NOT EXISTS (
+  SELECT 1 FROM service_sources x WHERE x.workspace_id = services.workspace_id AND x.service_id = services.id AND x.datasource_uid = ANY($5::text[]))
+RETURNING id
+`
+
+type DeclareServiceParams struct {
+	Name        string
+	OwnerUserID pgtype.UUID
+	OwnerTeamID pgtype.UUID
+	Links       []byte
+	Datasources []string
+}
+
+func (q *Queries) DeclareService(ctx context.Context, arg DeclareServiceParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, declareService,
+		arg.Name,
+		arg.OwnerUserID,
+		arg.OwnerTeamID,
+		arg.Links,
+		arg.Datasources,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteService = `-- name: DeleteService :execrows
+DELETE FROM services WHERE id = $1
+`
+
+func (q *Queries) DeleteService(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteService, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const isActiveMember = `-- name: IsActiveMember :one
+SELECT EXISTS (SELECT 1 FROM workspace_members WHERE user_id = $1 AND state = 'active' AND workspace_id = current_setting('observebase.workspace_id')::uuid)
+`
+
+func (q *Queries) IsActiveMember(ctx context.Context, userID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isActiveMember, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listServiceDependencies = `-- name: ListServiceDependencies :many
@@ -111,6 +188,83 @@ func (q *Queries) ListServiceDependencies(ctx context.Context, arg ListServiceDe
 			&i.LastSeenAt,
 			&i.Datasources,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServiceOwnerGroups = `-- name: ListServiceOwnerGroups :many
+SELECT id, name FROM teams
+WHERE $1::text = '' OR position(lower($1::text) IN lower(name)) > 0
+ORDER BY lower(name) <> lower($1::text), lower(name), id
+LIMIT $2
+`
+
+type ListServiceOwnerGroupsParams struct {
+	Search   string
+	RowLimit int32
+}
+
+type ListServiceOwnerGroupsRow struct {
+	ID   pgtype.UUID
+	Name string
+}
+
+func (q *Queries) ListServiceOwnerGroups(ctx context.Context, arg ListServiceOwnerGroupsParams) ([]ListServiceOwnerGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listServiceOwnerGroups, arg.Search, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListServiceOwnerGroupsRow
+	for rows.Next() {
+		var i ListServiceOwnerGroupsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServiceOwnerUsers = `-- name: ListServiceOwnerUsers :many
+SELECT u.id, coalesce(nullif(u.name, ''), u.email)::text AS name, u.email
+FROM workspace_members m JOIN users u ON u.id = m.user_id
+WHERE m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid AND u.deactivated_at IS NULL
+  AND ($1::text = '' OR position(lower($1::text) IN lower(u.name)) > 0 OR position(lower($1::text) IN lower(u.email)) > 0)
+ORDER BY lower(u.email) <> lower($1::text), lower(coalesce(nullif(u.name, ''), u.email)), u.id
+LIMIT $2
+`
+
+type ListServiceOwnerUsersParams struct {
+	Search   string
+	RowLimit int32
+}
+
+type ListServiceOwnerUsersRow struct {
+	ID    pgtype.UUID
+	Name  string
+	Email string
+}
+
+func (q *Queries) ListServiceOwnerUsers(ctx context.Context, arg ListServiceOwnerUsersParams) ([]ListServiceOwnerUsersRow, error) {
+	rows, err := q.db.Query(ctx, listServiceOwnerUsers, arg.Search, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListServiceOwnerUsersRow
+	for rows.Next() {
+		var i ListServiceOwnerUsersRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Email); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -238,6 +392,27 @@ func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]L
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockService = `-- name: LockService :one
+SELECT id, workspace_id, name, declared, owner_user_id, owner_team_id, links, created_at, updated_at FROM services WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockService(ctx context.Context, id pgtype.UUID) (Service, error) {
+	row := q.db.QueryRow(ctx, lockService, id)
+	var i Service
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.Declared,
+		&i.OwnerUserID,
+		&i.OwnerTeamID,
+		&i.Links,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const pruneSeenServices = `-- name: PruneSeenServices :exec

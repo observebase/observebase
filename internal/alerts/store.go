@@ -34,6 +34,10 @@ type eventData struct {
 	Service  string `json:"service,omitempty"`
 }
 
+func eventDataOf(row dbsqlc.Alert) eventData {
+	return eventData{Title: row.Title, Severity: row.Severity, Service: row.Service}
+}
+
 func (s *store) apply(ctx context.Context, by actor.Actor, reports []report) (Received, error) {
 	source, err := by.Columns()
 	if err != nil {
@@ -109,7 +113,7 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 	}
 	_, err = activity.Append(ctx, q, activity.Entry{
 		Type: typ, TargetID: row.ID, Owner: activity.General(), Actor: by,
-		Data: eventData{Title: row.Title, Severity: row.Severity, Service: row.Service},
+		Data: eventDataOf(row),
 	}, nil)
 	return row.ID, changed, err
 }

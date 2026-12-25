@@ -177,6 +177,35 @@ func (q *Queries) ListTeams(ctx context.Context, arg ListTeamsParams) ([]Team, e
 	return items, nil
 }
 
+const listTeamsByID = `-- name: ListTeamsByID :many
+SELECT id, name FROM teams WHERE id = ANY($1::uuid[]) ORDER BY lower(name), id
+`
+
+type ListTeamsByIDRow struct {
+	ID   pgtype.UUID
+	Name string
+}
+
+func (q *Queries) ListTeamsByID(ctx context.Context, ids []pgtype.UUID) ([]ListTeamsByIDRow, error) {
+	rows, err := q.db.Query(ctx, listTeamsByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTeamsByIDRow
+	for rows.Next() {
+		var i ListTeamsByIDRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockTeam = `-- name: LockTeam :one
 SELECT id, name, created_by_name, created_at, workspace_id FROM teams WHERE id = $1 FOR UPDATE
 `

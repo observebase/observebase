@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/observations"
@@ -124,6 +125,9 @@ func (s *Service) queueRun(ctx context.Context, owner auth.Principal, row dbsqlc
 		}
 		scope := scopeOf(current, remaining)
 		scope.TriggerID, scope.Hop = via.triggerID, via.hop
+		if via.about != nil && via.triggerText != activity.TypeAlertVerdictGiven {
+			scope.AlertID = via.about.ID
+		}
 		post, err := postFor(conversation, current, via)
 		if err != nil {
 			return err

@@ -11,6 +11,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/alerts"
+	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/observations"
 	"github.com/observebase/observebase/internal/revisions"
@@ -22,7 +23,7 @@ func (e *triggerEnv) alerts(status string, names ...string) {
 	for i, name := range names {
 		in[i] = alerts.Incoming{Status: status, Labels: map[string]string{"alertname": name}}
 	}
-	if _, err := alerts.New(e.d.DB).Receive(e.t.Context(), e.users["Eve"], in); err != nil {
+	if _, err := alerts.New(e.d.DB, e.service.Access).Receive(e.t.Context(), e.users["Eve"], in); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -63,6 +64,9 @@ func TestEachAlertWakesItsAgentOnceAndRepeatsDoNot(t *testing.T) {
 	if len(e.runs.started) != 3 {
 		t.Fatalf("%d runs after the cooldown, want 3", len(e.runs.started))
 	}
+	if got, want := e.runs.scopes[0].AlertID, e.scalar(`SELECT id::text FROM alerts WHERE title = 'HighErrorRate'`); got != want {
+		t.Errorf("the first run is about alert %q, want %q", got, want)
+	}
 	if got := e.wakes(agent)[0]; !strings.HasPrefix(got.Summary, `alert.opened on alert "HighErrorRate" `) {
 		t.Errorf("summary = %q", got.Summary)
 	}
@@ -88,7 +92,7 @@ func (e *triggerEnv) alertOf(rule actor.Columns, service string) {
 	e.t.Helper()
 	in := alerts.RuleReport{Series: map[string]string{"service": service}, Incoming: alerts.Incoming{Status: "firing", Labels: map[string]string{"alertname": rule.Name}}}
 	if err := e.d.InTx(e.t.Context(), func(q *dbsqlc.Queries) error {
-		return alerts.New(e.d.DB).ReceiveFromRule(e.t.Context(), q, rule, []alerts.RuleReport{in}, time.Now())
+		return alerts.New(e.d.DB, e.service.Access).ReceiveFromRule(e.t.Context(), q, rule, []alerts.RuleReport{in}, time.Now())
 	}); err != nil {
 		e.t.Fatal(err)
 	}
@@ -258,5 +262,25 @@ func TestTheRunOfAnAlertNamesTheAlert(t *testing.T) {
 	}
 	if !strings.Contains(string(post.Refs), `"objects":[{"kind":"alert","id":"a1","name":"HighErrorRate"}]`) {
 		t.Errorf("refs = %s", post.Refs)
+	}
+}
+
+func TestAVerdictWakesAnAgentWithoutAskingForAnother(t *testing.T) {
+	e := newTriggerEnv(t)
+	e.alerts("firing", "HighErrorRate")
+	alertWatcher(e, 0, activity.TypeAlertVerdictGiven)
+	eve := e.users["Eve"]
+	alert, err := db.ParseUUID(e.scalar(`SELECT id::text FROM alerts`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := activity.Append(t.Context(), e.d.Queries(), activity.Entry{
+		Type: activity.TypeAlertVerdictGiven, TargetID: alert, Owner: activity.General(), Actor: actor.Actor{Kind: eve.Kind, ID: eve.ID, Name: eve.Name}, Data: map[string]string{"title": "HighErrorRate"},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.evaluate()
+	if len(e.runs.started) != 1 || e.runs.scopes[0].AlertID != "" {
+		t.Errorf("started %d runs with scopes %+v, want one that owes no verdict", len(e.runs.started), e.runs.scopes)
 	}
 }

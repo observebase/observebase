@@ -99,15 +99,21 @@ export function saveOfForm(
   }
   const body = {
     name,
-    comparison: form.comparison,
     threshold,
     hold_seconds: Math.round(hold * 60),
     severity: form.severity.trim(),
   }
-  if (rule === null) return { body: { ...body, kind: form.kind, source } }
+  const { comparison } = form
+  if (rule === null) {
+    return { body: { ...body, comparison, kind: form.kind, source } }
+  }
   return {
     id: rule.id,
-    body: { ...body, state: form.active ? "active" : "paused" },
+    body: {
+      ...body,
+      ...(comparison === rule.comparison ? {} : { comparison }),
+      state: form.active ? "active" : "paused",
+    },
   }
 }
 

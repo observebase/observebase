@@ -8,6 +8,7 @@ import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
 import {
   conditionText,
   emptyRule,
+  formOfRule,
   ruleStatus,
   saveOfForm,
   watchedText,
@@ -144,7 +145,6 @@ describe("Alert rules page", () => {
     await waitFor(() =>
       expect(calls("PATCH", `/alert-rules/${ruleId}`)[0]?.body).toEqual({
         name: "Checkout errors",
-        comparison: "above",
         threshold: 5,
         hold_seconds: 300,
         severity: "critical",
@@ -200,6 +200,16 @@ describe("alert rule form", () => {
         source: { dashboard_id: dashboardId, panel_id: "errors" },
       },
     })
+  })
+
+  it("sends the comparison of a saved rule only when it changed", () => {
+    const saved = rule()
+    const form = formOfRule(saved)
+    expect(saveOfForm(form, saved)).not.toHaveProperty("body.comparison")
+    expect(saveOfForm({ ...form, comparison: "below" }, saved)).toHaveProperty(
+      "body.comparison",
+      "below"
+    )
   })
 
   it("describes a rule in words", () => {

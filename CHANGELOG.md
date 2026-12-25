@@ -32,6 +32,7 @@ Each such change is listed under "Breaking changes" with what to do.
 - Alert rules open an alert when a service signal from Prometheus, or a number in a saved panel of any datasource, passes a threshold.
   Editors manage them under Alerts, or at `/alert-rules` in the API, and a custom agent can wake on the alerts of one rule.
   A rule reads only what everyone in the workspace can read, and its alerts reach a service's owner by email like any other alert.
+  An alert on a panel opens its dashboard at that panel.
 - On an Enterprise server whose license covers `datasource_access`, choose the user groups that can use an Admins only datasource.
   Their members can explore it and ask agents about it. Dashboards that use it stay in Admins only folders.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.

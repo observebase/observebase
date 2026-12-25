@@ -144,6 +144,9 @@ describe("the notifications section", () => {
     await user.type(screen.getByLabelText("Send from"), "alerts@example.com")
     await user.click(screen.getByRole("button", { name: "Save" }))
     expect(screen.getByText("Enter the password.")).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByLabelText("Password")).toHaveFocus()
+    })
     expect(calls("PUT", "/mail-server")).toHaveLength(0)
     await user.type(screen.getByLabelText("Password"), "hunter2")
     await user.click(screen.getByRole("button", { name: "Save" }))
@@ -191,6 +194,11 @@ describe("the notifications section", () => {
       )
     ).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Remove mail server" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(calls("DELETE", "/mail-server")).toHaveLength(0)
+    await user.click(
+      within(dialog).getByRole("button", { name: "Remove mail server" })
+    )
     await waitFor(() => {
       expect(screen.getByLabelText("Server")).toHaveValue("")
     })

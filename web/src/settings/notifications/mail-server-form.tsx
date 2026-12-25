@@ -10,8 +10,23 @@ import { LoaderCircleIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  FieldError,
+  focusFirstInvalid,
+  invalidProps,
+} from "@/components/ui/field-error"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -52,16 +67,66 @@ function Field({
         className="narrow:h-11"
         spellCheck={false}
         autoComplete="off"
-        aria-invalid={problem !== undefined}
-        aria-describedby={problem === undefined ? undefined : `${id}-error`}
+        {...invalidProps(`${id}-error`, problem ?? null)}
         {...input}
       />
       {problem === undefined ? null : (
-        <p id={`${id}-error`} className="text-xs text-destructive">
-          {problem}
-        </p>
+        <FieldError id={`${id}-error`}>{problem}</FieldError>
       )}
     </div>
+  )
+}
+
+function RemoveDialog({
+  open,
+  onOpenChange,
+  onRemoved,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onRemoved: () => void
+}) {
+  const remove = useRemoveMailServer()
+
+  function change(next: boolean) {
+    if (next || remove.isPending) return
+    remove.reset()
+    onOpenChange(false)
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={change}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remove the mail server?</AlertDialogTitle>
+          <AlertDialogDescription>
+            The stored password is deleted. Notifications that wait are sent if
+            you set a mail server again within 24 hours.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {remove.isError ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {mailServerProblemText(remove.error)}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel aria-disabled={remove.isPending}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={remove.isPending}
+            focusableWhenDisabled
+            aria-busy={remove.isPending}
+            onClick={() => remove.mutate(undefined, { onSuccess: onRemoved })}
+          >
+            Remove mail server
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -70,13 +135,13 @@ const securities = ["starttls", "tls", "none"] as const
 export function MailServerForm({ server }: { server: MailServer | null }) {
   const id = useId()
   const save = useSetMailServer()
-  const remove = useRemoveMailServer()
+  const [removing, setRemoving] = useState(false)
   const [values, setValues] = useState(() => inputOf(server))
   const [problems, setProblems] = useState<MailServerProblems>({})
   const allowButton = useRef<HTMLButtonElement>(null)
   const alertBox = useRef<HTMLDivElement>(null)
-  const busy = save.isPending || remove.isPending
-  const failure = save.error ?? remove.error
+  const busy = save.isPending
+  const failure = save.error
   const domainBlocked =
     failure instanceof ApiError &&
     failure.code === "outbound_domain_not_allowed"
@@ -91,13 +156,15 @@ export function MailServerForm({ server }: { server: MailServer | null }) {
     setValues((current) => ({ ...current, ...next }))
   }
 
-  function submit(event: SubmitEvent) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     const found = mailServerProblems(server, values)
     setProblems(found)
-    if (Object.keys(found).length > 0) return
-    remove.reset()
+    if (Object.keys(found).length > 0) {
+      focusFirstInvalid(event.currentTarget)
+      return
+    }
     save.mutate(mailServerBody(values), {
       onSuccess: (saved) => {
         setValues(inputOf(saved))
@@ -108,13 +175,10 @@ export function MailServerForm({ server }: { server: MailServer | null }) {
 
   function clear() {
     save.reset()
-    remove.mutate(undefined, {
-      onSuccess: () => {
-        setValues(inputOf(null))
-        setProblems({})
-        toast.success("Removed the mail server")
-      },
-    })
+    setRemoving(false)
+    setValues(inputOf(null))
+    setProblems({})
+    toast.success("Removed the mail server")
   }
 
   return (
@@ -227,13 +291,17 @@ export function MailServerForm({ server }: { server: MailServer | null }) {
             className="narrow:h-11"
             disabled={busy}
             focusableWhenDisabled
-            aria-busy={remove.isPending}
-            onClick={clear}
+            onClick={() => setRemoving(true)}
           >
             Remove mail server
           </Button>
         )}
       </div>
+      <RemoveDialog
+        open={removing}
+        onOpenChange={setRemoving}
+        onRemoved={clear}
+      />
     </form>
   )
 }

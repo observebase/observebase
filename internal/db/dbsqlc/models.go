@@ -649,6 +649,21 @@ type LoginState struct {
 	ExpiresAt     pgtype.Timestamptz
 }
 
+type MailServer struct {
+	ID                 pgtype.UUID
+	Host               string
+	Port               int32
+	Security           string
+	Username           pgtype.Text
+	PasswordCiphertext []byte
+	FromAddress        string
+	AllowPrivate       bool
+	PrivateGranted     bool
+	UpdatedByName      string
+	UpdatedAt          pgtype.Timestamptz
+	WorkspaceID        pgtype.UUID
+}
+
 type McpSourceTool struct {
 	Name            string
 	State           string

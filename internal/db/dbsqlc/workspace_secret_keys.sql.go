@@ -186,6 +186,35 @@ func (q *Queries) ListSealedDatasourceSecrets(ctx context.Context, kind string) 
 	return items, nil
 }
 
+const listSealedMailPasswords = `-- name: ListSealedMailPasswords :many
+SELECT id, password_ciphertext FROM mail_servers WHERE password_ciphertext IS NOT NULL ORDER BY id FOR UPDATE
+`
+
+type ListSealedMailPasswordsRow struct {
+	ID                 pgtype.UUID
+	PasswordCiphertext []byte
+}
+
+func (q *Queries) ListSealedMailPasswords(ctx context.Context) ([]ListSealedMailPasswordsRow, error) {
+	rows, err := q.db.Query(ctx, listSealedMailPasswords)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSealedMailPasswordsRow
+	for rows.Next() {
+		var i ListSealedMailPasswordsRow
+		if err := rows.Scan(&i.ID, &i.PasswordCiphertext); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSealedWebhookSecrets = `-- name: ListSealedWebhookSecrets :many
 SELECT id, secret_ciphertext FROM webhooks ORDER BY id FOR UPDATE
 `
@@ -310,6 +339,20 @@ type ResealDatasourceSecretsParams struct {
 
 func (q *Queries) ResealDatasourceSecrets(ctx context.Context, arg ResealDatasourceSecretsParams) error {
 	_, err := q.db.Exec(ctx, resealDatasourceSecrets, arg.Secrets, arg.ID)
+	return err
+}
+
+const resealMailPassword = `-- name: ResealMailPassword :exec
+UPDATE mail_servers SET password_ciphertext = $1 WHERE id = $2
+`
+
+type ResealMailPasswordParams struct {
+	PasswordCiphertext []byte
+	ID                 pgtype.UUID
+}
+
+func (q *Queries) ResealMailPassword(ctx context.Context, arg ResealMailPasswordParams) error {
+	_, err := q.db.Exec(ctx, resealMailPassword, arg.PasswordCiphertext, arg.ID)
 	return err
 }
 

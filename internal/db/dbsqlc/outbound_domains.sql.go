@@ -159,6 +159,8 @@ UNION ALL
 SELECT 'mcp_source'::text AS kind, name, config->>'url' AS url FROM datasources WHERE kind = 'tools'
 UNION ALL
 SELECT 'model_provider'::text AS kind, label AS name, base_url AS url FROM model_providers WHERE base_url IS NOT NULL
+UNION ALL
+SELECT 'mail_server'::text AS kind, from_address AS name, 'smtp://' || host AS url FROM mail_servers
 ORDER BY kind, name
 `
 

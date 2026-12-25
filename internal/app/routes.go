@@ -27,6 +27,7 @@ import (
 	"github.com/observebase/observebase/internal/mcpauth"
 	"github.com/observebase/observebase/internal/modelproviders"
 	"github.com/observebase/observebase/internal/news"
+	"github.com/observebase/observebase/internal/notifications"
 	"github.com/observebase/observebase/internal/objects"
 	"github.com/observebase/observebase/internal/observations"
 	"github.com/observebase/observebase/internal/pins"
@@ -126,6 +127,7 @@ func (s *integrations) apiRoutes(open eventStreams, oauthServer *mcpauth.Server,
 		imports.NewHandler(s.imports, s.folders),
 		grafanaconn.NewHandler(s.grafana, s.links),
 		s.features.webhooks.routes(webhooks.NewHandler(s.webhooks, s.logger)),
+		notifications.NewHandler(s.notifications, s.logger),
 		secretkeys.NewHandler(s.keyring, s.logger),
 		workspacesettings.NewHandler(s.settings, s.logger),
 		repairs.NewHandler(repairs.New(repairs.Deps{DB: s.database, Access: s.folders, Revisions: s.revisions, Links: s.links, Logger: s.logger})),

@@ -15,6 +15,7 @@ type secretKeyRotation struct {
 		Webhooks           int `json:"webhooks"`
 		ModelProviders     int `json:"model_providers"`
 		A2AAgents          int `json:"a2a_agents"`
+		MailServers        int `json:"mail_servers"`
 		Unreadable         int `json:"unreadable"`
 	} `json:"resealed"`
 }
@@ -35,7 +36,7 @@ func (a *app) workspaceRotateSecretKeyCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rotate-secret-key",
 		Short: "Make a new key for the workspace's stored credentials",
-		Long:  "rotate-secret-key makes a new data key for this workspace and seals every stored credential again with it: datasource credentials, MCP source headers, Grafana connection tokens, webhook signing secrets and model provider keys.\nNothing about the credentials changes, so no datasource, source, connection, webhook or provider needs to be edited, and the old key stays only to open anything a slow server wrote meanwhile.\nIt prints how many of each were sealed again, and how many could not be read and were left as they are.",
+		Long:  "rotate-secret-key makes a new data key for this workspace and seals every stored credential again with it: datasource credentials, MCP source headers, Grafana connection tokens, webhook signing secrets, model provider keys and the mail server's password.\nNothing about the credentials changes, so no datasource, source, connection, webhook or provider needs to be edited, and the old key stays only to open anything a slow server wrote meanwhile.\nIt prints how many of each were sealed again, and how many could not be read and were left as they are.",
 		Args:  noArgs,
 		RunE:  a.runWorkspaceRotateSecretKey,
 	}
@@ -60,6 +61,7 @@ func (a *app) runWorkspaceRotateSecretKey(cmd *cobra.Command, _ []string) error 
 			{"Webhooks", fmt.Sprint(r.Resealed.Webhooks)},
 			{"Model providers", fmt.Sprint(r.Resealed.ModelProviders)},
 			{"A2A agents", fmt.Sprint(r.Resealed.A2AAgents)},
+			{"Mail servers", fmt.Sprint(r.Resealed.MailServers)},
 		})
 		if r.Resealed.Unreadable > 0 {
 			out.notice("%d stored credentials could not be read with OBSERVEBASE_SECRET_KEY and were left as they are.", r.Resealed.Unreadable)

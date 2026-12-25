@@ -10,6 +10,7 @@ import (
 	"github.com/observebase/observebase/internal/egress"
 	"github.com/observebase/observebase/internal/grafanaconn"
 	"github.com/observebase/observebase/internal/health"
+	"github.com/observebase/observebase/internal/notifications"
 	dashprovision "github.com/observebase/observebase/internal/provision"
 	"github.com/observebase/observebase/internal/webhooks"
 )
@@ -22,6 +23,7 @@ type integrations struct {
 	datasourceAdmin *datasourceadmin.Service
 	grafana         *grafanaconn.Service
 	webhooks        *webhooks.Service
+	notifications   *notifications.Service
 }
 
 func startIntegrations(ctx context.Context, j *scheduledJobs, stopping *stops) (*integrations, error) {
@@ -90,6 +92,7 @@ func startIntegrations(ctx context.Context, j *scheduledJobs, stopping *stops) (
 		Followers: j.broker, Served: j.sets.Served, On: j.features.webhooks.on, InstanceID: j.serverID, Logger: j.logger,
 	}).Run, j.logger)
 	stopping.add(stopWebhooks)
+	notificationsService := notifications.NewService(notifications.Deps{DB: j.database, Domains: j.outbound, Private: j.private, Key: j.keyring, Logger: j.logger})
 	return &integrations{
 		scheduledJobs:   j,
 		healthRoutes:    healthHandler,
@@ -98,5 +101,6 @@ func startIntegrations(ctx context.Context, j *scheduledJobs, stopping *stops) (
 		datasourceAdmin: datasourceAdmin,
 		grafana:         grafanaService,
 		webhooks:        webhooksService,
+		notifications:   notificationsService,
 	}, nil
 }

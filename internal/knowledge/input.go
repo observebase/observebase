@@ -67,6 +67,20 @@ func Diff(before, now Input) []string {
 	return fields
 }
 
+func Take(field string, from, onto Input) Input {
+	switch field {
+	case FieldKind:
+		onto.Kind = from.Kind
+	case FieldTitle:
+		onto.Title = from.Title
+	case FieldBody:
+		onto.Body = from.Body
+	case FieldServices:
+		onto.Services = from.Services
+	}
+	return onto
+}
+
 func Clean(in Input) (Input, error) {
 	if !ValidKind(in.Kind) {
 		return in, &InvalidError{Err: errors.New("kind must be runbook or lesson")}

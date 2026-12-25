@@ -18,6 +18,7 @@ import (
 	"github.com/observebase/observebase/internal/dashboards"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/links"
 	"github.com/observebase/observebase/internal/observations"
 	"github.com/observebase/observebase/internal/proposals"
@@ -63,7 +64,7 @@ func (w *world) withComments() *commentWorld {
 	ann := annotations.New(w.d.DB, access, annotations.WithPanels(dash))
 	obs := observations.New(w.d.DB, access, emptyFreezer{}, links.NewBase(&url.URL{Scheme: "https", Host: "observebase.example"}, nil, false), logger,
 		observations.WithOutputs(dash, ann), observations.WithPlacement(dash.Placement()))
-	props := proposals.New(w.d.DB, access, dash, logger)
+	props := proposals.New(w.d.DB, access, dash, knowledge.New(w.d.DB, access), logger)
 	dash.SetProposer(props.Propose)
 	svc := conversations.NewService(w.d.DB, access, dash, ann, obs, props)
 	svc.A2AAgentsWith(everyoneMayRun{})

@@ -1,0 +1,20 @@
+env:
+  - name: OBSERVEBASE_GOOGLE_CLOUD_MCP_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: observebase-google-cloud
+        key: authorization
+mcpSources:
+  mcpSources:
+    - uid: google-cloud
+      name: Google Cloud
+      description: Logs and metrics of the Google Cloud project, read-only. Use it for Cloud Logging, for what changed (the Cloud Audit Logs), and for metrics of Google Cloud services in PromQL.
+      url: http://google-cloud-mcp-server.google-cloud-mcp-server.svc.cluster.local:5000/mcp
+      allowPrivate: true
+      audience: admins
+      secretHeader: Authorization
+      secretEnv: OBSERVEBASE_GOOGLE_CLOUD_MCP_SECRET
+      approve:
+        - list_log_names
+        - query_logs
+        - query_metrics

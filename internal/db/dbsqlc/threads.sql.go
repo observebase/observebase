@@ -263,7 +263,7 @@ func (q *Queries) LockThreadRootMessage(ctx context.Context, id pgtype.UUID) (pg
 }
 
 const mentionCandidates = `-- name: MentionCandidates :many
-SELECT u.id, u.name, u.email, m.role, (u.groups || ARRAY(SELECT t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id ORDER BY t.name))::text[] AS groups, lower(coalesce(nullif(u.name, ''), u.email))::text AS sort_key FROM users u
+SELECT u.id, u.name, u.email, m.role, u.groups, lower(coalesce(nullif(u.name, ''), u.email))::text AS sort_key FROM users u
 JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
 WHERE u.id <> $1::uuid
   AND (u.name ILIKE $2::text ESCAPE '\' OR u.email ILIKE $2::text ESCAPE '\')
@@ -596,7 +596,7 @@ func (q *Queries) ThreadsWithAWaitingRun(ctx context.Context, threadIds []pgtype
 }
 
 const userMentionNames = `-- name: UserMentionNames :many
-SELECT u.id, u.name, u.email, coalesce(m.role, '')::text AS role, (u.groups || ARRAY(SELECT t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id ORDER BY t.name))::text[] AS groups FROM users u
+SELECT u.id, u.name, u.email, coalesce(m.role, '')::text AS role, u.groups FROM users u
 LEFT JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
 WHERE u.id = ANY($1::uuid[])
 `

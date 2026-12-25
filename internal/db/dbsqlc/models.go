@@ -141,6 +141,28 @@ type AgentTriggerFiring struct {
 	MessageID    pgtype.UUID
 }
 
+type Alert struct {
+	ID          pgtype.UUID
+	SourceKind  string
+	SourceID    pgtype.UUID
+	SourceName  string
+	Fingerprint string
+	Title       string
+	Summary     string
+	Severity    string
+	Service     string
+	Labels      []byte
+	Annotations []byte
+	Url         string
+	State       string
+	StartedAt   pgtype.Timestamptz
+	EndedAt     pgtype.Timestamptz
+	ReceivedAt  pgtype.Timestamptz
+	Count       int32
+	CreatedAt   pgtype.Timestamptz
+	WorkspaceID pgtype.UUID
+}
+
 type Annotation struct {
 	ID                     pgtype.UUID
 	DashboardID            pgtype.UUID
@@ -442,6 +464,7 @@ type FolderPermission struct {
 	CreatedByID pgtype.UUID
 	CreatedAt   pgtype.Timestamptz
 	WorkspaceID pgtype.UUID
+	TeamID      pgtype.UUID
 }
 
 type GrafanaSync struct {
@@ -1072,6 +1095,18 @@ type SavedSearch struct {
 	WorkspaceID   pgtype.UUID
 }
 
+type Service struct {
+	ID          pgtype.UUID
+	WorkspaceID pgtype.UUID
+	Name        string
+	Declared    bool
+	OwnerUserID pgtype.UUID
+	OwnerTeamID pgtype.UUID
+	Links       []byte
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type ServiceAccount struct {
 	ID            pgtype.UUID
 	Name          string
@@ -1097,6 +1132,24 @@ type ServiceAccountKey struct {
 	LastUsedAt       pgtype.Timestamptz
 	RevokedAt        pgtype.Timestamptz
 	WorkspaceID      pgtype.UUID
+}
+
+type ServiceDependency struct {
+	WorkspaceID   pgtype.UUID
+	CallerID      pgtype.UUID
+	CalleeID      pgtype.UUID
+	DatasourceUid string
+	FirstSeenAt   pgtype.Timestamptz
+	LastSeenAt    pgtype.Timestamptz
+}
+
+type ServiceSource struct {
+	WorkspaceID   pgtype.UUID
+	ServiceID     pgtype.UUID
+	DatasourceUid string
+	Signal        string
+	FirstSeenAt   pgtype.Timestamptz
+	LastSeenAt    pgtype.Timestamptz
 }
 
 type Session struct {

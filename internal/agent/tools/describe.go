@@ -15,12 +15,12 @@ import (
 const (
 	nameDescribe = "describe"
 
-	descDescribe = "Read the card of one object by its kind and id: a dashboard, panel, observation, block, proposal, answer, saved_search, datasource, service, custom_agent, chat or thread. " +
+	descDescribe = "Read the card of one object by its kind and id: a dashboard, panel, observation, block, proposal, answer, saved_search, datasource, service, custom_agent, alert, chat or thread. " +
 		"A card has the object's title, a short text, links to related objects you can describe next, and its state with the actions you may take on it. " +
 		"A panel needs its dashboard_id and a block its observation_id; a service may name its datasource_uid, and then must be a service that datasource lists. The title and text fit in budget bytes."
 
 	schemaDescribe = `{"type":"object","properties":{` +
-		`"kind":{"type":"string","enum":["dashboard","panel","observation","block","proposal","answer","saved_search","datasource","service","custom_agent","chat","thread"],"description":"What the id names."},` +
+		`"kind":{"type":"string","enum":["dashboard","panel","observation","block","proposal","answer","saved_search","datasource","service","custom_agent","alert","chat","thread"],"description":"What the id names."},` +
 		`"id":{"type":"string","minLength":1,"maxLength":200,"description":"The object's id; a datasource's uid; a service's name."},` +
 		`"dashboard_id":{"type":"string","format":"uuid","description":"The panel's dashboard. Only for a panel."},` +
 		`"observation_id":{"type":"string","format":"uuid","description":"The block's observation. Only for a block."},` +

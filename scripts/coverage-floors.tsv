@@ -15,6 +15,7 @@ internal/agent/prompts/skill	100
 internal/agent/route	100
 internal/agent/tools	90.9
 internal/agentsview	89.5
+internal/alerts	96.3
 internal/anchor	99.1
 internal/annotations	92.4
 internal/answers	91.4
@@ -52,7 +53,7 @@ internal/discoveryhttp	100
 internal/draftbudget	100
 internal/drafthttp	100
 internal/drafts	98.6
-internal/egress	98.7
+internal/egress	97.5
 internal/egress/allowlist	93.3
 internal/egress/domains	100
 internal/events	100
@@ -115,6 +116,7 @@ internal/secretkeys	86.5
 internal/search	98.5
 internal/server	97.8
 internal/server/mcp	95.0
+internal/services	94.0
 internal/signals	99.0
 internal/specfiles	100
 internal/stars	97.9

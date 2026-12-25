@@ -6,6 +6,7 @@ import (
 
 	"github.com/observebase/observebase/internal/accessrequests"
 	"github.com/observebase/observebase/internal/activity"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/audit"
@@ -34,6 +35,7 @@ import (
 	"github.com/observebase/observebase/internal/search"
 	"github.com/observebase/observebase/internal/secretkeys"
 	"github.com/observebase/observebase/internal/server"
+	"github.com/observebase/observebase/internal/services"
 	"github.com/observebase/observebase/internal/signals"
 	"github.com/observebase/observebase/internal/trash"
 	"github.com/observebase/observebase/internal/viewers"
@@ -85,10 +87,12 @@ type contentServices struct {
 	signals       *signals.Service
 	imports       *imports.Service
 	annotations   *annotations.Service
+	alerts        *alerts.Service
 	activity      *activity.Store
 	links         links.Base
 	search        *search.Service
 	savedSearches *savedsearches.Service
+	services      *services.Directory
 	observations  *observations.Service
 	trash         *trash.Service
 	findings      *answers.Service
@@ -120,6 +124,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 
 	importsService := imports.New(c.database, dashboardsService, c.folders, c.registry, c.logger)
 	annotationsService := annotations.New(c.database, c.folders, annotations.WithPanels(dashboardsService))
+	alertsService := alerts.New(c.database)
 	activityStore := activity.NewStore(c.database, c.folders)
 	linkBase := links.NewBase(c.cfg.PublicURL, c.sets.Served, c.multi)
 	searchService := search.New(c.database, c.folders, linkBase)
@@ -153,10 +158,12 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 		signals:       signalsService,
 		imports:       importsService,
 		annotations:   annotationsService,
+		alerts:        alertsService,
 		activity:      activityStore,
 		links:         linkBase,
 		search:        searchService,
 		savedSearches: savedSearchesService,
+		services:      services.New(c.database, c.registry, proxyRunner, c.logger),
 		observations:  observationsService,
 		trash:         trashService,
 		findings:      findingsService,

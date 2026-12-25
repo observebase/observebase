@@ -108,7 +108,7 @@ func (a *app) activityCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "activity",
 		Short: "List and follow what changed in the workspace",
-		Long:  "activity prints the newest events of the activity log, oldest first, one line each: when, who and what.\nIt covers dashboard saves, moves and deletes, new and renamed folders, changes to custom agents, home dashboards that agents set, annotations, findings, public links, access requests, comment threads and agent runs in the folders the key can see, and for an Admin key the admin changes too: roles, users invites, deactivation and removal, keys, webhooks, connected agents, outbound domains, Grafana connections and datasources.\nWith --follow it then keeps printing new events until Ctrl-C, reconnecting from the last event it printed.",
+		Long:  "activity prints the newest events of the activity log, oldest first, one line each: when, who and what.\nIt covers dashboard saves, moves and deletes, new and renamed folders, changes to custom agents, home dashboards that agents set, annotations, findings, alerts, public links, access requests, comment threads and agent runs in the folders the key can see, and for an Admin key the admin changes too: roles, users invites, deactivation and removal, keys, webhooks, connected agents, outbound domains, Grafana connections and datasources.\nWith --follow it then keeps printing new events until Ctrl-C, reconnecting from the last event it printed.",
 		Example: "  observebase activity\n" +
 			"  observebase activity --dashboard <id> --since 24h\n" +
 			"  observebase activity --follow --type run.failed --type run.canceled",
@@ -295,6 +295,10 @@ func describeAnnotation(e activityEvent) (string, bool) {
 		return "deleted " + annotationPhrase(d), true
 	case "finding.created":
 		return "saved the finding " + quotedTitle(d.Title), true
+	case "alert.opened":
+		return "reported the alert " + quotedTitle(d.Title), true
+	case "alert.resolved":
+		return "resolved the alert " + quotedTitle(d.Title), true
 	}
 	return "", false
 }

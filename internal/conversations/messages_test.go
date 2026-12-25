@@ -355,7 +355,9 @@ func TestATeamMemberWhoCanSeeTheTargetIsMentionable(t *testing.T) {
 	tess := w.user(t, "tess", auth.RoleEditor)
 	w.exec(t, `WITH t AS (INSERT INTO teams (workspace_id, name) VALUES ('00000000-0000-0000-0000-000000000001', 'payments') RETURNING id)
 		INSERT INTO team_members (workspace_id, team_id, user_id) SELECT '00000000-0000-0000-0000-000000000001', id, $1 FROM t`, tess.ID)
-	board := w.dashboard(t, ad, w.restricted(t, "Payments", "payments"), "Ledger")
+	folder := w.restricted(t, "Payments", "strangers")
+	w.exec(t, `INSERT INTO folder_permissions (workspace_id, folder_id, team_id, level) SELECT workspace_id, $1, id, 'view' FROM teams`, folder)
+	board := w.dashboard(t, ad, folder, "Ledger")
 
 	rec := w.api.do(t, "ad", "GET", "/api/v1/threads/mentionable?target=dashboard:"+board.String()+"&q=te", "")
 	wantStatus(t, rec, http.StatusOK)

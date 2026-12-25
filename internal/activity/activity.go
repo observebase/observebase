@@ -29,6 +29,9 @@ const (
 
 	TypeFindingCreated = "finding.created"
 
+	TypeAlertOpened   = "alert.opened"
+	TypeAlertResolved = "alert.resolved"
+
 	TypeSavedSearchCreated = "saved_search.created"
 	TypeSavedSearchUpdated = "saved_search.updated"
 	TypeSavedSearchMoved   = "saved_search.moved"
@@ -204,6 +207,8 @@ var workspaceTypes = []string{
 	TypeAnnotationUpdated,
 	TypeAnnotationDeleted,
 	TypeFindingCreated,
+	TypeAlertOpened,
+	TypeAlertResolved,
 	TypeSavedSearchCreated,
 	TypeSavedSearchUpdated,
 	TypeSavedSearchMoved,
@@ -255,7 +260,7 @@ func Types() []string { return slices.Clone(knownTypes) }
 func IsAdminType(t string) bool { return slices.Contains(adminTypes, t) }
 
 func WakesAgents(t string) bool {
-	return Known(t) && !IsAdminType(t) && !strings.HasPrefix(t, "custom_agent.") && !strings.HasPrefix(t, "home_dashboard.")
+	return Known(t) && !IsAdminType(t) && !strings.HasPrefix(t, "custom_agent.") && !strings.HasPrefix(t, "home_dashboard.") && !strings.HasPrefix(t, "alert.")
 }
 
 func Known(t string) bool { return slices.Contains(knownTypes, t) }

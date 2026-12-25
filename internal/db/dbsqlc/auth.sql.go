@@ -172,7 +172,7 @@ func (q *Queries) EndOtherBrowserSessions(ctx context.Context, arg EndOtherBrows
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.email, u.name, u.last_seen_at, coalesce(m.role, '')::text AS role, u.install_admin_source AS install_superuser_source, s.id AS session_id, (s.cli_access IS NOT DISTINCT FROM 'write')::boolean AS cli_writes, s.from_link, (u.groups || ARRAY(SELECT t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id ORDER BY t.name))::text[] AS groups
+SELECT u.id, u.email, u.name, u.last_seen_at, coalesce(m.role, '')::text AS role, u.install_admin_source AS install_superuser_source, s.id AS session_id, (s.cli_access IS NOT DISTINCT FROM 'write')::boolean AS cli_writes, s.from_link, u.groups
 FROM sessions s JOIN users u ON u.id = s.user_id
 LEFT JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
 WHERE s.token_hash = $1 AND s.kind = $2 AND s.expires_at > now() AND u.deactivated_at IS NULL

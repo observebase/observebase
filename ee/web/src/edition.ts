@@ -1,7 +1,8 @@
 import type { Edition } from "@/edition/slots"
-import { readsAudit } from "@/lib/roles"
+import { readsAudit, roleAtLeast } from "@/lib/roles"
 import { base } from "@/lib/workspace-base"
 
+import { ApprovalRulesSection } from "./approvals/approval-rules-section"
 import { AuditRecordSection } from "./audit/audit-record-section"
 import { saveUserGroups } from "./datasources/queries"
 import { UserGroupAudience } from "./datasources/user-group-audience"
@@ -23,6 +24,12 @@ export const edition: Edition = {
     save: saveUserGroups,
   },
   settingsSections: [
+    {
+      id: "action-approvals",
+      label: "Action approvals",
+      shownTo: (principal) => roleAtLeast(principal.role, "admin"),
+      Component: ApprovalRulesSection,
+    },
     {
       id: "audit-record",
       label: "Audit record",

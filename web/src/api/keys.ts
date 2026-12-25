@@ -659,6 +659,7 @@ export const actionRequestKeys = {
     ["action-requests", "list", filter] as const,
   ofRun: (runId: string) => ["action-requests", "run", runId] as const,
   detail: (id: string) => ["action-requests", "detail", id] as const,
+  approvalRules: () => ["action-requests", "approval-rules"] as const,
 }
 
 export type InboxView = "for_you" | "everything" | "proposals" | "mentions"

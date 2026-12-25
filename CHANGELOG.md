@@ -35,6 +35,8 @@ Each such change is listed under "Breaking changes" with what to do.
   An alert on a panel opens its dashboard at that panel.
 - On an Enterprise server whose license covers `datasource_access`, choose the user groups that can use an Admins only datasource.
   Their members can explore it and ask agents about it. Dashboards that use it stay in Admins only folders.
+- On an Enterprise server whose license covers `action_approvals`, set how many users approve an action and from which user groups, for one MCP source or all of them.
+  An action runs once every rule that covers it has its approvals. The rules stay in force when the license ends.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.

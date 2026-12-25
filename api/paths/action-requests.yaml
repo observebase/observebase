@@ -7,6 +7,7 @@ action-requests:
       An action is one call of an MCP source's tool that may write.
       A caller sees their own requests.
       An Editor also sees those of runs they can read and those made outside a run, and an Admin sees all, each only on sources they may use.
+      A request that was decided or has expired is kept for 90 days after it was made.
     parameters:
       - name: state
         in: query

@@ -23,6 +23,7 @@ import (
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/health"
 	"github.com/observebase/observebase/internal/imports"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/links"
 	"github.com/observebase/observebase/internal/livetext"
 	"github.com/observebase/observebase/internal/metrics"
@@ -89,6 +90,7 @@ type contentServices struct {
 	imports       *imports.Service
 	annotations   *annotations.Service
 	alerts        *alerts.Service
+	knowledge     *knowledge.Service
 	alertRules    *alertrules.Service
 	activity      *activity.Store
 	links         links.Base
@@ -117,6 +119,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 	runner := queryproxy.NewRunner(c.registry, c.logger, queryproxy.WithSlots(slots), queryproxy.WithMetrics(c.metrics.Proxy()))
 	dashboardsService := dashboards.New(c.database, runner, c.folders, c.logger)
 	dashboardsService.SetRelease(Version + " " + Commit)
+	knowledgeService := knowledge.New(c.database, c.folders)
 	proposalsService := proposals.New(c.database, c.folders, dashboardsService, c.logger)
 	dashboardsService.SetProposer(proposalsService.Propose)
 	proposalsService.LoadPrincipalsWith(c.auth.Principal)
@@ -161,6 +164,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 		imports:       importsService,
 		annotations:   annotationsService,
 		alerts:        alertsService,
+		knowledge:     knowledgeService,
 		alertRules:    alertrules.New(alertrules.Deps{DB: c.database, Alerts: alertsService, Signals: signalsService, Panels: alertrules.Panels{Dashboards: dashboardsService, Folders: c.folders, Runner: runner}, Logger: c.logger}),
 		activity:      activityStore,
 		links:         linkBase,

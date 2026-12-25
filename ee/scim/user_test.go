@@ -34,7 +34,7 @@ func TestOperationsChangeTheAttributesThatProvidersSend(t *testing.T) {
 	} {
 		var got change
 		var op operation
-		if err := errors.Join(json.Unmarshal([]byte(start), &got), json.Unmarshal([]byte(c.op), &op), got.apply(op)); err != nil {
+		if err := errors.Join(json.Unmarshal([]byte(start), &got), json.Unmarshal([]byte(c.op), &op), op.applyTo(&got)); err != nil {
 			t.Errorf("%s = %v", name, err)
 			continue
 		}
@@ -61,7 +61,7 @@ func TestOperationsChangeTheAttributesThatProvidersSend(t *testing.T) {
 		if err := json.Unmarshal([]byte(c.op), &op); err != nil {
 			t.Fatal(err)
 		}
-		if err := (&change{}).apply(op); !errors.Is(err, c.want) {
+		if err := op.applyTo(&change{}); !errors.Is(err, c.want) {
 			t.Errorf("%s = %v, want %v", name, err, c.want)
 		}
 	}

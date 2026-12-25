@@ -33,7 +33,7 @@ const (
 )
 
 var (
-	errInvalidFilter = &refusal{http.StatusBadRequest, "invalidFilter", "only userName eq, externalId eq and id eq are supported"}
+	errInvalidFilter = &refusal{http.StatusBadRequest, "invalidFilter", "only eq is supported, on id, externalId and the name"}
 	errNotFound      = &refusal{http.StatusNotFound, "", "no such resource"}
 	errTaken         = &refusal{http.StatusConflict, "uniqueness", "another user has this userName or user ID"}
 	errRefused       = &refusal{http.StatusBadRequest, "invalidValue", "the server refuses this user ID or email address; the email domain may not be allowed"}
@@ -41,6 +41,8 @@ var (
 	errLastAdmin     = &refusal{http.StatusForbidden, "", "the last Admin cannot be deactivated"}
 	errSuperuser     = &refusal{http.StatusForbidden, "", "only a Superuser reactivates a Superuser"}
 	errAdmin         = &refusal{http.StatusForbidden, "", "the user ID of an Admin or a Superuser cannot be changed, and one who signed in with a one-time link must sign in with the identity provider first"}
+	errGroupTaken    = &refusal{http.StatusConflict, "uniqueness", "a user group with this name already exists; one that was not made with SCIM is never taken over"}
+	errTooManyGroups = &refusal{http.StatusForbidden, "", "the server already has as many user groups as it allows"}
 	errInternal      = &refusal{http.StatusInternalServerError, "", "internal error"}
 )
 
@@ -51,12 +53,13 @@ type Handler struct {
 	issuer   string
 	store    store
 	core     extension.Provisioning
+	groups   extension.UserGroups
 	base     string
 	logger   *slog.Logger
 }
 
-func NewHandler(settings *Settings, issuer string, database *extension.DB, core extension.Provisioning, publicURL *url.URL, logger *slog.Logger) *Handler {
-	return &Handler{settings: settings, issuer: issuer, store: store{db: database, issuer: issuer}, core: core, base: publicURL.JoinPath(Path).String(), logger: logger}
+func NewHandler(settings *Settings, issuer string, database *extension.DB, core extension.Provisioning, groups extension.UserGroups, publicURL *url.URL, logger *slog.Logger) *Handler {
+	return &Handler{settings: settings, issuer: issuer, store: store{db: database, issuer: issuer}, core: core, groups: groups, base: publicURL.JoinPath(Path).String(), logger: logger}
 }
 
 func (h *Handler) Mount() extension.Mount {
@@ -68,6 +71,12 @@ func (h *Handler) Mount() extension.Mount {
 		"PUT /Users/{id}":            h.replace,
 		"PATCH /Users/{id}":          h.patch,
 		"DELETE /Users/{id}":         h.remove,
+		"GET /Groups":                h.listGroups,
+		"POST /Groups":               h.createGroup,
+		"GET /Groups/{id}":           h.getGroup,
+		"PUT /Groups/{id}":           h.replaceGroup,
+		"PATCH /Groups/{id}":         h.patchGroup,
+		"DELETE /Groups/{id}":        h.removeGroup,
 		"GET /ServiceProviderConfig": h.config,
 		"GET /ResourceTypes":         h.types,
 		"/":                          func(*http.Request) (int, any, error) { return 0, nil, errNotFound },
@@ -114,6 +123,10 @@ func (h *Handler) refusalOf(ctx context.Context, err error) *refusal {
 		extension.ErrLastAdmin:       errLastAdmin,
 		extension.ErrSuperuser:       errSuperuser,
 		extension.ErrAdminIdentity:   errAdmin,
+		extension.ErrNoGroup:         errNotFound,
+		extension.ErrGroupExists:     errGroupTaken,
+		extension.ErrGroupName:       errInvalidValue,
+		extension.ErrTooManyGroups:   errTooManyGroups,
 	} {
 		if errors.Is(err, cause) {
 			return refused
@@ -211,10 +224,13 @@ func (h *Handler) config(*http.Request) (int, any, error) {
 }
 
 func (h *Handler) types(*http.Request) (int, any, error) {
-	return http.StatusOK, listOf(1, 1, []any{map[string]any{
-		"schemas": []string{typeSchema}, "id": "User", "name": "User", "endpoint": "/Users", "schema": userSchema,
-		"meta": metaJSON{ResourceType: "ResourceType", Location: h.base + "/ResourceTypes/User"},
-	}}), nil
+	kind := func(name, schema string) any {
+		return map[string]any{
+			"schemas": []string{typeSchema}, "id": name, "name": name, "endpoint": "/" + name + "s", "schema": schema,
+			"meta": metaJSON{ResourceType: "ResourceType", Location: h.base + "/ResourceTypes/" + name},
+		}
+	}
+	return http.StatusOK, listOf(2, 1, []any{kind("User", userSchema), kind("Group", groupSchema)}), nil
 }
 
 func idOf(r *http.Request) (uuid.UUID, error) {

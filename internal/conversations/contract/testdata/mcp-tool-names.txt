@@ -43,6 +43,7 @@ get_dashboard
 get_home_dashboard
 get_knowledge
 get_observation
+get_observation_timeline
 get_panels
 get_proposal
 get_rca

@@ -8,6 +8,9 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
+- An agent can propose an action: one exact call of an MCP source's tool that may write, with `propose_action`.
+  An Editor or an Admin reads the tool, the server and the arguments under Action requests or in the chat, and approves or rejects it. An approved call is sent once.
+  A request waits for an hour, and only a user who is signed in to the web app can decide on it.
 - An agent that writes code can check a change before it is merged, with the MCP tool `check_change`.
   It gives the repository's address and the changed paths, not the code, and reads which services they touch, with the callers, latest alerts, runbooks and lessons of each.
   A service is matched by its links to the repository or to a folder in it.
@@ -19,6 +22,8 @@ Each such change is listed under "Breaking changes" with what to do.
 - When an alert opens on a service that has an owner, the owner gets an email about it, once the workspace has a mail server.
   Where a user group owns the service, each of its members gets one.
   Alerts that open within 30 seconds of each other come in one email.
+- Add follow-ups to an observation, each with a user or a user group as its owner, and mark them done.
+  In the API these are `/observations/{id}/follow-ups`.
 - Services have a directory.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.
@@ -38,12 +43,14 @@ Each such change is listed under "Breaking changes" with what to do.
 - Connect Azure or Google Cloud as a read-only MCP source, with the recipes in `deploy/mcp/`.
 - Set the mail server, send yourself a test email and see what became of each notification under Settings, Notifications.
 - Keep runbooks and lessons in the workspace.
-  The Knowledge page lists them, and search finds them for everyone who can view the General folder.
+  The Knowledge page is where users read, add and edit them, and search finds them for everyone who can view the General folder.
+  Users and agents can also suggest entries, and agents read a suggestion only after a user merges it.
   In the API these are `/knowledge` and `/knowledge/proposals`.
 - Load runbooks and lessons from Markdown files in the provisioning directory, and read them with `observebase knowledge`.
 
 ### Changed
 
+- On the Alerts page, a service links to its place in the service directory, and an alert's labels and annotations link the web addresses in them, such as a runbook's.
 - Folder access given to a user group now follows the group, not its name, so renaming a group keeps its members' access.
   Access that was given by a group's name moves to the group when the server is updated.
   Where users also bring a group of the same name from the identity provider, both keep their access.
@@ -52,6 +59,7 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Fixed
 
+- In a node graph with the layered layout, connections no longer run through the services and names between their ends, and the lowest service keeps a margin.
 - A call to a tool that wants some of its parameters repeated in request headers, such as the tools of GitHub's MCP server, no longer fails as unreachable.
 - A file that a tool of an MCP source returns as a text resource, such as `get_file_contents` of GitHub's MCP server, now reaches the agent.
   Before, it was left out as a part that is not text.
@@ -59,6 +67,9 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Breaking changes
 
+- `call_mcp_tool` calls only tools that their server marks read-only, and refuses any other with `needs_approval`, for runs and for direct MCP clients.
+  Before, an agent could call any tool that an Admin had approved.
+  Ask for such a call with `propose_action`, and add `propose_action` and `get_action_request` to the tool list of a custom agent that has `call_mcp_tool` on it.
 - `GET /folders/{id}/permissions` returns `team_id` beside `group` for a user group.
   Send `team_id` back in `PUT /folders/{id}/permissions` to keep the entry on the group.
   An entry with only `group` still reaches a user group by its name, unless users bring a group of that name from the identity provider: then it reaches the provider's group alone.

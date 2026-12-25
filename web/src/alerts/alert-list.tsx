@@ -17,6 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
 
+import { AlertService } from "./alert-service"
 import { AlertSetupPanel } from "./alert-setup-panel"
 import {
   alertStatus,
@@ -171,7 +172,8 @@ const columns: DataGridColumn<Alert>[] = [
     header: "Service",
     minWidth: 140,
     flex: 1,
-    cell: (alert) => alert.service ?? "",
+    cell: (alert) =>
+      alert.service === null ? "" : <AlertService name={alert.service} />,
   },
   {
     id: "fired",

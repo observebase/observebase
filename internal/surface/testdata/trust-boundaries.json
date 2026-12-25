@@ -408,7 +408,7 @@
       },
       {
         "in": "internal/inboundmcp",
-        "name": "TestCallMCPToolRefusesAWriteToolInAReadOnlyRun"
+        "name": "TestCallMCPToolNeverRunsAToolThatMayWrite"
       }
     ]
   },

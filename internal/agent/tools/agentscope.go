@@ -19,7 +19,7 @@ const (
 
 var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreTools, nameReact, nameUnreact, nameWhatsChanged, nameGetKnowledge}
 
-var mcpSourceTools = map[string]bool{nameListMCPSources: true, nameFindMCPTools: true, nameCallMCPTool: true}
+var mcpSourceTools = map[string]bool{nameListMCPSources: true, nameFindMCPTools: true, nameCallMCPTool: true, nameProposeAction: true, nameGetActionRequest: true}
 
 func (run Run) forCustomAgent() bool { return run.CustomAgent != "" }
 

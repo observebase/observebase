@@ -69,6 +69,7 @@ import { Route as AuthedShellChatCRequestIdRouteImport } from './../../../web/sr
 import { Route as AuthedShellChatChatsChatIdRouteRouteImport } from './../../../web/src/routes/_authed/_shell/_chat/chats/$chatId/route'
 import { Route as AuthedShellExploreMetricsIndexRouteImport } from './../../../web/src/routes/_authed/_shell/explore/metrics/index'
 import { Route as AuthedShellExploreMetricsDatasourceUidRouteImport } from './../../../web/src/routes/_authed/_shell/explore/metrics/$datasourceUid'
+import { Route as AuthedShellKnowledgeProposalsDotproposalIdRouteImport } from './../../../web/src/routes/_authed/_shell/knowledge/proposals.$proposalId'
 import { Route as AuthedShellProposalsProposalId_DotpreviewRouteImport } from './../../../web/src/routes/_authed/_shell/proposals/$proposalId_.preview'
 import { Route as AuthedShellChatChatsChatIdIndexRouteImport } from './../../../web/src/routes/_authed/_shell/_chat/chats/$chatId/index'
 import { Route as AuthedShellAgentsCustomCustomAgentIdIndexRouteImport } from './../../../web/src/routes/_authed/_shell/agents/custom/$customAgentId/index'
@@ -403,6 +404,12 @@ const AuthedShellExploreMetricsDatasourceUidRoute =
     path: '/explore/metrics/$datasourceUid',
     getParentRoute: () => AuthedShellRoute,
   } as any)
+const AuthedShellKnowledgeProposalsDotproposalIdRoute =
+  AuthedShellKnowledgeProposalsDotproposalIdRouteImport.update({
+    id: '/knowledge/proposals/$proposalId',
+    path: '/knowledge/proposals/$proposalId',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
 const AuthedShellProposalsProposalId_DotpreviewRoute =
   AuthedShellProposalsProposalId_DotpreviewRouteImport.update({
     id: '/proposals/$proposalId_/preview',
@@ -508,6 +515,7 @@ export interface FileRoutesByFullPath {
   '/chats/$chatId': typeof AuthedShellChatChatsChatIdRouteRouteWithChildren
   '/c/$requestId': typeof AuthedShellChatCRequestIdRoute
   '/explore/metrics/$datasourceUid': typeof AuthedShellExploreMetricsDatasourceUidRoute
+  '/knowledge/proposals/$proposalId': typeof AuthedShellKnowledgeProposalsDotproposalIdRoute
   '/proposals/$proposalId/preview': typeof AuthedShellProposalsProposalId_DotpreviewRoute
   '/explore/metrics/': typeof AuthedShellExploreMetricsIndexRoute
   '/agents/custom/$customAgentId/modify': typeof AuthedShellAgentsCustomCustomAgentIdModifyRoute
@@ -573,6 +581,7 @@ export interface FileRoutesByTo {
   '/traces': typeof AuthedShellTracesIndexRoute
   '/c/$requestId': typeof AuthedShellChatCRequestIdRoute
   '/explore/metrics/$datasourceUid': typeof AuthedShellExploreMetricsDatasourceUidRoute
+  '/knowledge/proposals/$proposalId': typeof AuthedShellKnowledgeProposalsDotproposalIdRoute
   '/proposals/$proposalId/preview': typeof AuthedShellProposalsProposalId_DotpreviewRoute
   '/explore/metrics': typeof AuthedShellExploreMetricsIndexRoute
   '/agents/custom/$customAgentId/modify': typeof AuthedShellAgentsCustomCustomAgentIdModifyRoute
@@ -644,6 +653,7 @@ export interface FileRoutesById {
   '/_authed/_shell/_chat/chats/$chatId': typeof AuthedShellChatChatsChatIdRouteRouteWithChildren
   '/_authed/_shell/_chat/c/$requestId': typeof AuthedShellChatCRequestIdRoute
   '/_authed/_shell/explore/metrics/$datasourceUid': typeof AuthedShellExploreMetricsDatasourceUidRoute
+  '/_authed/_shell/knowledge/proposals/$proposalId': typeof AuthedShellKnowledgeProposalsDotproposalIdRoute
   '/_authed/_shell/proposals/$proposalId_/preview': typeof AuthedShellProposalsProposalId_DotpreviewRoute
   '/_authed/_shell/explore/metrics/': typeof AuthedShellExploreMetricsIndexRoute
   '/_authed/_shell/agents/custom/$customAgentId/modify': typeof AuthedShellAgentsCustomCustomAgentIdModifyRoute
@@ -712,6 +722,7 @@ export interface FileRouteTypes {
     | '/chats/$chatId'
     | '/c/$requestId'
     | '/explore/metrics/$datasourceUid'
+    | '/knowledge/proposals/$proposalId'
     | '/proposals/$proposalId/preview'
     | '/explore/metrics/'
     | '/agents/custom/$customAgentId/modify'
@@ -777,6 +788,7 @@ export interface FileRouteTypes {
     | '/traces'
     | '/c/$requestId'
     | '/explore/metrics/$datasourceUid'
+    | '/knowledge/proposals/$proposalId'
     | '/proposals/$proposalId/preview'
     | '/explore/metrics'
     | '/agents/custom/$customAgentId/modify'
@@ -847,6 +859,7 @@ export interface FileRouteTypes {
     | '/_authed/_shell/_chat/chats/$chatId'
     | '/_authed/_shell/_chat/c/$requestId'
     | '/_authed/_shell/explore/metrics/$datasourceUid'
+    | '/_authed/_shell/knowledge/proposals/$proposalId'
     | '/_authed/_shell/proposals/$proposalId_/preview'
     | '/_authed/_shell/explore/metrics/'
     | '/_authed/_shell/agents/custom/$customAgentId/modify'
@@ -1288,6 +1301,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedShellExploreMetricsDatasourceUidRouteImport
       parentRoute: typeof AuthedShellRoute
     }
+    '/_authed/_shell/knowledge/proposals/$proposalId': {
+      id: '/_authed/_shell/knowledge/proposals/$proposalId'
+      path: '/knowledge/proposals/$proposalId'
+      fullPath: '/knowledge/proposals/$proposalId'
+      preLoaderRoute: typeof AuthedShellKnowledgeProposalsDotproposalIdRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
     '/_authed/_shell/proposals/$proposalId_/preview': {
       id: '/_authed/_shell/proposals/$proposalId_/preview'
       path: '/proposals/$proposalId/preview'
@@ -1425,6 +1445,7 @@ interface AuthedShellRouteChildren {
   AuthedShellSettingsIndexRoute: typeof AuthedShellSettingsIndexRoute
   AuthedShellTracesIndexRoute: typeof AuthedShellTracesIndexRoute
   AuthedShellExploreMetricsDatasourceUidRoute: typeof AuthedShellExploreMetricsDatasourceUidRoute
+  AuthedShellKnowledgeProposalsDotproposalIdRoute: typeof AuthedShellKnowledgeProposalsDotproposalIdRoute
   AuthedShellProposalsProposalId_DotpreviewRoute: typeof AuthedShellProposalsProposalId_DotpreviewRoute
   AuthedShellExploreMetricsIndexRoute: typeof AuthedShellExploreMetricsIndexRoute
   AuthedShellAgentsCustomCustomAgentIdModifyRoute: typeof AuthedShellAgentsCustomCustomAgentIdModifyRoute
@@ -1478,6 +1499,8 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellTracesIndexRoute: AuthedShellTracesIndexRoute,
   AuthedShellExploreMetricsDatasourceUidRoute:
     AuthedShellExploreMetricsDatasourceUidRoute,
+  AuthedShellKnowledgeProposalsDotproposalIdRoute:
+    AuthedShellKnowledgeProposalsDotproposalIdRoute,
   AuthedShellProposalsProposalId_DotpreviewRoute:
     AuthedShellProposalsProposalId_DotpreviewRoute,
   AuthedShellExploreMetricsIndexRoute: AuthedShellExploreMetricsIndexRoute,

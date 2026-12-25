@@ -43,6 +43,7 @@ describe("tool phases", () => {
     expect(offersWrite([spec("react", false), spec("unreact", false)])).toBe(
       false
     )
+    expect(offersWrite([spec("propose_action", false)])).toBe(false)
     expect(offersWrite([spec("list_metrics"), spec("x", true)])).toBe(false)
   })
 })

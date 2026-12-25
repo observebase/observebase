@@ -146,10 +146,10 @@ func (p Panels) read(ctx context.Context, raw json.RawMessage, now time.Time) ([
 	return panelSamples(result, now)
 }
 
-func (Panels) describe(raw json.RawMessage) (string, map[string]string) {
+func (Panels) describe(raw json.RawMessage) (string, string, map[string]string) {
 	var in panelSource
 	_ = decodeSource(raw, &in)
-	return "The panel's value", map[string]string{"dashboard_id": in.DashboardID, "panel_id": in.PanelID}
+	return "The panel's value", "", map[string]string{"dashboard_id": in.DashboardID, "panel_id": in.PanelID}
 }
 
 func panelSamples(result queryproxy.Result, now time.Time) ([]sample, error) {

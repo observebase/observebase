@@ -498,6 +498,7 @@ export const knowledgeKeys = {
   all: ["knowledge"] as const,
   list: (filter: KnowledgeFilter) => ["knowledge", "list", filter] as const,
   detail: (id: string) => ["knowledge", "detail", id] as const,
+  waiting: (id: string | null) => ["knowledge", "waiting", id] as const,
 }
 
 export const searchKeys = {
@@ -654,6 +655,7 @@ export const actionRequestKeys = {
   all: ["action-requests"] as const,
   list: (filter: ActionRequestFilter) =>
     ["action-requests", "list", filter] as const,
+  ofRun: (runId: string) => ["action-requests", "run", runId] as const,
   detail: (id: string) => ["action-requests", "detail", id] as const,
 }
 

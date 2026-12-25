@@ -14,6 +14,10 @@ export function safeUrl(url: string, origin = location.origin): string {
   return resolved && linkProtocols.has(resolved.protocol) ? url : ""
 }
 
+export function webAddress(text: string): string | null {
+  return /^https?:\/\/\S+$/i.test(text) && URL.canParse(text) ? text : null
+}
+
 export function isExternal(url: string, origin = location.origin): boolean {
   const resolved = resolve(url, origin)
   if (!resolved) return true

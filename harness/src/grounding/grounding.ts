@@ -18,7 +18,10 @@ import { parseTime } from "./time"
 
 export type { GroundingRecord, Mode } from "./record"
 
-const callMCPTool = "call_mcp_tool"
+const sourcedTools: ReadonlySet<string> = new Set([
+  "call_mcp_tool",
+  "get_action_request",
+])
 
 export function startGrounding(mode: Mode): GroundingRecord | undefined {
   return newRecord(mode)
@@ -63,7 +66,7 @@ export function noteResult(
   if (!readsData(tool) && !discovered) {
     return content
   }
-  if (tool === callMCPTool) {
+  if (sourcedTools.has(tool)) {
     addSourced(r, content)
     return content
   }

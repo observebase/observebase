@@ -8,6 +8,10 @@ const knowledgeEvents = [
   "knowledge.created",
   "knowledge.updated",
   "knowledge.deleted",
+  "proposal.opened",
+  "proposal.updated",
+  "proposal.merged",
+  "proposal.discarded",
 ]
 
 export function useKnowledgeLive() {

@@ -34,6 +34,7 @@ find_mcp_tools
 finish_draft
 finish_model_list
 finish_run
+get_action_request
 get_audit_event
 get_audit_histogram
 get_chat
@@ -111,6 +112,7 @@ pin_dashboard
 pin_observation
 pin_run
 post_message
+propose_action
 publish_rca
 query_instant
 query_range

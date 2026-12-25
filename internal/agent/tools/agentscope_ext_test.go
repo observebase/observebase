@@ -45,7 +45,7 @@ func TestAnAllowlistHidesTheToolsItLeavesOut(t *testing.T) {
 		}
 	}
 	slices.Sort(offered)
-	if want := []string{"list_dashboards", "query_range", "react", "save_answer", "unreact", "whats_changed"}; !slices.Equal(offered, want) {
+	if want := []string{"get_knowledge", "list_dashboards", "query_range", "react", "save_answer", "unreact", "whats_changed"}; !slices.Equal(offered, want) {
 		t.Errorf("a run offers %v, want %v", offered, want)
 	}
 }

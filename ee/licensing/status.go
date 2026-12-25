@@ -61,13 +61,14 @@ func (s Status) allows(f Feature) bool {
 }
 
 type Enabled struct {
-	Workspaces  bool
-	AuditRecord bool
-	SAML        bool
+	Workspaces       bool
+	AuditRecord      bool
+	SAML             bool
+	DatasourceAccess bool
 }
 
 func (s Status) Enabled() Enabled {
-	return Enabled{Workspaces: s.allows(Workspaces), AuditRecord: s.allows(AuditRecord), SAML: s.allows(SAML)}
+	return Enabled{Workspaces: s.allows(Workspaces), AuditRecord: s.allows(AuditRecord), SAML: s.allows(SAML), DatasourceAccess: s.allows(DatasourceAccess)}
 }
 
 func (s Status) Edition() extension.Edition {

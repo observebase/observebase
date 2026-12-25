@@ -69,6 +69,35 @@ func TestTheUsageReportCountsAccountsNobodyUsesAndWhereEachOneIs(t *testing.T) {
 	}
 }
 
+func TestDatasourceAccessNeedsALicenseThatCoversItAndRuns(t *testing.T) {
+	t.Parallel()
+	const day = 24 * time.Hour
+	covers := []licensing.Feature{licensing.DatasourceAccess}
+	for name, tc := range map[string]struct {
+		features []licensing.Feature
+		after    time.Duration
+		want     string
+	}{
+		"no license":              {nil, 0, "not_licensed"},
+		"another feature":         {[]licensing.Feature{licensing.Workspaces}, 0, "not_licensed"},
+		"a license that runs":     {covers, 0, ""},
+		"within the grace period": {covers, year + 13*day, ""},
+		"after the grace period":  {covers, year + 15*day, "license_read_only"},
+	} {
+		i, file := newInstall(t), ""
+		if tc.features != nil {
+			terms := licensetest.Terms(issued, year)
+			terms.Features = tc.features
+			file = i.write(i.issuer.File(t, terms))
+		}
+		err := i.boot(file, issued.Add(tc.after)).AdmitDatasourceAccess(t.Context())
+		var refused *workspaces.NotAdmittedError
+		if tc.want == "" && err != nil || tc.want != "" && (!errors.As(err, &refused) || refused.Code != tc.want) {
+			t.Errorf("%s = %v, want %q", name, err, tc.want)
+		}
+	}
+}
+
 func TestANewWorkspaceNeedsALicenseThatCoversSeveral(t *testing.T) {
 	t.Parallel()
 	i := newInstall(t)

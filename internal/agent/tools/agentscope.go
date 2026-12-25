@@ -17,7 +17,7 @@ const (
 	maxNamedTools = 20
 )
 
-var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreTools, nameReact, nameUnreact, nameWhatsChanged}
+var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreTools, nameReact, nameUnreact, nameWhatsChanged, nameGetKnowledge}
 
 var mcpSourceTools = map[string]bool{nameListMCPSources: true, nameFindMCPTools: true, nameCallMCPTool: true}
 

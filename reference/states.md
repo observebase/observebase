@@ -536,6 +536,9 @@ A user is someone who signs in, returned by `GET /users` with `state` and `allow
 | `withdraw` | `invited` | `removed` | `user.invite_withdrawn` | admin |
 | `join` | - | `active` | `auth.login` | server |
 | `join` | `invited` | `active` | `auth.login` | server |
+| `provision` | - | `active` | `user.provisioned` | server |
+| `provision` | `invited` | `active` | `user.provisioned` | server |
+| `change_identity` | `active`, `deactivated` | - | `user.identity_changed` | server |
 | `set_role` | `active`, `deactivated` | - | `user.role_changed` | admin |
 | `sign_out` | `active` | - | `user.signed_out_everywhere` | superuser, or an admin on a single-workspace server |
 | `deactivate` | `active` | `deactivated` | `user.deactivated` | superuser, or an admin on a single-workspace server |

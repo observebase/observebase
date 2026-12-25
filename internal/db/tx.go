@@ -26,6 +26,19 @@ func (d *DB) InTx(ctx context.Context, fn func(*dbsqlc.Queries) error) error {
 }
 
 func (d *DB) InTxWithSavepoints(ctx context.Context, fn func(*dbsqlc.Queries, Savepoint) error) error {
+	return d.inTx(ctx, func(tx Tx, savepoint Savepoint) error { return fn(tx.Queries, savepoint) })
+}
+
+type Tx struct {
+	dbsqlc.DBTX
+	Queries *dbsqlc.Queries
+}
+
+func (d *DB) InSQL(ctx context.Context, fn func(Tx) error) error {
+	return d.inTx(ctx, func(tx Tx, _ Savepoint) error { return fn(tx) })
+}
+
+func (d *DB) inTx(ctx context.Context, fn func(Tx, Savepoint) error) error {
 	workspaceID, err := d.workspaceOf(ctx)
 	if err != nil {
 		return err
@@ -72,7 +85,7 @@ func (d *DB) InTxWithSavepoints(ctx context.Context, fn func(*dbsqlc.Queries, Sa
 			panic(p)
 		}
 	}()
-	if err := fn(dbsqlc.New(scoped), savepoint); err != nil {
+	if err := fn(Tx{DBTX: scoped, Queries: dbsqlc.New(scoped)}, savepoint); err != nil {
 		rollback()
 		return err
 	}

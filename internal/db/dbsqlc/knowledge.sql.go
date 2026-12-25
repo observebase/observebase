@@ -402,6 +402,60 @@ func (q *Queries) LockOpenKnowledgeProposal(ctx context.Context, arg LockOpenKno
 	return id, err
 }
 
+const relevantKnowledge = `-- name: RelevantKnowledge :many
+WITH asked AS (SELECT replace(plainto_tsquery('english', $2::text)::text, ' & ', ' | ')::tsquery AS q),
+candidates AS (
+  SELECT k.id, k.kind, k.title, k.services, k.updated_at,
+    EXISTS (SELECT 1 FROM unnest(k.services) AS s(name) WHERE lower(s.name) = ANY($3::text[])) AS about,
+    search_vector(k.title, search_words(k.services), '', '') AS heading
+  FROM knowledge k
+  WHERE NOT k.source_gone
+)
+SELECT c.id, c.kind, c.title, c.services
+FROM candidates c, asked
+WHERE c.about OR c.heading @@ asked.q
+ORDER BY c.about DESC, ts_rank(c.heading, asked.q) DESC, c.updated_at DESC, c.id
+LIMIT $1
+`
+
+type RelevantKnowledgeParams struct {
+	RowLimit int32
+	Words    string
+	Services []string
+}
+
+type RelevantKnowledgeRow struct {
+	ID       pgtype.UUID
+	Kind     string
+	Title    string
+	Services []string
+}
+
+func (q *Queries) RelevantKnowledge(ctx context.Context, arg RelevantKnowledgeParams) ([]RelevantKnowledgeRow, error) {
+	rows, err := q.db.Query(ctx, relevantKnowledge, arg.RowLimit, arg.Words, arg.Services)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RelevantKnowledgeRow
+	for rows.Next() {
+		var i RelevantKnowledgeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Title,
+			&i.Services,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setProposalKnowledge = `-- name: SetProposalKnowledge :exec
 UPDATE proposals SET knowledge_id = $1 WHERE id = $2
 `

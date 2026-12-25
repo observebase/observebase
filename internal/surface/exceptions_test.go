@@ -13,7 +13,7 @@ var (
 	}
 	knowledgeByPeople = &rule{
 		title: "Writing to the knowledge base",
-		why:   "Agents read knowledge at the start of a run, so a person merges every entry and every change.",
+		why:   "Agents read knowledge at the start of a run, so a person merges every entry and every change. An agent suggests them with `suggest_knowledge`.",
 	}
 	adminHumanOnly = &rule{
 		title: "Administration",
@@ -227,14 +227,15 @@ var exceptions = map[string]missing{
 	"GET /dashboards/{id}/versions/{version}/panels/{panel_id}/data":  {mcp: notBuilt, cli: notBuilt},
 	"GET /dashboards/{id}/versions/{version}/variables/{name}/values": {mcp: notBuilt, cli: notBuilt},
 	"DELETE /knowledge/{id}":                                          {mcp: noDelete, cli: notBuilt},
-	"GET /knowledge":                                                  {mcp: notBuilt, cli: notBuilt},
-	"GET /knowledge/{id}":                                             {mcp: notBuilt, cli: notBuilt},
+	"GET /knowledge":                                                  {cli: notBuilt},
+	"GET /knowledge/{id}":                                             {cli: notBuilt},
 	"GET /knowledge/proposals":                                        {mcp: notBuilt, cli: notBuilt},
 	"PATCH /knowledge/{id}":                                           {mcp: knowledgeByPeople, cli: notBuilt},
 	"POST /knowledge":                                                 {mcp: knowledgeByPeople, cli: notBuilt},
-	"POST /knowledge/proposals":                                       {mcp: notBuilt, cli: notBuilt},
+	"POST /knowledge/proposals":                                       {cli: notBuilt},
 	"GET /datasources/{uid}/access-requests":                          {mcp: usersDecisions, cli: usersDecisions},
 	"GET /datasources/{uid}/config":                                   {mcp: adminHumanOnly},
+	"GET /datasources/{uid}/user-groups":                              {mcp: adminHumanOnly, cli: notBuilt},
 	"GET /datasources/{uid}/tail":                                     {mcp: notBuilt},
 	"GET /folders/{id}":                                               {mcp: notBuilt, cli: notBuilt},
 	"GET /folders/{id}/permissions":                                   {mcp: adminHumanOnly},
@@ -396,6 +397,7 @@ var exceptions = map[string]missing{
 	"PUT /install-superusers/{id}":                                    {mcp: installSuperusersOnly},
 	"PUT /me/home-dashboard":                                          {cli: notBuilt},
 	"PUT /teams/{id}/members/{user_id}":                               {mcp: adminHumanOnly},
+	"PUT /datasources/{uid}/user-groups":                              {mcp: adminHumanOnly, cli: adminHumanOnly},
 	"PUT /workspaces/{id}/members/{user_id}":                          {mcp: installSuperusersOnly},
 }
 

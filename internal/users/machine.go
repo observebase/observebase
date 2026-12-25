@@ -25,6 +25,8 @@ const (
 	ActionInvite     Action = "invite"
 	ActionWithdraw   Action = "withdraw"
 	ActionJoin       Action = "join"
+	ActionProvision  Action = "provision"
+	ActionIdentify   Action = "change_identity"
 	ActionSetRole    Action = "set_role"
 	ActionSignOut    Action = "sign_out"
 	ActionDeactivate Action = "deactivate"
@@ -56,6 +58,9 @@ var UserMachine = lifecycle.Machine[State, Action]{
 		{Action: ActionWithdraw, From: []State{StateInvited}, To: []State{StateRemoved}, Event: activity.TypeUserInviteWithdrawn, Who: []lifecycle.Who{lifecycle.Admin}},
 		{Action: ActionJoin, To: []State{StateActive}, Who: []lifecycle.Who{lifecycle.System}},
 		{Action: ActionJoin, From: []State{StateInvited}, To: []State{StateActive}, Who: []lifecycle.Who{lifecycle.System}},
+		{Action: ActionProvision, To: []State{StateActive}, Event: activity.TypeUserProvisioned, Who: []lifecycle.Who{lifecycle.System}},
+		{Action: ActionProvision, From: []State{StateInvited}, To: []State{StateActive}, Event: activity.TypeUserProvisioned, Who: []lifecycle.Who{lifecycle.System}},
+		{Action: ActionIdentify, From: []State{StateActive, StateDeactivated}, Event: activity.TypeUserIdentityChanged, Who: []lifecycle.Who{lifecycle.System}},
 		{Action: ActionSetRole, From: []State{StateActive, StateDeactivated}, Event: activity.TypeUserRoleChanged, Who: []lifecycle.Who{lifecycle.Admin}},
 		{Action: ActionSignOut, From: []State{StateActive}, Event: activity.TypeUserSignedOutEverywhere, Who: []lifecycle.Who{lifecycle.InstallManager}},
 		{Action: ActionDeactivate, From: []State{StateActive}, To: []State{StateDeactivated}, Who: []lifecycle.Who{lifecycle.InstallManager}},

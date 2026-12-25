@@ -229,7 +229,7 @@ func registerProbe(change func(*Tool)) (panicked any) {
 func TestEveryToolHintFollowsWhatItDoes(t *testing.T) {
 	t.Parallel()
 	reads := []string{"aggregate", "backtest", "call", "change", "compare", "describe", "diff", "draft", "find", "get", "lint", "list", "log", "logs", "measure", "note", "preview", "query", "read", "recheck", "sample", "search", "show", "trace", "whats"}
-	writes := []string{"add", "apply", "archive", "claim", "conclude", "continue", "create", "duplicate", "finish", "import", "keep", "make", "move", "open", "pause", "pin", "post", "publish", "react", "release", "reopen", "reply", "report", "request", "rerun", "resolve", "resume", "retry", "run", "save", "share", "start", "unarchive", "unpin", "unreact"}
+	writes := []string{"add", "apply", "archive", "claim", "conclude", "continue", "create", "duplicate", "finish", "import", "keep", "make", "move", "open", "pause", "pin", "post", "publish", "react", "release", "reopen", "reply", "report", "request", "rerun", "resolve", "resume", "retry", "run", "save", "share", "start", "suggest", "unarchive", "unpin", "unreact"}
 	overwrites := []string{"arrange", "cancel", "clear", "discard", "edit", "merge", "rename", "restore", "set", "update"}
 	deletes := regexp.MustCompile(`(^|_)(delete|remove|drop|purge|destroy|revoke|erase)(_|$)`)
 
@@ -453,7 +453,7 @@ func TestEveryToolThatWritesSaysHowItsWriteIsRecorded(t *testing.T) {
 		"request_comment_access": "access_request.open", "rerun_run": "run.queue", "resolve_observation": "observation.resolve", "resolve_thread": "thread.resolve",
 		"restore_dashboard_version": "dashboard.restore", "resume_custom_agent": "custom_agent.resume", "retry_run": "run.queue", "run_custom_agent": "custom_agent.run",
 		"run_dashboard_health": "job.run", "save_answer": "finding.create", "save_result": itsCall, "save_run_answer": "finding.create", "save_search": "saved_search.create", "save_service": "service.update", "set_agent_run_wait": "agent.update",
-		"set_chat_scope": "chat.scope", "set_chat_state": itsCall, "set_home_dashboard": "home_dashboard.set", "set_inbox_item_done": itsCall, "start_run": "run.queue",
+		"set_chat_scope": "chat.scope", "set_chat_state": itsCall, "set_home_dashboard": "home_dashboard.set", "set_inbox_item_done": itsCall, "start_run": "run.queue", "suggest_knowledge": "proposal.open",
 		"unarchive_run": "run.unarchive", "unpin_dashboard": itsCall, "unpin_run": "run.update", "unreact": itsCall, "update_agent_trigger": "custom_agent.trigger_update",
 		"update_annotation": "annotation.update", "update_block": "observation.block_update", "update_custom_agent": "custom_agent.update", "update_dashboard": "dashboard.update",
 		"update_observation": "observation.update", "update_panels": "dashboard.update", "update_saved_search": "saved_search.update",

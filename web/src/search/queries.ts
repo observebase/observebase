@@ -14,6 +14,7 @@ export const searchKinds: readonly { kind: SearchKind; label: string }[] = [
   { kind: "comment", label: "Comments" },
   { kind: "annotation", label: "Annotations" },
   { kind: "saved_search", label: "Saved searches" },
+  { kind: "knowledge", label: "Knowledge" },
 ]
 
 export function parseSearchKind(value: unknown): SearchKind | undefined {

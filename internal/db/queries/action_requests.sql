@@ -55,3 +55,9 @@ RETURNING *;
 UPDATE action_requests SET state = 'unknown', finished_at = clock_timestamp(), failure = @failure::text
 WHERE state = 'running' AND decided_at < clock_timestamp() - make_interval(secs => @running_seconds::int)
 RETURNING *;
+
+-- name: PruneActionRequests :execrows
+DELETE FROM action_requests
+WHERE id IN (SELECT old.id FROM action_requests old
+  WHERE old.created_at < clock_timestamp() - make_interval(secs => @kept_seconds::int) AND old.state NOT IN ('waiting', 'running')
+  ORDER BY old.created_at, old.id LIMIT @batch);

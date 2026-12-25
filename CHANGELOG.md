@@ -8,7 +8,8 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
-- Set the SMTP server that sends the workspace's email, and queue a test email for a user or a user group.
+- Set the SMTP server that sends the workspace's email, and send a test email to a user or a user group.
+  The server tries a failed email again for 24 hours and lists what became of each one.
   In the API these are `/mail-server` and `/notifications`; in the CLI, `observebase mail-server` and `observebase notifications`.
 - Services have a directory.
   The server finds the services in your logs, traces and metrics about once an hour, and records which service calls which.
@@ -16,6 +17,7 @@ Each such change is listed under "Breaking changes" with what to do.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
+- Set the mail server, send yourself a test email and see what became of each notification under Settings, Notifications.
 
 ### Changed
 
@@ -27,6 +29,8 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Fixed
 
+- A file that a tool of an MCP source returns as a text resource, such as `get_file_contents` of GitHub's MCP server, now reaches the agent.
+  Before, it was left out as a part that is not text.
 - An MCP source whose server supports only protocol versions before 2026-07-28, and says so when asked, no longer fails as unreachable.
 
 ### Breaking changes

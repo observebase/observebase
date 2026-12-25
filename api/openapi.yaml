@@ -13132,7 +13132,7 @@ components:
           enum: [mail_server_missing, secret_unreadable, user_removed, invalid_address, expired, internal, unreachable, blocked_address, domain_not_allowed, tls_failed, login_refused, sender_refused, recipient_refused, message_refused]
           description: >-
             Why the last attempt failed.
-            The server tries again for 24 hours, except when the mail server is missing, the user is gone or has no valid address, or the mail server refuses the recipient or the message for good.
+            The server tries again for 24 hours, except when the user is gone or has no valid address, or the mail server refuses the recipient or the message for good.
         status_code:
           type: integer
           nullable: true

@@ -12,6 +12,7 @@ import (
 	"github.com/observebase/observebase/internal/claims"
 	"github.com/observebase/observebase/internal/loginstates"
 	"github.com/observebase/observebase/internal/mcpauth"
+	"github.com/observebase/observebase/internal/notifications"
 	"github.com/observebase/observebase/internal/scheduler"
 	"github.com/observebase/observebase/internal/webhooks"
 )
@@ -38,6 +39,7 @@ func startJobs(ctx context.Context, e *startedEdition, stopping *stops) (*schedu
 	stopAuditExport := registerAuditExport(ctx, jobs, e.cfg, e.auditReader, e.database, e.auditMetrics, e.dial, e.logger)
 	stopping.add(stopAuditExport)
 	jobs.Register("webhook_deliveries_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, jobWhile(e.features.webhooks.on, webhooks.PruneJob(e.database))))
+	jobs.Register("notifications_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, notifications.PruneJob(e.database)))
 	jobs.Register("oauth_prune", time.Hour, scheduler.PerWorkspace(e.sets.Kept, jobWhile(e.features.mcpServer.on, mcpauth.PruneJob(e.database))))
 	jobs.Register("oauth_clients_prune", time.Hour, jobWhile(e.features.mcpServer.onAnywhere(e.sets.Kept), mcpauth.PruneClientsJob(e.database)))
 	jobs.Register("login_states_prune", time.Hour, loginstates.PruneJob(e.database))

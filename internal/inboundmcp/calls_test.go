@@ -75,7 +75,7 @@ func TestACallReachesOnlyAnApprovedToolWithArgumentsItsSchemaAccepts(t *testing.
 	for _, tc := range []struct{ tool, args, text string }{
 		{"read_logs", `{"query":"error","limit":5}`, `echo {"limit":5,"query":"error"}`},
 		{"stats", "null", `{"up":3}`},
-		{"snapshot", "", "before\n[a part of the result that is not text was left out]"},
+		{"snapshot", "", "before\n[a part of the result that is not text was left out]\npackage main\n[a part of the result that is not text was left out]"},
 	} {
 		res, err := e.svc.Call(e.as("Vic"), "tools", tc.tool, json.RawMessage(tc.args))
 		if err != nil || res.Text != tc.text || res.Bytes != len(tc.text) || res.Cut || res.IsError || res.ReadOnly != (tc.tool == "read_logs") {

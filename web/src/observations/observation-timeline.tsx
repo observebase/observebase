@@ -202,9 +202,11 @@ function Summary({
                   : "warning"
               }
             >
-              {summary.resolved === 0
-                ? `${firing.length} firing`
-                : `${firing.length} firing, ${summary.resolved} resolved`}
+              {cut
+                ? `At least ${firing.length} firing`
+                : summary.resolved === 0
+                  ? `${firing.length} firing`
+                  : `${firing.length} firing, ${summary.resolved} resolved`}
             </StatusLabel>
             {firing.slice(0, maxFiringShown).map((entry) => (
               <span key={entry.id}>

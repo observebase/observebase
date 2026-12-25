@@ -142,6 +142,20 @@ describe("ObservationTimeline", () => {
     expect(pages).toBe(5)
   })
 
+  it("says that more alerts may fire than the entries it read show", async () => {
+    fakeApi({
+      "GET /observations/o1/timeline": () =>
+        fixture(componentSchemas.ObservationTimeline, {
+          entries: incident,
+          next_cursor: "more",
+        }),
+    })
+    await renderSignedIn(timeline())
+    const stands = await screen.findByLabelText("Where it stands")
+    expect(stands).toHaveTextContent("At least 1 firing")
+    expect(stands).not.toHaveTextContent("1 resolved")
+  })
+
   it("names the first firing alerts and counts the rest", async () => {
     fakeApi({
       "GET /observations/o1/timeline": fixture(

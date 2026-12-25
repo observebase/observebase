@@ -115,6 +115,14 @@ func TestWebhooksAndMCPSourcesOfAWorkspaceNeverReachAPrivateAddress(t *testing.T
 		if got := proxy.Targets(); len(got) != 0 {
 			t.Errorf("limited %v: the proxy was asked for %v", limited, got)
 		}
+		private := egress.SendRequest{Method: http.MethodPost, URL: "http://tools.example.com:8080/", Reach: egress.ReachFor(true, false)}
+		if _, err := c.Send(t.Context(), private); errors.Is(err, egress.ErrPrivateAddress) != limited {
+			t.Errorf("limited %v: a webhook an Admin allowed got %v", limited, err)
+		}
+		private.Reach = egress.ReachFor(true, true)
+		if _, err := c.Send(t.Context(), private); errors.Is(err, egress.ErrBlockedAddress) {
+			t.Errorf("limited %v: a webhook a Superuser allowed got %v", limited, err)
+		}
 		if err := roundTrip(c.CallTripper(egress.ReachOf(false)), req); errors.Is(err, egress.ErrPrivateAddress) != limited {
 			t.Errorf("limited %v: a workspace's private agent got %v", limited, err)
 		}

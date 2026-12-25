@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"time"
 )
 
@@ -28,6 +29,20 @@ func ReachOf(granted bool) Reach {
 		return ReachPrivate
 	}
 	return ReachWorkspace
+}
+
+func ReachFor(allowPrivate, granted bool) Reach {
+	if !allowPrivate {
+		return ReachPublic
+	}
+	return ReachOf(granted)
+}
+
+func (r Reach) hostOf(u *url.URL) (string, error) {
+	if r == ReachPublic {
+		return hostOf(u)
+	}
+	return anyPortHostOf(u)
 }
 
 type PrivateTargets struct {

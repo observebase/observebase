@@ -3,6 +3,7 @@ package webhooks
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"slices"
 	"strings"
@@ -47,6 +48,7 @@ var (
 	ErrSecretUnreadable = errors.New("the signing secret cannot be read with the current OBSERVEBASE_SECRET_KEY; rotate the webhook's secret")
 	ErrInvalidCursor    = errors.New("invalid cursor")
 	ErrNothingToSkip    = errors.New("the webhook is not holding back an event")
+	ErrChanged          = errors.New("someone else changed the webhook at the same time; try again")
 	ErrBusy             = errors.New("the webhook is sending right now; try again in a few seconds")
 )
 
@@ -63,6 +65,7 @@ type Webhook struct {
 	Format              string
 	EventTypes          []string
 	AssignedTo          string
+	AllowPrivate        bool
 	Owner               actor.Actor
 	Enabled             bool
 	DisabledReason      string
@@ -82,12 +85,13 @@ type Waiting struct {
 
 func webhookOf(row dbsqlc.GetWebhookRow) Webhook {
 	w := Webhook{
-		ID:         row.ID.String(),
-		Name:       row.Name,
-		URL:        row.Url,
-		Format:     row.Format,
-		EventTypes: row.EventTypes,
-		AssignedTo: row.AssignedTo.String,
+		ID:           row.ID.String(),
+		Name:         row.Name,
+		URL:          row.Url,
+		Format:       row.Format,
+		EventTypes:   row.EventTypes,
+		AssignedTo:   row.AssignedTo.String,
+		AllowPrivate: row.AllowPrivate,
 		Owner: actor.FromColumns(actor.Columns{
 			Kind: row.OwnerKind,
 			ID:   row.OwnerID,
@@ -116,7 +120,7 @@ func cleanName(raw string) (string, error) {
 	return name, nil
 }
 
-func cleanURL(raw string) (address, host string, err error) {
+func cleanURL(raw string, allowPrivate bool) (address, host string, err error) {
 	text := strings.TrimSpace(raw)
 	switch {
 	case text == "":
@@ -124,28 +128,42 @@ func cleanURL(raw string) (address, host string, err error) {
 	case len(text) > maxURLBytes:
 		return "", "", urlProblem("url can be at most %d characters", maxURLBytes)
 	}
-	u, err := url.Parse(text)
-	switch {
-	case err != nil:
-		return "", "", urlProblem("url is not a valid address; write it like https://hooks.example.com/observebase")
-	case u.Scheme != "https":
-		return "", "", urlProblem("url must start with https://, got %q", u.Scheme)
-	case u.Opaque != "" || u.Host == "":
-		return "", "", urlProblem("url must be a full address with a domain after https://")
-	case u.User != nil:
-		return "", "", urlProblem("url must not contain a user name or password")
-	case u.Fragment != "" || strings.Contains(text, "#"):
-		return "", "", urlProblem("url must not contain a # fragment")
-	case u.Port() != "" && u.Port() != "443":
-		return "", "", urlProblem("url must use port 443, got %s", u.Port())
+	u, err := parseURL(text, allowPrivate)
+	if err != nil {
+		return "", "", err
 	}
 	host, err = domains.NormalizeHost(u.Hostname())
 	if err != nil {
 		return "", "", urlProblem("url host: %s", err.Error())
 	}
-	u.Host = host
+	if port := u.Port(); port != "" && port != defaultPorts[u.Scheme] {
+		u.Host = net.JoinHostPort(host, port)
+	} else {
+		u.Host = host
+	}
 	return u.String(), host, nil
 }
+
+func parseURL(text string, allowPrivate bool) (*url.URL, error) {
+	u, err := url.Parse(text)
+	switch {
+	case err != nil:
+		return nil, urlProblem("url is not a valid address; write it like https://hooks.example.com/observebase")
+	case u.Scheme != "https" && (u.Scheme != "http" || !allowPrivate):
+		return nil, urlProblem("url must start with https://, got %q", u.Scheme)
+	case u.Opaque != "" || u.Host == "":
+		return nil, urlProblem("url must be a full address with a domain after https://")
+	case u.User != nil:
+		return nil, urlProblem("url must not contain a user name or password")
+	case u.Fragment != "" || strings.Contains(text, "#"):
+		return nil, urlProblem("url must not contain a # fragment")
+	case u.Port() != "" && u.Port() != "443" && !allowPrivate:
+		return nil, urlProblem("url must use port 443, got %s", u.Port())
+	}
+	return u, nil
+}
+
+var defaultPorts = map[string]string{"https": "443", "http": "80"}
 
 func urlProblem(format string, args ...any) error {
 	return &InvalidError{Message: fmt.Sprintf(format, args...)}

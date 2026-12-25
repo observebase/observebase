@@ -252,7 +252,7 @@ func (w *Worker) send(ctx context.Context, c *claim, e activity.Event) bool {
 		w.logFailure(ctx, "encode webhook payload", "webhook_payload_failed", err, c.row)
 		return false
 	}
-	got, err := deliver(ctx, w.Sender, w.Now(), current.Url, secret, deliveryID, e.Type, body)
+	got, err := deliver(ctx, w.Sender, w.Now(), destination{url: current.Url, allowPrivate: current.AllowPrivate, granted: current.PrivateGranted}, secret, deliveryID, e.Type, body)
 	if err != nil {
 		return false
 	}

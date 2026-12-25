@@ -8633,6 +8633,7 @@ export interface components {
             format: components["schemas"]["WebhookFormat"];
             event_types: components["schemas"]["ActivityType"][];
             assigned_to: string | null;
+            allow_private: boolean;
             owner: components["schemas"]["Actor"];
             enabled: boolean;
             state: "disabled" | "retrying" | "sending";
@@ -8853,6 +8854,7 @@ export interface components {
             format?: components["schemas"]["WebhookFormat"];
             event_types: components["schemas"]["ActivityType"][];
             assigned_to?: string;
+            allow_private: boolean;
         };
         UpdateWebhookRequest: {
             name?: string;
@@ -8860,6 +8862,7 @@ export interface components {
             format?: components["schemas"]["WebhookFormat"];
             event_types?: components["schemas"]["ActivityType"][];
             assigned_to?: string;
+            allow_private?: boolean;
             enabled?: boolean;
             owner?: "me";
         };
@@ -22608,6 +22611,14 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
         };

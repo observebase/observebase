@@ -6,10 +6,7 @@ import {
   type SubmitEvent,
   type RefObject,
 } from "react"
-import { ChevronDownIcon, LoaderCircleIcon } from "lucide-react"
-import { toast } from "sonner"
-
-import { problemText } from "@/api/errors"
+import { ChevronDownIcon } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -18,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { cn } from "@/lib/utils"
-import { domainProblems, useAllowDomain } from "@/settings/outbound-domains"
+import { DomainNotAllowed } from "@/settings/domain-not-allowed"
 
 import {
   eventTypeGroups,
@@ -53,6 +50,7 @@ const empty: WebhookInput = {
   url: "",
   format: "generic",
   events: [],
+  allowPrivate: false,
 }
 
 const formats: { value: WebhookFormat; label: string }[] = [
@@ -67,55 +65,6 @@ function hostOf(url: string): string | null {
   } catch {
     return null
   }
-}
-
-function DomainNotAllowed({
-  id,
-  url,
-  allowRef,
-  onAllowed,
-}: {
-  id: string
-  url: string
-  allowRef: RefObject<HTMLButtonElement | null>
-  onAllowed: () => void
-}) {
-  const allow = useAllowDomain()
-  const host = hostOf(url)
-  return (
-    <div id={id} className="flex flex-col items-start gap-1.5">
-      <p role="alert" className="text-xs text-destructive">
-        {host ?? "This domain"} is not on the outbound allowlist.
-        {allow.isError ? ` ${problemText(allow.error, domainProblems)}` : null}
-      </p>
-      {host === null ? null : (
-        <Button
-          ref={allowRef}
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={allow.isPending}
-          aria-busy={allow.isPending}
-          onClick={() =>
-            allow.mutate(host, {
-              onSuccess: () => {
-                toast.success(`Allowed ${host}`)
-                onAllowed()
-              },
-            })
-          }
-        >
-          {allow.isPending ? (
-            <LoaderCircleIcon
-              aria-hidden="true"
-              className="motion-safe:animate-spin"
-            />
-          ) : null}
-          Allow {host}
-        </Button>
-      )}
-    </div>
-  )
 }
 
 function ServerProblem({
@@ -244,11 +193,18 @@ export function WebhookForm({
         ) : domainBlocked ? (
           <DomainNotAllowed
             id={`${urlId}-error`}
-            url={sentUrl}
+            host={hostOf(sentUrl)}
             allowRef={allowButton}
             onAllowed={onAllowed}
           />
         ) : null}
+        <label className="flex min-h-8 cursor-pointer items-center gap-2.5 text-13 narrow:min-h-11">
+          <Checkbox
+            checked={values.allowPrivate}
+            onCheckedChange={(checked) => change({ allowPrivate: checked })}
+          />
+          Allow private network addresses
+        </label>
       </div>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-13 font-medium">Message</legend>

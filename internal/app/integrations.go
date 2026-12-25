@@ -83,7 +83,7 @@ func startIntegrations(ctx context.Context, j *scheduledJobs, stopping *stops) (
 	stopping.add(startLoops(ctx, j.set.Name, j.parts.Loops, j.logger))
 
 	webhooksService := webhooks.NewService(webhooks.Deps{
-		DB: j.database, Activity: j.activity, Principals: j.auth, Domains: j.outbound, Sender: j.egress, Key: j.keyring, Logger: j.logger,
+		DB: j.database, Activity: j.activity, Principals: j.auth, Domains: j.outbound, Private: j.private, Sender: j.egress, Key: j.keyring, Logger: j.logger,
 	})
 	stopWebhooks := startBackground(ctx, "webhook worker", webhooks.NewWorker(webhooks.WorkerDeps{
 		DB: j.database, Activity: j.activity, Principals: j.auth, Sender: j.egress, Key: j.keyring,

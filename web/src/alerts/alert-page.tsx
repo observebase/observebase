@@ -16,7 +16,12 @@ import { cn } from "@/lib/utils"
 import { safeUrl, webAddress } from "@/panels/text/safe-url"
 
 import { AlertService } from "./alert-service"
-import { alertStatus, verdictStatus, type Alert } from "./alert-view"
+import {
+  alertStatus,
+  recoveryStatus,
+  verdictStatus,
+  type Alert,
+} from "./alert-view"
 import { alertQuery, alertVerdictsQuery } from "./queries"
 
 export function AlertPage({ id }: { id: string }) {
@@ -102,6 +107,16 @@ function LoadedAlert({ alert }: { alert: Alert }) {
         <Fact label="Resolved">
           <RelativeTime iso={alert.ended_at} fallback="Not yet" />
         </Fact>
+        {alert.recovery === null ? null : (
+          <Fact label="Recovery check">
+            <StatusLabel tone={recoveryStatus[alert.recovery.result].tone}>
+              <span>
+                {recoveryStatus[alert.recovery.result].label}{" "}
+                <RelativeTime iso={alert.recovery.at} />
+              </span>
+            </StatusLabel>
+          </Fact>
+        )}
         <Fact label="Last received">
           <RelativeTime iso={alert.received_at} />
         </Fact>

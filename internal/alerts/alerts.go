@@ -51,6 +51,7 @@ type Alert struct {
 	EndedAt     *time.Time
 	ReceivedAt  time.Time
 	Count       int
+	Recovery    *Recovery
 }
 
 type Received struct {
@@ -102,7 +103,7 @@ func (s *Service) Receive(ctx context.Context, by auth.Principal, in []Incoming)
 	if len(reports) == 0 {
 		return out, nil
 	}
-	applied, err := s.store.apply(ctx, activity.By(ctx, by), reports)
+	applied, err := s.store.apply(ctx, activity.By(ctx, by), reports, now)
 	if err != nil {
 		return Received{}, err
 	}

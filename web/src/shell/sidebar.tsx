@@ -251,8 +251,8 @@ export function SidebarContent({
   const pathname = useNavPathname()
   const workspaceId = useId()
   const { principal } = useRouteContext({ from: "/_authed" })
-  const { studio } = useServerOffers()
-  const items = visibleNavItems(principal.role, studio)
+  const offers = useServerOffers()
+  const items = visibleNavItems(principal.role, offers)
   const main = items.filter((item) => item.group === "main")
   const workspace = items.filter((item) => item.group === "workspace")
 

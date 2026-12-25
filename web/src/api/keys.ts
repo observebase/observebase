@@ -639,6 +639,15 @@ export const proposalKeys = {
     ["proposals", "run", dashboardId, runId] as const,
 }
 
+export type ActionRequestFilter = "waiting" | "all"
+
+export const actionRequestKeys = {
+  all: ["action-requests"] as const,
+  list: (filter: ActionRequestFilter) =>
+    ["action-requests", "list", filter] as const,
+  detail: (id: string) => ["action-requests", "detail", id] as const,
+}
+
 export type InboxView = "for_you" | "everything" | "proposals" | "mentions"
 
 export type InboxFilter = "open" | "unread" | "done"

@@ -1,3 +1,4 @@
+import type { ServerOffers } from "@/api/me"
 import { auditDatasourceUid } from "@/audit/audit-source"
 import { logsPath } from "@/lib/links"
 import { roleAtLeast, type PrincipalRole, type Role } from "@/lib/roles"
@@ -13,6 +14,7 @@ export type NavPath =
   | "/explore/metrics"
   | "/services"
   | "/agents"
+  | "/action-requests"
   | "/datasources"
   | "/keys"
   | "/users"
@@ -48,6 +50,12 @@ const navItems: readonly NavItem[] = [
   { to: "/services", label: "Services", group: "main", minRole: "viewer" },
   { to: "/agents", label: "Agent Studio", group: "main", minRole: "viewer" },
   {
+    to: "/action-requests",
+    label: "Action requests",
+    group: "main",
+    minRole: "editor",
+  },
+  {
     to: "/datasources",
     label: "Datasources",
     group: "workspace",
@@ -60,20 +68,24 @@ const navItems: readonly NavItem[] = [
   { to: "/settings", label: "Settings", group: "workspace", minRole: "viewer" },
 ]
 
+export type PageOffers = Pick<ServerOffers, "studio" | "mcp_sources">
+
 export function auditorMayOpen(pathname: string): boolean {
   return pathname === "/audit" || pathname === "/settings"
 }
 
 export function visibleNavItems(
   role: PrincipalRole,
-  studio: boolean
+  offers: PageOffers
 ): NavItem[] {
   if (role === "auditor") {
     return navItems.filter((item) => auditorMayOpen(item.to))
   }
   return navItems.filter(
     (item) =>
-      roleAtLeast(role, item.minRole) && (studio || item.to !== "/agents")
+      roleAtLeast(role, item.minRole) &&
+      (offers.studio || item.to !== "/agents") &&
+      (offers.mcp_sources || item.to !== "/action-requests")
   )
 }
 

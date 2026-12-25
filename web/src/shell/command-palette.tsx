@@ -34,6 +34,7 @@ import {
   SearchIcon,
   SettingsIcon,
   SirenIcon,
+  ShieldCheckIcon,
   Trash2Icon,
   SunMoonIcon,
   TerminalIcon,
@@ -81,6 +82,7 @@ const pageIcons: Record<PagePath, LucideIcon> = {
   "/explore/metrics": ChartLineIcon,
   "/services": WaypointsIcon,
   "/agents": BotIcon,
+  "/action-requests": ShieldCheckIcon,
   "/datasources": DatabaseIcon,
   "/keys": KeyIcon,
   "/users": UsersIcon,
@@ -163,7 +165,7 @@ function Segments({ segments }: { segments: MatchSegment[] }) {
 function PaletteBody({ close }: { close: () => void }) {
   const navigate = useNavigate()
   const builtIn = useQuery(meQuery()).data?.builtin_agent !== false
-  const { studio } = useServerOffers()
+  const offers = useServerOffers()
   const router = useRouter()
   const { principal } = useRouteContext({ from: "/_authed" })
   const [query, setQuery] = useState("")
@@ -206,7 +208,7 @@ function PaletteBody({ close }: { close: () => void }) {
     titles.data ?? [],
     search.data ?? [],
     principal.role,
-    studio,
+    offers,
     sources,
     recentObservations
   )

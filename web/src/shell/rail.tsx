@@ -14,6 +14,7 @@ import {
   ScrollTextIcon,
   SettingsIcon,
   SirenIcon,
+  ShieldCheckIcon,
   Trash2Icon,
   UsersIcon,
   WaypointsIcon,
@@ -58,6 +59,7 @@ export const navIcons: Record<NavPath, LucideIcon> = {
   "/explore/metrics": ChartLineIcon,
   "/services": WaypointsIcon,
   "/agents": BotIcon,
+  "/action-requests": ShieldCheckIcon,
   "/datasources": DatabaseIcon,
   "/keys": KeyIcon,
   "/users": UsersIcon,
@@ -177,8 +179,8 @@ function ExpandButton({ forced }: { forced: boolean }) {
 export function RailContent({ forced }: { forced: boolean }) {
   const pathname = useNavPathname()
   const { principal } = useRouteContext({ from: "/_authed" })
-  const { studio } = useServerOffers()
-  const items = visibleNavItems(principal.role, studio)
+  const offers = useServerOffers()
+  const items = visibleNavItems(principal.role, offers)
   const main = items.filter((item) => item.group === "main")
   const workspace = items.filter((item) => item.group === "workspace")
   const badges = useRailBadges()

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { everythingOffered } from "@/api/me"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 import { must } from "@/test/must"
@@ -53,7 +54,9 @@ const result = (partial: Partial<SearchResult>): SearchResult =>
 
 describe("visibleNavItems", () => {
   it("shows a Viewer the main pages, Trash and Settings only", () => {
-    expect(visibleNavItems("viewer", true).map((item) => item.label)).toEqual([
+    expect(
+      visibleNavItems("viewer", everythingOffered).map((item) => item.label)
+    ).toEqual([
       "Home",
       "Observations",
       "Alerts",
@@ -69,14 +72,26 @@ describe("visibleNavItems", () => {
   })
 
   it("leaves out Agent Studio while the server offers none", () => {
-    const labels = visibleNavItems("admin", false).map((item) => item.label)
+    const labels = visibleNavItems("admin", {
+      ...everythingOffered,
+      studio: false,
+    }).map((item) => item.label)
     expect(labels).not.toContain("Agent Studio")
     expect(labels).toContain("Settings")
   })
 
+  it("shows Editors the action requests while the server offers MCP sources", () => {
+    const labels = (mcp_sources: boolean) =>
+      visibleNavItems("editor", { ...everythingOffered, mcp_sources }).map(
+        (item) => item.label
+      )
+    expect(labels(true)).toContain("Action requests")
+    expect(labels(false)).not.toContain("Action requests")
+  })
+
   it("shows an Admin the workspace pages too", () => {
     expect(
-      visibleNavItems("admin", true).filter(
+      visibleNavItems("admin", everythingOffered).filter(
         (item) => item.group === "workspace"
       )
     ).toHaveLength(6)
@@ -390,7 +405,7 @@ describe("paletteGroups", () => {
       dashboards,
       results,
       "viewer",
-      true,
+      everythingOffered,
       sources,
       recent
     ).map(
@@ -419,7 +434,14 @@ describe("paletteGroups", () => {
 
   it("lists Agent Studio as a page only while the server offers it", () => {
     const pages = (studio: boolean) =>
-      paletteGroups("studio", dashboards, [], "viewer", studio, sources)
+      paletteGroups(
+        "studio",
+        dashboards,
+        [],
+        "viewer",
+        { ...everythingOffered, studio },
+        sources
+      )
         .find((group) => group.value === "Pages")
         ?.items.map((item) => item.label) ?? []
     expect(pages(true)).toEqual(["Agent Studio"])
@@ -457,7 +479,7 @@ describe("paletteGroups", () => {
   it("matches sources by name, page or language", () => {
     expect(Object.fromEntries(labels("tempo")).Sources).toEqual(["Tempo"])
     const [entry] = must(
-      paletteGroups("prom", [], [], "admin", true, sources).find(
+      paletteGroups("prom", [], [], "admin", everythingOffered, sources).find(
         (group) => group.value === "Sources"
       )
     ).items

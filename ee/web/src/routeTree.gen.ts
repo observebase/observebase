@@ -32,6 +32,8 @@ import { Route as SignedInWorkspacesIndexRouteImport } from './routes/_signedIn/
 import { Route as SignedInWorkspacesWorkspaceIdRouteImport } from './routes/_signedIn/workspaces/$workspaceId'
 import { Route as AuthedShellChatIndexRouteImport } from './../../../web/src/routes/_authed/_shell/_chat/index'
 import { Route as AuthedShellChatAskRouteImport } from './../../../web/src/routes/_authed/_shell/_chat/ask'
+import { Route as AuthedShellActionRequestsIndexRouteImport } from './../../../web/src/routes/_authed/_shell/action-requests/index'
+import { Route as AuthedShellActionRequestsRequestIdRouteImport } from './../../../web/src/routes/_authed/_shell/action-requests/$requestId'
 import { Route as AuthedShellAgentsIndexRouteImport } from './../../../web/src/routes/_authed/_shell/agents/index'
 import { Route as AuthedShellAgentsAgentRefRouteImport } from './../../../web/src/routes/_authed/_shell/agents/$agentRef'
 import { Route as AuthedShellAgentsNewRouteImport } from './../../../web/src/routes/_authed/_shell/agents/new'
@@ -187,6 +189,18 @@ const AuthedShellChatAskRoute = AuthedShellChatAskRouteImport.update({
   path: '/ask',
   getParentRoute: () => AuthedShellChatRoute,
 } as any)
+const AuthedShellActionRequestsIndexRoute =
+  AuthedShellActionRequestsIndexRouteImport.update({
+    id: '/action-requests/',
+    path: '/action-requests/',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
+const AuthedShellActionRequestsRequestIdRoute =
+  AuthedShellActionRequestsRequestIdRouteImport.update({
+    id: '/action-requests/$requestId',
+    path: '/action-requests/$requestId',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
 const AuthedShellAgentsIndexRoute = AuthedShellAgentsIndexRouteImport.update({
   id: '/agents/',
   path: '/agents/',
@@ -438,6 +452,7 @@ export interface FileRoutesByFullPath {
   '/workspaces/$workspaceId': typeof SignedInWorkspacesWorkspaceIdRoute
   '/workspaces/': typeof SignedInWorkspacesIndexRoute
   '/ask': typeof AuthedShellChatAskRoute
+  '/action-requests/$requestId': typeof AuthedShellActionRequestsRequestIdRoute
   '/agents/$agentRef': typeof AuthedShellAgentsAgentRefRoute
   '/agents/new': typeof AuthedShellAgentsNewRoute
   '/alerts/$alertId': typeof AuthedShellAlertsAlertIdRoute
@@ -455,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/traces/$datasourceUid': typeof AuthedShellTracesDatasourceUidRoute
   '/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
   '/d/$dashboardId/{-$slug}': typeof AuthedDDashboardIdChar123SlugChar125Route
+  '/action-requests/': typeof AuthedShellActionRequestsIndexRoute
   '/agents/': typeof AuthedShellAgentsIndexRoute
   '/alerts/': typeof AuthedShellAlertsIndexRoute
   '/audit/': typeof AuthedShellAuditIndexRoute
@@ -499,6 +515,7 @@ export interface FileRoutesByTo {
   '/workspaces/$workspaceId': typeof SignedInWorkspacesWorkspaceIdRoute
   '/workspaces': typeof SignedInWorkspacesIndexRoute
   '/ask': typeof AuthedShellChatAskRoute
+  '/action-requests/$requestId': typeof AuthedShellActionRequestsRequestIdRoute
   '/agents/$agentRef': typeof AuthedShellAgentsAgentRefRoute
   '/agents/new': typeof AuthedShellAgentsNewRoute
   '/alerts/$alertId': typeof AuthedShellAlertsAlertIdRoute
@@ -516,6 +533,7 @@ export interface FileRoutesByTo {
   '/traces/$datasourceUid': typeof AuthedShellTracesDatasourceUidRoute
   '/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
   '/d/$dashboardId/{-$slug}': typeof AuthedDDashboardIdChar123SlugChar125Route
+  '/action-requests': typeof AuthedShellActionRequestsIndexRoute
   '/agents': typeof AuthedShellAgentsIndexRoute
   '/alerts': typeof AuthedShellAlertsIndexRoute
   '/audit': typeof AuthedShellAuditIndexRoute
@@ -563,6 +581,7 @@ export interface FileRoutesById {
   '/_signedIn/workspaces/$workspaceId': typeof SignedInWorkspacesWorkspaceIdRoute
   '/_signedIn/workspaces/': typeof SignedInWorkspacesIndexRoute
   '/_authed/_shell/_chat/ask': typeof AuthedShellChatAskRoute
+  '/_authed/_shell/action-requests/$requestId': typeof AuthedShellActionRequestsRequestIdRoute
   '/_authed/_shell/agents/$agentRef': typeof AuthedShellAgentsAgentRefRoute
   '/_authed/_shell/agents/new': typeof AuthedShellAgentsNewRoute
   '/_authed/_shell/alerts/$alertId': typeof AuthedShellAlertsAlertIdRoute
@@ -581,6 +600,7 @@ export interface FileRoutesById {
   '/_authed/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
   '/_authed/d/$dashboardId/{-$slug}': typeof AuthedDDashboardIdChar123SlugChar125Route
   '/_authed/_shell/_chat/': typeof AuthedShellChatIndexRoute
+  '/_authed/_shell/action-requests/': typeof AuthedShellActionRequestsIndexRoute
   '/_authed/_shell/agents/': typeof AuthedShellAgentsIndexRoute
   '/_authed/_shell/alerts/': typeof AuthedShellAlertsIndexRoute
   '/_authed/_shell/audit/': typeof AuthedShellAuditIndexRoute
@@ -627,6 +647,7 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceId'
     | '/workspaces/'
     | '/ask'
+    | '/action-requests/$requestId'
     | '/agents/$agentRef'
     | '/agents/new'
     | '/alerts/$alertId'
@@ -644,6 +665,7 @@ export interface FileRouteTypes {
     | '/traces/$datasourceUid'
     | '/d/$dashboardId/versions'
     | '/d/$dashboardId/{-$slug}'
+    | '/action-requests/'
     | '/agents/'
     | '/alerts/'
     | '/audit/'
@@ -688,6 +710,7 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceId'
     | '/workspaces'
     | '/ask'
+    | '/action-requests/$requestId'
     | '/agents/$agentRef'
     | '/agents/new'
     | '/alerts/$alertId'
@@ -705,6 +728,7 @@ export interface FileRouteTypes {
     | '/traces/$datasourceUid'
     | '/d/$dashboardId/versions'
     | '/d/$dashboardId/{-$slug}'
+    | '/action-requests'
     | '/agents'
     | '/alerts'
     | '/audit'
@@ -751,6 +775,7 @@ export interface FileRouteTypes {
     | '/_signedIn/workspaces/$workspaceId'
     | '/_signedIn/workspaces/'
     | '/_authed/_shell/_chat/ask'
+    | '/_authed/_shell/action-requests/$requestId'
     | '/_authed/_shell/agents/$agentRef'
     | '/_authed/_shell/agents/new'
     | '/_authed/_shell/alerts/$alertId'
@@ -769,6 +794,7 @@ export interface FileRouteTypes {
     | '/_authed/d/$dashboardId/versions'
     | '/_authed/d/$dashboardId/{-$slug}'
     | '/_authed/_shell/_chat/'
+    | '/_authed/_shell/action-requests/'
     | '/_authed/_shell/agents/'
     | '/_authed/_shell/alerts/'
     | '/_authed/_shell/audit/'
@@ -964,6 +990,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/ask'
       preLoaderRoute: typeof AuthedShellChatAskRouteImport
       parentRoute: typeof AuthedShellChatRoute
+    }
+    '/_authed/_shell/action-requests/': {
+      id: '/_authed/_shell/action-requests/'
+      path: '/action-requests'
+      fullPath: '/action-requests/'
+      preLoaderRoute: typeof AuthedShellActionRequestsIndexRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
+    '/_authed/_shell/action-requests/$requestId': {
+      id: '/_authed/_shell/action-requests/$requestId'
+      path: '/action-requests/$requestId'
+      fullPath: '/action-requests/$requestId'
+      preLoaderRoute: typeof AuthedShellActionRequestsRequestIdRouteImport
+      parentRoute: typeof AuthedShellRoute
     }
     '/_authed/_shell/agents/': {
       id: '/_authed/_shell/agents/'
@@ -1294,6 +1334,7 @@ interface AuthedShellRouteChildren {
   AuthedShellSearchRoute: typeof AuthedShellSearchRoute
   AuthedShellTrashRoute: typeof AuthedShellTrashRoute
   AuthedShellUsersRoute: typeof AuthedShellUsersRoute
+  AuthedShellActionRequestsRequestIdRoute: typeof AuthedShellActionRequestsRequestIdRoute
   AuthedShellAgentsAgentRefRoute: typeof AuthedShellAgentsAgentRefRoute
   AuthedShellAgentsNewRoute: typeof AuthedShellAgentsNewRoute
   AuthedShellAlertsAlertIdRoute: typeof AuthedShellAlertsAlertIdRoute
@@ -1309,6 +1350,7 @@ interface AuthedShellRouteChildren {
   AuthedShellServicesServiceIdRoute: typeof AuthedShellServicesServiceIdRoute
   AuthedShellTTraceIdRoute: typeof AuthedShellTTraceIdRoute
   AuthedShellTracesDatasourceUidRoute: typeof AuthedShellTracesDatasourceUidRoute
+  AuthedShellActionRequestsIndexRoute: typeof AuthedShellActionRequestsIndexRoute
   AuthedShellAgentsIndexRoute: typeof AuthedShellAgentsIndexRoute
   AuthedShellAlertsIndexRoute: typeof AuthedShellAlertsIndexRoute
   AuthedShellAuditIndexRoute: typeof AuthedShellAuditIndexRoute
@@ -1340,6 +1382,8 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellSearchRoute: AuthedShellSearchRoute,
   AuthedShellTrashRoute: AuthedShellTrashRoute,
   AuthedShellUsersRoute: AuthedShellUsersRoute,
+  AuthedShellActionRequestsRequestIdRoute:
+    AuthedShellActionRequestsRequestIdRoute,
   AuthedShellAgentsAgentRefRoute: AuthedShellAgentsAgentRefRoute,
   AuthedShellAgentsNewRoute: AuthedShellAgentsNewRoute,
   AuthedShellAlertsAlertIdRoute: AuthedShellAlertsAlertIdRoute,
@@ -1355,6 +1399,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellServicesServiceIdRoute: AuthedShellServicesServiceIdRoute,
   AuthedShellTTraceIdRoute: AuthedShellTTraceIdRoute,
   AuthedShellTracesDatasourceUidRoute: AuthedShellTracesDatasourceUidRoute,
+  AuthedShellActionRequestsIndexRoute: AuthedShellActionRequestsIndexRoute,
   AuthedShellAgentsIndexRoute: AuthedShellAgentsIndexRoute,
   AuthedShellAlertsIndexRoute: AuthedShellAlertsIndexRoute,
   AuthedShellAuditIndexRoute: AuthedShellAuditIndexRoute,

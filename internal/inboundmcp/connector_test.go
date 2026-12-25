@@ -52,7 +52,7 @@ func TestASourceThatDiscoversOnlyOlderProtocolVersionsStillConnects(t *testing.T
 		t.Errorf("found %v, want read_logs among them", found)
 	}
 	methods = nil
-	called, err := connector.Call(t.Context(), target, "write_note", map[string]any{"text": "x"})
+	called, err := connector.Call(t.Context(), target, "write_note", nil, map[string]any{"text": "x"})
 	if err != nil {
 		t.Fatal(err)
 	}

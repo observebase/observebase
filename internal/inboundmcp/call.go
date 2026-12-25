@@ -297,7 +297,7 @@ func (s *Service) dispatch(ctx context.Context, access datasource.Access, attemp
 	}
 	callCtx, cancel := context.WithTimeout(ctx, s.limits.Timeout)
 	defer cancel()
-	called, err := s.connector.Call(callCtx, connectTarget(row, secret), attempt.tool, args)
+	called, err := s.connector.Call(callCtx, connectTarget(row, secret), attempt.tool, pinned.Pinned.InputSchema, args)
 	if ctx.Err() != nil {
 		return tools.ContextResult{}, ctx.Err()
 	}

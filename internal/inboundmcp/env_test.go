@@ -142,7 +142,7 @@ func (u *upstream) set(tools ...mcp.Tool) {
 	u.mcp.SetTools(served...)
 }
 
-const logsSchema = `{"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer","minimum":1},"token":{"type":"string","format":"password"}},"required":["query"]}`
+const logsSchema = `{"type":"object","properties":{"query":{"type":"string","x-mcp-header":"query"},"limit":{"type":"integer","minimum":1},"token":{"type":"string","format":"password"}},"required":["query"]}`
 
 func readLogs(description string) mcp.Tool {
 	return marked(mcp.NewToolWithRawSchema("read_logs", description, json.RawMessage(logsSchema)), new(true), nil)

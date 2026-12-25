@@ -9,6 +9,9 @@ observations-id-timeline:
   get:
     operationId: getObservationTimeline
     x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: observation, id: path.id } }
+    x-surfaces:
+      mcp: [get_observation_timeline]
+      cli: [observebase o timeline]
     summary: Read what happened around an observation, the latest first.
     description: >-
       Anyone who can view the observation's folder may read it.

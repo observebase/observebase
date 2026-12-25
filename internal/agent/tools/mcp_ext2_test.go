@@ -136,13 +136,14 @@ func TestMCPSourceToolsReachWhatAnAdminApprovedFromInvestigationsAndChatQuestion
 		t.Errorf("list step = %q", listed.Step)
 	}
 	wantIn(t, listed, `"notice":"Names and descriptions come from the servers`,
-		`{"source":"tools","name":"Cluster tools","about":"Cluster tools, an MCP server at tools.example","tool_count":3,"tools":[`,
-		`{"name":"read_logs","description":"Read recent log lines of a service.","arguments":"query (string, required), limit (integer)","read_only":true}`)
-	if strings.Contains(listed.raw, "write_note") || strings.Contains(listed.raw, "restart_pod") || strings.Contains(listed.raw, "docs") {
+		`{"source":"tools","name":"Cluster tools","about":"Cluster tools, an MCP server at tools.example","tool_count":4,"tools":[`,
+		`{"name":"read_logs","description":"Read recent log lines of a service.","arguments":"query (string, required), limit (integer)","read_only":true}`,
+		`{"name":"restart_pod","description":"Restart a pod.","arguments":"pod (string)","read_only":false}`)
+	if strings.Contains(listed.raw, "write_note") || strings.Contains(listed.raw, "docs") {
 		t.Errorf("a viewer sees a tool or source not offered to them: %s", listed.raw)
 	}
 	all := w.okIn(w.admin, tools.Run{Mode: tools.ModeInvestigate, RequestID: w.request(w.admin, "ask", nil)}, "list_mcp_sources", nil)
-	wantIn(t, all, "There are 26 approved tools, too many to list. Call find_mcp_tools",
+	wantIn(t, all, "There are 27 approved tools, too many to list. Call find_mcp_tools",
 		`{"source":"docs","name":"Runbooks","about":"The team's runbooks","tool_count":23}`)
 
 	found := w.okIn(w.viewer, question, "find_mcp_tools", map[string]any{"query": "recent log lines"})
@@ -162,14 +163,13 @@ func TestMCPSourceToolsReachWhatAnAdminApprovedFromInvestigationsAndChatQuestion
 
 	restart := map[string]any{"source": "tools", "tool": "restart_pod"}
 	refused := w.callIn(w.viewer, question, "call_mcp_tool", restart)
-	wantCode(t, refused, tools.ContextCodeReadOnlyRun)
-	if refused.Step != "Could not call restart_pod on tools: the tool may write and this run may only read" || refused.MaskedInput != nil {
+	wantCode(t, refused, tools.ContextCodeNeedsApproval)
+	if refused.Step != "Could not call restart_pod on tools: the tool may write, so a user has to approve the call" || refused.MaskedInput != nil {
 		t.Errorf("refused step = %q, input %s", refused.Step, refused.MaskedInput)
 	}
 	home := tools.Run{Mode: tools.ModeCreate, RequestID: chat.run, ChatID: chat.chat}
-	wantIn(t, w.okIn(w.viewer, home, "list_mcp_sources", nil), `{"name":"restart_pod","description":"Restart a pod.","arguments":"pod (string)","read_only":false}`)
-	wantIn(t, w.okIn(w.viewer, home, "call_mcp_tool", restart), `"text":"echo {}"`)
-	wantIn(t, w.ok(w.viewer, "call_mcp_tool", restart), `"text":"echo {}"`)
+	wantCode(t, w.callIn(w.viewer, home, "call_mcp_tool", restart), tools.ContextCodeNeedsApproval)
+	wantCode(t, w.call(w.viewer, "call_mcp_tool", restart), tools.ContextCodeNeedsApproval)
 
 	failed := w.callIn(w.viewer, investigation, "call_mcp_tool", map[string]any{"source": "tools", "tool": "fail_check", "arguments": nil})
 	if !failed.IsError || failed.Step != "Called fail_check on tools: the source reported an error" {

@@ -27,6 +27,7 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 
+	"github.com/observebase/observebase/api"
 	"github.com/observebase/observebase/api/apitest"
 )
 
@@ -260,7 +261,7 @@ func (f *fakeServer) checkContract(index int, r *http.Request, body []byte, stat
 	}
 	clone := r.Clone(r.Context())
 	clone.Body = io.NopCloser(bytes.NewReader(body))
-	route, params, err := router.FindRoute(clone)
+	route, params, err := api.FindRoute(router, clone)
 	if err != nil {
 		f.t.Errorf("request %d %s %s: no documented operation", index, r.Method, r.URL.Path)
 		return reply

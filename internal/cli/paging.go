@@ -27,6 +27,7 @@ const (
 	maxThreadPage      = 500
 	maxAnnotationPage  = 500
 	maxAlertPage       = 200
+	maxTimelinePage    = 200
 	maxUsersPage       = 250
 	maxTrashPage       = 100
 

@@ -1,4 +1,5 @@
 import type { ObservebaseRequest } from "@/observebase/queries"
+import type { Step } from "@/observebase/request-model"
 
 export function resultFinishedAt(
   request: Pick<
@@ -94,4 +95,13 @@ export function offersFollowUps({
     latest?.status === "succeeded" &&
     latest.requested_by.id === viewerId
   )
+}
+
+export function stepEnd(steps: readonly Step[], startedAt: string | null) {
+  const last = steps.at(-1)
+  if (last === undefined) return startedAt
+  const at = Date.parse(last.at)
+  return Number.isNaN(at)
+    ? startedAt
+    : new Date(at + last.duration_ms).toISOString()
 }

@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, Navigate } from "@tanstack/react-router"
 
 import { ApiError, loadProblemText } from "@/api/errors"
 import { proposalKeys } from "@/api/keys"
@@ -11,7 +11,7 @@ import { latestDashboardQuery } from "@/dashboards/queries"
 import { Discussion } from "@/discussion/discussion"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
-import { dashboardLink } from "@/lib/links"
+import { dashboardLink, knowledgeProposalLink } from "@/lib/links"
 import { useActivitySubscription } from "@/live/activity-stream"
 import { cn } from "@/lib/utils"
 
@@ -19,7 +19,7 @@ import type { Side } from "./conflict-choices"
 import { useProposalActions } from "./proposal-actions"
 import { ProposalBody } from "./proposal-body"
 import type { Picks } from "./proposal-view"
-import { proposalQuery, type Proposal } from "./queries"
+import { anyProposalQuery, type Proposal } from "./queries"
 
 const columnClass = "flex w-full min-w-0 flex-col gap-6"
 
@@ -145,11 +145,14 @@ export function ProposalPage({
   proposalId: string
   focusedThreadId?: string | undefined
 }) {
-  const query = useQuery(proposalQuery(proposalId))
+  const query = useQuery(anyProposalQuery(proposalId))
   useProposalLive(proposalId)
   const [picks, setPicks] = useState<Picks>({})
   const proposal = query.data
 
+  if (proposal?.kind === "knowledge") {
+    return <Navigate {...knowledgeProposalLink(proposal.id)} replace />
+  }
   if (proposal !== undefined) {
     return (
       <div className="@container">

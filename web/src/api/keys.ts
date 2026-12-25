@@ -498,6 +498,7 @@ export const knowledgeKeys = {
   all: ["knowledge"] as const,
   list: (filter: KnowledgeFilter) => ["knowledge", "list", filter] as const,
   detail: (id: string) => ["knowledge", "detail", id] as const,
+  waiting: (id: string | null) => ["knowledge", "waiting", id] as const,
 }
 
 export const searchKeys = {

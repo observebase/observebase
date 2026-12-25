@@ -8,7 +8,7 @@ import { api } from "@/api/client"
 import { ApiError, unwrap } from "@/api/errors"
 import { chatKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
-import { refInputOf } from "@/conversation/context-refs"
+import { refInputsOf } from "@/conversation/context-refs"
 
 type Chat = components["schemas"]["Chat"]
 export type QueuedTurn = components["schemas"]["QueuedTurn"]
@@ -28,7 +28,7 @@ export function joinQueued<T extends Queueable>(
 ): T {
   if (waiting?.state !== "waiting") return next
   const refs = new Map(
-    [...waiting.context.map(refInputOf), ...(next.context ?? [])].map(
+    [...refInputsOf(waiting.context), ...(next.context ?? [])].map(
       (ref) =>
         [
           ref.kind === "time_range" ? ref.kind : JSON.stringify(ref),

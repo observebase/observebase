@@ -352,7 +352,7 @@ func TestAnEditionThatCannotConfigureOrStartStopsTheServerWithoutEchoingItsFailu
 		{"a mount on the liveness path", startingWith(mount("/healthz")), "extension_invalid", `mount path "/healthz" is already served`},
 		{"a mount on the readiness path", startingWith(mount("/readyz")), "extension_invalid", `mount path "/readyz" is already served`},
 		{"a mount on the web root", startingWith(mount("/")), "extension_invalid", `mount path "/" is already served`},
-		{"a mount with a wildcard", startingWith(mount("/ee/*rest")), "extension_invalid", "has a wildcard segment"},
+		{"a mount with a wildcard", startingWith(mount("/ee/*all")), "extension_invalid", "has a wildcard segment"},
 		{"a readiness check named database", startingWith(extension.Parts{Readiness: []extension.Check{{Name: "database", Run: noop}}}),
 			"extension_invalid", `readiness check "database" is already a check`},
 		{"a readiness check named migrations", startingWith(extension.Parts{Readiness: []extension.Check{{Name: "migrations", Run: noop}}}),

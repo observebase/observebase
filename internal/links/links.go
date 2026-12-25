@@ -54,6 +54,10 @@ func ActionRequest(base *url.URL, id string) string {
 	return join(base, "action-requests", id)
 }
 
+func Alert(base *url.URL, id string) string {
+	return join(base, "alerts", id)
+}
+
 func Proposal(base *url.URL, id string) string {
 	return join(base, "proposals", id)
 }

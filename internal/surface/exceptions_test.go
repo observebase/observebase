@@ -235,6 +235,7 @@ var exceptions = map[string]missing{
 	"POST /knowledge/proposals":                                       {cli: notBuilt},
 	"GET /datasources/{uid}/access-requests":                          {mcp: usersDecisions, cli: usersDecisions},
 	"GET /datasources/{uid}/config":                                   {mcp: adminHumanOnly},
+	"GET /datasources/{uid}/user-groups":                              {mcp: adminHumanOnly, cli: notBuilt},
 	"GET /datasources/{uid}/tail":                                     {mcp: notBuilt},
 	"GET /folders/{id}":                                               {mcp: notBuilt, cli: notBuilt},
 	"GET /folders/{id}/permissions":                                   {mcp: adminHumanOnly},
@@ -396,6 +397,7 @@ var exceptions = map[string]missing{
 	"PUT /install-superusers/{id}":                                    {mcp: installSuperusersOnly},
 	"PUT /me/home-dashboard":                                          {cli: notBuilt},
 	"PUT /teams/{id}/members/{user_id}":                               {mcp: adminHumanOnly},
+	"PUT /datasources/{uid}/user-groups":                              {mcp: adminHumanOnly, cli: adminHumanOnly},
 	"PUT /workspaces/{id}/members/{user_id}":                          {mcp: installSuperusersOnly},
 }
 

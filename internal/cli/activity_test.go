@@ -99,6 +99,8 @@ var describedEvents = []described{
 	{"user.invited", `{"email":"a@b.c","role":"viewer"}`, `invited a@b.c as viewer`},
 	{"user.invite_updated", `{"email":"a@b.c","role":{"from":"viewer","to":"admin"}}`, `changed the invite of a@b.c: role viewer to admin`},
 	{"user.invite_withdrawn", `{"email":"a@b.c"}`, `withdrew the invite of a@b.c`},
+	{"user.identity_changed", `{"name":"Kim","changed":["user_id","email"]}`, `changed the user id, email of Kim to what the identity provider says`},
+	{"user.provisioned", `{"name":"Kim"}`, `added Kim from the identity provider`},
 	{"user.deactivated", `{"name":"Bo","sessions":1,"grants":0}`, `deactivated Bo (1 sessions, 0 connected agents)`},
 	{"user.reactivated", `{"name":"Bo"}`, `reactivated Bo`},
 	{"user.removed", `{"name":"Bo"}`, `removed Bo`},

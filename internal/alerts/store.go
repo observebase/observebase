@@ -15,6 +15,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/notifications"
 	"github.com/observebase/observebase/internal/workspace"
 )
 
@@ -44,14 +45,18 @@ func (s *store) apply(ctx context.Context, by actor.Actor, reports []report) (Re
 		if err := q.LockAlertSource(ctx, workspace.LockKey(ctx, "alerts:"+by.ID)); err != nil {
 			return err
 		}
+		var opened []pgtype.UUID
 		for _, r := range reports {
-			changed, err := applyOne(ctx, q, by, source, r)
+			id, changed, err := applyOne(ctx, q, by, source, r)
 			if err != nil {
 				return err
 			}
+			if changed == opens {
+				opened = append(opened, id)
+			}
 			out.add(changed)
 		}
-		return nil
+		return notifications.EnqueueAlerts(ctx, q, opened)
 	})
 	if err != nil {
 		return Received{}, fmt.Errorf("store alerts: %w", err)
@@ -59,11 +64,11 @@ func (s *store) apply(ctx context.Context, by actor.Actor, reports []report) (Re
 	return out, nil
 }
 
-func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source actor.Columns, r report) (change, error) {
+func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source actor.Columns, r report) (pgtype.UUID, change, error) {
 	row, err := q.GetAlertByFingerprint(ctx, dbsqlc.GetAlertByFingerprintParams{SourceID: source.ID, Fingerprint: r.fingerprint})
 	known := !errors.Is(err, pgx.ErrNoRows)
 	if err != nil && known {
-		return unchanged, err
+		return pgtype.UUID{}, unchanged, err
 	}
 	var current *episode
 	if known {
@@ -72,17 +77,17 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 	after, changed := next(current, r)
 	switch changed {
 	case ignored:
-		return changed, nil
+		return row.ID, changed, nil
 	case late:
-		return changed, q.TouchAlert(ctx, row.ID)
+		return row.ID, changed, q.TouchAlert(ctx, row.ID)
 	}
 	labels, err := json.Marshal(r.labels)
 	if err != nil {
-		return unchanged, err
+		return pgtype.UUID{}, unchanged, err
 	}
 	annotations, err := json.Marshal(r.annotations)
 	if err != nil {
-		return unchanged, err
+		return pgtype.UUID{}, unchanged, err
 	}
 	if known {
 		row, err = q.UpdateAlert(ctx, dbsqlc.UpdateAlertParams{
@@ -96,7 +101,7 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 		})
 	}
 	if err != nil || changed == unchanged {
-		return changed, err
+		return row.ID, changed, err
 	}
 	typ := activity.TypeAlertOpened
 	if changed == resolves {
@@ -106,7 +111,7 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 		Type: typ, TargetID: row.ID, Owner: activity.General(), Actor: by,
 		Data: eventData{Title: row.Title, Severity: row.Severity, Service: row.Service},
 	}, nil)
-	return changed, err
+	return row.ID, changed, err
 }
 
 func (s *store) get(ctx context.Context, id pgtype.UUID) (Alert, error) {

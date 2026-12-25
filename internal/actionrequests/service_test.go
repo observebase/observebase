@@ -412,6 +412,36 @@ func TestTheSweepEndsWhatNobodyDecidedOrFinished(t *testing.T) {
 	}
 }
 
+func TestOldRequestsAreDeletedOnceTheyHaveEnded(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	var old []Request
+	for n := range 3 {
+		old = append(old, e.propose("Vic", fmt.Sprintf(`{"n":%d}`, n)))
+	}
+	recent, open := e.propose("Vic", `{"n":3}`), e.propose("Vic", `{"n":4}`)
+	e.exec(`UPDATE action_requests SET state = 'expired' WHERE id <> $1::uuid`, open.ID.String())
+	e.exec(`UPDATE action_requests SET created_at = now() - interval '91 days' WHERE id <> $1::uuid`, recent.ID.String())
+	if err := e.svc.prune(t.Context(), 2); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range old {
+		if _, err := e.svc.Get(t.Context(), e.users["Vic"], r.ID); !errors.Is(err, ErrNotFound) {
+			t.Errorf("an old request = %v", err)
+		}
+	}
+	for r, want := range map[*Request]State{&recent: StateExpired, &open: StateWaiting} {
+		if got := e.state("Vic", *r); got != want {
+			t.Errorf("state = %s, want %s", got, want)
+		}
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := e.svc.Prune(gone); !errors.Is(err, context.Canceled) {
+		t.Errorf("a stopped prune = %v", err)
+	}
+}
+
 func TestAResultThatCannotBeStoredIsLogged(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

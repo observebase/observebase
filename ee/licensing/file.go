@@ -31,16 +31,17 @@ const (
 type Feature string
 
 const (
-	Workspaces  Feature = "workspaces"
-	AuditRecord Feature = "audit_record"
-	SAML        Feature = "saml"
+	Workspaces       Feature = "workspaces"
+	AuditRecord      Feature = "audit_record"
+	SAML             Feature = "saml"
+	DatasourceAccess Feature = "datasource_access"
 )
 
 const maxTrial = 30 * 24 * time.Hour
 
 var (
-	features      = []Feature{Workspaces, AuditRecord, SAML}
-	trialFeatures = []Feature{Workspaces, AuditRecord, SAML}
+	features      = []Feature{Workspaces, AuditRecord, SAML, DatasourceAccess}
+	trialFeatures = []Feature{Workspaces, AuditRecord, SAML, DatasourceAccess}
 )
 
 var featureName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)

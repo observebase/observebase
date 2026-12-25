@@ -33,6 +33,8 @@ const (
 	MaxReasonRunes = 1000
 
 	listBatch      = 100
+	pruneBatch     = 500
+	keptFor        = 90 * 24 * time.Hour
 	abandonedAfter = 5 * time.Minute
 	failureStopped = "server_stopped"
 )
@@ -336,6 +338,20 @@ func (s *Service) Sweep(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+func (s *Service) Prune(ctx context.Context) error { return s.prune(ctx, pruneBatch) }
+
+func (s *Service) prune(ctx context.Context, batch int32) error {
+	for {
+		deleted, err := s.db.Queries().PruneActionRequests(ctx, dbsqlc.PruneActionRequestsParams{KeptSeconds: httpapi.Int32(int(keptFor / time.Second)), Batch: batch})
+		if err != nil {
+			return fmt.Errorf("prune action requests: %w", err)
+		}
+		if deleted < int64(batch) {
+			return nil
+		}
+	}
 }
 
 type eventData struct {

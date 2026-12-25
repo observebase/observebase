@@ -24,7 +24,7 @@ WHERE id = (
   FOR UPDATE SKIP LOCKED
   LIMIT 1
 )
-RETURNING id, user_id, channel, kind, state, attempts, next_attempt_at, lease_id, lease_until, error_code, status_code, created_at, finished_at, workspace_id, (created_at < clock_timestamp() - make_interval(secs => $2::double precision))::boolean AS expired
+RETURNING id, user_id, channel, kind, state, attempts, next_attempt_at, lease_id, lease_until, error_code, status_code, created_at, finished_at, workspace_id, alert_ids, (created_at < clock_timestamp() - make_interval(secs => $2::double precision))::boolean AS expired
 `
 
 type ClaimNotificationParams struct {
@@ -47,6 +47,7 @@ type ClaimNotificationRow struct {
 	CreatedAt     pgtype.Timestamptz
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
+	AlertIds      []pgtype.UUID
 	Expired       bool
 }
 
@@ -68,6 +69,7 @@ func (q *Queries) ClaimNotification(ctx context.Context, arg ClaimNotificationPa
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.WorkspaceID,
+		&i.AlertIds,
 		&i.Expired,
 	)
 	return i, err
@@ -243,7 +245,7 @@ func (q *Queries) InsertMailServer(ctx context.Context, arg InsertMailServerPara
 }
 
 const listNotifications = `-- name: ListNotifications :many
-SELECT n.id, n.user_id, n.channel, n.kind, n.state, n.attempts, n.next_attempt_at, n.lease_id, n.lease_until, n.error_code, n.status_code, n.created_at, n.finished_at, n.workspace_id, u.name AS user_name, u.email AS user_email
+SELECT n.id, n.user_id, n.channel, n.kind, n.state, n.attempts, n.next_attempt_at, n.lease_id, n.lease_until, n.error_code, n.status_code, n.created_at, n.finished_at, n.workspace_id, n.alert_ids, u.name AS user_name, u.email AS user_email
 FROM notifications n JOIN users u ON u.id = n.user_id
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT $2::int OFFSET $1::int
@@ -269,6 +271,7 @@ type ListNotificationsRow struct {
 	CreatedAt     pgtype.Timestamptz
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
+	AlertIds      []pgtype.UUID
 	UserName      string
 	UserEmail     string
 }
@@ -297,6 +300,7 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 			&i.CreatedAt,
 			&i.FinishedAt,
 			&i.WorkspaceID,
+			&i.AlertIds,
 			&i.UserName,
 			&i.UserEmail,
 		); err != nil {
@@ -310,22 +314,127 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 	return items, nil
 }
 
+const listNotifiedAlerts = `-- name: ListNotifiedAlerts :many
+SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id FROM alerts WHERE id = ANY($1::uuid[]) ORDER BY started_at DESC, id LIMIT $2
+`
+
+type ListNotifiedAlertsParams struct {
+	Ids      []pgtype.UUID
+	RowLimit int32
+}
+
+func (q *Queries) ListNotifiedAlerts(ctx context.Context, arg ListNotifiedAlertsParams) ([]Alert, error) {
+	rows, err := q.db.Query(ctx, listNotifiedAlerts, arg.Ids, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Alert
+	for rows.Next() {
+		var i Alert
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceKind,
+			&i.SourceID,
+			&i.SourceName,
+			&i.Fingerprint,
+			&i.Title,
+			&i.Summary,
+			&i.Severity,
+			&i.Service,
+			&i.Labels,
+			&i.Annotations,
+			&i.Url,
+			&i.State,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.ReceivedAt,
+			&i.Count,
+			&i.CreatedAt,
+			&i.WorkspaceID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAlertNotifications = `-- name: LockAlertNotifications :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+func (q *Queries) LockAlertNotifications(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockAlertNotifications, key)
+	return err
+}
+
 const notificationRecipient = `-- name: NotificationRecipient :one
 SELECT u.email, u.name
 FROM users u JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
-WHERE u.id = $1 AND u.deactivated_at IS NULL
+WHERE u.id = $1 AND u.deactivated_at IS NULL AND (m.role <> 'auditor' OR $2::text <> 'alert')
 `
+
+type NotificationRecipientParams struct {
+	UserID pgtype.UUID
+	Kind   string
+}
 
 type NotificationRecipientRow struct {
 	Email string
 	Name  string
 }
 
-func (q *Queries) NotificationRecipient(ctx context.Context, userID pgtype.UUID) (NotificationRecipientRow, error) {
-	row := q.db.QueryRow(ctx, notificationRecipient, userID)
+func (q *Queries) NotificationRecipient(ctx context.Context, arg NotificationRecipientParams) (NotificationRecipientRow, error) {
+	row := q.db.QueryRow(ctx, notificationRecipient, arg.UserID, arg.Kind)
 	var i NotificationRecipientRow
 	err := row.Scan(&i.Email, &i.Name)
 	return i, err
+}
+
+const notifyServiceOwners = `-- name: NotifyServiceOwners :execrows
+WITH opened AS (
+  SELECT a.id, s.owner_user_id, s.owner_team_id
+  FROM alerts a JOIN services s ON lower(s.name) = lower(a.service) AND s.workspace_id = a.workspace_id
+  WHERE a.id = ANY($2::uuid[]) AND a.workspace_id = current_setting('observebase.workspace_id')::uuid
+), owners AS (
+  SELECT owner_user_id AS user_id, id FROM opened WHERE owner_user_id IS NOT NULL
+  UNION
+  SELECT tm.user_id, o.id FROM opened o JOIN team_members tm ON tm.team_id = o.owner_team_id AND tm.workspace_id = current_setting('observebase.workspace_id')::uuid
+), targets AS (
+  SELECT u.id AS user_id, array_agg(w.id ORDER BY w.id) AS alert_ids
+  FROM owners w
+  JOIN users u ON u.id = w.user_id AND u.deactivated_at IS NULL
+  JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.role <> 'auditor' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
+  WHERE EXISTS (SELECT 1 FROM mail_servers ms WHERE ms.workspace_id = m.workspace_id)
+  GROUP BY u.id
+), joined AS (
+  UPDATE notifications n
+  SET alert_ids = ARRAY(SELECT DISTINCT unnest(n.alert_ids || t.alert_ids))
+  FROM targets t
+  WHERE n.user_id = t.user_id AND n.kind = 'alert' AND n.state = 'waiting' AND n.attempts = 0 AND n.next_attempt_at > clock_timestamp()
+  RETURNING n.user_id
+)
+INSERT INTO notifications (user_id, channel, kind, alert_ids, next_attempt_at)
+SELECT t.user_id, 'email', 'alert', t.alert_ids, clock_timestamp() + make_interval(secs => $1::double precision)
+FROM targets t
+WHERE t.user_id NOT IN (SELECT user_id FROM joined)
+`
+
+type NotifyServiceOwnersParams struct {
+	WaitSeconds float64
+	AlertIds    []pgtype.UUID
+}
+
+func (q *Queries) NotifyServiceOwners(ctx context.Context, arg NotifyServiceOwnersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, notifyServiceOwners, arg.WaitSeconds, arg.AlertIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const notifyUser = `-- name: NotifyUser :many

@@ -151,7 +151,7 @@ func TestAFailedReadIsLoggedWithoutTheAction(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	r := a.propose("Vic", `{"service":"billing"}`)
-	a.exec(`DROP TABLE action_requests`)
+	a.exec(`DROP TABLE action_requests CASCADE`)
 	a.want(a.do("Eve", http.MethodGet, "", ""), http.StatusInternalServerError, "internal")
 	a.want(a.do("Eve", http.MethodPost, "/"+r.ID.String()+"/approve", `{"digest":"`+r.Digest+`"}`), http.StatusInternalServerError, "internal")
 	if logs := a.logs.String(); !strings.Contains(logs, "approve an action") || strings.Contains(logs, "billing") {

@@ -42,6 +42,8 @@ function request(patch: Partial<ActionRequest> = {}) {
     requested_by: requestedBy,
     created_at: "2026-12-10T10:00:00Z",
     expires_at: "2026-12-10T11:00:00Z",
+    approvals: [],
+    approval_rules: [],
     decided_by: null,
     decided_at: null,
     finished_at: null,
@@ -66,6 +68,34 @@ function open(shown: unknown, routes: Routes = {}, role = asRole("editor")) {
 }
 
 describe("Action request page", () => {
+  it("shows who approved and what is still missing", async () => {
+    const { user, calls } = open(
+      request({
+        approvals: [
+          { id: ada.id, name: "Ada", approved_at: "2026-12-10T10:01:00Z" },
+        ],
+        approval_rules: [
+          {
+            approvers: 2,
+            approved: 1,
+            user_groups: ["SRE"],
+            not_requester: true,
+          },
+        ],
+      }),
+      { [`POST ${path}/approve`]: request() }
+    )
+    expect(
+      await screen.findByText(
+        "1 of 2 approvals from the user group SRE, not from the user who asked"
+      )
+    ).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Approve" }))
+    await waitFor(() =>
+      expect(calls("POST", `${path}/approve`)).toHaveLength(1)
+    )
+  })
+
   it("says when the server marks the tool as destructive", async () => {
     open(request({ destructive: true }))
     expect(

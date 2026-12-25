@@ -33,13 +33,14 @@ const (
 	TypeAlertResolved     = "alert.resolved"
 	TypeAlertVerdictGiven = "alert.verdict_given"
 
-	TypeActionRequestOpened    = "action_request.opened"
-	TypeActionRequestApproved  = "action_request.approved"
-	TypeActionRequestRejected  = "action_request.rejected"
-	TypeActionRequestExpired   = "action_request.expired"
-	TypeActionRequestSucceeded = "action_request.succeeded"
-	TypeActionRequestFailed    = "action_request.failed"
-	TypeActionRequestUnknown   = "action_request.unknown"
+	TypeActionRequestOpened        = "action_request.opened"
+	TypeActionRequestApproved      = "action_request.approved"
+	TypeActionRequestApprovalAdded = "action_request.approval_added"
+	TypeActionRequestRejected      = "action_request.rejected"
+	TypeActionRequestExpired       = "action_request.expired"
+	TypeActionRequestSucceeded     = "action_request.succeeded"
+	TypeActionRequestFailed        = "action_request.failed"
+	TypeActionRequestUnknown       = "action_request.unknown"
 
 	TypeSavedSearchCreated = "saved_search.created"
 	TypeSavedSearchUpdated = "saved_search.updated"
@@ -229,6 +230,7 @@ var workspaceTypes = []string{
 	TypeAlertResolved,
 	TypeAlertVerdictGiven,
 	TypeActionRequestOpened,
+	TypeActionRequestApprovalAdded,
 	TypeActionRequestApproved,
 	TypeActionRequestRejected,
 	TypeActionRequestExpired,

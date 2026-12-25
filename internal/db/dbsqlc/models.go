@@ -65,6 +65,14 @@ type ActionRequest struct {
 	Destructive     bool
 }
 
+type ActionRequestApproval struct {
+	WorkspaceID     pgtype.UUID
+	ActionRequestID pgtype.UUID
+	UserID          pgtype.UUID
+	UserName        string
+	ApprovedAt      pgtype.Timestamptz
+}
+
 type Activity struct {
 	Seq           int64
 	Xid           pgtype.Uint64

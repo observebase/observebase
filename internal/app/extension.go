@@ -203,6 +203,7 @@ func startEdition(ctx context.Context, a *agentLoops) (*startedEdition, error) {
 	a.auth.SignInWith(parts.SignIn)
 	a.auth.OfferAuditor(parts.Auditor)
 	a.registry.GrantWith(parts.DatasourceGrants)
+	a.actionRequests.ApproveUnder(parts.ActionPolicy)
 	a.auth.LogSignIn(ctx)
 	return &startedEdition{agentLoops: a, workspaces: workspacesService, parts: parts}, nil
 }

@@ -45,6 +45,18 @@ export function outcomeText({
   }
 }
 
+export function ruleText({
+  approvers,
+  approved,
+  user_groups: groups,
+  not_requester: notRequester,
+}: ActionRequest["approval_rules"][number]): string {
+  const members =
+    groups.length === 0 ? "" : ` from the user group ${groups.join(" or ")}`
+  const others = notRequester ? ", not from the user who asked" : ""
+  return `${approved} of ${approvers} ${approvers === 1 ? "approval" : "approvals"}${members}${others}`
+}
+
 export const decisionProblems: ProblemTexts = {
   codes: {
     invalid_transition: "Someone already decided this request, or it expired.",
@@ -53,6 +65,8 @@ export const decisionProblems: ProblemTexts = {
     action_stale:
       "The source or the tool changed since this was requested, so it cannot run. Reject it and ask the agent for a new request.",
     forbidden: "You cannot decide this request.",
+    approval_not_counted:
+      "Your approval is already stored, or the rules for this action do not count it.",
   },
   notFound: "This request does not exist or you cannot see it.",
 }

@@ -85,6 +85,7 @@ export function useActionRequestsLive() {
   useActivitySubscription({
     types: [
       "action_request.opened",
+      "action_request.approval_added",
       "action_request.approved",
       "action_request.rejected",
       "action_request.expired",

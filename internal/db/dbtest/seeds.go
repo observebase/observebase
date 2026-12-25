@@ -54,6 +54,7 @@ var coreSeeds = []Seed{
 	{"alert_verdicts", `INSERT INTO alert_verdicts (workspace_id, run_id, alert_id, verdict, reason) VALUES (` + ws + `, ` + its("runs") + `, ` + its("alerts") + `, 'act_now', 'Seed')`},
 	{"action_requests", `INSERT INTO action_requests (workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, expires_at)
 		VALUES (` + ws + `, gen_random_uuid(), 'seed', 'Seed', 'https://seed.example/mcp', 'everyone', 'seed', repeat('0', 64), '{}', repeat('0', 64), 'Seed', 'user', ` + user + `, 'Seed', now() + interval '1 hour')`},
+	{"action_request_approvals", `INSERT INTO action_request_approvals (workspace_id, action_request_id, user_id, user_name) VALUES (` + ws + `, ` + its("action_requests") + `, ` + user + `, 'Seed')`},
 	{"annotations", `INSERT INTO annotations (workspace_id, dashboard_id, time_from, text) VALUES (` + ws + `, ` + its("dashboards") + `, now(), 'Seed')`},
 	{"agents", `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind)
 		VALUES (` + ws + `, 'Seed', 'user', ` + user + `, 'Seed', 1, 'custom')`},

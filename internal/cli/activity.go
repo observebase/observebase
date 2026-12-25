@@ -351,13 +351,14 @@ func describe(e activityEvent) string {
 }
 
 var actionRequestPhrases = map[string]string{
-	"action_request.opened":    "proposed the action",
-	"action_request.approved":  "approved the action",
-	"action_request.rejected":  "rejected the action",
-	"action_request.expired":   "got no decision in time on the action",
-	"action_request.succeeded": "ran the action",
-	"action_request.failed":    "failed to run the action",
-	"action_request.unknown":   "got no answer from the action",
+	"action_request.opened":         "proposed the action",
+	"action_request.approved":       "approved the action",
+	"action_request.approval_added": "approved the action, which needs more approvals",
+	"action_request.rejected":       "rejected the action",
+	"action_request.expired":        "got no decision in time on the action",
+	"action_request.succeeded":      "ran the action",
+	"action_request.failed":         "failed to run the action",
+	"action_request.unknown":        "got no answer from the action",
 }
 
 func describeActionRequest(e activityEvent) (string, bool) {

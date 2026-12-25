@@ -13,6 +13,7 @@ import { actorText, markOf } from "@/lib/author"
 import {
   decisionProblems,
   outcomeText,
+  ruleText,
   stateViews,
 } from "./action-request-text"
 import {
@@ -58,6 +59,27 @@ function Part({
   )
 }
 
+function Approvals({ request }: { request: ActionRequest }) {
+  const { approvals, approval_rules: rules } = request
+  if (rules.length === 0 && approvals.length < 2) return null
+  return (
+    <Part title="Approvals">
+      <ul className="flex flex-col gap-1 text-13">
+        {rules.map((rule) => (
+          <li key={ruleText(rule)} className="wrap-anywhere">
+            {ruleText(rule)}
+          </li>
+        ))}
+        {approvals.map((approval) => (
+          <li key={approval.id} className="wrap-anywhere text-muted-foreground">
+            {approval.name} <RelativeTime iso={approval.approved_at} />
+          </li>
+        ))}
+      </ul>
+    </Part>
+  )
+}
+
 function Decided({ request }: { request: ActionRequest }) {
   if (request.decided_by === null) return null
   const verb = request.state === "rejected" ? "Rejected" : "Approved"
@@ -69,16 +91,26 @@ function Decided({ request }: { request: ActionRequest }) {
   )
 }
 
+function approvalNote(request: ActionRequest, mayApprove: boolean): string {
+  if (request.approval_rules.length > 0)
+    return "The call is sent once, as soon as it has every approval it needs."
+  return mayApprove
+    ? "Approving sends exactly this call, once."
+    : "An Editor or an Admin who can see this request can approve it."
+}
+
 function DecisionButtons({ request }: { request: ActionRequest }) {
   const decide = useDecideActionRequest(request)
   const mayApprove = request.allowed_actions.includes("approve")
   const mayReject = request.allowed_actions.includes("reject")
+  const mayRunNow = request.approval_rules.length === 0
 
   function send(decision: Decision) {
     if (decide.isPending) return
     decide.mutate(decision, {
       onSuccess: (decided) => {
         if (decided.state === "rejected") toast.success("Rejected the request")
+        if (decided.state === "waiting") toast.success("Stored your approval")
       },
     })
   }
@@ -104,7 +136,7 @@ function DecisionButtons({ request }: { request: ActionRequest }) {
               aria-busy={busy("approve") || undefined}
               onClick={() => send("approve")}
             >
-              Approve and run
+              {mayRunNow ? "Approve and run" : "Approve"}
             </Button>
           ) : null}
           {mayReject ? (
@@ -122,9 +154,7 @@ function DecisionButtons({ request }: { request: ActionRequest }) {
         </div>
       ) : null}
       <p className="text-xs text-muted-foreground">
-        {mayApprove
-          ? "Approving sends exactly this call, once."
-          : "An Editor or an Admin who can see this request can approve it."}
+        {approvalNote(request, mayApprove)}
       </p>
     </div>
   )
@@ -190,6 +220,7 @@ export function ActionRequestCard({ request }: { request: ActionRequest }) {
           </p>
         </Part>
       )}
+      <Approvals request={request} />
       <div className="flex flex-col gap-1">
         <Decided request={request} />
         {outcome === null ? null : <p className="text-13">{outcome}</p>}

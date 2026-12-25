@@ -66,6 +66,10 @@ type Request struct {
 	Failure     string
 	Result      string
 	ResultCut   bool
+	Approvals   []Approval
+	Rules       []RuleProgress
+
+	approvalSpent bool
 }
 
 type Proposal struct {
@@ -79,6 +83,7 @@ type Service struct {
 	db      *db.DB
 	sources *inboundmcp.Service
 	runs    Runs
+	policy  Policy
 	logger  *slog.Logger
 }
 
@@ -125,7 +130,7 @@ func (s *Service) Propose(ctx context.Context, by auth.Principal, p Proposal) (R
 		if err != nil {
 			return err
 		}
-		return record(ctx, q, requester, row)
+		return recordState(ctx, q, requester, row)
 	})
 	if err != nil {
 		return Request{}, err
@@ -134,6 +139,18 @@ func (s *Service) Propose(ctx context.Context, by auth.Principal, p Proposal) (R
 }
 
 func (s *Service) Get(ctx context.Context, by auth.Principal, id pgtype.UUID) (Request, error) {
+	found, err := s.read(ctx, by, id)
+	if err != nil {
+		return Request{}, err
+	}
+	out := []Request{found}
+	if err := s.loadApprovals(ctx, by, out); err != nil {
+		return Request{}, err
+	}
+	return out[0], nil
+}
+
+func (s *Service) read(ctx context.Context, by auth.Principal, id pgtype.UUID) (Request, error) {
 	row, err := s.db.Queries().GetActionRequest(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Request{}, ErrNotFound
@@ -151,6 +168,13 @@ func (s *Service) Get(ctx context.Context, by auth.Principal, id pgtype.UUID) (R
 	datasource.NoteRead(ctx, datasource.Audience(row.ActionRequest.SourceAudience))
 	datasource.NoteRead(ctx, datasource.Audience(row.Audience))
 	return requestOf(row.ActionRequest, row.Lapsed), nil
+}
+
+func (s *Service) loadApprovals(ctx context.Context, by auth.Principal, requests []Request) error {
+	if err := s.withRules(ctx, requests); err != nil {
+		return err
+	}
+	return withApprovals(ctx, s.db.Queries(), by, requests)
 }
 
 type Query struct {
@@ -194,12 +218,12 @@ func (s *Service) List(ctx context.Context, by auth.Principal, q Query) (Page, e
 			if len(page.Requests) == q.Limit {
 				last := page.Requests[q.Limit-1]
 				page.Next = &httpapi.TimeCursor{Time: last.CreatedAt, ID: last.ID}
-				return page, nil
+				return page, s.loadApprovals(ctx, by, page.Requests)
 			}
 			page.Requests = append(page.Requests, requestOf(row.ActionRequest, row.Lapsed))
 		}
 		if len(rows) < listBatch {
-			return page, nil
+			return page, s.loadApprovals(ctx, by, page.Requests)
 		}
 		last := rows[len(rows)-1].ActionRequest
 		params.CursorTime, params.CursorID = last.CreatedAt, last.ID
@@ -229,7 +253,11 @@ func requestedBy(by auth.Principal, row dbsqlc.ActionRequest) bool {
 }
 
 func (r Request) AllowedTo(by auth.Principal) []Move {
-	return Machine.Allowed(r.State, r.heldBy(by))
+	allowed := Machine.Allowed(r.State, r.heldBy(by))
+	if r.approvalSpent {
+		return slices.DeleteFunc(allowed, func(m Move) bool { return m == MoveApprove })
+	}
+	return allowed
 }
 
 func (r Request) heldBy(by auth.Principal) func(lifecycle.Who) bool {
@@ -246,36 +274,55 @@ func (r Request) heldBy(by auth.Principal) func(lifecycle.Who) bool {
 
 func (s *Service) Approve(ctx context.Context, by auth.Principal, id pgtype.UUID, digest string) (Request, error) {
 	var locked inboundmcp.LockedAction
-	row, err := s.decide(ctx, by, id, digest, MoveApprove, StateRunning, func(q *dbsqlc.Queries, action inboundmcp.Action) error {
-		var err error
-		locked, err = s.sources.LockAction(ctx, q, action)
-		return err
-	})
+	seen, err := s.Get(ctx, by, id)
 	if err != nil {
 		return Request{}, err
 	}
-	return s.finish(context.WithoutCancel(ctx), by, row, s.sources.RunAction(ctx, locked))
+	decided, err := s.decide(ctx, by, seen, digest, MoveApprove, func(q *dbsqlc.Queries, shown *Request) (State, error) {
+		if shown.approvalSpent {
+			return "", ErrNotApprover
+		}
+		var err error
+		if locked, err = s.sources.LockAction(ctx, q, shown.Action); err != nil {
+			return "", err
+		}
+		if _, err := q.ApproveActionRequest(ctx, dbsqlc.ApproveActionRequestParams{ActionRequestID: id, UserID: by.UserID(), UserName: activity.By(ctx, by).Name}); err != nil {
+			return "", err
+		}
+		counted := []Request{*shown}
+		if err := withApprovals(ctx, q, by, counted); err != nil {
+			return "", err
+		}
+		*shown = counted[0]
+		if shown.approved() {
+			return StateRunning, nil
+		}
+		return StateWaiting, nil
+	})
+	if err != nil || decided.State == StateWaiting {
+		return decided, err
+	}
+	return s.finish(context.WithoutCancel(ctx), by, decided, s.sources.RunAction(ctx, locked))
 }
 
 func (s *Service) Reject(ctx context.Context, by auth.Principal, id pgtype.UUID, digest string) (Request, error) {
-	row, err := s.decide(ctx, by, id, digest, MoveReject, StateRejected, func(*dbsqlc.Queries, inboundmcp.Action) error { return nil })
+	seen, err := s.read(ctx, by, id)
 	if err != nil {
 		return Request{}, err
 	}
-	return requestOf(row, false), nil
+	return s.decide(ctx, by, seen, digest, MoveReject, func(*dbsqlc.Queries, *Request) (State, error) { return StateRejected, nil })
 }
 
-func (s *Service) decide(ctx context.Context, by auth.Principal, id pgtype.UUID, digest string, move Move, to State, check func(*dbsqlc.Queries, inboundmcp.Action) error) (dbsqlc.ActionRequest, error) {
-	if _, err := s.Get(ctx, by, id); err != nil {
-		return dbsqlc.ActionRequest{}, err
-	}
-	var row dbsqlc.ActionRequest
+func (s *Service) decide(ctx context.Context, by auth.Principal, seen Request, digest string, move Move, apply func(*dbsqlc.Queries, *Request) (State, error)) (Request, error) {
+	id := seen.ID
+	var decided Request
 	err := s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
 		current, err := q.LockActionRequest(ctx, id)
 		if err != nil {
 			return err
 		}
 		shown := requestOf(current.ActionRequest, current.Lapsed)
+		shown.Rules, shown.approvalSpent = seen.Rules, seen.approvalSpent
 		can := shown.heldBy(by)
 		if !slices.Contains(Machine.Allowed(StateWaiting, can), move) {
 			return ErrForbidden
@@ -286,19 +333,26 @@ func (s *Service) decide(ctx context.Context, by auth.Principal, id pgtype.UUID,
 		if digest != shown.Digest || digest != shown.Action.Digest() {
 			return ErrChanged
 		}
-		if err := check(q, shown.Action); err != nil {
-			return err
-		}
-		row, err = q.DecideActionRequest(ctx, dbsqlc.DecideActionRequestParams{ID: id, State: string(to), DecidedByID: by.UserID(), DecidedByName: activity.By(ctx, by).Name})
+		to, err := apply(q, &shown)
 		if err != nil {
 			return err
 		}
-		return record(ctx, q, activity.By(ctx, by), row)
+		if to == StateWaiting {
+			decided = shown
+			return record(ctx, q, activity.By(ctx, by), activity.TypeActionRequestApprovalAdded, current.ActionRequest)
+		}
+		row, err := q.DecideActionRequest(ctx, dbsqlc.DecideActionRequestParams{ID: id, State: string(to), DecidedByID: by.UserID(), DecidedByName: activity.By(ctx, by).Name})
+		if err != nil {
+			return err
+		}
+		decided = requestOf(row, false)
+		decided.Approvals = shown.Approvals
+		return recordState(ctx, q, activity.By(ctx, by), row)
 	})
-	return row, err
+	return decided, err
 }
 
-func (s *Service) finish(ctx context.Context, by auth.Principal, row dbsqlc.ActionRequest, result inboundmcp.ActionResult) (Request, error) {
+func (s *Service) finish(ctx context.Context, by auth.Principal, approved Request, result inboundmcp.ActionResult) (Request, error) {
 	state := StateSucceeded
 	switch {
 	case result.Unanswered:
@@ -306,19 +360,21 @@ func (s *Service) finish(ctx context.Context, by auth.Principal, row dbsqlc.Acti
 	case result.Failure != "":
 		state = StateFailed
 	}
+	var finished Request
 	err := s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		var err error
-		row, err = q.FinishActionRequest(ctx, dbsqlc.FinishActionRequestParams{ID: row.ID, State: string(state), Failure: optional(result.Failure), Result: optional(result.Text), ResultCut: result.Cut})
+		row, err := q.FinishActionRequest(ctx, dbsqlc.FinishActionRequestParams{ID: approved.ID, State: string(state), Failure: optional(result.Failure), Result: optional(result.Text), ResultCut: result.Cut})
 		if err != nil {
 			return err
 		}
-		return record(ctx, q, activity.By(ctx, by), row)
+		finished = requestOf(row, false)
+		finished.Approvals = approved.Approvals
+		return recordState(ctx, q, activity.By(ctx, by), row)
 	})
 	if err != nil {
-		s.logger.ErrorContext(ctx, "result of an approved action not stored", logattrs.Failure("action_result_not_stored", err, slog.String("action_request_id", row.ID.String()))...)
+		s.logger.ErrorContext(ctx, "result of an approved action not stored", logattrs.Failure("action_result_not_stored", err, slog.String("action_request_id", approved.ID.String()))...)
 		return Request{}, fmt.Errorf("store the result of an action: %w", err)
 	}
-	return requestOf(row, false), nil
+	return finished, nil
 }
 
 func (s *Service) Sweep(ctx context.Context) error {
@@ -332,7 +388,7 @@ func (s *Service) Sweep(ctx context.Context) error {
 			return fmt.Errorf("abandon action requests: %w", err)
 		}
 		for _, row := range slices.Concat(expired, abandoned) {
-			if err := record(ctx, q, requesterOf(row), row); err != nil {
+			if err := recordState(ctx, q, requesterOf(row), row); err != nil {
 				return err
 			}
 		}
@@ -360,9 +416,13 @@ type eventData struct {
 	Failure string `json:"failure,omitempty"`
 }
 
-func record(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.ActionRequest) error {
+func recordState(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.ActionRequest) error {
+	return record(ctx, q, by, Machine.Arrive[State(row.State)], row)
+}
+
+func record(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, event string, row dbsqlc.ActionRequest) error {
 	_, err := activity.Append(ctx, q, activity.Entry{
-		Type: Machine.Arrive[State(row.State)], TargetID: row.ID, Actor: by,
+		Type: event, TargetID: row.ID, Actor: by,
 		Data:      eventData{Source: row.SourceUid, Tool: row.Tool, Failure: row.Failure.String},
 		AuditOnly: map[string]any{"arguments": actionOf(row).LoggedArguments(), "digest": row.Digest},
 	}, nil)

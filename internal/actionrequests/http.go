@@ -37,25 +37,40 @@ type deciderJSON struct {
 	Name string `json:"name"`
 }
 
+type approvalJSON struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	ApprovedAt string `json:"approved_at"`
+}
+
+type ruleJSON struct {
+	Approvers    int      `json:"approvers"`
+	Approved     int      `json:"approved"`
+	UserGroups   []string `json:"user_groups"`
+	NotRequester bool     `json:"not_requester"`
+}
+
 type requestJSON struct {
-	ID              string       `json:"id"`
-	State           State        `json:"state"`
-	Source          sourceJSON   `json:"source"`
-	Tool            string       `json:"tool"`
-	Destructive     bool         `json:"destructive"`
-	Arguments       string       `json:"arguments"`
-	Digest          string       `json:"digest"`
-	Reason          string       `json:"reason"`
-	RequestedBy     actor.JSON   `json:"requested_by"`
-	CreatedAt       string       `json:"created_at"`
-	ExpiresAt       string       `json:"expires_at"`
-	DecidedBy       *deciderJSON `json:"decided_by"`
-	DecidedAt       *string      `json:"decided_at"`
-	FinishedAt      *string      `json:"finished_at"`
-	Failure         *string      `json:"failure"`
-	Result          *string      `json:"result"`
-	ResultTruncated bool         `json:"result_truncated"`
-	AllowedActions  []Move       `json:"allowed_actions"`
+	ID              string         `json:"id"`
+	State           State          `json:"state"`
+	Source          sourceJSON     `json:"source"`
+	Tool            string         `json:"tool"`
+	Destructive     bool           `json:"destructive"`
+	Arguments       string         `json:"arguments"`
+	Digest          string         `json:"digest"`
+	Reason          string         `json:"reason"`
+	RequestedBy     actor.JSON     `json:"requested_by"`
+	CreatedAt       string         `json:"created_at"`
+	ExpiresAt       string         `json:"expires_at"`
+	Approvals       []approvalJSON `json:"approvals"`
+	ApprovalRules   []ruleJSON     `json:"approval_rules"`
+	DecidedBy       *deciderJSON   `json:"decided_by"`
+	DecidedAt       *string        `json:"decided_at"`
+	FinishedAt      *string        `json:"finished_at"`
+	Failure         *string        `json:"failure"`
+	Result          *string        `json:"result"`
+	ResultTruncated bool           `json:"result_truncated"`
+	AllowedActions  []Move         `json:"allowed_actions"`
 }
 
 type listJSON struct {
@@ -87,7 +102,13 @@ func jsonOf(by auth.Principal, r Request) requestJSON {
 		CreatedAt: httpapi.FormatTime(r.CreatedAt), ExpiresAt: httpapi.FormatTime(r.ExpiresAt),
 		DecidedAt: httpapi.FormatOptionalTime(r.DecidedAt), FinishedAt: httpapi.FormatOptionalTime(r.FinishedAt),
 		Failure: httpapi.OptionalString(r.Failure), Result: httpapi.OptionalString(r.Result), ResultTruncated: r.ResultCut,
-		AllowedActions: r.AllowedTo(by),
+		Approvals: make([]approvalJSON, len(r.Approvals)), ApprovalRules: make([]ruleJSON, len(r.Rules)), AllowedActions: r.AllowedTo(by),
+	}
+	for i, a := range r.Approvals {
+		out.Approvals[i] = approvalJSON{ID: a.UserID, Name: a.Name, ApprovedAt: httpapi.FormatTime(a.At)}
+	}
+	for i, rule := range r.Rules {
+		out.ApprovalRules[i] = ruleJSON{Approvers: rule.Approvers, Approved: rule.Approved, UserGroups: append([]string{}, rule.UserGroupNames...), NotRequester: rule.NotRequester}
 	}
 	if r.DecidedBy != nil {
 		out.DecidedBy = &deciderJSON{ID: r.DecidedBy.ID, Name: r.DecidedBy.Name}
@@ -188,6 +209,8 @@ func (h *Handler) fail(c *gin.Context, action string, err error) {
 		httpapi.AbortError(c, http.StatusNotFound, "not_found", ErrNotFound.Error())
 	case errors.Is(err, ErrForbidden):
 		httpapi.AbortError(c, http.StatusForbidden, "forbidden", ErrForbidden.Error())
+	case errors.Is(err, ErrNotApprover):
+		httpapi.AbortError(c, http.StatusForbidden, "approval_not_counted", ErrNotApprover.Error())
 	case errors.Is(err, ErrChanged):
 		httpapi.AbortError(c, http.StatusConflict, "action_changed", ErrChanged.Error())
 	case errors.Is(err, inboundmcp.ErrActionStale):

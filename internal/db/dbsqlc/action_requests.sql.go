@@ -72,6 +72,25 @@ func (q *Queries) AbandonActionRequests(ctx context.Context, arg AbandonActionRe
 	return items, nil
 }
 
+const approveActionRequest = `-- name: ApproveActionRequest :execrows
+INSERT INTO action_request_approvals (action_request_id, user_id, user_name) VALUES ($1, $2, $3)
+ON CONFLICT DO NOTHING
+`
+
+type ApproveActionRequestParams struct {
+	ActionRequestID pgtype.UUID
+	UserID          pgtype.UUID
+	UserName        string
+}
+
+func (q *Queries) ApproveActionRequest(ctx context.Context, arg ApproveActionRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveActionRequest, arg.ActionRequestID, arg.UserID, arg.UserName)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const decideActionRequest = `-- name: DecideActionRequest :one
 UPDATE action_requests
 SET state = $1, decided_at = clock_timestamp(), decided_by_id = $2::uuid, decided_by_name = $3::text
@@ -378,6 +397,56 @@ func (q *Queries) InsertActionRequest(ctx context.Context, arg InsertActionReque
 	return i, err
 }
 
+const listActionApprovals = `-- name: ListActionApprovals :many
+SELECT a.action_request_id, a.user_id, a.user_name, a.approved_at,
+  (u.deactivated_at IS NULL AND (u.install_admin_source IS NOT NULL OR EXISTS (
+    SELECT 1 FROM workspace_members m WHERE m.workspace_id = a.workspace_id AND m.user_id = a.user_id
+      AND (m.role = 'admin' OR (m.role = 'editor' AND r.source_audience = 'everyone' AND coalesce(d.audience, 'everyone') = 'everyone')))))::boolean AS counts,
+  ARRAY(SELECT tm.team_id FROM team_members tm WHERE tm.workspace_id = a.workspace_id AND tm.user_id = a.user_id)::uuid[] AS user_group_ids
+FROM action_request_approvals a
+JOIN users u ON u.id = a.user_id
+JOIN action_requests r ON r.workspace_id = a.workspace_id AND r.id = a.action_request_id
+LEFT JOIN datasources d ON d.id = r.source_id
+WHERE a.action_request_id = ANY($1::uuid[])
+ORDER BY a.approved_at, a.user_id
+`
+
+type ListActionApprovalsRow struct {
+	ActionRequestID pgtype.UUID
+	UserID          pgtype.UUID
+	UserName        string
+	ApprovedAt      pgtype.Timestamptz
+	Counts          bool
+	UserGroupIds    []pgtype.UUID
+}
+
+func (q *Queries) ListActionApprovals(ctx context.Context, actionRequestIds []pgtype.UUID) ([]ListActionApprovalsRow, error) {
+	rows, err := q.db.Query(ctx, listActionApprovals, actionRequestIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActionApprovalsRow
+	for rows.Next() {
+		var i ListActionApprovalsRow
+		if err := rows.Scan(
+			&i.ActionRequestID,
+			&i.UserID,
+			&i.UserName,
+			&i.ApprovedAt,
+			&i.Counts,
+			&i.UserGroupIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActionRequests = `-- name: ListActionRequests :many
 SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, r.destructive, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
 FROM action_requests r LEFT JOIN datasources d ON d.id = r.source_id
@@ -461,6 +530,59 @@ func (q *Queries) ListActionRequests(ctx context.Context, arg ListActionRequests
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGroupNames = `-- name: ListUserGroupNames :many
+SELECT id, name FROM teams WHERE id = ANY($1::uuid[]) ORDER BY lower(name), id
+`
+
+type ListUserGroupNamesRow struct {
+	ID   pgtype.UUID
+	Name string
+}
+
+func (q *Queries) ListUserGroupNames(ctx context.Context, ids []pgtype.UUID) ([]ListUserGroupNamesRow, error) {
+	rows, err := q.db.Query(ctx, listUserGroupNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserGroupNamesRow
+	for rows.Next() {
+		var i ListUserGroupNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGroupsOf = `-- name: ListUserGroupsOf :many
+SELECT team_id FROM team_members WHERE user_id = $1
+`
+
+func (q *Queries) ListUserGroupsOf(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listUserGroupsOf, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var team_id pgtype.UUID
+		if err := rows.Scan(&team_id); err != nil {
+			return nil, err
+		}
+		items = append(items, team_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

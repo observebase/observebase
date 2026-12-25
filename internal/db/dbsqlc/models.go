@@ -163,6 +163,30 @@ type Alert struct {
 	WorkspaceID pgtype.UUID
 }
 
+type AlertRule struct {
+	ID              pgtype.UUID
+	Name            string
+	Kind            string
+	Source          []byte
+	Comparison      string
+	Threshold       float64
+	HoldSeconds     int32
+	IntervalSeconds int32
+	Severity        string
+	State           string
+	Status          string
+	Problem         string
+	Series          []byte
+	CheckedAt       pgtype.Timestamptz
+	NextDueAt       pgtype.Timestamptz
+	CreatedByKind   string
+	CreatedByID     pgtype.UUID
+	CreatedByName   string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	WorkspaceID     pgtype.UUID
+}
+
 type Annotation struct {
 	ID                     pgtype.UUID
 	DashboardID            pgtype.UUID

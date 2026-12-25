@@ -187,7 +187,7 @@ export function contextProblemText(error: unknown): string {
     case "tool_changed":
       return "The server described this tool differently since you read it. Review it again."
     case "tool_refused":
-      return "The server marks this tool destructive, or its description or schema is too large, so it cannot be approved."
+      return "The tool's description or schema is too large, so it cannot be approved."
     case "outbound_domain_not_allowed":
       return "The outbound allowlist is set by configuration and does not include this domain."
   }
@@ -266,8 +266,11 @@ export function toolStatus(tool: MCPTool): ToolStatus {
   }
 }
 
-export function isMarkedReadOnly(tool: MCPTool): boolean {
-  return tool.seen?.read_only ?? tool.read_only
+export function toolMark(tool: MCPTool): string | null {
+  if (tool.state === "refused") return null
+  const { read_only, destructive } = tool.seen ?? tool
+  if (destructive) return "Destructive, each call waits for approval"
+  return read_only ? null : "Not marked read-only, each call waits for approval"
 }
 
 export function hasReadOnlyToApprove(tools: MCPTool[]): boolean {

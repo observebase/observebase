@@ -113,7 +113,7 @@ func TestAnActionIsPlannedOnlyForAnApprovedToolThatMayWrite(t *testing.T) {
 	e.add("private", "https://tools.example/private", `,"audience":"admins"`)
 	for _, tc := range []struct{ name, tool, arguments, code, message string }{
 		{"a read-only tool", "read_logs", `{"query":"x"}`, "invalid_arguments", "call it with call_mcp_tool"},
-		{"a tool nobody approved", "restart_pod", `{}`, "tool_not_approved", "refused"},
+		{"a tool nobody approved", "restart_pod", `{}`, "tool_not_approved", "an Admin has not approved it"},
 		{"an unknown tool", "nothing", `{}`, "tool_not_approved", "no approved tool"},
 		{"a missing argument", "scale", ``, "invalid_arguments", "do not match"},
 		{"null", "scale", `null`, "invalid_arguments", "do not match"},

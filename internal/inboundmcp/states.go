@@ -37,7 +37,7 @@ var ToolMachine = lifecycle.Machine[ToolState, ToolAction]{
 		ToolApproved: "An Admin approved the tool as pinned (its name, description and input schema, by hash); the agent may call it.",
 		ToolChanged:  "The server now describes an approved tool differently from what was pinned; it is not served until an Admin approves the new description.",
 		ToolGone:     "The server no longer lists an approved tool; it is not served, and it returns to approved if the server lists it again unchanged.",
-		ToolRefused:  "The server marks the tool destructive, or its description or schema is too large; refusal says why and nobody can approve it.",
+		ToolRefused:  "The tool's description or schema is too large; refusal says why and nobody can approve it.",
 	},
 	Arrive: map[ToolState]string{
 		ToolOffered:  eventDiscover,

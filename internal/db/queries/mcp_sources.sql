@@ -62,12 +62,12 @@ SELECT * FROM mcp_source_tools WHERE datasource_id = @datasource_id ORDER BY nam
 SELECT datasource_id, state, count(*) AS n FROM mcp_source_tools GROUP BY datasource_id, state;
 
 -- name: PutMCPSourceTool :exec
-INSERT INTO mcp_source_tools (datasource_id, name, state, refusal, description, input_schema, read_only, hash, seen_description, seen_input_schema, seen_read_only, seen_hash, approved_by, approved_at)
-VALUES (@datasource_id, @name, @state, @refusal, @description, @input_schema, @read_only, @hash, @seen_description, @seen_input_schema, @seen_read_only, @seen_hash, @approved_by, @approved_at)
+INSERT INTO mcp_source_tools (datasource_id, name, state, refusal, description, input_schema, read_only, destructive, hash, seen_description, seen_input_schema, seen_read_only, seen_destructive, seen_hash, approved_by, approved_at)
+VALUES (@datasource_id, @name, @state, @refusal, @description, @input_schema, @read_only, @destructive, @hash, @seen_description, @seen_input_schema, @seen_read_only, @seen_destructive, @seen_hash, @approved_by, @approved_at)
 ON CONFLICT (datasource_id, name) DO UPDATE SET
   state = EXCLUDED.state, refusal = EXCLUDED.refusal, description = EXCLUDED.description, input_schema = EXCLUDED.input_schema,
-  read_only = EXCLUDED.read_only, hash = EXCLUDED.hash, seen_description = EXCLUDED.seen_description, seen_input_schema = EXCLUDED.seen_input_schema,
-  seen_read_only = EXCLUDED.seen_read_only, seen_hash = EXCLUDED.seen_hash, approved_by = EXCLUDED.approved_by, approved_at = EXCLUDED.approved_at,
+  read_only = EXCLUDED.read_only, destructive = EXCLUDED.destructive, hash = EXCLUDED.hash, seen_description = EXCLUDED.seen_description, seen_input_schema = EXCLUDED.seen_input_schema,
+  seen_read_only = EXCLUDED.seen_read_only, seen_destructive = EXCLUDED.seen_destructive, seen_hash = EXCLUDED.seen_hash, approved_by = EXCLUDED.approved_by, approved_at = EXCLUDED.approved_at,
   updated_at = clock_timestamp();
 
 -- name: DeleteMCPSourceTool :exec

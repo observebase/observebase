@@ -43,8 +43,9 @@ type mcpSource struct {
 }
 
 type mcpToolDefinition struct {
-	Hash     string `json:"hash"`
-	ReadOnly bool   `json:"read_only"`
+	Hash        string `json:"hash"`
+	ReadOnly    bool   `json:"read_only"`
+	Destructive bool   `json:"destructive"`
 }
 
 type mcpTool struct {
@@ -53,6 +54,7 @@ type mcpTool struct {
 	Refusal     *string            `json:"refusal"`
 	Description string             `json:"description"`
 	ReadOnly    bool               `json:"read_only"`
+	Destructive bool               `json:"destructive"`
 	Hash        string             `json:"hash"`
 	Seen        *mcpToolDefinition `json:"seen"`
 }
@@ -61,7 +63,7 @@ func (t mcpTool) offered() mcpToolDefinition {
 	if t.Seen != nil {
 		return *t.Seen
 	}
-	return mcpToolDefinition{Hash: t.Hash, ReadOnly: t.ReadOnly}
+	return mcpToolDefinition{Hash: t.Hash, ReadOnly: t.ReadOnly, Destructive: t.Destructive}
 }
 
 func readOnlyWord(readOnly bool) string {
@@ -160,7 +162,7 @@ func (a *app) mcpSourcesApproveCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "approve <uid> [tool | --all-read-only]",
 		Short: "Approve one tool, or every read-only tool",
-		Long:  "approve pins a tool as it is described now.\nWith --all-read-only it approves every offered tool the server marks read-only.\nA tool the server does not mark read-only is approved only by name; the agent may then call it.\nA tool marked destructive is refused.",
+		Long:  "approve pins a tool as it is described now.\nWith --all-read-only it approves every offered tool the server marks read-only.\nA tool the server does not mark read-only is approved only by name; each of its calls then waits until a user approves it.",
 		Example: "  observebase mcp-sources approve docs search\n" +
 			"  observebase mcp-sources approve docs --all-read-only",
 		Args: rangeArgs(1, 2, "an MCP source uid and a tool name, or --all-read-only"),
@@ -433,6 +435,8 @@ func (a *app) runMCPTools(cmd *cobra.Command, args []string) error {
 		note := t.Description
 		if t.Refusal != nil {
 			note = "refused: " + *t.Refusal
+		} else if t.offered().Destructive {
+			note = "destructive: " + note
 		}
 		rows = append(rows, []string{text(t.Name), text(t.State), readOnlyWord(t.offered().ReadOnly), firstLine(note)})
 	}
@@ -478,8 +482,11 @@ func (a *app) runMCPSourcesApprove(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	a.output().confirm("Approved %s", text(args[1]))
-	if !target.offered().ReadOnly {
-		a.output().warn("The server does not mark %s as read-only: the agent may now call it, and if it changes the system it reaches, it will change it", text(args[1]))
+	switch {
+	case target.offered().Destructive:
+		a.output().warn("The server marks %s as destructive: an agent may now ask to call it, and each call runs only after a user approves it", text(args[1]))
+	case !target.offered().ReadOnly:
+		a.output().warn("The server does not mark %s as read-only: an agent may now ask to call it, and each call runs only after a user approves it", text(args[1]))
 	}
 	return nil
 }
@@ -508,7 +515,7 @@ func mcpSourcesRefusal(err error) error {
 	if !errors.As(err, &api) || api.code != "tool_refused" {
 		return err
 	}
-	return fmt.Errorf("%w\nA tool the server marks destructive, or whose description or input schema is too large, cannot be approved", err)
+	return fmt.Errorf("%w\nA tool whose description or input schema is too large cannot be approved", err)
 }
 
 func (a *app) runMCPSourcesRevoke(cmd *cobra.Command, args []string) error {

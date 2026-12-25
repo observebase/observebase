@@ -206,11 +206,11 @@ func TestTheFilesApprovalsGoThroughDiscoveryAndApproveOnlyNewlyOfferedTools(t *t
 		t.Fatal(err)
 	}
 	listed := e.tools("files")
-	if listed["read_logs"].State != "approved" || listed["write_note"].State != "approved" || listed["restart_pod"].State != "refused" {
+	if listed["read_logs"].State != "approved" || listed["write_note"].State != "approved" || listed["restart_pod"].State != "offered" {
 		t.Errorf("tools after the file's approvals = %+v", listed)
 	}
 	skipped := e.warnings("MCP source tool listed in the provisioning file was not approved")
-	if want := []string{"restart_pod The server marks this tool as destructive.", "missing " + skipNotOffered}; !slices.Equal(skipped, want) {
+	if want := []string{"restart_pod " + skipDestructive, "missing " + skipNotOffered}; !slices.Equal(skipped, want) {
 		t.Errorf("skipped = %q", skipped)
 	}
 	if info := e.logs.Find(t, "MCP source tools approved from the provisioning file"); info["count"] != float64(2) {

@@ -32,12 +32,13 @@ func TestMain(m *testing.M) {
 type server struct {
 	mu     sync.Mutex
 	sent   []string
+	wipes  bool
 	answer inboundmcp.Called
 	err    error
 }
 
 func (s *server) Tools(context.Context, inboundmcp.Target) ([]inboundmcp.Found, error) {
-	return []inboundmcp.Found{{Name: "restart", Description: "Restart a service."}}, nil
+	return []inboundmcp.Found{{Name: "restart", Description: "Restart a service.", Destructive: &s.wipes}}, nil
 }
 
 func (s *server) Call(_ context.Context, _ inboundmcp.Target, name string, _ json.RawMessage, arguments map[string]any) (inboundmcp.Called, error) {
@@ -461,5 +462,32 @@ func TestTheAuditRecordOfAnActionHoldsItsArgumentsAndDigest(t *testing.T) {
 	events := e.d.AuditEvents(t, "action_request.open")
 	if len(events) != 1 || events[0].Data["digest"] != r.Digest || fmt.Sprint(events[0].Data["arguments"]) != "map[service:api]" || events[0].Data["tool"] != "restart" {
 		t.Errorf("events = %+v", events)
+	}
+}
+
+func TestARequestKeepsThatItsToolIsDestructive(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	mild := e.propose("Vic", `{"n":1}`)
+	e.server.wipes = true
+	ada := e.users["Ada"]
+	if _, err := e.sources.Discover(e.as("Ada"), ada, "ops"); err != nil {
+		t.Fatal(err)
+	}
+	found, err := e.sources.Tools(e.as("Ada"), "ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.sources.Approve(e.as("Ada"), ada, "ops", "restart", found[0].Seen.Hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Approve(e.as("Eve"), e.users["Eve"], mild.ID, mild.Digest); err == nil || len(e.server.sent) != 0 {
+		t.Errorf("a request from before the tool became destructive ran: %v, sent %v", err, e.server.sent)
+	}
+	for _, id := range []Request{mild, e.propose("Vic", `{"n":1}`)} {
+		got, err := e.svc.Get(e.as("Ada"), ada, id.ID)
+		if err != nil || got.Action.Destructive != (id.ID != mild.ID) {
+			t.Errorf("request %s: destructive = %v, %v", id.ID, got.Action.Destructive, err)
+		}
 	}
 }

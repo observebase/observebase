@@ -20,7 +20,6 @@ const (
 	maxSchemaBytes      = 32 << 10
 	maxToolNameBytes    = 128
 
-	refusalDestructive = "The server marks this tool as destructive."
 	refusalDescription = "The description is longer than 4000 characters."
 	refusalSchema      = "The input schema is larger than 32 KiB."
 )
@@ -37,6 +36,7 @@ type Definition struct {
 	Description string
 	InputSchema json.RawMessage
 	ReadOnly    bool
+	Destructive bool
 	Hash        string
 }
 
@@ -82,11 +82,14 @@ func canonicalSchema(raw json.RawMessage) (json.RawMessage, error) {
 	return out, err
 }
 
-func hashOf(name, description string, schema json.RawMessage, readOnly bool) string {
+func hashOf(name, description string, schema json.RawMessage, readOnly, destructive bool) string {
 	sum := sha256.New()
 	parts := []string{name, description, string(schema)}
 	if !readOnly {
 		parts = append(parts, "not read-only")
+	}
+	if destructive {
+		parts = append(parts, "destructive")
 	}
 	for _, part := range parts {
 		sum.Write([]byte(part))
@@ -97,8 +100,6 @@ func hashOf(name, description string, schema json.RawMessage, readOnly bool) str
 
 func refusalOf(f Found, schema json.RawMessage) string {
 	switch {
-	case f.Destructive != nil && *f.Destructive:
-		return refusalDestructive
 	case utf8.RuneCountInString(f.Description) > maxDescriptionRunes:
 		return refusalDescription
 	case len(schema) > maxSchemaBytes:
@@ -131,8 +132,9 @@ func listingOf(found []Found) ([]listing, int) {
 		if err != nil {
 			schema = json.RawMessage(`{"type":"object"}`)
 		}
-		readOnly := f.ReadOnly != nil && *f.ReadOnly
-		def := Definition{Description: f.Description, InputSchema: schema, ReadOnly: readOnly, Hash: hashOf(f.Name, f.Description, schema, readOnly)}
+		destructive := f.Destructive != nil && *f.Destructive
+		readOnly := f.ReadOnly != nil && *f.ReadOnly && !destructive
+		def := Definition{Description: f.Description, InputSchema: schema, ReadOnly: readOnly, Destructive: destructive, Hash: hashOf(f.Name, f.Description, schema, readOnly, destructive)}
 		out = append(out, listing{found: f, def: def, refusal: refusalOf(f, schema)})
 	}
 	slices.SortFunc(out, func(a, b listing) int { return strings.Compare(a.found.Name, b.found.Name) })

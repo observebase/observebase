@@ -73,5 +73,6 @@ func matchOf(hit scored) tools.ContextMatch {
 		Arguments:   argumentsOf(hit.tool.Pinned.InputSchema),
 		InputSchema: hit.tool.Pinned.InputSchema,
 		ReadOnly:    hit.tool.Pinned.ReadOnly,
+		Destructive: hit.tool.Pinned.Destructive,
 	}
 }

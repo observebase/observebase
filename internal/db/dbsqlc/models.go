@@ -62,6 +62,7 @@ type ActionRequest struct {
 	Failure         pgtype.Text
 	Result          pgtype.Text
 	ResultCut       bool
+	Destructive     bool
 }
 
 type Activity struct {
@@ -724,6 +725,8 @@ type McpSourceTool struct {
 	WorkspaceID     pgtype.UUID
 	DatasourceID    pgtype.UUID
 	DatasourceKind  string
+	Destructive     bool
+	SeenDestructive pgtype.Bool
 }
 
 type Message struct {

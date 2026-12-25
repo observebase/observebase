@@ -208,7 +208,7 @@ mcp-sources-uid-discover:
     description: |-
       Admin only. Approves nothing:
 
-      - A new tool is `offered`, or `refused` when it is marked destructive or is too large.
+      - A new tool is `offered`, or `refused` when its description or schema is too large.
       - An approved tool whose definition changed is `changed`, and is not served until approved again.
       - An approved tool that is no longer listed is `gone`.
 
@@ -279,7 +279,7 @@ mcp-sources-uid-tools-approve-read-only:
     description: >-
       Admin only.
       Approves the `offered` tools that the source marks read-only.
-      Other tools need the single-tool route.
+      Other tools, and those marked destructive, need the single-tool route.
     responses:
       "200":
         description: The tools approved by this call.

@@ -14,7 +14,7 @@ import (
 const abandonActionRequests = `-- name: AbandonActionRequests :many
 UPDATE action_requests SET state = 'unknown', finished_at = clock_timestamp(), failure = $1::text
 WHERE state = 'running' AND decided_at < clock_timestamp() - make_interval(secs => $2::int)
-RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut
+RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut, destructive
 `
 
 type AbandonActionRequestsParams struct {
@@ -60,6 +60,7 @@ func (q *Queries) AbandonActionRequests(ctx context.Context, arg AbandonActionRe
 			&i.Failure,
 			&i.Result,
 			&i.ResultCut,
+			&i.Destructive,
 		); err != nil {
 			return nil, err
 		}
@@ -75,7 +76,7 @@ const decideActionRequest = `-- name: DecideActionRequest :one
 UPDATE action_requests
 SET state = $1, decided_at = clock_timestamp(), decided_by_id = $2::uuid, decided_by_name = $3::text
 WHERE id = $4 AND state = 'waiting'
-RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut
+RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut, destructive
 `
 
 type DecideActionRequestParams struct {
@@ -122,6 +123,7 @@ func (q *Queries) DecideActionRequest(ctx context.Context, arg DecideActionReque
 		&i.Failure,
 		&i.Result,
 		&i.ResultCut,
+		&i.Destructive,
 	)
 	return i, err
 }
@@ -129,7 +131,7 @@ func (q *Queries) DecideActionRequest(ctx context.Context, arg DecideActionReque
 const expireActionRequests = `-- name: ExpireActionRequests :many
 UPDATE action_requests SET state = 'expired'
 WHERE state = 'waiting' AND expires_at <= clock_timestamp()
-RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut
+RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut, destructive
 `
 
 func (q *Queries) ExpireActionRequests(ctx context.Context) ([]ActionRequest, error) {
@@ -170,6 +172,7 @@ func (q *Queries) ExpireActionRequests(ctx context.Context) ([]ActionRequest, er
 			&i.Failure,
 			&i.Result,
 			&i.ResultCut,
+			&i.Destructive,
 		); err != nil {
 			return nil, err
 		}
@@ -185,7 +188,7 @@ const finishActionRequest = `-- name: FinishActionRequest :one
 UPDATE action_requests
 SET state = $1, finished_at = clock_timestamp(), failure = $2, result = $3, result_cut = $4
 WHERE id = $5 AND state = 'running'
-RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut
+RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut, destructive
 `
 
 type FinishActionRequestParams struct {
@@ -234,12 +237,13 @@ func (q *Queries) FinishActionRequest(ctx context.Context, arg FinishActionReque
 		&i.Failure,
 		&i.Result,
 		&i.ResultCut,
+		&i.Destructive,
 	)
 	return i, err
 }
 
 const getActionRequest = `-- name: GetActionRequest :one
-SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
+SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, r.destructive, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
 FROM action_requests r LEFT JOIN datasources d ON d.id = r.source_id
 WHERE r.id = $1
 `
@@ -282,6 +286,7 @@ func (q *Queries) GetActionRequest(ctx context.Context, id pgtype.UUID) (GetActi
 		&i.ActionRequest.Failure,
 		&i.ActionRequest.Result,
 		&i.ActionRequest.ResultCut,
+		&i.ActionRequest.Destructive,
 		&i.Lapsed,
 		&i.Audience,
 	)
@@ -289,11 +294,11 @@ func (q *Queries) GetActionRequest(ctx context.Context, id pgtype.UUID) (GetActi
 }
 
 const insertActionRequest = `-- name: InsertActionRequest :one
-INSERT INTO action_requests (source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason,
+INSERT INTO action_requests (source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, destructive, arguments, digest, reason,
   requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-  $11, $12, $13, $14, $15, $16, clock_timestamp() + make_interval(secs => $17::int))
-RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+  $12, $13, $14, $15, $16, $17, clock_timestamp() + make_interval(secs => $18::int))
+RETURNING id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut, destructive
 `
 
 type InsertActionRequestParams struct {
@@ -304,6 +309,7 @@ type InsertActionRequestParams struct {
 	SourceAudience  string
 	Tool            string
 	ToolHash        string
+	Destructive     bool
 	Arguments       string
 	Digest          string
 	Reason          string
@@ -325,6 +331,7 @@ func (q *Queries) InsertActionRequest(ctx context.Context, arg InsertActionReque
 		arg.SourceAudience,
 		arg.Tool,
 		arg.ToolHash,
+		arg.Destructive,
 		arg.Arguments,
 		arg.Digest,
 		arg.Reason,
@@ -366,12 +373,13 @@ func (q *Queries) InsertActionRequest(ctx context.Context, arg InsertActionReque
 		&i.Failure,
 		&i.Result,
 		&i.ResultCut,
+		&i.Destructive,
 	)
 	return i, err
 }
 
 const listActionRequests = `-- name: ListActionRequests :many
-SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
+SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, r.destructive, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
 FROM action_requests r LEFT JOIN datasources d ON d.id = r.source_id
 WHERE ($1::boolean OR (r.requested_by_kind = $2 AND r.requested_by_id = $3::uuid))
   AND (NOT $4::boolean OR (r.state = 'waiting' AND r.expires_at > clock_timestamp()))
@@ -446,6 +454,7 @@ func (q *Queries) ListActionRequests(ctx context.Context, arg ListActionRequests
 			&i.ActionRequest.Failure,
 			&i.ActionRequest.Result,
 			&i.ActionRequest.ResultCut,
+			&i.ActionRequest.Destructive,
 			&i.Lapsed,
 			&i.Audience,
 		); err != nil {
@@ -460,7 +469,7 @@ func (q *Queries) ListActionRequests(ctx context.Context, arg ListActionRequests
 }
 
 const lockActionRequest = `-- name: LockActionRequest :one
-SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed
+SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, r.destructive, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed
 FROM action_requests r
 WHERE r.id = $1 FOR UPDATE
 `
@@ -502,6 +511,7 @@ func (q *Queries) LockActionRequest(ctx context.Context, id pgtype.UUID) (LockAc
 		&i.ActionRequest.Failure,
 		&i.ActionRequest.Result,
 		&i.ActionRequest.ResultCut,
+		&i.ActionRequest.Destructive,
 		&i.Lapsed,
 	)
 	return i, err
@@ -537,7 +547,7 @@ func (q *Queries) PruneActionRequests(ctx context.Context, arg PruneActionReques
 }
 
 const waitingActionRequestsOf = `-- name: WaitingActionRequestsOf :many
-SELECT id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut FROM action_requests
+SELECT id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut, destructive FROM action_requests
 WHERE state = 'waiting' AND expires_at > clock_timestamp() AND requested_by_kind = $1 AND requested_by_id = $2
 ORDER BY created_at, id
 `
@@ -585,6 +595,7 @@ func (q *Queries) WaitingActionRequestsOf(ctx context.Context, arg WaitingAction
 			&i.Failure,
 			&i.Result,
 			&i.ResultCut,
+			&i.Destructive,
 		); err != nil {
 			return nil, err
 		}

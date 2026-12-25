@@ -187,6 +187,38 @@ func TestAFailedReadKeepsTheAlertsAndSaysWhy(t *testing.T) {
 	e.wantAlerts(checkoutResolved)
 }
 
+func TestARuleThatDoesNotHoldTogetherIsRefused(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	source := func(raw string) func(*Input) { return func(in *Input) { in.Source = json.RawMessage(raw) } }
+	for name, change := range map[string]func(*Input){
+		"no name":          func(in *Input) { in.Name = nil },
+		"blank name":       func(in *Input) { in.Name = new(" ") },
+		"two-line name":    func(in *Input) { in.Name = new("two\nlines") },
+		"kind":             func(in *Input) { in.Kind = "query" },
+		"comparison":       func(in *Input) { in.Comparison = new("equal") },
+		"below everything": func(in *Input) { in.Comparison = new(ComparisonBelow) },
+		"threshold":        func(in *Input) { in.Threshold = new(1e13) },
+		"hold":             func(in *Input) { in.HoldSeconds = new(-1) },
+		"interval":         func(in *Input) { in.IntervalSeconds = new(59) },
+		"long interval":    func(in *Input) { in.IntervalSeconds = new(99999999999) },
+		"state":            func(in *Input) { in.State = new("off") },
+		"severity":         func(in *Input) { in.Severity = new(strings.Repeat("x", 41)) },
+		"signal":           source(`{"datasource_uid":"prom","signal":"cpu"}`),
+		"no datasource":    source(`{"signal":"error_rate"}`),
+		"service":          source(`{"datasource_uid":"prom","signal":"error_rate","service":"a\"b"}`),
+		"query text":       source(`{"datasource_uid":"prom","signal":"error_rate","query":"up"}`),
+	} {
+		var refused *InvalidInputError
+		if _, err := e.rules.Create(t.Context(), e.as, errorsAbove5(change)); !errors.As(err, &refused) {
+			t.Errorf("%s: %v, want a refusal", name, err)
+		}
+	}
+	if _, err := e.rules.Create(t.Context(), e.as, errorsAbove5(source(`{"datasource_uid":"gone","signal":"error_rate"}`))); err == nil {
+		t.Error("a rule on a datasource that could not be looked up was saved")
+	}
+}
+
 func TestAMissingSeriesResolvesOnlyWhenHighValuesAreWatchedFor(t *testing.T) {
 	t.Parallel()
 	now := time.Now()

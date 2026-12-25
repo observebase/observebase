@@ -40,7 +40,7 @@ func (k serviceObjects) Card(ctx context.Context, p auth.Principal, ref objects.
 		card.Text = "Service " + ref.ID + ", seen through datasource " + ref.Parent + "."
 		card.Links = []objects.Ref{{Kind: "datasource", ID: ref.Parent}}
 	}
-	about, err := k.s.directoryText(datasource.AccessFor(ctx, p), ref.ID)
+	about, err := k.s.directoryText(datasource.WithAccess(ctx, datasource.Access{By: p, Audience: datasource.AudienceEveryone}), ref.ID)
 	card.Text += about
 	return card, err
 }

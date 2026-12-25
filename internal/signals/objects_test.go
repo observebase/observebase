@@ -116,7 +116,9 @@ func TestAServiceInTheDirectoryIsDescribedWithItsOwnerLinksAndCalls(t *testing.T
 	directory := fakeDirectory(func(ctx context.Context, name string) (services.Service, services.Map, error) {
 		access, _ := datasource.AccessFrom(ctx)
 		switch {
-		case access.By.ID != "vic":
+		case access.Reads(datasource.AudienceAdmins):
+			t.Errorf("the card of %s reads Admin-only data for %s", name, access.By.ID)
+		case access.By.ID == "ada":
 			return services.Service{}, services.Map{}, broken
 		case name != "cart":
 			return services.Service{}, services.Map{}, services.ErrNotFound
@@ -137,7 +139,7 @@ func TestAServiceInTheDirectoryIsDescribedWithItsOwnerLinksAndCalls(t *testing.T
 	if card, err := r.Card(t.Context(), vic, objects.Ref{Kind: "service", ID: "bank"}, 0); err != nil || card.Text != "Service bank." {
 		t.Errorf("a service outside the directory = %+v, %v", card, err)
 	}
-	if _, err := r.Card(t.Context(), auth.Principal{ID: "ada"}, objects.Ref{Kind: "service", ID: "cart"}, 0); !errors.Is(err, broken) {
+	if _, err := r.Card(t.Context(), auth.Principal{Kind: auth.KindUser, ID: "ada", Role: auth.RoleAdmin}, objects.Ref{Kind: "service", ID: "cart"}, 0); !errors.Is(err, broken) {
 		t.Errorf("a broken directory = %v", err)
 	}
 }

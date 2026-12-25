@@ -82,11 +82,18 @@ To try it, ask Observer on the **Home** page: "Which CloudWatch alarms fired tod
 
 ## What the agent can see
 
-- The policy decides what the agent can read, so keep it small.
+- The IAM policy decides what the agent can read, so keep it small.
   The MCP server also refuses every command that isn't on its list of read-only operations.
   That list alone isn't enough: it lets a command read a secret from Secrets Manager.
-- The policy leaves out Lambda, task definitions and the user data of instances, because they often hold passwords in plain text.
+- Some commands make a sign-in token or a signed link without asking AWS, so no IAM policy stops them.
+  `denyList` in `aws.server.yaml` refuses them, such as `aws eks get-token`.
+  If you give the role more access, check for such commands too.
+- The policy leaves out Lambda, task definitions, the overrides of tasks, the events of CloudFormation stacks and the user data of instances, because they often hold passwords in plain text.
   It also leaves out Secrets Manager, Parameter Store and the content of S3 buckets.
+- Logs can hold personal data and secrets.
+  To leave them out, remove the actions that start with `logs:` from the policy.
+  CloudTrail events show who called what, with the parameters of the call.
+  To leave them out, remove `cloudtrail:LookupEvents`.
 - To add an action, look it up in the [Service Authorization Reference](https://docs.aws.amazon.com/service-authorization/latest/reference/reference_policies_actions-resources-contextkeys.html), and add only those with the access level **List** or **Read**.
 - Leave the other tool of the server, `suggest_aws_commands`, unapproved.
   It sends the agent's question to a service of AWS.

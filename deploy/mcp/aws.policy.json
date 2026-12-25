@@ -6,7 +6,6 @@
       "Action": [
         "autoscaling:DescribeAutoScalingGroups",
         "autoscaling:DescribeScalingActivities",
-        "cloudformation:DescribeStackEvents",
         "cloudformation:DescribeStackResources",
         "cloudformation:ListStacks",
         "cloudtrail:LookupEvents",
@@ -27,7 +26,6 @@
         "ec2:DescribeVpcs",
         "ecs:DescribeClusters",
         "ecs:DescribeServices",
-        "ecs:DescribeTasks",
         "ecs:ListClusters",
         "ecs:ListServices",
         "ecs:ListTasks",

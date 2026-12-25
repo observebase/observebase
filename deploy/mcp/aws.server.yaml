@@ -27,6 +27,9 @@ data:
       location = /ready {
         proxy_method GET;
         proxy_pass http://127.0.0.1:8001/;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
         proxy_intercept_errors on;
         error_page 400 401 403 404 405 406 = @up;
       }
@@ -42,6 +45,26 @@ data:
         proxy_set_header Authorization "";
         proxy_http_version 1.1;
         proxy_buffering off;
+      }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aws-mcp-server-commands
+  namespace: aws-mcp-server
+data:
+  mcp-security-policy.json: |
+    {
+      "version": "1.0",
+      "policy": {
+        "denyList": [
+          "aws eks get-token",
+          "aws rds generate-db-auth-token",
+          "aws s3 presign",
+          "aws s3api get-object"
+        ],
+        "elicitList": []
       }
     }
 ---
@@ -106,6 +129,11 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: state
+              mountPath: /tmp/.aws/aws-api-mcp
+            - name: commands
+              mountPath: /tmp/.aws/aws-api-mcp/mcp-security-policy.json
+              subPath: mcp-security-policy.json
         - name: token-check
           image: docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
           env:
@@ -151,6 +179,11 @@ spec:
           emptyDir: {}
         - name: tmp
           emptyDir: {}
+        - name: state
+          emptyDir: {}
+        - name: commands
+          configMap:
+            name: aws-mcp-server-commands
 ---
 apiVersion: v1
 kind: Service

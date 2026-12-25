@@ -33,6 +33,7 @@ import (
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/homedash"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/links"
 	"github.com/observebase/observebase/internal/logtest"
 	"github.com/observebase/observebase/internal/mcpauth"
@@ -228,7 +229,7 @@ func newWorld(t *testing.T, o options) *world {
 	}
 	runner := queryproxy.NewRunner(registry, logger)
 	dash := dashboards.New(d.DB, runner, access, logger)
-	props := proposals.New(d.DB, access, dash, logger)
+	props := proposals.New(d.DB, access, dash, knowledge.New(d.DB, access), logger)
 	dash.SetProposer(props.Propose)
 	props.LoadPrincipalsWith(users.Principal)
 	runs := revisions.NewService(d.DB, logger, revisions.WithPrincipals(users), revisions.WithAccess(access), revisions.WithConversations(conversations.NewRuns()), revisions.WithBuiltInAgentWhen(func(context.Context) bool { return true }), revisions.WithClaimSweepEvery(0), revisions.WithSpecs(dash))

@@ -21,6 +21,7 @@ import (
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/grantmode"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/lifecycle"
 	"github.com/observebase/observebase/internal/placement"
 	"github.com/observebase/observebase/internal/queryproxy"
@@ -40,13 +41,14 @@ type Service struct {
 	db         *db.DB
 	access     *folders.Access
 	dashboards *dashboards.Service
+	knowledge  *knowledge.Service
 	logger     *slog.Logger
 	notifier   ClosedNotifier
 	principals PrincipalLoader
 }
 
-func New(database *db.DB, access *folders.Access, dashboardService *dashboards.Service, logger *slog.Logger) *Service {
-	return &Service{db: database, access: access, dashboards: dashboardService, logger: logger}
+func New(database *db.DB, access *folders.Access, dashboardService *dashboards.Service, knowledgeService *knowledge.Service, logger *slog.Logger) *Service {
+	return &Service{db: database, access: access, dashboards: dashboardService, knowledge: knowledgeService, logger: logger}
 }
 
 type Proposal struct {
@@ -401,14 +403,8 @@ func (s *Service) List(ctx context.Context, by auth.Principal, q ListQuery) (Pag
 		return Page{}, err
 	}
 	params := dbsqlc.ListDashboardProposalsParams{DashboardID: q.DashboardID, RunID: q.RunID}
-	switch q.State {
-	case "", string(StateOpen):
-		params.State = pgtype.Text{String: string(StateOpen), Valid: true}
-	case string(StateMerged), string(StateDiscarded):
-		params.State = pgtype.Text{String: q.State, Valid: true}
-	case StateFilterAll:
-	default:
-		return Page{}, &dashboards.InvalidInputError{Message: "state must be open, merged, discarded or all"}
+	if params.State, err = stateFilter(q.State); err != nil {
+		return Page{}, err
 	}
 	limit := q.Limit
 	if limit < 1 || limit > maxLimit {
@@ -444,6 +440,18 @@ func (s *Service) List(ctx context.Context, by auth.Principal, q ListQuery) (Pag
 	return page, s.withAgents(ctx, by, itemPointers(page.Items)...)
 }
 
+func stateFilter(state string) (pgtype.Text, error) {
+	switch state {
+	case "", string(StateOpen):
+		return pgtype.Text{String: string(StateOpen), Valid: true}, nil
+	case string(StateMerged), string(StateDiscarded):
+		return pgtype.Text{String: state, Valid: true}, nil
+	case StateFilterAll:
+		return pgtype.Text{}, nil
+	}
+	return pgtype.Text{}, &dashboards.InvalidInputError{Message: "state must be open, merged, discarded or all"}
+}
+
 func itemPointers(items []Item) []*Item {
 	out := make([]*Item, len(items))
 	for i := range items {
@@ -459,9 +467,16 @@ func checkChoices(choices []spec.Choice) error {
 		default:
 			return &dashboards.InvalidInputError{Message: "a choice's kind must be panel, variable or setting"}
 		}
-		if c.Take != spec.SideOurs && c.Take != spec.SideTheirs {
-			return &dashboards.InvalidInputError{Message: "a choice's take must be ours or theirs"}
+		if err := checkSide(c.Take); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func checkSide(take spec.Side) error {
+	if take != spec.SideOurs && take != spec.SideTheirs {
+		return &dashboards.InvalidInputError{Message: "a choice's take must be ours or theirs"}
 	}
 	return nil
 }
@@ -541,13 +556,21 @@ func (s *Service) lost(ctx context.Context, id pgtype.UUID, can func(lifecycle.W
 	return &ChangedError{Revision: int(h.row.Revision)}
 }
 
-func (s *Service) Discard(ctx context.Context, by auth.Principal, id pgtype.UUID, reason string) (Proposal, error) {
+func cleanReason(reason string) (string, error) {
 	reason = strings.TrimSpace(reason)
 	if utf8.RuneCountInString(reason) > maxReasonRunes {
-		return Proposal{}, &dashboards.InvalidInputError{Message: fmt.Sprintf("reason must be at most %d characters", maxReasonRunes)}
+		return "", &dashboards.InvalidInputError{Message: fmt.Sprintf("reason must be at most %d characters", maxReasonRunes)}
 	}
 	if strings.ContainsRune(reason, 0) {
-		return Proposal{}, &dashboards.InvalidInputError{Message: "reason must not contain the NUL character"}
+		return "", &dashboards.InvalidInputError{Message: "reason must not contain the NUL character"}
+	}
+	return reason, nil
+}
+
+func (s *Service) Discard(ctx context.Context, by auth.Principal, id pgtype.UUID, reason string) (Proposal, error) {
+	reason, err := cleanReason(reason)
+	if err != nil {
+		return Proposal{}, err
 	}
 	h, access, err := s.load(ctx, by, id)
 	if err != nil {

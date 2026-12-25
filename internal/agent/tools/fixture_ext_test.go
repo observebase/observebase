@@ -207,7 +207,8 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 	}
 	runner := queryproxy.NewRunner(registry, logger)
 	dash := dashboards.New(d.DB, runner, access, logger)
-	props := proposals.New(d.DB, access, dash, logger)
+	entries := knowledge.New(d.DB, access)
+	props := proposals.New(d.DB, access, dash, entries, logger)
 	dash.SetProposer(props.Propose)
 	props.LoadPrincipalsWith(principals.Principal)
 	proxy := proxyhttp.NewHandler(runner, dash, dash, access, registry, logger)
@@ -268,7 +269,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 	runs.CustomAgentsWith(customAgents)
 	searches := savedsearches.New(d.DB, access, registry, linkBase, logger)
 	objectKinds := objects.New(slices.Concat(
-		dash.Objects(), obs.Objects(), props.Objects(), knowledge.New(d.DB, access).Objects(), answerSvc.Objects(), searches.Objects(),
+		dash.Objects(), obs.Objects(), props.Objects(), entries.Objects(), answerSvc.Objects(), searches.Objects(),
 		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(), alerts.New(d.DB).Objects(),
 	)...)
 	runs.ObjectsWith(objectKinds)

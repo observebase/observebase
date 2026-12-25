@@ -16,6 +16,7 @@ import (
 	"github.com/observebase/observebase/internal/dashboards"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/folders/foldertest"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/logtest"
 	"github.com/observebase/observebase/internal/proposals"
 	"github.com/observebase/observebase/pkg/spec"
@@ -100,7 +101,7 @@ func newEnv(t *testing.T) *env {
 	w := newWorld(t)
 	logger, logs := logtest.New()
 	e := &env{world: w, logs: logs, closed: &closures{}, users: map[string]auth.Principal{}}
-	e.svc = proposals.New(w.db.DB, w.access, w.dash, logger)
+	e.svc = proposals.New(w.db.DB, w.access, w.dash, knowledge.New(w.db.DB, w.access), logger)
 	w.dash.SetProposer(e.svc.Propose)
 	e.svc.OnClosed(e.closed)
 	e.editor = w.user(t, "ed", auth.RoleEditor)

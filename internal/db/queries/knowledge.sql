@@ -29,3 +29,39 @@ RETURNING *;
 
 -- name: DeleteKnowledge :exec
 DELETE FROM knowledge WHERE id = @id;
+
+-- name: LockKnowledgeProposals :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
+
+-- name: CountOpenKnowledgeProposals :one
+SELECT count(*) FROM proposals WHERE subject_kind = 'knowledge' AND state = 'open';
+
+-- name: InsertKnowledgeProposal :one
+INSERT INTO proposals (subject_kind, knowledge_id, title, author_kind, author_id, author_name, origin, origin_client, run_id, awaits)
+VALUES ('knowledge', sqlc.narg('knowledge_id')::uuid, @title, @author_kind, @author_id, @author_name,
+  sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, sqlc.narg('run_id')::uuid, @awaits)
+RETURNING *;
+
+-- name: LockOpenKnowledgeProposal :one
+SELECT id FROM proposals
+WHERE knowledge_id = @knowledge_id AND state = 'open' AND author_kind = @author_kind AND author_id = @author_id
+  AND run_id IS NOT DISTINCT FROM sqlc.narg('run_id')::uuid
+ORDER BY created_at DESC, id
+LIMIT 1
+FOR UPDATE;
+
+-- name: SetProposalKnowledge :exec
+UPDATE proposals SET knowledge_id = @knowledge_id WHERE id = @id;
+
+-- name: ListKnowledgeProposals :many
+SELECT sqlc.embed(p), r.base_version, r.summary, r.spec, coalesce(k.version, 0)::integer AS latest_version
+FROM proposals p
+JOIN proposal_revisions r ON r.proposal_id = p.id AND r.revision = p.revision
+LEFT JOIN knowledge k ON k.id = p.knowledge_id
+WHERE p.subject_kind = 'knowledge'
+  AND (sqlc.narg('state')::text IS NULL OR p.state = sqlc.narg('state')::text)
+  AND (sqlc.narg('knowledge_id')::uuid IS NULL OR p.knowledge_id = sqlc.narg('knowledge_id')::uuid)
+  AND (sqlc.narg('before_at')::timestamptz IS NULL
+    OR (p.created_at, p.id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::uuid))
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT @row_limit;

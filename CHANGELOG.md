@@ -14,6 +14,9 @@ Each such change is listed under "Breaking changes" with what to do.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
 
+- Load MCP sources from the Helm chart, with `mcpSources`.
+- Connect a Kubernetes cluster as a read-only MCP source, with the recipe in `deploy/mcp/`.
+
 ### Changed
 
 - Folder access given to a user group now follows the group, not its name, so renaming a group keeps its members' access.

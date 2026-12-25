@@ -151,7 +151,7 @@ if [[ "$half" != web && -n "$changed" ]]; then
   while IFS= read -r test; do
     check "${test##*/}" bash "$test"
   done < <(script_tests | sort -u)
-  if touches '^deploy/helm/'; then check helm scripts/helm-check.sh; fi
+  if touches '^deploy/(helm|mcp)/'; then check helm scripts/helm-check.sh; fi
 fi
 
 if [[ "$half" != go ]] && touches '^(web|spec|api)/'; then

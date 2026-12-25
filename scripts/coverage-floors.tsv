@@ -116,6 +116,7 @@ internal/secretkeys	86.5
 internal/search	98.5
 internal/server	97.8
 internal/server/mcp	95.0
+internal/services	94.0
 internal/signals	99.0
 internal/specfiles	100
 internal/stars	97.9

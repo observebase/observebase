@@ -564,6 +564,15 @@ func TestTheAdapterReadsSeededRowsFromARealClickHouse(t *testing.T) {
 		}
 	})
 
+	t.Run("dependencies pair the services of a span and its parent", func(t *testing.T) {
+		got, err := d.Dependencies(t.Context(), w)
+		if want := []datasource.ServiceDependency{{Parent: "checkout", Child: "payments", Calls: 1}}; err != nil || !slices.Equal(got, want) {
+			t.Errorf("dependencies = %+v, %v", got, err)
+		}
+		if _, err := d.Dependencies(t.Context(), datasource.TimeRange{}); !errors.Is(err, datasource.ErrInvalidQuery) {
+			t.Errorf("no range = %v", err)
+		}
+	})
 	t.Run("a trace reads its spans with events and links", func(t *testing.T) {
 		f, err := d.Trace(t.Context(), rootTrace, w, 10)
 		if err != nil {

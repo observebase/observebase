@@ -334,3 +334,21 @@ func TestServicesComeFromTheFirstServiceLabelWithValues(t *testing.T) {
 		t.Errorf("labels down = %v", err)
 	}
 }
+
+func TestDependenciesComeFromServiceGraphMetrics(t *testing.T) {
+	t.Parallel()
+	f := newFake(t)
+	f.answer("/api/v1/query", 200, `{"status":"success","data":{"resultType":"vector","result":[{"metric":{"client":"web","server":"checkout"},"value":[1793966400,"12.4"]}]}}`)
+	d := open(t, f)
+	got, err := d.Dependencies(t.Context(), r1)
+	if want := []datasource.ServiceDependency{{Parent: "web", Child: "checkout", Calls: 12}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("dependencies = %+v, %v", got, err)
+	}
+	if query := f.last(t, "/api/v1/query").Form.Get("query"); !strings.Contains(query, "[3600000ms]") {
+		t.Errorf("query = %s", query)
+	}
+	f.answer("/api/v1/query", 503, `{"status":"error","error":"down"}`)
+	if _, err := d.Dependencies(t.Context(), r1); !errors.Is(err, datasource.ErrUnavailable) {
+		t.Errorf("down = %v", err)
+	}
+}

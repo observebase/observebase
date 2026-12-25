@@ -1270,6 +1270,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listKnowledgeProposals"];
+        put?: never;
+        post: operations["suggestKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge/{id}": {
         parameters: {
             query?: never;
@@ -6731,6 +6747,7 @@ export interface components {
         };
         ProposalSummary: {
             id: string;
+            kind: "dashboard";
             dashboard_id: string;
             state: "open" | "merged" | "discarded";
             title: string;
@@ -6756,6 +6773,7 @@ export interface components {
         };
         Proposal: {
             id: string;
+            kind: "dashboard";
             dashboard_id: string;
             state: "open" | "merged" | "discarded";
             title: string;
@@ -6821,6 +6839,7 @@ export interface components {
             proposals: components["schemas"]["ProposalSummary"][];
             next_cursor: string | null;
         };
+        KnowledgeField: "kind" | "title" | "body" | "services";
         KnowledgeContent: {
             kind: "runbook" | "lesson";
             title: string;
@@ -6862,10 +6881,74 @@ export interface components {
             can_create: boolean;
             can_suggest: boolean;
         };
+        KnowledgeProposalSummary: {
+            id: string;
+            kind: "knowledge";
+            knowledge_id: string | null;
+            entry_kind: "runbook" | "lesson";
+            services: string[];
+            state: "open" | "merged" | "discarded";
+            title: string;
+            revision: number;
+            base_version: number | null;
+            latest_version: number | null;
+            summary: string;
+            author: components["schemas"]["Author"];
+            actor: components["schemas"]["Actor"];
+            origin: "web" | "cli" | "mcp" | "api" | null;
+            origin_client: string | null;
+            run_id: string | null;
+            awaits: "requester" | "editors";
+            created_at: string;
+            updated_at: string;
+            closed_at: string | null;
+            closed_by: components["schemas"]["Author"] | null;
+            close_reason: string | null;
+            allowed_actions: ("update" | "merge" | "discard")[];
+        };
+        KnowledgeProposal: {
+            id: string;
+            kind: "knowledge";
+            knowledge_id: string | null;
+            entry_kind: "runbook" | "lesson";
+            services: string[];
+            state: "open" | "merged" | "discarded";
+            title: string;
+            revision: number;
+            base_version: number | null;
+            latest_version: number | null;
+            summary: string;
+            author: components["schemas"]["Author"];
+            actor: components["schemas"]["Actor"];
+            origin: "web" | "cli" | "mcp" | "api" | null;
+            origin_client: string | null;
+            run_id: string | null;
+            awaits: "requester" | "editors";
+            created_at: string;
+            updated_at: string;
+            closed_at: string | null;
+            closed_by: components["schemas"]["Author"] | null;
+            close_reason: string | null;
+            allowed_actions: ("update" | "merge" | "discard")[];
+            entry: components["schemas"]["KnowledgeContent"];
+            base: components["schemas"]["KnowledgeContent"] | null;
+            current: components["schemas"]["KnowledgeContent"] | null;
+            changed: components["schemas"]["KnowledgeField"][];
+            conflicts: components["schemas"]["KnowledgeField"][];
+        };
+        KnowledgeProposalList: {
+            proposals: components["schemas"]["KnowledgeProposalSummary"][];
+            next_cursor: string | null;
+        };
         KnowledgeChanged: {
             error: string;
             code: "knowledge_changed";
             version: number;
+        };
+        KnowledgeMergeConflict: {
+            error: string;
+            code: "version_conflict";
+            fields: components["schemas"]["KnowledgeField"][];
         };
         ProposalCreated: {
             outcome: "proposed";
@@ -6874,7 +6957,7 @@ export interface components {
             opened: boolean;
         };
         MergeChoice: {
-            kind: "panel" | "variable" | "setting";
+            kind: "panel" | "variable" | "setting" | "field";
             id: string;
             take: "ours" | "theirs";
         };
@@ -13938,6 +14021,82 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    listKnowledgeProposals: {
+        parameters: {
+            query?: {
+                state?: "open" | "merged" | "discarded" | "all";
+                knowledge_id?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeProposalList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    suggestKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    knowledge_id?: string;
+                    version?: number;
+                    kind?: "runbook" | "lesson";
+                    title?: string;
+                    body?: string;
+                    services?: string[];
+                    summary?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeProposal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeChanged"] | components["schemas"]["Error"] | components["schemas"]["RestrictedContentError"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidKnowledge"];
+            500: components["responses"]["Internal"];
+        };
+    };
     getKnowledge: {
         parameters: {
             query?: never;
@@ -14050,7 +14209,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Proposal"];
+                    "application/json": components["schemas"]["Proposal"] | components["schemas"]["KnowledgeProposal"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -14080,7 +14239,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProposalSummary"];
+                    "application/json": components["schemas"]["ProposalSummary"] | components["schemas"]["KnowledgeProposal"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -14092,7 +14251,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VersionConflict"] | components["schemas"]["ProposalChanged"] | components["schemas"]["InvalidTransition"] | components["schemas"]["RestrictedContentError"];
+                    "application/json": components["schemas"]["VersionConflict"] | components["schemas"]["KnowledgeMergeConflict"] | components["schemas"]["ProposalChanged"] | components["schemas"]["InvalidTransition"] | components["schemas"]["RestrictedContentError"];
                 };
             };
             413: components["responses"]["TooLarge"];
@@ -14122,7 +14281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProposalSummary"];
+                    "application/json": components["schemas"]["ProposalSummary"] | components["schemas"]["KnowledgeProposal"];
                 };
             };
             400: components["responses"]["BadRequest"];

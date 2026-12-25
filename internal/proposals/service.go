@@ -568,12 +568,11 @@ func cleanReason(reason string) (string, error) {
 }
 
 func (s *Service) Discard(ctx context.Context, by auth.Principal, id pgtype.UUID, reason string) (Proposal, error) {
-	reason, err := cleanReason(reason)
+	h, access, err := s.load(ctx, by, id)
 	if err != nil {
 		return Proposal{}, err
 	}
-	h, access, err := s.load(ctx, by, id)
-	if err != nil {
+	if reason, err = cleanReason(reason); err != nil {
 		return Proposal{}, err
 	}
 	f := factsOf(ctx, by, h.row, access.Abilities)

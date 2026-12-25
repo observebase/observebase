@@ -10,6 +10,9 @@ ORDER BY lower(coalesce(nullif(u.name, ''), u.email)), u.id;
 -- name: GetTeam :one
 SELECT id, name, created_by_name, created_at, workspace_id FROM teams WHERE id = @id;
 
+-- name: LockTeam :one
+SELECT id, name, created_by_name, created_at, workspace_id FROM teams WHERE id = @id FOR UPDATE;
+
 -- name: CountTeams :one
 SELECT count(*)::integer FROM teams;
 

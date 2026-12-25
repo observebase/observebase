@@ -196,14 +196,15 @@ func TestATeamCountsForWhoGrantsARequestAndForClosingIt(t *testing.T) {
 	e.user("root", auth.RoleAdmin)
 	lead := e.user("lena", auth.RoleEditor)
 	viewer := e.user("vera", auth.RoleViewer)
+	teams := map[string]string{}
 	for team, member := range map[string]auth.Principal{"leads": lead, "readers": viewer} {
-		e.d.Exec(t, `WITH t AS (INSERT INTO teams (workspace_id, name) VALUES ('00000000-0000-0000-0000-000000000001', $1) RETURNING id)
-			INSERT INTO team_members (workspace_id, team_id, user_id) SELECT '00000000-0000-0000-0000-000000000001', id, $2 FROM t`, team, member.ID)
+		teams[team] = e.one(`INSERT INTO teams (workspace_id, name) VALUES ('00000000-0000-0000-0000-000000000001', $1) RETURNING id::text`, team)
+		e.d.Exec(t, `INSERT INTO team_members (workspace_id, team_id, user_id) VALUES ('00000000-0000-0000-0000-000000000001', $1, $2)`, teams[team], member.ID)
 	}
-	viewer.Groups = []string{"readers"}
-	folder := foldertest.Restricted(t, e.d, "Team", "readers")
-	e.d.Exec(t, `UPDATE folder_permissions SET level = 'view' WHERE folder_id = $1`, folder)
-	e.d.Exec(t, `INSERT INTO folder_permissions (workspace_id, folder_id, group_name, level) VALUES ('00000000-0000-0000-0000-000000000001', $1, 'leads', 'admin')`, folder)
+	folder := foldertest.Open(t, e.d, "Team")
+	for team, level := range map[string]string{"leads": "admin", "readers": "view"} {
+		e.d.Exec(t, `INSERT INTO folder_permissions (workspace_id, folder_id, team_id, level) VALUES ('00000000-0000-0000-0000-000000000001', $1, $2, $3)`, folder, teams[team], level)
+	}
 	obs := e.observation("Latency spike", folder)
 	if code, out := e.do(viewer, http.MethodPost, "/api/v1/access-requests", ask("observation", obs, "")); code != http.StatusCreated {
 		t.Fatalf("POST = %d %v", code, out)
@@ -212,7 +213,7 @@ func TestATeamCountsForWhoGrantsARequestAndForClosingIt(t *testing.T) {
 		t.Errorf("granters = %s, want the member of the team with admin access", got)
 	}
 
-	e.d.Exec(t, `UPDATE folder_permissions SET level = 'comment' WHERE folder_id = $1 AND group_name = 'readers'`, folder)
+	e.d.Exec(t, `UPDATE folder_permissions SET level = 'comment' WHERE folder_id = $1 AND team_id = $2`, folder, teams["readers"])
 	if err := e.d.InTx(t.Context(), func(q *dbsqlc.Queries) error {
 		return e.service.SettleFolder(context.Background(), q, lead, folder)
 	}); err != nil {

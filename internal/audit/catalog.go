@@ -50,6 +50,7 @@ var (
 	movedKeys         = []string{"title", "from_folder_id", "to_folder_id"}
 	versionKeys       = []string{"version", "parent_version", "restored_from", "title", "summary"}
 	annotKeys         = []string{"title", "panel_id", "tags", "time_from", "time_to"}
+	alertKeys         = []string{"title", "severity", "service"}
 	agentUpdateKeys   = []string{"version", "before", "after", "how"}
 	agentKeys         = []string{"name", "from_name", "changed", "run_id", "spent_usd", "monthly_cap_usd", "count", "trigger_id", "trigger_kind", "trigger_state", "firing_id", "reason", "hop", "build_new", "protocol"}
 	savedKeys         = []string{"title", "kind", "changed", "from_folder_id", "to_folder_id"}
@@ -171,6 +172,8 @@ var catalog = map[Action]Spec{
 	"annotation.update":           change(CategoryContent, annotKeys),
 	"annotation.delete":           change(CategoryContent, annotKeys),
 	"finding.create":              change(CategoryContent, titleKeys, []string{"agent_request_id"}),
+	"alert.open":                  change(CategoryContent, alertKeys),
+	"alert.resolve":               change(CategoryContent, alertKeys),
 	"finding.pin":                 change(CategoryContent, []string{"annotation_id"}),
 	"saved_search.create":         change(CategoryContent, savedKeys),
 	"saved_search.update":         change(CategoryContent, savedKeys),

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	guuid "github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/answers"
@@ -531,6 +532,48 @@ func TestVariableOptionsReadsASavedVersion(t *testing.T) {
 	}
 	if _, err := e.h.VariableOptions(viewerCtx(), uuid(t, dashID), 1, board(), "job", nil); !errors.Is(err, errTooManyInFlight) {
 		t.Errorf("busy = %v", err)
+	}
+}
+
+func TestOptionsReadWithAGrantAreNotServedToAUserWithoutIt(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	granted := &fakeDS{typ: "prometheus"}
+	if err := e.reg.Put(t.Context(), datasource.Instance{UID: "orders", Datasource: granted, Audience: datasource.AudienceAdmins}); err != nil {
+		t.Fatal(err)
+	}
+	holder := auth.Principal{Kind: auth.KindUser, ID: "7a1f3f3e-6d0c-4f0e-9a5e-0d4e3d7f1b11", Role: auth.RoleViewer}
+	e.reg.GrantWith(func(_ context.Context, id guuid.UUID) ([]string, error) {
+		if id.String() == holder.ID {
+			return []string{"orders"}, nil
+		}
+		return nil, nil
+	})
+	as := func(p auth.Principal, a datasource.Audience) context.Context {
+		return datasource.WithAccess(auth.WithPrincipal(t.Context(), p), datasource.Access{By: p, Audience: a})
+	}
+	scope := func(ctx context.Context) string {
+		_, scope := e.h.cacheScope(ctx, loadedVersion{dashboard: board()})
+		return scope
+	}
+	viewer := principals["viewer"]
+	if scope(as(viewer, "")) != "" || scope(as(holder, datasource.AudienceEveryone)) != "" {
+		t.Error("readers without a grant do not share one cache")
+	}
+	if held := scope(as(holder, "")); held == "" || held == scope(as(principals["admin"], "")) {
+		t.Errorf("a grant's reads are cached with scope %q", held)
+	}
+
+	d := board()
+	d.Variables = append(d.Variables, spec.Variable{Name: "picked", Type: spec.QueryVariable, Datasource: "${ds}", Query: "label_values(job)"})
+	picked := map[string][]string{"ds": {"orders"}}
+	if _, err := e.h.VariableOptions(as(holder, ""), uuid(t, dashID), 1, d, "picked", picked); err != nil {
+		t.Fatalf("the holder of the grant = %v", err)
+	}
+	for name, ctx := range map[string]context.Context{"another user": as(viewer, ""), "a run that everyone reads": as(holder, datasource.AudienceEveryone)} {
+		if got, err := e.h.VariableOptions(ctx, uuid(t, dashID), 1, d, "picked", picked); err == nil {
+			t.Errorf("%s got the options %v", name, got)
+		}
 	}
 }
 

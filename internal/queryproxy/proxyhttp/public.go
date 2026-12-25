@@ -134,7 +134,7 @@ func (d *PublicData) frozenDatasource(c *gin.Context, link public.Resolved, v lo
 		return
 	}
 	ctx := c.Request.Context()
-	user, _ := cacheScope(ctx, v)
+	user, _ := d.h.cacheScope(ctx, v)
 	selected, err := d.h.runner.Selected(ctx, v.dashboard, name, valuesRange(rng), selections, user)
 	if err != nil {
 		d.h.fail(c, err)

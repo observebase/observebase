@@ -320,7 +320,7 @@ func (h *Handler) serveData(c *gin.Context, p params, v loadedVersion, panelID s
 		return
 	}
 	kind := queryproxy.PanelKind(found.Panel)
-	user, scope := cacheScope(ctx, v)
+	user, scope := h.cacheScope(ctx, v)
 	selections, err := h.runner.Defaults(ctx, d, al.rng, p.selections, user)
 	if err != nil {
 		h.fail(c, err)
@@ -494,18 +494,6 @@ func (h *Handler) logPanic(ctx context.Context, panelID string, p any) {
 		slog.String("panic_type", fmt.Sprintf("%T", p)))
 }
 
-func cacheScope(ctx context.Context, v loadedVersion) (user datasource.QueryUser, scope string) {
-	principal, _ := auth.FromContext(ctx)
-	user = queryproxy.UserFor(principal)
-	if v.usesUser {
-		scope = principalScope(principal.Kind, user)
-	}
-	if datasource.ReadsRestricted(ctx) {
-		scope += restrictedScope
-	}
-	return user, scope
-}
-
 func withoutExecuted(e dataEntry) dataEntry {
 	queries := make([]queryMeta, len(e.queries))
 	for i, q := range e.queries {
@@ -630,7 +618,7 @@ func valuesRange(rng datasource.TimeRange) datasource.TimeRange {
 
 func (h *Handler) variableOptions(ctx context.Context, v loadedVersion, cached *cachedVersion, name string, rng datasource.TimeRange, selections map[string]queryproxy.Selection) (entry valuesEntry, hit bool, err error) {
 	d := v.dashboard
-	user, scope := cacheScope(ctx, v)
+	user, scope := h.cacheScope(ctx, v)
 	if cached == nil {
 		options, truncated, err := h.runner.VariableValues(ctx, d, name, rng, selections, user)
 		return newValuesEntry(options, truncated), false, err

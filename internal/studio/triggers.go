@@ -360,7 +360,11 @@ func (s *Service) checkEventScope(ctx context.Context, owner auth.Principal, f E
 }
 
 func (s *Service) ruleContext(ctx context.Context, owner auth.Principal) context.Context {
-	return datasource.WithAccess(ctx, datasource.Access{By: owner})
+	access := datasource.Access{By: owner}
+	if !access.Reads(datasource.AudienceAdmins) {
+		access.Audience = datasource.AudienceEveryone
+	}
+	return datasource.WithAccess(ctx, access)
 }
 
 func (s *Service) checkRuleRead(ctx context.Context, owner auth.Principal, r RuleFilter) error {

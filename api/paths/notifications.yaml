@@ -2,6 +2,8 @@ mail-server:
   get:
     operationId: getMailServer
     x-audit: { none: "read; reads are not recorded" }
+    x-surfaces:
+      cli: [observebase mail-server show]
     summary: Get the workspace's mail server.
     description: Admin only. The password is never returned.
     responses:
@@ -22,6 +24,8 @@ mail-server:
   put:
     operationId: setMailServer
     x-audit: { action: mail_server.update, target: { kind: mail_server } }
+    x-surfaces:
+      cli: [observebase mail-server set]
     summary: Set the SMTP server that sends the workspace's email.
     description: >-
       Admin only.
@@ -68,8 +72,10 @@ mail-server:
   delete:
     operationId: deleteMailServer
     x-audit: { action: mail_server.delete, target: { kind: mail_server } }
+    x-surfaces:
+      cli: [observebase mail-server delete]
     summary: Remove the workspace's mail server.
-    description: Admin only.
+    description: Admin only. Notifications still waiting then fail with `mail_server_missing`.
     responses:
       "204":
         description: The mail server is removed.
@@ -79,6 +85,81 @@ mail-server:
         $ref: "../openapi.yaml#/components/responses/Forbidden"
       "404":
         description: "No mail server is set (`mail_server_missing`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+notifications-list:
+  get:
+    operationId: listNotifications
+    x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase notifications list]
+    summary: List the notifications sent to users.
+    description: Admin only. Newest first. A notification is kept for 7 days after it is sent or failed.
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+    responses:
+      "200":
+        description: The notifications.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/NotificationList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+notifications-test:
+  post:
+    operationId: testNotification
+    x-audit: { action: notification.test, target: { kind: user } }
+    x-surfaces:
+      cli: [observebase notifications test]
+    summary: Send a test notification to a user or a user group.
+    description: >-
+      Admin only.
+      Queues one email for the user, or for each active member of the user group.
+      `GET /notifications` shows what became of each.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/TestNotificationRequest"
+    responses:
+      "202":
+        description: The number of notifications queued.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/TestNotificationResult"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        description: "No mail server is set (`mail_server_missing`)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "The user or user group does not exist, or has no active member (`nobody_to_notify`)."
         content:
           application/json:
             schema:

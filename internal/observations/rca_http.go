@@ -113,6 +113,7 @@ func (h *RCAHandler) Register(api auth.Routes) {
 	api.GET("/observations/:id/rcas/:revision", auth.RoleViewer, auth.Read, h.get)
 	api.DELETE("/observations/:id/rcas/:revision", auth.RoleViewer, auth.Write, h.withdraw)
 	api.POST("/observations/:id/rcas/:revision/restore", auth.RoleViewer, auth.Write, h.undelete)
+	h.registerFollowUps(api)
 }
 
 func (h *RCAHandler) publish(c *gin.Context) {

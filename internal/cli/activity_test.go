@@ -51,6 +51,7 @@ var describedEvents = []described{
 	{"custom_agent.resumed", `{"name":"A"}`, `resumed the custom agent "A"`},
 	{"observation.created", `{"title":"O"}`, `started the observation "O"`},
 	{"observation.updated", `{}`, `edited an observation`},
+	{"observation.follow_up_changed", `{"title":"O"}`, `changed a follow-up of the observation "O"`},
 	{"observation.moved", `{}`, `moved an observation`},
 	{"observation.resolved", `{}`, `resolved an observation`},
 	{"observation.reopened", `{}`, `reopened an observation`},

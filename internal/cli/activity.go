@@ -439,6 +439,8 @@ func describeObservation(e activityEvent) (string, bool) {
 		return "discarded a " + block + " on " + target, true
 	case "observation.block_removed":
 		return "removed a " + block + " from " + target, true
+	case "observation.follow_up_changed":
+		return "changed a follow-up of " + target, true
 	}
 	return "", false
 }

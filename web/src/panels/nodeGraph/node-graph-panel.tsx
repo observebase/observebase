@@ -53,6 +53,7 @@ const edgeInset = ringOuter + 2
 const labelDrop = ringOuter + 14
 const maxLabel = 22
 const labelReach = 80
+const minReach = 60
 const sideRoom = 10
 const margin = 16
 const noteRoom = 24
@@ -94,7 +95,7 @@ function reachOf(nodes: GraphNode[]): number {
     0
   )
   return Math.max(
-    edgeInset + sideRoom,
+    minReach,
     (labelReach * Math.min(longest, maxLabel)) / maxLabel
   )
 }

@@ -137,7 +137,7 @@ describe("node graph panel", () => {
       const [, y, end] = must(
         / (\S+) H (\S+) C [^H]+ H \S+$/.exec(path ?? "") ?? undefined
       )
-      expect(Number(end)).toBe(middle.x + way * 44)
+      expect(Number(end)).toBe(middle.x + way * 60)
       expect(Number(y) < middle.y - 36 || Number(y) > middle.y + 66).toBe(true)
     }
   })

@@ -6,6 +6,7 @@ import { countText } from "@/lib/text"
 export type NavPath =
   | "/"
   | "/observations"
+  | "/alerts"
   | "/dashboards"
   | "/logs"
   | "/traces"
@@ -33,6 +34,7 @@ const navItems: readonly NavItem[] = [
     group: "main",
     minRole: "viewer",
   },
+  { to: "/alerts", label: "Alerts", group: "main", minRole: "viewer" },
   { to: "/dashboards", label: "Dashboards", group: "main", minRole: "viewer" },
   { to: "/logs", label: "Logs", group: "main", minRole: "viewer" },
   { to: "/traces", label: "Traces", group: "main", minRole: "viewer" },

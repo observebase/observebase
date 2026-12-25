@@ -66,7 +66,7 @@ The [quick start guide](https://docs.observebase.com/get-started/quick-start/) c
 - **Move from Grafana.** Import dashboards from JSON or from a running Grafana, with a report of what carried over.
 - **Work together.** Comment, mention `@observer`, review proposals, and see in one activity log what users and agents changed.
 
-There is no alerting; read the [known limitations](https://docs.observebase.com/get-started/known-limitations/) before you adopt it.
+Observebase receives alerts from Alertmanager, but has no alert rules of its own and pages nobody; read the [known limitations](https://docs.observebase.com/get-started/known-limitations/) before you adopt it.
 
 ## How it works
 

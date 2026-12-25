@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/observebase/observebase/ee/audit"
+	"github.com/observebase/observebase/ee/datasourceaccess"
 	"github.com/observebase/observebase/ee/licensing"
 	"github.com/observebase/observebase/ee/samlsignin"
 	"github.com/observebase/observebase/ee/workspaces"
@@ -29,7 +30,7 @@ func Set() extension.Set {
 func set(trust licensing.Trust) extension.Set {
 	e := &enterprise{trust: trust}
 	return extension.Set{
-		Name: "enterprise", Configure: e.configure, Migrations: []extension.MigrationSet{licensing.Migrations(), audit.Migrations()}, Web: web(), Start: e.start, License: e.license,
+		Name: "enterprise", Configure: e.configure, Migrations: []extension.MigrationSet{licensing.Migrations(), audit.Migrations(), datasourceaccess.Migrations()}, Web: web(), Start: e.start, License: e.license,
 	}
 }
 
@@ -109,6 +110,11 @@ func (e *enterprise) start(ctx context.Context, env extension.Env) (extension.Pa
 	}
 	if err := e.offerSAML(ctx, env, &parts); err != nil {
 		return extension.Parts{}, err
+	}
+	if e.enabled.DatasourceAccess {
+		access := datasourceaccess.New(env.DB, e.licenses.AdmitDatasourceAccess)
+		parts.API = append(parts.API, datasourceaccess.NewHandler(access, env.Workspaces))
+		parts.DatasourceGrants = access.Grants
 	}
 	return parts, nil
 }

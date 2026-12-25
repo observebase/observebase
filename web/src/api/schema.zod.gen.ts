@@ -11,6 +11,8 @@ const schemaValidationError = z.strictObject({ error: z.string(), code: z.string
 const schemaRole = z.enum(["admin","editor","commenter","viewer"])
 const schemaAuditCheckpoint = z.strictObject({ number: z.number(), events: z.number(), hash: z.string(), dropped_before: z.nullable(z.string()), late_since: z.nullable(z.string()), signed_at: z.string(), key_id: z.string() })
 const schemaAuditCheckpointList = z.strictObject({ recording: z.boolean(), checkpoints: z.array(schemaAuditCheckpoint), next_cursor: schemaNextCursor, total_count: schemaTotalCount })
+const schemaDatasourceUserGroups = z.strictObject({ user_groups: z.array(z.strictObject({ id: z.string(), name: z.string() })) })
+const schemaSetDatasourceUserGroupsRequest = z.strictObject({ user_group_ids: z.array(z.string()) })
 const schemaAuditVerification = z.strictObject({ intact: z.boolean(), problem: z.nullable(z.strictObject({ kind: z.enum(["event_edited","event_inserted","event_missing","record_changed","key_unknown","checkpoint_missing"]), message: z.string(), checkpoint: z.number(), event_id: z.nullable(z.string()), occurred_at: z.nullable(z.string()) })), events: z.number(), checkpoints: z.number(), dropped: z.number(), unrecorded: z.number(), late: z.array(z.strictObject({ from: z.string(), to: z.nullable(z.string()) })), latest: z.nullable(schemaAuditCheckpoint) })
 const schemaMemberRole = z.enum(["admin","editor","commenter","viewer","auditor"])
 const schemaPrincipalRole = z.enum(["superuser","admin","editor","commenter","viewer","auditor"])
@@ -547,6 +549,8 @@ export const componentSchemas = {
   Role: schemaRole,
   AuditCheckpoint: schemaAuditCheckpoint,
   AuditCheckpointList: schemaAuditCheckpointList,
+  DatasourceUserGroups: schemaDatasourceUserGroups,
+  SetDatasourceUserGroupsRequest: schemaSetDatasourceUserGroupsRequest,
   AuditVerification: schemaAuditVerification,
   MemberRole: schemaMemberRole,
   PrincipalRole: schemaPrincipalRole,
@@ -1189,6 +1193,7 @@ export const responseSchemas = {
   "/datasources/{uid}": { delete: { 204: null, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaDatasourceInUseError, schemaError]), 500: schemaError }, patch: { 200: schemaDatasourceConfig, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaError, schemaRestrictedContentError]), 413: schemaError, 422: z.union([schemaInvalidDatasourceError, schemaError]), 500: schemaError } },
   "/datasources/{uid}/config": { get: { 200: schemaDatasourceConfig, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError } },
   "/datasources/{uid}/recheck": { post: { 200: schemaDatasourceStatus, 401: schemaError, 404: schemaError, 500: schemaError } },
+  "/datasources/{uid}/user-groups": { get: { 200: schemaDatasourceUserGroups, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, put: { 200: schemaDatasourceUserGroups, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
   "/datasources/{uid}/access-requests": { get: { 200: z.strictObject({ items: z.array(schemaDatasourceAccessRequest) }), 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError }, post: { 201: schemaDatasourceAccessRequest, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 500: schemaError } },
   "/datasource-access-requests/{id}": { delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError } },
   "/datasource-access-requests/{id}/grant": { post: { 200: schemaDatasourceAccessRequest, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError } },

@@ -265,6 +265,8 @@ paths:
     $ref: "./paths/datasources.yaml#/datasources-uid-config"
   /datasources/{uid}/recheck:
     $ref: "./paths/datasources.yaml#/datasources-uid-recheck"
+  /datasources/{uid}/user-groups:
+    $ref: "./paths/datasource-access.yaml#/datasources-uid-user-groups"
   /datasources/{uid}/access-requests:
     $ref: "./paths/datasource-access.yaml#/datasources-uid-access-requests"
   /datasource-access-requests/{id}:
@@ -847,6 +849,37 @@ components:
           $ref: "#/components/schemas/NextCursor"
         total_count:
           $ref: "#/components/schemas/TotalCount"
+    DatasourceUserGroups:
+      type: object
+      additionalProperties: false
+      required: [user_groups]
+      properties:
+        user_groups:
+          type: array
+          maxItems: 100
+          description: By name.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+    SetDatasourceUserGroupsRequest:
+      type: object
+      additionalProperties: false
+      required: [user_group_ids]
+      properties:
+        user_group_ids:
+          type: array
+          maxItems: 100
+          description: The ids of all the user groups that may query the datasource. An empty list leaves it to Admins.
+          items:
+            type: string
+            format: uuid
     AuditVerification:
       type: object
       additionalProperties: false

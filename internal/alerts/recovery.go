@@ -42,6 +42,14 @@ type recoveryEvent struct {
 
 type Recheck func(ctx context.Context, ruleID pgtype.UUID, fingerprint string) (string, error)
 
+func CheckAfterAction(ctx context.Context, q *dbsqlc.Queries, runID pgtype.UUID) error {
+	due := time.Now().Add(recoveryDelay)
+	if err := q.PlanAlertRecoveriesOfRun(ctx, dbsqlc.PlanAlertRecoveriesOfRunParams{RunID: runID, DueAt: timestamp(&due)}); err != nil {
+		return fmt.Errorf("plan a check of the alerts of a run: %w", err)
+	}
+	return nil
+}
+
 func (s *Service) CheckRecoveries(ctx context.Context, recheck Recheck) error {
 	now := s.now().UTC()
 	due, err := s.store.db.Queries().ListDueAlertRecoveries(ctx, dbsqlc.ListDueAlertRecoveriesParams{Now: timestamp(&now), RowLimit: httpapi.Int32(recoveriesAtOnce)})
@@ -59,6 +67,9 @@ func (s *Service) CheckRecoveries(ctx context.Context, recheck Recheck) error {
 
 func (s *Service) checkRecovery(ctx context.Context, row dbsqlc.Alert, recheck Recheck, now time.Time) error {
 	result := Recovered
+	if row.State == StateFiring {
+		result = NotRecovered
+	}
 	if row.SourceKind == SourceRule {
 		var err error
 		if result, err = recheck(ctx, row.SourceID, row.Fingerprint); err != nil {
@@ -101,7 +112,7 @@ func followRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row 
 func tellRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.Alert, since time.Time) error {
 	err := timeline.AddToAlert(ctx, q, row.ID, since, timeline.Entry{
 		Kind: timeline.KindRecovery, At: row.RecoveryAt.Time, Text: row.Title, Outcome: row.Recovery.String,
-		Key: "recovery:" + row.ID.String() + ":" + since.UTC().Format(time.RFC3339Nano), Actor: by,
+		Key: "recovery:" + row.ID.String() + ":" + row.RecoveryAt.Time.UTC().Format(time.RFC3339Nano), Actor: by,
 	})
 	if err != nil {
 		return err

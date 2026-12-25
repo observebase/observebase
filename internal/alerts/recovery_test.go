@@ -105,6 +105,34 @@ func TestAnAlertThatFiresAfterAnOverdueCheckHasNoResult(t *testing.T) {
 	}
 }
 
+func TestAnAlertThatStillFiresAfterAnActionDidNotRecover(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	foldertest.Open(t, e.d, "Checkout")
+	e.post(firing("DiskFull", "2026-12-25T10:00:00Z"))
+	observation := e.observationSince("open", "2026-12-25T10:00:00Z")
+	run := e.d.RunOfAgent(t, e.as.ID, pgtype.UUID{})
+	e.d.Exec(t, `UPDATE runs SET input = jsonb_build_object('context', jsonb_build_array(jsonb_build_object('kind', 'alert', 'id', (SELECT id FROM alerts)))) WHERE id = $1`, run)
+	for range 2 {
+		if err := CheckAfterAction(t.Context(), e.d.Queries(), run); err != nil {
+			t.Fatal(err)
+		}
+		e.d.Exec(t, `UPDATE alerts SET recovery_at = $1 WHERE recovery = 'pending'`, e.service.now().Add(recoveryDelay))
+		e.after(5 * time.Minute)
+		e.post(firing("DiskFull", "2026-12-25T10:00:00Z"))
+		e.after(5 * time.Minute)
+		e.checkRecoveries(noRule)
+	}
+	still := "recovery not_recovered DiskFull"
+	if got := e.recovery(); got != "not_recovered 00:20:00" || e.recoveriesTold() != 2 || e.results(observation) != still+", "+still {
+		t.Errorf("recovery = %q, told %d times, timeline %q", got, e.recoveriesTold(), e.results(observation))
+	}
+	e.d.Exec(t, `DROP TABLE alerts CASCADE`)
+	if err := CheckAfterAction(t.Context(), e.d.Queries(), run); err == nil {
+		t.Error("a check that could not be planned gave no error")
+	}
+}
+
 func TestTheRecoveryOfARulesAlertIsReadFromItsRule(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

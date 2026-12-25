@@ -407,6 +407,34 @@ func (q *Queries) LockAlertSource(ctx context.Context, key string) error {
 	return err
 }
 
+const planAlertRecoveriesOfRun = `-- name: PlanAlertRecoveriesOfRun :exec
+WITH named AS (
+  SELECT object ->> 'kind' AS kind, object ->> 'id' AS id
+  FROM runs r CROSS JOIN LATERAL jsonb_path_query(r.input, '$.context[*]') object WHERE r.id = $2
+  UNION
+  SELECT object ->> 'kind', object ->> 'id'
+  FROM runs r JOIN messages m ON m.id = r.message_id CROSS JOIN LATERAL jsonb_path_query(m.refs, '$.objects[*]') object WHERE r.id = $2
+), about AS (
+  SELECT a.id FROM alerts a
+  WHERE a.id::text IN (SELECT n.id FROM named n WHERE n.kind = 'alert')
+    OR a.state = 'firing' AND lower(a.service) IN (SELECT lower(n.id) FROM named n WHERE n.kind = 'service')
+  ORDER BY a.id
+  FOR UPDATE
+)
+UPDATE alerts SET recovery = 'pending', recovery_at = $1
+WHERE id IN (SELECT about.id FROM about)
+`
+
+type PlanAlertRecoveriesOfRunParams struct {
+	DueAt pgtype.Timestamptz
+	RunID pgtype.UUID
+}
+
+func (q *Queries) PlanAlertRecoveriesOfRun(ctx context.Context, arg PlanAlertRecoveriesOfRunParams) error {
+	_, err := q.db.Exec(ctx, planAlertRecoveriesOfRun, arg.DueAt, arg.RunID)
+	return err
+}
+
 const pruneAlerts = `-- name: PruneAlerts :execrows
 DELETE FROM alerts
 WHERE id IN (SELECT old.id FROM alerts old WHERE old.received_at < $1 ORDER BY old.received_at, old.id LIMIT $2)

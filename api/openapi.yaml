@@ -2660,15 +2660,15 @@ components:
           required: [result, at]
           nullable: true
           description: >-
-            The check that runs 10 minutes after the alert resolved. Null when there was no such check.
+            The check that runs 10 minutes after the alert resolved, or after an approved action of a run about the alert or its service succeeded. Null when there was no such check.
           properties:
             result:
               type: string
               enum: [pending, recovered, not_recovered, unknown]
               description: >-
                 For the alert of a rule, the check reads what the rule reads again.
-                For any other alert, `recovered` means that its sender has not reported it again.
-                `not_recovered` means that it breaches the rule again or fired again before the check, and `unknown` that there was nothing to read.
+                For any other alert, `recovered` means that it is resolved and its sender has not reported it again.
+                `not_recovered` means that it breaches the rule, still fires or fired again before the check, and `unknown` that there was nothing to read.
             at:
               type: string
               format: date-time

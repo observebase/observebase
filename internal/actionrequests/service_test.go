@@ -495,3 +495,49 @@ func TestARequestKeepsThatItsToolIsDestructive(t *testing.T) {
 		}
 	}
 }
+
+func TestAnActionThatSucceedsChecksTheAlertsOfItsRunAgain(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	alert := func(title, service, state string) string {
+		return e.scalar(`INSERT INTO alerts (workspace_id, source_kind, source_id, source_name, fingerprint, title, service, state, labels, annotations, started_at, ended_at)
+			SELECT id, 'service_account', gen_random_uuid(), 'Alertmanager', $1, $1, $2, $3, '{}', '{}', now(), CASE $3 WHEN 'resolved' THEN now() END FROM workspaces LIMIT 1 RETURNING id::text`, title, service, state)
+	}
+	named := alert("Named", "", "firing")
+	alert("Of the service", "Checkout", "firing")
+	alert("Of the service, resolved", "checkout", "resolved")
+	alert("Of another service", "search", "firing")
+	ada := e.users["Ada"]
+	run := e.d.RunOfAgent(t, ada.ID, pgtype.UUID{})
+	e.exec(`UPDATE runs SET input = jsonb_build_object('prompt', 'why', 'context', jsonb_build_array(jsonb_build_object('kind', 'alert', 'id', $2::text), jsonb_build_object('kind', 'service', 'id', 'checkout'))) WHERE id = $1::uuid`, run.String(), named)
+	planned := func() string {
+		return e.scalar(`SELECT COALESCE(string_agg(title, ', ' ORDER BY title), '') FROM alerts WHERE recovery = 'pending' AND recovery_at > now() + interval '9 minutes'`)
+	}
+	approve := func(ofRun bool) {
+		t.Helper()
+		r := e.propose("Vic", `{}`)
+		if ofRun {
+			e.exec(`UPDATE action_requests SET run_id = $1::uuid WHERE id = $2::uuid`, run.String(), r.ID.String())
+		}
+		e.svc.runs = runs{run.String(): true}
+		if _, err := e.approve("Ada", r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	approve(false)
+	e.server.answer = inboundmcp.Called{Text: "no such service", IsError: true}
+	approve(true)
+	if got := planned(); got != "" {
+		t.Errorf("an action without a run and one that failed planned checks of %q", got)
+	}
+	e.server.answer = inboundmcp.Called{Text: "restarted"}
+	approve(true)
+	if got := planned(); got != "Named, Of the service" {
+		t.Errorf("planned checks of %q", got)
+	}
+	e.exec(`ALTER TABLE alerts RENAME TO away`)
+	approve(true)
+	if !strings.Contains(e.logs.String(), "action_check_not_planned") {
+		t.Errorf("logs = %s", e.logs.String())
+	}
+}

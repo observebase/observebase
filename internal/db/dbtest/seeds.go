@@ -106,6 +106,12 @@ var coreSeeds = []Seed{
 	{"saved_prompts", `INSERT INTO saved_prompts (workspace_id, owner_id, name, body) VALUES (` + ws + `, ` + user + `, 'Seed', 'Seed')`},
 	{"saved_searches", `INSERT INTO saved_searches (workspace_id, kind, title, datasource_uid, query, time_from, time_to, folder_id, created_by_kind, created_by_id, created_by_name)
 		VALUES (` + ws + `, 'logs', 'Seed', 'seed', 'seed', 'now-1h', 'now', ` + its("folders") + `, 'user', ` + user + `, 'Seed')`},
+	{"services", `INSERT INTO services (workspace_id, name) VALUES (` + ws + `, 'seed')`},
+	{"service_sources", `INSERT INTO service_sources (workspace_id, service_id, datasource_uid, signal, first_seen_at, last_seen_at)
+		VALUES (` + ws + `, ` + its("services") + `, 'seed', 'traces', now(), now())`},
+	{"service_dependencies", `WITH callee AS (INSERT INTO services (workspace_id, name) VALUES (` + ws + `, 'seed-callee') RETURNING id)
+		INSERT INTO service_dependencies (workspace_id, caller_id, callee_id, datasource_uid, first_seen_at, last_seen_at)
+		SELECT ` + ws + `, ` + its("services") + `, id, 'seed', now(), now() FROM callee`},
 	{"service_accounts", `INSERT INTO service_accounts (workspace_id, name) VALUES (` + ws + `, 'seed')`},
 	{"service_account_keys", `INSERT INTO service_account_keys (workspace_id, service_account_id, name, display_prefix, token_hash)
 		VALUES (` + ws + `, ` + its("service_accounts") + `, 'seed', 'seed', ` + digest + `)`},

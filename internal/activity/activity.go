@@ -65,6 +65,7 @@ const (
 	TypeObservationBlockKept      = "observation.block_kept"
 	TypeObservationBlockDiscarded = "observation.block_discarded"
 	TypeObservationBlockRemoved   = "observation.block_removed"
+	TypeObservationFollowUp       = "observation.follow_up_changed"
 
 	TypeProposalOpened    = "proposal.opened"
 	TypeProposalUpdated   = "proposal.updated"
@@ -256,6 +257,7 @@ var workspaceTypes = []string{
 	TypeObservationBlockKept,
 	TypeObservationBlockDiscarded,
 	TypeObservationBlockRemoved,
+	TypeObservationFollowUp,
 	TypeProposalOpened,
 	TypeProposalUpdated,
 	TypeProposalMerged,

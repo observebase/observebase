@@ -134,6 +134,18 @@ func TestScanListsVisibleJSONFilesWithTheirFolders(t *testing.T) {
 	}
 }
 
+func TestScanMarkdownListsOnlyMarkdownFiles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "cpu.json"), "{}")
+	write(t, filepath.Join(dir, "ops", "pool.md"), "")
+	write(t, filepath.Join(dir, "acme", "cache.md"), "")
+	got, err := specfiles.ScanMarkdown(dir, "acme")
+	if want := []specfiles.File{{Path: "ops/pool.md", Folder: "ops"}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("ScanMarkdown = %+v, %v", got, err)
+	}
+}
+
 func TestScanSkipsOnlyTheTopLevelFoldersItIsToldTo(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

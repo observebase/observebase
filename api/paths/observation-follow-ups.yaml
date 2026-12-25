@@ -1,0 +1,134 @@
+observations-id-follow-ups:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listFollowUps
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: observation, id: path.id } }
+    summary: List the follow-ups of an observation, oldest first.
+    description: Anyone who can view the observation's folder may read them.
+    responses:
+      "200":
+        description: The follow-ups.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/FollowUpList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  post:
+    operationId: addFollowUp
+    x-audit: { action: observation.follow_up, target: { kind: observation, id: path.id } }
+    summary: Add a follow-up to an observation.
+    description: Needs edit access to the observation. An observation holds at most 50.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/AddFollowUpRequest"
+    responses:
+      "201":
+        description: All follow-ups of the observation, with the new one.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/FollowUpList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_title`: the title breaks a rule. `invalid_follow_up`: the owner is not an active user or a user group of the workspace. `too_many_follow_ups`: the observation holds 50."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-follow-ups-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: follow_up_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: changeFollowUp
+    x-audit: { action: observation.follow_up, target: { kind: observation, id: path.id } }
+    summary: Change a follow-up, or mark it done or open.
+    description: Needs edit access to the observation. Fields that are left out stay as they are.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/ChangeFollowUpRequest"
+    responses:
+      "200":
+        description: All follow-ups of the observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/FollowUpList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: "`invalid_title`: the title breaks a rule. `invalid_follow_up`: the owner is not an active user or a user group of the workspace."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+  delete:
+    operationId: deleteFollowUp
+    x-audit: { action: observation.follow_up, target: { kind: observation, id: path.id } }
+    summary: Delete a follow-up.
+    description: Needs edit access to the observation. It can't be restored.
+    responses:
+      "204":
+        description: The follow-up is deleted.
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

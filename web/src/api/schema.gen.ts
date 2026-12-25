@@ -3642,6 +3642,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/observations/{id}/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listFollowUps"];
+        put?: never;
+        post: operations["addFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/observations/{id}/follow-ups/{follow_up_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteFollowUp"];
+        options?: never;
+        head?: never;
+        patch: operations["changeFollowUp"];
+        trace?: never;
+    };
     "/observations/{id}/timeline": {
         parameters: {
             query?: never;
@@ -6681,8 +6718,8 @@ export interface components {
                 deleted?: boolean;
             } | null;
         };
-        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "action_request.opened" | "action_request.approved" | "action_request.rejected" | "action_request.expired" | "action_request.succeeded" | "action_request.failed" | "action_request.unknown" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.provisioned" | "user.identity_changed" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
-        WakingActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled";
+        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "action_request.opened" | "action_request.approved" | "action_request.rejected" | "action_request.expired" | "action_request.succeeded" | "action_request.failed" | "action_request.unknown" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "observation.follow_up_changed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.provisioned" | "user.identity_changed" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
+        WakingActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "observation.follow_up_changed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled";
         ActivityEvent: {
             seq: number;
             type: components["schemas"]["ActivityType"];
@@ -8754,6 +8791,25 @@ export interface components {
             kind: "user" | "user_group";
             id: string;
             name: string;
+        };
+        FollowUp: {
+            id: string;
+            title: string;
+            owner: components["schemas"]["ServiceOwner"] | null;
+            done_at: string | null;
+            created_at: string;
+        };
+        FollowUpList: {
+            follow_ups: components["schemas"]["FollowUp"][];
+        };
+        AddFollowUpRequest: {
+            title: string;
+            owner?: components["schemas"]["ServiceOwnerRef"] | null;
+        };
+        ChangeFollowUpRequest: {
+            title?: string;
+            owner?: components["schemas"]["ServiceOwnerRef"] | null;
+            done?: boolean;
         };
         ServiceOwnerRef: {
             kind: "user" | "user_group";
@@ -21344,6 +21400,136 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    addFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddFollowUpRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    changeFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeFollowUpRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["Internal"];
         };
     };

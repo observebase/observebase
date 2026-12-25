@@ -12,6 +12,7 @@ import (
 
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/audit"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
@@ -51,6 +52,15 @@ func encodeParts(in SaveInput) (answerParts, error) {
 		return answerParts{}, err
 	}
 	return out, nil
+}
+
+func announce(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, in SaveInput, row dbsqlc.InsertFindingRow) error {
+	if in.Verdict != nil {
+		if err := alerts.GiveVerdict(ctx, q, by, *in.Verdict, row.RunID, row.ObservationID); err != nil {
+			return err
+		}
+	}
+	return appendCreated(ctx, q, by, row)
 }
 
 func (s *store) insert(ctx context.Context, by actor.Actor, in SaveInput, conclude conclude, hold hold) (Answer, bool, error) {
@@ -125,7 +135,7 @@ func (s *store) insert(ctx context.Context, by actor.Actor, in SaveInput, conclu
 		if err := holdSaved(q, hold, row); err != nil {
 			return err
 		}
-		return appendCreated(ctx, q, by, row)
+		return announce(ctx, q, by, in, row)
 	}
 	err = s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
 		if err := insert(q); err != nil {

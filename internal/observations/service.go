@@ -25,6 +25,7 @@ import (
 	"github.com/observebase/observebase/internal/origin"
 	"github.com/observebase/observebase/internal/placement"
 	"github.com/observebase/observebase/internal/revisions"
+	"github.com/observebase/observebase/internal/timeline"
 	"github.com/observebase/observebase/pkg/spec"
 )
 
@@ -598,6 +599,9 @@ func (s *Service) Resolve(ctx context.Context, by auth.Principal, id pgtype.UUID
 		if err != nil {
 			return fmt.Errorf("resolve observation: %w", err)
 		}
+		if err := addStateEntry(ctx, q, timeline.KindResolved, id, resolved.ResolvedAt.Time, cleaned, who); err != nil {
+			return err
+		}
 		return appendEvent(ctx, q, activity.TypeObservationResolved, who, id, eventData{Title: resolved.Title})
 	})
 	if err != nil {
@@ -615,12 +619,19 @@ func (s *Service) Reopen(ctx context.Context, by auth.Principal, id pgtype.UUID)
 		if err != nil {
 			return fmt.Errorf("reopen observation: %w", err)
 		}
+		if err := addStateEntry(ctx, q, timeline.KindReopened, id, reopened.UpdatedAt.Time, "", who); err != nil {
+			return err
+		}
 		return appendEvent(ctx, q, activity.TypeObservationReopened, who, id, eventData{Title: reopened.Title})
 	})
 	if err != nil {
 		return Observation{}, err
 	}
 	return s.Get(ctx, by, id)
+}
+
+func addStateEntry(ctx context.Context, q *dbsqlc.Queries, kind timeline.Kind, id pgtype.UUID, at time.Time, text string, who actor.Actor) error {
+	return timeline.Add(ctx, q, timeline.Entry{ObservationID: id, Kind: kind, At: at, Text: text, Key: string(kind) + ":" + at.UTC().Format(time.RFC3339Nano), Actor: who})
 }
 
 func (s *Service) Access(ctx context.Context, by auth.Principal, id pgtype.UUID) (Placement, error) {

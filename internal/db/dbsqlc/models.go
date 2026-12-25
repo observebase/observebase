@@ -218,6 +218,15 @@ type AlertRule struct {
 	WorkspaceID     pgtype.UUID
 }
 
+type AlertVerdict struct {
+	RunID       pgtype.UUID
+	AlertID     pgtype.UUID
+	Verdict     string
+	Reason      string
+	CreatedAt   pgtype.Timestamptz
+	WorkspaceID pgtype.UUID
+}
+
 type Annotation struct {
 	ID                     pgtype.UUID
 	DashboardID            pgtype.UUID
@@ -799,6 +808,7 @@ type Notification struct {
 	CreatedAt     pgtype.Timestamptz
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
+	AlertIds      []pgtype.UUID
 }
 
 type OauthClient struct {
@@ -891,6 +901,27 @@ type ObservationBlock struct {
 	Height        pgtype.Int4
 	AgentText     bool
 	WorkspaceID   pgtype.UUID
+}
+
+type ObservationEntry struct {
+	ID            pgtype.UUID
+	WorkspaceID   pgtype.UUID
+	ObservationID pgtype.UUID
+	Kind          string
+	HappenedAt    pgtype.Timestamptz
+	Text          string
+	Outcome       pgtype.Text
+	Severity      string
+	Service       string
+	AlertID       pgtype.UUID
+	RunID         pgtype.UUID
+	Key           string
+	CreatedByKind pgtype.Text
+	CreatedByID   pgtype.UUID
+	CreatedByName pgtype.Text
+	Origin        pgtype.Text
+	OriginClient  pgtype.Text
+	CreatedAt     pgtype.Timestamptz
 }
 
 type ObservationFollowUp struct {

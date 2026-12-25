@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/observebase/observebase/ee/audit"
+	"github.com/observebase/observebase/ee/datasourceaccess"
 	"github.com/observebase/observebase/ee/licensing"
 	"github.com/observebase/observebase/ee/samlsignin"
+	"github.com/observebase/observebase/ee/scim"
 	"github.com/observebase/observebase/ee/workspaces"
 	"github.com/observebase/observebase/pkg/extension"
 )
@@ -29,7 +31,7 @@ func Set() extension.Set {
 func set(trust licensing.Trust) extension.Set {
 	e := &enterprise{trust: trust}
 	return extension.Set{
-		Name: "enterprise", Configure: e.configure, Migrations: []extension.MigrationSet{licensing.Migrations(), audit.Migrations()}, Web: web(), Start: e.start, License: e.license,
+		Name: "enterprise", Configure: e.configure, Migrations: []extension.MigrationSet{licensing.Migrations(), audit.Migrations(), datasourceaccess.Migrations(), scim.Migrations()}, Web: web(), Start: e.start, License: e.license,
 	}
 }
 
@@ -41,6 +43,7 @@ type enterprise struct {
 
 	samlConfigured bool
 	saml           *samlsignin.Settings
+	scim           *scim.Settings
 }
 
 func (e *enterprise) configure(ctx context.Context, env extension.ConfigureEnv) (extension.Edition, error) {
@@ -63,6 +66,13 @@ func (e *enterprise) configure(ctx context.Context, env extension.ConfigureEnv) 
 			env.Logger.ErrorContext(ctx, "SAML setting refused", slog.String("detail", err.Error()))
 			return extension.Edition{}, err
 		}
+	}
+	if e.scim, err = scim.ReadSettings(env.Lookup); err == nil && e.scim != nil && !e.samlConfigured {
+		err = scim.ErrNeedsSAML
+	}
+	if err != nil {
+		env.Logger.ErrorContext(ctx, "SCIM setting refused", slog.String("detail", err.Error()))
+		return extension.Edition{}, err
 	}
 	return status.Edition(), nil
 }
@@ -110,6 +120,12 @@ func (e *enterprise) start(ctx context.Context, env extension.Env) (extension.Pa
 	if err := e.offerSAML(ctx, env, &parts); err != nil {
 		return extension.Parts{}, err
 	}
+	if e.enabled.DatasourceAccess {
+		access := datasourceaccess.New(env.DB, e.licenses.AdmitDatasourceAccess)
+		parts.API = append(parts.API, datasourceaccess.NewHandler(access, env.Workspaces))
+		parts.DatasourceGrants = access.Grants
+	}
+	e.offerSCIM(ctx, env, &parts)
 	return parts, nil
 }
 
@@ -132,4 +148,16 @@ func (e *enterprise) offerSAML(ctx context.Context, env extension.Env, parts *ex
 	}
 	parts.SignIn, parts.Mounts = provider, append(parts.Mounts, metadata)
 	return nil
+}
+
+func (e *enterprise) offerSCIM(ctx context.Context, env extension.Env, parts *extension.Parts) {
+	if e.scim == nil {
+		return
+	}
+	provider, on := parts.SignIn.(*samlsignin.Provider)
+	if !e.enabled.SCIM || !on {
+		env.Logger.WarnContext(ctx, "SCIM is off, because no license covers it together with SAML sign-in")
+		return
+	}
+	parts.Mounts = append(parts.Mounts, scim.NewHandler(e.scim, provider.Issuer(), env.DB, env.Provisioning, env.PublicURL, env.Logger).Mount())
 }

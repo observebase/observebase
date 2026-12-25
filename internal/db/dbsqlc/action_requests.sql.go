@@ -516,6 +516,26 @@ func (q *Queries) LockActionRequester(ctx context.Context, key string) error {
 	return err
 }
 
+const pruneActionRequests = `-- name: PruneActionRequests :execrows
+DELETE FROM action_requests
+WHERE id IN (SELECT old.id FROM action_requests old
+  WHERE old.created_at < clock_timestamp() - make_interval(secs => $1::int) AND old.state NOT IN ('waiting', 'running')
+  ORDER BY old.created_at, old.id LIMIT $2)
+`
+
+type PruneActionRequestsParams struct {
+	KeptSeconds int32
+	Batch       int32
+}
+
+func (q *Queries) PruneActionRequests(ctx context.Context, arg PruneActionRequestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneActionRequests, arg.KeptSeconds, arg.Batch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const waitingActionRequestsOf = `-- name: WaitingActionRequestsOf :many
 SELECT id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, origin, origin_client, run_id, state, created_at, expires_at, decided_at, decided_by_id, decided_by_name, finished_at, failure, result, result_cut FROM action_requests
 WHERE state = 'waiting' AND expires_at > clock_timestamp() AND requested_by_kind = $1 AND requested_by_id = $2

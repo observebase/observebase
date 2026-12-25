@@ -145,13 +145,6 @@ type conflictJSON struct {
 	Current BlockJSON `json:"current"`
 }
 
-func timeString(t *time.Time) *string {
-	if t == nil {
-		return nil
-	}
-	return httpapi.OptionalString(httpapi.FormatTime(*t))
-}
-
 func actions[A ~string](in []A) []string {
 	out := make([]string, len(in))
 	for i, a := range in {
@@ -283,6 +276,7 @@ func (h *Handler) Register(api auth.Routes) {
 	api.POST("/observations", auth.RoleViewer, auth.Write, h.create)
 	api.GET("/observations", auth.RoleViewer, auth.Read, h.list)
 	api.GET("/observations/:id", auth.RoleViewer, auth.Read, h.get)
+	api.GET("/observations/:id/timeline", auth.RoleViewer, auth.Read, h.timeline)
 	api.PATCH("/observations/:id", auth.RoleViewer, auth.Write, h.update)
 	api.POST("/observations/:id/move", auth.RoleViewer, auth.Write, h.move)
 	api.DELETE("/observations/:id", auth.RoleViewer, auth.Write, h.remove)

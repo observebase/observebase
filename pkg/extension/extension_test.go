@@ -35,7 +35,7 @@ func TestAnEmptyOrWellFormedSetOfPartsIsValid(t *testing.T) {
 	}
 	parts := extension.Parts{
 		API:       []extension.Registrar{noRoutes{}},
-		Mounts:    []extension.Mount{{Path: "/ee", Handler: http.NotFoundHandler()}, {Path: "/apifoo", Handler: http.NotFoundHandler()}},
+		Mounts:    []extension.Mount{{Path: "/ee", Handler: http.NotFoundHandler()}, {Path: "/apifoo", Handler: http.NotFoundHandler()}, {Path: "/files/*rest", Handler: http.NotFoundHandler()}},
 		Jobs:      []extension.Job{okJob("a", time.Second), okJob("b", time.Hour)},
 		Loops:     []extension.Loop{{Name: "loop", Run: func(context.Context) {}}},
 		Readiness: []extension.Check{okCheck("a"), okCheck("b")},
@@ -57,7 +57,9 @@ func TestPartsThatCouldBreakTheServerAreRefusedByName(t *testing.T) {
 		{"a mount at the API root", extension.Parts{Mounts: []extension.Mount{{Path: "/api", Handler: http.NotFoundHandler()}}}, []string{`"/api" is under /api`}},
 		{"a mount under the API", extension.Parts{Mounts: []extension.Mount{{Path: "/api/v1/public/x", Handler: http.NotFoundHandler()}}}, []string{`"/api/v1/public/x" is under /api`}},
 		{"a mount with a parameter", extension.Parts{Mounts: []extension.Mount{{Path: "/ee/:id", Handler: http.NotFoundHandler()}}}, []string{`"/ee/:id" has a wildcard segment`}},
-		{"a mount with a catch-all", extension.Parts{Mounts: []extension.Mount{{Path: "/ee/*rest", Handler: http.NotFoundHandler()}}}, []string{`"/ee/*rest" has a wildcard segment`}},
+		{"a mount with a catch-all of another name", extension.Parts{Mounts: []extension.Mount{{Path: "/ee/*all", Handler: http.NotFoundHandler()}}}, []string{`"/ee/*all" has a wildcard segment`}},
+		{"a catch-all mount of the whole server", extension.Parts{Mounts: []extension.Mount{{Path: "/*rest", Handler: http.NotFoundHandler()}}}, []string{`"/*rest" has a wildcard segment`}},
+		{"a catch-all mount of the API", extension.Parts{Mounts: []extension.Mount{{Path: "/api/*rest", Handler: http.NotFoundHandler()}}}, []string{`"/api/*rest" is under /api`}},
 		{"a repeated mount", extension.Parts{Mounts: []extension.Mount{{Path: "/ee", Handler: http.NotFoundHandler()}, {Path: "/ee", Handler: http.NotFoundHandler()}}}, []string{`mount path "/ee" is listed twice`}},
 		{"a mount without a handler", extension.Parts{Mounts: []extension.Mount{{Path: "/ee"}}}, []string{`mount "/ee" has no handler`}},
 		{"a nameless job", extension.Parts{Jobs: []extension.Job{okJob("", time.Hour)}}, []string{"a job has no name"}},

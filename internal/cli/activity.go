@@ -49,6 +49,7 @@ type activityData struct {
 	RestoredFrom    int      `json:"restored_from"`
 	ReplacedVersion int      `json:"replaced_version"`
 	Title           string   `json:"title"`
+	Subject         string   `json:"subject"`
 	FromTitle       string   `json:"from_title"`
 	Name            string   `json:"name"`
 	TriggerKind     string   `json:"trigger_kind"`
@@ -109,7 +110,7 @@ func (a *app) activityCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "activity",
 		Short: "List and follow what changed in the workspace",
-		Long:  "activity prints the newest events of the activity log, oldest first, one line each: when, who and what.\nIt covers dashboard saves, moves and deletes, new and renamed folders, changes to custom agents, home dashboards that agents set, annotations, findings, alerts, action requests, public links, access requests, comment threads and agent runs in the folders the key can see, and for an Admin key the admin changes too: roles, users invites, deactivation and removal, keys, webhooks, connected agents, outbound domains, Grafana connections and datasources.\nWith --follow it then keeps printing new events until Ctrl-C, reconnecting from the last event it printed.",
+		Long:  "activity prints the newest events of the activity log, oldest first, one line each: when, who and what.\nIt covers dashboard saves, moves and deletes, new and renamed folders, changes to custom agents, home dashboards that agents set, annotations, findings, alerts, action requests, public links, access requests, changes to knowledge, comment threads and agent runs in the folders the key can see, and for an Admin key the admin changes too: roles, users invites, deactivation and removal, keys, webhooks, connected agents, outbound domains, Grafana connections and datasources.\nWith --follow it then keeps printing new events until Ctrl-C, reconnecting from the last event it printed.",
 		Example: "  observebase activity\n" +
 			"  observebase activity --dashboard <id> --since 24h\n" +
 			"  observebase activity --follow --type run.failed --type run.canceled",
@@ -300,6 +301,8 @@ func describeAnnotation(e activityEvent) (string, bool) {
 		return "reported the alert " + quotedTitle(d.Title), true
 	case "alert.resolved":
 		return "resolved the alert " + quotedTitle(d.Title), true
+	case "alert.verdict_given":
+		return "gave a verdict on the alert " + quotedTitle(d.Title), true
 	}
 	return "", false
 }
@@ -336,6 +339,9 @@ func describe(e activityEvent) string {
 		return phrase
 	}
 	if phrase, ok := describeActionRequest(e); ok {
+		return phrase
+	}
+	if phrase, ok := describeKnowledge(e); ok {
 		return phrase
 	}
 	if phrase, ok := describeAdmin(e); ok {
@@ -446,8 +452,23 @@ func quotedProposal(title string) string {
 	return "the proposal " + `"` + text(title) + `"`
 }
 
+func describeKnowledge(e activityEvent) (string, bool) {
+	switch e.Type {
+	case "knowledge.created":
+		return "added a knowledge entry", true
+	case "knowledge.updated":
+		return "changed a knowledge entry", true
+	case "knowledge.deleted":
+		return "deleted a knowledge entry", true
+	}
+	return "", false
+}
+
 func describeProposal(e activityEvent) (string, bool) {
 	d := e.Data
+	if d.Subject == "knowledge" {
+		return strings.TrimPrefix(e.Type, "proposal.") + " a knowledge proposal", true
+	}
 	switch e.Type {
 	case "proposal.opened":
 		return "opened " + quotedProposal(d.Title), true

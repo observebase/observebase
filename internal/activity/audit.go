@@ -41,8 +41,9 @@ var auditActions = map[string]auditMapping{
 
 	TypeFindingCreated: {action: "finding.create"},
 
-	TypeAlertOpened:   {action: "alert.open"},
-	TypeAlertResolved: {action: "alert.resolve"},
+	TypeAlertOpened:       {action: "alert.open"},
+	TypeAlertResolved:     {action: "alert.resolve"},
+	TypeAlertVerdictGiven: {action: "alert.give_verdict"},
 
 	TypeActionRequestOpened:    {action: "action_request.open"},
 	TypeActionRequestApproved:  {action: "action_request.approve"},
@@ -130,6 +131,8 @@ var auditActions = map[string]auditMapping{
 	TypeUserInvited:               {action: "user.invite"},
 	TypeUserInviteUpdated:         {action: "user.invite_update"},
 	TypeUserInviteWithdrawn:       {action: "user.invite_withdraw"},
+	TypeUserProvisioned:           {action: "user.provision"},
+	TypeUserIdentityChanged:       {action: "user.identity_change"},
 	TypeUserDeactivated:           {action: "user.deactivate"},
 	TypeUserReactivated:           {action: "user.reactivate"},
 	TypeUserRemoved:               {action: "user.remove"},

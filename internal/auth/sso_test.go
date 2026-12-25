@@ -196,6 +196,7 @@ func TestTheSignInButtonStartsSingleSignOnOnAServerWithoutOIDC(t *testing.T) {
 	t.Parallel()
 	sso := &fakeSSO{offered: true}
 	_, router, _ := newSSOOnly(t, sso)
+	both, _ := newSSOEnv(t)
 	to := func(path string) string {
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
@@ -203,6 +204,13 @@ func TestTheSignInButtonStartsSingleSignOnOnAServerWithoutOIDC(t *testing.T) {
 	}
 	if got := to("/api/v1/auth/login?return_to=%2Fd%2F1%3Fa%3Db"); got != "/api/v1/auth/sso/login?return_to=%2Fd%2F1%3Fa%3Db" {
 		t.Errorf("sign in = %s", got)
+	}
+	for setup, handler := range map[string]http.Handler{"without OIDC": router, "with OIDC": both.router} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/auth/session", nil))
+		if got, want := decode(t, w)["sso_only"] == true, setup == "without OIDC"; got != want {
+			t.Errorf("single sign-on is the only way in %s: %v, want %v", setup, got, want)
+		}
 	}
 	if got := to("/api/v1/auth/callback?state=x&code=y"); got != "/login?error=sign_in_off" {
 		t.Errorf("the OIDC callback = %s", got)

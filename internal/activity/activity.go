@@ -29,8 +29,9 @@ const (
 
 	TypeFindingCreated = "finding.created"
 
-	TypeAlertOpened   = "alert.opened"
-	TypeAlertResolved = "alert.resolved"
+	TypeAlertOpened       = "alert.opened"
+	TypeAlertResolved     = "alert.resolved"
+	TypeAlertVerdictGiven = "alert.verdict_given"
 
 	TypeActionRequestOpened    = "action_request.opened"
 	TypeActionRequestApproved  = "action_request.approved"
@@ -119,6 +120,8 @@ const (
 	TypeUserInvited               = "user.invited"
 	TypeUserInviteUpdated         = "user.invite_updated"
 	TypeUserInviteWithdrawn       = "user.invite_withdrawn"
+	TypeUserProvisioned           = "user.provisioned"
+	TypeUserIdentityChanged       = "user.identity_changed"
 	TypeUserDeactivated           = "user.deactivated"
 	TypeUserReactivated           = "user.reactivated"
 	TypeUserRemoved               = "user.removed"
@@ -179,6 +182,8 @@ var adminTypes = []string{
 	TypeUserInvited,
 	TypeUserInviteUpdated,
 	TypeUserInviteWithdrawn,
+	TypeUserProvisioned,
+	TypeUserIdentityChanged,
 	TypeUserDeactivated,
 	TypeUserReactivated,
 	TypeUserRemoved,
@@ -222,6 +227,7 @@ var workspaceTypes = []string{
 	TypeFindingCreated,
 	TypeAlertOpened,
 	TypeAlertResolved,
+	TypeAlertVerdictGiven,
 	TypeActionRequestOpened,
 	TypeActionRequestApproved,
 	TypeActionRequestRejected,

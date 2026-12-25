@@ -22,6 +22,7 @@ var adminFloorsKept = map[string]int{
 	"agentsview/list.go":            1,
 	"agentsview/working.go":         1,
 	"agentsview/runwait.go":         1,
+	"alerts/verdicts.go":            1,
 	"annotations/annotations.go":    1,
 	"auth/auditor.go":               1,
 	"auth/routes.go":                1,

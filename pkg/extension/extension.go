@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/observebase/observebase/internal/audit"
 	"github.com/observebase/observebase/internal/audit/filter"
 	"github.com/observebase/observebase/internal/audit/trail"
 	"github.com/observebase/observebase/internal/auth"
@@ -39,11 +40,15 @@ type (
 	SignInAttempt  = auth.SignInAttempt
 	SignInIdentity = auth.SignInIdentity
 
+	ProvisionedUser    = auth.ProvisionedUser
+	ProvisionedAccount = auth.ProvisionedAccount
+
 	RoleRefusedError = auth.RoleRefusedError
 
 	DatasourceGrants = datasource.Grants
 
 	DB = db.DB
+	Tx = db.Tx
 
 	MigrationSet = db.MigrationSet
 )
@@ -68,6 +73,20 @@ const SignInCallbackPath = auth.SignInCallbackPath
 
 func PrincipalFrom(ctx context.Context) (Principal, bool) {
 	return auth.FromContext(ctx)
+}
+
+type AuditChange struct {
+	Action     string
+	TargetKind string
+	TargetID   string
+	TargetName string
+	Data       map[string]any
+}
+
+func RecordChange(ctx context.Context, tx Tx, c AuditChange) error {
+	return audit.Record(ctx, tx.Queries, audit.Event{
+		Action: audit.Action(c.Action), Target: audit.Target{Kind: c.TargetKind, ID: c.TargetID, Name: c.TargetName}, Data: c.Data,
+	})
 }
 
 type Edition struct {
@@ -107,6 +126,7 @@ type Env struct {
 	InstallAudit Registrar
 	Usage        Usage
 	Provisioning Provisioning
+	UserGroups   UserGroups
 	AuditTrail   AuditTrail
 }
 
@@ -142,13 +162,37 @@ type Usage interface {
 type Provisioning interface {
 	Deactivate(ctx context.Context, by Principal, userID uuid.UUID) error
 	Reactivate(ctx context.Context, by Principal, userID uuid.UUID) error
+	Create(ctx context.Context, by Principal, user ProvisionedUser) (uuid.UUID, error)
+	Update(ctx context.Context, by Principal, userID uuid.UUID, user ProvisionedUser) error
+	Find(ctx context.Context, issuer, subject string) (uuid.UUID, error)
+	Accounts(ctx context.Context, issuer string, userIDs []uuid.UUID) ([]ProvisionedAccount, error)
+}
+
+type UserGroup = users.UserGroup
+
+type UserGroups interface {
+	Create(ctx context.Context, by Principal, name string) (uuid.UUID, error)
+	Rename(ctx context.Context, by Principal, groupID uuid.UUID, name string) error
+	Delete(ctx context.Context, by Principal, groupID uuid.UUID) error
+	SetMembers(ctx context.Context, by Principal, groupID uuid.UUID, add, remove []uuid.UUID) error
+	List(ctx context.Context, groupIDs []uuid.UUID) ([]UserGroup, error)
 }
 
 var (
+	ErrNoGroup       = users.ErrNoGroup
+	ErrGroupExists   = users.ErrGroupExists
+	ErrGroupName     = users.ErrGroupName
+	ErrTooManyGroups = users.ErrTooManyGroups
+
 	ErrNoUser         = auth.ErrNoUser
 	ErrLastAdmin      = auth.ErrLastAdmin
 	ErrDeactivateSelf = auth.ErrDeactivateSelf
 	ErrSuperuser      = users.ErrSuperuser
+
+	ErrUserExists      = auth.ErrUserExists
+	ErrNoFirstUser     = auth.ErrNoFirstUser
+	ErrAdminIdentity   = auth.ErrAdminIdentity
+	ErrIdentityRefused = auth.ErrIdentityRefused
 )
 
 type Job struct {
@@ -198,8 +242,8 @@ func validateMounts(mounts []Mount) []error {
 			errs = append(errs, fmt.Errorf("mount path %q must start with /", m.Path))
 		case m.Path == "/api" || strings.HasPrefix(m.Path, "/api/"):
 			errs = append(errs, fmt.Errorf("mount path %q is under /api, where every route goes through the auth wrappers", m.Path))
-		case strings.ContainsAny(m.Path, ":*"):
-			errs = append(errs, fmt.Errorf("mount path %q has a wildcard segment", m.Path))
+		case m.Path == "/*rest" || strings.ContainsAny(strings.TrimSuffix(m.Path, "/*rest"), ":*"):
+			errs = append(errs, fmt.Errorf("mount path %q has a wildcard segment other than a last /*rest", m.Path))
 		case seen[m.Path]:
 			errs = append(errs, fmt.Errorf("mount path %q is listed twice", m.Path))
 		}

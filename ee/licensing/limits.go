@@ -14,7 +14,7 @@ const (
 	grace        = 14 * 24 * time.Hour
 	warnBefore   = 30 * 24 * time.Hour
 	warnOfTrial  = 7 * 24 * time.Hour
-	readOnlyText = "nobody can create a workspace"
+	readOnlyText = "nobody can create a workspace, and only Admins can query a datasource that was opened to user groups"
 )
 
 type Accounts struct {
@@ -116,8 +116,20 @@ func (s *Service) AdmitWorkspace(ctx context.Context, tx pgx.Tx) error {
 }
 
 func (s Status) admitWorkspace() error {
-	if !s.allows(Workspaces) {
-		return &workspaces.NotAdmittedError{Code: "not_licensed", Message: "The license in use does not cover several workspaces, so this server takes no new ones."}
+	return s.admit(Workspaces, "The license in use does not cover several workspaces, so this server takes no new ones.")
+}
+
+func (s *Service) AdmitDatasourceAccess(ctx context.Context) error {
+	status, err := s.Status(ctx)
+	if err != nil {
+		return err
+	}
+	return status.admit(DatasourceAccess, "The license in use does not cover datasource access by user group.")
+}
+
+func (s Status) admit(f Feature, notCovered string) error {
+	if !s.allows(f) {
+		return &workspaces.NotAdmittedError{Code: "not_licensed", Message: notCovered}
 	}
 	if s.ReadOnly {
 		return &workspaces.NotAdmittedError{Code: "license_read_only", Message: s.heldBy.Error()}

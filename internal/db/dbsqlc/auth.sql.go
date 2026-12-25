@@ -171,6 +171,22 @@ func (q *Queries) EndOtherBrowserSessions(ctx context.Context, arg EndOtherBrows
 	return ended, err
 }
 
+const findProvisionedUser = `-- name: FindProvisionedUser :one
+SELECT id FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2
+`
+
+type FindProvisionedUserParams struct {
+	OidcIssuer  string
+	OidcSubject string
+}
+
+func (q *Queries) FindProvisionedUser(ctx context.Context, arg FindProvisionedUserParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, findProvisionedUser, arg.OidcIssuer, arg.OidcSubject)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getSessionUser = `-- name: GetSessionUser :one
 SELECT u.id, u.email, u.name, u.last_seen_at, coalesce(m.role, '')::text AS role, u.install_admin_source AS install_superuser_source, s.id AS session_id, (s.cli_access IS NOT DISTINCT FROM 'write')::boolean AS cli_writes, s.from_link, u.groups
 FROM sessions s JOIN users u ON u.id = s.user_id
@@ -220,6 +236,43 @@ SELECT EXISTS (SELECT 1 FROM users)
 
 func (q *Queries) HasUsers(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, hasUsers)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const insertProvisionedUser = `-- name: InsertProvisionedUser :one
+INSERT INTO users (oidc_issuer, oidc_subject, email, name)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (oidc_issuer, oidc_subject) DO NOTHING
+RETURNING id
+`
+
+type InsertProvisionedUserParams struct {
+	OidcIssuer  string
+	OidcSubject string
+	Email       string
+	Name        string
+}
+
+func (q *Queries) InsertProvisionedUser(ctx context.Context, arg InsertProvisionedUserParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertProvisionedUser,
+		arg.OidcIssuer,
+		arg.OidcSubject,
+		arg.Email,
+		arg.Name,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const isInvited = `-- name: IsInvited :one
+SELECT EXISTS (SELECT 1 FROM workspace_members WHERE state = 'invited' AND lower(email) = lower($1::text))
+`
+
+func (q *Queries) IsInvited(ctx context.Context, email string) (bool, error) {
+	row := q.db.QueryRow(ctx, isInvited, email)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -332,6 +385,50 @@ func (q *Queries) ListInstallSuperuserContacts(ctx context.Context, rowLimit int
 	return items, nil
 }
 
+const listProvisionedUsers = `-- name: ListProvisionedUsers :many
+SELECT id, oidc_subject, email, name, deactivated_at FROM users
+WHERE oidc_issuer = $1 AND id = ANY($2::uuid[])
+`
+
+type ListProvisionedUsersParams struct {
+	OidcIssuer string
+	Ids        []pgtype.UUID
+}
+
+type ListProvisionedUsersRow struct {
+	ID            pgtype.UUID
+	OidcSubject   string
+	Email         string
+	Name          string
+	DeactivatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListProvisionedUsers(ctx context.Context, arg ListProvisionedUsersParams) ([]ListProvisionedUsersRow, error) {
+	rows, err := q.db.Query(ctx, listProvisionedUsers, arg.OidcIssuer, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProvisionedUsersRow
+	for rows.Next() {
+		var i ListProvisionedUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OidcSubject,
+			&i.Email,
+			&i.Name,
+			&i.DeactivatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserWorkspaces = `-- name: ListUserWorkspaces :many
 SELECT w.id, w.slug, w.name, w.state, (CASE WHEN u.install_admin_source IS NOT NULL THEN 'superuser' ELSE m.role END)::text AS role
 FROM users u CROSS JOIN workspaces w
@@ -374,7 +471,29 @@ func (q *Queries) ListUserWorkspaces(ctx context.Context, id pgtype.UUID) ([]Lis
 	return items, nil
 }
 
-const moveLinkUserToProvider = `-- name: MoveLinkUserToProvider :exec
+const lockProvisionedUser = `-- name: LockProvisionedUser :one
+SELECT oidc_subject, email, name FROM users WHERE id = $1 AND oidc_issuer = $2 FOR UPDATE
+`
+
+type LockProvisionedUserParams struct {
+	ID         pgtype.UUID
+	OidcIssuer string
+}
+
+type LockProvisionedUserRow struct {
+	OidcSubject string
+	Email       string
+	Name        string
+}
+
+func (q *Queries) LockProvisionedUser(ctx context.Context, arg LockProvisionedUserParams) (LockProvisionedUserRow, error) {
+	row := q.db.QueryRow(ctx, lockProvisionedUser, arg.ID, arg.OidcIssuer)
+	var i LockProvisionedUserRow
+	err := row.Scan(&i.OidcSubject, &i.Email, &i.Name)
+	return i, err
+}
+
+const moveLinkUserToProvider = `-- name: MoveLinkUserToProvider :execrows
 UPDATE users SET oidc_issuer = $1, oidc_subject = $2
 WHERE users.oidc_issuer = $3 AND lower(users.email) = lower($4::text)
   AND NOT EXISTS (SELECT 1 FROM users known WHERE known.oidc_issuer = $1 AND known.oidc_subject = $2)
@@ -387,14 +506,17 @@ type MoveLinkUserToProviderParams struct {
 	Email       string
 }
 
-func (q *Queries) MoveLinkUserToProvider(ctx context.Context, arg MoveLinkUserToProviderParams) error {
-	_, err := q.db.Exec(ctx, moveLinkUserToProvider,
+func (q *Queries) MoveLinkUserToProvider(ctx context.Context, arg MoveLinkUserToProviderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveLinkUserToProvider,
 		arg.OidcIssuer,
 		arg.OidcSubject,
 		arg.LinkIssuer,
 		arg.Email,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const pruneExpiredSessions = `-- name: PruneExpiredSessions :execrows
@@ -434,6 +556,30 @@ type TouchUserSeenParams struct {
 
 func (q *Queries) TouchUserSeen(ctx context.Context, arg TouchUserSeenParams) error {
 	_, err := q.db.Exec(ctx, touchUserSeen, arg.ID, arg.MinAge)
+	return err
+}
+
+const updateProvisionedUser = `-- name: UpdateProvisionedUser :exec
+UPDATE users SET oidc_subject = $1, email = $2, name = $3
+WHERE id = $4 AND oidc_issuer = $5
+`
+
+type UpdateProvisionedUserParams struct {
+	OidcSubject string
+	Email       string
+	Name        string
+	ID          pgtype.UUID
+	OidcIssuer  string
+}
+
+func (q *Queries) UpdateProvisionedUser(ctx context.Context, arg UpdateProvisionedUserParams) error {
+	_, err := q.db.Exec(ctx, updateProvisionedUser,
+		arg.OidcSubject,
+		arg.Email,
+		arg.Name,
+		arg.ID,
+		arg.OidcIssuer,
+	)
 	return err
 }
 
@@ -486,4 +632,16 @@ func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) (UpsertU
 		&i.Inserted,
 	)
 	return i, err
+}
+
+const userHoldsAdmin = `-- name: UserHoldsAdmin :one
+SELECT EXISTS (SELECT 1 FROM users u WHERE u.id = $1 AND (u.first_user OR u.install_admin_source IS NOT NULL
+  OR EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = u.id AND 'admin' IN (m.role, m.manual_role))))
+`
+
+func (q *Queries) UserHoldsAdmin(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, userHoldsAdmin, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }

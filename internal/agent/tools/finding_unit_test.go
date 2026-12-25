@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -240,5 +241,22 @@ func TestACommentIsListedWithinItsBudget(t *testing.T) {
 	}
 	if _, err := versionFailure(other); !errors.Is(err, other) {
 		t.Errorf("an unknown error is passed on: %v", err)
+	}
+}
+
+func TestOnlyARunThatAnAlertStartedIsAskedForAVerdict(t *testing.T) {
+	t.Parallel()
+	for _, onAlert := range []bool{false, true} {
+		tool := findingForRun(Tool{Name: nameSaveAnswer}, ModeInvestigate, true, onAlert)
+		var schema struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+			Required   []string                   `json:"required"`
+		}
+		if err := json.Unmarshal(tool.InputSchema, &schema); err != nil {
+			t.Fatal(err)
+		}
+		if _, offered := schema.Properties["verdict"]; offered != onAlert || slices.Contains(schema.Required, "verdict") != onAlert || strings.Contains(tool.Description, "verdict") != onAlert {
+			t.Errorf("started by an alert: %t, schema %s, description %q", onAlert, tool.InputSchema, tool.Description)
+		}
 	}
 }

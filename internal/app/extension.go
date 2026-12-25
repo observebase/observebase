@@ -71,6 +71,7 @@ func editionEnv(logger *slog.Logger, database *db.DB, authService *auth.Service,
 		InstallAudit: trail.NewInstallHandler(trail.NewInstallReader(database, logger), logger),
 		Usage:        users.NewUsage(database),
 		Provisioning: users.NewAccounts(database, authService).Provisioning(),
+		UserGroups:   users.NewProvisionedGroups(database),
 		AuditTrail:   trail.NewCommitted(database, cfg.AuditRetention),
 	}
 }

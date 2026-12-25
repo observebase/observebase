@@ -169,6 +169,7 @@ Every path is under `/api/v1`.
 | `GET /alerts` | `list_alerts` | `observebase alerts list` |
 | `POST /alerts` | Human-only: [Reporting alerts](#reporting-alerts) | Human-only: [Reporting alerts](#reporting-alerts) |
 | `GET /alerts/{id}` | `describe` | `observebase describe` |
+| `GET /alerts/{id}/verdicts` | `describe` | `observebase describe` |
 | `GET /annotations` | `list_annotations` | `observebase annotations list` |
 | `POST /annotations` | `create_annotation` | `observebase annotate` |
 | `DELETE /annotations/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase annotations delete` |
@@ -317,6 +318,8 @@ Every path is under `/api/v1`.
 | `POST /datasources/{uid}/trace-slow-path` | `trace_slow_path` | `observebase traces slow-path` |
 | `POST /datasources/{uid}/trace-stats` | `trace_stats` | `observebase datasources trace-stats` |
 | `GET /datasources/{uid}/traces/{trace_id}` | `get_trace` | `observebase traces` |
+| `GET /datasources/{uid}/user-groups` (Enterprise only) | Human-only: [Administration](#administration) | Planned |
+| `PUT /datasources/{uid}/user-groups` (Enterprise only) | Human-only: [Administration](#administration) | Human-only: [Administration](#administration) |
 | `DELETE /drafts/{id}` | Human-only: [Drafts of a query or a custom agent](#drafts-of-a-query-or-a-custom-agent) | `observebase logs`, `observebase traces`, `observebase metrics query`, `observebase agents draft` |
 | `GET /drafts/{id}` | `draft_query`, `draft_agent` | `observebase logs`, `observebase traces`, `observebase metrics query`, `observebase agents draft` |
 | `GET /folders` | `list_folders` | `observebase folders list` |
@@ -358,12 +361,12 @@ Every path is under `/api/v1`.
 | `POST /invites` | Human-only: [Administration](#administration) | `observebase users invite` |
 | `DELETE /invites/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase users uninvite` |
 | `GET /jobs` | Human-only: [Administration](#administration) | Planned |
-| `GET /knowledge` | `list_knowledge` | Planned |
+| `GET /knowledge` | `list_knowledge` | `observebase knowledge list` |
 | `POST /knowledge` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
-| `GET /knowledge/proposals` | Planned | Planned |
+| `GET /knowledge/proposals` | Planned | `observebase knowledge proposals` |
 | `POST /knowledge/proposals` | `suggest_knowledge` | Planned |
 | `DELETE /knowledge/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
-| `GET /knowledge/{id}` | `get_knowledge` | Planned |
+| `GET /knowledge/{id}` | `get_knowledge` | `observebase knowledge show` |
 | `PATCH /knowledge/{id}` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
 | `GET /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
 | `POST /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Human-only: [The Enterprise license](#the-enterprise-license) |
@@ -441,6 +444,7 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/reopen` | `reopen_observation` | `observebase o reopen` |
 | `POST /observations/{id}/resolve` | `resolve_observation` | `observebase o resolve` |
 | `POST /observations/{id}/restore` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase trash restore` |
+| `GET /observations/{id}/timeline` | Planned | Planned |
 | `GET /outbound-domains` | Human-only: [Administration](#administration) | Planned |
 | `POST /outbound-domains` | Human-only: [Administration](#administration) | Human-only: [Kept in the browser](#kept-in-the-browser) |
 | `DELETE /outbound-domains/{domain}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Human-only: [Kept in the browser](#kept-in-the-browser) |
@@ -568,6 +572,7 @@ These MCP tools have no API operation of their own.
 | Tool | Why |
 | --- | --- |
 | `call_mcp_tool` | It calls a tool of an outside MCP server for an agent; a person calls that server directly. |
+| `check_change` | It tells an agent that writes code what its change touches; a person reads the service map and each service's page. |
 | `claim_run` | Only an agent claims a run and works on it, over MCP. |
 | `find_existing` | It tells an agent that a dashboard already answers a request before it builds one; a person searches. |
 | `find_mcp_tools` | It finds a tool of an outside MCP server for an agent to call. |

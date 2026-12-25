@@ -8,21 +8,22 @@ import (
 )
 
 type adminData struct {
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	FromRole string `json:"from_role"`
-	ToRole   string `json:"to_role"`
-	Manual   bool   `json:"manual"`
-	Source   string `json:"source"`
-	Sessions int    `json:"sessions"`
-	Grants   int    `json:"grants"`
-	KeyName  string `json:"key_name"`
-	Client   string `json:"client"`
-	UserName string `json:"user_name"`
-	Reason   string `json:"reason"`
-	Domain   string `json:"domain"`
-	UID      string `json:"uid"`
-	Title    string `json:"title"`
+	Name     string   `json:"name"`
+	Email    string   `json:"email"`
+	FromRole string   `json:"from_role"`
+	ToRole   string   `json:"to_role"`
+	Manual   bool     `json:"manual"`
+	Source   string   `json:"source"`
+	Sessions int      `json:"sessions"`
+	Grants   int      `json:"grants"`
+	KeyName  string   `json:"key_name"`
+	Client   string   `json:"client"`
+	UserName string   `json:"user_name"`
+	Reason   string   `json:"reason"`
+	Changed  []string `json:"changed"`
+	Domain   string   `json:"domain"`
+	UID      string   `json:"uid"`
+	Title    string   `json:"title"`
 	Object   struct {
 		Kind string `json:"kind"`
 	} `json:"object"`
@@ -171,6 +172,10 @@ func describeUsers(typ string, d adminData) (string, bool) {
 		return "changed the invite of " + text(d.Email) + ": " + changes(map[string]json.RawMessage{"role": d.Role}, "role"), true
 	case "user.invite_withdrawn":
 		return "withdrew the invite of " + text(d.Email), true
+	case "user.provisioned":
+		return "added " + text(d.Name) + " from the identity provider", true
+	case "user.identity_changed":
+		return "changed the " + strings.ReplaceAll(strings.Join(d.Changed, ", "), "_", " ") + " of " + text(d.Name) + " to what the identity provider says", true
 	case "user.deactivated":
 		return fmt.Sprintf("deactivated %s (%d sessions, %d connected agents)", text(d.Name), d.Sessions, d.Grants), true
 	case "user.reactivated":

@@ -51,6 +51,7 @@ var coreSeeds = []Seed{
 		VALUES (` + ws + `, 'Seed', 'service_signal', '{}', 'above', 1, 0, 60, 'paused', 'user', ` + user + `, 'Seed')`},
 	{"alerts", `INSERT INTO alerts (workspace_id, source_kind, source_id, source_name, fingerprint, title, labels, annotations, started_at)
 		VALUES (` + ws + `, 'user', ` + user + `, 'Seed', 'seed', 'Seed', '{}', '{}', now())`},
+	{"alert_verdicts", `INSERT INTO alert_verdicts (workspace_id, run_id, alert_id, verdict, reason) VALUES (` + ws + `, ` + its("runs") + `, ` + its("alerts") + `, 'act_now', 'Seed')`},
 	{"action_requests", `INSERT INTO action_requests (workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, expires_at)
 		VALUES (` + ws + `, gen_random_uuid(), 'seed', 'Seed', 'https://seed.example/mcp', 'everyone', 'seed', repeat('0', 64), '{}', repeat('0', 64), 'Seed', 'user', ` + user + `, 'Seed', now() + interval '1 hour')`},
 	{"annotations", `INSERT INTO annotations (workspace_id, dashboard_id, time_from, text) VALUES (` + ws + `, ` + its("dashboards") + `, now(), 'Seed')`},
@@ -92,6 +93,7 @@ var coreSeeds = []Seed{
 		VALUES (` + ws + `, ` + digest + `, ` + wsText + `, ` + user + `, 'https://seed.test/callback', 'seed', 'https://seed.test/mcp', now() + interval '1 hour')`},
 	{"oauth_tokens", `INSERT INTO oauth_tokens (workspace_id, token_hash, grant_id, kind, expires_at)
 		VALUES (` + ws + `, ` + digest + `, ` + its("oauth_grants") + `, 'access', now() + interval '1 hour')`},
+	{"observation_entries", `INSERT INTO observation_entries (workspace_id, observation_id, kind, happened_at, key) VALUES (` + ws + `, ` + its("observations") + `, 'reopened', now(), 'seed')`},
 	{"observation_links", `INSERT INTO observation_links (workspace_id, observation_id, kind, dashboard_id, annotation_id)
 		VALUES (` + ws + `, ` + its("observations") + `, 'pin', ` + its("dashboards") + `, ` + its("annotations") + `)`},
 	{"observation_rcas", `INSERT INTO observation_rcas (workspace_id, observation_id, revision, title, observation_state, content, created_by_kind, created_by_id, created_by_name)

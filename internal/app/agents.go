@@ -106,7 +106,7 @@ func newAgents(s *contentServices) *agentServices {
 		DB: s.database, Runs: revisionsService, Claims: claimsService, Builds: s.dashboards, Dashboards: s.dashboards,
 		Imports: s.imports, Statuses: s.registry, Datasources: s.registry, Steps: claimsService,
 		Prices: s.cfg.LLM.Prices, Settings: s.settings, Logger: s.logger,
-		Input: runInputs,
+		Input: runInputs, Knowledge: s.knowledge,
 	})
 	mcpSourcesService := inboundmcp.New(inboundmcp.Deps{
 		DB: s.database, Key: s.keyring, Domains: outbound,

@@ -86,7 +86,3 @@ func ellipticKey(t *testing.T) string {
 	}
 	return samltest.WriteFile(t, "ec.pem", append(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert})...))
 }
-
-func settingsFrom(values map[string]string) func(string) (string, bool) {
-	return func(name string) (string, bool) { v, ok := values[name]; return v, ok }
-}

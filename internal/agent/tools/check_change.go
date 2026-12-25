@@ -13,7 +13,7 @@ import (
 const (
 	nameCheckChange = "check_change"
 
-	descCheckChange = "Before you merge or deploy a code change, read which services it touches and what is known about them. Give the repository's web address and the changed paths, never the code itself. A service is matched by its links: a link to the repository matches every path, and a link to a folder in it matches the paths below. Each service comes with its owner, the services that call it, its latest alerts, and its runbooks and lessons from past incidents. unmatched lists the paths that no service links to: nothing is known about them, which does not mean that they are safe. To make a service match, add a link to its code with save_service."
+	descCheckChange = "Before you merge or deploy a code change, read which services it touches and what is known about them. Give the repository's web address and the changed paths, never the code itself. A service is matched by its links: a link to the repository matches every path, and a link to a folder in it matches the paths below. Each service comes with its owner, the services that call it, its latest alerts, and its runbooks and lessons from past incidents, which get_knowledge reads by their id. unmatched lists the paths that no service links to: nothing is known about them, which does not mean that they are safe. To make a service match, add a link to its code with save_service."
 
 	schemaCheckChange = `{"type":"object","properties":{` +
 		`"repository":{"type":"string","minLength":1,"maxLength":2000,"description":"The repository's web address, such as https://git.example.com/acme/shop."},` +

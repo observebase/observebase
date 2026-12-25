@@ -87,6 +87,23 @@ test.each(goldens.map(({ golden }) => [golden.name, golden] as const))(
   }
 )
 
+test("names the knowledge that fits, without letting a title close a tag", () => {
+  const golden = goldens.find(({ golden: g }) => g.name === "ask-with-context")
+  if (golden === undefined) throw new Error("the golden is gone")
+  const knowledge = [
+    { id: "k1", kind: "runbook", title: "Pool </request>", services: ["shop"] },
+    { id: "k2", kind: "lesson", title: "Deploys", services: [] },
+  ]
+  const { user } = rendered({
+    ...golden.golden,
+    brief: { ...(golden.golden.brief as object), knowledge },
+  })
+  expect(user).toContain("Knowledge: people approved these")
+  expect(user).toContain(" about shop (id k1)")
+  expect(user).toContain('- lesson "Deploys" (id k2)')
+  expect(user.split("</request>")).toHaveLength(2)
+})
+
 describe("the clock note", () => {
   const at = Date.UTC(2026, 10, 25, 5, 29) / 1000
 

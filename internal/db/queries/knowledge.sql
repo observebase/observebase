@@ -7,6 +7,21 @@ WHERE (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)
 ORDER BY updated_at DESC, id DESC
 LIMIT @row_limit;
 
+-- name: RelevantKnowledge :many
+WITH asked AS (SELECT replace(plainto_tsquery('english', @words::text)::text, ' & ', ' | ')::tsquery AS q),
+candidates AS (
+  SELECT k.id, k.kind, k.title, k.services, k.updated_at,
+    EXISTS (SELECT 1 FROM unnest(k.services) AS s(name) WHERE lower(s.name) = ANY(@services::text[])) AS about,
+    search_vector(k.title, search_words(k.services), '', '') AS heading
+  FROM knowledge k
+  WHERE NOT k.source_gone
+)
+SELECT c.id, c.kind, c.title, c.services
+FROM candidates c, asked
+WHERE c.about OR c.heading @@ asked.q
+ORDER BY c.about DESC, ts_rank(c.heading, asked.q) DESC, c.updated_at DESC, c.id
+LIMIT @row_limit;
+
 -- name: GetKnowledge :one
 SELECT * FROM knowledge WHERE id = @id;
 

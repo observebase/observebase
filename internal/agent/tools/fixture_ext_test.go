@@ -167,6 +167,7 @@ type world struct {
 	access   *folders.Access
 	dash     *dashboards.Service
 	props    *proposals.Service
+	entries  *knowledge.Service
 	obs      *observations.Service
 	answers  *answers.Service
 	threads  *conversations.Service
@@ -330,7 +331,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 		workDrafts(t, draftJobs)
 	}
 	agentTools.registry = registryOfTools
-	w := &world{t: t, db: d, reg: registryOfTools, sources: registry, access: access, dash: dash, props: props, obs: obs, answers: answerSvc, threads: th, runs: runs, searches: deps.SavedSearches}
+	w := &world{t: t, db: d, reg: registryOfTools, sources: registry, access: access, dash: dash, props: props, obs: obs, answers: answerSvc, threads: th, runs: runs, searches: deps.SavedSearches, entries: entries}
 	w.general = w.uuid(`SELECT general_folder_id()`)
 	w.admin = w.user("ada", auth.RoleAdmin)
 	w.editor = w.user("eve", auth.RoleEditor)

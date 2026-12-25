@@ -22,6 +22,7 @@ type triggerFlags struct {
 	dashboard        string
 	folder           string
 	observation      string
+	alertRule        string
 	datasource       string
 	signal           string
 	service          string
@@ -109,6 +110,7 @@ func addTriggerFlags(cmd *cobra.Command, f *triggerFlags, kindRequired bool) {
 	flags.StringVar(&f.dashboard, "dashboard", "", "event trigger: only events on this dashboard id")
 	flags.StringVar(&f.folder, "folder", "", "event trigger: only events in this folder id")
 	flags.StringVar(&f.observation, "observation", "", "event trigger: only events on this observation id")
+	flags.StringVar(&f.alertRule, "alert-rule", "", "event trigger: only alerts of this alert rule id")
 	flags.StringVar(&f.datasource, "datasource", "", "rule trigger: the Prometheus datasource uid holding span metrics")
 	flags.StringVar(&f.signal, "signal", "", "rule trigger: error_rate, p95_latency_ms or request_rate")
 	flags.StringVar(&f.service, "service", "", "rule trigger: the service name")
@@ -126,20 +128,7 @@ func (f triggerFlags) payload(cmd *cobra.Command, withKind bool) map[string]any 
 	if withKind {
 		payload["kind"] = f.kind
 	}
-	if flags.Changed("event-type") || flags.Changed("dashboard") || flags.Changed("folder") || flags.Changed("observation") {
-		event := map[string]any{"types": []string{}}
-		if f.eventTypes != nil {
-			event["types"] = f.eventTypes
-		}
-		if flags.Changed("dashboard") {
-			event["dashboard_id"] = nullIfEmpty(f.dashboard)
-		}
-		if flags.Changed("folder") {
-			event["folder_id"] = nullIfEmpty(f.folder)
-		}
-		if flags.Changed("observation") {
-			event["observation_id"] = nullIfEmpty(f.observation)
-		}
+	if event := f.event(cmd); event != nil {
 		payload["event"] = event
 	}
 	if f.ruleGiven(cmd) {
@@ -158,6 +147,23 @@ func (f triggerFlags) payload(cmd *cobra.Command, withKind bool) map[string]any 
 		payload["state"] = f.state
 	}
 	return payload
+}
+
+func (f triggerFlags) event(cmd *cobra.Command) map[string]any {
+	event := map[string]any{}
+	for flag, scope := range map[string]struct{ field, id string }{
+		"dashboard": {"dashboard_id", f.dashboard}, "folder": {"folder_id", f.folder},
+		"observation": {"observation_id", f.observation}, "alert-rule": {"alert_rule_id", f.alertRule},
+	} {
+		if cmd.Flags().Changed(flag) {
+			event[scope.field] = nullIfEmpty(scope.id)
+		}
+	}
+	if len(event) == 0 && !cmd.Flags().Changed("event-type") {
+		return nil
+	}
+	event["types"] = append([]string{}, f.eventTypes...)
+	return event
 }
 
 func nullIfEmpty(s string) any {

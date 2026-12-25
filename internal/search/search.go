@@ -28,6 +28,7 @@ const (
 	KindObservation Kind = "observation"
 	KindComment     Kind = "comment"
 	KindSavedSearch Kind = "saved_search"
+	KindKnowledge   Kind = "knowledge"
 )
 
 const (
@@ -39,7 +40,7 @@ const (
 )
 
 func Kinds() []Kind {
-	return []Kind{KindDashboard, KindAnnotation, KindObservation, KindComment, KindSavedSearch}
+	return []Kind{KindDashboard, KindAnnotation, KindObservation, KindComment, KindSavedSearch, KindKnowledge}
 }
 
 func (k Kind) Valid() bool {
@@ -196,6 +197,8 @@ func addressOf(base *url.URL, row dbsqlc.SearchWorkspaceRow) (string, error) {
 		return annotationURL(base, row), nil
 	case KindObservation:
 		return links.Observation(base, row.SubjectID.String()), nil
+	case KindKnowledge:
+		return links.Knowledge(base, row.SubjectID.String()), nil
 	}
 	return savedSearchURL(base, row)
 }

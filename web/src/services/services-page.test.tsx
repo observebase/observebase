@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
-import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
+import {
+  asRole,
+  problem,
+  renderApp,
+  type Routes,
+  type Sent,
+} from "@/test/web-app"
 
 const checkoutId = "0a1b2c3d-0000-4000-8000-0000000000a1"
 const cartId = "0a1b2c3d-0000-4000-8000-0000000000a2"
@@ -129,6 +135,17 @@ describe("Services page", () => {
     )
   })
 
+  it("names the chosen owner when the search matches none of their services", async () => {
+    app(`/services?q=nope&owner=user_group:${group.id}`, {
+      "GET /services": ({ search }: Sent) =>
+        list(search.has("search") ? [] : [checkout]),
+    })
+    expect(await screen.findByText("Owner: Payments")).toBeInTheDocument()
+    expect(
+      screen.getByText("No services match these filters.")
+    ).toBeInTheDocument()
+  })
+
   it("says where services come from when there are none", async () => {
     app("/services", { "GET /services": list([]) })
     expect(await screen.findByText("No services yet.")).toBeInTheDocument()
@@ -251,7 +268,7 @@ describe("Service page", () => {
     )
   })
 
-  it("removes the owner and keeps the links", async () => {
+  it("sends only the owner when only the owner changed", async () => {
     const { calls, user } = app(url, { [`PATCH ${url}`]: detail })
     await user.click(await screen.findByRole("button", { name: "Edit" }))
     const dialog = await screen.findByRole("dialog")
@@ -260,15 +277,47 @@ describe("Service page", () => {
     )
     await user.click(within(dialog).getByRole("button", { name: "Save" }))
     await waitFor(() => expect(calls("PATCH", url)).toHaveLength(1))
-    expect(calls("PATCH", url)[0]?.body).toEqual({
-      owner: null,
-      links: [{ title: "Runbook", url: "https://wiki.example.com/checkout" }],
-    })
+    expect(calls("PATCH", url)[0]?.body).toEqual({ owner: null })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 
+  it("sends only the links when another editor changed the owner meanwhile", async () => {
+    let current = detail
+    const { calls, queryClient, user } = app(url, {
+      [`GET ${url}`]: () => current,
+      [`PATCH ${url}`]: detail,
+    })
+    await user.click(await screen.findByRole("button", { name: "Edit" }))
+    const dialog = await screen.findByRole("dialog")
+    current = { ...detail, owner: null }
+    await queryClient.invalidateQueries()
+    await user.click(
+      within(dialog).getByRole("button", { name: "Remove link 1" })
+    )
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(calls("PATCH", url)).toHaveLength(1))
+    expect(calls("PATCH", url)[0]?.body).toEqual({ links: [] })
+  })
+
+  it("closes without a request when nothing changed", async () => {
+    const { calls, user } = app(url)
+    await user.click(await screen.findByRole("button", { name: "Edit" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(calls("PATCH", url)).toHaveLength(0)
+  })
+
   it("deletes after a confirmation and returns to the list", async () => {
-    const { calls, user, router } = app(url, { [`DELETE ${url}`]: null })
+    const { calls, queryClient, user, router } = app(url, {
+      [`DELETE ${url}`]: null,
+    })
+    const forgottenAt: string[] = []
+    queryClient.getQueryCache().subscribe(({ type, query }) => {
+      if (type === "removed" && query.queryHash.includes(checkoutId)) {
+        forgottenAt.push(router.state.location.pathname)
+      }
+    })
     await user.click(await screen.findByRole("button", { name: "Delete" }))
     await user.click(
       await screen.findByRole("button", { name: "Delete service" })
@@ -277,6 +326,7 @@ describe("Service page", () => {
       expect(router.state.location.pathname).toBe("/services")
     )
     expect(calls("DELETE", url)).toHaveLength(1)
+    await waitFor(() => expect(forgottenAt).toEqual(["/services"]))
   })
 
   it("hides the changes from a viewer", async () => {

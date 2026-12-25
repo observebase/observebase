@@ -16,6 +16,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/forbidden"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/lifecycle"
 	"github.com/observebase/observebase/internal/proposals"
 	"github.com/observebase/observebase/pkg/spec"
@@ -36,8 +37,8 @@ const (
 	proposeModeMessage = "This connection is in propose mode, so it cannot merge; ask a user who can edit to merge it."
 
 	descListProposals   = "List the proposals on a dashboard, newest first: open ones by default, or state merged, discarded or all. A proposal is a change waiting to be merged: a save by someone who cannot edit or through a connection in propose mode ends in one, and so does a revise run of a service account, of a connection in propose mode or of a health repair, and a draft that someone who may only propose saves. Pass next_cursor as cursor for the next page."
-	descGetProposal     = "Read a proposal: its summary, the proposed spec, its changes against the version it was based on (`changes` by panel, variable and setting, and `diff` field by field with the old and new values), target_version, panel_counts and panel_changes (each panel's changed fields, and for a removed one the comments that stay on older versions), the conflicts a merge would hit on the latest version, and the allowed_actions you have now. `diff` is left out, with the step saying so, when it would take the result over 128 KiB; a spec over 128 KiB returns too_large."
-	descMergeProposal   = "Merge an open proposal into its dashboard as a new version; only someone who can edit may, and not a connection in propose mode. Send the revision you read with get_proposal, and a choice per conflict, ours for the dashboard's current unit or theirs for the proposal's. The merge runs the queries of the panels it changes before it saves."
+	descGetProposal     = "Read a proposal: its summary, the proposed spec, its changes against the version it was based on (`changes` by panel, variable and setting, and `diff` field by field with the old and new values), target_version, panel_counts and panel_changes (each panel's changed fields, and for a removed one the comments that stay on older versions), the conflicts a merge would hit on the latest version, and the allowed_actions you have now. `diff` is left out, with the step saying so, when it would take the result over 128 KiB; a spec over 128 KiB returns too_large. A proposal on knowledge has kind knowledge and carries entry, base, current, changed and conflicts instead."
+	descMergeProposal   = "Merge an open proposal into its dashboard as a new version; only someone who can edit may, and not a connection in propose mode. A proposal on knowledge is merged by a person, in the app or the CLI, never with this tool. Send the revision you read with get_proposal, and a choice per conflict, ours for the dashboard's current unit or theirs for the proposal's. The merge runs the queries of the panels it changes before it saves."
 	descDiscardProposal = "Close an open proposal without saving its change. Its author may, and so may an Editor whose connection is not in propose mode. Pass reason (up to 500 characters) to tell the author why; it is shown on the proposal."
 
 	propProposalID = `"proposal_id":{"type":"string","format":"uuid","description":"The proposal, from list_proposals or a save that answered proposed."}`
@@ -155,6 +156,11 @@ func (r *Registry) getProposal(ctx context.Context, input json.RawMessage) (Resu
 		return Result{}, errProposalsNotConfigured
 	}
 	principal, _ := auth.FromContext(ctx)
+	if onKnowledge, err := r.deps.Proposals.OnKnowledge(ctx, id); err != nil {
+		return r.proposalFailure(ctx, err)
+	} else if onKnowledge {
+		return r.getKnowledgeProposal(ctx, principal, id)
+	}
 	proposal, err := r.deps.Proposals.Get(ctx, principal, id)
 	if err != nil {
 		return r.proposalFailure(ctx, err)
@@ -176,6 +182,14 @@ func (r *Registry) getProposal(ctx context.Context, input json.RawMessage) (Resu
 		return toolError(codeTooLarge, fmt.Sprintf("the proposal is %d bytes, over the %d byte tool result limit", size, MaxModelSpecBytes)), nil
 	}
 	return success(step, out), nil
+}
+
+func (r *Registry) getKnowledgeProposal(ctx context.Context, principal auth.Principal, id pgtype.UUID) (Result, error) {
+	proposal, err := r.deps.Proposals.GetKnowledge(ctx, principal, id)
+	if err != nil {
+		return r.proposalFailure(ctx, err)
+	}
+	return success("Read proposal revision "+strconv.Itoa(proposal.Revision), proposals.NewKnowledgeJSON(proposal)), nil
 }
 
 func (r *Registry) mergeProposal(ctx context.Context, input json.RawMessage) (Result, error) {
@@ -209,6 +223,14 @@ func (r *Registry) mergeProposal(ctx context.Context, input json.RawMessage) (Re
 		return Result{}, errProposalsNotConfigured
 	}
 	principal, _ := auth.FromContext(ctx)
+	if onKnowledge, err := r.deps.Proposals.OnKnowledge(ctx, id); err != nil {
+		return r.proposalFailure(ctx, err)
+	} else if onKnowledge {
+		if _, err := r.deps.Proposals.GetKnowledge(ctx, principal, id); err != nil {
+			return r.proposalFailure(ctx, err)
+		}
+		return r.proposalFailure(ctx, knowledge.ErrPersonOnly)
+	}
 	merged, err := r.deps.Proposals.Merge(ctx, principal, id, revision, choices)
 	if err != nil {
 		return r.proposalFailure(ctx, err)
@@ -249,6 +271,15 @@ func (r *Registry) discardProposal(ctx context.Context, input json.RawMessage) (
 		return Result{}, errProposalsNotConfigured
 	}
 	principal, _ := auth.FromContext(ctx)
+	if onKnowledge, err := r.deps.Proposals.OnKnowledge(ctx, id); err != nil {
+		return r.proposalFailure(ctx, err)
+	} else if onKnowledge {
+		discarded, err := r.deps.Proposals.DiscardKnowledge(ctx, principal, id, in.Reason)
+		if err != nil {
+			return r.proposalFailure(ctx, err)
+		}
+		return success("Discarded proposal", proposals.NewKnowledgeSummaryJSON(discarded)), nil
+	}
 	discarded, err := r.deps.Proposals.Discard(ctx, principal, id, in.Reason)
 	if err != nil {
 		return r.proposalFailure(ctx, err)
@@ -290,6 +321,12 @@ func (r *Registry) proposalFailure(ctx context.Context, err error) (Result, erro
 		return invalid("cursor is not valid"), nil
 	case errors.As(err, &invalidInput):
 		return invalid("%s", invalidInput.Message), nil
+	}
+	if errors.Is(err, proposals.ErrTooManySuggestions) {
+		return toolError(codeTooManySuggestions, err.Error()), nil
+	}
+	if res, ok := knowledgeFailure(err); ok {
+		return res, nil
 	}
 	return saveFailure(ctx, err)
 }

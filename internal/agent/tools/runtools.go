@@ -114,6 +114,7 @@ var creatingWrites = map[string]bool{
 	nameCreateFolder:      true,
 	nameSaveSearch:        true,
 	nameCreateAnnotation:  true,
+	nameSuggestKnowledge:  true,
 }
 
 type TargetKind int
@@ -241,6 +242,7 @@ var writeTargets = map[string]func(json.RawMessage) []Target{
 	nameCreateFolder:         newObject,
 	nameRenameFolder:         fieldTarget(TargetOwned, "folder_id"),
 	nameSaveSearch:           newObject,
+	nameSuggestKnowledge:     newObject,
 	nameUpdateSavedSearch:    fieldTarget(TargetOwned, "id"),
 	nameDiscardProposal:      fieldTarget(TargetOwned, "proposal_id"),
 	nameSetInboxItemDone:     userState,
@@ -292,6 +294,7 @@ var webActions = map[string]string{
 	nameRenameFolder:         "Rename on the folder's menu",
 	nameSaveSearch:           "Save search on the search page",
 	nameUpdateSavedSearch:    "editing the saved search",
+	nameSuggestKnowledge:     "New entry on the Knowledge page",
 	nameDiscardProposal:      "Discard on the proposal",
 	nameSetInboxItemDone:     "Done in the inbox",
 	nameRequestCommentAccess: "Request access on the page",

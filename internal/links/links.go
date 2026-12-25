@@ -54,6 +54,10 @@ func Proposal(base *url.URL, id string) string {
 	return join(base, "proposals", id)
 }
 
+func Knowledge(base *url.URL, id string) string {
+	return join(base, "knowledge", id)
+}
+
 func Chat(base *url.URL, requestID string) string {
 	return join(base, "c", requestID)
 }

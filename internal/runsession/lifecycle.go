@@ -458,6 +458,7 @@ func (sess *session) brief(ctx context.Context, why brief.Reason, health []datas
 	mode := sess.state.Mode
 	task := briefTask(sess.req, mode)
 	task.Withheld = tools.Withheld(sess.access)
+	task.Knowledge = sess.knowledge(ctx, task)
 	current, build, restarted, err := sess.settleBuildOnLatest(ctx)
 	if err != nil || sess.ended {
 		return tools.BriefAnswer{}, err
@@ -482,6 +483,24 @@ func (sess *session) brief(ctx context.Context, why brief.Reason, health []datas
 	view := brief.View{Current: current, Build: build}
 	structured := brief.Structured(health, everyone, task, view, sess.req.Draft)
 	return tools.BriefAnswer{Reason: string(why), Build: sess.state.Build, Brief: &structured, AgentState: sess.state.Agent}, nil
+}
+
+func (sess *session) knowledge(ctx context.Context, task brief.Task) []tools.BriefKnowledge {
+	if sess.s.knowledge == nil || task.Mode == tools.ModeSuggest {
+		return nil
+	}
+	found, err := sess.s.knowledge.Relevant(ctx, sess.access.By, task.Services, task.Prompt)
+	if err != nil {
+		if ctx.Err() == nil {
+			sess.s.logger.WarnContext(ctx, "run starts without knowledge", logattrs.Failure("knowledge_read_failed", err, slog.String("agent_request_id", sess.req.ID))...)
+		}
+		return nil
+	}
+	out := make([]tools.BriefKnowledge, 0, len(found))
+	for _, k := range found {
+		out = append(out, tools.BriefKnowledge{ID: k.ID, Kind: k.Kind, Title: k.Title, Services: k.Services})
+	}
+	return out
 }
 
 func (sess *session) settleBuildOnLatest(ctx context.Context) (current *brief.Revision, build *dashboards.Build, restarted bool, err error) {

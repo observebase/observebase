@@ -17,7 +17,7 @@ import { routerPath } from "@/lib/workspace-base"
 
 import { plainSegments } from "@/search/plain-text"
 
-import { visibleNavItems, type NavPath } from "./nav"
+import { visibleNavItems, type NavPath, type PageOffers } from "./nav"
 
 export type SearchResult = components["schemas"]["SearchResult"]
 export type MatchSegment = components["schemas"]["SearchSnippetSegment"]
@@ -76,6 +76,7 @@ export type PaletteGroup = {
     | "Comments"
     | "Annotations"
     | "Saved searches"
+    | "Knowledge"
     | "Actions"
     | "Search"
     | "Help"
@@ -83,8 +84,8 @@ export type PaletteGroup = {
   items: PaletteEntry[]
 }
 
-function pageEntries(role: PrincipalRole, studio: boolean): PageEntry[] {
-  return visibleNavItems(role, studio).map((item) => ({
+function pageEntries(role: PrincipalRole, offers: PageOffers): PageEntry[] {
+  return visibleNavItems(role, offers).map((item) => ({
     kind: "page",
     id: `page:${item.to}`,
     label: item.label,
@@ -139,6 +140,7 @@ const serverGroups = [
   { value: "Comments", kind: "comment" },
   { value: "Annotations", kind: "annotation" },
   { value: "Saved searches", kind: "saved_search" },
+  { value: "Knowledge", kind: "knowledge" },
 ] as const
 
 function folderText(result: SearchResult): MatchSegment[] {
@@ -226,7 +228,7 @@ export function paletteGroups(
   dashboards: { id: string; title: string }[],
   results: SearchResult[],
   role: PrincipalRole,
-  studio: boolean,
+  offers: PageOffers,
   sources: readonly PaletteSource[],
   recentObservations: readonly { id: string; title: string }[] = []
 ): PaletteGroup[] {
@@ -257,7 +259,7 @@ export function paletteGroups(
   const groups: PaletteGroup[] = [
     {
       value: "Pages",
-      items: [...pageEntries(role, studio), inboxEntry].filter((e) =>
+      items: [...pageEntries(role, offers), inboxEntry].filter((e) =>
         matches(e.label)
       ),
     },

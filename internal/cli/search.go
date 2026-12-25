@@ -14,7 +14,7 @@ const (
 	maxSearchLimit     = 50
 )
 
-var searchKinds = []string{"dashboard", "annotation", "observation", "comment", "saved_search"}
+var searchKinds = []string{"dashboard", "annotation", "observation", "comment", "saved_search", "knowledge"}
 
 type searchOptions struct {
 	kinds  []string

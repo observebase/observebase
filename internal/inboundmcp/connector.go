@@ -53,7 +53,7 @@ type Called struct {
 
 type Connector interface {
 	Tools(ctx context.Context, target Target) ([]Found, error)
-	Call(ctx context.Context, target Target, name string, arguments map[string]any) (Called, error)
+	Call(ctx context.Context, target Target, name string, schema json.RawMessage, arguments map[string]any) (Called, error)
 }
 
 type Failure struct {
@@ -110,14 +110,15 @@ func (c MCPConnector) Tools(ctx context.Context, target Target) ([]Found, error)
 	return found, nil
 }
 
-func (c MCPConnector) Call(ctx context.Context, target Target, name string, arguments map[string]any) (Called, error) {
+func (c MCPConnector) Call(ctx context.Context, target Target, name string, schema json.RawMessage, arguments map[string]any) (Called, error) {
 	mc, err := c.open(ctx, target)
 	if err != nil {
 		return Called{}, classify(ctx, err)
 	}
 	defer func() { _ = mc.Close() }()
 	client.WithManualInputRoundTrips()(mc)
-	result, err := mc.CallTool(ctx, mcp.CallToolRequest{Params: mcp.CallToolParams{Name: name, Arguments: arguments}})
+	params := mcp.CallToolParams{Name: name, Arguments: arguments}
+	result, err := mc.CallTool(ctx, mcp.CallToolRequest{Header: parameterHeaders(schema, params), Params: params})
 	if err != nil {
 		failure := classify(ctx, err)
 		failure.Refused = isRefusal(err)
@@ -128,6 +129,18 @@ func (c MCPConnector) Call(ctx context.Context, target Target, name string, argu
 		return Called{}, &Failure{Code: FailureUnreachable, Refused: true}
 	}
 	return Called{Text: textOf(result), IsError: result.IsError}, nil
+}
+
+func parameterHeaders(schema json.RawMessage, params mcp.CallToolParams) http.Header {
+	body, err := json.Marshal(params)
+	if err != nil {
+		return nil
+	}
+	headers := http.Header{}
+	for name, value := range mcp.GenerateParamHeaders(&mcp.Tool{RawInputSchema: schema}, body) {
+		headers.Set(name, value)
+	}
+	return headers
 }
 
 func textOf(result *mcp.CallToolResult) string {

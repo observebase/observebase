@@ -739,6 +739,56 @@ describe("ObservationPage", () => {
     expect(api.sent("POST", "/observations/o1/pin")).toHaveLength(1)
   })
 
+  it("drafts a postmortem, and says when the page already has one", async () => {
+    const { Toaster } = await import("@/components/ui/sonner")
+    const draft = block({
+      id: "b9",
+      position: 1,
+      body: { markdown: "## Incident summary" },
+    })
+    let drafted = false
+    const api = fakeApi(
+      routes({
+        "GET /observations/o1": () =>
+          envelope({ blocks: drafted ? [block(), draft] : [block()] }),
+        "POST /observations/o1/postmortem-draft": () => {
+          if (drafted) {
+            return problem(409, "postmortem_exists", "it already has a draft")
+          }
+          drafted = true
+          return respond(
+            201,
+            fixture(componentSchemas.BlockList, { blocks: [draft] })
+          )
+        },
+      })
+    )
+    const { user } = await renderSignedIn(
+      <>
+        <Toaster />
+        {page()}
+      </>,
+      { url: "/o/o1" }
+    )
+    const ask = async () => {
+      await user.click(
+        await screen.findByRole("button", { name: "More actions" })
+      )
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Draft a postmortem" })
+      )
+    }
+    await ask()
+    expect(await screen.findAllByText("Incident summary")).not.toHaveLength(0)
+    await ask()
+    expect(
+      await screen.findByText(/It already has a draft/)
+    ).toBeInTheDocument()
+    expect(api.sent("POST", "/observations/o1/postmortem-draft")).toHaveLength(
+      2
+    )
+  })
+
   it("copies a link to the observation", async () => {
     const { Toaster } = await import("@/components/ui/sonner")
     fakeApi(routes())

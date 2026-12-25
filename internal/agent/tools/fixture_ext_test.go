@@ -292,6 +292,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 		Health:         health.New(health.Deps{DB: d.DB, Runner: runner, Access: access, Links: linkBase, Logger: logger, Job: "dashboard_health"}),
 		StartHealthRun: func(context.Context) {},
 		Annotations:    notes,
+		Alerts:         alerts.New(d.DB),
 		Activity:       activity.NewStore(d.DB, access),
 		Changes:        &transcript.Builder{Log: activity.NewStore(d.DB, access), Access: access},
 		Audit:          trail.NewReader(d.DB, logger),

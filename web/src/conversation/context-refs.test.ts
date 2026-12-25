@@ -8,7 +8,7 @@ import {
   leftOutText,
   maxContextRefs,
   queryText,
-  refInputOf,
+  refInputsOf,
   withContext,
 } from "./context-refs"
 import type { Subject } from "./send-plan"
@@ -148,27 +148,38 @@ describe("the references a message carries", () => {
     })
   })
 
-  it("turns a recorded reference back into one to send", () => {
+  it("turns recorded references back into ones to send, without an alert, which only a wake adds", () => {
     expect(
-      refInputOf({
-        kind: "panel",
-        id: "p1",
-        parent_id: "d1",
-        name: "Latency",
-        from: null,
-        to: null,
-      })
-    ).toEqual({ kind: "panel", id: "p1", parent_id: "d1" })
-    expect(
-      refInputOf({
-        kind: "time_range",
-        id: null,
-        parent_id: null,
-        name: "",
-        from: "now-1h",
-        to: "now",
-      })
-    ).toEqual({ kind: "time_range", from: "now-1h", to: "now" })
+      refInputsOf([
+        {
+          kind: "panel",
+          id: "p1",
+          parent_id: "d1",
+          name: "Latency",
+          from: null,
+          to: null,
+        },
+        {
+          kind: "time_range",
+          id: null,
+          parent_id: null,
+          name: "",
+          from: "now-1h",
+          to: "now",
+        },
+        {
+          kind: "alert",
+          id: "a1",
+          parent_id: null,
+          name: "DiskFull",
+          from: null,
+          to: null,
+        },
+      ])
+    ).toEqual([
+      { kind: "panel", id: "p1", parent_id: "d1" },
+      { kind: "time_range", from: "now-1h", to: "now" },
+    ])
   })
 
   it("sends the reference a chip holds as it is", () => {
@@ -200,7 +211,7 @@ describe("the references a message carries", () => {
       language: "logql" as const,
       query: '{app="cart"}\n|= "x"',
     }
-    expect(refInputOf(recorded)).toEqual({
+    expect(refInputsOf([recorded])[0]).toEqual({
       kind: "query",
       parent_id: "loki",
       from: "now-1h",

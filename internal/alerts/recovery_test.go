@@ -127,9 +127,51 @@ func TestAnAlertThatStillFiresAfterAnActionDidNotRecover(t *testing.T) {
 	if got := e.recovery(); got != "not_recovered 00:20:00" || e.recoveriesTold() != 2 || e.results(observation) != still+", "+still {
 		t.Errorf("recovery = %q, told %d times, timeline %q", got, e.recoveriesTold(), e.results(observation))
 	}
-	e.d.Exec(t, `DROP TABLE alerts CASCADE`)
-	if err := CheckAfterAction(t.Context(), e.d.Queries(), run); err == nil {
-		t.Error("a check that could not be planned gave no error")
+	for _, broken := range []string{`ALTER TABLE alerts ADD CONSTRAINT refuse CHECK (recovery <> 'pending')`, `DROP TABLE alerts CASCADE`} {
+		e.d.Exec(t, broken)
+		if err := CheckAfterAction(t.Context(), e.d.Queries(), run); err == nil {
+			t.Errorf("%s: a check that could not be planned gave no error", broken)
+		}
+	}
+}
+
+func TestPlanningChecksHoldsOneAlertAtATime(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.post(firing("A", "2026-12-25T10:00:00Z"))
+	e.post(firing("B", "2026-12-25T10:00:00Z"))
+	run := e.d.RunOfAgent(t, e.as.ID, pgtype.UUID{})
+	e.d.Exec(t, `UPDATE runs SET input = jsonb_build_object('context', (SELECT jsonb_agg(jsonb_build_object('kind', 'alert', 'id', id)) FROM alerts)) WHERE id = $1`, run)
+	ids, err := e.d.Queries().ListAlertsToCheckOfRun(t.Context(), run)
+	if err != nil || len(ids) != 2 {
+		t.Fatalf("alerts = %v, %v", ids, err)
+	}
+	report, err := e.d.SQLDB(t).BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = report.Rollback() }()
+	touch := func(id pgtype.UUID) {
+		t.Helper()
+		if _, err := report.ExecContext(t.Context(), `UPDATE alerts SET count = count + 1 WHERE id = $1`, id.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	touch(ids[1])
+	planned := make(chan error, 1)
+	go func() { planned <- CheckAfterAction(t.Context(), e.d.Queries(), run) }()
+	for first := ""; first != RecoveryPending; {
+		time.Sleep(10 * time.Millisecond)
+		if err := e.d.SQLDB(t).QueryRowContext(t.Context(), `SELECT coalesce(recovery, '') FROM alerts WHERE id = $1`, ids[0].String()).Scan(&first); err != nil {
+			t.Fatal(err)
+		}
+	}
+	touch(ids[0])
+	if err := report.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-planned; err != nil {
+		t.Error(err)
 	}
 }
 

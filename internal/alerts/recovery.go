@@ -43,11 +43,19 @@ type recoveryEvent struct {
 type Recheck func(ctx context.Context, ruleID pgtype.UUID, fingerprint string) (string, error)
 
 func CheckAfterAction(ctx context.Context, q *dbsqlc.Queries, runID pgtype.UUID) error {
-	due := time.Now().Add(recoveryDelay)
-	if err := q.PlanAlertRecoveriesOfRun(ctx, dbsqlc.PlanAlertRecoveriesOfRunParams{RunID: runID, DueAt: timestamp(&due)}); err != nil {
-		return fmt.Errorf("plan a check of the alerts of a run: %w", err)
+	about, err := q.ListAlertsToCheckOfRun(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("list the alerts of a run: %w", err)
 	}
-	return nil
+	due := time.Now().Add(recoveryDelay)
+	var failed error
+	for _, id := range about {
+		_, err := q.SetAlertRecovery(ctx, dbsqlc.SetAlertRecoveryParams{ID: id, Recovery: pgtype.Text{String: RecoveryPending, Valid: true}, RecoveryAt: timestamp(&due)})
+		if err != nil {
+			failed = errors.Join(failed, fmt.Errorf("plan a check of alert %s: %w", id.String(), err))
+		}
+	}
+	return failed
 }
 
 func (s *Service) CheckRecoveries(ctx context.Context, recheck Recheck) error {

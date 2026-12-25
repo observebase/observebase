@@ -18,3 +18,19 @@ ORDER BY next_due_at, id;
 UPDATE alert_rules
 SET status = @status, problem = @problem, series = @series, checked_at = @checked_at, next_due_at = @next_due_at
 WHERE id = @id AND state = 'active' AND updated_at = @updated_at;
+
+-- name: GetAlertRule :one
+SELECT * FROM alert_rules WHERE id = @id;
+
+-- name: LockAlertRule :one
+SELECT * FROM alert_rules WHERE id = @id FOR UPDATE;
+
+-- name: UpdateAlertRule :one
+UPDATE alert_rules
+SET name = @name, source = @source, comparison = @comparison, threshold = @threshold, hold_seconds = @hold_seconds, interval_seconds = @interval_seconds,
+  severity = @severity, state = @state, status = @status, problem = @problem, series = @series, next_due_at = now(), updated_at = clock_timestamp()
+WHERE id = @id
+RETURNING *;
+
+-- name: DeleteAlertRule :exec
+DELETE FROM alert_rules WHERE id = @id;

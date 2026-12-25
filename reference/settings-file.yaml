@@ -149,6 +149,13 @@ provision:
 # Read by an Enterprise server only.
 # licenseFile: /etc/observebase/license.json
 # eeAuditKeyFile: /etc/observebase/audit-key.pem
+# eeSamlMetadataFile: /etc/observebase/idp-metadata.xml
+# eeSamlKeyFile: /etc/observebase/saml.pem
+# eeSamlLabel: Example SSO
+# eeSamlIdAttribute: uid
+# eeSamlEmailAttribute: mail
+# eeSamlNameAttribute: displayName
+# eeSamlGroupsAttribute: memberOf
 
 # For the end-to-end test stack only.
 # apiContractCheck: off

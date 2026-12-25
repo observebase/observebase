@@ -42,6 +42,7 @@ const featureNames: Readonly<Record<string, string>> = {
   saml: "SAML sign-in",
   datasource_access: "Datasource access by user group",
   scim: "SCIM provisioning",
+  action_approvals: "Approval rules for actions",
 }
 
 const sourceNames: Record<License["source"], string> = {

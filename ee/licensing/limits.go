@@ -14,7 +14,7 @@ const (
 	grace        = 14 * 24 * time.Hour
 	warnBefore   = 30 * 24 * time.Hour
 	warnOfTrial  = 7 * 24 * time.Hour
-	readOnlyText = "nobody can create a workspace, and only Admins can query a datasource that was opened to user groups"
+	readOnlyText = "nobody can create a workspace or change approval rules, and only Admins can query a datasource that was opened to user groups"
 )
 
 type Accounts struct {
@@ -130,6 +130,24 @@ func (s *Service) AdmitDatasourceAccess(ctx context.Context) error {
 func (s Status) admit(f Feature, notCovered string) error {
 	if !s.allows(f) {
 		return &workspaces.NotAdmittedError{Code: "not_licensed", Message: notCovered}
+	}
+	if s.ReadOnly {
+		return &workspaces.NotAdmittedError{Code: "license_read_only", Message: s.heldBy.Error()}
+	}
+	return nil
+}
+
+func (s *Service) MayChangeActionApprovals(ctx context.Context) error {
+	status, err := s.Status(ctx)
+	if err != nil {
+		return err
+	}
+	return status.mayChangeActionApprovals()
+}
+
+func (s Status) mayChangeActionApprovals() error {
+	if !s.allows(ActionApprovals) {
+		return &workspaces.NotAdmittedError{Code: "not_licensed", Message: "The license in use does not cover approval rules for actions. Stored rules stay in force."}
 	}
 	if s.ReadOnly {
 		return &workspaces.NotAdmittedError{Code: "license_read_only", Message: s.heldBy.Error()}

@@ -43,6 +43,28 @@ func TestARefusedWorkspaceNamesTheProblemThatHoldsSettings(t *testing.T) {
 	}
 }
 
+func TestApprovalRulesChangeOnlyUnderALicenseThatCoversThem(t *testing.T) {
+	t.Parallel()
+	held := func(endsIn time.Duration, features ...Feature) []Held {
+		return []Held{{License: License{ID: "a", IssuedAt: began, StartsAt: began, EndsAt: began.Add(endsIn * aDay), Accounts: 10, Features: features}}}
+	}
+	for _, tc := range []struct {
+		name, want string
+		held       []Held
+	}{
+		{"no license", "not_licensed", nil},
+		{"a license without them", "not_licensed", held(365, Workspaces)},
+		{"a license that covers them", "", held(365, ActionApprovals)},
+		{"a license that ended 90 days ago", "license_read_only", held(10, ActionApprovals)},
+	} {
+		var refused *workspaces.NotAdmittedError
+		err := judge(tc.held, began.Add(100*aDay), Accounts{}).mayChangeActionApprovals()
+		if got := errors.As(err, &refused); got != (tc.want != "") || got && refused.Code != tc.want {
+			t.Errorf("%s = %v, want %q", tc.name, err, tc.want)
+		}
+	}
+}
+
 func codes(s Status) []string {
 	out := []string{}
 	for _, n := range s.Notices {

@@ -407,3 +407,22 @@ func eventually(t *testing.T, what string, done func() bool) {
 		<-time.After(20 * time.Millisecond)
 	}
 }
+
+func TestStoredApprovalRulesStayInForceWithoutALicense(t *testing.T) {
+	s := extensiontest.Run(t, set(licensetest.NewIssuer(t).Trust))
+	admin := s.SignIn(t, "ada", false)
+	const workspace = `'00000000-0000-0000-0000-000000000001'`
+	id := uuid.NewString()
+	s.DB.Exec(t, `INSERT INTO eeapprovals_rules (workspace_id, revision, rules, updated_by_name) VALUES (`+workspace+`, 1,
+		'[{"source":null,"only_destructive":false,"approvers":2,"user_group_ids":[],"not_requester":false}]', 'Kim')`)
+	s.DB.Exec(t, `INSERT INTO action_requests (id, workspace_id, source_id, source_uid, source_name, source_url, source_audience, tool, tool_hash, arguments, digest, reason, requested_by_kind, requested_by_id, requested_by_name, expires_at)
+		VALUES ('`+id+`', `+workspace+`, gen_random_uuid(), 'ops', 'Ops', 'https://ops.example/mcp', 'everyone', 'restart', repeat('0', 64), '{}', repeat('0', 64), 'Stuck', 'user', (SELECT id FROM users WHERE name = 'ada'), 'Ada', now() + interval '1 hour')`)
+
+	shown := s.Send(t, admin, http.MethodGet, "/api/v1/action-requests/"+id, "")
+	if !strings.Contains(string(shown.Body), `"approval_rules":[{"approvers":2,"approved":0,`) {
+		t.Errorf("a stored rule without a license = %d %s", shown.Status, shown.Body)
+	}
+	if got := s.Send(t, admin, http.MethodPut, "/api/v1/action-approval-rules", `{"revision":1,"rules":[]}`); got.Status != http.StatusConflict || !strings.Contains(string(got.Body), "not_licensed") {
+		t.Errorf("removing the rules without a license = %d %s", got.Status, got.Body)
+	}
+}

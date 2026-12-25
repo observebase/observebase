@@ -80,6 +80,9 @@ const schemaSavedPrompt = z.strictObject({ id: z.string(), name: z.string(), bod
 const schemaSavedPromptList = z.strictObject({ prompts: z.array(schemaSavedPrompt) })
 const schemaActor = z.strictObject({ kind: z.enum(["user","service_account","agent","alert_rule"]), id: z.string(), name: z.string(), origin: z.nullable(z.enum(["web","cli","mcp","api"])), client: z.nullable(z.string()), run_id: z.nullable(z.string()), label: z.string(), acting_for: z.nullable(z.strictObject({ kind: z.enum(["user","service_account"]), id: z.string(), name: z.string() })), agent: z.nullable(z.strictObject({ kind: z.enum(["builtin","custom","mcp","service_account","a2a"]), name: z.string(), client: z.nullable(z.string()), deleted: z.exactOptional(z.boolean()) })) })
 const schemaActionRequest = z.strictObject({ id: z.string(), state: z.enum(["waiting","running","succeeded","failed","unknown","rejected","expired"]), source: z.strictObject({ uid: z.string(), name: z.string(), host: z.string() }), tool: z.string(), destructive: z.boolean(), arguments: z.string(), digest: z.string(), reason: z.string(), requested_by: schemaActor, created_at: z.string(), expires_at: z.string(), approvals: z.array(z.strictObject({ id: z.string(), name: z.string(), approved_at: z.string() })), approval_rules: z.array(z.strictObject({ approvers: z.number(), approved: z.number(), user_groups: z.array(z.string()), not_requester: z.boolean() })), decided_by: z.nullable(z.strictObject({ id: z.string(), name: z.string() })), decided_at: z.nullable(z.string()), finished_at: z.nullable(z.string()), failure: z.nullable(z.string()), result: z.nullable(z.string()), result_truncated: z.boolean(), allowed_actions: z.array(z.enum(["approve","reject"])) })
+const schemaActionApprovalRule = z.strictObject({ source: z.nullable(z.string()), only_destructive: z.boolean(), approvers: z.number(), user_group_ids: z.array(z.string()), not_requester: z.boolean() })
+const schemaActionApprovalRules = z.strictObject({ revision: z.number(), rules: z.array(schemaActionApprovalRule), updated_by: z.nullable(z.string()), updated_at: z.nullable(z.string()) })
+const schemaReplaceActionApprovalRulesRequest = z.strictObject({ revision: z.number(), rules: z.array(schemaActionApprovalRule) })
 const schemaActionRequestList = z.strictObject({ action_requests: z.array(schemaActionRequest), next_cursor: z.nullable(z.string()) })
 const schemaActionRequestDecision = z.strictObject({ digest: z.string() })
 const schemaAlert = z.strictObject({ id: z.string(), title: z.string(), summary: z.string(), state: z.enum(["firing","resolved"]), severity: z.nullable(z.string()), service: z.nullable(z.string()), labels: z.record(z.string(), z.string()), annotations: z.record(z.string(), z.string()), url: z.nullable(z.string()), source: z.strictObject({ kind: z.enum(["user","service_account","alert_rule"]), id: z.string(), name: z.string() }), started_at: z.string(), ended_at: z.nullable(z.string()), received_at: z.string(), count: z.number(), recovery: z.nullable(z.strictObject({ result: z.enum(["pending","recovered","not_recovered","unknown"]), at: z.string() })) })
@@ -627,6 +630,9 @@ export const componentSchemas = {
   SavedPromptList: schemaSavedPromptList,
   Actor: schemaActor,
   ActionRequest: schemaActionRequest,
+  ActionApprovalRule: schemaActionApprovalRule,
+  ActionApprovalRules: schemaActionApprovalRules,
+  ReplaceActionApprovalRulesRequest: schemaReplaceActionApprovalRulesRequest,
   ActionRequestList: schemaActionRequestList,
   ActionRequestDecision: schemaActionRequestDecision,
   Alert: schemaAlert,
@@ -1151,6 +1157,7 @@ export const responseSchemas = {
   "/audit/verification": { get: { 200: schemaAuditVerification, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError } },
   "/audit/export": { get: { 200: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 422: schemaAuditQueryError, 500: schemaError } },
   "/search": { get: { 200: schemaSearchResultList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
+  "/action-approval-rules": { get: { 200: schemaActionApprovalRules, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, put: { 200: schemaActionApprovalRules, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 500: schemaError } },
   "/action-requests": { get: { 200: schemaActionRequestList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/action-requests/{id}": { get: { 200: schemaActionRequest, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/action-requests/{id}/approve": { post: { 200: schemaActionRequest, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaError, schemaInvalidTransition]), 413: schemaError, 500: schemaError } },

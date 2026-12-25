@@ -112,13 +112,14 @@ var (
 	mailServerKeys    = []string{"host", "port", "security", "private", "from_address", "password_changed"}
 	notificationKeys  = []string{"kind", "channel", "recipient_id"}
 
-	expiryKeys     = []string{"expiry"}
-	homeKeys       = []string{"dashboard_id"}
-	renamedKeys    = []string{"from_title", "title"}
-	permissionKeys = []string{"added", "removed", "changed", "count_before", "count_after", "truncated"}
-	memberKeys     = []string{"user_id", "user_name"}
-	teamRenameKeys = []string{"from_name"}
-	membershipKeys = []string{"role", "from_role", "teams", "grants", "folder_grants"}
+	expiryKeys       = []string{"expiry"}
+	homeKeys         = []string{"dashboard_id"}
+	renamedKeys      = []string{"from_title", "title"}
+	permissionKeys   = []string{"added", "removed", "changed", "count_before", "count_after", "truncated"}
+	memberKeys       = []string{"user_id", "user_name"}
+	approvalRuleKeys = []string{"rules", "from_rules", "user_groups"}
+	teamRenameKeys   = []string{"from_name"}
+	membershipKeys   = []string{"role", "from_role", "teams", "grants", "folder_grants"}
 )
 
 func MessageData(body, anchorKind string) map[string]any {
@@ -390,6 +391,7 @@ var catalog = map[Action]Spec{
 	"team.member_add":                    change(CategoryAdmin, memberKeys),
 	"team.member_remove":                 change(CategoryAdmin, memberKeys),
 	"action.run":                         change(CategoryAdmin),
+	"action_approval_rules.update":       change(CategoryAdmin, approvalRuleKeys),
 
 	"server.start":         change(CategorySystem),
 	"server.stop":          change(CategorySystem),

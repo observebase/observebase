@@ -22,7 +22,7 @@
         "@tanstack/react-query": "5.108.7",
         "@tanstack/react-router": "1.171.0",
         "ag-grid-community": "36.3.0",
-        "ag-grid-react": "36.3.0",
+        "ag-grid-react": "37.0.0",
         "cn": "0.5.2",
         "hast-util-to-jsx-runtime": "2.3.7",
         "html-to-image": "1.11.13",
@@ -528,7 +528,7 @@
 
     "ag-grid-community": ["ag-grid-community@36.3.0", "", { "dependencies": { "ag-charts-types": "14.3.0", "ag-stack": "36.3.0" } }, "sha512-0JRaIwE82TuOcx+upA3OnTyhDAIUDqrMxLoBib6yVON0SyfICdpOnwD4QdiT0A1lgrC8SkzLBFRst73bTREF6Q=="],
 
-    "ag-grid-react": ["ag-grid-react@36.3.0", "", { "dependencies": { "ag-grid-community": "36.3.0", "prop-types": "^15.8.1" }, "peerDependencies": { "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0", "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-Ttpb5J7b3oun8AdzTrLnXd5iMyh/G3R1esdG3nXnrfPC4kzFsM3sD0/h/wATE3dw7MH1oEKERa7xvQ+8QLuk1A=="],
+    "ag-grid-react": ["ag-grid-react@37.0.0", "", { "dependencies": { "ag-grid-community": "37.0.0", "prop-types": "^15.8.1" }, "peerDependencies": { "react": "^17.0.0 || ^18.0.0 || ^19.0.0", "react-dom": "^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-Jn3+FhNpXLorPfC25dJ3iJ4Chbh8glJqXC0A1KV7SXIs1Gh6DC8j3qYdIvkmTsWx53ShDunzWRhAyprbYmXSHw=="],
 
     "ag-stack": ["ag-stack@36.3.0", "", {}, "sha512-KbX/b6cM0GIJ4cz6W3jk8YoDG/XpqOC4WurYl8CDuQtER2d4rihjPI4tOLN4LqS0yfVspZ31ED1273kfG+6m0w=="],
 
@@ -1212,6 +1212,8 @@
 
     "@typescript-eslint/typescript-estree/semver": ["semver@7.8.5", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="],
 
+    "ag-grid-react/ag-grid-community": ["ag-grid-community@37.0.0", "", { "dependencies": { "ag-charts-types": "15.0.0", "ag-stack": "37.0.0" } }, "sha512-SE0FIZf7ThOEpxWdPjvf4extYWeMpCL9h/4r+m8On83SAzAeOo6Qss3AUNAYwQ+d4H1bsC5RNEaGwlTsm00KHg=="],
+
     "ast-v8-to-istanbul/js-tokens": ["js-tokens@10.0.0", "", {}, "sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q=="],
 
     "eslint/ajv": ["ajv@6.15.0", "", { "dependencies": { "fast-deep-equal": "^3.1.1", "fast-json-stable-stringify": "^2.0.0", "json-schema-traverse": "^0.4.1", "uri-js": "^4.2.2" } }, "sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw=="],
@@ -1231,6 +1233,10 @@
     "unplugin/@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
     "@redocly/openapi-core/minimatch/brace-expansion": ["brace-expansion@2.1.7", "", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-uZbew1NqdmPDTMJ8ah1y+b+9QEJrfkXFk3RcTQw3X0jW/xRUvFKsg1CfQdSYGdTbXZWExtU3J3ccxtnfw1Fi0g=="],
+
+    "ag-grid-react/ag-grid-community/ag-charts-types": ["ag-charts-types@15.0.0", "", {}, "sha512-L4f3T+Lh4ae8fTMN6eHkwxd4UYb4M1STNSZuBXpbMBJc0qVLTx23nUlvjbJ7aoFtkLoHlV0WnEgizfLJP4m/PQ=="],
+
+    "ag-grid-react/ag-grid-community/ag-stack": ["ag-stack@37.0.0", "", {}, "sha512-/EI0CPsmFKY/9LbvHWR/jdqXeeXjht9aLQ6xTeI11JCp8l8JYu4eHSAT+fPo/DbT3+wiwN7hyjzgDUZemo7eqQ=="],
 
     "eslint/ajv/json-schema-traverse": ["json-schema-traverse@0.4.1", "", {}, "sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg=="],
 

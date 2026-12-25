@@ -124,6 +124,10 @@ export function proposalLink(proposalId: string) {
   return { to: "/proposals/$proposalId", params: { proposalId } } as const
 }
 
+export function actionRequestLink(requestId: string) {
+  return { to: "/action-requests/$requestId", params: { requestId } } as const
+}
+
 export function proposalPreviewLink(proposalId: string) {
   return {
     to: "/proposals/$proposalId/preview",

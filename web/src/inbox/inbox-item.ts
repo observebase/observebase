@@ -408,6 +408,8 @@ export function itemLink(item: InboxItem): ItemLink | null {
       return page("/datasources")
     case "custom_agent":
       return page(`/agents/custom/${id}`)
+    case "alert":
+      return page(`/alerts/${id}`)
     case "annotation":
       return item.dashboard_id === null
         ? null

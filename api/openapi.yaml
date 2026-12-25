@@ -4162,8 +4162,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [user, service_account, agent]
-          description: "`agent` is a custom agent writing as itself."
+          enum: [user, service_account, agent, alert_rule]
+          description: "`agent` is a custom agent writing as itself. `alert_rule` is a rule that opened or resolved an alert."
         id:
           type: string
           format: uuid

@@ -12,6 +12,8 @@ import (
 	"github.com/observebase/observebase/internal/origin"
 )
 
+const KindAlertRule auth.PrincipalKind = "alert_rule"
+
 type Actor struct {
 	Kind   auth.PrincipalKind
 	ID     string

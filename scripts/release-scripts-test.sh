@@ -148,7 +148,8 @@ for file in LICENSE NOTICE THIRD_PARTY_LICENSES.txt javascript-packages.spdx.jso
   rm "$TMP/without/$file"
   expect "a server without $file is refused" 1 "license-check: $TMP/licensed/observebase-server ships without $file" licenses "$TMP/without" "$TMP/licensed/observebase-server"
 done
-expect "another program is refused" 1 "license-check: $TMP/open is not an Observebase binary" licenses "$TMP/licensed" "$TMP/open"
+printf '%s: go1.27.5\n\tpath\texample.com/other\n' "$TMP/other" >"$TMP/other"
+expect "another program is refused" 1 "license-check: $TMP/other is not an Observebase binary" licenses "$TMP/licensed" "$TMP/other"
 
 sbom() {
   PATH="$TMP/bin:$PATH" bash "$ROOT/scripts/archive-sbom.sh" "$@"

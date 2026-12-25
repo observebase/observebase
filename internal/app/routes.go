@@ -41,6 +41,7 @@ import (
 	"github.com/observebase/observebase/internal/secretkeys"
 	"github.com/observebase/observebase/internal/server"
 	"github.com/observebase/observebase/internal/server/mcp"
+	"github.com/observebase/observebase/internal/services"
 	"github.com/observebase/observebase/internal/signals"
 	"github.com/observebase/observebase/internal/stars"
 	"github.com/observebase/observebase/internal/studio"
@@ -144,6 +145,7 @@ func (s *integrations) apiRoutes(open eventStreams, oauthServer *mcpauth.Server,
 		observations.NewRCAHandler(s.observations, s.logger),
 		trash.NewHandler(s.trash, s.logger),
 		savedsearches.NewHandler(s.savedSearches, s.logger, savedsearches.WithSaveGuard(s.tools)),
+		services.NewHandler(s.services, s.logger),
 		studio.NewHandler(s.customAgents, s.logger),
 		proxyhttp.NewAnswerData(s.proxy, s.findings),
 		proxyhttp.NewObservationData(s.proxy, s.observations),

@@ -1,0 +1,81 @@
+services:
+  get:
+    operationId: listServices
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the services of the directory, by name.
+    description: >-
+      Services that a user or an agent added, and services seen in a datasource the caller can read.
+      The server looks for new ones about once an hour.
+    parameters:
+      - name: search
+        in: query
+        description: Only services whose name contains this text, in any case.
+        schema:
+          type: string
+      - name: owner
+        in: query
+        description: Only services of this owner, as `user:<id>` or `user_group:<id>`.
+        schema:
+          type: string
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+    responses:
+      "200":
+        description: One page of services.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ServiceList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+services-map:
+  get:
+    operationId: getServiceMap
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: Read which service calls which.
+    description: >-
+      The saved calls between services, most recently seen first, from the datasources the caller can read.
+      A call is kept for 90 days after it was last seen.
+    responses:
+      "200":
+        description: The calls, and the services at their ends.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/SavedServiceMap"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+services-id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getService
+    x-audit: { none: "configuration read; only changes are recorded" }
+    summary: Read a service, where it was seen, what it calls and what calls it.
+    responses:
+      "200":
+        description: The service.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ServiceDetail"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

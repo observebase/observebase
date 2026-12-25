@@ -23,6 +23,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/agentsview"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/audit/trail"
@@ -267,7 +268,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 	searches := savedsearches.New(d.DB, access, registry, linkBase, logger)
 	objectKinds := objects.New(slices.Concat(
 		dash.Objects(), obs.Objects(), props.Objects(), answerSvc.Objects(), searches.Objects(),
-		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(),
+		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(), alerts.New(d.DB).Objects(),
 	)...)
 	runs.ObjectsWith(objectKinds)
 	deps := tools.Deps{

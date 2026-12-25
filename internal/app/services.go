@@ -6,6 +6,7 @@ import (
 
 	"github.com/observebase/observebase/internal/accessrequests"
 	"github.com/observebase/observebase/internal/activity"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/audit"
@@ -85,6 +86,7 @@ type contentServices struct {
 	signals       *signals.Service
 	imports       *imports.Service
 	annotations   *annotations.Service
+	alerts        *alerts.Service
 	activity      *activity.Store
 	links         links.Base
 	search        *search.Service
@@ -120,6 +122,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 
 	importsService := imports.New(c.database, dashboardsService, c.folders, c.registry, c.logger)
 	annotationsService := annotations.New(c.database, c.folders, annotations.WithPanels(dashboardsService))
+	alertsService := alerts.New(c.database)
 	activityStore := activity.NewStore(c.database, c.folders)
 	linkBase := links.NewBase(c.cfg.PublicURL, c.sets.Served, c.multi)
 	searchService := search.New(c.database, c.folders, linkBase)
@@ -153,6 +156,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 		signals:       signalsService,
 		imports:       importsService,
 		annotations:   annotationsService,
+		alerts:        alertsService,
 		activity:      activityStore,
 		links:         linkBase,
 		search:        searchService,

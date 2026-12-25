@@ -461,6 +461,9 @@ Every path is under `/api/v1`.
 | `POST /service-accounts/{id}/keys` | Human-only: [Administration](#administration) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
 | `DELETE /service-accounts/{id}/keys/{key_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
 | `PATCH /service-accounts/{id}/keys/{key_id}` | Human-only: [Administration](#administration) | Human-only: [Service accounts and their keys](#service-accounts-and-their-keys) |
+| `GET /services` | Planned | Planned |
+| `GET /services/map` | Planned | Planned |
+| `GET /services/{id}` | Planned | Planned |
 | `GET /signals/changed` | Planned | Planned |
 | `DELETE /signals/recent` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `GET /signals/recent` | Planned | Planned |

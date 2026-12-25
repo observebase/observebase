@@ -14,6 +14,7 @@ import (
 
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db"
@@ -39,10 +40,10 @@ const (
 )
 
 var (
-	ErrNotFound  = errors.New("action request not found")
+	ErrNotFound  = tools.ErrActionNotFound
 	ErrForbidden = errors.New("only a user with the Editor role or higher can approve an action")
 	ErrChanged   = errors.New("this is not the action that was shown; read it again before you decide")
-	ErrTooMany   = fmt.Errorf("%d actions already wait for a decision; wait until some are decided", MaxWaiting)
+	ErrTooMany   = fmt.Errorf("%w: at most %d may; go on once some are decided", tools.ErrTooManyActions, MaxWaiting)
 )
 
 type Runs interface {
@@ -147,6 +148,8 @@ func (s *Service) Get(ctx context.Context, by auth.Principal, id pgtype.UUID) (R
 	if !visible {
 		return Request{}, ErrNotFound
 	}
+	datasource.NoteRead(ctx, datasource.Audience(row.ActionRequest.SourceAudience))
+	datasource.NoteRead(ctx, datasource.Audience(row.Audience))
 	return requestOf(row.ActionRequest, row.Lapsed), nil
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db/dbtest"
@@ -323,6 +324,29 @@ func TestAnActionIsSeenOnlyWithItsSourceAndItsRun(t *testing.T) {
 	}
 	if _, err := e.svc.Get(t.Context(), e.users["Ada"], r.ID); !errors.Is(err, datasource.ErrNoAccess) {
 		t.Errorf("without access = %v", err)
+	}
+}
+
+func TestARequestIsReadUnderTheStricterAudienceOfItsSource(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		then, now string
+		want      bool
+	}{{"everyone", "everyone", false}, {"everyone", "admins", true}, {"admins", "everyone", true}} {
+		e := newEnv(t)
+		r, err := e.svc.ProposeAction(e.as("Ada"), e.users["Ada"], tools.ActionProposal{Source: "ops", Tool: "restart", Arguments: json.RawMessage(`{}`), Reason: "It leaks memory."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.exec(`UPDATE action_requests SET source_audience = $1`, tc.then)
+		e.exec(`UPDATE datasources SET audience = $1 WHERE uid = 'ops'`, tc.now)
+		ctx, restricted := datasource.NotingRestrictedReads(e.as("Ada"))
+		if _, err := e.svc.ActionRequest(ctx, e.users["Ada"], r.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := restricted(); got != tc.want {
+			t.Errorf("proposed for %s, now for %s: restricted = %v", tc.then, tc.now, got)
+		}
 	}
 }
 

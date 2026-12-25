@@ -66,6 +66,7 @@ describe("where Code Mode runs", () => {
     ["add_block", { readOnly: false }, false],
     ["list_more_tools", {}, false],
     ["call_mcp_tool", {}, false],
+    ["get_action_request", {}, false],
     [runCodeTool, {}, false],
   ] as const)("%s callable from code: %p %p", (name, extra, want) => {
     expect(callableFromCode(spec(name, extra))).toBe(want)

@@ -455,6 +455,10 @@ paths:
     $ref: "./paths/observations.yaml#/blocks-id-data"
   /snapshots/{id}:
     $ref: "./paths/observations.yaml#/snapshots-id"
+  /observations/{id}/follow-ups:
+    $ref: "./paths/observation-follow-ups.yaml#/observations-id-follow-ups"
+  /observations/{id}/follow-ups/{follow_up_id}:
+    $ref: "./paths/observation-follow-ups.yaml#/observations-id-follow-ups-id"
   /observations/{id}/timeline:
     $ref: "./paths/observation-timeline.yaml#/observations-id-timeline"
   /observations/{id}/rcas:
@@ -4405,13 +4409,13 @@ components:
               type: boolean
     ActivityType:
       type: string
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, action_request.opened, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, action_request.opened, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
     WakingActivityType:
       type: string
       description: >-
         The activity types an event trigger can read.
         Administrative, `home_dashboard.` and `custom_agent.` types never wake an agent.
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
     ActivityEvent:
       type: object
       additionalProperties: false
@@ -7729,7 +7733,7 @@ components:
         source:
           type: string
           maxLength: 64
-          description: The MCP source a `call_mcp_tool` step called. Absent on a `redacted` run.
+          description: The MCP source of a step that called or proposed one of its tools. Absent on a `redacted` run.
         status:
           type: string
           enum: [ok, error]
@@ -7759,7 +7763,7 @@ components:
           description: >-
             The arguments of the tool call as JSON, cut at 4,096 bytes, with secrets masked as `***`.
             Only on `GET /runs/{id}`, once the run has ended, for its requester and Superusers.
-            For `call_mcp_tool` each argument is cut at 200 bytes.
+            For `call_mcp_tool` and `propose_action` each argument is cut at 200 bytes.
             Absent for `import_grafana_dashboard`.
         input_truncated:
           type: boolean
@@ -7769,7 +7773,7 @@ components:
           maxLength: 4096
           description: >-
             What the tool returned, masked, cut and readable like `input`.
-            Absent for `call_mcp_tool` and `import_grafana_dashboard`.
+            Absent for `call_mcp_tool`, `propose_action` and `import_grafana_dashboard`.
         output_truncated:
           type: boolean
           description: True when `output` was cut at 4096 bytes; absent otherwise.
@@ -7803,7 +7807,7 @@ components:
               source:
                 type: string
                 nullable: true
-                description: The MCP source, for `call_mcp_tool`. Null when the run is redacted for the caller.
+                description: The MCP source, for a tool that calls one or proposes a call. Null when the run is redacted for the caller.
     AgentStepQuery:
       type: object
       additionalProperties: false
@@ -11859,6 +11863,68 @@ components:
         name:
           type: string
           description: The user group's name, or the user's name, or their email address without one.
+    FollowUp:
+      type: object
+      additionalProperties: false
+      required: [id, title, owner, done_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        owner:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ServiceOwner"
+          description: Null without an owner, or when the user left the workspace.
+        done_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it was marked done. Null while it is open.
+        created_at:
+          type: string
+          format: date-time
+    FollowUpList:
+      type: object
+      additionalProperties: false
+      required: [follow_ups]
+      properties:
+        follow_ups:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/FollowUp"
+    AddFollowUpRequest:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        owner:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ServiceOwnerRef"
+    ChangeFollowUpRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        owner:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ServiceOwnerRef"
+          description: Null removes the owner.
+        done:
+          type: boolean
     ServiceOwnerRef:
       type: object
       additionalProperties: false

@@ -16,7 +16,10 @@ import {
 export const runCodeTool = "run_code"
 
 const widenTool = "list_more_tools"
-const outsideTool = "call_mcp_tool"
+const outsideTools: ReadonlySet<string> = new Set([
+  "call_mcp_tool",
+  "get_action_request",
+])
 const discovery = /^(list|get)_/
 
 export function codeModeIn(
@@ -32,7 +35,7 @@ export function callableFromCode(spec: ToolSpec): boolean {
     isSave(spec.name) ||
     spec.name === runCodeTool ||
     spec.name === widenTool ||
-    spec.name === outsideTool
+    outsideTools.has(spec.name)
   ) {
     return false
   }

@@ -94,6 +94,16 @@ func TestObservationToolsKeepAnInvestigationAndPublishItsRCA(t *testing.T) {
 	wantCode(t, w.call(w.viewer, "get_rca", map[string]any{"observation_id": oid, "revision": 9}), "not_found")
 
 	w.ok(w.editor, "reopen_observation", map[string]any{"observation_id": oid})
+	latest := w.ok(w.viewer, "get_observation_timeline", map[string]any{"observation_id": oid, "limit": 1})
+	wantIn(t, latest, `"kind":"reopened"`)
+	earlier := w.ok(w.viewer, "get_observation_timeline", map[string]any{"observation_id": oid, "cursor": latest.str("next_cursor")})
+	if len(earlier.list("entries")) != 1 {
+		t.Errorf("get_observation_timeline = %s", earlier.raw)
+	}
+	wantIn(t, earlier, `"kind":"resolved"`, `"text":"OOM"`)
+	for _, bad := range []map[string]any{{"observation_id": oid, "cursor": "x"}, {"observation_id": oid, "limit": 201}, {"observation_id": "x"}} {
+		wantCode(t, w.call(w.viewer, "get_observation_timeline", bad), "invalid_request")
+	}
 	moved := w.ok(w.editor, "move_observation", map[string]any{"observation_id": oid, "folder_id": w.general.String()})
 	if moved.str("folder_id") != w.general.String() {
 		t.Errorf("move_observation = %s", moved.raw)
@@ -117,6 +127,7 @@ func TestAHiddenObservationAnswersLikeAnUnknownOne(t *testing.T) {
 		input func(id string) map[string]any
 	}{
 		{"get_observation", func(id string) map[string]any { return map[string]any{"observation_id": id} }},
+		{"get_observation_timeline", func(id string) map[string]any { return map[string]any{"observation_id": id} }},
 		{"list_rcas", func(id string) map[string]any { return map[string]any{"observation_id": id} }},
 		{"update_observation", func(id string) map[string]any { return map[string]any{"observation_id": id, "title": "x"} }},
 		{"resolve_observation", func(id string) map[string]any { return map[string]any{"observation_id": id, "summary": "x"} }},

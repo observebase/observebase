@@ -148,20 +148,22 @@ func neighbourOf(n Neighbour) neighbourJSON {
 }
 
 func (r changeRequest) change() (Change, error) {
-	out := Change{Links: r.Links, SetOwner: r.Owner != nil}
-	if r.Owner == nil || bytes.Equal(r.Owner, []byte("null")) {
-		return out, nil
+	owner, err := OwnerIn(r.Owner)
+	return Change{Links: r.Links, SetOwner: r.Owner != nil, Owner: owner}, err
+}
+
+func OwnerIn(body json.RawMessage) (*OwnerRef, error) {
+	if body == nil || bytes.Equal(body, []byte("null")) {
+		return nil, nil
 	}
 	var raw struct {
 		Kind string `json:"kind"`
 		ID   string `json:"id"`
 	}
-	if err := json.Unmarshal(r.Owner, &raw); err != nil {
-		return out, errOwnerMalformed
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, errOwnerMalformed
 	}
-	owner, err := parseOwner(raw.Kind, raw.ID)
-	out.Owner = owner
-	return out, err
+	return parseOwner(raw.Kind, raw.ID)
 }
 
 func parseOwner(kind, rawID string) (*OwnerRef, error) {

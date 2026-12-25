@@ -22,6 +22,7 @@ import {
 import { useNarrow } from "@/lib/use-narrow"
 import { cn } from "@/lib/utils"
 
+import { RunActionRequests } from "@/action-requests/run-action-requests"
 import { AnswerCard } from "@/conversation/answer-card"
 import {
   defaultDelivery,
@@ -38,7 +39,6 @@ import {
   planChangeText,
   type BuildProgress,
 } from "@/observebase/build"
-import type { Step } from "@/observebase/request-model"
 import {
   costText,
   shortRequestId,
@@ -126,6 +126,7 @@ import {
   noFindingText,
   resultFinishedAt,
   showsWorkingRow,
+  stepEnd,
   tookText,
 } from "./turn-model"
 
@@ -323,15 +324,6 @@ function lastLine(text: string | null | undefined): string | null {
     .filter((item) => item !== "")
     .at(-1)
   return line === undefined || line === "" ? null : line
-}
-
-function stepEnd(steps: readonly Step[], startedAt: string | null) {
-  const last = steps.at(-1)
-  if (last === undefined) return startedAt
-  const at = Date.parse(last.at)
-  return Number.isNaN(at)
-    ? startedAt
-    : new Date(at + last.duration_ms).toISOString()
 }
 
 function RunMenu({
@@ -897,6 +889,7 @@ export function RequestTurn({
           dashboardTitle={dashboardTitle}
         />
       ) : null}
+      <RunActionRequests runId={request.id} steps={steps} />
       <DraftOutcomeView run={request} mayAct={own} />
       {request.status === "failed" && !savedBuild ? (
         <TurnFailure

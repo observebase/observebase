@@ -32,6 +32,7 @@ import {
 } from "./blocks/block-inspect"
 import { PageRangeContext } from "./blocks/block-data"
 import { observationIsMissing } from "./errors"
+import { FollowUps } from "./follow-ups"
 import { MovePanel } from "./move-panel"
 import { ObservationDiscussion } from "./observation-discussion"
 import { ObservationHeader, ObservationTitle } from "./observation-header"
@@ -345,6 +346,10 @@ function LoadedObservation({
               />
             ) : null}
           </BlockEditorContext>
+          <FollowUps
+            observationId={observation.id}
+            canEdit={permissions.edit}
+          />
         </ObservationPanel>
       ) : null}
       {editing !== null ? (

@@ -111,7 +111,7 @@ func TestTheToolsOfASwitchedOffFeatureLeaveTheUsersListAndTheRunsList(t *testing
 	run := w.claimToken()
 
 	publicTools := []string{"create_public_link", "list_public_links"}
-	sourceTools := []string{"list_mcp_sources", "find_mcp_tools", "call_mcp_tool"}
+	sourceTools := []string{"list_mcp_sources", "find_mcp_tools", "call_mcp_tool", "propose_action", "get_action_request"}
 	for _, state := range []struct{ public, sources bool }{{true, true}, {false, true}, {true, false}, {true, true}} {
 		public.Store(state.public)
 		sources.Store(state.sources)

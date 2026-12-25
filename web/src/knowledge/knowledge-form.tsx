@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
+import { cleanText } from "@/lib/user-text"
 
 import {
   changedFields,
@@ -29,8 +30,9 @@ import { knowledgeProblems, type KnowledgeContent } from "./queries"
 
 type Props<Saved> = {
   start: KnowledgeContent
+  suggesting: boolean
   submitLabel: string
-  submit: (content: KnowledgeContent) => Promise<Saved>
+  submit: (content: KnowledgeContent, summary: string) => Promise<Saved>
   onSaved: (saved: Saved) => void
   onCancel: () => void
 }
@@ -39,6 +41,7 @@ const noErrors: DraftErrors = {
   title: null,
   services: null,
   body: null,
+  summary: null,
 }
 
 const kindHints = {
@@ -48,6 +51,7 @@ const kindHints = {
 
 export function KnowledgeForm<Saved>({
   start,
+  suggesting,
   submitLabel,
   submit,
   onSaved,
@@ -61,7 +65,7 @@ export function KnowledgeForm<Saved>({
   const [problem, setProblem] = useState<string | null>(null)
   const changed = changedFields(start, contentOf(draft)).length > 0
   const guard = useDiscardGuard({
-    unsaved: changed,
+    unsaved: changed || draft.summary !== "",
     title: "Discard what you wrote?",
   })
   const errors = tried ? draftErrors(draft) : noErrors
@@ -84,7 +88,7 @@ export function KnowledgeForm<Saved>({
       return
     }
     setBusy(true)
-    submit(contentOf(draft)).then(
+    submit(contentOf(draft), cleanText(draft.summary)).then(
       (saved) => guard.leave(() => onSaved(saved)),
       (error: unknown) => {
         setBusy(false)
@@ -177,6 +181,23 @@ export function KnowledgeForm<Saved>({
           <FieldError id={`${id}-body-error`}>{errors.body}</FieldError>
         )}
       </div>
+      {suggesting ? (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-summary`}>Reason (optional)</Label>
+          <Input
+            id={`${id}-summary`}
+            value={draft.summary}
+            disabled={busy}
+            autoComplete="off"
+            placeholder="Shown to the person who reviews it"
+            onChange={(event) => change({ summary: event.target.value })}
+            {...invalidProps(`${id}-summary-error`, errors.summary)}
+          />
+          {errors.summary === null ? null : (
+            <FieldError id={`${id}-summary-error`}>{errors.summary}</FieldError>
+          )}
+        </div>
+      ) : null}
       {problem === null ? null : (
         <Alert variant="destructive">
           <AlertDescription>{problem}</AlertDescription>

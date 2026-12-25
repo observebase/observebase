@@ -95,7 +95,6 @@ func (s *Service) Offers(ctx context.Context) ([]tools.ContextOffer, error) {
 }
 
 func offered(ctx context.Context, access datasource.Access, sources []Source, toolsOf func(uid string) ([]Tool, error)) ([]tools.ContextOffer, error) {
-	usable := usableIn(ctx)
 	var out []tools.ContextOffer
 	for _, source := range sources {
 		if source.Tools.Approved == 0 || !access.Reads(source.Audience) {
@@ -108,7 +107,7 @@ func offered(ctx context.Context, access datasource.Access, sources []Source, to
 		if err != nil {
 			return nil, err
 		}
-		served := usable.of(stored)
+		served := approvedOf(stored)
 		if len(served) == 0 {
 			continue
 		}
@@ -118,17 +117,10 @@ func offered(ctx context.Context, access datasource.Access, sources []Source, to
 	return out, nil
 }
 
-type usableTool func(Tool) bool
-
-func usableIn(ctx context.Context) usableTool {
-	readOnlyRun := tools.InReadOnlyRun(ctx)
-	return func(t Tool) bool { return t.State == ToolApproved && (t.Pinned.ReadOnly || !readOnlyRun) }
-}
-
-func (usable usableTool) of(stored []Tool) []Tool {
+func approvedOf(stored []Tool) []Tool {
 	var out []Tool
 	for _, t := range stored {
-		if usable(t) {
+		if t.State == ToolApproved {
 			out = append(out, t)
 		}
 	}
@@ -274,9 +266,12 @@ func (s *Service) dispatch(ctx context.Context, access datasource.Access, attemp
 	if err := readable(access, audience, attempt.uid); err != nil {
 		return tools.ContextResult{}, err
 	}
-	pinned, err := toolToCall(row.UID, stored, attempt.tool, usableIn(ctx))
+	pinned, err := toolToCall(row.UID, stored, attempt.tool)
 	if err != nil {
 		return tools.ContextResult{}, err
+	}
+	if !pinned.Pinned.ReadOnly {
+		return tools.ContextResult{}, needsApproval(row.UID, attempt.tool)
 	}
 	args, err := argumentsFor(pinned, arguments)
 	if err != nil {
@@ -324,19 +319,20 @@ func notFound(uid string) error {
 	return &tools.ContextFailure{Code: tools.ContextCodeSourceNotFound, Message: fmt.Sprintf("no MCP source %q; call list_mcp_sources", queryproxy.ClipBytes(uid, 80))}
 }
 
-func toolToCall(uid string, stored []Tool, name string, usable usableTool) (Tool, error) {
+func toolToCall(uid string, stored []Tool, name string) (Tool, error) {
 	i := slices.IndexFunc(stored, func(t Tool) bool { return t.Name == name })
 	if i < 0 {
-		return Tool{}, unknownTool(uid, usable.of(stored), name)
+		return Tool{}, unknownTool(uid, approvedOf(stored), name)
 	}
 	tool := stored[i]
 	if tool.State != ToolApproved {
 		return Tool{}, &tools.ContextFailure{Code: tools.ContextCodeToolNotApproved, Message: fmt.Sprintf("the tool %s of %s is not approved: %s", name, uid, notApprovedWording[tool.State](tool))}
 	}
-	if !usable(tool) {
-		return Tool{}, &tools.ContextFailure{Code: tools.ContextCodeReadOnlyRun, Message: fmt.Sprintf("the tool %s of %s may write, because its server does not mark it read-only, and this run may only read. Use a read-only tool from list_mcp_sources, or say in your answer what has to be done so that a person can do it", name, uid)}
-	}
 	return tool, nil
+}
+
+func needsApproval(uid, name string) error {
+	return &tools.ContextFailure{Code: tools.ContextCodeNeedsApproval, Message: fmt.Sprintf("the tool %s of %s may change the system it reaches, because its server does not mark it read-only, so it runs only after a user approves the exact call. Ask for that with propose_action, or use a tool with read_only: true", name, uid)}
 }
 
 var notApprovedWording = map[ToolState]func(Tool) string{

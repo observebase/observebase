@@ -38,6 +38,19 @@ export function actionRequestsQuery(filter: ActionRequestFilter) {
   })
 }
 
+export function runActionRequestsQuery(runId: string) {
+  return queryOptions({
+    queryKey: actionRequestKeys.ofRun(runId),
+    queryFn: ({ signal }) =>
+      api
+        .GET("/action-requests", {
+          params: { query: { limit: pageSize, run_id: runId } },
+          signal,
+        })
+        .then(unwrap),
+  })
+}
+
 export function actionRequestQuery(id: string) {
   return queryOptions({
     queryKey: actionRequestKeys.detail(id),

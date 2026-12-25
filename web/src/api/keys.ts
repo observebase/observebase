@@ -498,6 +498,7 @@ export const knowledgeKeys = {
   all: ["knowledge"] as const,
   list: (filter: KnowledgeFilter) => ["knowledge", "list", filter] as const,
   detail: (id: string) => ["knowledge", "detail", id] as const,
+  waiting: (id: string | null) => ["knowledge", "waiting", id] as const,
 }
 
 export const searchKeys = {
@@ -588,6 +589,7 @@ export const observationKeys = {
     ["observations", id, "changes", updatedAt] as const,
   allChanges: (id: string) => ["observations", id, "changes"] as const,
   timeline: (id: string) => ["observations", id, "timeline"] as const,
+  followUps: (id: string) => ["observations", id, "follow-ups"] as const,
   rcas: (id: string) => ["observations", id, "rcas"] as const,
   rca: (id: string, revision: number) =>
     ["observations", id, "rcas", revision] as const,
@@ -655,6 +657,7 @@ export const actionRequestKeys = {
   all: ["action-requests"] as const,
   list: (filter: ActionRequestFilter) =>
     ["action-requests", "list", filter] as const,
+  ofRun: (runId: string) => ["action-requests", "run", runId] as const,
   detail: (id: string) => ["action-requests", "detail", id] as const,
 }
 

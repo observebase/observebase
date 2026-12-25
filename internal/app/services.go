@@ -120,7 +120,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 	dashboardsService := dashboards.New(c.database, runner, c.folders, c.logger)
 	dashboardsService.SetRelease(Version + " " + Commit)
 	knowledgeService := knowledge.New(c.database, c.folders)
-	proposalsService := proposals.New(c.database, c.folders, dashboardsService, c.logger)
+	proposalsService := proposals.New(c.database, c.folders, dashboardsService, knowledgeService, c.logger)
 	dashboardsService.SetProposer(proposalsService.Propose)
 	proposalsService.LoadPrincipalsWith(c.auth.Principal)
 	proxyRunner := queryproxy.NewRunner(c.registry, c.logger, queryproxy.WithSlots(slots), queryproxy.WithValueCache(), queryproxy.WithMetrics(c.metrics.Proxy()))

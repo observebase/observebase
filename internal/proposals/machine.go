@@ -27,8 +27,8 @@ var ProposalMachine = lifecycle.Machine[State, Action]{
 	States:   []State{StateOpen, StateMerged, StateDiscarded},
 	Terminal: []State{StateMerged, StateDiscarded},
 	Meaning: map[State]string{
-		StateOpen:      "Waiting to be merged as the dashboard's next version or discarded: by its requester when `awaits` is `requester`, else by someone who can edit.",
-		StateMerged:    "Its change was saved as a new version of the dashboard.",
+		StateOpen:      "Waiting to be merged, as the next version of its dashboard or knowledge entry or as a new entry, or discarded: by its requester when `awaits` is `requester`, else by someone who can edit.",
+		StateMerged:    "Its change was saved.",
 		StateDiscarded: "Closed without saving its change.",
 	},
 	Arrive: map[State]string{

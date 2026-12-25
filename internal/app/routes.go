@@ -22,6 +22,7 @@ import (
 	"github.com/observebase/observebase/internal/homedash"
 	"github.com/observebase/observebase/internal/imports"
 	"github.com/observebase/observebase/internal/inboundmcp"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/mcpauth"
 	"github.com/observebase/observebase/internal/modelproviders"
 	"github.com/observebase/observebase/internal/news"
@@ -159,6 +160,7 @@ func (s *integrations) apiRoutes(open eventStreams, oauthServer *mcpauth.Server,
 		assets.NewHandler(s.assets, s.logger),
 		annotations.NewHandler(s.annotations, s.logger),
 		alerts.NewHandler(s.alerts, s.logger),
+		knowledge.NewHandler(s.knowledge, s.logger),
 		dashprovision.NewHandler(s.provisioner, s.logger),
 		stars.NewHandler(stars.New(s.database, s.folders), s.folders.RequireDashboard(folders.NeedView), s.logger),
 		viewers.NewHandler(s.viewers, s.folders, s.logger),

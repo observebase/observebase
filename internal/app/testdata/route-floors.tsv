@@ -32,6 +32,7 @@ DELETE	/api/v1/runs/{id}/build	viewer	write
 DELETE	/api/v1/saved-searches/{id}	viewer	write
 DELETE	/api/v1/service-accounts/{id}	admin	browser
 DELETE	/api/v1/service-accounts/{id}/keys/{key_id}	admin	browser
+DELETE	/api/v1/services/{id}	editor	write
 DELETE	/api/v1/signals/recent	viewer	write
 DELETE	/api/v1/signals/recent/{id}	viewer	write
 DELETE	/api/v1/teams/{id}	admin	browser
@@ -176,6 +177,7 @@ GET	/api/v1/service-accounts/{id}	admin	read
 GET	/api/v1/service-accounts/{id}/keys	admin	read
 GET	/api/v1/services	viewer	read
 GET	/api/v1/services/map	viewer	read
+GET	/api/v1/services/owners	editor	read
 GET	/api/v1/services/{id}	viewer	read
 GET	/api/v1/signals/changed	viewer	read
 GET	/api/v1/signals/recent	viewer	read
@@ -216,6 +218,7 @@ PATCH	/api/v1/runs/{id}	viewer	write
 PATCH	/api/v1/saved-searches/{id}	viewer	write
 PATCH	/api/v1/service-accounts/{id}	admin	browser
 PATCH	/api/v1/service-accounts/{id}/keys/{key_id}	admin	browser
+PATCH	/api/v1/services/{id}	editor	write
 PATCH	/api/v1/teams/{id}	admin	browser
 PATCH	/api/v1/users/{id}	admin	browser
 PATCH	/api/v1/webhooks/{id}	admin	browser
@@ -337,6 +340,7 @@ POST	/api/v1/runs/{id}/unarchive	viewer	write
 POST	/api/v1/saved-searches	viewer	write
 POST	/api/v1/service-accounts	admin	browser
 POST	/api/v1/service-accounts/{id}/keys	admin	browser
+POST	/api/v1/services	editor	write
 POST	/api/v1/signals/recent	viewer	write
 POST	/api/v1/teams	admin	browser
 POST	/api/v1/threads	viewer	write

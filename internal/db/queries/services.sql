@@ -39,6 +39,43 @@ GROUP BY caller_id, callee_id
 ORDER BY max(last_seen_at) DESC, caller_id, callee_id
 LIMIT @row_limit;
 
+-- name: LockService :one
+SELECT * FROM services WHERE id = @id FOR UPDATE;
+
+-- name: DeclareService :one
+INSERT INTO services (name, declared, owner_user_id, owner_team_id, links)
+VALUES (@name, true, sqlc.narg('owner_user_id')::uuid, sqlc.narg('owner_team_id')::uuid, @links::jsonb)
+ON CONFLICT (workspace_id, lower(name)) DO UPDATE
+SET name = excluded.name, declared = true, owner_user_id = excluded.owner_user_id, owner_team_id = excluded.owner_team_id, links = excluded.links, updated_at = clock_timestamp()
+WHERE NOT services.declared AND NOT EXISTS (
+  SELECT 1 FROM service_sources x WHERE x.workspace_id = services.workspace_id AND x.service_id = services.id AND x.datasource_uid = ANY(@datasources::text[]))
+RETURNING id;
+
+-- name: ChangeService :exec
+UPDATE services
+SET declared = true, owner_user_id = sqlc.narg('owner_user_id')::uuid, owner_team_id = sqlc.narg('owner_team_id')::uuid, links = @links::jsonb, updated_at = clock_timestamp()
+WHERE id = @id;
+
+-- name: DeleteService :execrows
+DELETE FROM services WHERE id = @id;
+
+-- name: IsActiveMember :one
+SELECT EXISTS (SELECT 1 FROM workspace_members WHERE user_id = @user_id AND state = 'active' AND workspace_id = current_setting('observebase.workspace_id')::uuid);
+
+-- name: ListServiceOwnerUsers :many
+SELECT u.id, coalesce(nullif(u.name, ''), u.email)::text AS name, u.email
+FROM workspace_members m JOIN users u ON u.id = m.user_id
+WHERE m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid AND u.deactivated_at IS NULL
+  AND (@search::text = '' OR position(lower(@search::text) IN lower(u.name)) > 0 OR position(lower(@search::text) IN lower(u.email)) > 0)
+ORDER BY lower(u.email) <> lower(@search::text), lower(coalesce(nullif(u.name, ''), u.email)), u.id
+LIMIT @row_limit;
+
+-- name: ListServiceOwnerGroups :many
+SELECT id, name FROM teams
+WHERE @search::text = '' OR position(lower(@search::text) IN lower(name)) > 0
+ORDER BY lower(name) <> lower(@search::text), lower(name), id
+LIMIT @row_limit;
+
 -- name: AddSeenServices :exec
 INSERT INTO services (name)
 SELECT DISTINCT ON (lower(n.name)) n.name FROM unnest(@names::text[]) AS n(name)

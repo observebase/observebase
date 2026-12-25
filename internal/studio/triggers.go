@@ -18,7 +18,6 @@ import (
 	"github.com/observebase/observebase/internal/audit"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
-	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/httpapi"
@@ -71,13 +70,6 @@ var (
 	auditTriggerResume audit.Action = "custom_agent.trigger_resume"
 	auditTriggerDelete audit.Action = "custom_agent.trigger_delete"
 )
-
-type EventFilter struct {
-	Types         []string `json:"types"`
-	DashboardID   string   `json:"dashboard_id,omitempty"`
-	FolderID      string   `json:"folder_id,omitempty"`
-	ObservationID string   `json:"observation_id,omitempty"`
-}
 
 type RuleFilter struct {
 	DatasourceUID   string  `json:"datasource_uid"`
@@ -201,34 +193,6 @@ func cleanInterval(v int, what string) (int, error) {
 	return v, nil
 }
 
-func cleanEvent(in EventFilter) (EventFilter, error) {
-	if len(in.Types) == 0 || len(in.Types) > MaxEventTypes {
-		return in, invalidTrigger("an event trigger needs between 1 and %d event types", MaxEventTypes)
-	}
-	seen := map[string]bool{}
-	types := make([]string, 0, len(in.Types))
-	for _, t := range in.Types {
-		switch {
-		case !activity.WakesAgents(t):
-			return in, invalidTrigger("%q is not an event type a trigger can read", t)
-		case seen[t]:
-			continue
-		}
-		seen[t] = true
-		types = append(types, t)
-	}
-	in.Types = types
-	for field, raw := range map[string]string{"dashboard_id": in.DashboardID, "folder_id": in.FolderID, "observation_id": in.ObservationID} {
-		if raw == "" {
-			continue
-		}
-		if _, err := db.ParseUUID(raw); err != nil {
-			return in, invalidTrigger("%s must be a UUID", field)
-		}
-	}
-	return in, nil
-}
-
 func cleanRule(in RuleFilter) (RuleFilter, error) {
 	switch {
 	case in.DatasourceUID == "" || len(in.DatasourceUID) > maxIdentifierRunes:
@@ -280,7 +244,7 @@ func (s *Service) cleanTriggerOf(ctx context.Context, owner auth.Principal, row 
 	var kindErr error
 	switch kind {
 	case KindEvent:
-		kindErr = s.cleanEventTrigger(ctx, owner, event, &out)
+		kindErr = s.cleanEventTrigger(ctx, owner, event, current, &out)
 	case KindRule:
 		kindErr = s.cleanRuleTrigger(ctx, owner, row, rule, &out)
 	case KindSchedule:
@@ -291,7 +255,7 @@ func (s *Service) cleanTriggerOf(ctx context.Context, owner auth.Principal, row 
 	return out, kindErr
 }
 
-func (s *Service) cleanEventTrigger(ctx context.Context, owner auth.Principal, event *EventFilter, out *cleanTrigger) error {
+func (s *Service) cleanEventTrigger(ctx context.Context, owner auth.Principal, event *EventFilter, current *dbsqlc.AgentTrigger, out *cleanTrigger) error {
 	if event == nil {
 		return invalidTrigger("an event trigger needs an event filter")
 	}
@@ -299,12 +263,14 @@ func (s *Service) cleanEventTrigger(ctx context.Context, owner auth.Principal, e
 	if err != nil {
 		return err
 	}
-	if err := s.checkEventScope(ctx, owner, clean); err != nil {
+	out.event = &clean
+	if out.filter, err = json.Marshal(clean); err != nil {
 		return err
 	}
-	out.event = &clean
-	out.filter, err = json.Marshal(clean)
-	return err
+	if current != nil && sameJSON(out.filter, current.Filter) && (out.state == TriggerPaused || current.State == TriggerActive) {
+		return nil
+	}
+	return s.checkEventScope(ctx, owner, clean)
 }
 
 func (s *Service) cleanRuleTrigger(ctx context.Context, owner auth.Principal, row dbsqlc.Agent, rule *RuleFilter, out *cleanTrigger) error {
@@ -337,26 +303,6 @@ func cleanScheduleTrigger(schedule *ScheduleFilter, out *cleanTrigger) error {
 	out.schedule = &ScheduleFilter{IntervalSeconds: interval}
 	out.filter, err = json.Marshal(out.schedule)
 	return err
-}
-
-func (s *Service) checkEventScope(ctx context.Context, owner auth.Principal, f EventFilter) error {
-	if f.FolderID != "" {
-		id, _ := db.ParseUUID(f.FolderID)
-		levels, err := s.Access.Levels(ctx, owner)
-		if err != nil && !errors.Is(err, folders.ErrForbidden) {
-			return err
-		}
-		if !levels.Of(id).View {
-			return &InvalidInputError{Code: CodeScopeNotRead, Message: "folder " + f.FolderID + " does not exist or its owner cannot read it"}
-		}
-	}
-	if f.ObservationID != "" {
-		id, _ := db.ParseUUID(f.ObservationID)
-		if _, err := s.Observations.Access(ctx, owner, id); err != nil {
-			return &InvalidInputError{Code: CodeScopeNotRead, Message: "observation " + f.ObservationID + " does not exist or its owner cannot read it"}
-		}
-	}
-	return nil
 }
 
 func (s *Service) ruleContext(ctx context.Context, owner auth.Principal) context.Context {

@@ -167,28 +167,26 @@ func (s *Service) backtestEvents(ctx context.Context, owner auth.Principal, f Ev
 	filter.DashboardID, _ = db.ParseUUID(f.DashboardID)
 	filter.FolderID, _ = db.ParseUUID(f.FolderID)
 	filter.ObservationID, _ = db.ParseUUID(f.ObservationID)
-	var times []time.Time
+	var events []activity.Event
 	cursor := ""
-	for len(times) < backtestEvents {
+	for len(events) < backtestEvents {
 		page, next, err := s.Activity.List(ctx, audience, filter, cursor, backtestPage)
 		if err != nil {
 			return fmt.Errorf("read past activity: %w", err)
 		}
-		for _, e := range page {
-			times = append(times, e.CreatedAt)
-		}
+		events = append(events, page...)
 		if next == "" {
 			break
 		}
 		cursor = next
 	}
-	out.Truncated = len(times) >= backtestEvents
-	slices.SortFunc(times, func(a, b time.Time) int { return a.Compare(b) })
+	out.Truncated = len(events) >= backtestEvents
+	slices.SortFunc(events, func(a, b activity.Event) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	if out.Truncated {
-		out.From = times[0]
+		out.From = events[0].CreatedAt
 	}
-	out.Matching = len(times)
-	out.WouldWake = len(spaced(times, cooldown))
+	out.Matching = len(events)
+	out.WouldWake = eventWakes(events, cooldown)
 	return nil
 }
 
@@ -238,6 +236,29 @@ func replayRule(points []signals.Point, r RuleFilter) []time.Time {
 		was = ruleNow{state: step.state, since: step.since, episode: step.state == RuleFiring}
 	}
 	return fires
+}
+
+func eventWakes(events []activity.Event, cooldown time.Duration) int {
+	wakes := 0
+	var last time.Time
+	var alertWakes []time.Time
+	alertWoke := map[string]time.Time{}
+	for _, e := range events {
+		if aboutAlert(e) {
+			since := e.CreatedAt.Add(-alertWindow(cooldown))
+			alertWakes = slices.DeleteFunc(alertWakes, func(at time.Time) bool { return at.Before(since) })
+			woke, before := alertWoke[eventKey(e)]
+			if before && !woke.Before(since) || len(alertWakes) >= MaxAlertWakes {
+				continue
+			}
+			alertWoke[eventKey(e)] = e.CreatedAt
+			alertWakes = append(alertWakes, e.CreatedAt)
+		} else if wakes > 0 && e.CreatedAt.Sub(last) < cooldown {
+			continue
+		}
+		wakes, last = wakes+1, e.CreatedAt
+	}
+	return wakes
 }
 
 func spaced(times []time.Time, gap time.Duration) []time.Time {

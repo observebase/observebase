@@ -23,6 +23,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/agent/route"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/audit/trail"
@@ -200,6 +201,7 @@ type Deps struct {
 	Health         *health.Service
 	StartHealthRun func(context.Context)
 	Annotations    *annotations.Service
+	Alerts         *alerts.Service
 	Activity       *activity.Store
 	Changes        ChangeReader
 	Audit          *trail.Reader
@@ -673,6 +675,7 @@ var runEnding = []error{
 	errAgentListNotConfigured,
 	errHealthNotConfigured,
 	errAnnotationsNotConfigured,
+	errAlertsNotConfigured,
 	errClaimsNotConfigured,
 	errRunKindsNotConfigured,
 	errMCPSourcesNotConfigured,
@@ -685,25 +688,6 @@ func endsRun(ctx context.Context, err error) bool {
 func runRequestAttr(ctx context.Context) slog.Attr {
 	run, _ := RunFrom(ctx)
 	return slog.String("agent_request_id", run.RequestID)
-}
-
-func handlerFailed(name string, err error) Result {
-	return toolError(FailureToolFailed, name+" failed: "+safeText(err))
-}
-
-func safeText(err error) string {
-	var parts []string
-	for _, a := range logattrs.Safe(err) {
-		attr, ok := a.(slog.Attr)
-		if !ok || attr.Key == "error_type" {
-			continue
-		}
-		parts = append(parts, attr.Key+" "+attr.Value.String())
-	}
-	if len(parts) == 0 {
-		return datasourceSilent
-	}
-	return strings.Join(parts, ", ")
 }
 
 func tooLarge(name string, size, limit int) (Result, error) {

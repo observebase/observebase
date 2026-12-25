@@ -32,6 +32,7 @@ const (
 	ReasonBudgetSpent   = "budget_spent"
 	ReasonModelUnpriced = "model_unpriced"
 	ReasonStartFailed   = "start_failed"
+	ReasonTooManyAlerts = "too_many_alerts"
 
 	ReasonOwnerBelowEditor = "owner_below_editor"
 
@@ -52,6 +53,7 @@ var refusalTexts = map[string]string{
 	ReasonDuplicate:                "the same cause already woke the agent a moment ago",
 	ReasonBudgetSpent:              "the agent has used its monthly budget",
 	ReasonModelUnpriced:            "the agent's model has no price, so its budget cannot be enforced",
+	ReasonTooManyAlerts:            "the trigger already woke the agent for 10 other alerts within its cooldown",
 	ReasonStartFailed:              "the run could not be queued",
 	ReasonOwnerBelowEditor:         "the agent runs as its owner, who no longer has the Editor role; it runs again once they do",
 	ReasonBuiltinAgentOff:          "the built-in agent is off for this workspace",
@@ -90,6 +92,7 @@ type Cause struct {
 	Key         string
 	Hop         int
 	Episode     bool
+	Alert       *revisions.ContextRef
 }
 
 func wakePrompt(c Cause) string {
@@ -120,12 +123,12 @@ func (s *Service) Wake(ctx context.Context, c Cause) (dbsqlc.AgentTriggerFiring,
 		return dbsqlc.AgentTriggerFiring{}, err
 	}
 	now := s.now()
-	if reason != "" && s.recentlyRefused(ctx, c.Trigger, now) {
+	if reason != "" && s.recentlyRefused(ctx, c.Trigger, reason, now) {
 		return dbsqlc.AgentTriggerFiring{}, nil
 	}
 	var run revisions.Started
 	if reason == "" {
-		run, err = s.queueRun(ctx, owner, row, runVia{triggerID: c.Trigger.ID.String(), triggerKind: c.Trigger.Kind, triggerText: c.TriggerText, value: c.Value, summary: c.Summary, hop: hop, cause: wakePrompt(c), still: stillWakeable})
+		run, err = s.queueRun(ctx, owner, row, runVia{triggerID: c.Trigger.ID.String(), triggerKind: c.Trigger.Kind, triggerText: c.TriggerText, value: c.Value, summary: c.Summary, hop: hop, cause: wakePrompt(c), about: c.Alert, still: stillWakeable})
 		if err != nil {
 			reason = s.queueRefusal(ctx, row, c.Trigger, err)
 		}
@@ -169,21 +172,8 @@ func (s *Service) admit(ctx context.Context, row dbsqlc.Agent, c Cause, hop int)
 	case noWakeReason(State(row.State)) != "":
 		return row.State, auth.Principal{}, nil
 	}
-	now := s.now()
-	if c.Trigger.LastWokeAt.Valid && c.Trigger.CooldownSeconds > 0 &&
-		now.Before(c.Trigger.LastWokeAt.Time.Add(time.Duration(c.Trigger.CooldownSeconds)*time.Second)) {
-		return ReasonCooldown, auth.Principal{}, nil
-	}
-	if c.Key != "" {
-		dup, err := s.store.db.Queries().AgentTriggerWokeSince(ctx, dbsqlc.AgentTriggerWokeSinceParams{
-			TriggerID: c.Trigger.ID, DedupeKey: c.Key, Since: pgtype.Timestamptz{Time: now.Add(-dedupeWindow), Valid: true},
-		})
-		switch {
-		case err != nil:
-			return "", auth.Principal{}, fmt.Errorf("check for a duplicate wake: %w", err)
-		case dup:
-			return ReasonDuplicate, auth.Principal{}, nil
-		}
+	if reason, err := s.repeated(ctx, c); err != nil || reason != "" {
+		return reason, auth.Principal{}, err
 	}
 	owner, err := s.prepareRun(ctx, auth.Principal{}, row)
 	if err != nil {
@@ -195,6 +185,43 @@ func (s *Service) admit(ctx context.Context, row dbsqlc.Agent, c Cause, hop int)
 	}
 	return "", owner, nil
 }
+
+func (s *Service) repeated(ctx context.Context, c Cause) (string, error) {
+	now := s.now()
+	cooldown := time.Duration(c.Trigger.CooldownSeconds) * time.Second
+	if c.Alert == nil && c.Trigger.LastWokeAt.Valid && cooldown > 0 &&
+		now.Before(c.Trigger.LastWokeAt.Time.Add(cooldown)) {
+		return ReasonCooldown, nil
+	}
+	window := dedupeWindow
+	if c.Alert != nil {
+		window = alertWindow(cooldown)
+	}
+	since := pgtype.Timestamptz{Time: now.Add(-window), Valid: true}
+	if c.Key != "" {
+		dup, err := s.store.db.Queries().AgentTriggerWokeSince(ctx, dbsqlc.AgentTriggerWokeSinceParams{
+			TriggerID: c.Trigger.ID, DedupeKey: c.Key, Since: since,
+		})
+		switch {
+		case err != nil:
+			return "", fmt.Errorf("check for a duplicate wake: %w", err)
+		case dup:
+			return ReasonDuplicate, nil
+		}
+	}
+	if c.Alert != nil {
+		woke, err := s.store.db.Queries().CountAlertWakesSince(ctx, dbsqlc.CountAlertWakesSinceParams{TriggerID: c.Trigger.ID, Since: since})
+		switch {
+		case err != nil:
+			return "", fmt.Errorf("count the alerts that woke an agent: %w", err)
+		case woke >= MaxAlertWakes:
+			return ReasonTooManyAlerts, nil
+		}
+	}
+	return "", nil
+}
+
+func alertWindow(cooldown time.Duration) time.Duration { return max(cooldown, dedupeWindow) }
 
 func noWakeReason(state State) string {
 	if state == StatePausedAdmin {
@@ -242,10 +269,13 @@ func preparationRefusal(err error) (string, bool) {
 	return "", false
 }
 
-func (s *Service) recentlyRefused(ctx context.Context, t dbsqlc.AgentTrigger, now time.Time) bool {
+func (s *Service) recentlyRefused(ctx context.Context, t dbsqlc.AgentTrigger, reason string, now time.Time) bool {
+	if reason != ReasonTooManyAlerts {
+		reason = ""
+	}
 	spacing := max(time.Duration(t.CooldownSeconds)*time.Second, minRefusalSpacing)
 	recent, err := s.store.db.Queries().AgentTriggerRefusedSince(ctx, dbsqlc.AgentTriggerRefusedSinceParams{
-		TriggerID: t.ID, Since: pgtype.Timestamptz{Time: now.Add(-spacing), Valid: true},
+		TriggerID: t.ID, Reason: reason, Since: pgtype.Timestamptz{Time: now.Add(-spacing), Valid: true},
 	})
 	return err == nil && recent
 }

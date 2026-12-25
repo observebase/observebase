@@ -52,6 +52,7 @@ type incident struct {
 	summary string
 	entries []TimelineEntry
 	finding *dbsqlc.Answer
+	todo    []FollowUp
 }
 
 func (s *Service) DraftPostmortem(ctx context.Context, by auth.Principal, id pgtype.UUID) ([]Block, error) {
@@ -118,7 +119,8 @@ func readIncident(ctx context.Context, q *dbsqlc.Queries, row dbsqlc.Observation
 		out.entries = append(out.entries, e)
 	}
 	slices.Reverse(out.entries)
-	return out, nil
+	out.todo, err = followUpsOf(ctx, q, row.ID)
+	return out, err
 }
 
 func (in incident) postmortem() []string {
@@ -217,12 +219,21 @@ func (in incident) cause() []string {
 }
 
 func (in incident) next() []string {
-	if in.finding == nil {
-		return nil
+	var out []string
+	for _, f := range in.todo {
+		line := "- " + plain(f.Title)
+		if f.Owner != nil {
+			line += ". Owner: " + plain(f.Owner.Name)
+		}
+		if f.DoneAt != nil {
+			line += ". Done: " + clock(*f.DoneAt)
+		}
+		out = append(out, line)
 	}
-	out := make([]string, len(in.finding.NextSteps))
-	for i, step := range in.finding.NextSteps {
-		out[i] = "- " + plain(step)
+	if in.finding != nil {
+		for _, step := range in.finding.NextSteps {
+			out = append(out, "- Suggested by the latest finding: "+plain(step))
+		}
 	}
 	return out
 }

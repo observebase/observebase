@@ -24,6 +24,7 @@ function inputOf(webhook: Webhook): WebhookInput {
     url: webhook.url,
     format: webhook.format,
     events: webhook.event_types,
+    allowPrivate: webhook.allow_private,
   }
 }
 
@@ -42,6 +43,7 @@ export function WebhookPanel({ mode, onClose, onCreated, trigger }: Props) {
       url: input.url,
       format: input.format,
       event_types: input.events,
+      allow_private: input.allowPrivate,
     }
     if (mode.kind === "add") {
       create.mutate(body, {

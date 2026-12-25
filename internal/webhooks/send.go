@@ -36,7 +36,12 @@ type attempt struct {
 	gone       bool
 }
 
-func deliver(ctx context.Context, sender Sender, at time.Time, address, secret, deliveryID, eventType string, body []byte) (attempt, error) {
+type destination struct {
+	url                   string
+	allowPrivate, granted bool
+}
+
+func deliver(ctx context.Context, sender Sender, at time.Time, to destination, secret, deliveryID, eventType string, body []byte) (attempt, error) {
 	header := http.Header{}
 	header.Set("Content-Type", "application/json")
 	header.Set("X-Observebase-Event", eventType)
@@ -44,7 +49,7 @@ func deliver(ctx context.Context, sender Sender, at time.Time, address, secret, 
 	header.Set("X-Observebase-Signature", signature(secret, at, body))
 
 	started := time.Now()
-	result, err := sender.Send(ctx, egress.SendRequest{Method: http.MethodPost, URL: address, Header: header, Body: body})
+	result, err := sender.Send(ctx, egress.SendRequest{Method: http.MethodPost, URL: to.url, Header: header, Body: body, Reach: egress.ReachFor(to.allowPrivate, to.granted)})
 	got := attempt{duration: time.Since(started), status: result.Status, retryAfter: result.RetryAfter}
 	if err != nil {
 		if ctx.Err() != nil {

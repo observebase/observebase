@@ -56,6 +56,7 @@ function webhook(
     url: "https://hooks.example.com/runs",
     format: "generic",
     event_types: ["run.failed"],
+    allow_private: false,
     owner: { ...grace, id: ada.id, label: "Ada Lovelace" },
     enabled: true,
     state: "sending",
@@ -308,6 +309,7 @@ describe("webhook problems", () => {
     url: " https://hooks.example.com/runs ",
     format: "generic",
     events: ["run.failed"],
+    allowPrivate: false,
   }
 
   it("trims and accepts a complete webhook", () => {
@@ -317,6 +319,14 @@ describe("webhook problems", () => {
       url: "https://hooks.example.com/runs",
     })
     expect(webhookProblems(valid)).toEqual({})
+  })
+
+  it("takes plain http and any port only once private addresses are allowed", () => {
+    const url = "http://hooks.corp.example:8080/x"
+    expect(webhookProblems({ ...valid, url, allowPrivate: true })).toEqual({})
+    expect(webhookProblems({ ...valid, url })).toEqual({
+      url: "The address must start with https://.",
+    })
   })
 
   it.each([
@@ -505,6 +515,11 @@ describe("Webhooks settings", () => {
       within(panel).getByRole("radio", { name: /Microsoft Teams/ })
     )
     await user.click(
+      within(panel).getByRole("checkbox", {
+        name: "Allow private network addresses",
+      })
+    )
+    await user.click(
       within(panel).getByRole("button", { name: "Show Agent runs events" })
     )
     await user.click(
@@ -532,6 +547,7 @@ describe("Webhooks settings", () => {
         "dashboard.undeleted",
         "run.failed",
       ],
+      allow_private: true,
     })
     expect(
       await screen.findByText("Signing secret for Deploys")

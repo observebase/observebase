@@ -73,7 +73,7 @@ var (
 	dsAccessKeys      = []string{"uid", "name", "requested_by"}
 	accountKeys       = []string{"name", "role", "takes_runs", "takes_a2a_tasks", "key_id", "key_name", "expires_at", "renamed", "description_changed"}
 	userKeys          = []string{"name", "email", "role", "from_role", "to_role", "manual", "source", "sessions", "grants"}
-	webhookKeys       = []string{"name", "host", "event_types", "changes", "url_changed"}
+	webhookKeys       = []string{"name", "host", "event_types", "changes", "url_changed", "private"}
 	grantKeys         = []string{"client", "user_id", "user_name", "mode", "reason"}
 	domainKeys        = []string{"domain"}
 	settingsKeys      = []string{"changed", "reset", "limits_changed"}

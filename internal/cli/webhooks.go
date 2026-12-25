@@ -15,12 +15,13 @@ const (
 )
 
 type webhooksOptions struct {
-	name       string
-	url        string
-	format     string
-	events     []string
-	assignedTo string
-	page       pageOptions
+	name         string
+	url          string
+	format       string
+	events       []string
+	assignedTo   string
+	allowPrivate bool
+	page         pageOptions
 
 	takeOwnership bool
 }
@@ -32,6 +33,7 @@ type webhookView struct {
 	Format         string   `json:"format"`
 	EventTypes     []string `json:"event_types"`
 	AssignedTo     *string  `json:"assigned_to"`
+	AllowPrivate   bool     `json:"allow_private"`
 	State          string   `json:"state"`
 	DisabledReason *string  `json:"disabled_reason"`
 	NextAttemptAt  string   `json:"next_attempt_at"`
@@ -100,9 +102,9 @@ func (a *app) webhooksListCommand() *cobra.Command {
 
 func (a *app) webhooksAddCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "add --name <name> --url <https address> --event <type> [--event <type> ...]",
+		Use:     "add --name <name> --url <address> --event <type> [--event <type> ...]",
 		Short:   "Create a webhook and print its signing secret once",
-		Long:    "add creates a webhook that posts the chosen activity event types to an https address.\nThe address's domain must already be on the outbound allowlist.\nThe signing secret is printed once and cannot be shown again; rotate it to get a new one.",
+		Long:    "add creates a webhook that posts the chosen activity event types to an https address.\nPass --allow-private for an address on a private network, over plain http or on another port.\nThe address's domain must already be on the outbound allowlist.\nThe signing secret is printed once and cannot be shown again; rotate it to get a new one.",
 		Example: "  observebase webhooks add --name \"Failed runs\" --url https://hooks.example.com/observebase --event run.failed",
 		Args:    noArgs,
 		RunE:    a.runWebhooksAdd,
@@ -113,7 +115,7 @@ func (a *app) webhooksAddCommand() *cobra.Command {
 
 func (a *app) webhooksUpdateCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "update <webhook id> [--name <name>] [--url <https address>] [--event <type> ...] [--assigned-to <agent>] [--take-ownership]",
+		Use:   "update <webhook id> [--name <name>] [--url <address>] [--event <type> ...] [--assigned-to <agent>] [--allow-private] [--take-ownership]",
 		Short: "Change a webhook's name, address, event types or owner",
 		Long:  "update changes only the fields you pass; --event replaces the whole list of event types.\nThe owner stays as it is unless you pass --take-ownership, which makes you the owner so the webhook sends what you can read, including your personal folder.",
 		Args:  exactArgs(1, "a webhook id"),
@@ -127,7 +129,8 @@ func (a *app) webhooksUpdateCommand() *cobra.Command {
 func (a *app) webhookFields(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.StringVar(&a.webhooks.name, "name", "", "the webhook's name")
-	flags.StringVar(&a.webhooks.url, "url", "", "the https address on port 443 that receives the events")
+	flags.StringVar(&a.webhooks.url, "url", "", "the address that receives the events: https on port 443, unless --allow-private is set")
+	flags.BoolVar(&a.webhooks.allowPrivate, "allow-private", false, "let the webhook reach a private address, use plain http and use any port")
 	flags.StringVar(&a.webhooks.format, "format", "", "the body to send: generic (the signed JSON envelope, the default), slack or teams")
 	flags.StringSliceVar(&a.webhooks.events, "event", nil, "an activity event type to send, such as run.failed; repeat for several")
 	flags.StringVar(&a.webhooks.assignedTo, "assigned-to", "", "send only run.* events of runs this agent took: agent:<id>, mcp:<id> or service_account:<id>")
@@ -234,6 +237,9 @@ func (a *app) runWebhooksAdd(cmd *cobra.Command, _ []string) error {
 	if opts.assignedTo != "" {
 		body["assigned_to"] = opts.assignedTo
 	}
+	if opts.allowPrivate {
+		body["allow_private"] = true
+	}
 	data, err := c.post(cmd.Context(), "webhooks", body)
 	if err != nil {
 		return err
@@ -263,11 +269,14 @@ func (a *app) runWebhooksUpdate(cmd *cobra.Command, args []string) error {
 	if flags.Changed("assigned-to") {
 		body["assigned_to"] = a.webhooks.assignedTo
 	}
+	if flags.Changed("allow-private") {
+		body["allow_private"] = a.webhooks.allowPrivate
+	}
 	if flags.Changed("take-ownership") && a.webhooks.takeOwnership {
 		body["owner"] = "me"
 	}
 	if len(body) == 0 {
-		return usagef("pass at least one of --name, --url, --format, --event, --assigned-to or --take-ownership")
+		return usagef("pass at least one of --name, --url, --format, --event, --assigned-to, --allow-private or --take-ownership")
 	}
 	return a.patchWebhook(cmd, id, body, "Updated")
 }
@@ -445,6 +454,9 @@ func printWebhook(out *output, w webhookView) {
 	}
 	if w.AssignedTo != nil {
 		fields = append(fields, [2]string{"Assigned to", text(*w.AssignedTo)})
+	}
+	if w.AllowPrivate {
+		fields = append(fields, [2]string{"Private", "allowed"})
 	}
 	out.fields(append(fields, [2]string{"Owner", text(w.Owner.String())}, [2]string{"Status", webhookStatus(w)}))
 }

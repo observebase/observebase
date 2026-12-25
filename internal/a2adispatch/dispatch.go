@@ -278,7 +278,7 @@ func (d *Dispatcher) dial(ctx context.Context, row dbsqlc.Agent) (a2a.Agent, a2a
 	if err != nil {
 		return nil, a2a.Card{}, err
 	}
-	agent, err := a2a.Dial(ctx, d.egress, card, a2a.Options{Auth: auth, Reach: studio.A2AReach(row.AllowPrivate, row.PrivateGranted)})
+	agent, err := a2a.Dial(ctx, d.egress, card, a2a.Options{Auth: auth, Reach: egress.ReachFor(row.AllowPrivate, row.PrivateGranted)})
 	if err != nil {
 		return nil, a2a.Card{}, err
 	}
@@ -307,7 +307,7 @@ func (d *Dispatcher) probe(ctx context.Context, row dbsqlc.Agent) {
 	if !d.known.For(ctx).probeDue(row.ID, d.now()) {
 		return
 	}
-	if _, err := a2a.FetchCard(ctx, d.egress, row.CardUrl.String, studio.A2AReach(row.AllowPrivate, row.PrivateGranted)); err != nil {
+	if _, err := a2a.FetchCard(ctx, d.egress, row.CardUrl.String, egress.ReachFor(row.AllowPrivate, row.PrivateGranted)); err != nil {
 		return
 	}
 	d.reachable(ctx, row, true)

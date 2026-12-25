@@ -50,6 +50,10 @@ func Observation(base *url.URL, id string) string {
 	return join(base, "o", id)
 }
 
+func ActionRequest(base *url.URL, id string) string {
+	return join(base, "action-requests", id)
+}
+
 func Alert(base *url.URL, id string) string {
 	return join(base, "alerts", id)
 }
@@ -94,12 +98,12 @@ func withQuery(address string, query url.Values) string {
 }
 
 func join(base *url.URL, segments ...string) string {
+	escaped := make([]string, len(segments))
+	for i, s := range segments {
+		escaped[i] = url.PathEscape(s)
+	}
 	if base == nil {
-		escaped := make([]string, len(segments))
-		for i, s := range segments {
-			escaped[i] = url.PathEscape(s)
-		}
 		return "/" + strings.Join(escaped, "/")
 	}
-	return base.JoinPath(segments...).String()
+	return base.JoinPath(escaped...).String() //nolint:gosec // every segment is escaped above
 }

@@ -144,7 +144,10 @@ func runPathServer(t *testing.T, set extension.Set, prepare func(*dbtest.Databas
 	t.Cleanup(func() {
 		stop()
 		select {
-		case <-done:
+		case err := <-done:
+			if err != nil {
+				t.Errorf("the server stopped with %v", err)
+			}
 		case <-time.After(time.Minute):
 			t.Error("the server did not stop")
 		}

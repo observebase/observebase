@@ -32,11 +32,13 @@ import {
 } from "./blocks/block-inspect"
 import { PageRangeContext } from "./blocks/block-data"
 import { observationIsMissing } from "./errors"
+import { FollowUps } from "./follow-ups"
 import { MovePanel } from "./move-panel"
 import { ObservationDiscussion } from "./observation-discussion"
 import { ObservationHeader, ObservationTitle } from "./observation-header"
 import type { RcaAction } from "./observation-menu"
 import { ObservationPanel } from "./observation-panel"
+import { ObservationTimeline } from "./observation-timeline"
 import { panelHiddenByChoice, rememberPanelHidden } from "./panel-preference"
 import {
   useObservation,
@@ -303,6 +305,10 @@ function LoadedObservation({
           onClose={onClosePane}
         >
           <ObservationTitle envelope={envelope} />
+          <ObservationTimeline
+            observation={observation}
+            onShowBlock={onShowBlock}
+          />
           <BlockEditorContext value={canAdd ? blockEditor : null}>
             <PageRangeContext value={pageRange}>
               <BlockInspectContext value={inspect.context}>
@@ -340,6 +346,10 @@ function LoadedObservation({
               />
             ) : null}
           </BlockEditorContext>
+          <FollowUps
+            observationId={observation.id}
+            canEdit={permissions.edit}
+          />
         </ObservationPanel>
       ) : null}
       {editing !== null ? (

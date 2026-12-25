@@ -533,6 +533,44 @@ describe("RequestTurn", () => {
     expect(screen.getByText("Last steps")).toBeVisible()
   })
 
+  it("shows the call that a run asked to have approved", async () => {
+    const asked = run({
+      kind: "investigate",
+      investigation: true,
+      result_kind: "observation",
+      finding: finding({ observation_id: "o1" }),
+      steps: [step({ tool: "propose_action", message: "Asked for approval" })],
+    })
+    fakeApi({
+      "GET /runs/r1": { request: asked },
+      "GET /action-requests": {
+        action_requests: [
+          fixture(componentSchemas.ActionRequest, {
+            id: "0a1b2c3d-0000-4000-8000-0000000000a1",
+            state: "waiting",
+            tool: "restart_pod",
+            source: {
+              uid: "ops",
+              name: "Cluster tools",
+              host: "ops.example.com",
+            },
+            arguments: "{}",
+            requested_by: { kind: "user", id: editor.id, name: editor.name },
+            allowed_actions: ["approve", "reject"],
+          }),
+        ],
+        next_cursor: null,
+      },
+    })
+    await renderSignedIn(turn(asked))
+    expect(
+      await screen.findByRole("region", { name: "restart_pod" })
+    ).toBeVisible()
+    expect(
+      screen.getByRole("button", { name: "Approve and run" })
+    ).toBeEnabled()
+  })
+
   it("opens the steps of a finished investigation and copies its id", async () => {
     const done = run({
       kind: "investigate",

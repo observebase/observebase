@@ -224,6 +224,7 @@ func toolDeps(a *agentServices) tools.Deps {
 		DraftAsker:     a.drafts,
 		Links:          a.links,
 		MCPSources:     a.mcpSources,
+		Actions:        a.actionRequests,
 		Models:         a.providers,
 		PublicLinks:    a.publicLinks,
 		Logger:         a.logger,

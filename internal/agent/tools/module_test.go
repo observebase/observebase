@@ -90,7 +90,7 @@ func TestAFeaturesToolsAreUnknownOnlyWhileThatFeatureIsOff(t *testing.T) {
 	t.Parallel()
 	ctx := auth.WithPrincipal(context.Background(), user(auth.RoleViewer))
 	off, on := func(context.Context) bool { return false }, func(context.Context) bool { return true }
-	publicLinks, sources := []string{nameCreatePublicLink, nameListPublicLinks}, []string{nameCallMCPTool, nameFindMCPTools, nameListMCPSources}
+	publicLinks, sources := []string{nameCreatePublicLink, nameListPublicLinks}, []string{nameCallMCPTool, nameFindMCPTools, nameGetActionRequest, nameListMCPSources, nameProposeAction}
 	for name, tc := range map[string]struct {
 		deps Deps
 		gone []string

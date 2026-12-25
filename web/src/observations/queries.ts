@@ -596,25 +596,33 @@ export function useObservationLive(
 ) {
   const queryClient = useQueryClient()
   const discussion = threadKeys.list(`observation:${observation.id}`)
+  const timeline = observationKeys.timeline(observation.id)
+  const followUps = observationKeys.followUps(observation.id)
   useActivitySubscription({
     folderId: observation.folder_id,
     onEvent: (event) => {
       const touched = touchesObservation(event, observation)
+      if (touched !== null) {
+        void queryClient.invalidateQueries({ queryKey: timeline })
+      }
       if (touched === "observation" || touched === "both") {
         void queryClient.invalidateQueries({
           queryKey: observationKeys.one(observation.id),
           exact: true,
         })
+        void queryClient.invalidateQueries({ queryKey: followUps })
       }
       if (touched === "discussion" || touched === "both") {
         void queryClient.invalidateQueries({ queryKey: discussion })
       }
     },
     onGap: () => {
+      void queryClient.invalidateQueries({ queryKey: timeline })
       void queryClient.invalidateQueries({
         queryKey: observationKeys.one(observation.id),
         exact: true,
       })
+      void queryClient.invalidateQueries({ queryKey: followUps })
       void queryClient.invalidateQueries({ queryKey: discussion })
     },
   })

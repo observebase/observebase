@@ -168,6 +168,11 @@ const schemaProposalWaitingFor = z.strictObject({ kind: z.enum(["requester","edi
 const schemaProposalQueryCheck = z.strictObject({ checked_panels: z.number(), panels_with_data: z.number() })
 const schemaProposal = z.strictObject({ id: z.string(), dashboard_id: z.string(), state: z.enum(["open","merged","discarded"]), title: z.string(), revision: z.number(), base_version: z.number(), summary: z.string(), author: schemaAuthor, actor: schemaActor, origin: z.nullable(z.enum(["web","cli","mcp","api"])), origin_client: z.nullable(z.string()), run_id: z.nullable(z.string()), awaits: z.enum(["requester","editors"]), created_at: z.string(), updated_at: z.string(), closed_at: z.nullable(z.string()), closed_by: z.nullable(schemaAuthor), close_reason: z.nullable(z.string()), merged_version: z.nullable(z.number()), behind: z.boolean(), latest_version: z.number(), allowed_actions: z.array(z.enum(["update","merge","discard"])), spec: z.record(z.string(), z.unknown()), changes: z.array(schemaProposalChange), diff: z.array(schemaSpecChange), conflicts: z.array(schemaMergeConflict), mergeability: z.nullable(z.enum(["current","behind_clean","behind_conflicting","blocked"])), target_version: z.nullable(z.number()), panel_counts: schemaProposalPanelCounts, panel_changes: z.array(schemaProposalPanelChange), waiting_for: z.nullable(schemaProposalWaitingFor), query_check: z.nullable(schemaProposalQueryCheck) })
 const schemaProposalList = z.strictObject({ proposals: z.array(schemaProposalSummary), next_cursor: z.nullable(z.string()) })
+const schemaKnowledgeContent = z.strictObject({ kind: z.enum(["runbook","lesson"]), title: z.string(), body: z.string(), services: z.exactOptional(z.array(z.string())) })
+const schemaKnowledgeSummary = z.strictObject({ id: z.string(), kind: z.enum(["runbook","lesson"]), title: z.string(), services: z.array(z.string()), version: z.number(), author: schemaActor, approved_by: z.nullable(z.string()), source_path: z.nullable(z.string()), source_gone: z.boolean(), created_at: z.string(), updated_at: z.string(), allowed_actions: z.array(z.enum(["edit","delete","suggest"])) })
+const schemaKnowledgeEntry = z.strictObject({ id: z.string(), kind: z.enum(["runbook","lesson"]), title: z.string(), services: z.array(z.string()), version: z.number(), author: schemaActor, approved_by: z.nullable(z.string()), source_path: z.nullable(z.string()), source_gone: z.boolean(), created_at: z.string(), updated_at: z.string(), allowed_actions: z.array(z.enum(["edit","delete","suggest"])), body: z.string() })
+const schemaKnowledgeList = z.strictObject({ knowledge: z.array(schemaKnowledgeSummary), next_cursor: z.nullable(z.string()), can_create: z.boolean(), can_suggest: z.boolean() })
+const schemaKnowledgeChanged = z.strictObject({ error: z.string(), code: z.literal("knowledge_changed"), version: z.number() })
 const schemaProposalCreated = z.strictObject({ outcome: z.literal("proposed"), proposal_id: z.string(), revision: z.number(), opened: z.boolean() })
 const schemaMergeChoice = z.strictObject({ kind: z.enum(["panel","variable","setting"]), id: z.string(), take: z.enum(["ours","theirs"]) })
 const schemaMergeProposalRequest = z.strictObject({ revision: z.number(), choices: z.exactOptional(z.array(schemaMergeChoice)) })
@@ -681,6 +686,11 @@ export const componentSchemas = {
   ProposalQueryCheck: schemaProposalQueryCheck,
   Proposal: schemaProposal,
   ProposalList: schemaProposalList,
+  KnowledgeContent: schemaKnowledgeContent,
+  KnowledgeSummary: schemaKnowledgeSummary,
+  KnowledgeEntry: schemaKnowledgeEntry,
+  KnowledgeList: schemaKnowledgeList,
+  KnowledgeChanged: schemaKnowledgeChanged,
   ProposalCreated: schemaProposalCreated,
   MergeChoice: schemaMergeChoice,
   MergeProposalRequest: schemaMergeProposalRequest,
@@ -1104,6 +1114,8 @@ export const responseSchemas = {
   "/dashboards/{id}/duplicate": { post: { 201: schemaDashboardWithVersion, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaError, schemaRestrictedContentError]), 413: schemaError, 422: schemaValidationError, 500: schemaError } },
   "/dashboards/{id}/diff": { get: { 200: z.strictObject({ from: z.number(), to: z.number(), changes: z.array(schemaSpecChange) }), 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/dashboards/{id}/proposals": { get: { 200: schemaProposalList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
+  "/knowledge": { get: { 200: schemaKnowledgeList, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, post: { 201: schemaKnowledgeEntry, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
+  "/knowledge/{id}": { get: { 200: schemaKnowledgeEntry, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError }, delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError }, patch: { 200: schemaKnowledgeEntry, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaKnowledgeChanged, schemaError]), 413: schemaError, 422: schemaError, 500: schemaError } },
   "/proposals/{id}": { get: { 200: schemaProposal, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
   "/proposals/{id}/merge": { post: { 200: schemaProposalSummary, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaVersionConflict, schemaProposalChanged, schemaInvalidTransition, schemaRestrictedContentError]), 413: schemaError, 422: schemaValidationError, 500: schemaError } },
   "/proposals/{id}/discard": { post: { 200: schemaProposalSummary, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaProposalChanged, schemaInvalidTransition]), 500: schemaError } },

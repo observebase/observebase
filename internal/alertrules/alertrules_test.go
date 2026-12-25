@@ -123,8 +123,8 @@ func (e *env) wantAlerts(want ...string) {
 }
 
 const (
-	checkoutFiring   = "alert_rule|Errors|Errors|checkout|critical|firing|error_rate is 7. The rule fires when it is above 5."
-	checkoutResolved = "alert_rule|Errors|Errors|checkout|critical|resolved|error_rate is 7. The rule fires when it is above 5."
+	checkoutFiring   = "alert_rule|Errors|Errors|checkout|critical|firing|Error rate is 7%. The rule fires when it is above 5%."
+	checkoutResolved = "alert_rule|Errors|Errors|checkout|critical|resolved|Error rate is 7%. The rule fires when it is above 5%."
 )
 
 func TestARuleOpensAndResolvesOneAlertForEachService(t *testing.T) {
@@ -151,7 +151,7 @@ func TestARuleOpensAndResolvesOneAlertForEachService(t *testing.T) {
 	if got := e.check(time.Minute-time.Millisecond, map[string]float64{"checkout": 1}); got.Status != StatusOK {
 		t.Fatalf("last check = %+v", got)
 	}
-	if got := e.alerts(); len(got) != 1 || !strings.Contains(got[0], "|resolved|error_rate is 1.") {
+	if got := e.alerts(); len(got) != 1 || !strings.Contains(got[0], "|resolved|Error rate is 1%.") {
 		t.Errorf("alerts = %q", got)
 	}
 }

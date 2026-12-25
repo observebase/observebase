@@ -12,8 +12,9 @@ import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
-import { safeUrl } from "@/panels/text/safe-url"
+import { safeUrl, webAddress } from "@/panels/text/safe-url"
 
+import { AlertService } from "./alert-service"
 import { alertStatus, type Alert } from "./alert-view"
 import { alertQuery } from "./queries"
 
@@ -86,7 +87,13 @@ function LoadedAlert({ alert }: { alert: Alert }) {
           <StatusLabel tone={status.tone}>{status.label}</StatusLabel>
         </Fact>
         <Fact label="Severity">{alert.severity ?? "Not set"}</Fact>
-        <Fact label="Service">{alert.service ?? "Not set"}</Fact>
+        <Fact label="Service">
+          {alert.service === null ? (
+            "Not set"
+          ) : (
+            <AlertService name={alert.service} />
+          )}
+        </Fact>
         <Fact label="Sent by">{alert.source.name}</Fact>
         <Fact label="Fired">
           <RelativeTime iso={alert.started_at} />
@@ -139,11 +146,27 @@ function Pairs({
           >
             <dt className="wrap-anywhere text-muted-foreground">{name}</dt>
             <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap">
-              {value}
+              <PairValue value={value} />
             </dd>
           </div>
         ))}
       </dl>
     </section>
+  )
+}
+
+function PairValue({ value }: { value: string }) {
+  const address = webAddress(value)
+  if (address === null) return value
+  return (
+    <a
+      href={address}
+      target="_blank"
+      rel="noreferrer"
+      className="underline underline-offset-4"
+    >
+      {value}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
   )
 }

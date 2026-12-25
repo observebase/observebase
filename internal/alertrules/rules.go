@@ -122,7 +122,7 @@ type sample struct {
 type source interface {
 	clean(ctx context.Context, raw json.RawMessage, comparison string) (json.RawMessage, error)
 	read(ctx context.Context, raw json.RawMessage, now time.Time) ([]sample, error)
-	describe(raw json.RawMessage) (what string, where map[string]string)
+	describe(raw json.RawMessage) (what, unit string, where map[string]string)
 }
 
 type SignalReader interface {

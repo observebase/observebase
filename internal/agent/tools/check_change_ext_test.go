@@ -19,7 +19,7 @@ func TestCheckChangeNamesTheServicesAndWhatIsKnownAboutThem(t *testing.T) {
 	w.db.Exec(t, fmt.Sprintf(`INSERT INTO service_dependencies (workspace_id, caller_id, callee_id, datasource_uid, first_seen_at, last_seen_at)
 		SELECT s.workspace_id, w.id, s.id, '%s', now(), now() FROM services s, services w WHERE w.name = 'web' AND s.name = 'checkout'`, uid))
 	w.db.Exec(t, `INSERT INTO alerts (workspace_id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, started_at)
-		VALUES (`+workspace+`, 'service_account', gen_random_uuid(), 'Alertmanager', 'a', 'Checkout is slow', '', 'critical', 'checkout', '{}', '{}', now())`)
+		VALUES (`+workspace+`, 'service_account', gen_random_uuid(), 'Alertmanager', 'a', 'Checkout is slow', '', 'critical', 'Checkout', '{}', '{}', now())`)
 	w.db.Exec(t, `INSERT INTO knowledge (workspace_id, kind, title, body, services, created_by_kind, created_by_id, created_by_name, approved_by_id, approved_by_name)
 		VALUES (`+workspace+`, 'lesson', 'A full pool stops checkout', 'Raise the limit first.', '{checkout}', 'user', gen_random_uuid(), 'Ada', gen_random_uuid(), 'Ada')`)
 

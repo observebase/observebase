@@ -24,6 +24,15 @@ func TestAChangeMatchesTheServicesWhoseLinksHoldItsPaths(t *testing.T) {
 	}
 	want(t, "service", found.Matches[0].Service.Name, "checkout")
 	want(t, "paths", found.Matches[0].Paths, []string{"services/checkout/pool.go"})
+	for _, same := range []struct{ link, repository string }{
+		{"https://git.example.com:8443/acme/billing", "https://git.example.com:8443/acme/billing"},
+		{"https://git.example.com/acme/My%20Shop", "https://git.example.com/acme/My%20Shop.git"},
+	} {
+		w.do("editor", http.MethodPost, "", `{"name":"`+same.link[len(same.link)-4:]+`","links":[{"title":"Code","url":"`+same.link+`"}]}`, http.StatusCreated)
+		if found, err := w.directory.OfCode(t.Context(), same.repository, []string{"a.go"}); err != nil || len(found.Matches) != 1 {
+			t.Errorf("%s = %+v, %v", same.repository, found, err)
+		}
+	}
 	want(t, "unmatched", found.Unmatched, []string{"README.md"})
 
 	for name, in := range map[string]struct {

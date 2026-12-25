@@ -26,7 +26,7 @@ SELECT * FROM alerts WHERE id = @id;
 SELECT * FROM alerts
 WHERE (@state::text = '' OR state = @state::text)
   AND (@severity::text = '' OR severity = @severity::text)
-  AND (@service::text = '' OR service = @service::text)
+  AND (@service::text = '' OR lower(service) = lower(@service::text))
   AND (sqlc.narg('cursor_time')::timestamptz IS NULL
     OR (started_at, id) < (sqlc.narg('cursor_time')::timestamptz, sqlc.narg('cursor_id')::uuid))
 ORDER BY started_at DESC, id DESC

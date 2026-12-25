@@ -9,15 +9,18 @@ import (
 func TestARepositoryIsReadFromEveryUsualAddress(t *testing.T) {
 	t.Parallel()
 	for address, want := range map[string]string{
-		"https://github.com/Acme/Shop":                   "github.com/acme/shop",
-		"https://github.com/acme/shop.git":               "github.com/acme/shop",
-		"https://grace@github.com/acme/shop/":            "github.com/acme/shop",
-		"git@github.com:acme/shop.git":                   "github.com/acme/shop",
-		"ssh://git@git.example.com:2222/acme/shop.git":   "git.example.com/acme/shop",
-		"https://gitlab.example.com/acme/platform/shop/": "gitlab.example.com/acme/platform/shop",
-		"https://github.com":                             "",
-		"shop":                                           "",
-		"":                                               "",
+		"https://github.com/Acme/Shop":                       "github.com/acme/shop",
+		"https://github.com/acme/shop.git":                   "github.com/acme/shop",
+		"https://grace@github.com/acme/shop/":                "github.com/acme/shop",
+		"git@github.com:acme/shop.git":                       "github.com/acme/shop",
+		"ssh://git@git.example.com:2222/acme/shop.git":       "git.example.com/acme/shop",
+		"https://gitlab.example.com/acme/platform/shop/":     "gitlab.example.com/acme/platform/shop",
+		"https://github.com/acme/shop/tree/main/web":         "github.com/acme/shop",
+		"https://gitlab.example.com/a/shop/-/blob/main/x.go": "gitlab.example.com/a/shop",
+		"https://git.example.com:8443/acme/shop":             "git.example.com/acme/shop",
+		"https://github.com":                                 "",
+		"shop":                                               "",
+		"":                                                   "",
 	} {
 		if got, ok := repositoryOf(address); got != want || ok != (want != "") {
 			t.Errorf("%q = %q, want %q", address, got, want)
@@ -40,6 +43,11 @@ func TestALinkHoldsOnlyThePathsBelowIt(t *testing.T) {
 		{"https://github.com/acme/shop/-/tree/main/services/web", "services/web/main.go", true},
 		{"https://github.com/acme/shop/src/branch/main/services/web", "services/web/main.go", true},
 		{"https://github.com/acme/shop/src/main/services/web", "services/web/main.go", true},
+		{"https://github.com/acme/shop/src/commit/4b0e6d9/services/web", "services/web/main.go", true},
+		{"https://github.com/acme/shop/src/tag/v1.2/services/web", "docs/web.md", false},
+		{"https://github.com/acme/shop/tree/main/services/web", "services", true},
+		{"https://github.com/acme/shop/tree/main/services/web", "service", false},
+		{"https://github.com:8443/acme/shop/tree/main/services/web", "services/web/main.go", true},
 		{"https://github.com/acme/shop/blob/main/docs/web.md", "docs/web.md", true},
 		{"https://github.com/acme/shop/blob/main/docs/web.md", "services/web/main.go", false},
 		{"https://github.com/acme/shop/tree/main/services/web", "services/website/main.go", false},

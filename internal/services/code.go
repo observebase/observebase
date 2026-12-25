@@ -19,7 +19,8 @@ const (
 
 var (
 	shortSSHAddress = regexp.MustCompile(`^[^/@\s]+@([^/:\s]+):(.+)$`)
-	folderOfALink   = regexp.MustCompile(`^(?:-/)?(?:tree|blob|src/branch|src)/[^/]+(?:/(.*))?$`)
+	folderOfALink   = regexp.MustCompile(`^(?:-/)?(?:tree|blob|src/branch|src/commit|src/tag|src)/[^/]+(?:/(.*))?$`)
+	insideARepo     = regexp.MustCompile(`/(?:-|tree|blob|src/branch|src/commit|src/tag)/.*$`)
 )
 
 type CodeMatch struct {
@@ -42,7 +43,7 @@ func (d *Directory) OfCode(ctx context.Context, repository string, changed []str
 	if err != nil {
 		return CodeMatches{}, err
 	}
-	linked, err := d.read(ctx, dbsqlc.ListServicesParams{Datasources: d.readable(ctx), Linked: repo, RowLimit: maxLinkedToARepo + 1})
+	linked, err := d.read(ctx, dbsqlc.ListServicesParams{Datasources: d.readable(ctx), Linked: linkText(repo), RowLimit: maxLinkedToARepo + 1})
 	if err != nil {
 		return CodeMatches{}, err
 	}
@@ -89,11 +90,15 @@ func repositoryOf(address string) (string, bool) {
 	if err != nil || u.Hostname() == "" {
 		return "", false
 	}
-	inside := strings.TrimSuffix(strings.Trim(u.Path, "/"), ".git")
+	inside := strings.TrimSuffix(insideARepo.ReplaceAllString(strings.Trim(u.Path, "/"), ""), ".git")
 	if inside == "" {
 		return "", false
 	}
 	return strings.ToLower(u.Hostname() + "/" + inside), true
+}
+
+func linkText(repo string) string {
+	return "/" + strings.ToLower(url.PathEscape(path.Base(repo)))
 }
 
 func (l Link) holds(repo, changed string) bool {
@@ -113,5 +118,5 @@ func (l Link) holds(repo, changed string) bool {
 	if m == nil || rest[0] != '/' {
 		return false
 	}
-	return m[1] == "" || changed == m[1] || strings.HasPrefix(changed, m[1]+"/")
+	return m[1] == "" || changed == m[1] || strings.HasPrefix(changed, m[1]+"/") || strings.HasPrefix(m[1], changed+"/")
 }

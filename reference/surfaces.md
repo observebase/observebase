@@ -358,12 +358,12 @@ Every path is under `/api/v1`.
 | `POST /invites` | Human-only: [Administration](#administration) | `observebase users invite` |
 | `DELETE /invites/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase users uninvite` |
 | `GET /jobs` | Human-only: [Administration](#administration) | Planned |
-| `GET /knowledge` | `list_knowledge` | Planned |
+| `GET /knowledge` | `list_knowledge` | `observebase knowledge list` |
 | `POST /knowledge` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
-| `GET /knowledge/proposals` | Planned | Planned |
+| `GET /knowledge/proposals` | Planned | `observebase knowledge proposals` |
 | `POST /knowledge/proposals` | `suggest_knowledge` | Planned |
 | `DELETE /knowledge/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
-| `GET /knowledge/{id}` | `get_knowledge` | Planned |
+| `GET /knowledge/{id}` | `get_knowledge` | `observebase knowledge show` |
 | `PATCH /knowledge/{id}` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
 | `GET /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
 | `POST /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Human-only: [The Enterprise license](#the-enterprise-license) |

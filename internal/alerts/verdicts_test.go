@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/folders/foldertest"
 	"github.com/observebase/observebase/internal/objects"
@@ -92,6 +93,16 @@ func TestAVerdictIsKeptAndToldWithoutItsReason(t *testing.T) {
 		t.Errorf("card = %q, %v", card.Text, err)
 	}
 
+	e.d.Exec(t, `UPDATE folders SET admins_only = true WHERE title = 'Checkout'`)
+	admin := auth.Principal{Kind: e.as.Kind, ID: e.as.ID, Name: "ada", Role: auth.RoleAdmin}
+	if given, err := e.service.Verdicts(t.Context(), admin, id); err != nil || len(given) != 1 {
+		t.Errorf("an Admin reads %+v, %v, want the verdict in the Admin-only folder", given, err)
+	}
+	if card, err := e.service.Objects()[0].Card(t.Context(), admin, objects.Ref{Kind: ObjectKind, ID: id.String()}, 0); err != nil || strings.Contains(card.Text, "within the hour") {
+		t.Errorf("card = %q, %v, want no Admin-only verdict", card.Text, err)
+	}
+	e.d.Exec(t, `UPDATE folders SET admins_only = false WHERE title = 'Checkout'`)
+
 	e.d.Exec(t, `UPDATE observation_blocks SET state = 'requested'`)
 	if given, err := e.service.Verdicts(t.Context(), e.as, id); err != nil || len(given) != 0 {
 		t.Errorf("the verdict of a block that isn't live is read as %+v, %v", given, err)
@@ -106,5 +117,32 @@ func TestAVerdictIsKeptAndToldWithoutItsReason(t *testing.T) {
 	e.d.Exec(t, `DROP TABLE alerts CASCADE`)
 	if err := GiveVerdict(t.Context(), e.d.Queries(), by, VerdictOn{AlertID: id, Verdict: verdict}, run, observation); err == nil {
 		t.Error("a verdict was given without the alerts")
+	}
+}
+
+func TestAVerdictThatOnlyAdminsReadIsNotTold(t *testing.T) {
+	t.Parallel()
+	e := newAPI(t, slog.DiscardHandler)
+	e.post(firing("DiskFull", "2026-12-25T10:00:00Z"))
+	id, err := db.ParseUUID(e.list(Query{})[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foldertest.Open(t, e.d, "Checkout")
+	run, observation := e.runInAnObservation()
+	on := VerdictOn{AlertID: id, Verdict: Verdict{Action: ActNow, Reason: "The disk fills within the hour."}}
+	by := actor.Of(e.as, origin.Origin{}, "")
+	if err := GiveVerdict(t.Context(), e.d.Queries(), by, on, run, pgtype.UUID{}); err != nil {
+		t.Errorf("a finding outside an observation failed: %v", err)
+	}
+	e.d.Exec(t, `UPDATE runs SET read_restricted = true`)
+	if err := GiveVerdict(t.Context(), e.d.Queries(), by, on, run, observation); err != nil {
+		t.Fatal(err)
+	}
+	if told := strings.Join(e.events(), " "); strings.Contains(told, "verdict") {
+		t.Errorf("events = %s", told)
+	}
+	if given, err := e.service.Verdicts(t.Context(), e.as, id); err != nil || len(given) != 0 {
+		t.Errorf("a Commenter reads %+v, %v", given, err)
 	}
 }

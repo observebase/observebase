@@ -167,17 +167,18 @@ FROM alert_verdicts v
 JOIN runs r ON r.id = v.run_id
 JOIN live_observations o ON o.id = r.observation_id AND o.folder_id = ANY($1::uuid[])
   AND EXISTS (SELECT 1 FROM observation_blocks b WHERE b.observation_id = o.id AND b.run_id = r.id AND b.state = 'live')
+JOIN folders f ON f.id = o.folder_id
 LEFT JOIN agents g ON g.id = r.agent_id
-WHERE v.alert_id = $2 AND ($3::boolean OR NOT run_answer_kept_with_admins(r.id, '{}'))
+WHERE v.alert_id = $2 AND ($3::boolean OR NOT (f.admins_only OR run_answer_kept_with_admins(r.id, '{}')))
 ORDER BY v.created_at DESC, v.run_id
 LIMIT $4
 `
 
 type ListAlertVerdictsParams struct {
-	Folders     []pgtype.UUID
-	AlertID     pgtype.UUID
-	CallerAdmin bool
-	RowLimit    int32
+	Folders      []pgtype.UUID
+	AlertID      pgtype.UUID
+	AdminOnlyToo bool
+	RowLimit     int32
 }
 
 type ListAlertVerdictsRow struct {
@@ -193,7 +194,7 @@ func (q *Queries) ListAlertVerdicts(ctx context.Context, arg ListAlertVerdictsPa
 	rows, err := q.db.Query(ctx, listAlertVerdicts,
 		arg.Folders,
 		arg.AlertID,
-		arg.CallerAdmin,
+		arg.AdminOnlyToo,
 		arg.RowLimit,
 	)
 	if err != nil {

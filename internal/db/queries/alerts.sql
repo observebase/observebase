@@ -46,7 +46,8 @@ FROM alert_verdicts v
 JOIN runs r ON r.id = v.run_id
 JOIN live_observations o ON o.id = r.observation_id AND o.folder_id = ANY(@folders::uuid[])
   AND EXISTS (SELECT 1 FROM observation_blocks b WHERE b.observation_id = o.id AND b.run_id = r.id AND b.state = 'live')
+JOIN folders f ON f.id = o.folder_id
 LEFT JOIN agents g ON g.id = r.agent_id
-WHERE v.alert_id = @alert_id AND (@caller_admin::boolean OR NOT run_answer_kept_with_admins(r.id, '{}'))
+WHERE v.alert_id = @alert_id AND (@admin_only_too::boolean OR NOT (f.admins_only OR run_answer_kept_with_admins(r.id, '{}')))
 ORDER BY v.created_at DESC, v.run_id
 LIMIT @row_limit;

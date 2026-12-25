@@ -38,7 +38,7 @@ func (k alertObjects) Card(ctx context.Context, by auth.Principal, ref objects.R
 	if err != nil {
 		return objects.Card{}, err
 	}
-	verdicts, err := k.s.Verdicts(ctx, by, id)
+	verdicts, err := k.s.verdicts(ctx, by, id, false)
 	if err != nil {
 		return objects.Card{}, err
 	}

@@ -98,6 +98,9 @@ func TestARunThatAnAlertStartedEndsWithAVerdictForThoseWhoSeeItsFinding(t *testi
 	if given, err := service.Verdicts(t.Context(), w.admin, alert); err != nil || len(given) != 1 {
 		t.Errorf("an Admin reads %+v, %v, want the verdict", given, err)
 	}
+	if seen := w.ok(w.admin, "describe", card); strings.Contains(seen.raw, "nine days") {
+		t.Errorf("a card without the Admin-only mark shows an Admin-only verdict: %s", seen.raw)
+	}
 	w.exec(`UPDATE runs SET read_restricted = false WHERE id = $1`, runID)
 
 	w.exec(`UPDATE observations SET folder_id = $2 WHERE id = $1`, created.str("observation_id"), w.privateFolder(w.editor))

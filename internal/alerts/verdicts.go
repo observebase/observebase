@@ -64,6 +64,9 @@ func (v Verdict) Check() (Verdict, error) {
 }
 
 func GiveVerdict(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, on VerdictOn, runID, observationID pgtype.UUID) error {
+	if !observationID.Valid {
+		return nil
+	}
 	alert, err := q.GetAlert(ctx, on.AlertID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -74,6 +77,9 @@ func GiveVerdict(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, on Verd
 	if err := q.InsertAlertVerdict(ctx, dbsqlc.InsertAlertVerdictParams{RunID: runID, AlertID: alert.ID, Verdict: on.Verdict.Action, Reason: on.Verdict.Reason}); err != nil {
 		return fmt.Errorf("store a verdict: %w", err)
 	}
+	if kept, err := folders.RunAnswerKeptWithAdmins(ctx, q, runID); err != nil || kept {
+		return err
+	}
 	_, err = activity.Append(ctx, q, activity.Entry{
 		Type: activity.TypeAlertVerdictGiven, TargetID: alert.ID, Owner: activity.OnObservation(observationID), Actor: by,
 		Data: verdictEvent{eventData: eventDataOf(alert), Verdict: on.Verdict.Action, RunID: runID.String()},
@@ -82,11 +88,15 @@ func GiveVerdict(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, on Verd
 }
 
 func (s *Service) Verdicts(ctx context.Context, by auth.Principal, id pgtype.UUID) ([]Given, error) {
+	return s.verdicts(ctx, by, id, by.Role.AtLeast(auth.RoleAdmin))
+}
+
+func (s *Service) verdicts(ctx context.Context, by auth.Principal, id pgtype.UUID, adminOnlyToo bool) ([]Given, error) {
 	levels, err := s.access.Levels(ctx, by)
 	if err != nil && !errors.Is(err, folders.ErrForbidden) {
 		return nil, err
 	}
-	rows, err := s.store.db.Queries().ListAlertVerdicts(ctx, dbsqlc.ListAlertVerdictsParams{AlertID: id, Folders: levels.Visible(), CallerAdmin: by.Role.AtLeast(auth.RoleAdmin), RowLimit: maxVerdicts})
+	rows, err := s.store.db.Queries().ListAlertVerdicts(ctx, dbsqlc.ListAlertVerdictsParams{AlertID: id, Folders: levels.Visible(), AdminOnlyToo: adminOnlyToo, RowLimit: maxVerdicts})
 	if err != nil {
 		return nil, fmt.Errorf("list the verdicts on an alert: %w", err)
 	}

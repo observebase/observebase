@@ -554,6 +554,7 @@ These MCP tools have no API operation of their own.
 | Tool | Why |
 | --- | --- |
 | `call_mcp_tool` | It calls a tool of an outside MCP server for an agent; a person calls that server directly. |
+| `check_change` | It tells an agent that writes code what its change touches; a person reads the service map and each service's page. |
 | `claim_run` | Only an agent claims a run and works on it, over MCP. |
 | `find_existing` | It tells an agent that a dashboard already answers a request before it builds one; a person searches. |
 | `find_mcp_tools` | It finds a tool of an outside MCP server for an agent to call. |

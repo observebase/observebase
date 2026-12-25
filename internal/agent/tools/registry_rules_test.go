@@ -132,7 +132,7 @@ func TestSurfacesDifferOnlyByNamedVariants(t *testing.T) {
 func TestToolsLeftOutOfRuns(t *testing.T) {
 	t.Parallel()
 	want := []string{
-		"apply_suggested_change", "backtest_agent_trigger", "cancel_run", "claim_draft", "claim_model_list", "claim_run", "conclude_run", "continue_run",
+		"apply_suggested_change", "backtest_agent_trigger", "cancel_run", "check_change", "claim_draft", "claim_model_list", "claim_run", "conclude_run", "continue_run",
 		"create_agent_trigger", "create_custom_agent", "create_public_link", "draft_agent", "draft_query", "duplicate_dashboard", "edit_comment",
 		"finish_draft", "finish_model_list", "finish_run", "get_custom_agent", "get_run_brief", "list_agent_triggers", "list_agent_versions",
 		"list_agent_wakes", "list_agents", "list_custom_agents", "list_models", "list_public_links", "make_dashboard", "merge_agent_draft",
@@ -228,7 +228,7 @@ func registerProbe(change func(*Tool)) (panicked any) {
 
 func TestEveryToolHintFollowsWhatItDoes(t *testing.T) {
 	t.Parallel()
-	reads := []string{"aggregate", "backtest", "call", "change", "compare", "describe", "diff", "draft", "find", "get", "lint", "list", "log", "logs", "measure", "note", "preview", "query", "read", "recheck", "sample", "search", "show", "trace", "whats"}
+	reads := []string{"aggregate", "backtest", "call", "change", "check", "compare", "describe", "diff", "draft", "find", "get", "lint", "list", "log", "logs", "measure", "note", "preview", "query", "read", "recheck", "sample", "search", "show", "trace", "whats"}
 	writes := []string{"add", "apply", "archive", "claim", "conclude", "continue", "create", "duplicate", "finish", "import", "keep", "make", "move", "open", "pause", "pin", "post", "publish", "react", "release", "reopen", "reply", "report", "request", "rerun", "resolve", "resume", "retry", "run", "save", "share", "start", "unarchive", "unpin", "unreact"}
 	overwrites := []string{"arrange", "cancel", "clear", "discard", "edit", "merge", "rename", "restore", "set", "update"}
 	deletes := regexp.MustCompile(`(^|_)(delete|remove|drop|purge|destroy|revoke|erase)(_|$)`)

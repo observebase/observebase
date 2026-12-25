@@ -9,6 +9,7 @@ LEFT JOIN teams t ON t.id = s.owner_team_id
 WHERE (s.declared OR EXISTS (SELECT 1 FROM service_sources x WHERE x.workspace_id = s.workspace_id AND x.service_id = s.id AND x.datasource_uid = ANY(@datasources::text[])))
   AND (@search::text = '' OR position(lower(@search::text) IN lower(s.name)) > 0)
   AND (sqlc.narg('name')::text IS NULL OR lower(s.name) = lower(sqlc.narg('name')::text))
+  AND (@linked::text = '' OR position(@linked::text IN lower(s.links::text)) > 0)
   AND (sqlc.narg('ids')::uuid[] IS NULL OR s.id = ANY(sqlc.narg('ids')::uuid[]))
   AND (sqlc.narg('owner_user_id')::uuid IS NULL OR u.id = sqlc.narg('owner_user_id')::uuid)
   AND (sqlc.narg('owner_group_id')::uuid IS NULL OR s.owner_team_id = sqlc.narg('owner_group_id')::uuid)

@@ -25,7 +25,7 @@ var longSourceFiles = map[string]int{
 	"internal/agent/tools/discovery.go":     900,
 	"internal/agent/tools/observation.go":   1021,
 	"internal/agent/tools/query.go":         881,
-	"internal/agent/tools/registry.go":      1078,
+	"internal/agent/tools/registry.go":      1065,
 	"internal/auth/serviceaccounts.go":      809,
 	"internal/config/config.go":             1187,
 	"internal/dashboards/build.go":          837,

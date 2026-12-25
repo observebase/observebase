@@ -21,6 +21,10 @@ An operation marked "Enterprise only" is missing from the open edition, so a com
 No MCP tool deletes anything, and none lists, restores from or empties the trash.
 A person does, in the web app or with the CLI.
 
+### Writing to the knowledge base
+
+Agents read knowledge at the start of a run, so a person merges every entry and every change.
+
 ### Administration
 
 Users, invites, teams, service accounts, connected MCP clients, folder permissions, datasource and MCP source settings, outbound domains, provisioning, scheduled jobs and the audit export are for people.
@@ -344,6 +348,11 @@ Every path is under `/api/v1`.
 | `POST /invites` | Human-only: [Administration](#administration) | `observebase users invite` |
 | `DELETE /invites/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase users uninvite` |
 | `GET /jobs` | Human-only: [Administration](#administration) | Planned |
+| `GET /knowledge` | Planned | Planned |
+| `POST /knowledge` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
+| `DELETE /knowledge/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
+| `GET /knowledge/{id}` | Planned | Planned |
+| `PATCH /knowledge/{id}` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
 | `GET /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
 | `POST /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Human-only: [The Enterprise license](#the-enterprise-license) |
 | `GET /license/usage` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |

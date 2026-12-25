@@ -137,9 +137,26 @@ describe("node graph panel", () => {
       const [, y, end] = must(
         / (\S+) H (\S+) C [^H]+ H \S+$/.exec(path ?? "") ?? undefined
       )
-      expect(Number(end)).toBe(middle.x + way * 80)
+      expect(Number(end)).toBe(middle.x + way * 44)
       expect(Number(y) < middle.y - 36 || Number(y) > middle.y + 66).toBe(true)
     }
+  })
+
+  it("keeps the stats of connections that share a lane apart", async () => {
+    await renderPanel(graph(), [
+      frame([str("id", ["a", "b", "c", "d"])]),
+      frame([
+        str("source", ["a", "b", "d", "a", "d"]),
+        str("target", ["b", "c", "b", "c", "c"]),
+        num("mainStat", [1, 2, 3, 4, 5]),
+      ]),
+    ])
+    const places = [...svg().querySelectorAll("[data-edge] text")].map(
+      (text) =>
+        `${text.getAttribute("x") ?? ""} ${text.getAttribute("y") ?? ""}`
+    )
+    expect(places).toHaveLength(5)
+    expect(new Set(places).size).toBe(5)
   })
 
   it("keeps the lowest service and its owner off the edge", async () => {

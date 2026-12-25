@@ -44,15 +44,16 @@ import {
 } from "./zoom"
 
 const cellWidth = 200
-const layerWidth = 260
+const turnWidth = 80
 const cellHeight = 120
 const nodeRadius = 26
 const arcWidth = 4
 const ringOuter = nodeRadius + 2 + arcWidth
 const edgeInset = ringOuter + 2
 const labelDrop = ringOuter + 14
+const maxLabel = 22
 const labelReach = 80
-const sideRoom = 90
+const sideRoom = 10
 const margin = 16
 const noteRoom = 24
 const bottomRoom = labelDrop + 20
@@ -60,7 +61,7 @@ const topRoom = ringOuter + 4
 const maxFit = 1.5
 const dragThreshold = 3
 const parallelShift = 5
-const backwardShift = 10
+const backwardShift = 14
 const fullTurn = Math.PI * 2
 
 const mutedStroke = "var(--muted-foreground)"
@@ -81,7 +82,22 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-type Drawing = { points: Layout; lanes: Map<string, Point[]> | null }
+type Drawing = {
+  points: Layout
+  lanes: Map<string, Point[]> | null
+  reach: number
+}
+
+function reachOf(nodes: GraphNode[]): number {
+  const longest = nodes.reduce(
+    (length, node) => Math.max(length, node.title.length, node.subtitle.length),
+    0
+  )
+  return Math.max(
+    edgeInset + sideRoom,
+    (labelReach * Math.min(longest, maxLabel)) / maxLabel
+  )
+}
 
 function scaled(points: Layout, width: number): Layout {
   return new Map(
@@ -98,11 +114,18 @@ function drawingOf(
   layout: unknown
 ): Drawing {
   if (layout === "grid") {
-    return { points: scaled(gridLayout(nodes), cellWidth), lanes: null }
+    return {
+      points: scaled(gridLayout(nodes), cellWidth),
+      lanes: null,
+      reach: labelReach,
+    }
   }
   if (layout !== "force") {
     const { points, lanes } = layeredLayout(nodes, edges)
+    const reach = reachOf(nodes)
+    const layerWidth = 2 * reach + turnWidth
     return {
+      reach,
       points: scaled(points, layerWidth),
       lanes: new Map(
         [...lanes].map(([key, lane]) => [
@@ -120,15 +143,16 @@ function drawingOf(
       seed: forceSeed,
     }),
     lanes: null,
+    reach: labelReach,
   }
 }
 
-function boundsOf({ points, lanes }: Drawing) {
+function boundsOf({ points, lanes, reach }: Drawing) {
   const all = [...points.values()]
   const xs = all.map((point) => point.x)
   const ys = all.map((point) => point.y)
-  const left = Math.min(...xs) - sideRoom
-  const right = Math.max(...xs) + sideRoom
+  const left = Math.min(...xs) - reach - sideRoom
+  const right = Math.max(...xs) + reach + sideRoom
   let top = Math.min(...ys) - topRoom
   let bottom = Math.max(...ys) + bottomRoom
   for (const lane of lanes?.values() ?? []) {
@@ -240,7 +264,7 @@ const NodeView = memo(function NodeView({
         fontSize={12}
         style={{ ...haloStyle, fill: strongStroke }}
       >
-        {clip(node.title, 22)}
+        {clip(node.title, maxLabel)}
       </text>
       {node.subtitle ? (
         <text
@@ -249,7 +273,7 @@ const NodeView = memo(function NodeView({
           fontSize={12}
           style={{ ...haloStyle, fill: mutedStroke }}
         >
-          {clip(node.subtitle, 22)}
+          {clip(node.subtitle, maxLabel)}
         </text>
       ) : null}
     </g>
@@ -287,14 +311,19 @@ function straightPath(from: Point, to: Point, shifted: boolean): EdgePath {
   }
 }
 
-function lanePath(from: Point, lane: Point[], to: Point): EdgePath {
+function lanePath(
+  from: Point,
+  lane: Point[],
+  to: Point,
+  reach: number
+): EdgePath {
   const way = Math.sign(to.x - from.x)
   const shift = way < 0 ? backwardShift : 0
   const stops = [from, ...lane, to].map(({ x, y }) => ({ x, y: y + shift }))
   const bends = stops.slice(1).map((stop, at) => {
     const before = stops[at] ?? from
-    const x1 = before.x + way * labelReach
-    const x2 = stop.x - way * labelReach
+    const x1 = before.x + way * reach
+    const x2 = stop.x - way * reach
     const x = (x1 + x2) / 2
     return {
       d: `H ${x1} C ${x} ${before.y} ${x} ${stop.y} ${x2} ${stop.y}`,
@@ -307,7 +336,7 @@ function lanePath(from: Point, lane: Point[], to: Point): EdgePath {
       ...bends.map((bend) => bend.d),
       `H ${to.x - way * edgeInset}`,
     ].join(" "),
-    middle: bends[Math.floor(bends.length / 2)]?.middle ?? from,
+    middle: bends.at(way < 0 ? -1 : 0)?.middle ?? from,
   }
 }
 
@@ -467,7 +496,7 @@ export function Graph({
       if (!from || !to) return null
       const lane = drawing.lanes?.get(edgeKey(edge))
       return lane
-        ? lanePath(from, lane, to)
+        ? lanePath(from, lane, to, drawing.reach)
         : straightPath(
             from,
             to,

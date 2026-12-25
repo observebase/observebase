@@ -56,6 +56,7 @@ describe("visibleNavItems", () => {
     expect(visibleNavItems("viewer", true).map((item) => item.label)).toEqual([
       "Home",
       "Observations",
+      "Alerts",
       "Dashboards",
       "Logs",
       "Traces",

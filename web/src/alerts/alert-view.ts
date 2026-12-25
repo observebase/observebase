@@ -1,0 +1,59 @@
+import type { components } from "@/api/schema.gen"
+import type { StatusTone } from "@/components/status-label"
+import { isOneOf } from "@/lib/parse"
+
+export type Alert = components["schemas"]["Alert"]
+export type AlertStateFilter = Alert["state"] | "all"
+export type AlertsSearch = {
+  state?: Exclude<AlertStateFilter, "firing"> | undefined
+}
+
+export const stateFilters: { value: AlertStateFilter; label: string }[] = [
+  { value: "firing", label: "Firing" },
+  { value: "resolved", label: "Resolved" },
+  { value: "all", label: "All" },
+]
+
+export function parseAlertsSearch(
+  search: Record<string, unknown>
+): AlertsSearch {
+  return {
+    state: isOneOf(["resolved", "all"] as const, search.state)
+      ? search.state
+      : undefined,
+  }
+}
+
+export function isStateFilter(value: unknown): value is AlertStateFilter {
+  return stateFilters.some((filter) => filter.value === value)
+}
+
+export function alertStatus(alert: Pick<Alert, "state" | "severity">): {
+  tone: StatusTone
+  label: string
+} {
+  if (alert.state === "resolved") return { tone: "ok", label: "Resolved" }
+  return {
+    tone: alert.severity === "critical" ? "critical" : "warning",
+    label: "Firing",
+  }
+}
+
+export const emptyTitles: Record<AlertStateFilter, string> = {
+  firing: "No alerts are firing.",
+  resolved: "No resolved alerts.",
+  all: "No alerts yet.",
+}
+
+export function alertmanagerConfig(url: string): string {
+  return [
+    "receivers:",
+    "  - name: observebase",
+    "    webhook_configs:",
+    `      - url: ${url}`,
+    "        http_config:",
+    "          authorization:",
+    "            type: Bearer",
+    "            credentials_file: /etc/alertmanager/observebase-key",
+  ].join("\n")
+}

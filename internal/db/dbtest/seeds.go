@@ -47,6 +47,8 @@ var coreSeeds = []Seed{
 	{"access_requests", `INSERT INTO access_requests (workspace_id, id, dashboard_id, requester_kind, requester_id, requester_name, granters)
 		VALUES (` + ws + `, gen_random_uuid(), ` + its("dashboards") + `, 'user', ` + user + `, 'Seed', ARRAY[` + user + `])`},
 	{"datasources", `INSERT INTO datasources (workspace_id, uid, type, name, config) VALUES (` + ws + `, 'seed', 'prometheus', 'Seed', '{}')`},
+	{"alert_rules", `INSERT INTO alert_rules (workspace_id, name, kind, source, comparison, threshold, hold_seconds, interval_seconds, state, created_by_kind, created_by_id, created_by_name)
+		VALUES (` + ws + `, 'Seed', 'service_signal', '{}', 'above', 1, 0, 60, 'paused', 'user', ` + user + `, 'Seed')`},
 	{"alerts", `INSERT INTO alerts (workspace_id, source_kind, source_id, source_name, fingerprint, title, labels, annotations, started_at)
 		VALUES (` + ws + `, 'user', ` + user + `, 'Seed', 'seed', 'Seed', '{}', '{}', now())`},
 	{"annotations", `INSERT INTO annotations (workspace_id, dashboard_id, time_from, text) VALUES (` + ws + `, ` + its("dashboards") + `, now(), 'Seed')`},

@@ -576,6 +576,12 @@ export const observationKeys = {
     ["observations", id, "rcas", revision, "links"] as const,
 }
 
+export const alertKeys = {
+  all: ["alerts"] as const,
+  list: (state: string) => ["alerts", "list", state] as const,
+  detail: (id: string) => ["alerts", "detail", id] as const,
+}
+
 export const trashKeys = {
   all: ["trash"] as const,
   page: (kind: string | undefined, page: number, pageSize: number) =>

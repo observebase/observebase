@@ -5623,6 +5623,7 @@ export interface components {
             sign_in_off?: boolean;
             principal?: components["schemas"]["Principal"];
             sso_label?: string;
+            sso_only?: boolean;
             preferences?: components["schemas"]["Preferences"];
         };
         Preferences: {

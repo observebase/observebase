@@ -490,6 +490,9 @@ func (s *Service) session(c *gin.Context) {
 		signedOut := gin.H{"authenticated": false, "sign_in_off": !s.signInOn(c.Request.Context())}
 		if label, offered := s.ssoLabel(c.Request.Context()); offered {
 			signedOut["sso_label"] = label
+			if !s.oidcOn() {
+				signedOut["sso_only"] = true
+			}
 		}
 		c.JSON(http.StatusOK, signedOut)
 		return

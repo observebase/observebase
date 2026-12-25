@@ -1254,6 +1254,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listKnowledge"];
+        put?: never;
+        post: operations["createKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getKnowledge"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteKnowledge"];
+        options?: never;
+        head?: never;
+        patch: operations["updateKnowledge"];
+        trace?: never;
+    };
     "/proposals/{id}": {
         parameters: {
             query?: never;
@@ -6733,6 +6767,52 @@ export interface components {
             proposals: components["schemas"]["ProposalSummary"][];
             next_cursor: string | null;
         };
+        KnowledgeContent: {
+            kind: "runbook" | "lesson";
+            title: string;
+            body: string;
+            services?: string[];
+        };
+        KnowledgeSummary: {
+            id: string;
+            kind: "runbook" | "lesson";
+            title: string;
+            services: string[];
+            version: number;
+            author: components["schemas"]["Actor"];
+            approved_by: string | null;
+            source_path: string | null;
+            source_gone: boolean;
+            created_at: string;
+            updated_at: string;
+            allowed_actions: ("edit" | "delete" | "suggest")[];
+        };
+        KnowledgeEntry: {
+            id: string;
+            kind: "runbook" | "lesson";
+            title: string;
+            services: string[];
+            version: number;
+            author: components["schemas"]["Actor"];
+            approved_by: string | null;
+            source_path: string | null;
+            source_gone: boolean;
+            created_at: string;
+            updated_at: string;
+            allowed_actions: ("edit" | "delete" | "suggest")[];
+            body: string;
+        };
+        KnowledgeList: {
+            knowledge: components["schemas"]["KnowledgeSummary"][];
+            next_cursor: string | null;
+            can_create: boolean;
+            can_suggest: boolean;
+        };
+        KnowledgeChanged: {
+            error: string;
+            code: "knowledge_changed";
+            version: number;
+        };
         ProposalCreated: {
             outcome: "proposed";
             proposal_id: string;
@@ -9921,6 +10001,30 @@ export interface components {
             };
         };
         ProposalForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        KnowledgeForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        KnowledgeConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["KnowledgeChanged"] | components["schemas"]["Error"];
+            };
+        };
+        InvalidKnowledge: {
             headers: {
                 [name: string]: unknown;
             };
@@ -13661,6 +13765,163 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listKnowledge: {
+        parameters: {
+            query?: {
+                kind?: "runbook" | "lesson";
+                service?: string;
+                q?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeContent"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["KnowledgeForbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidKnowledge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["KnowledgeForbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
+    updateKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    kind?: "runbook" | "lesson";
+                    title?: string;
+                    body?: string;
+                    services?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["KnowledgeForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["KnowledgeConflict"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidKnowledge"];
             500: components["responses"]["Internal"];
         };
     };
@@ -24069,7 +24330,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "service" | "thread";
+                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "knowledge" | "service" | "thread";
             };
             cookie?: never;
         };

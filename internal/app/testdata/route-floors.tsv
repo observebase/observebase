@@ -15,6 +15,7 @@ DELETE	/api/v1/grafana/{id}	admin	browser
 DELETE	/api/v1/grants/{id}	admin	browser
 DELETE	/api/v1/install-superusers/{id}	install_superuser	write
 DELETE	/api/v1/invites/{id}	admin	browser
+DELETE	/api/v1/knowledge/{id}	viewer	write
 DELETE	/api/v1/mcp-sources/{uid}	admin	browser
 DELETE	/api/v1/me/cli-sessions/{id}	signed_in	read
 DELETE	/api/v1/me/grants/{id}	viewer	browser
@@ -133,6 +134,8 @@ GET	/api/v1/inbox	viewer	read
 GET	/api/v1/instance	signed_in	read
 GET	/api/v1/invites	admin	read
 GET	/api/v1/jobs	admin	read
+GET	/api/v1/knowledge	viewer	read
+GET	/api/v1/knowledge/{id}	viewer	read
 GET	/api/v1/mcp-sources	admin	read
 GET	/api/v1/mcp-sources/{uid}	admin	read
 GET	/api/v1/mcp-sources/{uid}/tools	admin	read
@@ -210,6 +213,7 @@ PATCH	/api/v1/dashboards/{id}/public-links/{link_id}	viewer	browser
 PATCH	/api/v1/datasources/{uid}	admin	browser
 PATCH	/api/v1/folders/{id}	viewer	write
 PATCH	/api/v1/grafana/{id}	admin	browser
+PATCH	/api/v1/knowledge/{id}	viewer	write
 PATCH	/api/v1/mcp-sources/{uid}	admin	browser
 PATCH	/api/v1/me/grants/{id}	viewer	browser
 PATCH	/api/v1/me/preferences	viewer	write
@@ -302,6 +306,7 @@ POST	/api/v1/imports	viewer	write
 POST	/api/v1/imports/preview	viewer	read
 POST	/api/v1/inbox/read	viewer	write
 POST	/api/v1/invites	admin	browser
+POST	/api/v1/knowledge	viewer	write
 POST	/api/v1/mcp-sources	admin	browser
 POST	/api/v1/mcp-sources/{uid}/discover	admin	write
 POST	/api/v1/mcp-sources/{uid}/tools/approve-read-only	admin	browser

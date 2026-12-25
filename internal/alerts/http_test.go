@@ -148,7 +148,7 @@ func TestADatabaseThatFailsIsReportedWithoutTheAlertsText(t *testing.T) {
 	e := newAPI(t, slog.NewTextHandler(&logs, nil))
 	e.post(firing("Known", "2026-12-25T10:00:00Z"))
 	id := e.list(Query{})[0].ID
-	e.d.Exec(t, `DROP TABLE alerts`)
+	e.d.Exec(t, `DROP TABLE alerts CASCADE`)
 	for _, call := range [][3]string{{http.MethodGet, "/alerts", ""}, {http.MethodGet, "/alerts/" + id, ""}, {http.MethodPost, "/alerts", `{"alerts":[` + firing("SecretName", "") + `]}`}} {
 		if rec := e.do(call[0], call[1], call[2]); rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "relation") {
 			t.Errorf("%s %s = %d %s", call[0], call[1], rec.Code, rec.Body)

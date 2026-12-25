@@ -3,6 +3,9 @@ import { readsAudit } from "@/lib/roles"
 import { base } from "@/lib/workspace-base"
 
 import { AuditRecordSection } from "./audit/audit-record-section"
+import { saveUserGroups } from "./datasources/queries"
+import { UserGroupAudience } from "./datasources/user-group-audience"
+import { UserGroupPicker } from "./datasources/user-group-picker"
 import { LicenseNotice } from "./license/license-notice"
 import { LicenseSection } from "./license/license-section"
 import {
@@ -14,6 +17,11 @@ export const edition: Edition = {
   SidebarWorkspace: WorkspaceSwitcher,
   RailWorkspace: RailWorkspaceSwitcher,
   Notice: LicenseNotice,
+  datasourceUserGroups: {
+    Audience: UserGroupAudience,
+    Picker: UserGroupPicker,
+    save: saveUserGroups,
+  },
   settingsSections: [
     {
       id: "audit-record",

@@ -169,6 +169,46 @@ func TestRelevantEntriesFitTheServicesOrTheRequest(t *testing.T) {
 	}
 }
 
+func TestAnEntryFromAFileFollowsTheFile(t *testing.T) {
+	w := newWorld(t)
+	from := auth.Principal{Kind: auth.KindServiceAccount, ID: folders.ProvisioningPrincipalID, Name: "Provisioning", Role: auth.RoleAdmin}
+	in := knowledge.Input{Kind: knowledge.KindLesson, Title: "Cache stampede", Body: "Warm it first.", Services: []string{"cache"}}
+	raw, saved, err := w.svc.SaveFile(t.Context(), from, "ops/cache.md", in)
+	if err != nil || !saved {
+		t.Fatalf("saved = %v, %v", saved, err)
+	}
+	id, _ := db.ParseUUID(raw)
+	if _, saved, err := w.svc.SaveFile(t.Context(), from, "ops/cache.md", in); err != nil || saved {
+		t.Errorf("the same file saved again: %v, %v", saved, err)
+	}
+	entry, err := w.svc.Get(t.Context(), w.editor, id)
+	if err != nil || entry.SourcePath != "ops/cache.md" || entry.ApprovedBy != "" || len(entry.AllowedActions) != 0 {
+		t.Fatalf("entry = %+v, %v", entry, err)
+	}
+	if _, err := w.svc.Update(t.Context(), w.editor, id, 1, knowledge.Fields{Body: text("x")}); !errors.Is(err, knowledge.ErrProvisioned) {
+		t.Errorf("update gave %v", err)
+	}
+	if err := w.svc.Delete(t.Context(), w.editor, id); !errors.Is(err, knowledge.ErrProvisioned) {
+		t.Errorf("delete gave %v", err)
+	}
+	if err := w.svc.FileGone(t.Context(), from, raw); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := w.svc.Relevant(t.Context(), w.editor, []string{"cache"}, ""); err != nil || len(found) != 0 {
+		t.Errorf("a run starts with an entry whose file is gone: %+v, %v", found, err)
+	}
+	if again, saved, err := w.svc.SaveFile(t.Context(), from, "ops/cache.md", in); err != nil || saved || again != raw {
+		t.Errorf("the file came back as %s, %v, %v", again, saved, err)
+	}
+	if err := w.svc.FileGone(t.Context(), from, raw); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := w.svc.Update(t.Context(), w.editor, id, 1, knowledge.Fields{Body: text("Warm it twice.")})
+	if err != nil || kept.SourcePath != "" || kept.SourceGone || kept.ApprovedBy != "Eda" {
+		t.Errorf("kept = %+v, %v", kept, err)
+	}
+}
+
 func TestAnInvalidEntryIsRefused(t *testing.T) {
 	good := knowledge.Input{Kind: knowledge.KindLesson, Title: "T", Body: "B"}
 	for name, change := range map[string]func(*knowledge.Input){

@@ -14,6 +14,8 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/db/dbtest"
+	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/workspace"
 )
 
 func TestMain(m *testing.M) { os.Exit(dbtest.Main(m)) }
@@ -28,7 +30,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	d := dbtest.New(t)
-	e := &env{t: t, d: d, service: New(d.DB)}
+	e := &env{t: t, d: d, service: New(d.DB, folders.NewAccess(d.DB))}
 	e.service.now = func() time.Time { return at("2026-12-26T00:00:00Z") }
 	e.as = e.sender("alertmanager", auth.RoleCommenter)
 	return e
@@ -331,11 +333,31 @@ func TestReceivingNeedsAnAlertAndADatabase(t *testing.T) {
 	if _, err := e.service.Receive(t.Context(), e.as, nil); !errors.Is(err, ErrNoAlerts) {
 		t.Errorf("no alerts = %v", err)
 	}
-	e.d.Exec(t, `DROP TABLE alerts`)
+	e.d.Exec(t, `DROP TABLE alerts CASCADE`)
 	if _, err := e.service.Receive(t.Context(), e.as, []Incoming{{Labels: map[string]string{"alertname": "x"}}}); err == nil {
 		t.Error("an alert was received without a table")
 	}
 	if _, err := e.service.List(t.Context(), Query{Limit: 1}); err == nil {
 		t.Error("alerts were listed without a table")
+	}
+}
+
+func TestOnlyAnAlertThatOpensNotifiesTheOwnerOfItsService(t *testing.T) {
+	e := newEnv(t)
+	e.d.Exec(t, `WITH u AS (INSERT INTO users (oidc_issuer, oidc_subject, email, name) VALUES ('https://idp', 'grace', 'grace@example.com', 'Grace') RETURNING id),
+		m AS (INSERT INTO workspace_members (workspace_id, user_id, role) SELECT $1, id, 'viewer' FROM u)
+		INSERT INTO services (workspace_id, name, owner_user_id) SELECT $1, 'checkout', id FROM u`, workspace.DefaultID)
+	e.d.Exec(t, `INSERT INTO mail_servers (workspace_id, host, port, security, from_address, updated_by_name) VALUES ($1, 'smtp.example.com', 587, 'starttls', 'a@example.com', 'Ada')`, workspace.DefaultID)
+	firing := `{"status":"firing","labels":{"alertname":"Slow","service":"checkout"},"startsAt":"2026-12-25T10:00:00Z"}`
+	resolved := `{"status":"resolved","labels":{"alertname":"Slow","service":"checkout"},"startsAt":"2026-12-25T10:00:00Z","endsAt":"2026-12-25T11:00:00Z"}`
+	for i, tc := range []struct {
+		alert string
+		want  int
+	}{{firing, 1}, {firing, 1}, {resolved, 1}, {strings.Replace(firing, "T10", "T12", 1), 2}} {
+		e.post(tc.alert)
+		if count, err := e.d.Queries().CountNotifications(t.Context()); err != nil || int(count) != tc.want {
+			t.Errorf("after step %d: %d notifications (%v), want %d", i, count, err, tc.want)
+		}
+		e.d.Exec(t, `UPDATE notifications SET attempts = 1`)
 	}
 }

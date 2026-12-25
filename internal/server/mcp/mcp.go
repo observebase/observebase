@@ -150,7 +150,7 @@ func NewHandler(reg *tools.Registry, authn Authenticator, opts Options) http.Han
 	h.claimTransport = h.newTransport(claim)
 	h.runTransports = map[runShape]http.Handler{}
 	for _, mode := range []tools.Mode{tools.ModeCreate, tools.ModeRevise, tools.ModeInvestigate, tools.ModeSuggest} {
-		for _, shape := range []runShape{{mode, false}, {mode, true}} {
+		for _, shape := range []runShape{{mode, false, false}, {mode, false, true}, {mode, true, false}, {mode, true, true}} {
 			run := mcpserver.NewMCPServer(serverName, opts.Version,
 				mcpserver.WithToolCapabilities(false),
 				mcpserver.WithRecovery(),
@@ -158,22 +158,13 @@ func NewHandler(reg *tools.Registry, authn Authenticator, opts Options) http.Han
 				mcpserver.WithToolFilter(withoutSwitchedOffTools(reg)))
 			for _, t := range reg.List() {
 				if shape.mayOffer(t) {
-					run.AddTool(toolFor(t.ForRun(mode, shape.investigation)), h.callRunTool(t.Name))
+					run.AddTool(toolFor(t.ForRun(mode, shape.investigation, shape.onAlert)), h.callRunTool(t.Name))
 				}
 			}
 			h.runTransports[shape] = h.newTransport(run)
 		}
 	}
 	return h
-}
-
-type runShape struct {
-	mode          tools.Mode
-	investigation bool
-}
-
-func (s runShape) mayOffer(t tools.Tool) bool {
-	return t.OfferedIn(s.mode) || t.AlsoInChats && !s.investigation
 }
 
 func listableUserTools(all []tools.Tool) mcpserver.ToolFilterFunc {

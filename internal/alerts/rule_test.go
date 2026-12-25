@@ -47,7 +47,7 @@ func TestAnAlertOfARuleFollowsItsSeriesWhenTheRuleIsRenamed(t *testing.T) {
 	if report(t.Context(), "Errors", StateFiring) == nil {
 		t.Error("an alert was stored without its timeline entry")
 	}
-	e.d.Exec(t, `DROP TABLE alerts`)
+	e.d.Exec(t, `DROP TABLE alerts CASCADE`)
 	if report(t.Context(), "Errors", StateFiring) == nil {
 		t.Error("an alert was stored without a table")
 	}

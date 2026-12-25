@@ -130,7 +130,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 
 	importsService := imports.New(c.database, dashboardsService, c.folders, c.registry, c.logger)
 	annotationsService := annotations.New(c.database, c.folders, annotations.WithPanels(dashboardsService))
-	alertsService := alerts.New(c.database)
+	alertsService := alerts.New(c.database, c.folders)
 	activityStore := activity.NewStore(c.database, c.folders)
 	linkBase := links.NewBase(c.cfg.PublicURL, c.sets.Served, c.multi)
 	searchService := search.New(c.database, c.folders, linkBase)

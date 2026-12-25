@@ -80,6 +80,7 @@ pin_observation pins an observation to a dashboard as an annotation, and make_da
 get_service_map reads the saved map: which service calls which, and with service, one service's owner, links, callers and callees. Read it before you query to see what a failing service depends on.
 It is updated about once an hour, so check last_seen_at; list_services reads what telemetry holds now.
 save_service sets the owner or the links of a service and adds one that is missing; no tool renames or deletes one.
+check_change takes a repository's address and the changed paths before a merge or a deploy, and names the services that they touch by their links, with their callers, latest alerts, runbooks and lessons. A path in unmatched has no service linked to it, which does not make it safe.
 
 ## Search logs and traces
 

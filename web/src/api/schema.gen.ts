@@ -992,6 +992,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alerts/{id}/verdicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listAlertVerdicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/alert-rules": {
         parameters: {
             query?: never;
@@ -1945,6 +1963,24 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["recheckDatasource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasources/{uid}/user-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getDatasourceUserGroups"];
+        put: operations["setDatasourceUserGroups"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5492,6 +5528,15 @@ export interface components {
             next_cursor: components["schemas"]["NextCursor"];
             total_count: components["schemas"]["TotalCount"];
         };
+        DatasourceUserGroups: {
+            user_groups: {
+                id: string;
+                name: string;
+            }[];
+        };
+        SetDatasourceUserGroupsRequest: {
+            user_group_ids: string[];
+        };
         AuditVerification: {
             intact: boolean;
             problem: {
@@ -5614,6 +5659,7 @@ export interface components {
             sign_in_off?: boolean;
             principal?: components["schemas"]["Principal"];
             sso_label?: string;
+            sso_only?: boolean;
             preferences?: components["schemas"]["Preferences"];
         };
         Preferences: {
@@ -6030,6 +6076,17 @@ export interface components {
             ended_at: string | null;
             received_at: string;
             count: number;
+        };
+        AlertVerdict: {
+            verdict: "act_now" | "act_later" | "fix_alert";
+            reason: string;
+            run_id: string;
+            observation_id: string;
+            agent_name: string;
+            created_at: string;
+        };
+        AlertVerdictList: {
+            verdicts: components["schemas"]["AlertVerdict"][];
         };
         AlertList: {
             alerts: components["schemas"]["Alert"][];
@@ -6624,8 +6681,8 @@ export interface components {
                 deleted?: boolean;
             } | null;
         };
-        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "action_request.opened" | "action_request.approved" | "action_request.rejected" | "action_request.expired" | "action_request.succeeded" | "action_request.failed" | "action_request.unknown" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
-        WakingActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled";
+        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "action_request.opened" | "action_request.approved" | "action_request.rejected" | "action_request.expired" | "action_request.succeeded" | "action_request.failed" | "action_request.unknown" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.provisioned" | "user.identity_changed" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
+        WakingActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled";
         ActivityEvent: {
             seq: number;
             type: components["schemas"]["ActivityType"];
@@ -9151,7 +9208,7 @@ export interface components {
                 email: string;
             };
             channel: "email";
-            kind: "test";
+            kind: "test" | "alert";
             state: "waiting" | "sent" | "failed";
             attempts: number;
             next_attempt_at: string | null;
@@ -12968,6 +13025,32 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    listAlertVerdicts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertVerdictList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
     listAlertRules: {
         parameters: {
             query?: never;
@@ -16169,6 +16252,78 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getDatasourceUserGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasourceUserGroups"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    setDatasourceUserGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDatasourceUserGroupsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasourceUserGroups"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["Internal"];
         };
     };

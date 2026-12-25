@@ -46,7 +46,7 @@ func TestATrialKeySignsOnlyShortTrialsAndNoLicenseThatThisVersionCannotServe(t *
 			t.Errorf("%s = %+v, %v", tc.name, l, err)
 		}
 	}
-	if _, _, err := paid.Trust.Issue(t.Context(), licensetest.KeyID, paid, order(365, "scim"), issued); err == nil {
+	if _, _, err := paid.Trust.Issue(t.Context(), licensetest.KeyID, paid, order(365, "other"), issued); err == nil {
 		t.Error("a license was issued for a feature that does not exist")
 	}
 	if _, _, err := paid.Trust.Issue(t.Context(), "other", paid, order(365, licensing.Workspaces), issued); reasonOf(t, err) != "unknown_key" {
@@ -58,7 +58,7 @@ func TestATrialKeySignsOnlyShortTrialsAndNoLicenseThatThisVersionCannotServe(t *
 		t.Errorf("the server opened a year signed with a trial key: %v", err)
 	}
 	other := licensetest.Terms(issued, 24*time.Hour)
-	other.Features = append(other.Features, "scim")
+	other.Features = append(other.Features, "other")
 	if _, err := trial.Trust.Open(trial.File(t, other)); reasonOf(t, err) != "trial_limits" {
 		t.Errorf("the server opened a trial of a feature that has none: %v", err)
 	}

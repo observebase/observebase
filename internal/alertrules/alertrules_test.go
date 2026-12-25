@@ -16,6 +16,7 @@ import (
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/db/dbtest"
+	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/signals"
 )
 
@@ -63,7 +64,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e := &env{t: t, d: d, reads: &fakeSignals{now: time.Now().UTC().Add(time.Minute)}}
-	e.rules = New(Deps{DB: d.DB, Alerts: alerts.New(d.DB), Signals: e.reads, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return e.reads.now }})
+	e.rules = New(Deps{DB: d.DB, Alerts: alerts.New(d.DB, folders.NewAccess(d.DB)), Signals: e.reads, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return e.reads.now }})
 	e.as = auth.Principal{Kind: auth.KindServiceAccount, ID: row.ID.String(), Name: "deployer", Role: auth.RoleEditor}
 	return e
 }

@@ -6,6 +6,7 @@ arrange_blocks
 backtest_agent_trigger
 call_mcp_tool
 cancel_run
+check_change
 claim_draft
 claim_model_list
 claim_run

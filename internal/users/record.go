@@ -35,6 +35,11 @@ type userData struct {
 	Name string `json:"name"`
 }
 
+type identityChangedData struct {
+	Name    string   `json:"name"`
+	Changed []string `json:"changed"`
+}
+
 func recordInvite(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, row dbsqlc.UpsertInviteRow, previous auth.Role) error {
 	if row.Inserted {
 		return activity.AppendAdmin(ctx, q, activity.By(ctx, by), activity.TypeUserInvited, row.ID, invitedData{Email: row.Email, Role: auth.Role(row.Role)})
@@ -64,6 +69,14 @@ func (log userLog) recordDeactivated(ctx context.Context, q *dbsqlc.Queries, by 
 		return nil
 	}
 	return log(ctx, q, activity.By(ctx, by), activity.TypeUserDeactivated, id, deactivatedData{Name: d.Name, Sessions: d.Sessions, Grants: d.Grants})
+}
+
+func (log userLog) recordProvisioned(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, id pgtype.UUID, name string) error {
+	return log(ctx, q, activity.By(ctx, by), activity.TypeUserProvisioned, id, userData{Name: name})
+}
+
+func (log userLog) recordIdentityChanged(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, done auth.Provisioning) error {
+	return log(ctx, q, activity.By(ctx, by), activity.TypeUserIdentityChanged, done.UserID, identityChangedData{Name: done.Name, Changed: done.Changed})
 }
 
 func (log userLog) recordReactivated(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, id pgtype.UUID, r auth.Reactivation) error {

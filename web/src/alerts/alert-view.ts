@@ -3,6 +3,7 @@ import type { StatusTone } from "@/components/status-label"
 import { isOneOf } from "@/lib/parse"
 
 export type Alert = components["schemas"]["Alert"]
+export type AlertVerdict = components["schemas"]["AlertVerdict"]
 export type AlertStateFilter = Alert["state"] | "all"
 export type AlertsSearch = {
   state?: Exclude<AlertStateFilter, "firing"> | undefined
@@ -37,6 +38,15 @@ export function alertStatus(alert: Pick<Alert, "state" | "severity">): {
     tone: alert.severity === "critical" ? "critical" : "warning",
     label: "Firing",
   }
+}
+
+export const verdictStatus: Record<
+  AlertVerdict["verdict"],
+  { tone: StatusTone; label: string }
+> = {
+  act_now: { tone: "critical", label: "Act now" },
+  act_later: { tone: "warning", label: "Act later" },
+  fix_alert: { tone: "none", label: "Fix the alert" },
 }
 
 export const emptyTitles: Record<AlertStateFilter, string> = {

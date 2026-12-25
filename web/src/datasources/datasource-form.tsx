@@ -40,6 +40,7 @@ type Props = {
   onPickMcp: () => void
   firstInputRef: RefObject<HTMLElement | null>
   types?: readonly DatasourceType[]
+  userGroups?: ReactNode
 }
 
 function Field({
@@ -194,6 +195,7 @@ export function DatasourceForm({
   onPickMcp,
   firstInputRef,
   types,
+  userGroups,
 }: Props) {
   const baseId = useId()
   const [advanced, setAdvanced] = useState(false)
@@ -360,6 +362,7 @@ export function DatasourceForm({
             </label>
           ))}
         </RadioGroup>
+        {userGroups}
       </fieldset>
 
       <fieldset className="flex flex-col gap-4">

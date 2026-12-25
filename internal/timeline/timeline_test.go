@@ -63,7 +63,7 @@ func (e *env) run(alert pgtype.UUID) pgtype.UUID {
 func (e *env) report(status, startsAt, endsAt string) pgtype.UUID {
 	e.t.Helper()
 	in := alerts.Incoming{Status: status, Labels: map[string]string{"alertname": "HighErrorRate", "severity": "critical", "service": "checkout"}, StartsAt: startsAt, EndsAt: endsAt}
-	if _, err := alerts.New(e.d.DB).Receive(e.t.Context(), e.sender, []alerts.Incoming{in}); err != nil {
+	if _, err := alerts.New(e.d.DB, nil).Receive(e.t.Context(), e.sender, []alerts.Incoming{in}); err != nil {
 		e.t.Fatal(err)
 	}
 	return e.id(`SELECT id FROM alerts`)

@@ -10,6 +10,9 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/links"
 )
 
 type message struct {
@@ -17,15 +20,39 @@ type message struct {
 	text    string
 }
 
-func render(kind Kind, base *url.URL) (message, error) {
-	if kind != KindTest {
-		return message{}, fmt.Errorf("no message for notification kind %q", kind)
-	}
+func testMessage(base *url.URL) message {
 	text := "An Admin sent this message to check that Observebase can reach you by email.\nYou don't need to do anything.\n"
 	if base != nil {
 		text += "\n" + base.String() + "\n"
 	}
-	return message{subject: "Test notification from Observebase", text: text}, nil
+	return message{subject: "Test notification from Observebase", text: text}
+}
+
+func alertMessage(alerts []dbsqlc.Alert, total int, base *url.URL) message {
+	subject := fmt.Sprintf("%d alerts on your services", total)
+	if total == 1 {
+		subject = "Alert on " + alerts[0].Service + ": " + alerts[0].Title
+	}
+	var text strings.Builder
+	for _, a := range alerts {
+		text.WriteString(a.Title + "\nService: " + a.Service + "\n")
+		if a.Severity != "" {
+			text.WriteString("Severity: " + a.Severity + "\n")
+		}
+		text.WriteString("Started: " + a.StartedAt.Time.UTC().Format("2006-01-02 15:04 UTC") + "\n")
+		if a.EndedAt.Valid {
+			text.WriteString("Resolved: " + a.EndedAt.Time.UTC().Format("2006-01-02 15:04 UTC") + "\n")
+		}
+		if base != nil {
+			text.WriteString(links.Alert(base, a.ID.String()) + "\n")
+		}
+		text.WriteString("\n")
+	}
+	if more := total - len(alerts); more > 0 {
+		fmt.Fprintf(&text, "%d more alerts are not in this email.\n\n", more)
+	}
+	text.WriteString("You get this email because you own the service, or are in the user group that owns it.\n")
+	return message{subject: subject, text: text.String()}
 }
 
 func (m message) encode(from, to *mail.Address, id string, at time.Time) ([]byte, error) {

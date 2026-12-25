@@ -15,11 +15,17 @@ import (
 	"github.com/observebase/observebase/internal/egress"
 	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/sealed"
+	"github.com/observebase/observebase/internal/workspace"
 )
 
 type Kind string
 
-const KindTest Kind = "test"
+const (
+	KindTest  Kind = "test"
+	KindAlert Kind = "alert"
+
+	alertWait = 30 * time.Second
+)
 
 var ErrNobody = errors.New("nobody to notify: the user or user group does not exist, or has no active member")
 
@@ -79,6 +85,19 @@ func Enqueue(ctx context.Context, q *dbsqlc.Queries, to To, kind Kind) (int, err
 		return 0, fmt.Errorf("enqueue notifications: %w", err)
 	}
 	return len(ids), nil
+}
+
+func EnqueueAlerts(ctx context.Context, q *dbsqlc.Queries, opened []pgtype.UUID) error {
+	if len(opened) == 0 {
+		return nil
+	}
+	if err := q.LockAlertNotifications(ctx, workspace.LockKey(ctx, "alert_notifications")); err != nil {
+		return fmt.Errorf("lock the notifications of alerts: %w", err)
+	}
+	if _, err := q.NotifyServiceOwners(ctx, dbsqlc.NotifyServiceOwnersParams{AlertIds: opened, WaitSeconds: alertWait.Seconds()}); err != nil {
+		return fmt.Errorf("notify the owners of a service: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) Test(ctx context.Context, to To) (int, error) {

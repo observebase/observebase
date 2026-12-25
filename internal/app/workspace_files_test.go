@@ -17,7 +17,9 @@ import (
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/datasource/provision"
 	"github.com/observebase/observebase/internal/db/dbtest"
+	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/inboundmcp"
+	"github.com/observebase/observebase/internal/knowledge"
 	"github.com/observebase/observebase/internal/llm/catalogue"
 	"github.com/observebase/observebase/internal/logtest"
 	"github.com/observebase/observebase/internal/modelproviders"
@@ -190,7 +192,7 @@ func TestAdmittingAWorkspaceAgainAfterAFailureFinishesWhatTheFirstTryStarted(t *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = registry.Close() })
-	provisioner := dashprovision.NewSet(logger, nil, nil, d.DB, []dashprovision.Target{{Workspace: workspace.Default(), Dir: cfg.ProvisionDir}}, nil)
+	provisioner := dashprovision.NewSet(logger, nil, knowledge.New(d.DB, folders.NewAccess(d.DB)), nil, d.DB, []dashprovision.Target{{Workspace: workspace.Default(), Dir: cfg.ProvisionDir}}, nil)
 	a := admission{
 		db: d.DB, cfg: cfg, lookup: func(string) (string, bool) { return "", false }, auth: authService, keyring: ring,
 		registry: registry, slots: queryproxy.NewSlots(nil, func(total int) int { return total }), provisioner: provisioner,

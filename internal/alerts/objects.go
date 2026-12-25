@@ -15,7 +15,11 @@ import (
 	"github.com/observebase/observebase/internal/objects"
 )
 
-const ObjectKind = "alert"
+const (
+	ObjectKind = "alert"
+
+	maxCardVerdicts = 3
+)
 
 func (s *Service) Objects() []objects.Kind {
 	return []objects.Kind{alertObjects{s}}
@@ -25,12 +29,20 @@ type alertObjects struct{ s *Service }
 
 func (alertObjects) Name() string { return ObjectKind }
 
-func (k alertObjects) Card(ctx context.Context, _ auth.Principal, ref objects.Ref, _ int) (objects.Card, error) {
+func (k alertObjects) Card(ctx context.Context, by auth.Principal, ref objects.Ref, _ int) (objects.Card, error) {
 	a, err := k.read(ctx, ref.ID)
 	if err != nil {
 		return objects.Card{}, err
 	}
-	return objects.Card{Ref: objects.Ref{Kind: ObjectKind, ID: a.ID}, Title: a.Title, Text: cardText(a)}, nil
+	id, err := db.ParseUUID(a.ID)
+	if err != nil {
+		return objects.Card{}, err
+	}
+	verdicts, err := k.s.verdicts(ctx, by, id, false)
+	if err != nil {
+		return objects.Card{}, err
+	}
+	return objects.Card{Ref: objects.Ref{Kind: ObjectKind, ID: a.ID}, Title: a.Title, Text: cardText(a) + verdictText(verdicts)}, nil
 }
 
 func (k alertObjects) State(ctx context.Context, _ auth.Principal, ref objects.Ref) (lifecycle.View, error) {
@@ -67,6 +79,14 @@ func cardText(a Alert) string {
 	}
 	writePairs(&b, "Labels", a.Labels)
 	writePairs(&b, "Annotations", a.Annotations)
+	return b.String()
+}
+
+func verdictText(verdicts []Given) string {
+	var b strings.Builder
+	for _, v := range verdicts[:min(len(verdicts), maxCardVerdicts)] {
+		fmt.Fprintf(&b, "\nVerdict of %s at %s: %s. %s (run %s, observation %s)", v.AgentName, v.At.Format(time.RFC3339), v.Action, v.Reason, v.RunID, v.ObservationID)
+	}
 	return b.String()
 }
 

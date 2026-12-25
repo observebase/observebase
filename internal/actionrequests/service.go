@@ -146,6 +146,8 @@ func (s *Service) Get(ctx context.Context, by auth.Principal, id pgtype.UUID) (R
 	if !visible {
 		return Request{}, ErrNotFound
 	}
+	datasource.NoteRead(ctx, datasource.Audience(row.ActionRequest.SourceAudience))
+	datasource.NoteRead(ctx, datasource.Audience(row.Audience))
 	return requestOf(row.ActionRequest, row.Lapsed), nil
 }
 

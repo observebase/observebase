@@ -326,6 +326,26 @@ func TestAnActionIsSeenOnlyWithItsSourceAndItsRun(t *testing.T) {
 	}
 }
 
+func TestARequestIsReadUnderTheStricterAudienceOfItsSource(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		then, now string
+		want      bool
+	}{{"everyone", "everyone", false}, {"everyone", "admins", true}, {"admins", "everyone", true}} {
+		e := newEnv(t)
+		r := e.propose("Ada", `{}`)
+		e.exec(`UPDATE action_requests SET source_audience = $1`, tc.then)
+		e.exec(`UPDATE datasources SET audience = $1 WHERE uid = 'ops'`, tc.now)
+		ctx, restricted := datasource.NotingRestrictedReads(e.as("Ada"))
+		if _, err := e.svc.ActionRequest(ctx, e.users["Ada"], r.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := restricted(); got != tc.want {
+			t.Errorf("proposed for %s, now for %s: restricted = %v", tc.then, tc.now, got)
+		}
+	}
+}
+
 func TestAProposalIsCheckedAndAskedForOnce(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

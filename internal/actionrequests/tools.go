@@ -7,7 +7,6 @@ import (
 
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/auth"
-	"github.com/observebase/observebase/internal/datasource"
 )
 
 func (s *Service) ProposeAction(ctx context.Context, by auth.Principal, p tools.ActionProposal) (tools.ActionRequest, error) {
@@ -23,7 +22,6 @@ func (s *Service) ActionRequest(ctx context.Context, by auth.Principal, id pgtyp
 	if err != nil {
 		return tools.ActionRequest{}, err
 	}
-	datasource.NoteRead(ctx, request.Action.Audience)
 	return forAgent(request), nil
 }
 

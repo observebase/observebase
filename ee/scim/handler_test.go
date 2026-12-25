@@ -51,7 +51,7 @@ func run(t *testing.T, subject string) client {
 	return client{t, extensiontest.Run(t, extension.Set{
 		Name: "test-edition", Migrations: []extension.MigrationSet{Migrations()},
 		Start: func(_ context.Context, env extension.Env) (extension.Parts, error) {
-			return extension.Parts{Mounts: []extension.Mount{NewHandler(settings, idp, env.DB, env.Provisioning, env.PublicURL, env.Logger).Mount()}}, nil
+			return extension.Parts{Mounts: []extension.Mount{NewHandler(settings, idp, env.DB, env.Provisioning, env.UserGroups, env.PublicURL, env.Logger).Mount()}}, nil
 		},
 	})}
 }
@@ -231,7 +231,7 @@ func TestTheTokenOpensOnlySCIM(t *testing.T) {
 	if got := c.want(http.StatusOK, http.MethodGet, "/ServiceProviderConfig", "").body; !strings.Contains(got, `"patch":{"supported":true}`) {
 		t.Errorf("config = %s", got)
 	}
-	if got := c.want(http.StatusOK, http.MethodGet, "/ResourceTypes", ""); got.fields.TotalResults != 1 {
+	if got := c.want(http.StatusOK, http.MethodGet, "/ResourceTypes", ""); got.fields.TotalResults != 2 {
 		t.Errorf("types = %s", got.body)
 	}
 	c.want(http.StatusNotFound, http.MethodGet, "/nothing", "")

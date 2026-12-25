@@ -126,8 +126,7 @@ func (h *Handler) matching(ctx context.Context, filter string) ([]account, error
 }
 
 func (h *Handler) list(r *http.Request) (int, any, error) {
-	start, count := number(r, "startIndex", 1), number(r, "count", defaultPage)
-	start, count = max(start, 1), min(max(count, 0), maxPage)
+	start, count := window(r)
 	var found []account
 	var total int
 	var err error
@@ -148,6 +147,10 @@ func (h *Handler) list(r *http.Request) (int, any, error) {
 		resources[i] = h.userJSON(a)
 	}
 	return http.StatusOK, listOf(total, start, resources), nil
+}
+
+func window(r *http.Request) (start, count int) {
+	return max(number(r, "startIndex", 1), 1), min(max(number(r, "count", defaultPage), 0), maxPage)
 }
 
 func number(r *http.Request, name string, otherwise int) int {
@@ -242,23 +245,7 @@ func (h *Handler) replace(r *http.Request) (int, any, error) {
 }
 
 func (h *Handler) patch(r *http.Request) (int, any, error) {
-	return h.update(r, func(c *change) error {
-		var asked struct {
-			Operations []operation `json:"Operations"`
-		}
-		if err := decode(r, &asked); err != nil {
-			return err
-		}
-		if len(asked.Operations) == 0 || len(asked.Operations) > maxOperations {
-			return errInvalidSyntax
-		}
-		for _, op := range asked.Operations {
-			if err := c.apply(op); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return h.update(r, func(c *change) error { return applyOperations(r, c) })
 }
 
 func (h *Handler) update(r *http.Request, edit func(*change) error) (int, any, error) {

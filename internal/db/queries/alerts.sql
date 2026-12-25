@@ -16,6 +16,9 @@ SET source_name = @source_name, title = @title, summary = @summary, severity = @
 WHERE id = @id
 RETURNING *;
 
+-- name: TouchAlert :exec
+UPDATE alerts SET received_at = now() WHERE id = @id;
+
 -- name: GetAlert :one
 SELECT * FROM alerts WHERE id = @id;
 

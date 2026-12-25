@@ -103,6 +103,10 @@ var (
 		title: "Public links",
 		why:   "Anyone who has a public link opens it without signing in, so no tool or command stands for it.",
 	}
+	alertSenders = &rule{
+		title: "Reporting alerts",
+		why:   "The monitoring tool that raises an alert sends it, with the key of a service account. No agent tool or CLI command raises one.",
+	}
 	viewsUsersOnly = &rule{
 		title: "Dashboard views",
 		why:   "Only a person opening a dashboard counts as a view.",
@@ -110,13 +114,15 @@ var (
 )
 
 var humanOnly = []*rule{
-	noDelete, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, viewsUsersOnly,
+	noDelete, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly,
 }
 
 type missing struct{ mcp, cli *rule }
 
 var exceptions = map[string]missing{
 	"DELETE /annotations/{id}":                                        {mcp: noDelete},
+	"GET /alerts":                                                     {mcp: notBuilt},
+	"POST /alerts":                                                    {mcp: alertSenders, cli: alertSenders},
 	"DELETE /blocks/{id}":                                             {mcp: noDelete},
 	"POST /chats/{id}/archive":                                        {mcp: noDelete},
 	"DELETE /chats/{id}/queued-turn":                                  {mcp: noDelete, cli: notBuilt},

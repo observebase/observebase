@@ -50,6 +50,8 @@ GET	/api/v1/agents/connected	viewer	read
 GET	/api/v1/agents/runs	viewer	read
 GET	/api/v1/agents/service-accounts	viewer	read
 GET	/api/v1/agents/working	viewer	read
+GET	/api/v1/alerts	viewer	read
+GET	/api/v1/alerts/{id}	viewer	read
 GET	/api/v1/annotations	viewer	read
 GET	/api/v1/assets/geojson	viewer	read
 GET	/api/v1/assets/image	viewer	read
@@ -217,6 +219,7 @@ PATCH	/api/v1/webhooks/{id}	admin	browser
 PATCH	/api/v1/workspace	admin	write
 PATCH	/api/v1/workspace/settings	admin	browser
 POST	/api/v1/access-requests	viewer	write
+POST	/api/v1/alerts	commenter	write
 POST	/api/v1/annotations	viewer	write
 POST	/api/v1/auth/cli/requests/{id}/approve	signed_in	browser
 POST	/api/v1/auth/cli/requests/{id}/deny	signed_in	browser

@@ -24,7 +24,7 @@ func TestDescribeReadsACardWithItsStateAndSaysWhatItRefuses(t *testing.T) {
 		code  string
 		says  string
 	}{
-		{map[string]any{"kind": "team", "id": "x"}, "invalid_request", "kind must be one of answer, block, custom_agent, dashboard, datasource, observation, panel, proposal, saved_search, service"},
+		{map[string]any{"kind": "team", "id": "x"}, "invalid_request", "kind must be one of alert, answer, block, custom_agent, dashboard, datasource, observation, panel, proposal, saved_search, service"},
 		{map[string]any{"kind": "panel", "id": "note"}, "invalid_request", "a panel needs its dashboard_id"},
 		{map[string]any{"kind": "dashboard", "id": board, "observation_id": board}, "invalid_request", "observation_id is only for a block"},
 		{map[string]any{"kind": "dashboard", "id": board, "budget": 10}, "invalid_request", "budget must be between 200 and 16000"},

@@ -233,6 +233,15 @@ func (q *Queries) PruneAlerts(ctx context.Context, arg PruneAlertsParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const touchAlert = `-- name: TouchAlert :exec
+UPDATE alerts SET received_at = now() WHERE id = $1
+`
+
+func (q *Queries) TouchAlert(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, touchAlert, id)
+	return err
+}
+
 const updateAlert = `-- name: UpdateAlert :one
 UPDATE alerts
 SET source_name = $1, title = $2, summary = $3, severity = $4, service = $5, labels = $6, annotations = $7, url = $8,

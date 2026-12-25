@@ -145,6 +145,10 @@ paths:
     $ref: "./paths/audit.yaml#/audit-export"
   /search:
     $ref: "./paths/search.yaml#/search"
+  /alerts:
+    $ref: "./paths/alerts.yaml#/alerts"
+  /alerts/{id}:
+    $ref: "./paths/alerts.yaml#/alerts-id"
   /annotations:
     $ref: "./paths/annotations.yaml#/annotations"
   /annotations/{id}:
@@ -2364,6 +2368,87 @@ components:
           maxItems: 500
           items:
             $ref: "#/components/schemas/SavedPrompt"
+    Alert:
+      type: object
+      additionalProperties: false
+      required: [id, title, summary, state, severity, service, labels, annotations, url, source, started_at, ended_at, received_at, count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: The `alertname` label.
+        summary:
+          type: string
+          description: The `summary`, `description` or `message` annotation, or empty.
+        state:
+          type: string
+          enum: [firing, resolved]
+        severity:
+          type: string
+          nullable: true
+          description: The `severity` label in lower case.
+        service:
+          type: string
+          nullable: true
+          description: The `service`, `service_name` or `job` label.
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        annotations:
+          type: object
+          additionalProperties:
+            type: string
+        url:
+          type: string
+          nullable: true
+          description: The page of the alert in the tool that raised it.
+        source:
+          type: object
+          additionalProperties: false
+          required: [kind, id, name]
+          description: Who sent the alert.
+          properties:
+            kind:
+              type: string
+              enum: [user, service_account]
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        started_at:
+          type: string
+          format: date-time
+          description: When it last started to fire.
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it was resolved. Null while it fires.
+        received_at:
+          type: string
+          format: date-time
+          description: When a message about it last arrived.
+        count:
+          type: integer
+          minimum: 1
+          description: How many times it fired. A repeated message doesn't count.
+    AlertList:
+      type: object
+      additionalProperties: false
+      required: [alerts, next_cursor]
+      properties:
+        alerts:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/Alert"
+        next_cursor:
+          type: string
+          nullable: true
     Annotation:
       type: object
       additionalProperties: false
@@ -3899,7 +3984,7 @@ components:
       type: string
       description: >-
         The activity types an event trigger can read.
-        Administrative, `home_dashboard.` and `custom_agent.` types never wake an agent.
+        Administrative, `alert.`, `home_dashboard.` and `custom_agent.` types never wake an agent.
       enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
     ActivityEvent:
       type: object

@@ -18,6 +18,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/logattrs"
+	"github.com/observebase/observebase/internal/revisions"
 	"github.com/observebase/observebase/internal/signals"
 )
 
@@ -274,14 +275,18 @@ func (s *Service) eventCause(ctx context.Context, trigger dbsqlc.AgentTrigger, r
 		return Cause{}, false
 	}
 	target := eventTarget(e)
-	return Cause{
+	cause := Cause{
 		Trigger:     trigger,
 		Summary:     e.Type + " on " + target,
 		TriggerText: e.Type,
 		Value:       eventValue(e),
 		Key:         e.Type + ":" + e.TargetID,
 		Hop:         hop,
-	}, true
+	}
+	if e.Type == activity.TypeAlertOpened {
+		cause.Alert = &revisions.ContextRef{Kind: e.TargetKind, ID: e.TargetID, Name: plainEventTitle(e)}
+	}
+	return cause, true
 }
 
 const maxEventTitleRunes = 80
@@ -298,13 +303,21 @@ func eventTarget(e activity.Event) string {
 }
 
 func eventTitle(e activity.Event) string {
+	title := plainEventTitle(e)
+	if title == "" {
+		return ""
+	}
+	return strconv.Quote(title)
+}
+
+func plainEventTitle(e activity.Event) string {
 	var data struct {
 		Title string `json:"title"`
 	}
-	if json.Unmarshal(e.Data, &data) != nil || strings.TrimSpace(data.Title) == "" {
+	if json.Unmarshal(e.Data, &data) != nil {
 		return ""
 	}
-	return strconv.Quote(shorten(strings.TrimSpace(data.Title), maxEventTitleRunes))
+	return shorten(strings.TrimSpace(data.Title), maxEventTitleRunes)
 }
 
 func eventValue(e activity.Event) string {

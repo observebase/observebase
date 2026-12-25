@@ -1213,7 +1213,7 @@ func TestTheTriggerAPISavesListsBacktestsAndDeletes(t *testing.T) {
 func TestReasonTextNamesEveryRefusalReason(t *testing.T) {
 	for _, reason := range []string{
 		string(StatePaused), string(StatePausedBudget), string(StatePausedAdmin), string(StateStoppedLostAccess),
-		ReasonHopLimit, ReasonCooldown, ReasonDuplicate, ReasonBudgetSpent, ReasonModelUnpriced, ReasonStartFailed, ReasonOwnerBelowEditor, ReasonBuiltinAgentOff,
+		ReasonHopLimit, ReasonCooldown, ReasonDuplicate, ReasonBudgetSpent, ReasonModelUnpriced, ReasonStartFailed, ReasonOwnerBelowEditor, ReasonBuiltinAgentOff, ReasonTooManyAlerts,
 	} {
 		if ReasonText(reason) == "" {
 			t.Errorf("reason %q has no text", reason)

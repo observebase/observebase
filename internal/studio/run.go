@@ -60,6 +60,7 @@ type runVia struct {
 	hop         int
 	by          auth.Principal
 	cause       string
+	about       *revisions.ContextRef
 	still       func(current dbsqlc.Agent) error
 }
 

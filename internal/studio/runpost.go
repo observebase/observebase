@@ -50,7 +50,11 @@ func postFor(conversation pgtype.UUID, row dbsqlc.Agent, via runVia) (revisions.
 	if body == "" {
 		body = "Woken by its " + via.triggerKind + " trigger"
 	}
-	refs, err := json.Marshal(map[string]any{"wake": map[string]any{"trigger_id": via.triggerID, "trigger_kind": via.triggerKind, "trigger_text": via.triggerText, "value": via.value, "hop": via.hop}})
+	fields := map[string]any{"wake": map[string]any{"trigger_id": via.triggerID, "trigger_kind": via.triggerKind, "trigger_text": via.triggerText, "value": via.value, "hop": via.hop}}
+	if via.about != nil {
+		fields["objects"] = []revisions.ContextRef{*via.about}
+	}
+	refs, err := json.Marshal(fields)
 	if err != nil {
 		return revisions.Post{}, fmt.Errorf("encode the wake's references: %w", err)
 	}

@@ -4,6 +4,7 @@ import { validatePagingSearch, type PagingSearch } from "@/lib/paging"
 export type ServiceOwner = components["schemas"]["ServiceOwner"]
 
 export type ServicesSearch = PagingSearch & {
+  view?: "map" | undefined
   q?: string | undefined
   owner?: string | undefined
 }
@@ -22,6 +23,7 @@ export function parseServicesSearch(
   const q =
     typeof raw.q === "string" ? raw.q.trim().slice(0, maxQueryLength) : ""
   return {
+    view: raw.view === "map" ? "map" : undefined,
     q: q === "" ? undefined : q,
     owner:
       typeof raw.owner === "string" && ownerPattern.test(raw.owner)

@@ -594,6 +594,8 @@ export const serviceKeys = {
   all: ["services"] as const,
   page: (params: ServiceListParams, page: number, pageSize: number) =>
     ["services", "list", params, page, pageSize] as const,
+  map: () => ["services", "map"] as const,
+  owners: (search: string) => ["services", "owners", search] as const,
   detail: (id: string) => ["services", "detail", id] as const,
 }
 

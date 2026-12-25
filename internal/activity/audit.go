@@ -129,6 +129,8 @@ var auditActions = map[string]auditMapping{
 	TypeUserInvited:               {action: "user.invite"},
 	TypeUserInviteUpdated:         {action: "user.invite_update"},
 	TypeUserInviteWithdrawn:       {action: "user.invite_withdraw"},
+	TypeUserProvisioned:           {action: "user.provision"},
+	TypeUserIdentityChanged:       {action: "user.identity_change"},
 	TypeUserDeactivated:           {action: "user.deactivate"},
 	TypeUserReactivated:           {action: "user.reactivate"},
 	TypeUserRemoved:               {action: "user.remove"},

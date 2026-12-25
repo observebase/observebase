@@ -39,6 +39,9 @@ type (
 	SignInAttempt  = auth.SignInAttempt
 	SignInIdentity = auth.SignInIdentity
 
+	ProvisionedUser    = auth.ProvisionedUser
+	ProvisionedAccount = auth.ProvisionedAccount
+
 	RoleRefusedError = auth.RoleRefusedError
 
 	DatasourceGrants = datasource.Grants
@@ -142,6 +145,10 @@ type Usage interface {
 type Provisioning interface {
 	Deactivate(ctx context.Context, by Principal, userID uuid.UUID) error
 	Reactivate(ctx context.Context, by Principal, userID uuid.UUID) error
+	Create(ctx context.Context, by Principal, user ProvisionedUser) (uuid.UUID, error)
+	Update(ctx context.Context, by Principal, userID uuid.UUID, user ProvisionedUser) error
+	Find(ctx context.Context, issuer, subject string) (uuid.UUID, error)
+	Accounts(ctx context.Context, issuer string, userIDs []uuid.UUID) ([]ProvisionedAccount, error)
 }
 
 var (
@@ -149,6 +156,11 @@ var (
 	ErrLastAdmin      = auth.ErrLastAdmin
 	ErrDeactivateSelf = auth.ErrDeactivateSelf
 	ErrSuperuser      = users.ErrSuperuser
+
+	ErrUserExists      = auth.ErrUserExists
+	ErrNoFirstUser     = auth.ErrNoFirstUser
+	ErrAdminIdentity   = auth.ErrAdminIdentity
+	ErrIdentityRefused = auth.ErrIdentityRefused
 )
 
 type Job struct {

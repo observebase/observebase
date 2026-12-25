@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db/dbtest"
@@ -333,7 +334,10 @@ func TestARequestIsReadUnderTheStricterAudienceOfItsSource(t *testing.T) {
 		want      bool
 	}{{"everyone", "everyone", false}, {"everyone", "admins", true}, {"admins", "everyone", true}} {
 		e := newEnv(t)
-		r := e.propose("Ada", `{}`)
+		r, err := e.svc.ProposeAction(e.as("Ada"), e.users["Ada"], tools.ActionProposal{Source: "ops", Tool: "restart", Arguments: json.RawMessage(`{}`), Reason: "It leaks memory."})
+		if err != nil {
+			t.Fatal(err)
+		}
 		e.exec(`UPDATE action_requests SET source_audience = $1`, tc.then)
 		e.exec(`UPDATE datasources SET audience = $1 WHERE uid = 'ops'`, tc.now)
 		ctx, restricted := datasource.NotingRestrictedReads(e.as("Ada"))

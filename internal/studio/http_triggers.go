@@ -19,6 +19,7 @@ type eventFilterJSON struct {
 	DashboardID   *string  `json:"dashboard_id"`
 	FolderID      *string  `json:"folder_id"`
 	ObservationID *string  `json:"observation_id"`
+	AlertRuleID   *string  `json:"alert_rule_id"`
 }
 
 type ruleJSON struct {
@@ -130,7 +131,14 @@ func (e *eventFilterJSON) filter() *EventFilter {
 	if e == nil {
 		return nil
 	}
-	return &EventFilter{Types: e.Types, DashboardID: valueOf(e.DashboardID), FolderID: valueOf(e.FolderID), ObservationID: valueOf(e.ObservationID)}
+	return &EventFilter{Types: e.Types, DashboardID: valueOf(e.DashboardID), FolderID: valueOf(e.FolderID), ObservationID: valueOf(e.ObservationID), AlertRuleID: valueOf(e.AlertRuleID)}
+}
+
+func eventFilterOf(f EventFilter) *eventFilterJSON {
+	return &eventFilterJSON{
+		Types: nonNil(f.Types), DashboardID: httpapi.OptionalString(f.DashboardID), FolderID: httpapi.OptionalString(f.FolderID),
+		ObservationID: httpapi.OptionalString(f.ObservationID), AlertRuleID: httpapi.OptionalString(f.AlertRuleID),
+	}
 }
 
 func (r *ruleJSON) filter() *RuleFilter {
@@ -177,7 +185,7 @@ func TriggerJSONOf(t Trigger) TriggerJSON {
 		CreatedAt: httpapi.FormatTime(t.CreatedAt), UpdatedAt: httpapi.FormatTime(t.UpdatedAt),
 	}
 	if e := t.Event; e != nil {
-		out.Event = &eventFilterJSON{Types: nonNil(e.Types), DashboardID: httpapi.OptionalString(e.DashboardID), FolderID: httpapi.OptionalString(e.FolderID), ObservationID: httpapi.OptionalString(e.ObservationID)}
+		out.Event = eventFilterOf(*e)
 	}
 	if r := t.Rule; r != nil {
 		rule := ruleJSON(*r)

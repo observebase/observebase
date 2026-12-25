@@ -24,6 +24,7 @@ A person does, in the web app or with the CLI.
 ### Writing to the knowledge base
 
 Agents read knowledge at the start of a run, so a person merges every entry and every change.
+An agent suggests them with `suggest_knowledge`.
 
 ### Administration
 
@@ -134,6 +135,11 @@ No agent tool or CLI command raises one.
 
 Only a person opening a dashboard counts as a view.
 
+### Approving an action
+
+A user approves or rejects an action in the browser, where they see the exact call.
+No agent, key, MCP tool or CLI command decides on one.
+
 ## Operations
 
 Every path is under `/api/v1`.
@@ -142,6 +148,10 @@ Every path is under `/api/v1`.
 | --- | --- | --- |
 | `GET /access-requests` | `list_access_requests` | `observebase access requests` |
 | `POST /access-requests` | `request_comment_access` | `observebase access request` |
+| `GET /action-requests` | Planned | Planned |
+| `GET /action-requests/{id}` | Planned | Planned |
+| `POST /action-requests/{id}/approve` | Human-only: [Approving an action](#approving-an-action) | Human-only: [Approving an action](#approving-an-action) |
+| `POST /action-requests/{id}/reject` | Human-only: [Approving an action](#approving-an-action) | Human-only: [Approving an action](#approving-an-action) |
 | `GET /activity` | `list_activity` | `observebase activity` |
 | `GET /activity/stream` | `list_activity` | `observebase activity` |
 | `GET /agent` | Planned | `observebase doctor` |
@@ -348,12 +358,12 @@ Every path is under `/api/v1`.
 | `POST /invites` | Human-only: [Administration](#administration) | `observebase users invite` |
 | `DELETE /invites/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase users uninvite` |
 | `GET /jobs` | Human-only: [Administration](#administration) | Planned |
-| `GET /knowledge` | Planned | Planned |
+| `GET /knowledge` | `list_knowledge` | Planned |
 | `POST /knowledge` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
 | `GET /knowledge/proposals` | Planned | Planned |
-| `POST /knowledge/proposals` | Planned | Planned |
+| `POST /knowledge/proposals` | `suggest_knowledge` | Planned |
 | `DELETE /knowledge/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
-| `GET /knowledge/{id}` | Planned | Planned |
+| `GET /knowledge/{id}` | `get_knowledge` | Planned |
 | `PATCH /knowledge/{id}` | Human-only: [Writing to the knowledge base](#writing-to-the-knowledge-base) | Planned |
 | `GET /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Planned |
 | `POST /license` (Enterprise only) | Human-only: [The Enterprise license](#the-enterprise-license) | Human-only: [The Enterprise license](#the-enterprise-license) |

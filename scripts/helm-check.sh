@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 CHART="deploy/helm/observebase"
 KIND_VALUES="deploy/helm/kind/values.yaml"
+KUBERNETES_MCP="deploy/mcp/kubernetes.values.yaml"
 TWO_SERVERS="deploy/helm/examples/two-servers.yaml"
 
 helm() {
@@ -60,6 +61,8 @@ env:
     value: 24h
 datasources:
   existingConfigMap: observebase-datasources
+mcpSources:
+  existingConfigMap: observebase-mcp-sources
 serviceAccounts:
   existingSecret: observebase-service-accounts
 provisioning:
@@ -119,6 +122,17 @@ grep -q 'OBSERVEBASE_DATABASE_DIRECT_URL' "$work/everything.out" || die "the eve
 
 grep -q 'value: "10.0.0.0/8,2001:db8::/32"' "$work/everything.out" || die "the everything render does not set OBSERVEBASE_TRUSTED_PROXIES"
 ! grep -q 'OBSERVEBASE_TRUSTED_PROXIES' "$work/required.out" || die "the required render sets OBSERVEBASE_TRUSTED_PROXIES"
+
+grep -A1 'name: OBSERVEBASE_MCP_SOURCES_FILE$' "$work/everything.out" | grep -q 'value: /etc/observebase/mcp-sources/mcp-sources.yaml$' || die "the everything render does not set OBSERVEBASE_MCP_SOURCES_FILE"
+grep -A3 '^        - name: mcp-sources$' "$work/everything.out" | grep -q 'name: observebase-mcp-sources$' || die "the MCP sources volume does not come from mcpSources.existingConfigMap"
+! grep -q 'mcp-sources.yaml' "$work/required.out" || die "the required render sets an MCP sources file"
+run helm lint --strict "$CHART" -f "$work/required.yaml" -f "$KUBERNETES_MCP" >/dev/null
+run helm template t "$CHART" -f "$work/required.yaml" -f "$KUBERNETES_MCP" >"$work/mcp.out"
+for values in deploy/mcp/*.values.yaml; do
+  run helm template t "$CHART" -f "$work/required.yaml" -f "$values" >"$work/recipe.out"
+  grep -A3 '^  mcp-sources.yaml: |$' "$work/recipe.out" | grep -q '^    mcpSources:$' || die "$values renders no MCP sources file"
+done
+grep -A2 '^            - name: mcp-sources$' "$work/mcp.out" | grep -q 'readOnly: true' || die "the MCP sources file is not mounted read-only"
 
 ! grep -qi 'license\|observebase-ee' "$work/required.out" || die "the default render names a license or the Enterprise image"
 printf 'edition: enterprise\n' >"$work/enterprise.yaml"

@@ -3,6 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   BookmarkIcon,
+  BookMarkedIcon,
   FlagIcon,
   LayoutDashboardIcon,
   MessageSquareIcon,
@@ -37,6 +38,7 @@ const icons: Record<SearchKind, LucideIcon> = {
   comment: MessageSquareIcon,
   annotation: FlagIcon,
   saved_search: BookmarkIcon,
+  knowledge: BookMarkedIcon,
 }
 
 function kindLabel(kind: SearchKind): string | undefined {
@@ -123,7 +125,7 @@ function SearchForm({
       <Input
         type="search"
         aria-label="Search the workspace"
-        placeholder="Search dashboards, observations, comments, annotations and saved searches"
+        placeholder="Search dashboards, observations, comments, annotations, saved searches and knowledge"
         value={text}
         maxLength={200}
         autoFocus

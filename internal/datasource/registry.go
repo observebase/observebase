@@ -98,6 +98,7 @@ type Registry struct {
 	ownedMu sync.RWMutex
 	owned   map[string]Instance
 
+	grants atomic.Pointer[Grants]
 	spaces *workspace.Keyed[*space]
 }
 
@@ -343,8 +344,8 @@ func (r *Registry) Describe(ctx context.Context, uid string) (Instance, error) {
 	if !ok {
 		return Instance{}, ErrNotVisible
 	}
-	if !access.Reads(in.Audience) {
-		return Instance{}, access.Refusal(in.Audience)
+	if err := r.admits(ctx, access, in); err != nil {
+		return Instance{}, err
 	}
 	in.GrafanaUIDs = slices.Clone(in.GrafanaUIDs)
 	return in, nil
@@ -355,7 +356,11 @@ func (r *Registry) Visible(ctx context.Context) []Instance {
 	if !ok {
 		return nil
 	}
-	return slices.DeleteFunc(r.all(ctx), func(in Instance) bool { return !access.Reads(in.Audience) })
+	list := r.all(ctx)
+	granted := r.granted(ctx, access, list...)
+	return slices.DeleteFunc(list, func(in Instance) bool {
+		return !access.Reads(in.Audience) && (access.Audience == AudienceEveryone || !slices.Contains(granted, in.UID))
+	})
 }
 
 func (r *Registry) VisibleToEveryone(ctx context.Context) []Instance {

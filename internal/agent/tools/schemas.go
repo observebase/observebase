@@ -140,3 +140,5 @@ const (
 	schemaReopenComment   = `{"type":"object","properties":{` + propCommentID + `},"required":["comment_id"],"additionalProperties":false}`
 	schemaResolveComment  = `{"type":"object","properties":{` + propCommentID + `,"version":{"type":"integer","minimum":1,"description":"The dashboard version that fixed the comment; dashboard threads only."}},"required":["comment_id"],"additionalProperties":false}`
 )
+
+var resultLimits = map[string]int{nameGetDashboard: MaxModelSpecBytes, nameGetSpecGuide: maxSpecGuideBytes, nameUpdateDashboard: maxSuggestResult, nameGetPanels: MaxModelSpecBytes, nameUpdatePanels: maxSuggestResult, nameGetRunBrief: maxBriefBytes, nameGetProposal: MaxModelSpecBytes, nameReadSeries: maxReadSeriesBytes + 8<<10, nameClaimDraft: maxDraftJobBytes, nameFinishDraft: maxDraftJobBytes, nameGetKnowledge: maxKnowledgeBytes}

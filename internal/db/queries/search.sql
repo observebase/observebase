@@ -124,6 +124,16 @@ hits AS (
       AND saved_search_search_vector(s.title, s.query, s.filters) @@ search_query(@words::text, sqlc.narg('prefix')::text)
     ORDER BY score DESC, changed_at DESC, id
     LIMIT @row_window::integer)
+  UNION ALL
+  (SELECT 'knowledge'::text AS kind, k.id AS id, k.updated_at AS changed_at, general_folder_id() AS folder_id, 'knowledge'::text AS subject_kind, k.id AS subject_id,
+      ts_rank_cd(search_vector(k.title, search_words(k.services), k.body, ''), search_query(@words::text, sqlc.narg('prefix')::text), 1)
+        * search_recency(k.updated_at, @as_of::timestamptz) AS score
+    FROM knowledge k
+    WHERE 'knowledge' = ANY(@kinds::text[])
+      AND general_folder_id() = ANY(@folders::uuid[])
+      AND search_vector(k.title, search_words(k.services), k.body, '') @@ search_query(@words::text, sqlc.narg('prefix')::text)
+    ORDER BY score DESC, changed_at DESC, id
+    LIMIT @row_window::integer)
 ),
 page AS (
   SELECT h.kind, h.id, h.changed_at, h.folder_id, h.subject_kind, h.subject_id, h.score
@@ -138,6 +148,7 @@ SELECT p.kind, p.id, p.score::float8 AS score, p.changed_at, p.folder_id, fo.tit
     WHEN 'dashboard' THEN sd.title
     WHEN 'annotation' THEN split_part(sa.text, E'\n', 1)
     WHEN 'observation' THEN so.title
+    WHEN 'knowledge' THEN sk.title
     ELSE ss.title
   END::text AS title,
   ts_headline('english',
@@ -145,6 +156,7 @@ SELECT p.kind, p.id, p.score::float8 AS score, p.changed_at, p.folder_id, fo.tit
       WHEN 'dashboard' THEN observespec_search_text(sv.spec)
       WHEN 'annotation' THEN sa.text
       WHEN 'comment' THEN message_search_text(m.body)
+      WHEN 'knowledge' THEN sk.body
       WHEN 'observation' THEN concat_ws(E'\n', so.summary, (
         SELECT string_agg(x.markdown, E'\n' ORDER BY x.position)
         FROM (
@@ -179,5 +191,6 @@ LEFT JOIN annotations sa ON p.subject_kind = 'annotation' AND sa.id = p.subject_
 LEFT JOIN live_dashboards ad ON ad.id = sa.dashboard_id
 LEFT JOIN live_observations so ON p.subject_kind = 'observation' AND so.id = p.subject_id
 LEFT JOIN saved_searches ss ON p.subject_kind = 'saved_search' AND ss.id = p.subject_id
+LEFT JOIN knowledge sk ON p.subject_kind = 'knowledge' AND sk.id = p.subject_id
 LEFT JOIN messages m ON p.kind = 'comment' AND m.id = p.id
 ORDER BY p.score DESC, p.changed_at DESC, p.kind, p.id;

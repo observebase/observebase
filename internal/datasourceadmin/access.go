@@ -93,6 +93,11 @@ func mayAskForAccess(by auth.Principal, audience datasource.Audience) error {
 	return nil
 }
 
+func (s *Service) reads(ctx context.Context, by auth.Principal, uid string) bool {
+	_, err := s.registry.Describe(datasource.WithAccess(ctx, datasource.Access{By: by}), uid)
+	return err == nil
+}
+
 func nameOf(by auth.Principal) string {
 	if by.Name != "" {
 		return by.Name
@@ -137,6 +142,9 @@ func (s *Service) RequestAccess(ctx context.Context, by auth.Principal, uid, raw
 	}
 	if _, err := s.row(ctx, uid); err != nil {
 		return AccessRequest{}, err
+	}
+	if s.reads(ctx, by, uid) {
+		return AccessRequest{}, ErrAlreadyReadable
 	}
 	out := AccessRequest{DatasourceUID: uid, RequesterID: by.ID, RequesterName: name, Reason: reason, State: AccessOpen}
 	err = s.db.InTx(ctx, func(q *dbsqlc.Queries) error {

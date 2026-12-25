@@ -10,7 +10,6 @@ import (
 
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
-	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/usertext"
 )
 
@@ -182,7 +181,7 @@ func triggerKey(kind string, event *EventFilter, rule *RuleFilter, schedule *Sch
 	case kind == KindEvent && event != nil:
 		e := *event
 		e.Types = slices.Compact(slices.Sorted(slices.Values(e.Types)))
-		e.DashboardID, e.FolderID, e.ObservationID = strings.ToLower(e.DashboardID), strings.ToLower(e.FolderID), strings.ToLower(e.ObservationID)
+		e.DashboardID, e.FolderID, e.ObservationID, e.AlertRuleID = strings.ToLower(e.DashboardID), strings.ToLower(e.FolderID), strings.ToLower(e.ObservationID), strings.ToLower(e.AlertRuleID)
 		key.Event = &e
 	case kind == KindRule && rule != nil:
 		r := *rule
@@ -224,7 +223,7 @@ func TriggerRequestOf(t Trigger) TriggerRequest {
 	cooldown := t.CooldownSeconds
 	out := TriggerRequest{Kind: t.Kind, CooldownSeconds: &cooldown}
 	if e := t.Event; e != nil {
-		out.Event = &eventFilterJSON{Types: nonNil(e.Types), DashboardID: httpapi.OptionalString(e.DashboardID), FolderID: httpapi.OptionalString(e.FolderID), ObservationID: httpapi.OptionalString(e.ObservationID)}
+		out.Event = eventFilterOf(*e)
 	}
 	if r := t.Rule; r != nil {
 		rule := ruleJSON(*r)

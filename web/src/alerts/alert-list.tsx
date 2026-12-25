@@ -11,10 +11,11 @@ import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { RelativeTime } from "@/components/relative-time"
 import { StatusLabel } from "@/components/status-label"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { couldNotLoad } from "@/lib/copy"
+import { cn } from "@/lib/utils"
 
 import { AlertSetupPanel } from "./alert-setup-panel"
 import {
@@ -42,13 +43,21 @@ export function AlertList({ state, onStateChange }: Props) {
       <PageHeader
         title="Alerts"
         actions={
-          <Button
-            ref={setupButton}
-            variant="outline"
-            onClick={() => setSettingUp(true)}
-          >
-            Connect Alertmanager
-          </Button>
+          <>
+            <Link
+              to="/alerts/rules"
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Alert rules
+            </Link>
+            <Button
+              ref={setupButton}
+              variant="outline"
+              onClick={() => setSettingUp(true)}
+            >
+              Connect Alertmanager
+            </Button>
+          </>
         }
       />
       <FilterToolbar label="Alert filters">
@@ -80,8 +89,8 @@ export function AlertList({ state, onStateChange }: Props) {
         )
       ) : alerts.length === 0 ? (
         <EmptyState framed title={emptyTitles[state]}>
-          Alerts that Alertmanager sends show up here, and a custom agent can
-          start work on them.
+          Alerts that Alertmanager sends or an alert rule opens show up here,
+          and a custom agent can start work on them.
         </EmptyState>
       ) : (
         <>

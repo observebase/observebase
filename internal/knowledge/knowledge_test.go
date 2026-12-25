@@ -126,6 +126,9 @@ func TestSomeoneWithoutTheGeneralFolderSeesNoKnowledge(t *testing.T) {
 	if page, err := w.svc.List(ctx, w.editor, knowledge.ListQuery{Limit: 10}); err != nil || len(page.Entries) != 0 || page.CanCreate {
 		t.Errorf("list gave %+v, %v", page, err)
 	}
+	if found, err := w.svc.Relevant(ctx, w.editor, []string{"checkout"}, ""); err != nil || len(found) != 0 {
+		t.Errorf("relevant gave %+v, %v", found, err)
+	}
 }
 
 func TestAListPagesAndNarrows(t *testing.T) {
@@ -149,6 +152,20 @@ func TestAListPagesAndNarrows(t *testing.T) {
 	}
 	if got, err := w.svc.List(t.Context(), w.viewer, knowledge.ListQuery{Kind: knowledge.KindLesson, Limit: 5}); err != nil || len(got.Entries) != 0 {
 		t.Errorf("lessons = %+v, %v", got.Entries, err)
+	}
+}
+
+func TestRelevantEntriesFitTheServicesOrTheRequest(t *testing.T) {
+	w := newWorld(t)
+	w.add(t, "Pool is full", "Checkout")
+	w.add(t, "Queue lags behind", "billing")
+	w.add(t, "Certificates expire")
+	found, err := w.svc.Relevant(t.Context(), w.viewer, []string{"checkout"}, "why does the queue lag?")
+	if err != nil || len(found) != 2 || found[0].Title != "Pool is full" || found[1].Title != "Queue lags behind" {
+		t.Errorf("relevant = %+v, %v", found, err)
+	}
+	if found, err := w.svc.Relevant(t.Context(), w.viewer, nil, ""); err != nil || len(found) != 0 {
+		t.Errorf("an empty request found %+v, %v", found, err)
 	}
 }
 

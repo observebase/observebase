@@ -1,23 +1,27 @@
-import { useId, useMemo, type ReactNode } from "react"
-import { Link } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
+import { useId, useMemo, useRef, useState, type ReactNode } from "react"
+import { Link, useNavigate, useRouteContext } from "@tanstack/react-router"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { PencilIcon, Trash2Icon } from "lucide-react"
 
 import { ApiError, loadProblemText } from "@/api/errors"
+import { serviceKeys } from "@/api/keys"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { Pager } from "@/components/pager"
 import { RelativeTime } from "@/components/relative-time"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useButtonPaging } from "@/components/use-button-paging"
 import { useDatasourceName } from "@/datasources/queries"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
 import { offsetPageState, pageOffset } from "@/lib/paging"
+import { roleAtLeast } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 import { TopRowTitle, topRowTitleClass } from "@/shell/top-row-title"
 
+import { DeleteServiceDialog } from "./delete-service-dialog"
 import { OwnerLink } from "./owner-link"
 import {
   serviceQuery,
@@ -25,6 +29,7 @@ import {
   type ServiceNeighbour,
   type ServiceSource,
 } from "./queries"
+import { ServiceDialog } from "./service-dialog"
 import { ServiceLinks } from "./service-links"
 
 const signalText: Record<ServiceSource["signal"], string> = {
@@ -86,7 +91,13 @@ function ServiceNotFound() {
 }
 
 function LoadedService({ service }: { service: ServiceDetail }) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const datasourceName = useDatasourceName()
+  const editButton = useRef<HTMLButtonElement>(null)
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
   const neighbours = useMemo(
     () => neighbourColumns(datasourceName),
     [datasourceName]
@@ -94,7 +105,31 @@ function LoadedService({ service }: { service: ServiceDetail }) {
   const sources = useMemo(() => sourceColumns(datasourceName), [datasourceName])
   return (
     <>
-      <PageHeader title={service.name} />
+      <PageHeader
+        title={service.name}
+        actions={
+          roleAtLeast(principal.role, "editor") ? (
+            <>
+              <Button
+                ref={editButton}
+                variant="outline"
+                onClick={() => setDialog("edit")}
+              >
+                <PencilIcon aria-hidden="true" />
+                Edit
+              </Button>
+              <Button
+                ref={deleteButton}
+                variant="destructive"
+                onClick={() => setDialog("delete")}
+              >
+                <Trash2Icon aria-hidden="true" />
+                Delete
+              </Button>
+            </>
+          ) : null
+        }
+      />
       <dl className="mb-6 flex flex-wrap gap-x-10 gap-y-3 text-13">
         <Fact label="Owner">
           <OwnerLink owner={service.owner} />
@@ -141,6 +176,28 @@ function LoadedService({ service }: { service: ServiceDetail }) {
           noun="datasources"
         />
       </div>
+      {dialog === "edit" ? (
+        <ServiceDialog
+          service={service}
+          onClose={() => setDialog(null)}
+          onSaved={() => undefined}
+          finalFocus={editButton}
+        />
+      ) : null}
+      {dialog === "delete" ? (
+        <DeleteServiceDialog
+          service={service}
+          onClose={() => setDialog(null)}
+          onDeleted={() =>
+            void navigate({ to: "/services" }).then(() =>
+              queryClient.removeQueries({
+                queryKey: serviceKeys.detail(service.id),
+              })
+            )
+          }
+          finalFocus={deleteButton}
+        />
+      ) : null}
     </>
   )
 }

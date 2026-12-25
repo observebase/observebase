@@ -1,4 +1,9 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query"
 
 import { api } from "@/api/client"
 import { unwrap } from "@/api/errors"
@@ -6,6 +11,7 @@ import { alertKeys } from "@/api/keys"
 import { noCursor } from "@/lib/paging"
 
 import type { AlertStateFilter } from "./alert-view"
+import type { RuleSave } from "./rule-view"
 
 const pageSize = 50
 const refreshMs = 30_000
@@ -40,5 +46,38 @@ export function alertQuery(id: string) {
         .GET("/alerts/{id}", { params: { path: { id } }, signal })
         .then(unwrap),
     refetchInterval: refreshMs,
+  })
+}
+
+export const alertRulesQuery = queryOptions({
+  queryKey: alertKeys.rules,
+  queryFn: ({ signal }) => api.GET("/alert-rules", { signal }).then(unwrap),
+  refetchInterval: refreshMs,
+})
+
+export function useSaveAlertRule() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (save: RuleSave) =>
+      save.id === undefined
+        ? api.POST("/alert-rules", { body: save.body }).then(unwrap)
+        : api
+            .PATCH("/alert-rules/{id}", {
+              params: { path: { id: save.id } },
+              body: save.body,
+            })
+            .then(unwrap),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: alertKeys.all }),
+  })
+}
+
+export function useDeleteAlertRule() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      api
+        .DELETE("/alert-rules/{id}", { params: { path: { id } } })
+        .then(unwrap),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: alertKeys.all }),
   })
 }

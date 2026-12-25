@@ -13,7 +13,7 @@ var (
 	}
 	knowledgeByPeople = &rule{
 		title: "Writing to the knowledge base",
-		why:   "Agents read knowledge at the start of a run, so a person merges every entry and every change.",
+		why:   "Agents read knowledge at the start of a run, so a person merges every entry and every change. An agent suggests them with `suggest_knowledge`.",
 	}
 	adminHumanOnly = &rule{
 		title: "Administration",
@@ -115,6 +115,10 @@ var (
 		title: "Reporting alerts",
 		why:   "The monitoring tool that raises an alert sends it, with the key of a service account. No agent tool or CLI command raises one.",
 	}
+	actionDecisions = &rule{
+		title: "Approving an action",
+		why:   "A user approves or rejects an action in the browser, where they see the exact call. No agent, key, MCP tool or CLI command decides on one.",
+	}
 	viewsUsersOnly = &rule{
 		title: "Dashboard views",
 		why:   "Only a person opening a dashboard counts as a view.",
@@ -122,13 +126,17 @@ var (
 )
 
 var humanOnly = []*rule{
-	noDelete, knowledgeByPeople, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, notificationsAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly,
+	noDelete, knowledgeByPeople, adminHumanOnly, browserOnlyRoutes, keysCannotManageKeys, usersDecisions, installSuperusersOnly, licenseSuperuserOnly, auditRecordPeopleOnly, settingsAdminOnly, providersAdminOnly, webhooksAdminOnly, notificationsAdminOnly, mcpSources, a2aAdminOnly, adminPausesAll, rotationAdminOnly, draftsRequesterOnly, draftsEndWithCall, cliSignInUsers, preferencesOwn, browserSessionsOwn, browserBound, authOutside, browserAssets, publicRoutes, alertSenders, viewsUsersOnly, actionDecisions,
 }
 
 type missing struct{ mcp, cli *rule }
 
 var exceptions = map[string]missing{
 	"DELETE /annotations/{id}":                                        {mcp: noDelete},
+	"GET /action-requests":                                            {mcp: notBuilt, cli: notBuilt},
+	"GET /action-requests/{id}":                                       {mcp: notBuilt, cli: notBuilt},
+	"POST /action-requests/{id}/approve":                              {mcp: actionDecisions, cli: actionDecisions},
+	"POST /action-requests/{id}/reject":                               {mcp: actionDecisions, cli: actionDecisions},
 	"POST /alerts":                                                    {mcp: alertSenders, cli: alertSenders},
 	"DELETE /alert-rules/{id}":                                        {mcp: noDelete, cli: notBuilt},
 	"GET /alert-rules":                                                {mcp: notBuilt, cli: notBuilt},
@@ -220,12 +228,12 @@ var exceptions = map[string]missing{
 	"GET /dashboards/{id}/versions/{version}/panels/{panel_id}/data":  {mcp: notBuilt, cli: notBuilt},
 	"GET /dashboards/{id}/versions/{version}/variables/{name}/values": {mcp: notBuilt, cli: notBuilt},
 	"DELETE /knowledge/{id}":                                          {mcp: noDelete, cli: notBuilt},
-	"GET /knowledge":                                                  {mcp: notBuilt, cli: notBuilt},
-	"GET /knowledge/{id}":                                             {mcp: notBuilt, cli: notBuilt},
+	"GET /knowledge":                                                  {cli: notBuilt},
+	"GET /knowledge/{id}":                                             {cli: notBuilt},
 	"GET /knowledge/proposals":                                        {mcp: notBuilt, cli: notBuilt},
 	"PATCH /knowledge/{id}":                                           {mcp: knowledgeByPeople, cli: notBuilt},
 	"POST /knowledge":                                                 {mcp: knowledgeByPeople, cli: notBuilt},
-	"POST /knowledge/proposals":                                       {mcp: notBuilt, cli: notBuilt},
+	"POST /knowledge/proposals":                                       {cli: notBuilt},
 	"GET /datasources/{uid}/access-requests":                          {mcp: usersDecisions, cli: usersDecisions},
 	"GET /datasources/{uid}/config":                                   {mcp: adminHumanOnly},
 	"GET /datasources/{uid}/tail":                                     {mcp: notBuilt},

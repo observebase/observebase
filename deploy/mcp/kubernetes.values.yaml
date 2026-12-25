@@ -1,0 +1,30 @@
+env:
+  - name: OBSERVEBASE_KUBERNETES_READER_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: observebase-kubernetes-reader
+        key: token
+  - name: OBSERVEBASE_KUBERNETES_MCP_SECRET
+    value: Bearer $(OBSERVEBASE_KUBERNETES_READER_TOKEN)
+mcpSources:
+  mcpSources:
+    - uid: kubernetes
+      name: Kubernetes
+      description: The live state of the Kubernetes cluster, read-only. Use it for pods, their logs and restarts, events, deployments and their rollouts, nodes, and CPU and memory use.
+      url: http://kubernetes-mcp-server.kubernetes-mcp-server.svc.cluster.local:8080/mcp
+      allowPrivate: true
+      audience: admins
+      secretHeader: Authorization
+      secretEnv: OBSERVEBASE_KUBERNETES_MCP_SECRET
+      approve:
+        - api_resources_list
+        - events_list
+        - namespaces_list
+        - nodes_top
+        - pods_get
+        - pods_list
+        - pods_list_in_namespace
+        - pods_log
+        - pods_top
+        - resources_get
+        - resources_list

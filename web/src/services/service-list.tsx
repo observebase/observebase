@@ -75,6 +75,15 @@ function LastSeen({ iso }: { iso: string | null }) {
   )
 }
 
+function ownerNameIn(
+  services: readonly Service[] | undefined,
+  owner: string | undefined
+): string | undefined {
+  return services?.find(
+    (service) => service.owner !== null && ownerParam(service.owner) === owner
+  )?.owner?.name
+}
+
 export function ServiceList({ search, onSearch }: Props) {
   const { page, pageSize } = pagingOf(search)
   const { q, owner } = search
@@ -89,9 +98,15 @@ export function ServiceList({ search, onSearch }: Props) {
     )
   )
   const filtered = q !== undefined || owner !== undefined
-  const ownerName = query.data?.services.find(
-    (service) => service.owner !== null && ownerParam(service.owner) === owner
-  )?.owner?.name
+  const listedOwner = ownerNameIn(query.data?.services, owner)
+  const owned = useQuery({
+    ...servicesPageQuery(owner === undefined ? {} : { owner }, 1, 1),
+    enabled:
+      owner !== undefined &&
+      query.data !== undefined &&
+      listedOwner === undefined,
+  })
+  const ownerName = listedOwner ?? ownerNameIn(owned.data?.services, owner)
   return (
     <>
       <FilterToolbar

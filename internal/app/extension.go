@@ -201,6 +201,7 @@ func startEdition(ctx context.Context, a *agentLoops) (*startedEdition, error) {
 	a.auth.GuardRolesWith(parts.RoleGuard)
 	a.auth.SignInWith(parts.SignIn)
 	a.auth.OfferAuditor(parts.Auditor)
+	a.registry.GrantWith(parts.DatasourceGrants)
 	a.auth.LogSignIn(ctx)
 	return &startedEdition{agentLoops: a, workspaces: workspacesService, parts: parts}, nil
 }

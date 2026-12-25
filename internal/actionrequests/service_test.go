@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
@@ -22,7 +23,10 @@ import (
 	"github.com/observebase/observebase/internal/usertext"
 )
 
-func TestMain(m *testing.M) { os.Exit(dbtest.MainOnDemand(m)) }
+func TestMain(m *testing.M) {
+	gin.SetMode(gin.TestMode)
+	os.Exit(dbtest.MainOnDemand(m))
+}
 
 type server struct {
 	mu     sync.Mutex
@@ -35,7 +39,7 @@ func (s *server) Tools(context.Context, inboundmcp.Target) ([]inboundmcp.Found, 
 	return []inboundmcp.Found{{Name: "restart", Description: "Restart a service."}}, nil
 }
 
-func (s *server) Call(_ context.Context, _ inboundmcp.Target, name string, arguments map[string]any) (inboundmcp.Called, error) {
+func (s *server) Call(_ context.Context, _ inboundmcp.Target, name string, _ json.RawMessage, arguments map[string]any) (inboundmcp.Called, error) {
 	raw, _ := json.Marshal(arguments)
 	s.mu.Lock()
 	defer s.mu.Unlock()

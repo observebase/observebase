@@ -10,6 +10,7 @@ import (
 
 	"github.com/observebase/observebase/ee/audit"
 	"github.com/observebase/observebase/ee/licensing"
+	"github.com/observebase/observebase/ee/samlsignin"
 	"github.com/observebase/observebase/ee/workspaces"
 	"github.com/observebase/observebase/pkg/extension"
 )
@@ -37,6 +38,9 @@ type enterprise struct {
 	licenses *licensing.Service
 	enabled  licensing.Enabled
 	keys     *audit.Keys
+
+	samlConfigured bool
+	saml           *samlsignin.Settings
 }
 
 func (e *enterprise) configure(ctx context.Context, env extension.ConfigureEnv) (extension.Edition, error) {
@@ -51,6 +55,13 @@ func (e *enterprise) configure(ctx context.Context, env extension.ConfigureEnv) 
 		if e.keys, err = audit.ReadKeys(env.Lookup); err != nil {
 			env.Logger.ErrorContext(ctx, "audit key file refused", slog.String("setting", audit.KeyFileSetting), slog.String("detail", err.Error()))
 			return extension.Edition{}, fmt.Errorf("%s: %w", audit.KeyFileSetting, err)
+		}
+	}
+	e.samlConfigured = samlsignin.Configured(env.Lookup)
+	if e.enabled.SAML {
+		if e.saml, err = samlsignin.ReadSettings(env.Lookup); err != nil {
+			env.Logger.ErrorContext(ctx, "SAML setting refused", slog.String("detail", err.Error()))
+			return extension.Edition{}, err
 		}
 	}
 	return status.Edition(), nil
@@ -96,5 +107,29 @@ func (e *enterprise) start(ctx context.Context, env extension.Env) (extension.Pa
 			parts.Jobs = append(parts.Jobs, extension.Job{Name: "audit_record", Every: audit.Interval, Run: record.Extend})
 		}
 	}
+	if err := e.offerSAML(ctx, env, &parts); err != nil {
+		return extension.Parts{}, err
+	}
 	return parts, nil
+}
+
+func (e *enterprise) offerSAML(ctx context.Context, env extension.Env, parts *extension.Parts) error {
+	if !e.samlConfigured {
+		return nil
+	}
+	if !e.enabled.SAML {
+		env.Logger.WarnContext(ctx, "SAML sign-in is off, because no license covers it")
+		parts.SignIn = samlsignin.NotLicensed{}
+		return nil
+	}
+	provider := samlsignin.New(e.saml, env.PublicURL, env.Logger)
+	metadata, err := provider.Metadata()
+	if err != nil {
+		return err
+	}
+	if env.PublicURL.Scheme != "https" {
+		env.Logger.WarnContext(ctx, "browsers send the sign-in cookie with a SAML answer from another site only over https; set OBSERVEBASE_PUBLIC_URL to an https address")
+	}
+	parts.SignIn, parts.Mounts = provider, append(parts.Mounts, metadata)
+	return nil
 }

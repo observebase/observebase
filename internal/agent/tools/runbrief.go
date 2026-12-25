@@ -18,6 +18,7 @@ type RunBrief struct {
 	Build       *BriefBuild          `json:"build"`
 	Datasources []BriefDatasource    `json:"datasources"`
 	RunInput    *transcript.RunInput `json:"run_input"`
+	Knowledge   []BriefKnowledge     `json:"knowledge"`
 	Withheld    bool                 `json:"withheld"`
 	Guide       BriefGuide           `json:"guide"`
 	Draft       json.RawMessage      `json:"draft"`
@@ -81,6 +82,13 @@ type BriefBuild struct {
 type BriefDatasource struct {
 	datasource.Status
 	Everyone bool `json:"everyone"`
+}
+
+type BriefKnowledge struct {
+	ID       string   `json:"id"`
+	Kind     string   `json:"kind"`
+	Title    string   `json:"title"`
+	Services []string `json:"services"`
 }
 
 type BriefGuide struct {

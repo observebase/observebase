@@ -116,7 +116,12 @@ func (u *upstream) handle(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	case "fail_check":
 		return mcp.NewToolResultError("check failed"), nil
 	case "snapshot":
-		return &mcp.CallToolResult{Content: []mcp.Content{mcp.NewTextContent("before"), mcp.NewImageContent("aGk=", "image/png")}}, nil
+		return &mcp.CallToolResult{Content: []mcp.Content{
+			mcp.NewTextContent("before"),
+			mcp.NewImageContent("aGk=", "image/png"),
+			mcp.NewEmbeddedResource(mcp.TextResourceContents{URI: "file:///main.go", MIMEType: "text/plain", Text: "package main"}),
+			mcp.NewEmbeddedResource(mcp.BlobResourceContents{URI: "file:///logo.png", MIMEType: "image/png", Blob: "aGk="}),
+		}}, nil
 	case "stats":
 		return &mcp.CallToolResult{Content: []mcp.Content{}, StructuredContent: map[string]any{"up": 3}}, nil
 	case "slow":
@@ -142,7 +147,7 @@ func (u *upstream) set(tools ...mcp.Tool) {
 	u.mcp.SetTools(served...)
 }
 
-const logsSchema = `{"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer","minimum":1},"token":{"type":"string","format":"password"}},"required":["query"]}`
+const logsSchema = `{"type":"object","properties":{"query":{"type":"string","x-mcp-header":"query"},"limit":{"type":"integer","minimum":1},"token":{"type":"string","format":"password"}},"required":["query"]}`
 
 func readLogs(description string) mcp.Tool {
 	return marked(mcp.NewToolWithRawSchema("read_logs", description, json.RawMessage(logsSchema)), new(true), nil)

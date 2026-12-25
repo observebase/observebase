@@ -51,6 +51,8 @@ func (a Action) Digest() string {
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
+func (a Action) Host() string { return hostOfURL(a.SourceURL) }
+
 func (a Action) LoggedArguments() map[string]any {
 	return loggedArguments(nil, json.RawMessage(a.Arguments))
 }
@@ -58,6 +60,7 @@ func (a Action) LoggedArguments() map[string]any {
 type LockedAction struct {
 	action    Action
 	source    sourceRow
+	schema    json.RawMessage
 	arguments map[string]any
 }
 
@@ -131,7 +134,7 @@ func (s *Service) LockAction(ctx context.Context, q *dbsqlc.Queries, a Action) (
 	if err != nil {
 		return LockedAction{}, err
 	}
-	return LockedAction{action: a, source: source, arguments: arguments}, nil
+	return LockedAction{action: a, source: source, schema: tool.Pinned.InputSchema, arguments: arguments}, nil
 }
 
 func (s *Service) RunAction(ctx context.Context, l LockedAction) ActionResult {
@@ -167,7 +170,7 @@ func (s *Service) send(ctx context.Context, l LockedAction) (Called, error) {
 	if failure != "" {
 		return Called{}, &Failure{Code: failure}
 	}
-	return s.connector.Call(ctx, connectTarget(l.source, secret), l.action.Tool, l.arguments)
+	return s.connector.Call(ctx, connectTarget(l.source, secret), l.action.Tool, l.schema, l.arguments)
 }
 
 func invalidArguments(message string) error {

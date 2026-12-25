@@ -46,6 +46,8 @@ DELETE	/api/v1/users/{id}/membership	admin	browser
 DELETE	/api/v1/users/{id}/sessions	install_manager	write
 DELETE	/api/v1/webhooks/{id}	admin	browser
 GET	/api/v1/access-requests	viewer	read
+GET	/api/v1/action-requests	viewer	read
+GET	/api/v1/action-requests/{id}	viewer	read
 GET	/api/v1/activity	viewer	read
 GET	/api/v1/activity/stream	viewer	read
 GET	/api/v1/agent	viewer	read
@@ -238,6 +240,8 @@ PATCH	/api/v1/webhooks/{id}	admin	browser
 PATCH	/api/v1/workspace	admin	write
 PATCH	/api/v1/workspace/settings	admin	browser
 POST	/api/v1/access-requests	viewer	write
+POST	/api/v1/action-requests/{id}/approve	editor	browser
+POST	/api/v1/action-requests/{id}/reject	viewer	browser
 POST	/api/v1/alert-rules	editor	write
 POST	/api/v1/alerts	commenter	write
 POST	/api/v1/annotations	viewer	write

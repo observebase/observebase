@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/actionrequests"
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/agentsview"
 	"github.com/observebase/observebase/internal/auth"
@@ -43,6 +44,7 @@ type agentServices struct {
 	runInputs      *transcript.Builder
 	runSessions    *runsession.Service
 	mcpSources     *inboundmcp.Service
+	actionRequests *actionrequests.Service
 	agentList      *agentsview.Handler
 	drafts         *drafts.Jobs
 	runOptions     revisions.ObservebaseOptions
@@ -104,7 +106,7 @@ func newAgents(s *contentServices) *agentServices {
 		DB: s.database, Runs: revisionsService, Claims: claimsService, Builds: s.dashboards, Dashboards: s.dashboards,
 		Imports: s.imports, Statuses: s.registry, Datasources: s.registry, Steps: claimsService,
 		Prices: s.cfg.LLM.Prices, Settings: s.settings, Logger: s.logger,
-		Input: runInputs,
+		Input: runInputs, Knowledge: s.knowledge,
 	})
 	mcpSourcesService := inboundmcp.New(inboundmcp.Deps{
 		DB: s.database, Key: s.keyring, Domains: outbound,
@@ -132,6 +134,7 @@ func newAgents(s *contentServices) *agentServices {
 		runInputs:       runInputs,
 		runSessions:     runSessions,
 		mcpSources:      mcpSourcesService,
+		actionRequests:  actionrequests.New(s.database, mcpSourcesService, revisionsService, s.logger),
 		agentList:       agentsHandler,
 		drafts:          draftJobs,
 		runOptions:      runOptions(s),
@@ -199,6 +202,7 @@ func toolDeps(a *agentServices) tools.Deps {
 		Health:         a.health,
 		Annotations:    a.annotations,
 		Alerts:         a.alerts,
+		Knowledge:      a.knowledge,
 		Activity:       a.activity,
 		Changes:        a.runInputs,
 		Audit:          a.auditReader,

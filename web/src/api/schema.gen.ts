@@ -1270,6 +1270,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listKnowledgeProposals"];
+        put?: never;
+        post: operations["suggestKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge/{id}": {
         parameters: {
             query?: never;
@@ -6468,7 +6484,7 @@ export interface components {
             email?: string;
         };
         Actor: {
-            kind: "user" | "service_account" | "agent";
+            kind: "user" | "service_account" | "agent" | "alert_rule";
             id: string;
             name: string;
             origin: "web" | "cli" | "mcp" | "api" | null;
@@ -6487,13 +6503,13 @@ export interface components {
                 deleted?: boolean;
             } | null;
         };
-        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
+        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "action_request.opened" | "action_request.approved" | "action_request.rejected" | "action_request.expired" | "action_request.succeeded" | "action_request.failed" | "action_request.unknown" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
         WakingActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled";
         ActivityEvent: {
             seq: number;
             type: components["schemas"]["ActivityType"];
             target: {
-                kind: "dashboard" | "annotation" | "alert" | "finding" | "saved_search" | "service" | "observation" | "proposal" | "knowledge" | "thread" | "run" | "user" | "service_account" | "webhook" | "mcp_client" | "outbound_domain" | "grafana_connection" | "datasource" | "public_link" | "access_request" | "datasource_access" | "custom_agent" | "folder" | "home_dashboard";
+                kind: "dashboard" | "annotation" | "alert" | "action_request" | "finding" | "saved_search" | "service" | "observation" | "proposal" | "knowledge" | "thread" | "run" | "user" | "service_account" | "webhook" | "mcp_client" | "outbound_domain" | "grafana_connection" | "datasource" | "public_link" | "access_request" | "datasource_access" | "custom_agent" | "folder" | "home_dashboard";
                 id: string;
             };
             dashboard_id: string | null;
@@ -6542,7 +6558,7 @@ export interface components {
             seq: number;
             type: components["schemas"]["ActivityType"];
             target: {
-                kind: "dashboard" | "annotation" | "alert" | "finding" | "saved_search" | "service" | "observation" | "proposal" | "knowledge" | "thread" | "run" | "user" | "service_account" | "webhook" | "mcp_client" | "outbound_domain" | "grafana_connection" | "datasource" | "public_link" | "access_request" | "datasource_access" | "custom_agent" | "folder" | "home_dashboard";
+                kind: "dashboard" | "annotation" | "alert" | "action_request" | "finding" | "saved_search" | "service" | "observation" | "proposal" | "knowledge" | "thread" | "run" | "user" | "service_account" | "webhook" | "mcp_client" | "outbound_domain" | "grafana_connection" | "datasource" | "public_link" | "access_request" | "datasource_access" | "custom_agent" | "folder" | "home_dashboard";
                 id: string;
             };
             dashboard_id: string | null;
@@ -6731,6 +6747,7 @@ export interface components {
         };
         ProposalSummary: {
             id: string;
+            kind: "dashboard";
             dashboard_id: string;
             state: "open" | "merged" | "discarded";
             title: string;
@@ -6756,6 +6773,7 @@ export interface components {
         };
         Proposal: {
             id: string;
+            kind: "dashboard";
             dashboard_id: string;
             state: "open" | "merged" | "discarded";
             title: string;
@@ -6821,6 +6839,7 @@ export interface components {
             proposals: components["schemas"]["ProposalSummary"][];
             next_cursor: string | null;
         };
+        KnowledgeField: "kind" | "title" | "body" | "services";
         KnowledgeContent: {
             kind: "runbook" | "lesson";
             title: string;
@@ -6862,10 +6881,74 @@ export interface components {
             can_create: boolean;
             can_suggest: boolean;
         };
+        KnowledgeProposalSummary: {
+            id: string;
+            kind: "knowledge";
+            knowledge_id: string | null;
+            entry_kind: "runbook" | "lesson";
+            services: string[];
+            state: "open" | "merged" | "discarded";
+            title: string;
+            revision: number;
+            base_version: number | null;
+            latest_version: number | null;
+            summary: string;
+            author: components["schemas"]["Author"];
+            actor: components["schemas"]["Actor"];
+            origin: "web" | "cli" | "mcp" | "api" | null;
+            origin_client: string | null;
+            run_id: string | null;
+            awaits: "requester" | "editors";
+            created_at: string;
+            updated_at: string;
+            closed_at: string | null;
+            closed_by: components["schemas"]["Author"] | null;
+            close_reason: string | null;
+            allowed_actions: ("update" | "merge" | "discard")[];
+        };
+        KnowledgeProposal: {
+            id: string;
+            kind: "knowledge";
+            knowledge_id: string | null;
+            entry_kind: "runbook" | "lesson";
+            services: string[];
+            state: "open" | "merged" | "discarded";
+            title: string;
+            revision: number;
+            base_version: number | null;
+            latest_version: number | null;
+            summary: string;
+            author: components["schemas"]["Author"];
+            actor: components["schemas"]["Actor"];
+            origin: "web" | "cli" | "mcp" | "api" | null;
+            origin_client: string | null;
+            run_id: string | null;
+            awaits: "requester" | "editors";
+            created_at: string;
+            updated_at: string;
+            closed_at: string | null;
+            closed_by: components["schemas"]["Author"] | null;
+            close_reason: string | null;
+            allowed_actions: ("update" | "merge" | "discard")[];
+            entry: components["schemas"]["KnowledgeContent"];
+            base: components["schemas"]["KnowledgeContent"] | null;
+            current: components["schemas"]["KnowledgeContent"] | null;
+            changed: components["schemas"]["KnowledgeField"][];
+            conflicts: components["schemas"]["KnowledgeField"][];
+        };
+        KnowledgeProposalList: {
+            proposals: components["schemas"]["KnowledgeProposalSummary"][];
+            next_cursor: string | null;
+        };
         KnowledgeChanged: {
             error: string;
             code: "knowledge_changed";
             version: number;
+        };
+        KnowledgeMergeConflict: {
+            error: string;
+            code: "version_conflict";
+            fields: components["schemas"]["KnowledgeField"][];
         };
         ProposalCreated: {
             outcome: "proposed";
@@ -6874,7 +6957,7 @@ export interface components {
             opened: boolean;
         };
         MergeChoice: {
-            kind: "panel" | "variable" | "setting";
+            kind: "panel" | "variable" | "setting" | "field";
             id: string;
             take: "ours" | "theirs";
         };
@@ -13938,6 +14021,82 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    listKnowledgeProposals: {
+        parameters: {
+            query?: {
+                state?: "open" | "merged" | "discarded" | "all";
+                knowledge_id?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeProposalList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["WorkspaceNotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    suggestKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    knowledge_id?: string;
+                    version?: number;
+                    kind?: "runbook" | "lesson";
+                    title?: string;
+                    body?: string;
+                    services?: string[];
+                    summary?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeProposal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeChanged"] | components["schemas"]["Error"] | components["schemas"]["RestrictedContentError"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidKnowledge"];
+            500: components["responses"]["Internal"];
+        };
+    };
     getKnowledge: {
         parameters: {
             query?: never;
@@ -14050,7 +14209,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Proposal"];
+                    "application/json": components["schemas"]["Proposal"] | components["schemas"]["KnowledgeProposal"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -14080,7 +14239,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProposalSummary"];
+                    "application/json": components["schemas"]["ProposalSummary"] | components["schemas"]["KnowledgeProposal"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -14092,7 +14251,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VersionConflict"] | components["schemas"]["ProposalChanged"] | components["schemas"]["InvalidTransition"] | components["schemas"]["RestrictedContentError"];
+                    "application/json": components["schemas"]["VersionConflict"] | components["schemas"]["KnowledgeMergeConflict"] | components["schemas"]["ProposalChanged"] | components["schemas"]["InvalidTransition"] | components["schemas"]["RestrictedContentError"];
                 };
             };
             413: components["responses"]["TooLarge"];
@@ -14122,7 +14281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProposalSummary"];
+                    "application/json": components["schemas"]["ProposalSummary"] | components["schemas"]["KnowledgeProposal"];
                 };
             };
             400: components["responses"]["BadRequest"];

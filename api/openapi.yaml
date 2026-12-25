@@ -189,6 +189,8 @@ paths:
     $ref: "./paths/proposals.yaml#/dashboards-id-proposals"
   /knowledge:
     $ref: "./paths/knowledge.yaml#/knowledge"
+  /knowledge/proposals:
+    $ref: "./paths/knowledge.yaml#/knowledge-proposals"
   /knowledge/{id}:
     $ref: "./paths/knowledge.yaml#/knowledge-id"
   /proposals/{id}:
@@ -4162,8 +4164,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [user, service_account, agent]
-          description: "`agent` is a custom agent writing as itself."
+          enum: [user, service_account, agent, alert_rule]
+          description: "`agent` is a custom agent writing as itself. `alert_rule` is a rule that opened or resolved an alert."
         id:
           type: string
           format: uuid
@@ -4221,7 +4223,7 @@ components:
               type: boolean
     ActivityType:
       type: string
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, action_request.opened, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
     WakingActivityType:
       type: string
       description: >-
@@ -4247,7 +4249,7 @@ components:
           properties:
             kind:
               type: string
-              enum: [dashboard, annotation, alert, finding, saved_search, service, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
+              enum: [dashboard, annotation, alert, action_request, finding, saved_search, service, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
             id:
               type: string
               format: uuid
@@ -4398,7 +4400,7 @@ components:
           properties:
             kind:
               type: string
-              enum: [dashboard, annotation, alert, finding, saved_search, service, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
+              enum: [dashboard, annotation, alert, action_request, finding, saved_search, service, observation, proposal, knowledge, thread, run, user, service_account, webhook, mcp_client, outbound_domain, grafana_connection, datasource, public_link, access_request, datasource_access, custom_agent, folder, home_dashboard]
             id:
               type: string
               format: uuid
@@ -4990,12 +4992,15 @@ components:
     ProposalSummary:
       type: object
       additionalProperties: false
-      required: [id, dashboard_id, state, title, revision, base_version, summary, author, actor, origin, origin_client, run_id, awaits, created_at, updated_at, closed_at, closed_by, close_reason, merged_version, behind, latest_version, allowed_actions]
+      required: [id, kind, dashboard_id, state, title, revision, base_version, summary, author, actor, origin, origin_client, run_id, awaits, created_at, updated_at, closed_at, closed_by, close_reason, merged_version, behind, latest_version, allowed_actions]
       description: A proposed change to a dashboard, without its document.
       properties:
         id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum: [dashboard]
         dashboard_id:
           type: string
           format: uuid
@@ -5085,12 +5090,15 @@ components:
     Proposal:
       type: object
       additionalProperties: false
-      required: [id, dashboard_id, state, title, revision, base_version, summary, author, actor, origin, origin_client, run_id, awaits, created_at, updated_at, closed_at, closed_by, close_reason, merged_version, behind, latest_version, allowed_actions, spec, changes, diff, conflicts, mergeability, target_version, panel_counts, panel_changes, waiting_for, query_check]
+      required: [id, kind, dashboard_id, state, title, revision, base_version, summary, author, actor, origin, origin_client, run_id, awaits, created_at, updated_at, closed_at, closed_by, close_reason, merged_version, behind, latest_version, allowed_actions, spec, changes, diff, conflicts, mergeability, target_version, panel_counts, panel_changes, waiting_for, query_check]
       description: A proposed change to a dashboard, with its document.
       properties:
         id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum: [dashboard]
         dashboard_id:
           type: string
           format: uuid
@@ -5335,6 +5343,9 @@ components:
         next_cursor:
           type: string
           nullable: true
+    KnowledgeField:
+      type: string
+      enum: [kind, title, body, services]
     KnowledgeContent:
       type: object
       additionalProperties: false
@@ -5486,6 +5497,229 @@ components:
         can_suggest:
           type: boolean
           description: The caller may suggest an entry.
+    KnowledgeProposalSummary:
+      type: object
+      additionalProperties: false
+      required: [id, kind, knowledge_id, entry_kind, services, state, title, revision, base_version, latest_version, summary, author, actor, origin, origin_client, run_id, awaits, created_at, updated_at, closed_at, closed_by, close_reason, allowed_actions]
+      description: A suggested runbook or lesson, or a change to one, without its text.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [knowledge]
+        knowledge_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The entry. Null for a new one until the proposal is merged.
+        entry_kind:
+          type: string
+          enum: [runbook, lesson]
+        services:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+        state:
+          type: string
+          enum: [open, merged, discarded]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The title the entry would have.
+        revision:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: The version of the entry the head revision builds on. Null for a new entry.
+        latest_version:
+          type: integer
+          minimum: 1
+          nullable: true
+        summary:
+          type: string
+          description: Why it was suggested, or the title when the author gave no reason.
+        author:
+          $ref: "#/components/schemas/Author"
+        actor:
+          $ref: "#/components/schemas/Actor"
+        origin:
+          type: string
+          enum: [web, cli, mcp, api]
+          nullable: true
+        origin_client:
+          type: string
+          nullable: true
+          maxLength: 64
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        awaits:
+          type: string
+          enum: [requester, editors]
+          description: Who the proposal waits for, as on a dashboard proposal.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_by:
+          allOf:
+            - $ref: "#/components/schemas/Author"
+          nullable: true
+        close_reason:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 500
+        allowed_actions:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [update, merge, discard]
+          description: What the caller may do now. An agent never gets `merge`.
+    KnowledgeProposal:
+      type: object
+      additionalProperties: false
+      required: [id, kind, knowledge_id, entry_kind, services, state, title, revision, base_version, latest_version, summary, author, actor, origin, origin_client, run_id, awaits, created_at, updated_at, closed_at, closed_by, close_reason, allowed_actions, entry, base, current, changed, conflicts]
+      description: A suggested runbook or lesson, or a change to one.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [knowledge]
+        knowledge_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The entry. Null for a new one until the proposal is merged.
+        entry_kind:
+          type: string
+          enum: [runbook, lesson]
+        services:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+        state:
+          type: string
+          enum: [open, merged, discarded]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The title the entry would have.
+        revision:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: The version of the entry the head revision builds on. Null for a new entry.
+        latest_version:
+          type: integer
+          minimum: 1
+          nullable: true
+        summary:
+          type: string
+          description: Why it was suggested, or the title when the author gave no reason.
+        author:
+          $ref: "#/components/schemas/Author"
+        actor:
+          $ref: "#/components/schemas/Actor"
+        origin:
+          type: string
+          enum: [web, cli, mcp, api]
+          nullable: true
+        origin_client:
+          type: string
+          nullable: true
+          maxLength: 64
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        awaits:
+          type: string
+          enum: [requester, editors]
+          description: Who the proposal waits for, as on a dashboard proposal.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_by:
+          allOf:
+            - $ref: "#/components/schemas/Author"
+          nullable: true
+        close_reason:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 500
+        allowed_actions:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [update, merge, discard]
+          description: What the caller may do now. An agent never gets `merge`.
+        entry:
+          $ref: "#/components/schemas/KnowledgeContent"
+        base:
+          allOf:
+            - $ref: "#/components/schemas/KnowledgeContent"
+          nullable: true
+          description: The entry at `base_version`. Null for a new entry.
+        current:
+          allOf:
+            - $ref: "#/components/schemas/KnowledgeContent"
+          nullable: true
+          description: The entry as it is now, while the proposal is open. Null for a new entry.
+        changed:
+          type: array
+          description: The fields that the proposal changes.
+          items:
+            $ref: "#/components/schemas/KnowledgeField"
+        conflicts:
+          type: array
+          description: The changed fields that the entry changed too since `base_version`. A merge needs a choice for each.
+          items:
+            $ref: "#/components/schemas/KnowledgeField"
+    KnowledgeProposalList:
+      type: object
+      additionalProperties: false
+      required: [proposals, next_cursor]
+      properties:
+        proposals:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/KnowledgeProposalSummary"
+        next_cursor:
+          type: string
+          nullable: true
     KnowledgeChanged:
       type: object
       additionalProperties: false
@@ -5499,6 +5733,20 @@ components:
         version:
           type: integer
           minimum: 1
+    KnowledgeMergeConflict:
+      type: object
+      additionalProperties: false
+      required: [error, code, fields]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [version_conflict]
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeField"
     ProposalCreated:
       type: object
       additionalProperties: false
@@ -5525,13 +5773,14 @@ components:
       properties:
         kind:
           type: string
-          enum: [panel, variable, setting]
+          enum: [panel, variable, setting, field]
+          description: "`field` is for a proposal on knowledge, with `kind`, `title`, `body` or `services` as the `id`; the others are for one on a dashboard."
         id:
           type: string
         take:
           type: string
           enum: [ours, theirs]
-          description: "`ours` keeps the dashboard's newer version, `theirs` takes the proposal's."
+          description: "`ours` keeps the newer version of the dashboard or entry, `theirs` takes the proposal's."
     MergeProposalRequest:
       type: object
       additionalProperties: false
@@ -16214,7 +16463,7 @@ components:
               - $ref: "#/components/schemas/KnowledgeChanged"
               - $ref: "#/components/schemas/Error"
     InvalidKnowledge:
-      description: "`invalid_knowledge`: a field is missing, too long or has refused characters."
+      description: "`invalid_knowledge`: a field is missing, too long or has refused characters, or the suggestion changes nothing."
       content:
         application/json:
           schema:

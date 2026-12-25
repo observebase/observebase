@@ -17,6 +17,7 @@ import {
   SirenIcon,
   Trash2Icon,
   UsersIcon,
+  WaypointsIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -57,6 +58,7 @@ export const navIcons: Record<NavPath, LucideIcon> = {
   "/logs": LogsIcon,
   "/traces": ChartGanttIcon,
   "/explore/metrics": ChartLineIcon,
+  "/services": WaypointsIcon,
   "/agents": BotIcon,
   "/datasources": DatabaseIcon,
   "/keys": KeyIcon,

@@ -595,6 +595,15 @@ export const trashKeys = {
     ["trash", kind ?? "all", page, pageSize] as const,
 }
 
+export type ServiceListParams = { q?: string; owner?: string }
+
+export const serviceKeys = {
+  all: ["services"] as const,
+  page: (params: ServiceListParams, page: number, pageSize: number) =>
+    ["services", "list", params, page, pageSize] as const,
+  detail: (id: string) => ["services", "detail", id] as const,
+}
+
 export const rcaKeys = {
   publicView: (token: string) => ["rca-public", token] as const,
   publicSnapshot: (token: string, snapshotId: string) =>

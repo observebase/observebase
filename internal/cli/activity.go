@@ -53,6 +53,7 @@ type activityData struct {
 	Name            string   `json:"name"`
 	TriggerKind     string   `json:"trigger_kind"`
 	TriggerState    string   `json:"trigger_state"`
+	Tool            string   `json:"tool"`
 	Kind            string   `json:"kind"`
 	BlockKind       string   `json:"block_kind"`
 	State           string   `json:"state"`
@@ -108,7 +109,7 @@ func (a *app) activityCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "activity",
 		Short: "List and follow what changed in the workspace",
-		Long:  "activity prints the newest events of the activity log, oldest first, one line each: when, who and what.\nIt covers dashboard saves, moves and deletes, new and renamed folders, changes to custom agents, home dashboards that agents set, annotations, findings, alerts, public links, access requests, comment threads and agent runs in the folders the key can see, and for an Admin key the admin changes too: roles, users invites, deactivation and removal, keys, webhooks, connected agents, outbound domains, Grafana connections and datasources.\nWith --follow it then keeps printing new events until Ctrl-C, reconnecting from the last event it printed.",
+		Long:  "activity prints the newest events of the activity log, oldest first, one line each: when, who and what.\nIt covers dashboard saves, moves and deletes, new and renamed folders, changes to custom agents, home dashboards that agents set, annotations, findings, alerts, action requests, public links, access requests, comment threads and agent runs in the folders the key can see, and for an Admin key the admin changes too: roles, users invites, deactivation and removal, keys, webhooks, connected agents, outbound domains, Grafana connections and datasources.\nWith --follow it then keeps printing new events until Ctrl-C, reconnecting from the last event it printed.",
 		Example: "  observebase activity\n" +
 			"  observebase activity --dashboard <id> --since 24h\n" +
 			"  observebase activity --follow --type run.failed --type run.canceled",
@@ -310,6 +311,9 @@ func describe(e activityEvent) string {
 	if phrase, ok := describeSavedSearch(e); ok {
 		return phrase
 	}
+	if phrase, ok := describeService(e); ok {
+		return phrase
+	}
 	if phrase, ok := describeDashboard(e); ok {
 		return phrase
 	}
@@ -331,10 +335,28 @@ func describe(e activityEvent) string {
 	if phrase, ok := describeProposal(e); ok {
 		return phrase
 	}
+	if phrase, ok := describeActionRequest(e); ok {
+		return phrase
+	}
 	if phrase, ok := describeAdmin(e); ok {
 		return phrase
 	}
 	return text(e.Type)
+}
+
+var actionRequestPhrases = map[string]string{
+	"action_request.opened":    "proposed the action",
+	"action_request.approved":  "approved the action",
+	"action_request.rejected":  "rejected the action",
+	"action_request.expired":   "got no decision in time on the action",
+	"action_request.succeeded": "ran the action",
+	"action_request.failed":    "failed to run the action",
+	"action_request.unknown":   "got no answer from the action",
+}
+
+func describeActionRequest(e activityEvent) (string, bool) {
+	phrase, ok := actionRequestPhrases[e.Type]
+	return phrase + " " + text(e.Data.Tool), ok
 }
 
 func describeFolder(e activityEvent) (string, bool) {
@@ -461,6 +483,19 @@ func describeSavedSearch(e activityEvent) (string, bool) {
 		return "moved the saved search " + title, true
 	case "saved_search.deleted":
 		return "deleted the saved search " + title, true
+	}
+	return "", false
+}
+
+func describeService(e activityEvent) (string, bool) {
+	title := `"` + text(e.Data.Title) + `"`
+	switch e.Type {
+	case "service.created":
+		return "added the service " + title, true
+	case "service.updated":
+		return "changed the " + text(strings.Join(e.Data.Changed, " and ")) + " of the service " + title, true
+	case "service.deleted":
+		return "deleted the service " + title, true
 	}
 	return "", false
 }

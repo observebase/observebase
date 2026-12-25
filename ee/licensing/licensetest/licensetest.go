@@ -45,7 +45,7 @@ func Terms(from time.Time, runs time.Duration) licensing.License {
 	from = from.UTC().Truncate(time.Second)
 	return licensing.License{
 		Product: "observebase", ID: uuid.NewString(), Customer: "Acme", Edition: "enterprise",
-		Features: []licensing.Feature{licensing.Workspaces, licensing.AuditRecord, licensing.SAML}, Accounts: 10,
+		Features: []licensing.Feature{licensing.Workspaces, licensing.AuditRecord, licensing.SAML, licensing.DatasourceAccess, licensing.SCIM}, Accounts: 10,
 		IssuedAt: from, StartsAt: from, EndsAt: from.Add(runs),
 	}
 }

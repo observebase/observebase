@@ -9,6 +9,7 @@ import (
 
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 )
 
@@ -109,4 +110,76 @@ func appendEvent(ctx context.Context, q *dbsqlc.Queries, typ string, by actor.Ac
 		AuditOnly: map[string]any{"title": row.Title, "kind": row.Kind},
 	}, nil)
 	return err
+}
+
+type File struct {
+	ID   string
+	Path string
+	Gone bool
+}
+
+func (s *Service) Files(ctx context.Context) ([]File, error) {
+	rows, err := s.db.Queries().ListKnowledgeFiles(ctx)
+	files := make([]File, len(rows))
+	for i, r := range rows {
+		files[i] = File{ID: r.ID.String(), Path: r.SourcePath, Gone: r.SourceGone}
+	}
+	return files, err
+}
+
+func (s *Service) SaveFile(ctx context.Context, by auth.Principal, path string, in Input) (id string, saved bool, err error) {
+	if in, err = Clean(in); err != nil {
+		return "", false, err
+	}
+	who := actor.In(ctx, by, "")
+	source := pgtype.Text{String: path, Valid: true}
+	err = s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
+		row, err := q.LockKnowledgeFile(ctx, path)
+		if errors.Is(err, pgx.ErrNoRows) {
+			params, err := insertParams(in, who)
+			if err != nil {
+				return err
+			}
+			params.SourcePath = source
+			row, err = insert(ctx, q, params, who)
+			id, saved = row.ID.String(), true
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		id = row.ID.String()
+		if changed := Diff(InputOf(row), in); len(changed) > 0 {
+			params := updateParams(row.ID, in)
+			params.SourcePath, saved = source, true
+			_, err = change(ctx, q, params, changed, who)
+			return err
+		}
+		if row.SourceGone {
+			return markFile(ctx, q, row, false, who)
+		}
+		return nil
+	})
+	return id, saved, err
+}
+
+func (s *Service) FileGone(ctx context.Context, by auth.Principal, id string) error {
+	parsed := pgtype.UUID{}
+	if err := parsed.Scan(id); err != nil {
+		return err
+	}
+	return s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
+		row, err := lock(ctx, q, parsed)
+		if err != nil {
+			return err
+		}
+		return markFile(ctx, q, row, true, actor.In(ctx, by, ""))
+	})
+}
+
+func markFile(ctx context.Context, q *dbsqlc.Queries, row dbsqlc.Knowledge, gone bool, by actor.Actor) error {
+	if err := q.SetKnowledgeSourceGone(ctx, dbsqlc.SetKnowledgeSourceGoneParams{ID: row.ID, Gone: gone}); err != nil {
+		return err
+	}
+	return appendEvent(ctx, q, activity.TypeKnowledgeUpdated, by, row, []string{"source"})
 }

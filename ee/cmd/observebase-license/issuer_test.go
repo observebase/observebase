@@ -124,7 +124,7 @@ func TestAnOrderThatIsNotCompleteLeavesNoFile(t *testing.T) {
 		"an empty customer":    issueArgs(path, "-customer", ""),
 		"no accounts":          issueArgs(path, "-accounts", "0"),
 		"a malformed date":     issueArgs(path, "-ends", "2028"),
-		"an unknown feature":   issueArgs(path, "-features", "workspaces,scim"),
+		"an unknown feature":   issueArgs(path, "-features", "workspaces,other"),
 		"no KMS key":           issueArgs(path, "-kms-key", ""),
 	} {
 		if err := i.run(t.Context(), args); err == nil {

@@ -20,7 +20,11 @@ export type Principal = {
   manages_install?: boolean
 }
 
-export type SignInOptions = { ssoLabel?: string; signInOff?: boolean }
+export type SignInOptions = {
+  ssoLabel?: string
+  ssoOnly?: boolean
+  signInOff?: boolean
+}
 
 export type Session =
   | ({ authenticated: false } & SignInOptions)
@@ -65,6 +69,7 @@ const sessionSchema = z.union([
   z.object({
     authenticated: z.literal(false),
     sso_label: z.exactOptional(z.string()),
+    sso_only: z.exactOptional(z.boolean()),
     sign_in_off: z.exactOptional(z.boolean()),
   }),
   z.object({
@@ -174,10 +179,15 @@ async function fetchRootSession(): Promise<Session> {
   const parsed = z.safeParse(sessionSchema, await response.json())
   if (!parsed.success) throw unexpectedSession()
   if (!parsed.data.authenticated) {
-    const { sso_label: ssoLabel, sign_in_off: signInOff } = parsed.data
+    const {
+      sso_label: ssoLabel,
+      sso_only: ssoOnly,
+      sign_in_off: signInOff,
+    } = parsed.data
     return {
       ...notSignedIn,
       ...(ssoLabel === undefined ? {} : { ssoLabel }),
+      ...(ssoOnly ? { ssoOnly } : {}),
       ...(signInOff ? { signInOff } : {}),
     }
   }

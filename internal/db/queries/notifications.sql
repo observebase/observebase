@@ -43,6 +43,40 @@ JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.worksp
 WHERE tm.team_id = @team_id AND u.deactivated_at IS NULL
 RETURNING id;
 
+-- name: LockAlertNotifications :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
+
+-- name: NotifyServiceOwners :execrows
+WITH opened AS (
+  SELECT a.id, s.owner_user_id, s.owner_team_id
+  FROM alerts a JOIN services s ON lower(s.name) = lower(a.service) AND s.workspace_id = a.workspace_id
+  WHERE a.id = ANY(@alert_ids::uuid[]) AND a.workspace_id = current_setting('observebase.workspace_id')::uuid
+), owners AS (
+  SELECT owner_user_id AS user_id, id FROM opened WHERE owner_user_id IS NOT NULL
+  UNION
+  SELECT tm.user_id, o.id FROM opened o JOIN team_members tm ON tm.team_id = o.owner_team_id AND tm.workspace_id = current_setting('observebase.workspace_id')::uuid
+), targets AS (
+  SELECT u.id AS user_id, array_agg(w.id ORDER BY w.id) AS alert_ids
+  FROM owners w
+  JOIN users u ON u.id = w.user_id AND u.deactivated_at IS NULL
+  JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.role <> 'auditor' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
+  WHERE EXISTS (SELECT 1 FROM mail_servers ms WHERE ms.workspace_id = m.workspace_id)
+  GROUP BY u.id
+), joined AS (
+  UPDATE notifications n
+  SET alert_ids = ARRAY(SELECT DISTINCT unnest(n.alert_ids || t.alert_ids))
+  FROM targets t
+  WHERE n.user_id = t.user_id AND n.kind = 'alert' AND n.state = 'waiting' AND n.attempts = 0 AND n.next_attempt_at > clock_timestamp()
+  RETURNING n.user_id
+)
+INSERT INTO notifications (user_id, channel, kind, alert_ids, next_attempt_at)
+SELECT t.user_id, 'email', 'alert', t.alert_ids, clock_timestamp() + make_interval(secs => @wait_seconds::double precision)
+FROM targets t
+WHERE t.user_id NOT IN (SELECT user_id FROM joined);
+
+-- name: ListNotifiedAlerts :many
+SELECT * FROM alerts WHERE id = ANY(@ids::uuid[]) ORDER BY started_at DESC, id LIMIT @row_limit;
+
 -- name: ListNotifications :many
 SELECT n.*, u.name AS user_name, u.email AS user_email
 FROM notifications n JOIN users u ON u.id = n.user_id
@@ -70,7 +104,7 @@ RETURNING *, (created_at < clock_timestamp() - make_interval(secs => @give_up_se
 -- name: NotificationRecipient :one
 SELECT u.email, u.name
 FROM users u JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = current_setting('observebase.workspace_id')::uuid
-WHERE u.id = @user_id AND u.deactivated_at IS NULL;
+WHERE u.id = @user_id AND u.deactivated_at IS NULL AND (m.role <> 'auditor' OR @kind::text <> 'alert');
 
 -- name: FinishNotification :execrows
 UPDATE notifications

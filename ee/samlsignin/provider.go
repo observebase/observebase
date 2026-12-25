@@ -58,6 +58,8 @@ func New(settings *Settings, public *url.URL, logger *slog.Logger) *Provider {
 	return &Provider{settings: settings, sp: sp, logger: logger}
 }
 
+func (p *Provider) Issuer() string { return p.settings.idp.EntityID }
+
 func (p *Provider) Label(context.Context) (string, bool) {
 	return p.settings.label, true
 }

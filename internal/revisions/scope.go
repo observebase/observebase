@@ -58,6 +58,7 @@ type AgentScope struct {
 	CostCapUSD float64  `json:"cost_cap_usd"`
 	TriggerID  string   `json:"trigger_id,omitempty"`
 	Hop        int      `json:"hop,omitempty"`
+	AlertID    string   `json:"alert_id,omitempty"`
 	A2A        bool     `json:"a2a,omitempty"`
 }
 

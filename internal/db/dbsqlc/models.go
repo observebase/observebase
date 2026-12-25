@@ -218,6 +218,15 @@ type AlertRule struct {
 	WorkspaceID     pgtype.UUID
 }
 
+type AlertVerdict struct {
+	RunID       pgtype.UUID
+	AlertID     pgtype.UUID
+	Verdict     string
+	Reason      string
+	CreatedAt   pgtype.Timestamptz
+	WorkspaceID pgtype.UUID
+}
+
 type Annotation struct {
 	ID                     pgtype.UUID
 	DashboardID            pgtype.UUID
@@ -799,6 +808,7 @@ type Notification struct {
 	CreatedAt     pgtype.Timestamptz
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
+	AlertIds      []pgtype.UUID
 }
 
 type OauthClient struct {

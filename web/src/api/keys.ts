@@ -176,6 +176,7 @@ export const datasourceKeys = {
   config: (uid: string) => ["datasources", uid, "config"] as const,
   accessRequests: (uid: string) =>
     ["datasources", uid, "access-requests"] as const,
+  userGroups: (uid: string) => ["datasources", uid, "user-groups"] as const,
   metrics: (uid: string, search: string) =>
     ["datasources", uid, "metrics", search] as const,
   lint: (uid: string, query: string) =>
@@ -598,6 +599,7 @@ export const alertKeys = {
   rules: ["alerts", "rules"] as const,
   list: (state: string) => ["alerts", "list", state] as const,
   detail: (id: string) => ["alerts", "detail", id] as const,
+  verdicts: (id: string) => ["alerts", "verdicts", id] as const,
 }
 
 export const trashKeys = {

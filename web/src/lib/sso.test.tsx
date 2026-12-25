@@ -28,6 +28,14 @@ describe("single sign-on", () => {
     )
   })
 
+  it("is the only button when the server has no other way in", async () => {
+    signedOut({ sso_label: "Example SSO", sso_only: true })
+    expect(
+      await screen.findByRole("link", { name: "Continue with Example SSO" })
+    ).toHaveAttribute("href", "/api/v1/auth/sso/login?return_to=%2Fd%2F1")
+    expect(screen.getAllByRole("link")).toHaveLength(1)
+  })
+
   it("leaves the login page with one button when the server offers none", async () => {
     signedOut({})
     await screen.findByRole("link", { name: "Sign in" })

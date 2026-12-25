@@ -91,7 +91,34 @@ LEFT JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.r
 WHERE u.deactivated_at IS NULL AND (u.install_admin_source IS NOT NULL OR m.user_id IS NOT NULL)
 ORDER BY u.email, u.id;
 
--- name: MoveLinkUserToProvider :exec
+-- name: MoveLinkUserToProvider :execrows
 UPDATE users SET oidc_issuer = @oidc_issuer, oidc_subject = @oidc_subject
 WHERE users.oidc_issuer = @link_issuer AND lower(users.email) = lower(@email::text)
   AND NOT EXISTS (SELECT 1 FROM users known WHERE known.oidc_issuer = @oidc_issuer AND known.oidc_subject = @oidc_subject);
+
+-- name: InsertProvisionedUser :one
+INSERT INTO users (oidc_issuer, oidc_subject, email, name)
+VALUES (@oidc_issuer, @oidc_subject, @email, @name)
+ON CONFLICT (oidc_issuer, oidc_subject) DO NOTHING
+RETURNING id;
+
+-- name: UpdateProvisionedUser :exec
+UPDATE users SET oidc_subject = @oidc_subject, email = @email, name = @name
+WHERE id = @id AND oidc_issuer = @oidc_issuer;
+
+-- name: IsInvited :one
+SELECT EXISTS (SELECT 1 FROM workspace_members WHERE state = 'invited' AND lower(email) = lower(@email::text));
+
+-- name: UserHoldsAdmin :one
+SELECT EXISTS (SELECT 1 FROM users u WHERE u.id = @id AND (u.first_user OR u.install_admin_source IS NOT NULL
+  OR EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = u.id AND 'admin' IN (m.role, m.manual_role))));
+
+-- name: LockProvisionedUser :one
+SELECT oidc_subject, email, name FROM users WHERE id = @id AND oidc_issuer = @oidc_issuer FOR UPDATE;
+
+-- name: FindProvisionedUser :one
+SELECT id FROM users WHERE oidc_issuer = @oidc_issuer AND oidc_subject = @oidc_subject;
+
+-- name: ListProvisionedUsers :many
+SELECT id, oidc_subject, email, name, deactivated_at FROM users
+WHERE oidc_issuer = @oidc_issuer AND id = ANY(@ids::uuid[]);

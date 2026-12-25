@@ -38,6 +38,10 @@ function page(alerts = [alert()], next: string | null = null) {
   return fixture(componentSchemas.AlertList, { alerts, next_cursor: next })
 }
 
+function verdicts(given: Record<string, unknown>[] = []) {
+  return fixture(componentSchemas.AlertVerdictList, { verdicts: given })
+}
+
 function app(
   url = "/alerts",
   routes: Routes = {},
@@ -45,7 +49,11 @@ function app(
 ) {
   return renderApp(url, {
     principal: asRole(role),
-    routes: { "GET /alerts": page(), ...routes },
+    routes: {
+      "GET /alerts": page(),
+      [`GET /alerts/${diskId}/verdicts`]: verdicts(),
+      ...routes,
+    },
   })
 }
 
@@ -134,6 +142,39 @@ describe("Alert page", () => {
       screen.getByRole("link", { name: /Open in the alerting tool/ })
     ).toHaveAttribute("href", "https://prometheus.example.com/graph")
     expect(screen.getByText("prometheus.example.com")).toBeInTheDocument()
+  })
+
+  it("shows what each run decided, with a link to its finding", async () => {
+    const observationId = "0a1b2c3d-0000-4000-8000-0000000000b1"
+    app(`/alerts/${diskId}`, {
+      [`GET /alerts/${diskId}`]: alert(),
+      [`GET /alerts/${diskId}/verdicts`]: verdicts([
+        {
+          verdict: "act_later",
+          reason: "The disk fills in nine days.",
+          run_id: "0a1b2c3d-0000-4000-8000-0000000000c1",
+          observation_id: observationId,
+          agent_name: "Disk watcher",
+          created_at: "2026-12-10T10:06:00Z",
+        },
+      ]),
+    })
+    const section = await screen.findByRole("region", { name: "Verdicts" })
+    expect(section).toHaveTextContent("Act later")
+    expect(section).toHaveTextContent("The disk fills in nine days.")
+    expect(
+      within(section).getByRole("link", { name: "Disk watcher" })
+    ).toHaveAttribute("href", `/o/${observationId}`)
+  })
+
+  it("offers a retry when the verdicts cannot be loaded", async () => {
+    app(`/alerts/${diskId}`, {
+      [`GET /alerts/${diskId}`]: alert(),
+      [`GET /alerts/${diskId}/verdicts`]: problem(500, "internal"),
+    })
+    expect(
+      await screen.findByText("Could not load the verdicts")
+    ).toBeInTheDocument()
   })
 
   it("draws no link for an address that is not a web page", async () => {

@@ -11,12 +11,13 @@ import { StatusLabel } from "@/components/status-label"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
+import { observationLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { safeUrl, webAddress } from "@/panels/text/safe-url"
 
 import { AlertService } from "./alert-service"
-import { alertStatus, type Alert } from "./alert-view"
-import { alertQuery } from "./queries"
+import { alertStatus, verdictStatus, type Alert } from "./alert-view"
+import { alertQuery, alertVerdictsQuery } from "./queries"
 
 export function AlertPage({ id }: { id: string }) {
   const query = useQuery(alertQuery(id))
@@ -111,9 +112,58 @@ function LoadedAlert({ alert }: { alert: Alert }) {
           </Fact>
         )}
       </dl>
+      <Verdicts alertId={alert.id} />
       <Pairs title="Labels" pairs={alert.labels} />
       <Pairs title="Annotations" pairs={alert.annotations} />
     </div>
+  )
+}
+
+function Verdicts({ alertId }: { alertId: string }) {
+  const query = useQuery(alertVerdictsQuery(alertId))
+  if (query.data === undefined) {
+    return query.isError ? (
+      <LoadProblem
+        title={couldNotLoad("the verdicts")}
+        detail={loadProblemText(query.error)}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    ) : null
+  }
+  const { verdicts } = query.data
+  if (verdicts.length === 0) return null
+  return (
+    <section aria-label="Verdicts" className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold">Verdicts</h2>
+      <ul className="divide-y rounded-card border bg-background text-13">
+        {verdicts.map((given) => {
+          const status = verdictStatus[given.verdict]
+          return (
+            <li
+              key={given.run_id}
+              className="grid gap-x-4 gap-y-1 px-4 py-3 min-[900px]:grid-cols-[220px_1fr]"
+            >
+              <span className="font-medium">
+                <StatusLabel tone={status.tone}>{status.label}</StatusLabel>
+              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="wrap-anywhere">{given.reason}</p>
+                <p className="text-xs wrap-anywhere text-muted-foreground">
+                  <Link
+                    {...observationLink(given.observation_id)}
+                    className="underline underline-offset-2 hover:text-foreground"
+                  >
+                    {given.agent_name === "" ? "Finding" : given.agent_name}
+                  </Link>{" "}
+                  · <RelativeTime iso={given.created_at} />
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

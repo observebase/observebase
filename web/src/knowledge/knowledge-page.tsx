@@ -1,5 +1,6 @@
 import { useCallback } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 
 import { loadProblemText } from "@/api/errors"
 import { EmptyState } from "@/components/empty-state"
@@ -8,6 +9,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
 import { SearchField } from "@/components/search-field"
 import { Badge } from "@/components/ui/badge"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Select,
   SelectContent,
@@ -18,6 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
+import { cn } from "@/lib/utils"
 
 import { kindsText, knowledgeKinds, type KnowledgeFilter } from "./entry"
 import { KnowledgeRow, RowList, ShowMore } from "./knowledge-rows"
@@ -93,7 +96,7 @@ function Entries({ filter }: { filter: KnowledgeFilter }) {
     }
     return (
       <EmptyState framed title="No knowledge yet.">
-        Runbooks and lessons show up here. Agents read the ones that fit when
+        Write down a runbook or a lesson. Agents read the ones that fit when
         they start.
       </EmptyState>
     )
@@ -115,6 +118,7 @@ function Entries({ filter }: { filter: KnowledgeFilter }) {
 export function KnowledgePage({ filter, onFilter }: Props) {
   useDocumentTitle("Knowledge - Observebase")
   useKnowledgeLive()
+  const first = useInfiniteQuery(knowledgeListQuery(filter)).data?.pages[0]
   const search = useCallback(
     (q: string | undefined) => onFilter({ ...filter, q }),
     [filter, onFilter]
@@ -122,7 +126,16 @@ export function KnowledgePage({ filter, onFilter }: Props) {
   const filtered = Object.values(filter).some((value) => value !== undefined)
   return (
     <>
-      <PageHeader title="Knowledge" />
+      <PageHeader
+        title="Knowledge"
+        actions={
+          first?.can_create === true ? (
+            <Link to="/knowledge/new" className={cn(buttonVariants())}>
+              New entry
+            </Link>
+          ) : null
+        }
+      />
       <section aria-label="Entries">
         <FilterToolbar
           label="Knowledge filters"

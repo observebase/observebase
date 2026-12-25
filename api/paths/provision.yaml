@@ -5,7 +5,7 @@ provision:
     summary: Show what the provisioning directory became.
     description: >-
       Admin only.
-      The files of `OBSERVEBASE_PROVISION_DIR` that became a dashboard and those that did not.
+      The files of `OBSERVEBASE_PROVISION_DIR` that became a dashboard, and those that became neither a dashboard nor a knowledge entry.
       `dir` is null when provisioning is off.
     responses:
       "200":

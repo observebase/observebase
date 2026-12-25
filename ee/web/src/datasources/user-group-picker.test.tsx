@@ -142,14 +142,18 @@ describe("the user groups of an Admins only datasource", () => {
   })
 
   it("say why they were not saved and keep the panel open", async () => {
-    const { panel, user, save } = await edit({
+    const { panel, user, save, sent } = await edit({
       [`PUT ${path}`]: () =>
         problem(409, "license_read_only", "The license ended"),
     })
+    const lists = () =>
+      sent.filter((request) => request.path === "/datasources").length
+    const before = lists()
     await user.click(await panel.findByRole("checkbox", { name: "Search" }))
     await save()
     expect(await panel.findByText("The license ended.")).toBeInTheDocument()
     expect(panel.getByRole("checkbox", { name: "Search" })).toBeChecked()
+    await waitFor(() => expect(lists()).toBeGreaterThan(before))
   })
 
   it("are not shown when the license does not cover them", async () => {

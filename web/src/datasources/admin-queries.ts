@@ -130,7 +130,7 @@ export function useUpdateDatasource(uid: string) {
         await edition.datasourceUserGroups?.save(uid, userGroups)
       }
     },
-    onSuccess: () =>
+    onSettled: () =>
       queryClient.invalidateQueries({ queryKey: datasourceKeys.all }),
   })
 }

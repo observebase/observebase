@@ -1,4 +1,5 @@
 import type { components, paths } from "@/api/schema.gen"
+import type { KnowledgeFilter } from "@/knowledge/entry"
 
 export type Selections = Record<string, string[]>
 
@@ -481,6 +482,12 @@ export const annotationKeys = {
 }
 
 export type HomeSearch = { q?: string; tag: string[] }
+
+export const knowledgeKeys = {
+  all: ["knowledge"] as const,
+  list: (filter: KnowledgeFilter) => ["knowledge", "list", filter] as const,
+  detail: (id: string) => ["knowledge", "detail", id] as const,
+}
 
 export const searchKeys = {
   all: ["search"] as const,

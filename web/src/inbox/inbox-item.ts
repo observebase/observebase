@@ -7,6 +7,7 @@ import {
   dashboardPath,
   findingPath,
   folderPath,
+  knowledgePath,
   observationPath,
   proposalPath,
 } from "@/lib/links"
@@ -391,6 +392,8 @@ export function itemLink(item: InboxItem): ItemLink | null {
       return page(proposalPath(id))
     case "observation":
       return page(observationPath(id))
+    case "knowledge":
+      return page(knowledgePath(id))
     case "run":
       return runLink(item)
     case "finding":

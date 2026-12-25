@@ -44,6 +44,8 @@ import { Route as AuthedShellDatasourcesMcpSourcesRouteImport } from './routes/_
 import { Route as AuthedShellFFolderIdRouteImport } from './routes/_authed/_shell/f/$folderId'
 import { Route as AuthedShellFindingsFindingIdRouteImport } from './routes/_authed/_shell/findings/$findingId'
 import { Route as AuthedShellImportIndexRouteImport } from './routes/_authed/_shell/import/index'
+import { Route as AuthedShellKnowledgeIndexRouteImport } from './routes/_authed/_shell/knowledge/index'
+import { Route as AuthedShellKnowledgeKnowledgeIdRouteImport } from './routes/_authed/_shell/knowledge/$knowledgeId'
 import { Route as AuthedShellLogsIndexRouteImport } from './routes/_authed/_shell/logs/index'
 import { Route as AuthedShellLogsDatasourceUidRouteImport } from './routes/_authed/_shell/logs/$datasourceUid'
 import { Route as AuthedShellOObservationIdRouteImport } from './routes/_authed/_shell/o/$observationId'
@@ -249,6 +251,18 @@ const AuthedShellImportIndexRoute = AuthedShellImportIndexRouteImport.update({
   path: '/import/',
   getParentRoute: () => AuthedShellRoute,
 } as any)
+const AuthedShellKnowledgeIndexRoute =
+  AuthedShellKnowledgeIndexRouteImport.update({
+    id: '/knowledge/',
+    path: '/knowledge/',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
+const AuthedShellKnowledgeKnowledgeIdRoute =
+  AuthedShellKnowledgeKnowledgeIdRouteImport.update({
+    id: '/knowledge/$knowledgeId',
+    path: '/knowledge/$knowledgeId',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
 const AuthedShellLogsIndexRoute = AuthedShellLogsIndexRouteImport.update({
   id: '/logs/',
   path: '/logs/',
@@ -411,6 +425,7 @@ export interface FileRoutesByFullPath {
   '/datasources/mcp-sources': typeof AuthedShellDatasourcesMcpSourcesRoute
   '/f/$folderId': typeof AuthedShellFFolderIdRoute
   '/findings/$findingId': typeof AuthedShellFindingsFindingIdRoute
+  '/knowledge/$knowledgeId': typeof AuthedShellKnowledgeKnowledgeIdRoute
   '/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
@@ -424,6 +439,7 @@ export interface FileRoutesByFullPath {
   '/dashboards/': typeof AuthedShellDashboardsIndexRoute
   '/datasources/': typeof AuthedShellDatasourcesIndexRoute
   '/import/': typeof AuthedShellImportIndexRoute
+  '/knowledge/': typeof AuthedShellKnowledgeIndexRoute
   '/logs/': typeof AuthedShellLogsIndexRoute
   '/observations/': typeof AuthedShellObservationsIndexRoute
   '/settings/': typeof AuthedShellSettingsIndexRoute
@@ -467,6 +483,7 @@ export interface FileRoutesByTo {
   '/datasources/mcp-sources': typeof AuthedShellDatasourcesMcpSourcesRoute
   '/f/$folderId': typeof AuthedShellFFolderIdRoute
   '/findings/$findingId': typeof AuthedShellFindingsFindingIdRoute
+  '/knowledge/$knowledgeId': typeof AuthedShellKnowledgeKnowledgeIdRoute
   '/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
@@ -480,6 +497,7 @@ export interface FileRoutesByTo {
   '/dashboards': typeof AuthedShellDashboardsIndexRoute
   '/datasources': typeof AuthedShellDatasourcesIndexRoute
   '/import': typeof AuthedShellImportIndexRoute
+  '/knowledge': typeof AuthedShellKnowledgeIndexRoute
   '/logs': typeof AuthedShellLogsIndexRoute
   '/observations': typeof AuthedShellObservationsIndexRoute
   '/settings': typeof AuthedShellSettingsIndexRoute
@@ -526,6 +544,7 @@ export interface FileRoutesById {
   '/_authed/_shell/datasources/mcp-sources': typeof AuthedShellDatasourcesMcpSourcesRoute
   '/_authed/_shell/f/$folderId': typeof AuthedShellFFolderIdRoute
   '/_authed/_shell/findings/$findingId': typeof AuthedShellFindingsFindingIdRoute
+  '/_authed/_shell/knowledge/$knowledgeId': typeof AuthedShellKnowledgeKnowledgeIdRoute
   '/_authed/_shell/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/_authed/_shell/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/_authed/_shell/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
@@ -540,6 +559,7 @@ export interface FileRoutesById {
   '/_authed/_shell/dashboards/': typeof AuthedShellDashboardsIndexRoute
   '/_authed/_shell/datasources/': typeof AuthedShellDatasourcesIndexRoute
   '/_authed/_shell/import/': typeof AuthedShellImportIndexRoute
+  '/_authed/_shell/knowledge/': typeof AuthedShellKnowledgeIndexRoute
   '/_authed/_shell/logs/': typeof AuthedShellLogsIndexRoute
   '/_authed/_shell/observations/': typeof AuthedShellObservationsIndexRoute
   '/_authed/_shell/settings/': typeof AuthedShellSettingsIndexRoute
@@ -585,6 +605,7 @@ export interface FileRouteTypes {
     | '/datasources/mcp-sources'
     | '/f/$folderId'
     | '/findings/$findingId'
+    | '/knowledge/$knowledgeId'
     | '/logs/$datasourceUid'
     | '/o/$observationId'
     | '/proposals/$proposalId'
@@ -598,6 +619,7 @@ export interface FileRouteTypes {
     | '/dashboards/'
     | '/datasources/'
     | '/import/'
+    | '/knowledge/'
     | '/logs/'
     | '/observations/'
     | '/settings/'
@@ -641,6 +663,7 @@ export interface FileRouteTypes {
     | '/datasources/mcp-sources'
     | '/f/$folderId'
     | '/findings/$findingId'
+    | '/knowledge/$knowledgeId'
     | '/logs/$datasourceUid'
     | '/o/$observationId'
     | '/proposals/$proposalId'
@@ -654,6 +677,7 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/datasources'
     | '/import'
+    | '/knowledge'
     | '/logs'
     | '/observations'
     | '/settings'
@@ -699,6 +723,7 @@ export interface FileRouteTypes {
     | '/_authed/_shell/datasources/mcp-sources'
     | '/_authed/_shell/f/$folderId'
     | '/_authed/_shell/findings/$findingId'
+    | '/_authed/_shell/knowledge/$knowledgeId'
     | '/_authed/_shell/logs/$datasourceUid'
     | '/_authed/_shell/o/$observationId'
     | '/_authed/_shell/proposals/$proposalId'
@@ -713,6 +738,7 @@ export interface FileRouteTypes {
     | '/_authed/_shell/dashboards/'
     | '/_authed/_shell/datasources/'
     | '/_authed/_shell/import/'
+    | '/_authed/_shell/knowledge/'
     | '/_authed/_shell/logs/'
     | '/_authed/_shell/observations/'
     | '/_authed/_shell/settings/'
@@ -986,6 +1012,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedShellImportIndexRouteImport
       parentRoute: typeof AuthedShellRoute
     }
+    '/_authed/_shell/knowledge/': {
+      id: '/_authed/_shell/knowledge/'
+      path: '/knowledge'
+      fullPath: '/knowledge/'
+      preLoaderRoute: typeof AuthedShellKnowledgeIndexRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
+    '/_authed/_shell/knowledge/$knowledgeId': {
+      id: '/_authed/_shell/knowledge/$knowledgeId'
+      path: '/knowledge/$knowledgeId'
+      fullPath: '/knowledge/$knowledgeId'
+      preLoaderRoute: typeof AuthedShellKnowledgeKnowledgeIdRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
     '/_authed/_shell/logs/': {
       id: '/_authed/_shell/logs/'
       path: '/logs'
@@ -1204,6 +1244,7 @@ interface AuthedShellRouteChildren {
   AuthedShellDatasourcesMcpSourcesRoute: typeof AuthedShellDatasourcesMcpSourcesRoute
   AuthedShellFFolderIdRoute: typeof AuthedShellFFolderIdRoute
   AuthedShellFindingsFindingIdRoute: typeof AuthedShellFindingsFindingIdRoute
+  AuthedShellKnowledgeKnowledgeIdRoute: typeof AuthedShellKnowledgeKnowledgeIdRoute
   AuthedShellLogsDatasourceUidRoute: typeof AuthedShellLogsDatasourceUidRoute
   AuthedShellOObservationIdRoute: typeof AuthedShellOObservationIdRoute
   AuthedShellProposalsProposalIdRoute: typeof AuthedShellProposalsProposalIdRoute
@@ -1215,6 +1256,7 @@ interface AuthedShellRouteChildren {
   AuthedShellDashboardsIndexRoute: typeof AuthedShellDashboardsIndexRoute
   AuthedShellDatasourcesIndexRoute: typeof AuthedShellDatasourcesIndexRoute
   AuthedShellImportIndexRoute: typeof AuthedShellImportIndexRoute
+  AuthedShellKnowledgeIndexRoute: typeof AuthedShellKnowledgeIndexRoute
   AuthedShellLogsIndexRoute: typeof AuthedShellLogsIndexRoute
   AuthedShellObservationsIndexRoute: typeof AuthedShellObservationsIndexRoute
   AuthedShellSettingsIndexRoute: typeof AuthedShellSettingsIndexRoute
@@ -1247,6 +1289,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellDatasourcesMcpSourcesRoute: AuthedShellDatasourcesMcpSourcesRoute,
   AuthedShellFFolderIdRoute: AuthedShellFFolderIdRoute,
   AuthedShellFindingsFindingIdRoute: AuthedShellFindingsFindingIdRoute,
+  AuthedShellKnowledgeKnowledgeIdRoute: AuthedShellKnowledgeKnowledgeIdRoute,
   AuthedShellLogsDatasourceUidRoute: AuthedShellLogsDatasourceUidRoute,
   AuthedShellOObservationIdRoute: AuthedShellOObservationIdRoute,
   AuthedShellProposalsProposalIdRoute: AuthedShellProposalsProposalIdRoute,
@@ -1258,6 +1301,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellDashboardsIndexRoute: AuthedShellDashboardsIndexRoute,
   AuthedShellDatasourcesIndexRoute: AuthedShellDatasourcesIndexRoute,
   AuthedShellImportIndexRoute: AuthedShellImportIndexRoute,
+  AuthedShellKnowledgeIndexRoute: AuthedShellKnowledgeIndexRoute,
   AuthedShellLogsIndexRoute: AuthedShellLogsIndexRoute,
   AuthedShellObservationsIndexRoute: AuthedShellObservationsIndexRoute,
   AuthedShellSettingsIndexRoute: AuthedShellSettingsIndexRoute,

@@ -30,7 +30,7 @@ search:
           maxItems: 5
           items:
             type: string
-            enum: [dashboard, annotation, observation, comment, saved_search]
+            enum: [dashboard, annotation, observation, comment, saved_search, knowledge]
       - name: cursor
         in: query
         description: The `next_cursor` of the previous page.

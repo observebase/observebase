@@ -8,6 +8,7 @@ export type NavPath =
   | "/observations"
   | "/alerts"
   | "/dashboards"
+  | "/knowledge"
   | "/logs"
   | "/traces"
   | "/explore/metrics"
@@ -36,6 +37,7 @@ const navItems: readonly NavItem[] = [
   },
   { to: "/alerts", label: "Alerts", group: "main", minRole: "viewer" },
   { to: "/dashboards", label: "Dashboards", group: "main", minRole: "viewer" },
+  { to: "/knowledge", label: "Knowledge", group: "main", minRole: "viewer" },
   { to: "/logs", label: "Logs", group: "main", minRole: "viewer" },
   { to: "/traces", label: "Traces", group: "main", minRole: "viewer" },
   {

@@ -108,6 +108,14 @@ export function observationsLink(search?: { new?: "1" }) {
   return { to: "/observations", search: search ?? {} } as const
 }
 
+export function knowledgePath(knowledgeId: string): string {
+  return path("knowledge", knowledgeId)
+}
+
+export function knowledgeLink(knowledgeId: string) {
+  return { to: "/knowledge/$knowledgeId", params: { knowledgeId } } as const
+}
+
 export function proposalPath(proposalId: string): string {
   return path("proposals", proposalId)
 }

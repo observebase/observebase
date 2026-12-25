@@ -14,6 +14,7 @@ import {
   ArrowUpRightIcon,
   BookmarkIcon,
   BotIcon,
+  BookMarkedIcon,
   BookOpenIcon,
   ChartGanttIcon,
   ChartLineIcon,
@@ -75,6 +76,7 @@ const pageIcons: Record<PagePath, LucideIcon> = {
   "/observations": NotebookTextIcon,
   "/alerts": SirenIcon,
   "/dashboards": LayoutDashboardIcon,
+  "/knowledge": BookMarkedIcon,
   "/logs": LogsIcon,
   "/traces": ChartGanttIcon,
   "/explore/metrics": ChartLineIcon,
@@ -93,6 +95,7 @@ const resultIcons: Record<ResultEntry["kind"], LucideIcon> = {
   annotation: FlagIcon,
   observation: NotebookTextIcon,
   saved_search: BookmarkIcon,
+  knowledge: BookMarkedIcon,
 }
 
 const actionIcons: Record<

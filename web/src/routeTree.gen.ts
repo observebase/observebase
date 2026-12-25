@@ -49,6 +49,8 @@ import { Route as AuthedShellLogsDatasourceUidRouteImport } from './routes/_auth
 import { Route as AuthedShellOObservationIdRouteImport } from './routes/_authed/_shell/o/$observationId'
 import { Route as AuthedShellObservationsIndexRouteImport } from './routes/_authed/_shell/observations/index'
 import { Route as AuthedShellProposalsProposalIdRouteImport } from './routes/_authed/_shell/proposals/$proposalId'
+import { Route as AuthedShellServicesIndexRouteImport } from './routes/_authed/_shell/services/index'
+import { Route as AuthedShellServicesServiceIdRouteImport } from './routes/_authed/_shell/services/$serviceId'
 import { Route as AuthedShellSettingsIndexRouteImport } from './routes/_authed/_shell/settings/index'
 import { Route as AuthedShellTTraceIdRouteImport } from './routes/_authed/_shell/t/$traceId'
 import { Route as AuthedShellTracesIndexRouteImport } from './routes/_authed/_shell/traces/index'
@@ -278,6 +280,18 @@ const AuthedShellProposalsProposalIdRoute =
     path: '/proposals/$proposalId',
     getParentRoute: () => AuthedShellRoute,
   } as any)
+const AuthedShellServicesIndexRoute =
+  AuthedShellServicesIndexRouteImport.update({
+    id: '/services/',
+    path: '/services/',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
+const AuthedShellServicesServiceIdRoute =
+  AuthedShellServicesServiceIdRouteImport.update({
+    id: '/services/$serviceId',
+    path: '/services/$serviceId',
+    getParentRoute: () => AuthedShellRoute,
+  } as any)
 const AuthedShellSettingsIndexRoute =
   AuthedShellSettingsIndexRouteImport.update({
     id: '/settings/',
@@ -414,6 +428,7 @@ export interface FileRoutesByFullPath {
   '/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
+  '/services/$serviceId': typeof AuthedShellServicesServiceIdRoute
   '/t/$traceId': typeof AuthedShellTTraceIdRoute
   '/traces/$datasourceUid': typeof AuthedShellTracesDatasourceUidRoute
   '/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
@@ -426,6 +441,7 @@ export interface FileRoutesByFullPath {
   '/import/': typeof AuthedShellImportIndexRoute
   '/logs/': typeof AuthedShellLogsIndexRoute
   '/observations/': typeof AuthedShellObservationsIndexRoute
+  '/services/': typeof AuthedShellServicesIndexRoute
   '/settings/': typeof AuthedShellSettingsIndexRoute
   '/traces/': typeof AuthedShellTracesIndexRoute
   '/chats/$chatId': typeof AuthedShellChatChatsChatIdRouteRouteWithChildren
@@ -470,6 +486,7 @@ export interface FileRoutesByTo {
   '/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
+  '/services/$serviceId': typeof AuthedShellServicesServiceIdRoute
   '/t/$traceId': typeof AuthedShellTTraceIdRoute
   '/traces/$datasourceUid': typeof AuthedShellTracesDatasourceUidRoute
   '/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
@@ -482,6 +499,7 @@ export interface FileRoutesByTo {
   '/import': typeof AuthedShellImportIndexRoute
   '/logs': typeof AuthedShellLogsIndexRoute
   '/observations': typeof AuthedShellObservationsIndexRoute
+  '/services': typeof AuthedShellServicesIndexRoute
   '/settings': typeof AuthedShellSettingsIndexRoute
   '/traces': typeof AuthedShellTracesIndexRoute
   '/c/$requestId': typeof AuthedShellChatCRequestIdRoute
@@ -529,6 +547,7 @@ export interface FileRoutesById {
   '/_authed/_shell/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/_authed/_shell/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/_authed/_shell/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
+  '/_authed/_shell/services/$serviceId': typeof AuthedShellServicesServiceIdRoute
   '/_authed/_shell/t/$traceId': typeof AuthedShellTTraceIdRoute
   '/_authed/_shell/traces/$datasourceUid': typeof AuthedShellTracesDatasourceUidRoute
   '/_authed/d/$dashboardId/versions': typeof AuthedDDashboardIdVersionsRoute
@@ -542,6 +561,7 @@ export interface FileRoutesById {
   '/_authed/_shell/import/': typeof AuthedShellImportIndexRoute
   '/_authed/_shell/logs/': typeof AuthedShellLogsIndexRoute
   '/_authed/_shell/observations/': typeof AuthedShellObservationsIndexRoute
+  '/_authed/_shell/services/': typeof AuthedShellServicesIndexRoute
   '/_authed/_shell/settings/': typeof AuthedShellSettingsIndexRoute
   '/_authed/_shell/traces/': typeof AuthedShellTracesIndexRoute
   '/_authed/_shell/_chat/chats/$chatId': typeof AuthedShellChatChatsChatIdRouteRouteWithChildren
@@ -588,6 +608,7 @@ export interface FileRouteTypes {
     | '/logs/$datasourceUid'
     | '/o/$observationId'
     | '/proposals/$proposalId'
+    | '/services/$serviceId'
     | '/t/$traceId'
     | '/traces/$datasourceUid'
     | '/d/$dashboardId/versions'
@@ -600,6 +621,7 @@ export interface FileRouteTypes {
     | '/import/'
     | '/logs/'
     | '/observations/'
+    | '/services/'
     | '/settings/'
     | '/traces/'
     | '/chats/$chatId'
@@ -644,6 +666,7 @@ export interface FileRouteTypes {
     | '/logs/$datasourceUid'
     | '/o/$observationId'
     | '/proposals/$proposalId'
+    | '/services/$serviceId'
     | '/t/$traceId'
     | '/traces/$datasourceUid'
     | '/d/$dashboardId/versions'
@@ -656,6 +679,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/logs'
     | '/observations'
+    | '/services'
     | '/settings'
     | '/traces'
     | '/c/$requestId'
@@ -702,6 +726,7 @@ export interface FileRouteTypes {
     | '/_authed/_shell/logs/$datasourceUid'
     | '/_authed/_shell/o/$observationId'
     | '/_authed/_shell/proposals/$proposalId'
+    | '/_authed/_shell/services/$serviceId'
     | '/_authed/_shell/t/$traceId'
     | '/_authed/_shell/traces/$datasourceUid'
     | '/_authed/d/$dashboardId/versions'
@@ -715,6 +740,7 @@ export interface FileRouteTypes {
     | '/_authed/_shell/import/'
     | '/_authed/_shell/logs/'
     | '/_authed/_shell/observations/'
+    | '/_authed/_shell/services/'
     | '/_authed/_shell/settings/'
     | '/_authed/_shell/traces/'
     | '/_authed/_shell/_chat/chats/$chatId'
@@ -1021,6 +1047,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedShellProposalsProposalIdRouteImport
       parentRoute: typeof AuthedShellRoute
     }
+    '/_authed/_shell/services/': {
+      id: '/_authed/_shell/services/'
+      path: '/services'
+      fullPath: '/services/'
+      preLoaderRoute: typeof AuthedShellServicesIndexRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
+    '/_authed/_shell/services/$serviceId': {
+      id: '/_authed/_shell/services/$serviceId'
+      path: '/services/$serviceId'
+      fullPath: '/services/$serviceId'
+      preLoaderRoute: typeof AuthedShellServicesServiceIdRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
     '/_authed/_shell/settings/': {
       id: '/_authed/_shell/settings/'
       path: '/settings'
@@ -1207,6 +1247,7 @@ interface AuthedShellRouteChildren {
   AuthedShellLogsDatasourceUidRoute: typeof AuthedShellLogsDatasourceUidRoute
   AuthedShellOObservationIdRoute: typeof AuthedShellOObservationIdRoute
   AuthedShellProposalsProposalIdRoute: typeof AuthedShellProposalsProposalIdRoute
+  AuthedShellServicesServiceIdRoute: typeof AuthedShellServicesServiceIdRoute
   AuthedShellTTraceIdRoute: typeof AuthedShellTTraceIdRoute
   AuthedShellTracesDatasourceUidRoute: typeof AuthedShellTracesDatasourceUidRoute
   AuthedShellAgentsIndexRoute: typeof AuthedShellAgentsIndexRoute
@@ -1217,6 +1258,7 @@ interface AuthedShellRouteChildren {
   AuthedShellImportIndexRoute: typeof AuthedShellImportIndexRoute
   AuthedShellLogsIndexRoute: typeof AuthedShellLogsIndexRoute
   AuthedShellObservationsIndexRoute: typeof AuthedShellObservationsIndexRoute
+  AuthedShellServicesIndexRoute: typeof AuthedShellServicesIndexRoute
   AuthedShellSettingsIndexRoute: typeof AuthedShellSettingsIndexRoute
   AuthedShellTracesIndexRoute: typeof AuthedShellTracesIndexRoute
   AuthedShellExploreMetricsDatasourceUidRoute: typeof AuthedShellExploreMetricsDatasourceUidRoute
@@ -1250,6 +1292,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellLogsDatasourceUidRoute: AuthedShellLogsDatasourceUidRoute,
   AuthedShellOObservationIdRoute: AuthedShellOObservationIdRoute,
   AuthedShellProposalsProposalIdRoute: AuthedShellProposalsProposalIdRoute,
+  AuthedShellServicesServiceIdRoute: AuthedShellServicesServiceIdRoute,
   AuthedShellTTraceIdRoute: AuthedShellTTraceIdRoute,
   AuthedShellTracesDatasourceUidRoute: AuthedShellTracesDatasourceUidRoute,
   AuthedShellAgentsIndexRoute: AuthedShellAgentsIndexRoute,
@@ -1260,6 +1303,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellImportIndexRoute: AuthedShellImportIndexRoute,
   AuthedShellLogsIndexRoute: AuthedShellLogsIndexRoute,
   AuthedShellObservationsIndexRoute: AuthedShellObservationsIndexRoute,
+  AuthedShellServicesIndexRoute: AuthedShellServicesIndexRoute,
   AuthedShellSettingsIndexRoute: AuthedShellSettingsIndexRoute,
   AuthedShellTracesIndexRoute: AuthedShellTracesIndexRoute,
   AuthedShellExploreMetricsDatasourceUidRoute:

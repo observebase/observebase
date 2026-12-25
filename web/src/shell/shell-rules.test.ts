@@ -61,6 +61,7 @@ describe("visibleNavItems", () => {
       "Logs",
       "Traces",
       "Metrics",
+      "Services",
       "Agent Studio",
       "Trash",
       "Settings",
@@ -443,6 +444,7 @@ describe("paletteGroups", () => {
       result({ kind: "annotation", title: "Service deploy", url: null }),
     ]
     expect(labels(" Service ", results)).toEqual([
+      ["Pages", ["Services"]],
       [
         "Dashboards",
         [...dashboards.map((dashboard) => dashboard.title), "Other service"],

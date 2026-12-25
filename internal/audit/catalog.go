@@ -107,6 +107,7 @@ var (
 	signInKeys        = []string{"sign_in_link"}
 	deliverKeys       = []string{"event_type"}
 	mailServerKeys    = []string{"host", "port", "security", "private", "from_address", "password_changed"}
+	notificationKeys  = []string{"kind", "channel", "recipient_id"}
 
 	expiryKeys     = []string{"expiry"}
 	homeKeys       = []string{"dashboard_id"}
@@ -373,14 +374,15 @@ var catalog = map[Action]Spec{
 	"team.member_remove":                 change(CategoryAdmin, memberKeys),
 	"action.run":                         change(CategoryAdmin),
 
-	"server.start":    change(CategorySystem),
-	"server.stop":     change(CategorySystem),
-	"migration.apply": change(CategorySystem),
-	"provision.apply": change(CategorySystem),
-	"job.run":         change(CategorySystem, jobKeys),
-	"webhook.deliver": access(CategorySystem, deliverKeys),
-	ActionPrune:       change(CategorySystem, pruneKeys),
-	ActionGap:         change(CategorySystem, gapKeys),
+	"server.start":         change(CategorySystem),
+	"server.stop":          change(CategorySystem),
+	"migration.apply":      change(CategorySystem),
+	"provision.apply":      change(CategorySystem),
+	"job.run":              change(CategorySystem, jobKeys),
+	"webhook.deliver":      access(CategorySystem, deliverKeys),
+	"notification.deliver": access(CategorySystem, notificationKeys),
+	ActionPrune:            change(CategorySystem, pruneKeys),
+	ActionGap:              change(CategorySystem, gapKeys),
 }
 
 var foldedActions = []Action{"auth.login_failed", "auth.credential_rejected", "auth.csrf_rejected", "auth.scope_rejected", "auth.workspace_refused"}

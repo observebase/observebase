@@ -75,7 +75,7 @@ mail-server:
     x-surfaces:
       cli: [observebase mail-server delete]
     summary: Remove the workspace's mail server.
-    description: Admin only. Notifications still waiting then fail with `mail_server_missing`.
+    description: Admin only. Notifications still waiting are tried for 24 hours, and go out if a mail server is set again.
     responses:
       "204":
         description: The mail server is removed.

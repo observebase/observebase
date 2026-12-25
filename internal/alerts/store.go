@@ -70,8 +70,11 @@ func applyOne(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, source act
 		current = &episode{state: row.State, startedAt: row.StartedAt.Time.UTC(), endedAt: optionalTime(row.EndedAt), count: int(row.Count)}
 	}
 	after, changed := next(current, r)
-	if changed == ignored || changed == late {
+	switch changed {
+	case ignored:
 		return changed, nil
+	case late:
+		return changed, q.TouchAlert(ctx, row.ID)
 	}
 	labels, err := json.Marshal(r.labels)
 	if err != nil {

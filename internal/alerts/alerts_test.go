@@ -165,13 +165,14 @@ func TestALateMessageOfAnEarlierEpisodeChangesNothing(t *testing.T) {
 	e.post(firing("HighErrorRate", "2026-12-25T10:00:00Z"))
 	e.post(resolved("HighErrorRate", "2026-12-25T10:00:00Z", "2026-12-25T10:20:00Z"))
 	e.post(firing("HighErrorRate", "2026-12-25T11:00:00Z"))
+	e.d.Exec(t, `UPDATE alerts SET received_at = now() - interval '91 days'`)
 	old := strings.Replace(firing("HighErrorRate", "2026-12-25T10:00:00Z"), "Checkout is failing", "Old text", 1)
-	for _, message := range []string{old, resolved("HighErrorRate", "2026-12-25T10:00:00Z", "2026-12-25T10:20:00Z")} {
+	for _, message := range []string{old, resolved("HighErrorRate", "2026-12-25T10:00:00Z", "2026-12-25T10:20:00Z"), resolved("HighErrorRate", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z")} {
 		if got := e.post(message); got != (Received{Unchanged: 1}) {
 			t.Errorf("a late message = %+v", got)
 		}
 	}
-	if a := e.list(Query{})[0]; a.State != StateFiring || a.Count != 2 || a.Summary != "Checkout is failing" {
+	if a := e.list(Query{})[0]; a.State != StateFiring || a.Count != 2 || a.Summary != "Checkout is failing" || time.Since(a.ReceivedAt) > time.Hour {
 		t.Errorf("alert = %+v", a)
 	}
 	if got := e.post(resolved("HighErrorRate", "2026-12-25T10:59:00Z", "2026-12-25T11:30:00Z")); got != (Received{Resolved: 1}) {

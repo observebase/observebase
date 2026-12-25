@@ -123,7 +123,7 @@ func (s *Service) Wake(ctx context.Context, c Cause) (dbsqlc.AgentTriggerFiring,
 		return dbsqlc.AgentTriggerFiring{}, err
 	}
 	now := s.now()
-	if reason != "" && s.recentlyRefused(ctx, c.Trigger, now) {
+	if reason != "" && s.recentlyRefused(ctx, c.Trigger, reason, now) {
 		return dbsqlc.AgentTriggerFiring{}, nil
 	}
 	var run revisions.Started
@@ -195,7 +195,7 @@ func (s *Service) repeated(ctx context.Context, c Cause) (string, error) {
 	}
 	window := dedupeWindow
 	if c.Alert != nil {
-		window = max(cooldown, dedupeWindow)
+		window = alertWindow(cooldown)
 	}
 	since := pgtype.Timestamptz{Time: now.Add(-window), Valid: true}
 	if c.Key != "" {
@@ -210,7 +210,7 @@ func (s *Service) repeated(ctx context.Context, c Cause) (string, error) {
 		}
 	}
 	if c.Alert != nil {
-		woke, err := s.store.db.Queries().CountAgentTriggerWakesSince(ctx, dbsqlc.CountAgentTriggerWakesSinceParams{TriggerID: c.Trigger.ID, Since: since})
+		woke, err := s.store.db.Queries().CountAlertWakesSince(ctx, dbsqlc.CountAlertWakesSinceParams{TriggerID: c.Trigger.ID, Since: since})
 		switch {
 		case err != nil:
 			return "", fmt.Errorf("count the alerts that woke an agent: %w", err)
@@ -220,6 +220,8 @@ func (s *Service) repeated(ctx context.Context, c Cause) (string, error) {
 	}
 	return "", nil
 }
+
+func alertWindow(cooldown time.Duration) time.Duration { return max(cooldown, dedupeWindow) }
 
 func noWakeReason(state State) string {
 	if state == StatePausedAdmin {
@@ -267,10 +269,13 @@ func preparationRefusal(err error) (string, bool) {
 	return "", false
 }
 
-func (s *Service) recentlyRefused(ctx context.Context, t dbsqlc.AgentTrigger, now time.Time) bool {
+func (s *Service) recentlyRefused(ctx context.Context, t dbsqlc.AgentTrigger, reason string, now time.Time) bool {
+	if reason != ReasonTooManyAlerts {
+		reason = ""
+	}
 	spacing := max(time.Duration(t.CooldownSeconds)*time.Second, minRefusalSpacing)
 	recent, err := s.store.db.Queries().AgentTriggerRefusedSince(ctx, dbsqlc.AgentTriggerRefusedSinceParams{
-		TriggerID: t.ID, Since: pgtype.Timestamptz{Time: now.Add(-spacing), Valid: true},
+		TriggerID: t.ID, Reason: reason, Since: pgtype.Timestamptz{Time: now.Add(-spacing), Valid: true},
 	})
 	return err == nil && recent
 }

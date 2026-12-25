@@ -137,16 +137,18 @@ const agentTriggerRefusedSince = `-- name: AgentTriggerRefusedSince :one
 SELECT EXISTS (
   SELECT 1 FROM agent_trigger_firings
   WHERE trigger_id = $1 AND outcome = 'refused' AND fired_at >= $2::timestamptz
+    AND ($3::text = '' OR reason = $3::text)
 )::boolean
 `
 
 type AgentTriggerRefusedSinceParams struct {
 	TriggerID pgtype.UUID
 	Since     pgtype.Timestamptz
+	Reason    string
 }
 
 func (q *Queries) AgentTriggerRefusedSince(ctx context.Context, arg AgentTriggerRefusedSinceParams) (bool, error) {
-	row := q.db.QueryRow(ctx, agentTriggerRefusedSince, arg.TriggerID, arg.Since)
+	row := q.db.QueryRow(ctx, agentTriggerRefusedSince, arg.TriggerID, arg.Since, arg.Reason)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -172,18 +174,18 @@ func (q *Queries) AgentTriggerWokeSince(ctx context.Context, arg AgentTriggerWok
 	return column_1, err
 }
 
-const countAgentTriggerWakesSince = `-- name: CountAgentTriggerWakesSince :one
+const countAlertWakesSince = `-- name: CountAlertWakesSince :one
 SELECT count(*) FROM agent_trigger_firings
-WHERE trigger_id = $1 AND outcome = 'woke' AND fired_at >= $2::timestamptz
+WHERE trigger_id = $1 AND outcome = 'woke' AND fired_at >= $2::timestamptz AND starts_with(dedupe_key, 'alert.')
 `
 
-type CountAgentTriggerWakesSinceParams struct {
+type CountAlertWakesSinceParams struct {
 	TriggerID pgtype.UUID
 	Since     pgtype.Timestamptz
 }
 
-func (q *Queries) CountAgentTriggerWakesSince(ctx context.Context, arg CountAgentTriggerWakesSinceParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countAgentTriggerWakesSince, arg.TriggerID, arg.Since)
+func (q *Queries) CountAlertWakesSince(ctx context.Context, arg CountAlertWakesSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAlertWakesSince, arg.TriggerID, arg.Since)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

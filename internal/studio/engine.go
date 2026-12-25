@@ -280,14 +280,18 @@ func (s *Service) eventCause(ctx context.Context, trigger dbsqlc.AgentTrigger, r
 		Summary:     e.Type + " on " + target,
 		TriggerText: e.Type,
 		Value:       eventValue(e),
-		Key:         e.Type + ":" + e.TargetID,
+		Key:         eventKey(e),
 		Hop:         hop,
 	}
-	if e.Type == activity.TypeAlertOpened {
+	if aboutAlert(e) {
 		cause.Alert = &revisions.ContextRef{Kind: e.TargetKind, ID: e.TargetID, Name: plainEventTitle(e)}
 	}
 	return cause, true
 }
+
+func eventKey(e activity.Event) string { return e.Type + ":" + e.TargetID }
+
+func aboutAlert(e activity.Event) bool { return strings.HasPrefix(e.Type, "alert.") }
 
 const maxEventTitleRunes = 80
 

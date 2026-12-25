@@ -15,6 +15,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/agent/tools"
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db"
@@ -374,7 +375,16 @@ func (s *Service) finish(ctx context.Context, by auth.Principal, approved Reques
 		s.logger.ErrorContext(ctx, "result of an approved action not stored", logattrs.Failure("action_result_not_stored", err, slog.String("action_request_id", approved.ID.String()))...)
 		return Request{}, fmt.Errorf("store the result of an action: %w", err)
 	}
+	if state == StateSucceeded {
+		s.checkAlerts(ctx, finished)
+	}
 	return finished, nil
+}
+
+func (s *Service) checkAlerts(ctx context.Context, done Request) {
+	if err := alerts.CheckAfterAction(ctx, s.db.Queries(), done.RunID); err != nil {
+		s.logger.ErrorContext(ctx, "alerts are not checked after an approved action", logattrs.Failure("action_check_not_planned", err, slog.String("action_request_id", done.ID.String()))...)
+	}
 }
 
 func (s *Service) Sweep(ctx context.Context) error {

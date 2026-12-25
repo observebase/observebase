@@ -344,6 +344,40 @@ func (q *Queries) ListAlerts(ctx context.Context, arg ListAlertsParams) ([]Alert
 	return items, nil
 }
 
+const listAlertsToCheckOfRun = `-- name: ListAlertsToCheckOfRun :many
+WITH named AS (
+  SELECT object ->> 'kind' AS kind, object ->> 'id' AS id
+  FROM runs r CROSS JOIN LATERAL jsonb_path_query(r.input, '$.context[*]') object WHERE r.id = $1
+  UNION
+  SELECT object ->> 'kind', object ->> 'id'
+  FROM runs r JOIN messages m ON m.id = r.message_id CROSS JOIN LATERAL jsonb_path_query(m.refs, '$.objects[*]') object WHERE r.id = $1
+)
+SELECT a.id FROM alerts a
+WHERE a.id::text IN (SELECT n.id FROM named n WHERE n.kind = 'alert')
+  OR a.state = 'firing' AND lower(a.service) IN (SELECT lower(n.id) FROM named n WHERE n.kind = 'service')
+ORDER BY a.id
+`
+
+func (q *Queries) ListAlertsToCheckOfRun(ctx context.Context, runID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listAlertsToCheckOfRun, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDueAlertRecoveries = `-- name: ListDueAlertRecoveries :many
 SELECT id, source_kind, source_id, source_name, fingerprint, title, summary, severity, service, labels, annotations, url, state, started_at, ended_at, received_at, count, created_at, workspace_id, recovery, recovery_at FROM alerts
 WHERE recovery = 'pending' AND recovery_at <= $1

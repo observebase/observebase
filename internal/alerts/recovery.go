@@ -42,6 +42,22 @@ type recoveryEvent struct {
 
 type Recheck func(ctx context.Context, ruleID pgtype.UUID, fingerprint string) (string, error)
 
+func CheckAfterAction(ctx context.Context, q *dbsqlc.Queries, runID pgtype.UUID) error {
+	about, err := q.ListAlertsToCheckOfRun(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("list the alerts of a run: %w", err)
+	}
+	due := time.Now().Add(recoveryDelay)
+	var failed error
+	for _, id := range about {
+		_, err := q.SetAlertRecovery(ctx, dbsqlc.SetAlertRecoveryParams{ID: id, Recovery: pgtype.Text{String: RecoveryPending, Valid: true}, RecoveryAt: timestamp(&due)})
+		if err != nil {
+			failed = errors.Join(failed, fmt.Errorf("plan a check of alert %s: %w", id.String(), err))
+		}
+	}
+	return failed
+}
+
 func (s *Service) CheckRecoveries(ctx context.Context, recheck Recheck) error {
 	now := s.now().UTC()
 	due, err := s.store.db.Queries().ListDueAlertRecoveries(ctx, dbsqlc.ListDueAlertRecoveriesParams{Now: timestamp(&now), RowLimit: httpapi.Int32(recoveriesAtOnce)})
@@ -59,6 +75,9 @@ func (s *Service) CheckRecoveries(ctx context.Context, recheck Recheck) error {
 
 func (s *Service) checkRecovery(ctx context.Context, row dbsqlc.Alert, recheck Recheck, now time.Time) error {
 	result := Recovered
+	if row.State == StateFiring {
+		result = NotRecovered
+	}
 	if row.SourceKind == SourceRule {
 		var err error
 		if result, err = recheck(ctx, row.SourceID, row.Fingerprint); err != nil {
@@ -101,7 +120,7 @@ func followRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row 
 func tellRecovery(ctx context.Context, q *dbsqlc.Queries, by actor.Actor, row dbsqlc.Alert, since time.Time) error {
 	err := timeline.AddToAlert(ctx, q, row.ID, since, timeline.Entry{
 		Kind: timeline.KindRecovery, At: row.RecoveryAt.Time, Text: row.Title, Outcome: row.Recovery.String,
-		Key: "recovery:" + row.ID.String() + ":" + since.UTC().Format(time.RFC3339Nano), Actor: by,
+		Key: "recovery:" + row.ID.String() + ":" + row.RecoveryAt.Time.UTC().Format(time.RFC3339Nano), Actor: by,
 	})
 	if err != nil {
 		return err

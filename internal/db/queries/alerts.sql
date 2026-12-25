@@ -57,6 +57,19 @@ UPDATE alerts SET recovery = sqlc.narg('recovery'), recovery_at = sqlc.narg('rec
 WHERE id = @id
 RETURNING *;
 
+-- name: ListAlertsToCheckOfRun :many
+WITH named AS (
+  SELECT object ->> 'kind' AS kind, object ->> 'id' AS id
+  FROM runs r CROSS JOIN LATERAL jsonb_path_query(r.input, '$.context[*]') object WHERE r.id = @run_id
+  UNION
+  SELECT object ->> 'kind', object ->> 'id'
+  FROM runs r JOIN messages m ON m.id = r.message_id CROSS JOIN LATERAL jsonb_path_query(m.refs, '$.objects[*]') object WHERE r.id = @run_id
+)
+SELECT a.id FROM alerts a
+WHERE a.id::text IN (SELECT n.id FROM named n WHERE n.kind = 'alert')
+  OR a.state = 'firing' AND lower(a.service) IN (SELECT lower(n.id) FROM named n WHERE n.kind = 'service')
+ORDER BY a.id;
+
 -- name: ListDueAlertRecoveries :many
 SELECT * FROM alerts
 WHERE recovery = 'pending' AND recovery_at <= @now

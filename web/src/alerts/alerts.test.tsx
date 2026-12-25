@@ -133,6 +133,7 @@ describe("Alert page", () => {
     expect(
       screen.getByRole("link", { name: /Open in the alerting tool/ })
     ).toHaveAttribute("href", "https://prometheus.example.com/graph")
+    expect(screen.getByText("prometheus.example.com")).toBeInTheDocument()
   })
 
   it("draws no link for an address that is not a web page", async () => {

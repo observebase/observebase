@@ -10,7 +10,10 @@ import (
 	"strings"
 )
 
-const Ext = ".json"
+const (
+	Ext         = ".json"
+	MarkdownExt = ".md"
+)
 
 var errOutsideDirectory = errors.New("the file links outside the provisioning directory")
 
@@ -87,6 +90,14 @@ func WorkspaceDir(root, slug string) (string, error) {
 }
 
 func Scan(dir string, skipFolders ...string) ([]File, error) {
+	return scan(dir, Ext, skipFolders)
+}
+
+func ScanMarkdown(dir string, skipFolders ...string) ([]File, error) {
+	return scan(dir, MarkdownExt, skipFolders)
+}
+
+func scan(dir, ext string, skipFolders []string) ([]File, error) {
 	var files []File
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -101,7 +112,7 @@ func Scan(dir string, skipFolders ...string) ([]File, error) {
 			}
 			return nil
 		}
-		if d.IsDir() || !strings.HasSuffix(d.Name(), Ext) {
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ext) {
 			return nil
 		}
 		if kind := d.Type(); !kind.IsRegular() && kind&fs.ModeSymlink == 0 {

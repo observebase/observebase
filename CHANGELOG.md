@@ -8,15 +8,23 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Added
 
+- An agent that writes code can check a change before it is merged, with the MCP tool `check_change`.
+  It gives the repository's address and the changed paths, not the code, and reads which services they touch, with the callers, latest alerts, runbooks and lessons of each.
+  A service is matched by its links to the repository or to a folder in it.
 - Agents read the workspace's runbooks and lessons.
   A run starts with the titles of those that fit its services and its request, and an agent can suggest a new one, which a user merges.
 - Set the SMTP server that sends the workspace's email, and send a test email to a user or a user group.
   The server tries a failed email again for 24 hours and lists what became of each one.
   In the API these are `/mail-server` and `/notifications`; in the CLI, `observebase mail-server` and `observebase notifications`.
+- When an alert opens on a service that has an owner, the owner gets an email about it, once the workspace has a mail server.
+  Where a user group owns the service, each of its members gets one.
+  Alerts that open within 30 seconds of each other come in one email.
 - Services have a directory.
   The server finds the services in your logs, traces and metrics about once an hour, and you add an owner, a user or a user group, and links such as a runbook.
 - A service map shows which services call each other, with when each call was first and last seen.
   Agents and the `observebase services` commands read the same map.
+- On an Enterprise server whose license covers `datasource_access`, choose the user groups that can use an Admins only datasource.
+  Their members can explore it and ask agents about it. Dashboards that use it stay in Admins only folders.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.
@@ -29,6 +37,7 @@ Each such change is listed under "Breaking changes" with what to do.
 - Keep runbooks and lessons in the workspace.
   The Knowledge page lists them, and search finds them for everyone who can view the General folder.
   In the API these are `/knowledge` and `/knowledge/proposals`.
+- Load runbooks and lessons from Markdown files in the provisioning directory, and read them with `observebase knowledge`.
 
 ### Changed
 

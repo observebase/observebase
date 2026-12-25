@@ -51,6 +51,7 @@ import { Route as AuthedShellFindingsFindingIdRouteImport } from './../../../web
 import { Route as AuthedShellImportIndexRouteImport } from './../../../web/src/routes/_authed/_shell/import/index'
 import { Route as AuthedShellKnowledgeIndexRouteImport } from './../../../web/src/routes/_authed/_shell/knowledge/index'
 import { Route as AuthedShellKnowledgeKnowledgeIdRouteImport } from './../../../web/src/routes/_authed/_shell/knowledge/$knowledgeId'
+import { Route as AuthedShellKnowledgeNewRouteImport } from './../../../web/src/routes/_authed/_shell/knowledge/new'
 import { Route as AuthedShellLogsIndexRouteImport } from './../../../web/src/routes/_authed/_shell/logs/index'
 import { Route as AuthedShellLogsDatasourceUidRouteImport } from './../../../web/src/routes/_authed/_shell/logs/$datasourceUid'
 import { Route as AuthedShellOObservationIdRouteImport } from './../../../web/src/routes/_authed/_shell/o/$observationId'
@@ -298,6 +299,11 @@ const AuthedShellKnowledgeKnowledgeIdRoute =
     path: '/knowledge/$knowledgeId',
     getParentRoute: () => AuthedShellRoute,
   } as any)
+const AuthedShellKnowledgeNewRoute = AuthedShellKnowledgeNewRouteImport.update({
+  id: '/knowledge/new',
+  path: '/knowledge/new',
+  getParentRoute: () => AuthedShellRoute,
+} as any)
 const AuthedShellLogsIndexRoute = AuthedShellLogsIndexRouteImport.update({
   id: '/logs/',
   path: '/logs/',
@@ -477,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/f/$folderId': typeof AuthedShellFFolderIdRoute
   '/findings/$findingId': typeof AuthedShellFindingsFindingIdRoute
   '/knowledge/$knowledgeId': typeof AuthedShellKnowledgeKnowledgeIdRoute
+  '/knowledge/new': typeof AuthedShellKnowledgeNewRoute
   '/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
@@ -542,6 +549,7 @@ export interface FileRoutesByTo {
   '/f/$folderId': typeof AuthedShellFFolderIdRoute
   '/findings/$findingId': typeof AuthedShellFindingsFindingIdRoute
   '/knowledge/$knowledgeId': typeof AuthedShellKnowledgeKnowledgeIdRoute
+  '/knowledge/new': typeof AuthedShellKnowledgeNewRoute
   '/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
@@ -610,6 +618,7 @@ export interface FileRoutesById {
   '/_authed/_shell/f/$folderId': typeof AuthedShellFFolderIdRoute
   '/_authed/_shell/findings/$findingId': typeof AuthedShellFindingsFindingIdRoute
   '/_authed/_shell/knowledge/$knowledgeId': typeof AuthedShellKnowledgeKnowledgeIdRoute
+  '/_authed/_shell/knowledge/new': typeof AuthedShellKnowledgeNewRoute
   '/_authed/_shell/logs/$datasourceUid': typeof AuthedShellLogsDatasourceUidRoute
   '/_authed/_shell/o/$observationId': typeof AuthedShellOObservationIdRoute
   '/_authed/_shell/proposals/$proposalId': typeof AuthedShellProposalsProposalIdRoute
@@ -678,6 +687,7 @@ export interface FileRouteTypes {
     | '/f/$folderId'
     | '/findings/$findingId'
     | '/knowledge/$knowledgeId'
+    | '/knowledge/new'
     | '/logs/$datasourceUid'
     | '/o/$observationId'
     | '/proposals/$proposalId'
@@ -743,6 +753,7 @@ export interface FileRouteTypes {
     | '/f/$folderId'
     | '/findings/$findingId'
     | '/knowledge/$knowledgeId'
+    | '/knowledge/new'
     | '/logs/$datasourceUid'
     | '/o/$observationId'
     | '/proposals/$proposalId'
@@ -810,6 +821,7 @@ export interface FileRouteTypes {
     | '/_authed/_shell/f/$folderId'
     | '/_authed/_shell/findings/$findingId'
     | '/_authed/_shell/knowledge/$knowledgeId'
+    | '/_authed/_shell/knowledge/new'
     | '/_authed/_shell/logs/$datasourceUid'
     | '/_authed/_shell/o/$observationId'
     | '/_authed/_shell/proposals/$proposalId'
@@ -1150,6 +1162,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedShellKnowledgeKnowledgeIdRouteImport
       parentRoute: typeof AuthedShellRoute
     }
+    '/_authed/_shell/knowledge/new': {
+      id: '/_authed/_shell/knowledge/new'
+      path: '/knowledge/new'
+      fullPath: '/knowledge/new'
+      preLoaderRoute: typeof AuthedShellKnowledgeNewRouteImport
+      parentRoute: typeof AuthedShellRoute
+    }
     '/_authed/_shell/logs/': {
       id: '/_authed/_shell/logs/'
       path: '/logs'
@@ -1385,6 +1404,7 @@ interface AuthedShellRouteChildren {
   AuthedShellFFolderIdRoute: typeof AuthedShellFFolderIdRoute
   AuthedShellFindingsFindingIdRoute: typeof AuthedShellFindingsFindingIdRoute
   AuthedShellKnowledgeKnowledgeIdRoute: typeof AuthedShellKnowledgeKnowledgeIdRoute
+  AuthedShellKnowledgeNewRoute: typeof AuthedShellKnowledgeNewRoute
   AuthedShellLogsDatasourceUidRoute: typeof AuthedShellLogsDatasourceUidRoute
   AuthedShellOObservationIdRoute: typeof AuthedShellOObservationIdRoute
   AuthedShellProposalsProposalIdRoute: typeof AuthedShellProposalsProposalIdRoute
@@ -1436,6 +1456,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellFFolderIdRoute: AuthedShellFFolderIdRoute,
   AuthedShellFindingsFindingIdRoute: AuthedShellFindingsFindingIdRoute,
   AuthedShellKnowledgeKnowledgeIdRoute: AuthedShellKnowledgeKnowledgeIdRoute,
+  AuthedShellKnowledgeNewRoute: AuthedShellKnowledgeNewRoute,
   AuthedShellLogsDatasourceUidRoute: AuthedShellLogsDatasourceUidRoute,
   AuthedShellOObservationIdRoute: AuthedShellOObservationIdRoute,
   AuthedShellProposalsProposalIdRoute: AuthedShellProposalsProposalIdRoute,

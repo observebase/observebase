@@ -28,6 +28,15 @@ SELECT * FROM knowledge WHERE id = @id;
 -- name: LockKnowledge :one
 SELECT * FROM knowledge WHERE id = @id FOR UPDATE;
 
+-- name: LockKnowledgeFile :one
+SELECT * FROM knowledge WHERE source_path = @source_path::text FOR UPDATE;
+
+-- name: ListKnowledgeFiles :many
+SELECT id, source_path::text AS source_path, source_gone, updated_at FROM knowledge WHERE source_path IS NOT NULL ORDER BY source_path COLLATE "C";
+
+-- name: SetKnowledgeSourceGone :exec
+UPDATE knowledge SET source_gone = @gone WHERE id = @id;
+
 -- name: InsertKnowledge :one
 INSERT INTO knowledge (kind, title, body, services, created_by_kind, created_by_id, created_by_name, origin, origin_client, run_id, approved_by_id, approved_by_name, source_path)
 VALUES (@kind, @title, @body, @services::text[], @created_by_kind, @created_by_id, @created_by_name, sqlc.narg('origin')::text, sqlc.narg('origin_client')::text,

@@ -14,6 +14,9 @@ const (
 	editionSAMLEmailAttribute  = "OBSERVEBASE_EE_SAML_EMAIL_ATTRIBUTE"
 	editionSAMLNameAttribute   = "OBSERVEBASE_EE_SAML_NAME_ATTRIBUTE"
 	editionSAMLGroupsAttribute = "OBSERVEBASE_EE_SAML_GROUPS_ATTRIBUTE"
+
+	editionSCIMToken   = "OBSERVEBASE_EE_SCIM_TOKEN" //nolint:gosec // the name of a setting, not a credential
+	editionSCIMSubject = "OBSERVEBASE_EE_SCIM_SUBJECT"
 )
 
 func EditionLookup(lookup func(string) (string, bool)) func(string) (string, bool) {

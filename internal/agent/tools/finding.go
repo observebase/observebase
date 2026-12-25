@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/alerts"
 	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
@@ -66,6 +67,9 @@ const (
 	propFindingNoInc    = `"no_incident":{"type":"boolean"}`
 	propFindingHyps     = `"hypotheses":{"type":"array","maxItems":6,"description":"The possible causes you tested, confirmed or ruled out, each with the evidence panels that decided it; ruled_out is filled from them when left out.","items":{"type":"object","properties":{"text":{"type":"string","maxLength":160},"status":{"type":"string","enum":["confirmed","ruled_out"]},"evidence":{"type":"array","maxItems":8,"items":{"type":"string","pattern":"^evidence-[1-8]$"}},"detail":{"type":"string","maxLength":200}},"required":["text","status"],"additionalProperties":false}}`
 
+	descFindingVerdict = " An alert started this run, so end with a verdict on that alert."
+	propFindingVerdict = `"verdict":{"type":"object","description":"Only when an alert started this run, and then required: what the alert needs. act_now: users are affected or soon will be. act_later: a real problem that can wait. fix_alert: nothing needs action, so the alert itself is wrong or too noisy.","properties":{"action":{"type":"string","enum":["act_now","act_later","fix_alert"]},"reason":{"type":"string","minLength":1,"maxLength":300,"description":"One sentence with the fact that decides it."}},"required":["action","reason"],"additionalProperties":false}`
+
 	propCauseComponent = `{"type":"object","properties":{"kind":{"type":"string","enum":["service","pod","deployment","config","flag","datastore","dependency","node","other"]},"name":{"type":"string","maxLength":120},"namespace":{"type":"string","maxLength":120}},"required":["kind","name"],"additionalProperties":false}`
 	propFindingCauses  = `"causes":{"type":"array","maxItems":6,"description":"Each cause the evidence supports, most confident first; none added to be safe. A service failing only on another listed cause's calls sets knock_on_of to that cause's index. estimate is your own confidence.","items":{"type":"object","properties":{` +
 		`"component":` + propCauseComponent + `,"kind":{"type":"string","enum":["deploy","config_or_flag","dependency","resource","data","traffic","infrastructure","unknown"]},` +
@@ -81,8 +85,9 @@ const (
 	schemaFindingPlain      = propFindingSuggestedChange + `,` + propFindingObserveWorthy + `,` + propFindingAnswers + `,` + propFindingClaims + `,` + propFindingNotChecked + `{checked_prop}{finding_agent_props}`
 	schemaFindingStructured = `,` + propFindingCauses + `,` + propFindingOnset + `,` + propFindingImpact + `,` + propFindingConf + `,` + propFindingRuledOut + `,` + propFindingNext + `,` + propFindingNoInc + `,` + propFindingHyps
 	schemaFindingEnd        = `},"required":["markdown"],"additionalProperties":false}`
+	schemaFindingEndOnAlert = `},"required":["markdown","verdict"],"additionalProperties":false}`
 
-	schemaSaveFinding = schemaFindingHead + propFindingAskOn + `,` + propFindingExisting + `,` + schemaFindingPlain + schemaFindingStructured + schemaFindingEnd
+	schemaSaveFinding = schemaFindingHead + propFindingAskOn + `,` + propFindingExisting + `,` + schemaFindingPlain + schemaFindingStructured + `,` + propFindingVerdict + schemaFindingEnd
 
 	noteStructuredDropped = "causes, root_cause, onset, impact, confidence, ruled_out, next_steps and no_incident were dropped because this run is not an investigation; the finding is saved without them."
 )
@@ -91,7 +96,7 @@ var errFindingsNotConfigured = errors.New("findings are not configured")
 
 func init() { registerEntries((*Registry).findingEntries) }
 
-func findingForRun(t Tool, mode Mode, investigation bool) Tool {
+func findingForRun(t Tool, mode Mode, investigation, onAlert bool) Tool {
 	askOn := mode == ModeCreate
 	desc, schema := descFindingBase, schemaFindingHead
 	if askOn {
@@ -106,7 +111,13 @@ func findingForRun(t Tool, mode Mode, investigation bool) Tool {
 	if askOn {
 		desc += descFindingAskOn
 	}
-	t.Description, t.InputSchema = desc, json.RawMessage(agentWording.replacer.Replace(schema+schemaFindingEnd))
+	end := schemaFindingEnd
+	if onAlert {
+		desc += descFindingVerdict
+		schema += "," + propFindingVerdict
+		end = schemaFindingEndOnAlert
+	}
+	t.Description, t.InputSchema = desc, json.RawMessage(agentWording.replacer.Replace(schema+end))
 	return t
 }
 
@@ -131,6 +142,8 @@ type findingInput struct {
 	Claims          []answers.ClaimInput      `json:"claims"`
 	Checked         []string                  `json:"checked"`
 	NotChecked      []answers.NotCheckedInput `json:"not_checked"`
+
+	Verdict *alerts.Verdict `json:"verdict"`
 
 	answers.StructuredInput
 	agentFinding
@@ -210,7 +223,7 @@ func (r *Registry) saveFinding(ctx context.Context, input json.RawMessage) (Resu
 		return res, nil
 	}
 	save.AgentRequestID, save.DashboardID, save.AskDashboardID = requestID, dashboardID, extras.askOn
-	save.Existing = extras.existing
+	save.Existing, save.Verdict = extras.existing, extras.verdict
 	save.SuggestedChange, save.ObserveWorthy = suggested, in.ObserveWorthy
 	scoreNote := scoredCauses(ctx, &extras.structured, agent)
 	save.Structured = extras.structured
@@ -304,6 +317,7 @@ type findingExtras struct {
 	existing          []answers.ExistingItem
 	suggested         string
 	structured        answers.Structured
+	verdict           *alerts.VerdictOn
 	droppedStructured bool
 }
 
@@ -320,6 +334,9 @@ func checkedExtras(in findingInput, run Run) (findingExtras, Result, bool) {
 	if out.suggested, res, ok = suggestedChange(in.SuggestedChange, run); !ok {
 		return findingExtras{}, res, false
 	}
+	if out.verdict, res, ok = checkedVerdict(in.Verdict, run); !ok {
+		return findingExtras{}, res, false
+	}
 	if !run.Investigation {
 		out.droppedStructured = in.Provided()
 		return out, Result{}, true
@@ -330,6 +347,26 @@ func checkedExtras(in findingInput, run Run) (findingExtras, Result, bool) {
 	}
 	out.structured = structured
 	return out, Result{}, true
+}
+
+func checkedVerdict(given *alerts.Verdict, run Run) (*alerts.VerdictOn, Result, bool) {
+	switch {
+	case run.AlertID == "" && given == nil:
+		return nil, Result{}, true
+	case run.AlertID == "":
+		return nil, invalid("verdict applies only to a run that an alert started; leave it out here"), false
+	case given == nil:
+		return nil, invalid("verdict is required, because an alert started this run"), false
+	}
+	alert, err := db.ParseUUID(run.AlertID)
+	if err != nil {
+		return nil, Result{}, true
+	}
+	verdict, err := given.Check()
+	if err != nil {
+		return nil, invalid("%s", err), false
+	}
+	return &alerts.VerdictOn{AlertID: alert, Verdict: verdict}, Result{}, true
 }
 
 func existingCited(refs []existingRef, run Run) ([]answers.ExistingItem, Result, bool) {

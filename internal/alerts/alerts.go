@@ -11,6 +11,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
+	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/httpapi"
 )
 
@@ -73,12 +74,13 @@ type Page struct {
 }
 
 type Service struct {
-	store *store
-	now   func() time.Time
+	store  *store
+	access *folders.Access
+	now    func() time.Time
 }
 
-func New(database *db.DB) *Service {
-	return &Service{store: &store{db: database}, now: time.Now}
+func New(database *db.DB, access *folders.Access) *Service {
+	return &Service{store: &store{db: database}, access: access, now: time.Now}
 }
 
 func (s *Service) Receive(ctx context.Context, by auth.Principal, in []Incoming) (Received, error) {

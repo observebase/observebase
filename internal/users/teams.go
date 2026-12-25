@@ -1,7 +1,6 @@
 package users
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -14,11 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/observebase/observebase/internal/audit"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
-	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/httpapi"
 )
 
@@ -146,36 +143,16 @@ func (h *Handler) createTeam(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	caller := httpapi.Caller(c)
-	var row dbsqlc.Team
-	full, exists := false, false
-	err := h.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		n, err := q.CountTeams(ctx)
-		if err != nil {
-			return err
-		}
-		if n >= maxTeams {
-			full = true
-			return nil
-		}
-		row, err = q.CreateTeam(ctx, dbsqlc.CreateTeamParams{Name: name, CreatedByName: caller.Name})
-		if errors.Is(err, pgx.ErrNoRows) {
-			exists = true
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		return recordTeam(ctx, q, "team.create", row.ID, row.Name)
-	})
+	row, err := groups{h.db}.create(ctx, caller, name)
 	switch {
-	case err != nil:
-		h.fail(c, "create team", err)
-		return
-	case full:
+	case errors.Is(err, ErrTooManyGroups):
 		httpapi.AbortError(c, http.StatusUnprocessableEntity, "too_many_teams", "200 teams already exist; delete one first")
 		return
-	case exists:
+	case errors.Is(err, ErrGroupExists):
 		httpapi.AbortError(c, http.StatusConflict, "team_exists", "a team with this name already exists")
+		return
+	case err != nil:
+		h.fail(c, "create team", err)
 		return
 	}
 	h.logger.InfoContext(ctx, "created a team", slog.String("actor_id", caller.ID), slog.String("team_id", row.ID.String()))
@@ -209,22 +186,12 @@ func (h *Handler) renameTeam(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	err := h.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		before, err := q.GetTeam(ctx, id)
-		if err != nil || before.Name == name {
-			return err
-		}
-		row, err := q.RenameTeam(ctx, dbsqlc.RenameTeamParams{ID: id, Name: name})
-		if err != nil {
-			return err
-		}
-		return recordTeamRenamed(ctx, q, row.ID, before.Name, row.Name)
-	})
+	err := groups{h.db}.rename(ctx, httpapi.Caller(c), id, name)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	case errors.Is(err, ErrNoGroup):
 		httpapi.AbortError(c, http.StatusNotFound, "not_found", "team not found")
 		return
-	case db.ViolatedUnique(err) != "":
+	case errors.Is(err, ErrGroupExists):
 		httpapi.AbortError(c, http.StatusConflict, "team_exists", "a team with this name already exists")
 		return
 	case err != nil:
@@ -242,13 +209,13 @@ func (h *Handler) deleteTeam(c *gin.Context) {
 	if !ok {
 		return
 	}
-	n, err := h.deleteTeamRecorded(c.Request.Context(), id)
-	if err != nil {
-		h.fail(c, "delete team", err, slog.String("team_id", id.String()))
+	err := groups{h.db}.delete(c.Request.Context(), httpapi.Caller(c), id)
+	if errors.Is(err, ErrNoGroup) {
+		httpapi.AbortError(c, http.StatusNotFound, "not_found", "team not found")
 		return
 	}
-	if n == 0 {
-		httpapi.AbortError(c, http.StatusNotFound, "not_found", "team not found")
+	if err != nil {
+		h.fail(c, "delete team", err, slog.String("team_id", id.String()))
 		return
 	}
 	h.logger.InfoContext(c.Request.Context(), "deleted a team", slog.String("actor_id", httpapi.Caller(c).ID), slog.String("team_id", id.String()))
@@ -264,9 +231,7 @@ func (h *Handler) addTeamMember(c *gin.Context) {
 	if !ok {
 		return
 	}
-	err := h.changeMember(c.Request.Context(), "team.member_add", id, userID, func(q *dbsqlc.Queries) (int64, error) {
-		return q.AddTeamMember(c.Request.Context(), dbsqlc.AddTeamMemberParams{TeamID: id, UserID: userID})
-	})
+	err := groups{h.db}.change(c.Request.Context(), httpapi.Caller(c), joining, id, userID)
 	if missing := missingReference(err); missing != "" {
 		httpapi.AbortError(c, http.StatusNotFound, "not_found", missing)
 		return
@@ -287,53 +252,12 @@ func (h *Handler) removeTeamMember(c *gin.Context) {
 	if !ok {
 		return
 	}
-	err := h.changeMember(c.Request.Context(), "team.member_remove", id, userID, func(q *dbsqlc.Queries) (int64, error) {
-		return q.RemoveTeamMember(c.Request.Context(), dbsqlc.RemoveTeamMemberParams{TeamID: id, UserID: userID})
-	})
+	err := groups{h.db}.change(c.Request.Context(), httpapi.Caller(c), leaving, id, userID)
 	if err != nil {
 		h.fail(c, "remove team member", err, slog.String("team_id", id.String()), slog.String("user_id", userID.String()))
 		return
 	}
 	h.memberChanged(c, "removed a team member", id, userID)
-}
-
-func (h *Handler) deleteTeamRecorded(ctx context.Context, id pgtype.UUID) (int64, error) {
-	var n int64
-	err := h.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		team, err := q.LockTeam(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if err := folders.CloseListingOnlyTeam(ctx, q, id); err != nil {
-			return err
-		}
-		n, err = q.DeleteTeam(ctx, id)
-		if err != nil || n == 0 {
-			return err
-		}
-		return recordTeam(ctx, q, "team.delete", id, team.Name)
-	})
-	return n, err
-}
-
-func (h *Handler) changeMember(ctx context.Context, action audit.Action, teamID, userID pgtype.UUID, change func(*dbsqlc.Queries) (int64, error)) error {
-	return h.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		n, err := change(q)
-		if err != nil {
-			return err
-		}
-		if n > 0 {
-			return recordTeamMember(ctx, q, action, teamID, userID, "")
-		}
-		err = recordTeamMember(ctx, q, action, teamID, userID, audit.ReasonNoChange)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		return err
-	})
 }
 
 func (h *Handler) memberChanged(c *gin.Context, msg string, id, userID pgtype.UUID) {

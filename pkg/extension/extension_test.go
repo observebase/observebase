@@ -2,6 +2,7 @@ package extension_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,8 +11,12 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/observebase/observebase/pkg/extension"
 	"github.com/observebase/observebase/pkg/extension/extensiontest"
+	"github.com/observebase/observebase/pkg/extension/workspaces"
 )
 
 func TestMain(m *testing.M) { os.Exit(extensiontest.Main(m)) }
@@ -35,7 +40,7 @@ func TestAnEmptyOrWellFormedSetOfPartsIsValid(t *testing.T) {
 	}
 	parts := extension.Parts{
 		API:       []extension.Registrar{noRoutes{}},
-		Mounts:    []extension.Mount{{Path: "/ee", Handler: http.NotFoundHandler()}, {Path: "/apifoo", Handler: http.NotFoundHandler()}},
+		Mounts:    []extension.Mount{{Path: "/ee", Handler: http.NotFoundHandler()}, {Path: "/apifoo", Handler: http.NotFoundHandler()}, {Path: "/files/*rest", Handler: http.NotFoundHandler()}},
 		Jobs:      []extension.Job{okJob("a", time.Second), okJob("b", time.Hour)},
 		Loops:     []extension.Loop{{Name: "loop", Run: func(context.Context) {}}},
 		Readiness: []extension.Check{okCheck("a"), okCheck("b")},
@@ -57,7 +62,9 @@ func TestPartsThatCouldBreakTheServerAreRefusedByName(t *testing.T) {
 		{"a mount at the API root", extension.Parts{Mounts: []extension.Mount{{Path: "/api", Handler: http.NotFoundHandler()}}}, []string{`"/api" is under /api`}},
 		{"a mount under the API", extension.Parts{Mounts: []extension.Mount{{Path: "/api/v1/public/x", Handler: http.NotFoundHandler()}}}, []string{`"/api/v1/public/x" is under /api`}},
 		{"a mount with a parameter", extension.Parts{Mounts: []extension.Mount{{Path: "/ee/:id", Handler: http.NotFoundHandler()}}}, []string{`"/ee/:id" has a wildcard segment`}},
-		{"a mount with a catch-all", extension.Parts{Mounts: []extension.Mount{{Path: "/ee/*rest", Handler: http.NotFoundHandler()}}}, []string{`"/ee/*rest" has a wildcard segment`}},
+		{"a mount with a catch-all of another name", extension.Parts{Mounts: []extension.Mount{{Path: "/ee/*all", Handler: http.NotFoundHandler()}}}, []string{`"/ee/*all" has a wildcard segment`}},
+		{"a catch-all mount of the whole server", extension.Parts{Mounts: []extension.Mount{{Path: "/*rest", Handler: http.NotFoundHandler()}}}, []string{`"/*rest" has a wildcard segment`}},
+		{"a catch-all mount of the API", extension.Parts{Mounts: []extension.Mount{{Path: "/api/*rest", Handler: http.NotFoundHandler()}}}, []string{`"/api/*rest" is under /api`}},
 		{"a repeated mount", extension.Parts{Mounts: []extension.Mount{{Path: "/ee", Handler: http.NotFoundHandler()}, {Path: "/ee", Handler: http.NotFoundHandler()}}}, []string{`mount path "/ee" is listed twice`}},
 		{"a mount without a handler", extension.Parts{Mounts: []extension.Mount{{Path: "/ee"}}}, []string{`mount "/ee" has no handler`}},
 		{"a nameless job", extension.Parts{Jobs: []extension.Job{okJob("", time.Hour)}}, []string{"a job has no name"}},
@@ -201,5 +208,40 @@ func TestACommandReadsItsSettingsFromAVariableOrTheFile(t *testing.T) {
 	}
 	if _, _, err := extension.CommandSettings(func(name string) (string, bool) { return path + ".gone", name == configFile }); err == nil {
 		t.Error("a settings file that does not exist was accepted")
+	}
+}
+
+func TestAChangeAndItsAuditEventAreKeptOrDroppedTogether(t *testing.T) {
+	t.Parallel()
+	d := extensiontest.NewDatabase(t)
+	database := extensiontest.OpenMigrated(t, d.URL())
+	ctx := workspaces.In(t.Context(), workspaces.First)
+	refused := errors.New("refused")
+	for name, want := range map[string]error{"kept": nil, "dropped": refused} {
+		if err := database.InSQL(ctx, func(tx extension.Tx) error {
+			if _, err := tx.Exec(ctx, `INSERT INTO teams (name) VALUES ($1)`, name); err != nil {
+				return err
+			}
+			change := extension.AuditChange{Action: "team.create", TargetKind: "team", TargetID: uuid.NewString(), TargetName: name}
+			return errors.Join(extension.RecordChange(ctx, tx, change), want)
+		}); !errors.Is(err, want) {
+			t.Fatalf("%s = %v, want %v", name, err, want)
+		}
+	}
+	for what, query := range map[string]string{
+		"user groups":  `SELECT string_agg(name, ' ') FROM teams`,
+		"audit events": `SELECT string_agg(target_name, ' ') FROM audit_events WHERE action = 'team.create'`,
+	} {
+		var got string
+		if err := database.ReadWithin(ctx, time.Minute, func(q workspaces.Rows) error {
+			rows, err := q.Query(ctx, query)
+			if err != nil {
+				return err
+			}
+			got, err = pgx.CollectExactlyOneRow(rows, pgx.RowTo[string])
+			return err
+		}); err != nil || got != "kept" {
+			t.Errorf("%s = %q, %v, want only the kept one", what, got, err)
+		}
 	}
 }

@@ -49,6 +49,17 @@ export function alertQuery(id: string) {
   })
 }
 
+export function alertVerdictsQuery(id: string) {
+  return queryOptions({
+    queryKey: alertKeys.verdicts(id),
+    queryFn: ({ signal }) =>
+      api
+        .GET("/alerts/{id}/verdicts", { params: { path: { id } }, signal })
+        .then(unwrap),
+    refetchInterval: refreshMs,
+  })
+}
+
 export const alertRulesQuery = queryOptions({
   queryKey: alertKeys.rules,
   queryFn: ({ signal }) => api.GET("/alert-rules", { signal }).then(unwrap),

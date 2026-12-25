@@ -77,7 +77,7 @@ describe("Settings page", () => {
       within(nav)
         .getAllByRole("group")
         .map((g) => g.textContent)
-    ).toEqual(["IntegrationsGrafanaWebhooks"])
+    ).toEqual(["IntegrationsGrafanaWebhooksNotifications"])
   })
 
   it("shows the server's addresses under About this server", async () => {
@@ -92,6 +92,7 @@ describe("Settings page", () => {
   it.each([
     ["sign-in", "Sign-in", "Sign-in policy"],
     ["webhooks", "Webhooks", "Endpoints"],
+    ["notifications", "Notifications", "Mail server"],
   ])(
     "gives the #%s card a title of its own under the section heading",
     async (hash, section, card) => {
@@ -290,6 +291,7 @@ describe("Settings page", () => {
         "Outbound access",
         "Grafana",
         "Webhooks",
+        "Notifications",
         "About this server",
       ],
     ],

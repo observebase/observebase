@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query"
 
 import { api } from "@/api/client"
-import { unwrap } from "@/api/errors"
+import { ApiError, unwrap } from "@/api/errors"
 import {
   dashboardKeys,
   proposalKeys,
@@ -21,7 +21,25 @@ export type MergeChoice = components["schemas"]["MergeChoice"]
 
 const proposalsPage = 50
 
+type KnowledgeProposal = components["schemas"]["KnowledgeProposal"]
+
+function onDashboard<T extends Proposal | ProposalSummary>(
+  proposal: T | KnowledgeProposal
+): T {
+  if (proposal.kind === "knowledge") {
+    throw new ApiError(404, "not_found", "This proposal is not on a dashboard")
+  }
+  return proposal
+}
+
 export function proposalQuery(id: string) {
+  return queryOptions({
+    ...anyProposalQuery(id),
+    select: onDashboard<Proposal>,
+  })
+}
+
+function anyProposalQuery(id: string) {
   return queryOptions({
     queryKey: proposalKeys.detail(id),
     queryFn: ({ signal }) =>
@@ -81,7 +99,8 @@ export function useMergeProposal(id: string) {
             ...(input.choices.length > 0 ? { choices: input.choices } : {}),
           },
         })
-        .then(unwrap),
+        .then(unwrap)
+        .then(onDashboard<ProposalSummary>),
     onSuccess: (merged) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: proposalKeys.all }),

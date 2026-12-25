@@ -1,4 +1,4 @@
-import { BotIcon, KeyRoundIcon, NetworkIcon } from "lucide-react"
+import { BellIcon, BotIcon, KeyRoundIcon, NetworkIcon } from "lucide-react"
 
 import type { AuthorMarkModel, UserTint } from "@/lib/author"
 import { cn } from "@/lib/utils"
@@ -131,6 +131,12 @@ function Face({
       return (
         <span className={face("text-foreground")}>
           <NetworkIcon className={iconSizes[size]} />
+        </span>
+      )
+    case "alert-rule":
+      return (
+        <span className={face("text-foreground")}>
+          <BellIcon className={iconSizes[size]} />
         </span>
       )
     case "person":

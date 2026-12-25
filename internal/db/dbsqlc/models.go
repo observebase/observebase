@@ -33,6 +33,37 @@ type AccessRequest struct {
 	DecidedByName  pgtype.Text
 }
 
+type ActionRequest struct {
+	ID              pgtype.UUID
+	WorkspaceID     pgtype.UUID
+	SourceID        pgtype.UUID
+	SourceUid       string
+	SourceName      string
+	SourceUrl       string
+	SourceAudience  string
+	Tool            string
+	ToolHash        string
+	Arguments       string
+	Digest          string
+	Reason          string
+	RequestedByKind string
+	RequestedByID   pgtype.UUID
+	RequestedByName string
+	Origin          pgtype.Text
+	OriginClient    pgtype.Text
+	RunID           pgtype.UUID
+	State           string
+	CreatedAt       pgtype.Timestamptz
+	ExpiresAt       pgtype.Timestamptz
+	DecidedAt       pgtype.Timestamptz
+	DecidedByID     pgtype.UUID
+	DecidedByName   pgtype.Text
+	FinishedAt      pgtype.Timestamptz
+	Failure         pgtype.Text
+	Result          pgtype.Text
+	ResultCut       bool
+}
+
 type Activity struct {
 	Seq           int64
 	Xid           pgtype.Uint64

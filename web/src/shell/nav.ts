@@ -11,6 +11,7 @@ export type NavPath =
   | "/logs"
   | "/traces"
   | "/explore/metrics"
+  | "/services"
   | "/agents"
   | "/datasources"
   | "/keys"
@@ -44,6 +45,7 @@ const navItems: readonly NavItem[] = [
     group: "main",
     minRole: "viewer",
   },
+  { to: "/services", label: "Services", group: "main", minRole: "viewer" },
   { to: "/agents", label: "Agent Studio", group: "main", minRole: "viewer" },
   {
     to: "/datasources",

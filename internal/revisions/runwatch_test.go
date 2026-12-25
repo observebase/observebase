@@ -23,6 +23,9 @@ func TestOnlyAReaderOfTheRunMayWatchItAndARedactedOneGetsNoText(t *testing.T) {
 		if opened != again || !errors.Is(againErr, err) {
 			t.Errorf("%s opens %+v, %v but the check says %+v, %v", by.Name, opened, err, again, againErr)
 		}
+		if may, mayErr := w.svc.MayReadRun(t.Context(), by, id); mayErr != nil || may != (err == nil) {
+			t.Errorf("%s opens with %v but may read the run: %v, %v", by.Name, err, may, mayErr)
+		}
 		return opened, err
 	}
 	for _, by := range []auth.Principal{ada, root} {

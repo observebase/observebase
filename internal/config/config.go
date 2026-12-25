@@ -1181,30 +1181,6 @@ func loadBool(lookup func(string) (string, bool), key string, def bool) (bool, e
 	}
 }
 
-const (
-	editionPrefix       = "OBSERVEBASE_EE_"
-	editionLicenseFile  = "OBSERVEBASE_LICENSE_FILE"
-	editionAuditKeyFile = "OBSERVEBASE_EE_AUDIT_KEY_FILE"
-)
-
-func EditionLookup(lookup func(string) (string, bool)) func(string) (string, bool) {
-	return func(name string) (string, bool) {
-		if name != editionLicenseFile && !strings.HasPrefix(name, editionPrefix) {
-			return "", false
-		}
-		return lookup(name)
-	}
-}
-
-func EditionCommand(environment func(string) (string, bool)) (databaseURL string, lookup func(string) (string, bool), err error) {
-	file, err := openSettingsFile(environment)
-	if err != nil {
-		return "", nil, err
-	}
-	settings := file.under(environment)
-	return get(settings, envDatabaseURL), EditionLookup(settings), nil
-}
-
 func get(lookup func(string) (string, bool), key string) string {
 	v, _ := lookup(key)
 	return strings.TrimSpace(v)

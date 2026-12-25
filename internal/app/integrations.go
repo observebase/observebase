@@ -93,6 +93,10 @@ func startIntegrations(ctx context.Context, j *scheduledJobs, stopping *stops) (
 	}).Run, j.logger)
 	stopping.add(stopWebhooks)
 	notificationsService := notifications.NewService(notifications.Deps{DB: j.database, Domains: j.outbound, Private: j.private, Key: j.keyring, Logger: j.logger})
+	stopNotifications := startBackground(ctx, "notification worker", notifications.NewWorker(notifications.WorkerDeps{
+		DB: j.database, Sender: j.egress, Key: j.keyring, Served: j.sets.Served, Base: j.links.For, Logger: j.logger,
+	}).Run, j.logger)
+	stopping.add(stopNotifications)
 	return &integrations{
 		scheduledJobs:   j,
 		healthRoutes:    healthHandler,

@@ -2,6 +2,9 @@ services:
   get:
     operationId: listServices
     x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [get_service_map]
+      cli: [observebase services list]
     summary: List the services of the directory, by name.
     description: >-
       Services that a user or an agent added, and services seen in a datasource the caller can read.
@@ -31,11 +34,16 @@ services:
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
   post:
     operationId: createService
     x-audit: { action: service.create, target: { kind: service } }
+    x-surfaces:
+      mcp: [save_service]
+      cli: [observebase services create]
     summary: Add a service to the directory.
     description: >-
       Needs the Editor role. Give the name that telemetry uses, so what the server sees is kept with it.
@@ -59,6 +67,8 @@ services:
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
       "403":
         $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
       "409":
         description: "`service_exists`: the directory has a service with this name, in any case. `restricted_answer`: the run read Admin-only data."
         content:
@@ -79,6 +89,9 @@ services-map:
   get:
     operationId: getServiceMap
     x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      mcp: [get_service_map]
+      cli: [observebase services map]
     summary: Read which service calls which.
     description: >-
       The saved calls between services, most recently seen first, from the datasources the caller can read.
@@ -92,12 +105,16 @@ services-map:
               $ref: "../openapi.yaml#/components/schemas/SavedServiceMap"
       "401":
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
 services-owners:
   get:
     operationId: listServiceOwners
     x-audit: { none: "list read; lists are not recorded" }
+    x-surfaces:
+      cli: [observebase services owners]
     summary: Find who can own a service.
     description: Needs the Editor role. The first 20 user groups and the first 20 active users that match.
     parameters:
@@ -117,6 +134,8 @@ services-owners:
         $ref: "../openapi.yaml#/components/responses/Unauthorized"
       "403":
         $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
 services-id:
@@ -130,6 +149,9 @@ services-id:
   get:
     operationId: getService
     x-audit: { none: "configuration read; only changes are recorded" }
+    x-surfaces:
+      mcp: [get_service_map]
+      cli: [observebase services get]
     summary: Read a service, where it was seen, what it calls and what calls it.
     responses:
       "200":
@@ -149,6 +171,9 @@ services-id:
   patch:
     operationId: updateService
     x-audit: { action: service.update, target: { kind: service, id: path.id } }
+    x-surfaces:
+      mcp: [save_service]
+      cli: [observebase services update]
     summary: Change the owner or the links of a service.
     description: >-
       Needs the Editor role. A field left out does not change, and the name never does.
@@ -193,6 +218,8 @@ services-id:
   delete:
     operationId: deleteService
     x-audit: { action: service.delete, target: { kind: service, id: path.id } }
+    x-surfaces:
+      cli: [observebase services delete]
     summary: Delete a service with its owner, links and calls.
     description: Needs the Editor role. A service that telemetry still names comes back, without an owner or links, the next time the server looks.
     responses:

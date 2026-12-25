@@ -271,9 +271,8 @@ func (s *Service) completeLogin(c *gin.Context, stored dbsqlc.ConsumeLoginStateR
 	if failure := s.emailRefusal(claims.Email, claims.EmailVerified); failure != nil {
 		return "", failure
 	}
-	listedAdmin := claims.EmailVerified && s.cfg.RolePolicy.listsAdmin(claims.Email)
-	if len(s.cfg.RolePolicy.GroupRoles) > 0 && !listedAdmin && groupsLeftOut(claims.ClaimNames) {
-		return "", &loginFailure{code: "groups_left_out"}
+	if failure := s.groupsRefusal(claims.Email, claims.EmailVerified, groupsLeftOut(claims.ClaimNames)); failure != nil {
+		return "", failure
 	}
 
 	return s.signIn(ctx, identity{
@@ -402,6 +401,14 @@ func (s *Service) emailRefusal(email string, verified bool) *loginFailure {
 		reason = "email_unverified"
 	}
 	return &loginFailure{code: "email_not_allowed", reason: reason, attrs: []any{slog.String("email_domain", emailDomain(email))}}
+}
+
+func (s *Service) groupsRefusal(email string, verified, leftOut bool) *loginFailure {
+	listedAdmin := verified && s.cfg.RolePolicy.listsAdmin(email)
+	if leftOut && !listedAdmin && len(s.cfg.RolePolicy.GroupRoles) > 0 {
+		return &loginFailure{code: "groups_left_out"}
+	}
+	return nil
 }
 
 func emailFailure(email string) *loginFailure {

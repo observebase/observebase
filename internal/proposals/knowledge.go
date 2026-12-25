@@ -454,12 +454,11 @@ func fieldChoices(choices []spec.Choice) (map[string]spec.Side, error) {
 }
 
 func (s *Service) DiscardKnowledge(ctx context.Context, by auth.Principal, id pgtype.UUID, reason string) (KnowledgeProposal, error) {
-	reason, err := cleanReason(reason)
+	h, place, err := s.loadKnowledge(ctx, by, id)
 	if err != nil {
 		return KnowledgeProposal{}, err
 	}
-	h, place, err := s.loadKnowledge(ctx, by, id)
-	if err != nil {
+	if reason, err = cleanReason(reason); err != nil {
 		return KnowledgeProposal{}, err
 	}
 	f := knowledgeFacts(ctx, by, h.row, place.Abilities)

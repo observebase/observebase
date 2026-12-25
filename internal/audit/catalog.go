@@ -88,6 +88,7 @@ var (
 	contextKeys       = []string{"name", "host", "private", "audience", "changes", "url_changed", "credential_changed"}
 	probeKeys         = []string{"host", "private", "found", "new", "changed", "gone", "ignored"}
 	toolKeys          = []string{"host", "private", "tool", "hash", "provisioned"}
+	actionRequestKeys = []string{"source", "tool", "arguments", "digest", "failure"}
 	callKeys          = []string{"host", "private", "tool", "arguments", "truncated"}
 	sharingKeys       = []string{"admins_only", "admins_only_before"}
 	gapKeys           = []string{"lost"}
@@ -107,6 +108,7 @@ var (
 	signInKeys        = []string{"sign_in_link"}
 	deliverKeys       = []string{"event_type"}
 	mailServerKeys    = []string{"host", "port", "security", "private", "from_address", "password_changed"}
+	notificationKeys  = []string{"kind", "channel", "recipient_id"}
 
 	expiryKeys     = []string{"expiry"}
 	homeKeys       = []string{"dashboard_id"}
@@ -181,6 +183,13 @@ var catalog = map[Action]Spec{
 	"alert_rule.create":           change(CategoryContent, alertRuleKeys),
 	"alert_rule.update":           change(CategoryContent, alertRuleKeys),
 	"alert_rule.delete":           change(CategoryContent, alertRuleKeys),
+	"action_request.open":         change(CategoryAgent, actionRequestKeys),
+	"action_request.approve":      change(CategoryAgent, actionRequestKeys),
+	"action_request.reject":       change(CategoryAgent, actionRequestKeys),
+	"action_request.expire":       change(CategoryAgent, actionRequestKeys),
+	"action_request.succeed":      change(CategoryAgent, actionRequestKeys),
+	"action_request.fail":         change(CategoryAgent, actionRequestKeys),
+	"action_request.lose":         change(CategoryAgent, actionRequestKeys),
 	"finding.pin":                 change(CategoryContent, []string{"annotation_id"}),
 	"saved_search.create":         change(CategoryContent, savedKeys),
 	"saved_search.update":         change(CategoryContent, savedKeys),
@@ -373,14 +382,15 @@ var catalog = map[Action]Spec{
 	"team.member_remove":                 change(CategoryAdmin, memberKeys),
 	"action.run":                         change(CategoryAdmin),
 
-	"server.start":    change(CategorySystem),
-	"server.stop":     change(CategorySystem),
-	"migration.apply": change(CategorySystem),
-	"provision.apply": change(CategorySystem),
-	"job.run":         change(CategorySystem, jobKeys),
-	"webhook.deliver": access(CategorySystem, deliverKeys),
-	ActionPrune:       change(CategorySystem, pruneKeys),
-	ActionGap:         change(CategorySystem, gapKeys),
+	"server.start":         change(CategorySystem),
+	"server.stop":          change(CategorySystem),
+	"migration.apply":      change(CategorySystem),
+	"provision.apply":      change(CategorySystem),
+	"job.run":              change(CategorySystem, jobKeys),
+	"webhook.deliver":      access(CategorySystem, deliverKeys),
+	"notification.deliver": access(CategorySystem, notificationKeys),
+	ActionPrune:            change(CategorySystem, pruneKeys),
+	ActionGap:              change(CategorySystem, gapKeys),
 }
 
 var foldedActions = []Action{"auth.login_failed", "auth.credential_rejected", "auth.csrf_rejected", "auth.scope_rejected", "auth.workspace_refused"}

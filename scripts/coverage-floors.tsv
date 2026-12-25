@@ -7,6 +7,7 @@ internal/a2a/serve	97.5
 internal/a2adispatch	80.0
 internal/accessrequests	83.1
 internal/actions	100
+internal/actionrequests	92.0
 internal/activity	96.5
 internal/actor	100
 internal/agent/brief	98.5
@@ -88,7 +89,7 @@ internal/metrics	100
 internal/modellists	98.5
 internal/modelproviders	89.0
 internal/news	100
-internal/notifications	83.0
+internal/notifications	86.0
 internal/objects	99.2
 internal/observations	87.7
 internal/once	100

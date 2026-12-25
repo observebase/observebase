@@ -32,6 +32,7 @@ import (
 	"github.com/observebase/observebase/internal/revisions"
 	"github.com/observebase/observebase/internal/savedsearches"
 	"github.com/observebase/observebase/internal/search"
+	"github.com/observebase/observebase/internal/services"
 	"github.com/observebase/observebase/internal/stars"
 	"github.com/observebase/observebase/internal/viewers"
 )
@@ -94,7 +95,7 @@ func brokenDeps() Deps {
 	return Deps{
 		Datasources: &datasource.Registry{}, Runner: &queryproxy.Runner{}, Dashboards: &dashboards.Service{}, Threads: &conversations.Service{},
 		Asks: &conversations.Asks{}, Proposals: &proposals.Service{}, Imports: &imports.Service{}, Folders: &folders.Access{},
-		Findings: &answers.Service{}, Observations: &observations.Service{}, SavedSearches: &savedsearches.Service{},
+		Findings: &answers.Service{}, Observations: &observations.Service{}, SavedSearches: &savedsearches.Service{}, Services: &services.Directory{},
 		Health: &health.Service{}, Annotations: &annotations.Service{}, Alerts: &alerts.Service{},
 		Activity: &activity.Store{}, Audit: &trail.Reader{},
 		Search: &search.Service{}, Stars: &stars.Service{}, AccessRequests: &accessrequests.Service{}, Viewers: &viewers.Service{},

@@ -125,7 +125,8 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 	proposalsService.LoadPrincipalsWith(c.auth.Principal)
 	proxyRunner := queryproxy.NewRunner(c.registry, c.logger, queryproxy.WithSlots(slots), queryproxy.WithValueCache(), queryproxy.WithMetrics(c.metrics.Proxy()))
 	proxyHandler := proxyhttp.NewHandler(proxyRunner, dashboardsService, dashboardsService, c.folders, c.registry, c.logger)
-	signalsService := signals.New(signals.Deps{Datasources: c.registry, Runner: proxyRunner, Dashboards: signals.ListedDashboards{Lister: dashboardsService}, DB: c.database, Logger: c.logger})
+	directory := services.New(c.database, c.registry, proxyRunner, c.logger)
+	signalsService := signals.New(signals.Deps{Datasources: c.registry, Directory: directory, Runner: proxyRunner, Dashboards: signals.ListedDashboards{Lister: dashboardsService}, DB: c.database, Logger: c.logger})
 
 	importsService := imports.New(c.database, dashboardsService, c.folders, c.registry, c.logger)
 	annotationsService := annotations.New(c.database, c.folders, annotations.WithPanels(dashboardsService))
@@ -170,7 +171,7 @@ func newContent(ctx context.Context, c *core) (*contentServices, error) {
 		links:         linkBase,
 		search:        searchService,
 		savedSearches: savedSearchesService,
-		services:      services.New(c.database, c.registry, proxyRunner, c.logger),
+		services:      directory,
 		observations:  observationsService,
 		trash:         trashService,
 		findings:      findingsService,

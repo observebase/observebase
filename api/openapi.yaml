@@ -541,6 +541,8 @@ paths:
     $ref: "./paths/grafana.yaml#/grafana-resolve-uid"
   /grafana/link:
     $ref: "./paths/grafana.yaml#/grafana-link"
+  /mail-server:
+    $ref: "./paths/notifications.yaml#/mail-server"
   /webhooks:
     $ref: "./paths/webhooks.yaml#/webhooks-list"
   /webhooks/{id}:
@@ -2161,7 +2163,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [webhook, grafana_connection, datasource, mcp_source, model_provider]
+                enum: [webhook, grafana_connection, datasource, mcp_source, model_provider, mail_server]
               name:
                 type: string
         added_at:
@@ -12523,6 +12525,86 @@ components:
       description: >-
         `generic` is the signed JSON envelope.
         `slack` and `teams` post one line with the actor, the event type and its title.
+    MailSecurity:
+      type: string
+      enum: [starttls, tls, none]
+      description: >-
+        `starttls` starts encryption after connecting and refuses a server without it.
+        `tls` is encrypted from the first byte.
+        `none` is not encrypted and takes no username or password.
+    MailServer:
+      type: object
+      additionalProperties: false
+      required: [host, port, security, username, password_set, from_address, allow_private, updated_by, updated_at]
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        security:
+          $ref: "#/components/schemas/MailSecurity"
+        username:
+          type: string
+          nullable: true
+        password_set:
+          type: boolean
+        from_address:
+          type: string
+        allow_private:
+          type: boolean
+          description: Whether the server may be on a private network.
+        updated_by:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+    MailServerState:
+      type: object
+      additionalProperties: false
+      required: [mail_server, secret_key_set]
+      properties:
+        mail_server:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/MailServer"
+        secret_key_set:
+          type: boolean
+          description: Whether `OBSERVEBASE_SECRET_KEY` is set, which a password needs.
+    SetMailServerRequest:
+      type: object
+      additionalProperties: false
+      required: [host, port, security, from_address]
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 253
+          description: A domain name, not an IP address.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        security:
+          $ref: "#/components/schemas/MailSecurity"
+        username:
+          type: string
+          maxLength: 1024
+          description: Leave it out for a server without a sign-in.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        from_address:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: The sender, such as `alerts@example.com` or `Observebase <alerts@example.com>`.
+        allow_private:
+          type: boolean
+          default: false
+          description: Lets the server be on a private network.
     WebhookList:
       type: object
       additionalProperties: false
@@ -13063,7 +13145,7 @@ components:
         resealed:
           type: object
           additionalProperties: false
-          required: [datasources, mcp_sources, grafana_connections, webhooks, model_providers, a2a_agents, a2a_push_configs, unreadable]
+          required: [datasources, mcp_sources, grafana_connections, webhooks, model_providers, a2a_agents, a2a_push_configs, mail_servers, unreadable]
           properties:
             datasources:
               type: integer
@@ -13087,6 +13169,9 @@ components:
               type: integer
               minimum: 0
               description: Push notification configs of A2A tasks not delivered yet.
+            mail_servers:
+              type: integer
+              minimum: 0
             unreadable:
               type: integer
               minimum: 0

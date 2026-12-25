@@ -106,6 +106,7 @@ var (
 	tokenKeys         = []string{"grant_type"}
 	signInKeys        = []string{"sign_in_link"}
 	deliverKeys       = []string{"event_type"}
+	mailServerKeys    = []string{"host", "port", "security", "private", "from_address", "password_changed"}
 
 	expiryKeys     = []string{"expiry"}
 	homeKeys       = []string{"dashboard_id"}
@@ -310,6 +311,8 @@ var catalog = map[Action]Spec{
 	"webhook.secret_rotate":              change(CategoryAdmin, webhookKeys),
 	"webhook.delete":                     change(CategoryAdmin, webhookKeys),
 	"webhook.skip":                       change(CategoryAdmin),
+	"mail_server.update":                 change(CategoryAdmin, mailServerKeys),
+	"mail_server.delete":                 change(CategoryAdmin, mailServerKeys),
 	"workspace.secret_key_rotate":        change(CategoryAdmin),
 	"model_provider.create":              change(CategoryAdmin, modelProviderKeys),
 	"model_provider.update":              change(CategoryAdmin, modelProviderKeys),

@@ -1,0 +1,28 @@
+env:
+  - name: OBSERVEBASE_AZURE_MCP_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: observebase-azure
+        key: authorization
+mcpSources:
+  mcpSources:
+    - uid: azure
+      name: Azure
+      description: The state of the Azure subscription, read-only. Use it for metrics and logs in Azure Monitor, for what changed (the activity log), and for the health of resources and of Azure itself.
+      url: http://azure-mcp-server.azure-mcp-server.svc.cluster.local:8080/
+      allowPrivate: true
+      audience: admins
+      secretHeader: Authorization
+      secretEnv: OBSERVEBASE_AZURE_MCP_SECRET
+      approve:
+        - group_list
+        - group_resource_list
+        - monitor_activitylog_list
+        - monitor_metrics_definitions
+        - monitor_metrics_query
+        - monitor_resource_log_query
+        - monitor_table_list
+        - monitor_workspace_list
+        - monitor_workspace_log_query
+        - resourcehealth_availability-status_get
+        - resourcehealth_health-events_list

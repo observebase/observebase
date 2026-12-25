@@ -6,6 +6,8 @@ Each recipe here runs one server in your own network, gives it read access only,
 | Recipe | Server | Tested with |
 | --- | --- | --- |
 | [Kubernetes](kubernetes.md) | [kubernetes-mcp-server](https://github.com/containers/kubernetes-mcp-server) | 0.2.0, on Kubernetes 1.34 |
+| [Azure](azure.md) | [Azure MCP Server](https://github.com/microsoft/mcp/tree/main/servers/Azure.Mcp.Server) | 3.0.3, up to the sign-in to Azure |
+| [Google Cloud](google-cloud.md) | [MCP Toolbox](https://github.com/googleapis/mcp-toolbox) | 1.21.0, up to the sign-in to Google Cloud |
 
 ## What every recipe does
 

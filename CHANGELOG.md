@@ -14,6 +14,9 @@ Each such change is listed under "Breaking changes" with what to do.
 - Services have a directory.
   The server finds the services in your logs, traces and metrics about once an hour, and records which service calls which.
   The Services page shows each one with its owner, a user or a user group, and its links, such as a runbook. The API sets them at `/services`.
+- When an alert opens on a service that has an owner, the owner gets an email about it, once the workspace has a mail server.
+  Where a user group owns the service, each of its members gets one.
+  Alerts that open within 30 seconds of each other come in one email.
 - Let a webhook reach a private address, use plain HTTP and use any port, with `allow_private`.
   The domain must still be on the outbound allowlist.
   On a server with several workspaces, only a Superuser can save a private address outside `OBSERVEBASE_PRIVATE_NETWORKS`.

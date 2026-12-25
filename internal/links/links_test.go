@@ -58,3 +58,20 @@ func TestLinksJoinTheBaseOrEscapeARelativePath(t *testing.T) {
 		}
 	}
 }
+
+func TestASegmentWithASlashStaysOneSegmentWithAndWithoutABase(t *testing.T) {
+	t.Parallel()
+	base, err := url.Parse("https://o.test/w/ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"a/b", "../b", "a b"} {
+		want := "/alerts/" + url.PathEscape(id)
+		if got := Alert(nil, id); got != want {
+			t.Errorf("without a base: %s, want %s", got, want)
+		}
+		if got := Alert(base, id); got != "https://o.test/w/ops"+want {
+			t.Errorf("with a base: %s, want %s", got, "https://o.test/w/ops"+want)
+		}
+	}
+}

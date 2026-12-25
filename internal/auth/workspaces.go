@@ -47,7 +47,7 @@ func (s *Service) myWorkspaces(c *gin.Context) {
 			Name:  row.Name,
 			Role:  s.storedRole(ctx, "workspace_slug", row.Slug, row.Role, parsePrincipalRole),
 			State: row.State,
-			URL:   s.cfg.PublicURL.JoinPath(workspacepath.Base(row.Slug)).String(),
+			URL:   s.cfg.PublicURL.JoinPath(workspacepath.Base(row.Slug)).String(), //nolint:gosec // the segment is a stored workspace slug
 		})
 	}
 	ask, err := s.whomToAsk(ctx, p, rows)

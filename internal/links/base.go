@@ -28,7 +28,7 @@ func (b Base) Under(ctx context.Context, root *url.URL) *url.URL {
 	if root == nil || prefix == "" {
 		return root
 	}
-	return root.JoinPath(prefix)
+	return root.JoinPath(prefix) //nolint:gosec // the prefix is made of a stored workspace slug
 }
 
 func (b Base) Path(ctx context.Context) *url.URL {

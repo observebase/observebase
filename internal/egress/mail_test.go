@@ -84,6 +84,28 @@ func TestThePasswordNeverGoesOutUnencrypted(t *testing.T) {
 	}
 }
 
+func TestAnUnknownSecurityIsRefusedBeforeTheServerIsReached(t *testing.T) {
+	t.Parallel()
+	for _, security := range []string{"", "STARTTLS", "ssl"} {
+		for _, username := range []string{"", "ops"} {
+			c, server := egresstest.ServeMail(t, allowing(t, "mail.example.com"), egress.PrivateTargets{}, egresstest.MailBehavior{Auth: "PLAIN"}, "mail.example.com")
+			err := c.SendMail(t.Context(), letter(func(m *egress.Mail) { m.Security, m.Username = security, username }))
+			if !errors.Is(err, egress.ErrMailTLS) || len(server.Verbs()) != 0 {
+				t.Errorf("%q as %q: got %v after %v", security, username, err, server.Verbs())
+			}
+		}
+	}
+}
+
+func TestAMailServerCannotAnswerWithoutEnd(t *testing.T) {
+	t.Parallel()
+	endless := "250 " + strings.Repeat("a", 2<<20)
+	c, server := egresstest.ServeMail(t, allowing(t, "mail.example.com"), egress.PrivateTargets{}, egresstest.MailBehavior{Auth: "PLAIN", Refuse: map[string]string{"MAIL": endless}}, "mail.example.com")
+	if err := c.SendMail(t.Context(), letter(nil)); !errors.Is(err, egress.ErrUnavailable) || len(server.Received()) != 0 {
+		t.Errorf("got %v and the server received %d messages", err, len(server.Received()))
+	}
+}
+
 func TestEachMailRefusalSaysWhatWasRefusedAndNeverRepeatsTheServer(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -124,6 +146,7 @@ func TestMailReachesOnlyAnAllowedHostAtAnAllowedAddress(t *testing.T) {
 	}{
 		"a host off the allowlist":            {func(m *egress.Mail) { m.Host = "mail.example.net" }, egress.ErrNotAllowed},
 		"an IP address":                       {func(m *egress.Mail) { m.Host = "127.0.0.1" }, egress.ErrInvalidURL},
+		"localhost":                           {func(m *egress.Mail) { m.Host = "localhost" }, egress.ErrInvalidURL},
 		"a private address, not allowed":      {func(m *egress.Mail) { m.Reach = egress.ReachPublic }, egress.ErrBlockedAddress},
 		"a private address without the grant": {func(m *egress.Mail) { m.Reach = egress.ReachWorkspace }, egress.ErrPrivateAddress},
 	}

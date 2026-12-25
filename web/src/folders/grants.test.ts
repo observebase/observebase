@@ -47,6 +47,20 @@ describe("parseGrantee", () => {
 })
 
 describe("entriesForPut", () => {
+  it("sends a user group back by its id, not its name", () => {
+    const onCall = { ...sre, team_id: "t1" }
+    expect(
+      entriesForPut([onCall, sre], {
+        kind: "setLevel",
+        entry: onCall,
+        level: "view",
+      })
+    ).toEqual([
+      { team_id: "t1", level: "view" },
+      { group: "sre", level: "edit" },
+    ])
+  })
+
   it("adds a new grantee after the existing entries", () => {
     expect(
       entriesForPut([ada, sre], {
@@ -100,6 +114,7 @@ describe("entriesForPut", () => {
   it("keys entries by user id or group name", () => {
     expect(entryKey(ada)).toBe("user:u1")
     expect(entryKey(sre)).toBe("group:sre")
+    expect(entryKey({ ...sre, team_id: "t1" })).toBe("team:t1")
     expect(entryKey({ kind: "group", level: "view" })).toBe("group:")
   })
 })

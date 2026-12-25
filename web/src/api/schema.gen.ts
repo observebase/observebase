@@ -5628,6 +5628,7 @@ export interface components {
                 role: components["schemas"]["MemberRole"];
             };
             group?: string;
+            team_id?: string;
             member_count?: number;
             level: components["schemas"]["FolderLevel"];
         };
@@ -12445,6 +12446,7 @@ export interface operations {
                         user_id?: string;
                         email?: string;
                         group?: string;
+                        team_id?: string;
                         level: components["schemas"]["FolderLevel"];
                     }[];
                 };

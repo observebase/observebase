@@ -225,6 +225,24 @@ describe("Alert page", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([runbook])
   })
 
+  it.each([
+    ["alert_rule", 1],
+    ["service_account", 0],
+  ])("links the panel in an alert of a %s %i times", async (kind, times) => {
+    app(`/alerts/${diskId}`, {
+      [`GET /alerts/${diskId}`]: alert({
+        source: { kind, id: diskId, name: "Errors" },
+        annotations: { dashboard_id: cartId, panel_id: "p1" },
+        url: null,
+      }),
+    })
+    await screen.findByText("The disk of db-1 is 95% full")
+    const links = screen.queryAllByRole("link", { name: "Open dashboard" })
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      Array.from({ length: times }, () => `/d/${cartId}?panel=p1`)
+    )
+  })
+
   it("says when an alert is gone", async () => {
     app(`/alerts/${diskId}`, {
       [`GET /alerts/${diskId}`]: problem(404, "not_found"),

@@ -1,12 +1,14 @@
 package alertrules
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"sync"
@@ -189,11 +191,21 @@ func (s *Service) reportOf(rule Rule, series Series, endedAt *time.Time) alerts.
 		in.Status, in.EndsAt = alerts.StateResolved, endedAt.Format(time.RFC3339Nano)
 	}
 	what, unit, where := s.sources[rule.Kind].describe(rule.Source)
-	in.Annotations = map[string]string{"summary": fmt.Sprintf("%s is %s%s. The rule fires when it is %s %s%s.", what, number(series.Value), unit, rule.Condition.Comparison, number(rule.Condition.Threshold), unit)}
+	in.Annotations = map[string]string{"summary": fmt.Sprintf("%s is %s%s. The rule fires when it is %s %s%s.", what, rounded(series.Value, rule.Condition.Threshold), unit, rule.Condition.Comparison, plain(rule.Condition.Threshold), unit)}
 	maps.Copy(in.Annotations, where)
 	return alerts.RuleReport{Series: series.Labels, Incoming: in}
 }
 
-func number(v float64) string { return strconv.FormatFloat(v, 'g', 6, 64) }
+func rounded(value, threshold float64) string {
+	for digits := 3; digits < 17; digits++ {
+		short, _ := strconv.ParseFloat(strconv.FormatFloat(value, 'g', digits, 64), 64)
+		if math.Abs(value-short) <= 0.5 && cmp.Compare(short, threshold) == cmp.Compare(value, threshold) {
+			return plain(short)
+		}
+	}
+	return plain(value)
+}
+
+func plain(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
 func timestamp(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }

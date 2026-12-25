@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { ExternalLinkIcon } from "lucide-react"
+import { ExternalLinkIcon, LayoutDashboardIcon } from "lucide-react"
 
 import { ApiError, loadProblemText } from "@/api/errors"
 import { LoadProblem } from "@/components/load-problem"
@@ -11,7 +11,7 @@ import { StatusLabel } from "@/components/status-label"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
-import { observationLink } from "@/lib/links"
+import { dashboardLink, observationLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { safeUrl, webAddress } from "@/panels/text/safe-url"
 
@@ -64,12 +64,22 @@ function AlertNotFound() {
 function LoadedAlert({ alert }: { alert: Alert }) {
   const status = alertStatus(alert)
   const url = alert.url === null ? "" : safeUrl(alert.url)
+  const { dashboard_id: dashboardId, panel_id: panel } = alert.annotations
   return (
     <div className="flex w-full min-w-0 flex-col gap-6">
       <PageHeader
         title={alert.title}
         actions={
-          url === "" ? undefined : (
+          alert.source.kind === "alert_rule" && dashboardId !== undefined ? (
+            <Link
+              {...dashboardLink(dashboardId)}
+              search={{ panel }}
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              <LayoutDashboardIcon aria-hidden="true" />
+              Open dashboard
+            </Link>
+          ) : url === "" ? undefined : (
             <a
               href={url}
               target="_blank"

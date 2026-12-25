@@ -1,5 +1,5 @@
 {
-  "offered": {"chat_question":110,"create":107,"investigate":108,"investigate_with_loop":109,"revise":107,"suggest":71},
+  "offered": {"chat_question":111,"create":108,"investigate":109,"investigate_with_loop":110,"revise":108,"suggest":72},
   "tools": [
     {"name":"add_block","min_role":"viewer"},
     {"name":"aggregate_audit_events","min_role":"admin"},
@@ -65,6 +65,7 @@
     {"name":"list_agent_versions","min_role":"viewer","left_out_of_runs":true},
     {"name":"list_agent_wakes","min_role":"viewer","left_out_of_runs":true},
     {"name":"list_agents","min_role":"viewer","left_out_of_runs":true},
+    {"name":"list_alert_rules","min_role":"viewer"},
     {"name":"list_alerts","min_role":"viewer"},
     {"name":"list_annotations","min_role":"viewer"},
     {"name":"list_audit_facets","min_role":"admin"},

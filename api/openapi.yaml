@@ -145,6 +145,14 @@ paths:
     $ref: "./paths/audit.yaml#/audit-export"
   /search:
     $ref: "./paths/search.yaml#/search"
+  /action-requests:
+    $ref: "./paths/action-requests.yaml#/action-requests"
+  /action-requests/{id}:
+    $ref: "./paths/action-requests.yaml#/action-requests-id"
+  /action-requests/{id}/approve:
+    $ref: "./paths/action-requests.yaml#/action-requests-id-approve"
+  /action-requests/{id}/reject:
+    $ref: "./paths/action-requests.yaml#/action-requests-id-reject"
   /alerts:
     $ref: "./paths/alerts.yaml#/alerts"
   /alerts/{id}:
@@ -2392,6 +2400,105 @@ components:
           maxItems: 500
           items:
             $ref: "#/components/schemas/SavedPrompt"
+    ActionRequest:
+      type: object
+      additionalProperties: false
+      required: [id, state, source, tool, arguments, digest, reason, requested_by, created_at, expires_at, decided_by, decided_at, finished_at, failure, result, result_truncated, allowed_actions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [waiting, running, succeeded, failed, unknown, rejected, expired]
+          description: "`unknown` means that the call was sent and no answer came back, so it may have run."
+        source:
+          type: object
+          additionalProperties: false
+          required: [uid, name, host]
+          properties:
+            uid:
+              type: string
+            name:
+              type: string
+            host:
+              type: string
+              description: The host the call is sent to.
+        tool:
+          type: string
+        arguments:
+          type: string
+          description: The exact arguments, as JSON text. Characters that a reader can't see are written as escapes. Show this text, because parsing it can round a large number.
+        digest:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Names the source, its address, the approved tool definition and the arguments. Send it with a decision.
+        reason:
+          type: string
+          description: Why the action is proposed, in the words of the agent or user that proposed it.
+        requested_by:
+          $ref: "#/components/schemas/Actor"
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        decided_by:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        failure:
+          type: string
+          nullable: true
+          description: Why the call failed or has no answer, such as `tool_error`, `refused`, `unauthorized`, `timeout`, `unreachable` or `server_stopped`.
+        result:
+          type: string
+          nullable: true
+          description: The text that the tool returned. It comes from outside Observebase.
+        result_truncated:
+          type: boolean
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum: [approve, reject]
+    ActionRequestList:
+      type: object
+      additionalProperties: false
+      required: [action_requests, next_cursor]
+      properties:
+        action_requests:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/ActionRequest"
+        next_cursor:
+          type: string
+          nullable: true
+    ActionRequestDecision:
+      type: object
+      additionalProperties: false
+      required: [digest]
+      properties:
+        digest:
+          type: string
+          description: The `digest` of the request that was shown.
     Alert:
       type: object
       additionalProperties: false
@@ -13095,7 +13202,7 @@ components:
           enum: [mail_server_missing, secret_unreadable, user_removed, invalid_address, expired, internal, unreachable, blocked_address, domain_not_allowed, tls_failed, login_refused, sender_refused, recipient_refused, message_refused]
           description: >-
             Why the last attempt failed.
-            The server tries again for 24 hours, except when the mail server is missing, the user is gone or has no valid address, or the mail server refuses the recipient or the message for good.
+            The server tries again for 24 hours, except when the user is gone or has no valid address, or the mail server refuses the recipient or the message for good.
         status_code:
           type: integer
           nullable: true

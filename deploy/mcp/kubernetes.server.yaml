@@ -1,0 +1,22 @@
+image:
+  version: v0.2.0@sha256:2435ffc744a763df4df29369b222ff4dac98a23ac10493ecf464b7ececd483e0
+ingress:
+  enabled: false
+config:
+  require_oauth: true
+  skip_jwt_verification: true
+  cluster_auth_mode: passthrough
+  read_only: true
+  toolsets: [core]
+  enabled_tools:
+    - api_resources_list
+    - events_list
+    - namespaces_list
+    - nodes_top
+    - pods_get
+    - pods_list
+    - pods_list_in_namespace
+    - pods_log
+    - pods_top
+    - resources_get
+    - resources_list

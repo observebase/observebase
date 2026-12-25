@@ -19,6 +19,7 @@ export default mergeConfig(
     server: { fs: { allow: [root, coreWeb, resolve(coreWeb, "../spec")] } },
     test: {
       include: ["src/**/*.test.{ts,tsx}"],
+      fsModuleCachePath: resolve(coreWeb, "node_modules/.vitest-cache-ee"),
       testTimeout: 20_000,
       setupFiles: [resolve(coreWeb, "src/test/setup.ts")],
     },

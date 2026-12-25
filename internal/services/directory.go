@@ -118,7 +118,7 @@ func (d *Directory) read(ctx context.Context, params dbsqlc.ListServicesParams) 
 	at := make(map[pgtype.UUID]int, len(rows))
 	for i, row := range rows {
 		ids[i], at[row.ID] = row.ID, i
-		found[i] = Service{ID: row.ID.String(), Name: row.Name, Sources: []Source{}, CreatedAt: row.CreatedAt.Time.UTC(), UpdatedAt: row.UpdatedAt.Time.UTC()}
+		found[i] = Service{ID: row.ID.String(), Name: row.Name, Sources: []Source{}}
 		if err := json.Unmarshal(row.Links, &found[i].Links); err != nil {
 			return nil, fmt.Errorf("decode the links of service %s: %w", row.ID, err)
 		}

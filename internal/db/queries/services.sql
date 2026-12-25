@@ -1,5 +1,5 @@
 -- name: ListServices :many
-SELECT s.id, s.name, s.links, s.created_at, s.updated_at,
+SELECT s.id, s.name, s.links,
   m.user_id AS owner_user_id, coalesce(nullif(u.name, ''), u.email, '')::text AS owner_user_name,
   s.owner_team_id, coalesce(t.name, '')::text AS owner_team_name
 FROM services s

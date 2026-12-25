@@ -21,6 +21,7 @@ alerts:
           maxLength: 200
       - name: service
         in: query
+        description: The value of the `service` label, in any case.
         schema:
           type: string
           maxLength: 200

@@ -403,6 +403,7 @@ var toolsWithoutAnOperation = map[string]string{
 	"call_mcp_tool":    "It calls a tool of an outside MCP server for an agent; a person calls that server directly.",
 	"find_mcp_tools":   "It finds a tool of an outside MCP server for an agent to call.",
 	"list_mcp_sources": "It lists the outside MCP servers an agent may call; an Admin sees them with `observebase mcp-sources list`.",
+	"check_change":     "It tells an agent that writes code what its change touches; a person reads the service map and each service's page.",
 	"claim_run":        workAsAnAgent,
 	"get_run_brief":    workAsAnAgent,
 	"report_run":       workAsAnAgent,

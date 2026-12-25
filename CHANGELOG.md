@@ -28,6 +28,8 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Fixed
 
+- A file that a tool of an MCP source returns as a text resource, such as `get_file_contents` of GitHub's MCP server, now reaches the agent.
+  Before, it was left out as a part that is not text.
 - An MCP source whose server supports only protocol versions before 2026-07-28, and says so when asked, no longer fails as unreachable.
 
 ### Breaking changes

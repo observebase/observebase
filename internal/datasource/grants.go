@@ -28,20 +28,23 @@ func (r *Registry) granted(ctx context.Context, a Access, among ...Instance) []s
 	if grants == nil || a.Reads(AudienceAdmins) || !user.Valid || !a.By.Role.AtLeast(auth.RoleViewer) || !slices.ContainsFunc(among, grantable) {
 		return nil
 	}
-	uids, err := (*grants)(ctx, user.Bytes)
-	if err != nil {
-		if ctx.Err() == nil {
-			r.logger.ErrorContext(ctx, "datasource grants not read, so only Admins read the restricted datasources", logattrs.Failure("datasource_grants_failed", err)...)
+	uids, held := heldGrants(ctx, user.Bytes)
+	if !held {
+		var err error
+		if uids, err = (*grants)(ctx, user.Bytes); err != nil {
+			if ctx.Err() == nil {
+				r.logger.ErrorContext(ctx, "datasource grants not read, so only Admins read the restricted datasources", logattrs.Failure("datasource_grants_failed", err)...)
+			}
+			return nil
 		}
-		return nil
 	}
-	var held []string
+	var opened []string
 	for _, in := range among {
 		if grantable(in) && slices.Contains(uids, in.UID) {
-			held = append(held, in.UID)
+			opened = append(opened, in.UID)
 		}
 	}
-	return held
+	return opened
 }
 
 func (r *Registry) admits(ctx context.Context, a Access, in Instance) error {
@@ -56,10 +59,24 @@ func (r *Registry) admits(ctx context.Context, a Access, in Instance) error {
 	return nil
 }
 
-func (r *Registry) GrantedTo(ctx context.Context) []string {
+type heldKey struct{}
+
+type held struct {
+	user uuid.UUID
+	uids []string
+}
+
+func heldGrants(ctx context.Context, user uuid.UUID) (uids []string, ok bool) {
+	h, ok := ctx.Value(heldKey{}).(held)
+	return h.uids, ok && h.user == user
+}
+
+func (r *Registry) HoldGrants(ctx context.Context) (context.Context, []string) {
 	a, ok := AccessFrom(ctx)
-	if !ok || a.Audience == AudienceEveryone {
-		return nil
+	user := a.By.UserID()
+	if !ok || !user.Valid || a.Audience == AudienceEveryone {
+		return ctx, nil
 	}
-	return r.granted(ctx, a, r.all(ctx)...)
+	uids := r.granted(ctx, a, r.all(ctx)...)
+	return context.WithValue(ctx, heldKey{}, held{user: user.Bytes, uids: uids}), uids
 }

@@ -147,18 +147,19 @@ func (k *keyBuilder) sum() cacheKey { return sha256.Sum256(k.buf) }
 
 const restrictedScope = "\x00restricted"
 
-func (h *Handler) cacheScope(ctx context.Context, v loadedVersion) (user datasource.QueryUser, scope string) {
+func (h *Handler) cacheScope(ctx context.Context, v loadedVersion) (held context.Context, user datasource.QueryUser, scope string) {
 	principal, _ := auth.FromContext(ctx)
 	user = queryproxy.UserFor(principal)
 	if v.usesUser {
 		scope = principalScope(principal.Kind, user)
 	}
+	held, granted := h.registry.HoldGrants(ctx)
 	if datasource.ReadsRestricted(ctx) {
 		scope += restrictedScope
-	} else if granted := h.registry.GrantedTo(ctx); len(granted) > 0 {
+	} else if len(granted) > 0 {
 		scope += grantedScope(granted)
 	}
-	return user, scope
+	return held, user, scope
 }
 
 func grantedScope(uids []string) string {

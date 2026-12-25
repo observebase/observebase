@@ -115,13 +115,17 @@ func TestGrantsAreReadAgainAtEveryLookupAndFailClosed(t *testing.T) {
 	t.Parallel()
 	r, asked, failure := grantedRegistry(t)
 	ctx := as(t, Access{By: member})
-	if got := r.GrantedTo(ctx); !reflect.DeepEqual(got, []string{"orders"}) {
+	granted := func(ctx context.Context) []string {
+		_, uids := r.HoldGrants(ctx)
+		return uids
+	}
+	if got := granted(ctx); !reflect.DeepEqual(got, []string{"orders"}) {
 		t.Errorf("granted = %v", got)
 	}
-	if got := r.GrantedTo(as(t, Access{By: member, Audience: AudienceEveryone})); got != nil {
+	if got := granted(as(t, Access{By: member, Audience: AudienceEveryone})); got != nil {
 		t.Errorf("granted in a run that everyone reads = %v", got)
 	}
-	if r.GrantedTo(t.Context()) != nil {
+	if granted(t.Context()) != nil {
 		t.Error("granted without access")
 	}
 	before := *asked
@@ -138,8 +142,30 @@ func TestGrantsAreReadAgainAtEveryLookupAndFailClosed(t *testing.T) {
 	if err := r.Put(t.Context(), Instance{UID: "orders", Datasource: fake("prometheus")}); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.GrantedTo(ctx); got != nil {
+	if got := granted(ctx); got != nil {
 		t.Errorf("a datasource open to everyone is still listed as granted: %v", got)
+	}
+}
+
+func TestHeldGrantsAnswerForOneUserOnly(t *testing.T) {
+	t.Parallel()
+	r, asked, failure := grantedRegistry(t)
+	ctx := as(t, Access{By: member})
+	held, _ := r.HoldGrants(ctx)
+	*failure = errors.New("db")
+	before := *asked
+	if _, err := r.Describe(held, "orders"); err != nil || *asked != before {
+		t.Errorf("a held grant = %v, asked again %v", err, *asked != before)
+	}
+	other := member
+	other.ID = "0d5c2a52-4d0b-4b43-8c37-5e4a7f0a9d11"
+	if _, err := r.Describe(WithAccess(held, Access{By: other}), "orders"); !errors.Is(err, ErrNotVisible) {
+		t.Errorf("another user read with a held grant: %v", err)
+	}
+	held, _ = r.HoldGrants(ctx)
+	*failure = nil
+	if _, err := r.Describe(held, "orders"); !errors.Is(err, ErrNotVisible) {
+		t.Errorf("grants that were not read opened the datasource later: %v", err)
 	}
 }
 

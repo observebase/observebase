@@ -313,6 +313,7 @@ var catalog = map[Action]Spec{
 	"webhook.skip":                       change(CategoryAdmin),
 	"mail_server.update":                 change(CategoryAdmin, mailServerKeys),
 	"mail_server.delete":                 change(CategoryAdmin, mailServerKeys),
+	"notification.test":                  change(CategoryAdmin, countKeys),
 	"workspace.secret_key_rotate":        change(CategoryAdmin),
 	"model_provider.create":              change(CategoryAdmin, modelProviderKeys),
 	"model_provider.update":              change(CategoryAdmin, modelProviderKeys),

@@ -151,7 +151,7 @@ func TestAMailServerThatCannotBeUsedIsRefused(t *testing.T) {
 	keyless.want(http.MethodPut, "/mail-server", server(""), http.StatusConflict, "secret_key_missing")
 
 	e.caller.Role = auth.RoleEditor
-	for _, route := range [][2]string{{"GET", "/mail-server"}, {"PUT", "/mail-server"}, {"DELETE", "/mail-server"}} {
+	for _, route := range [][2]string{{"GET", "/mail-server"}, {"PUT", "/mail-server"}, {"DELETE", "/mail-server"}, {"GET", "/notifications"}, {"POST", "/notifications/test"}} {
 		e.want(route[0], route[1], server(""), http.StatusForbidden, "forbidden_role")
 	}
 }

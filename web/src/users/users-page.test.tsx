@@ -634,52 +634,52 @@ describe("Invites", () => {
   })
 })
 
-describe("Teams", () => {
-  it("creates a team after checking its name", async () => {
+describe("User groups", () => {
+  it("creates a user group after checking its name", async () => {
     const { user, calls } = users({
       "POST /teams": { ...team, id: "t2", name: "Payments", members: [] },
     })
-    await user.click(await screen.findByRole("button", { name: "New team" }))
-    const dialog = await screen.findByRole("dialog", { name: "New team" })
+    await user.click(await screen.findByRole("button", { name: "New user group" }))
+    const dialog = await screen.findByRole("dialog", { name: "New user group" })
     await user.click(
-      within(dialog).getByRole("button", { name: "Create team" })
+      within(dialog).getByRole("button", { name: "Create user group" })
     )
     expect(within(dialog).getByText("Enter a name.")).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText("Name"), " Payments ")
     await user.click(
-      within(dialog).getByRole("button", { name: "Create team" })
+      within(dialog).getByRole("button", { name: "Create user group" })
     )
-    expect(await screen.findByText("Created team Payments")).toBeInTheDocument()
+    expect(await screen.findByText("Created user group Payments")).toBeInTheDocument()
     expect(calls("POST", "/teams")[0]?.body).toEqual({ name: "Payments" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    await user.click(screen.getByRole("button", { name: "New team" }))
+    await user.click(screen.getByRole("button", { name: "New user group" }))
     expect(
       within(
-        await screen.findByRole("dialog", { name: "New team" })
+        await screen.findByRole("dialog", { name: "New user group" })
       ).getByLabelText("Name")
     ).toHaveValue("")
   })
 
-  it("explains a refused team name", async () => {
+  it("explains a refused user group name", async () => {
     const { user } = users({ "POST /teams": problem(409, "team_exists") })
-    await user.click(await screen.findByRole("button", { name: "New team" }))
-    const dialog = await screen.findByRole("dialog", { name: "New team" })
+    await user.click(await screen.findByRole("button", { name: "New user group" }))
+    const dialog = await screen.findByRole("dialog", { name: "New user group" })
     await user.type(within(dialog).getByLabelText("Name"), "SRE")
     await user.click(
-      within(dialog).getByRole("button", { name: "Create team" })
+      within(dialog).getByRole("button", { name: "Create user group" })
     )
     expect(
-      await within(dialog).findByText("A team with this name already exists.")
+      await within(dialog).findByText("A user group with this name already exists.")
     ).toBeInTheDocument()
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
   })
 
-  it("adds and removes members, offering only active users not in the team", async () => {
+  it("adds and removes members, offering only active users not in the user group", async () => {
     const { user, calls } = users({
       [`PUT /teams/t1/members/${ada.id}`]: undefined,
       "DELETE /teams/t1/members/u-grace": problem(404, "not_found"),
     })
-    const grid = await screen.findByRole("grid", { name: "Teams" })
+    const grid = await screen.findByRole("grid", { name: "User groups" })
     await user.click(
       await within(grid).findByRole("combobox", { name: "Add a user to SRE" })
     )
@@ -698,33 +698,33 @@ describe("Teams", () => {
       within(grid).getByRole("button", { name: "Remove Grace Hopper from SRE" })
     )
     expect(
-      await screen.findByText("This team or user no longer exists.")
+      await screen.findByText("This user group or user no longer exists.")
     ).toBeInTheDocument()
   })
 
-  it("renames a team, starting from its current name", async () => {
+  it("renames a user group, starting from its current name", async () => {
     const { user, calls } = users({
       "PATCH /teams/t1": { ...team, name: "Site reliability" },
     })
     await user.click(
-      await screen.findByRole("button", { name: "Rename team SRE" })
+      await screen.findByRole("button", { name: "Rename user group SRE" })
     )
     const dialog = await screen.findByRole("dialog", {
-      name: "Rename team SRE",
+      name: "Rename user group SRE",
     })
     const field = within(dialog).getByLabelText("Name")
     expect(field).toHaveValue("SRE")
     await user.clear(field)
     await user.click(
-      within(dialog).getByRole("button", { name: "Rename team" })
+      within(dialog).getByRole("button", { name: "Rename user group" })
     )
     expect(within(dialog).getByText("Enter a name.")).toBeInTheDocument()
     await user.type(field, " Site reliability ")
     await user.click(
-      within(dialog).getByRole("button", { name: "Rename team" })
+      within(dialog).getByRole("button", { name: "Rename user group" })
     )
     expect(
-      await screen.findByText("Renamed team to Site reliability")
+      await screen.findByText("Renamed user group to Site reliability")
     ).toBeInTheDocument()
     expect(calls("PATCH", "/teams/t1")[0]?.body).toEqual({
       name: "Site reliability",
@@ -736,46 +736,46 @@ describe("Teams", () => {
       "PATCH /teams/t1": problem(409, "team_exists"),
     })
     await user.click(
-      await screen.findByRole("button", { name: "Rename team SRE" })
+      await screen.findByRole("button", { name: "Rename user group SRE" })
     )
-    let dialog = await screen.findByRole("dialog", { name: "Rename team SRE" })
+    let dialog = await screen.findByRole("dialog", { name: "Rename user group SRE" })
     await user.click(
-      within(dialog).getByRole("button", { name: "Rename team" })
+      within(dialog).getByRole("button", { name: "Rename user group" })
     )
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(calls("PATCH", "/teams/t1")).toHaveLength(0)
-    await user.click(screen.getByRole("button", { name: "Rename team SRE" }))
-    dialog = await screen.findByRole("dialog", { name: "Rename team SRE" })
+    await user.click(screen.getByRole("button", { name: "Rename user group SRE" }))
+    dialog = await screen.findByRole("dialog", { name: "Rename user group SRE" })
     await user.type(within(dialog).getByLabelText("Name"), " 2")
     await user.click(
-      within(dialog).getByRole("button", { name: "Rename team" })
+      within(dialog).getByRole("button", { name: "Rename user group" })
     )
     expect(
-      await within(dialog).findByText("A team with this name already exists.")
+      await within(dialog).findByText("A user group with this name already exists.")
     ).toBeInTheDocument()
   })
 
-  it("deletes a team after confirming", async () => {
+  it("deletes a user group after confirming", async () => {
     const { user, calls } = users({ "DELETE /teams/t1": undefined })
     await user.click(
-      await screen.findByRole("button", { name: "Delete team SRE" })
+      await screen.findByRole("button", { name: "Delete user group SRE" })
     )
     const dialog = await screen.findByRole("alertdialog", {
-      name: "Delete team SRE?",
+      name: "Delete user group SRE?",
     })
     await user.click(
-      within(dialog).getByRole("button", { name: "Delete team" })
+      within(dialog).getByRole("button", { name: "Delete user group" })
     )
     await waitFor(() => expect(calls("DELETE", "/teams/t1")).toHaveLength(1))
-    expect(await screen.findByText("Deleted team SRE")).toBeInTheDocument()
+    expect(await screen.findByText("Deleted user group SRE")).toBeInTheDocument()
   })
 
-  it("says when there are no teams or they cannot be loaded", async () => {
+  it("says when there are no user groups or they cannot be loaded", async () => {
     users({ "GET /teams": pageOf("teams", []) })
-    expect(await screen.findByText(/No teams yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/No user groups yet/)).toBeInTheDocument()
   })
 
-  it("pages the teams by offset with the numbered pager", async () => {
+  it("pages the user groups by offset with the numbered pager", async () => {
     const { user, calls } = users({
       "GET /teams": (request: { search: URLSearchParams }) =>
         request.search.get("cursor") === null &&
@@ -791,12 +791,12 @@ describe("Teams", () => {
               120
             ),
     })
-    const section = within(await screen.findByRole("region", { name: "Teams" }))
+    const section = within(await screen.findByRole("region", { name: "User groups" }))
     expect(await section.findByText("SRE")).toBeInTheDocument()
-    expect(section.getByText("1-50 of 120 teams")).toBeInTheDocument()
+    expect(section.getByText("1-50 of 120 user groups")).toBeInTheDocument()
     await user.click(section.getByRole("button", { name: "Next page" }))
     expect(await section.findByText("Platform")).toBeInTheDocument()
-    expect(section.getByText("51-100 of 120 teams")).toBeInTheDocument()
+    expect(section.getByText("51-100 of 120 user groups")).toBeInTheDocument()
     expect(
       calls("GET", "/teams").some((call) => call.search.get("offset") === "50")
     ).toBe(true)
@@ -804,6 +804,6 @@ describe("Teams", () => {
     await user.click(
       await screen.findByRole("option", { name: "100 per page" })
     )
-    expect(await section.findByText("1-100 of 120 teams")).toBeInTheDocument()
+    expect(await section.findByText("1-100 of 120 user groups")).toBeInTheDocument()
   })
 })

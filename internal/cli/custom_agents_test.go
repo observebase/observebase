@@ -83,6 +83,20 @@ func TestCustomAgents(t *testing.T) {
 			err:   "Custom agent " + id1 + "\n",
 		},
 		{
+			name:  "create tells a user group with --tell-user-group",
+			args:  []string{"agents", "create", "--name", "Checkout", "--instructions", "Watch it", "--tell-user-group", id2},
+			calls: []call{{req: "POST custom-agents", body: `{"name":"Checkout","instructions":"Watch it","tell_team_ids":["` + id2 + `"]}`, status: 201, reply: agent("")}},
+			out:   "Checkout\n",
+			err:   "Custom agent " + id1 + "\n",
+		},
+		{
+			name:  "create tells a user group with --tell-team",
+			args:  []string{"agents", "create", "--name", "Checkout", "--instructions", "Watch it", "--tell-team", id2},
+			calls: []call{{req: "POST custom-agents", body: `{"name":"Checkout","instructions":"Watch it","tell_team_ids":["` + id2 + `"]}`, status: 201, reply: agent("")}},
+			out:   "Checkout\n",
+			err:   "Custom agent " + id1 + "\n",
+		},
+		{
 			name:  "create reads the instructions from a file",
 			args:  []string{"agents", "create", "--name", "Checkout", "--instructions-file", file},
 			calls: []call{{req: "POST custom-agents", body: `{"name":"Checkout","instructions":"Watch checkout"}`, status: 201, reply: agent("")}},

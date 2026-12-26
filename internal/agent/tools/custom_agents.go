@@ -53,7 +53,7 @@ const (
 		`"folder_ids":{"type":"array","maxItems":20,"items":{"type":"string","format":"uuid"},"description":"Folders whose dashboards and observations a run may read, from list_folders. Empty for all the owner can read."},` +
 		`"tools":{"type":"array","maxItems":60,"items":{"type":"string","minLength":1},"description":"Tools a run may call besides save_answer, note_hypotheses, list_more_tools, react, unreact and whats_changed."},` +
 		`"tell_user_ids":{"type":"array","maxItems":20,"items":{"type":"string","format":"uuid"},"description":"Users told in their inbox when a run that a trigger started reports a finding. A run started by hand tells no one."},` +
-		`"tell_team_ids":{"type":"array","maxItems":20,"items":{"type":"string","format":"uuid"},"description":"Teams whose members are told in the same way."},` +
+		`"tell_team_ids":{"type":"array","maxItems":20,"items":{"type":"string","format":"uuid"},"description":"User groups whose members are told in the same way."},` +
 		`"model":{"type":"string","description":"A model{from_list_models}. Empty on an update clears it."},` +
 		`"effort":{"type":"string","description":"An effort that model takes. Empty on an update clears it."},` +
 		`"cost_cap_usd":{"type":"number","exclusiveMinimum":0,"maximum":10000,"description":"The most one run may cost in US dollars. Default 1. It may not exceed monthly_cap_usd."},` +

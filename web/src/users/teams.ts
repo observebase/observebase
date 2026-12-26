@@ -61,17 +61,17 @@ export function teamNameProblem(name: string): string | null {
   const trimmed = name.trim()
   if (trimmed === "") return "Enter a name."
   if (Array.from(trimmed).length > maxTeamNameLength) {
-    return "Team names are at most 100 characters."
+    return "User group names are at most 100 characters."
   }
   return null
 }
 
 export const teamProblems: ProblemTexts = {
   codes: {
-    team_exists: "A team with this name already exists.",
-    too_many_teams: "200 teams already exist. Delete one first.",
+    team_exists: "A user group with this name already exists.",
+    too_many_teams: "200 user groups already exist. Delete one first.",
   },
-  notFound: "This team or user no longer exists.",
+  notFound: "This user group or user no longer exists.",
 }
 
 export function candidatesFor(team: Team, users: readonly User[]): User[] {

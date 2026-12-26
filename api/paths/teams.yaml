@@ -3,8 +3,8 @@ teams:
     operationId: listTeams
     x-audit: { none: "list read; lists are not recorded" }
     x-surfaces:
-      cli: [observebase teams list]
-    summary: List the teams with their members.
+      cli: [observebase user-groups list]
+    summary: List the user groups with their members.
     description: Admin only. By name, at most 200.
     parameters:
       - $ref: "../openapi.yaml#/components/parameters/PageLimit"
@@ -12,7 +12,7 @@ teams:
       - $ref: "../openapi.yaml#/components/parameters/PageCursor"
     responses:
       "200":
-        description: Every team.
+        description: Every user group.
         content:
           application/json:
             schema:
@@ -29,12 +29,12 @@ teams:
     operationId: createTeam
     x-audit: { action: team.create, target: { kind: team } }
     x-surfaces:
-      cli: [observebase teams create]
-    summary: Create a team to share folders with.
+      cli: [observebase user-groups create]
+    summary: Create a user group to share folders with.
     description: >-
       Admin only.
-      A folder entry with the team's id in `team_id` gives its members that access.
-      A team never changes a role.
+      A folder entry with the user group's id in `team_id` gives its members that access.
+      A user group never changes a role.
     requestBody:
       required: true
       content:
@@ -43,7 +43,7 @@ teams:
             $ref: "../openapi.yaml#/components/schemas/CreateTeamRequest"
     responses:
       "201":
-        description: The team is created with no members.
+        description: The user group is created with no members.
         content:
           application/json:
             schema:
@@ -57,7 +57,7 @@ teams:
       "404":
         $ref: "../openapi.yaml#/components/responses/WorkspaceNotFound"
       "409":
-        description: A team with this name exists (`team_exists`).
+        description: A user group with this name exists (`team_exists`).
         content:
           application/json:
             schema:
@@ -65,7 +65,7 @@ teams:
       "413":
         $ref: "../openapi.yaml#/components/responses/TooLarge"
       "422":
-        description: 200 teams already exist (`too_many_teams`).
+        description: 200 user groups already exist (`too_many_teams`).
         content:
           application/json:
             schema:
@@ -84,12 +84,12 @@ teams-id:
     operationId: getTeam
     x-audit: { none: "read; reads are not recorded" }
     x-surfaces:
-      cli: [observebase teams get]
-    summary: Read one team with its members.
+      cli: [observebase user-groups get]
+    summary: Read one user group with its members.
     description: Admin only.
     responses:
       "200":
-        description: The team with its members.
+        description: The user group with its members.
         content:
           application/json:
             schema:
@@ -108,11 +108,11 @@ teams-id:
     operationId: renameTeam
     x-audit: { action: team.rename, target: { kind: team, id: path.id } }
     x-surfaces:
-      cli: [observebase teams rename]
-    summary: Rename a team.
+      cli: [observebase user-groups rename]
+    summary: Rename a user group.
     description: >-
       Admin only.
-      Folder access that was given to the team stays with it.
+      Folder access that was given to the user group stays with it.
     requestBody:
       required: true
       content:
@@ -121,7 +121,7 @@ teams-id:
             $ref: "../openapi.yaml#/components/schemas/RenameTeamRequest"
     responses:
       "200":
-        description: The team with its members.
+        description: The user group with its members.
         content:
           application/json:
             schema:
@@ -135,7 +135,7 @@ teams-id:
       "404":
         $ref: "../openapi.yaml#/components/responses/NotFound"
       "409":
-        description: Another team has this name (`team_exists`).
+        description: Another user group has this name (`team_exists`).
         content:
           application/json:
             schema:
@@ -148,12 +148,12 @@ teams-id:
     operationId: deleteTeam
     x-audit: { action: team.delete, target: { kind: team, id: path.id } }
     x-surfaces:
-      cli: [observebase teams delete]
-    summary: Delete a team.
-    description: Admin only. Members lose the team's access at their next request. Folder entries with its name stay.
+      cli: [observebase user-groups delete]
+    summary: Delete a user group.
+    description: Admin only. Members lose the user group's access at their next request, and its folder entries are removed.
     responses:
       "204":
-        description: The team is deleted.
+        description: The user group is deleted.
       "400":
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":
@@ -182,12 +182,12 @@ teams-id-members-userid:
     operationId: addTeamMember
     x-audit: { action: team.member_add, target: { kind: team, id: path.id } }
     x-surfaces:
-      cli: [observebase teams add]
-    summary: Add a user to a team.
+      cli: [observebase user-groups add]
+    summary: Add a user to a user group.
     description: Admin only. Access follows at the user's next request.
     responses:
       "200":
-        description: The team with its members.
+        description: The user group with its members.
         content:
           application/json:
             schema:
@@ -206,12 +206,12 @@ teams-id-members-userid:
     operationId: removeTeamMember
     x-audit: { action: team.member_remove, target: { kind: team, id: path.id } }
     x-surfaces:
-      cli: [observebase teams remove]
-    summary: Remove a user from a team.
+      cli: [observebase user-groups remove]
+    summary: Remove a user from a user group.
     description: Admin only. Access ends at the user's next request.
     responses:
       "200":
-        description: The team with its members.
+        description: The user group with its members.
         content:
           application/json:
             schema:

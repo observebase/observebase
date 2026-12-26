@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 const (
@@ -278,6 +279,13 @@ func listOrNone(list []string) string {
 	return text(strings.Join(list, ", "))
 }
 
+func tellTeamIsTellUserGroup(_ *pflag.FlagSet, name string) pflag.NormalizedName {
+	if name == "tell-team" {
+		name = "tell-user-group"
+	}
+	return pflag.NormalizedName(name)
+}
+
 func addAgentFlags(cmd *cobra.Command, f *customAgentFlags, replacing bool) {
 	flags := cmd.Flags()
 	verb := "the"
@@ -291,7 +299,8 @@ func addAgentFlags(cmd *cobra.Command, f *customAgentFlags, replacing bool) {
 	flags.StringSliceVar(&f.folders, "folder", nil, verb+" folder ids a run may read, comma separated or repeated")
 	flags.StringSliceVar(&f.tools, "tool", nil, verb+" tools a run may call besides save_answer, note_hypotheses, list_more_tools, react, unreact and whats_changed")
 	flags.StringSliceVar(&f.tellUsers, "tell-user", nil, verb+" user ids the answers are for")
-	flags.StringSliceVar(&f.tellTeams, "tell-team", nil, verb+" team ids the answers are for")
+	flags.SetNormalizeFunc(tellTeamIsTellUserGroup)
+	flags.StringSliceVar(&f.tellTeams, "tell-user-group", nil, verb+" user group ids the answers are for")
 	flags.StringVar(&f.model, "model", "", "the model its runs use (observebase models lists them); empty clears it on update")
 	flags.StringVar(&f.effort, "effort", "", "the effort its runs use; empty clears it on update")
 	flags.Float64Var(&f.budget, "budget", 0, "the most one run may cost in US dollars; default 1")
@@ -334,7 +343,7 @@ func (f customAgentFlags) payload(cmd *cobra.Command, instructions *string) map[
 	if instructions != nil {
 		payload["instructions"] = *instructions
 	}
-	for flag, field := range map[string]string{"datasource": "datasource_uids", "folder": "folder_ids", "tool": "tools", "tell-user": "tell_user_ids", "tell-team": "tell_team_ids"} {
+	for flag, field := range map[string]string{"datasource": "datasource_uids", "folder": "folder_ids", "tool": "tools", "tell-user": "tell_user_ids", "tell-user-group": "tell_team_ids"} {
 		if cmd.Flags().Changed(flag) {
 			payload[field] = f.sliceOf(flag)
 		}

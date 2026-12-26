@@ -8,9 +8,9 @@ func TestAgentsAddAnA2AAgent(t *testing.T) {
 	runCases(t, []cliCase{
 		{
 			name:  "add sends the card and reads the secret from standard input",
-			args:  []string{"agents", "add", "--a2a", "https://triage.example.com", "--auth", "bearer", "--secret-stdin", "--role", "editor", "--write-mode", "direct", "--allow-private", "--datasource", "loki"},
+			args:  []string{"agents", "add", "--a2a", "https://triage.example.com", "--auth", "bearer", "--secret-stdin", "--role", "editor", "--write-mode", "direct", "--allow-private", "--datasource", "loki", "--tell-user-group", id2},
 			stdin: "tok-1\n",
-			calls: []call{{req: "POST custom-agents", body: `{"protocol":"a2a","card_url":"https://triage.example.com","auth_kind":"bearer","secret":"tok-1","role":"editor","write_mode":"direct","allow_private":true,"datasource_uids":["loki"]}`, status: 201, reply: added}},
+			calls: []call{{req: "POST custom-agents", body: `{"protocol":"a2a","card_url":"https://triage.example.com","auth_kind":"bearer","secret":"tok-1","role":"editor","write_mode":"direct","allow_private":true,"datasource_uids":["loki"],"tell_team_ids":["` + id2 + `"]}`, status: 201, reply: added}},
 			out:   "Triage\nJSONRPC at https://triage.example.com/a2a\n",
 			err:   "Added A2A agent " + id1 + "\n",
 		},

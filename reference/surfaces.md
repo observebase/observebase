@@ -28,7 +28,7 @@ An agent suggests them with `suggest_knowledge`.
 
 ### Administration
 
-Users, invites, teams, service accounts, connected MCP clients, folder permissions, datasource and MCP source settings, outbound domains, provisioning, scheduled jobs and the audit export are for people.
+Users, invites, user groups, service accounts, connected MCP clients, folder permissions, datasource and MCP source settings, outbound domains, provisioning, scheduled jobs and the audit export are for people.
 An Admin works on them in the web app or with the CLI.
 
 ### Kept in the browser
@@ -523,13 +523,13 @@ Every path is under `/api/v1`.
 | `GET /signals/suggestions` | Planned | Planned |
 | `GET /snapshots/{id}` | Planned | Planned |
 | `GET /stars` | `list_pinned_dashboards` | `observebase stars` |
-| `GET /teams` | Human-only: [Administration](#administration) | `observebase teams list` |
-| `POST /teams` | Human-only: [Administration](#administration) | `observebase teams create` |
-| `DELETE /teams/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase teams delete` |
-| `GET /teams/{id}` | Human-only: [Administration](#administration) | `observebase teams get` |
-| `PATCH /teams/{id}` | Human-only: [Administration](#administration) | `observebase teams rename` |
-| `DELETE /teams/{id}/members/{user_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase teams remove` |
-| `PUT /teams/{id}/members/{user_id}` | Human-only: [Administration](#administration) | `observebase teams add` |
+| `GET /teams` | Human-only: [Administration](#administration) | `observebase user-groups list` |
+| `POST /teams` | Human-only: [Administration](#administration) | `observebase user-groups create` |
+| `DELETE /teams/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase user-groups delete` |
+| `GET /teams/{id}` | Human-only: [Administration](#administration) | `observebase user-groups get` |
+| `PATCH /teams/{id}` | Human-only: [Administration](#administration) | `observebase user-groups rename` |
+| `DELETE /teams/{id}/members/{user_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase user-groups remove` |
+| `PUT /teams/{id}/members/{user_id}` | Human-only: [Administration](#administration) | `observebase user-groups add` |
 | `GET /threads` | `list_threads` | `observebase threads list` |
 | `POST /threads` | `open_thread` | `observebase threads open` |
 | `GET /threads/mentionable` | `list_mentionable_users` | `observebase threads users` |

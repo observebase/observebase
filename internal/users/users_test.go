@@ -436,7 +436,7 @@ func TestTeamsAndTheirMembersAreRecordedInTheAuditTrail(t *testing.T) {
 	if code, body := e.do(root, http.MethodPut, teamPath+"/members/"+unknownID, ""); code != http.StatusNotFound || body["error"] != "user not found" {
 		t.Errorf("unknown user = %d %v", code, body)
 	}
-	if code, body := e.do(root, http.MethodPut, "/api/v1/teams/"+unknownID+"/members/"+pat.ID, ""); code != http.StatusNotFound || body["error"] != "team not found" {
+	if code, body := e.do(root, http.MethodPut, "/api/v1/teams/"+unknownID+"/members/"+pat.ID, ""); code != http.StatusNotFound || body["error"] != "user group not found" {
 		t.Errorf("unknown team = %d %v", code, body)
 	}
 	_, list := e.do(root, http.MethodGet, "/api/v1/teams", "")

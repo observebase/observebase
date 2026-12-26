@@ -255,7 +255,7 @@ func (a *app) membersCommand() *cobra.Command {
 	remove := &cobra.Command{
 		Use:   "remove <workspace-id> <user-id>",
 		Short: "Remove a user from a workspace",
-		Long:  "remove ends the membership with the user's teams and folder grants in the workspace, and disconnects the agents they connected to it.\nTheir saved work stays in the workspace, and a folder that listed only them becomes Admins only.",
+		Long:  "remove ends the membership with the user's user groups and folder grants in the workspace, and disconnects the agents they connected to it.\nTheir saved work stays in the workspace, and a folder that listed only them becomes Admins only.",
 		Args:  exactArgs(2, "a workspace id and a user id"),
 		RunE:  a.runMembersRemove,
 	}

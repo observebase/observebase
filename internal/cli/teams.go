@@ -26,20 +26,21 @@ type teamList struct {
 
 func (a *app) teamsCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "teams",
-		Short: "Manage the teams that folders are shared with",
-		Long:  "teams lists, shows, creates, renames and deletes teams and changes their members.\nFolder access given to a team follows the team when it is renamed.\nEvery verb needs an Admin key.",
-		Args:  groupArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Use:     "user-groups",
+		Aliases: []string{"teams"},
+		Short:   "Manage the user groups that folders are shared with",
+		Long:    "user-groups lists, shows, creates, renames and deletes user groups and changes their members.\nFolder access given to a user group follows the group when it is renamed.\nEvery verb needs an Admin key.",
+		Args:    groupArgs,
+		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(
-		&cobra.Command{Use: "list", Short: "List the teams and their members", Args: noArgs, RunE: a.runTeamsList},
-		&cobra.Command{Use: "get <team id>", Short: "Show a team and its members", Args: exactArgs(1, "a team id"), RunE: a.runTeamsGet},
-		&cobra.Command{Use: "create <name>", Short: "Create a team", Args: exactArgs(1, "a team name"), RunE: a.runTeamsCreate},
-		&cobra.Command{Use: "rename <team id> <name>", Short: "Rename a team", Args: exactArgs(2, "a team id and a new name"), RunE: a.runTeamsRename},
-		&cobra.Command{Use: "delete <team id>", Short: "Delete a team", Args: exactArgs(1, "a team id"), RunE: a.runTeamsDelete},
-		&cobra.Command{Use: "add <team id> <user id>", Short: "Add a user to a team", Args: exactArgs(2, "a team id and a user id"), RunE: a.runTeamsMember(http.MethodPut, "Added to team %s")},
-		&cobra.Command{Use: "remove <team id> <user id>", Short: "Remove a user from a team", Args: exactArgs(2, "a team id and a user id"), RunE: a.runTeamsMember(http.MethodDelete, "Removed from team %s")},
+		&cobra.Command{Use: "list", Short: "List the user groups and their members", Args: noArgs, RunE: a.runTeamsList},
+		&cobra.Command{Use: "get <user group id>", Short: "Show a user group and its members", Args: exactArgs(1, "a user group id"), RunE: a.runTeamsGet},
+		&cobra.Command{Use: "create <name>", Short: "Create a user group", Args: exactArgs(1, "a user group name"), RunE: a.runTeamsCreate},
+		&cobra.Command{Use: "rename <user group id> <name>", Short: "Rename a user group", Args: exactArgs(2, "a user group id and a new name"), RunE: a.runTeamsRename},
+		&cobra.Command{Use: "delete <user group id>", Short: "Delete a user group", Args: exactArgs(1, "a user group id"), RunE: a.runTeamsDelete},
+		&cobra.Command{Use: "add <user group id> <user id>", Short: "Add a user to a user group", Args: exactArgs(2, "a user group id and a user id"), RunE: a.runTeamsMember(http.MethodPut, "Added to user group %s")},
+		&cobra.Command{Use: "remove <user group id> <user id>", Short: "Remove a user from a user group", Args: exactArgs(2, "a user group id and a user id"), RunE: a.runTeamsMember(http.MethodDelete, "Removed from user group %s")},
 	)
 	return cmd
 }
@@ -64,7 +65,7 @@ func (a *app) runTeamsList(cmd *cobra.Command, _ []string) error {
 	out := a.output()
 	return render(out, data, func(list teamList) error {
 		if len(list.Teams) == 0 {
-			out.notice("No teams yet")
+			out.notice("No user groups yet")
 			return nil
 		}
 		rows := make([][]string, 0, len(list.Teams))
@@ -85,7 +86,7 @@ func (a *app) runTeamsCreate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.printTeam(data, "Created team %s")
+	return a.printTeam(data, "Created user group %s")
 }
 
 func (a *app) runTeamsGet(cmd *cobra.Command, args []string) error {
@@ -125,7 +126,7 @@ func (a *app) runTeamsRename(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.printTeam(data, "Renamed team to %s")
+	return a.printTeam(data, "Renamed user group to %s")
 }
 
 func (a *app) runTeamsDelete(cmd *cobra.Command, args []string) error {
@@ -141,7 +142,7 @@ func (a *app) runTeamsDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if !a.json {
-		a.output().confirm("Deleted team %s", text(id))
+		a.output().confirm("Deleted user group %s", text(id))
 	}
 	return nil
 }

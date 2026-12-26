@@ -242,7 +242,7 @@ users-id-membership:
     description: >-
       Admin only; service-account keys cannot call it.
       Only on a server with several workspaces.
-      Removes the user's membership, teams and folder grants in this workspace, and disconnects their agents.
+      Removes the user's membership, user groups and folder grants in this workspace, and disconnects their agents.
       Their work and other memberships stay.
       A membership that the server's settings or a group mapping give is `role_locked`.
     responses:

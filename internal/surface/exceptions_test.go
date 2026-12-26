@@ -17,7 +17,7 @@ var (
 	}
 	adminHumanOnly = &rule{
 		title: "Administration",
-		why:   "Users, invites, teams, service accounts, connected MCP clients, folder permissions, datasource and MCP source settings, outbound domains, provisioning, scheduled jobs and the audit export are for people. An Admin works on them in the web app or with the CLI.",
+		why:   "Users, invites, user groups, service accounts, connected MCP clients, folder permissions, datasource and MCP source settings, outbound domains, provisioning, scheduled jobs and the audit export are for people. An Admin works on them in the web app or with the CLI.",
 	}
 	browserOnlyRoutes = &rule{
 		title: "Kept in the browser",

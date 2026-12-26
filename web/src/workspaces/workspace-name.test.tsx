@@ -48,15 +48,12 @@ afterEach(() => {
 })
 
 describe("the workspace in the open edition's navigation", () => {
-  it("names the current workspace and offers no switcher", async () => {
+  it("leaves the workspace out of the sidebar", async () => {
     screenWidth(1400)
     openPayments()
     const nav = await mainNav()
-    expect(
-      await nav.findByRole("group", { name: "Workspace: Payments" })
-    ).toHaveTextContent("Payments")
-    expect(nav.queryByRole("button", { name: /^Workspace:/ })).toBeNull()
-    expect(screen.queryByText(/manage workspaces/i)).toBeNull()
+    expect(nav.queryByText("Payments")).toBeNull()
+    expect(nav.queryByRole("group", { name: /^Workspace/ })).toBeNull()
   })
 
   it("has no workspace in the rail", async () => {

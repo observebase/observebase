@@ -19,7 +19,7 @@ export function SidebarSheet({
         side="left"
         aria-modal="true"
         finalFocus={returnFocus}
-        className="gap-0 bg-chrome data-[side=left]:w-[248px]"
+        className="gap-0 bg-chrome data-[side=left]:w-[248px] narrow:data-[side=left]:w-[300px]"
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <nav

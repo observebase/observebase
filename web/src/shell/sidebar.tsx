@@ -13,7 +13,11 @@ import { PanelLeftCloseIcon } from "lucide-react"
 import { useServerOffers } from "@/api/me"
 import { Wordmark } from "@/components/brand/wordmark"
 import { useNavPathname } from "@/signals/chat-signal"
-import { sourceRows } from "@/datasources/sources"
+import {
+  exploreText,
+  sourceRows,
+  type ExploreKind,
+} from "@/datasources/sources"
 import { useListedSources } from "@/datasources/use-sources"
 import { edition } from "@/edition"
 import { modChordLabel } from "@/lib/shortcuts"
@@ -21,18 +25,18 @@ import { cn } from "@/lib/utils"
 import {
   PinnedDashboards,
   pinRows,
+  usePinProblems,
   useVisiblePins,
 } from "@/pins/pinned-dashboards"
-import { WorkspaceName } from "@/workspaces/workspace-name"
 
 import { AccountMenu } from "./account-menu"
 import { AuditList, auditRows } from "./audit-list"
 import {
+  mainGroups,
   subNavState,
   visibleNavItems,
   type NavItem,
   type NavPath,
-  type ParentState,
   type SubNavRow,
 } from "./nav"
 import {
@@ -40,8 +44,13 @@ import {
   observationRows,
   useOpenObservationsPage,
 } from "./open-observations"
-import { PaletteButton } from "./palette-button"
-import { navIcons, RailContent } from "./rail"
+import {
+  NavHeading,
+  NavHeadingToggle,
+  NavRow,
+  type NavChildren,
+} from "./nav-row"
+import { RailContent } from "./rail"
 import { ScrollWithMoreCue } from "./scroll-with-more-cue"
 import { sidebarChordKey, sidebarKeyShortcuts } from "./sidebar-shortcut"
 import { useSidebarStore } from "./sidebar-store"
@@ -55,7 +64,10 @@ import {
 } from "./sidebar-width"
 import { useFoldedByWidth } from "./use-folded"
 
-const SidebarWorkspace = edition.SidebarWorkspace ?? WorkspaceName
+type SubList = Omit<NavChildren, "count" | "list"> & {
+  rows: readonly SubNavRow[]
+  render: (currentId: string | null) => ReactNode
+}
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
@@ -76,46 +88,6 @@ function HomeLink({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
       )}
     >
       <Wordmark size={17} />
-    </a>
-  )
-}
-
-function NavLink({
-  item,
-  state,
-  onNavigate,
-}: {
-  item: NavItem
-  state: ParentState
-  onNavigate?: (() => void) | undefined
-}) {
-  const Icon = navIcons[item.to]
-  const linkProps = useLinkProps({
-    to: item.to,
-    activeOptions: { exact: true },
-  })
-  return (
-    <a
-      {...linkProps}
-      onClick={(event) => {
-        linkProps.onClick?.(event)
-        onNavigate?.()
-      }}
-      aria-current={state === "current" ? "page" : undefined}
-      className={cn(
-        "relative flex h-8 items-center gap-2.5 rounded-control border border-transparent px-2.5 text-sm text-foreground no-underline hover:bg-nav-active aria-[current=page]:bg-nav-active",
-        focusRing
-      )}
-    >
-      <Icon aria-hidden="true" className="size-4 flex-none" strokeWidth={1.8} />
-      <span
-        className={cn(
-          "truncate",
-          state === "contains-current" && "font-semibold"
-        )}
-      >
-        {item.label}
-      </span>
     </a>
   )
 }
@@ -249,30 +221,50 @@ export function SidebarContent({
   footerAction?: ReactNode
 }) {
   const pathname = useNavPathname()
-  const workspaceId = useId()
+  const headingId = useId()
   const { principal } = useRouteContext({ from: "/_authed" })
   const offers = useServerOffers()
   const items = visibleNavItems(principal.role, offers)
-  const main = items.filter((item) => item.group === "main")
-  const workspace = items.filter((item) => item.group === "workspace")
+  const manage = items.filter((item) => item.group === "manage")
+  const manageOpen = useSidebarStore(
+    (state) => !state.closed.includes("manage")
+  )
+  const toggleClosed = useSidebarStore((state) => state.toggleClosed)
 
   const openObservations = useOpenObservationsPage()
   const pinned = useVisiblePins()
-  const logs = useListedSources("logs")
-  const traces = useListedSources("traces")
-  const metrics = useListedSources("metrics")
+  const pinProblems = usePinProblems(pinned.pins)
+  const sources = {
+    logs: useListedSources("logs"),
+    traces: useListedSources("traces"),
+    metrics: useListedSources("metrics"),
+  }
 
-  const subLists: Partial<
-    Record<
-      NavPath,
-      {
-        rows: readonly SubNavRow[]
-        render: (currentId: string | null) => ReactNode
-      }
-    >
-  > = {
+  function sourceList(kind: ExploreKind): SubList {
+    const listed = sources[kind]
+    const down = listed.shown.filter((source) => !source.healthy).length
+    return {
+      label: exploreText[kind].sources,
+      rows: sourceRows(kind, listed.shown),
+      more: listed.more,
+      problem: down === 0 ? null : `${down} unavailable`,
+      render: (currentId) => (
+        <SourceList
+          kind={kind}
+          {...listed}
+          currentId={currentId}
+          onNavigate={onNavigate}
+        />
+      ),
+    }
+  }
+
+  const subLists: Partial<Record<NavPath, SubList>> = {
     "/observations": {
+      label: "Open observations",
       rows: observationRows(openObservations.observations),
+      more: openObservations.more,
+      problem: null,
       render: (currentId) => (
         <OpenObservations
           {...openObservations}
@@ -282,7 +274,10 @@ export function SidebarContent({
       ),
     },
     "/dashboards": {
+      label: "Pinned dashboards",
       rows: pinRows(pinned.pins),
+      more: pinned.more && !pinned.expanded,
+      problem: pinProblems === 0 ? null : `${pinProblems} with problems`,
       render: (currentId) => (
         <PinnedDashboards
           {...pinned}
@@ -291,44 +286,16 @@ export function SidebarContent({
         />
       ),
     },
-    "/logs": {
-      rows: sourceRows("logs", logs.shown),
-      render: (currentId) => (
-        <SourceList
-          kind="logs"
-          {...logs}
-          currentId={currentId}
-          onNavigate={onNavigate}
-        />
-      ),
-    },
-    "/traces": {
-      rows: sourceRows("traces", traces.shown),
-      render: (currentId) => (
-        <SourceList
-          kind="traces"
-          {...traces}
-          currentId={currentId}
-          onNavigate={onNavigate}
-        />
-      ),
-    },
+    "/logs": sourceList("logs"),
+    "/traces": sourceList("traces"),
+    "/explore/metrics": sourceList("metrics"),
     "/audit": {
+      label: "Audit pages",
       rows: auditRows,
-      render: (currentId) =>
-        currentId === null ? null : (
-          <AuditList currentId={currentId} onNavigate={onNavigate} />
-        ),
-    },
-    "/explore/metrics": {
-      rows: sourceRows("metrics", metrics.shown),
+      more: false,
+      problem: null,
       render: (currentId) => (
-        <SourceList
-          kind="metrics"
-          {...metrics}
-          currentId={currentId}
-          onNavigate={onNavigate}
-        />
+        <AuditList currentId={currentId} onNavigate={onNavigate} />
       ),
     },
   }
@@ -341,11 +308,24 @@ export function SidebarContent({
         subList?.rows ?? [],
         pathname
       )
+      const shown =
+        subList === undefined || (item.to === "/audit" && currentId === null)
+          ? undefined
+          : {
+              label: subList.label,
+              count: subList.rows.length,
+              more: subList.more,
+              problem: subList.problem,
+              list: subList.render(currentId),
+            }
       return (
-        <Fragment key={item.to}>
-          <NavLink item={item} state={parent} onNavigate={onNavigate} />
-          {subList?.render(currentId) ?? null}
-        </Fragment>
+        <NavRow
+          key={item.to}
+          item={item}
+          state={parent}
+          nested={shown}
+          onNavigate={onNavigate}
+        />
       )
     })
   }
@@ -355,27 +335,43 @@ export function SidebarContent({
       <div className="mb-2.5 flex items-center">
         <HomeLink onNavigate={onNavigate} />
       </div>
-      <div className="mb-2 empty:hidden">
-        <SidebarWorkspace />
-      </div>
-      <div className="mb-3.5">
-        <PaletteButton variant="sidebar" onNavigate={onNavigate} />
-      </div>
+      {edition.SidebarWorkspace ? (
+        <div className="mb-2 empty:hidden">
+          <edition.SidebarWorkspace />
+        </div>
+      ) : null}
       <ScrollWithMoreCue className="-m-[3px] flex min-h-0 flex-1 flex-col gap-0.5 p-[3px]">
-        {renderItems(main)}
+        {mainGroups.map(({ id, label }) => {
+          const shown = items.filter((item) => item.group === id)
+          if (shown.length === 0) return null
+          if (label === null) {
+            return <Fragment key={id}>{renderItems(shown)}</Fragment>
+          }
+          return (
+            <div
+              key={id}
+              role="group"
+              aria-labelledby={`${headingId}-${id}`}
+              className="flex flex-col gap-0.5"
+            >
+              <NavHeading id={`${headingId}-${id}`}>{label}</NavHeading>
+              {renderItems(shown)}
+            </div>
+          )
+        })}
       </ScrollWithMoreCue>
       <ScrollWithMoreCue
         role="group"
-        aria-labelledby={workspaceId}
+        aria-label="Manage"
         className="-m-[3px] flex min-h-0 shrink flex-col gap-0.5 p-[3px] pb-[7px]"
       >
-        <div
-          id={workspaceId}
-          className="px-2.5 pt-2.5 pb-1.5 text-xs text-muted-foreground"
+        <NavHeadingToggle
+          open={manageOpen}
+          onToggle={() => toggleClosed("manage")}
         >
-          Workspace
-        </div>
-        {renderItems(workspace)}
+          Manage
+        </NavHeadingToggle>
+        {manageOpen ? renderItems(manage) : null}
       </ScrollWithMoreCue>
       <div className="flex items-center gap-1">
         <AccountMenu collapsed={false} />

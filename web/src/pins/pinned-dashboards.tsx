@@ -52,6 +52,12 @@ function ProblemText({ text }: { text: string | null }) {
   )
 }
 
+export function usePinProblems(pins: readonly Pin[]): number {
+  const health = usePinHealth(pins)
+  return pins.filter(({ id }) => pinProblemText(health?.get(id)) !== null)
+    .length
+}
+
 export function pinRows(pins: readonly Pin[]): SubNavRow[] {
   return pins.map(({ id, title }) => ({
     id,

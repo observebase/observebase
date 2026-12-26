@@ -23,51 +23,68 @@ export type NavPath =
   | "/trash"
   | "/settings"
 
+export type NavGroup = "home" | "respond" | "explore" | "agents" | "manage"
+
 export type NavItem = {
   to: NavPath
   label: string
-  group: "main" | "workspace"
+  group: NavGroup
   minRole: Role
 }
 
+export const mainGroups: readonly {
+  id: Exclude<NavGroup, "manage">
+  label: string | null
+}[] = [
+  { id: "home", label: null },
+  { id: "respond", label: "Respond" },
+  { id: "explore", label: "Explore" },
+  { id: "agents", label: "Agents" },
+]
+
 const navItems: readonly NavItem[] = [
-  { to: "/", label: "Home", group: "main", minRole: "viewer" },
+  { to: "/", label: "Home", group: "home", minRole: "viewer" },
+  { to: "/alerts", label: "Alerts", group: "respond", minRole: "viewer" },
   {
     to: "/observations",
     label: "Observations",
-    group: "main",
+    group: "respond",
     minRole: "viewer",
   },
-  { to: "/alerts", label: "Alerts", group: "main", minRole: "viewer" },
-  { to: "/dashboards", label: "Dashboards", group: "main", minRole: "viewer" },
-  { to: "/knowledge", label: "Knowledge", group: "main", minRole: "viewer" },
-  { to: "/logs", label: "Logs", group: "main", minRole: "viewer" },
-  { to: "/traces", label: "Traces", group: "main", minRole: "viewer" },
-  {
-    to: "/explore/metrics",
-    label: "Metrics",
-    group: "main",
-    minRole: "viewer",
-  },
-  { to: "/services", label: "Services", group: "main", minRole: "viewer" },
-  { to: "/agents", label: "Agent Studio", group: "main", minRole: "viewer" },
   {
     to: "/action-requests",
     label: "Action requests",
-    group: "main",
+    group: "respond",
     minRole: "editor",
   },
+  { to: "/services", label: "Services", group: "explore", minRole: "viewer" },
+  {
+    to: "/dashboards",
+    label: "Dashboards",
+    group: "explore",
+    minRole: "viewer",
+  },
+  {
+    to: "/explore/metrics",
+    label: "Metrics",
+    group: "explore",
+    minRole: "viewer",
+  },
+  { to: "/logs", label: "Logs", group: "explore", minRole: "viewer" },
+  { to: "/traces", label: "Traces", group: "explore", minRole: "viewer" },
+  { to: "/agents", label: "Agent Studio", group: "agents", minRole: "viewer" },
+  { to: "/knowledge", label: "Knowledge", group: "agents", minRole: "viewer" },
   {
     to: "/datasources",
     label: "Datasources",
-    group: "workspace",
+    group: "manage",
     minRole: "admin",
   },
-  { to: "/keys", label: "API keys", group: "workspace", minRole: "admin" },
-  { to: "/users", label: "Users", group: "workspace", minRole: "admin" },
-  { to: "/audit", label: "Audit", group: "workspace", minRole: "admin" },
-  { to: "/trash", label: "Trash", group: "workspace", minRole: "viewer" },
-  { to: "/settings", label: "Settings", group: "workspace", minRole: "viewer" },
+  { to: "/keys", label: "API keys", group: "manage", minRole: "admin" },
+  { to: "/users", label: "Users", group: "manage", minRole: "admin" },
+  { to: "/audit", label: "Audit", group: "manage", minRole: "admin" },
+  { to: "/trash", label: "Trash", group: "manage", minRole: "viewer" },
+  { to: "/settings", label: "Settings", group: "manage", minRole: "viewer" },
 ]
 
 export type PageOffers = Pick<ServerOffers, "studio" | "mcp_sources">

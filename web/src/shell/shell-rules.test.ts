@@ -58,15 +58,15 @@ describe("visibleNavItems", () => {
       visibleNavItems("viewer", everythingOffered).map((item) => item.label)
     ).toEqual([
       "Home",
-      "Observations",
       "Alerts",
+      "Observations",
+      "Services",
       "Dashboards",
-      "Knowledge",
+      "Metrics",
       "Logs",
       "Traces",
-      "Metrics",
-      "Services",
       "Agent Studio",
+      "Knowledge",
       "Trash",
       "Settings",
     ])
@@ -90,10 +90,10 @@ describe("visibleNavItems", () => {
     expect(labels(false)).not.toContain("Action requests")
   })
 
-  it("shows an Admin the workspace pages too", () => {
+  it("shows an Admin the pages to manage too", () => {
     expect(
       visibleNavItems("admin", everythingOffered).filter(
-        (item) => item.group === "workspace"
+        (item) => item.group === "manage"
       )
     ).toHaveLength(6)
   })
@@ -121,7 +121,7 @@ describe("subNavState", () => {
   const logs: NavItem = {
     to: "/logs",
     label: "Logs",
-    group: "main",
+    group: "explore",
     minRole: "viewer",
   }
   const rows = [{ id: "loki", paths: ["/logs/loki"] }]

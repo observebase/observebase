@@ -9,9 +9,9 @@ import {
 import { RailFlyout } from "@/shell/rail-flyout"
 import { useWorkspaces } from "@/workspaces/use-workspaces"
 import { WorkspaceMark } from "@/workspaces/workspace-mark"
-import { WorkspaceName } from "@/workspaces/workspace-name"
 
 import { WorkspaceList } from "./workspace-list"
+import { WorkspaceName } from "./workspace-name"
 
 function useManagesInstall(): boolean {
   const { principal } = useRouteContext({ from: "/_authed" })

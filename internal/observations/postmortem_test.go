@@ -114,21 +114,36 @@ func TestAPostmortemDraftNeedsEditAndRoom(t *testing.T) {
 	}
 }
 
-func TestALongTimelineLeavesOutItsOldestMessagesFirst(t *testing.T) {
+func TestAPostmortemDraftLeavesOutChatMessages(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	ed := w.user(t, "ed", auth.RoleEditor)
 	o := w.create(t, ed, w.general, "Checkout").ID
-	w.alertRun(t, ed, o, time.Now().UTC().Add(-3*time.Hour).Format(time.RFC3339))
+	w.alertRun(t, ed, o, "2026-12-01T10:00:00Z")
 	shared := w.uuid(t, `INSERT INTO conversations (workspace_id, subject_kind, observation_id, visibility) VALUES ('00000000-0000-0000-0000-000000000001', 'observation', $1, 'shared') RETURNING id`, o)
-	w.db.Exec(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body, created_at)
-		SELECT '00000000-0000-0000-0000-000000000001', $1, 'message', 'user', $2, 'ed', 'note ' || n || ' ' || repeat('x', 300), now() - interval '2 hours' + n * interval '1 second' FROM generate_series(1, 4000) n`, shared, ed.ID)
+	w.db.Exec(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body)
+		VALUES ('00000000-0000-0000-0000-000000000001', $1, 'message', 'user', $2, 'ed', 'lunch first?')`, shared, ed.ID)
+	got := w.draft(t, "ed", o)
+	if !strings.Contains(got, "Alert fired: HighErrorRate") || strings.Contains(got, "lunch") {
+		t.Errorf("draft:\n%s", got)
+	}
+}
+
+func TestALongTimelineLeavesOutItsOldestEntriesFirst(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	o := w.create(t, ed, w.general, "Checkout").ID
+	w.alertRun(t, ed, o, "2026-12-01T10:00:00Z")
+	w.db.Exec(t, `INSERT INTO observation_entries (workspace_id, observation_id, kind, happened_at, text, alert_id, key)
+		SELECT workspace_id, observation_id, 'alert_resolved', happened_at + n * interval '1 second', 'end ' || n || ' ' || repeat('x', 300), alert_id, 'end ' || n
+		FROM observation_entries, generate_series(1, 4000) n WHERE kind = 'alert_opened'`)
 	started := time.Now()
 	got := w.draft(t, "ed", o)
 	if took := time.Since(started); took > 5*time.Second {
-		t.Errorf("a draft of 4,000 messages held the observation for %s", took)
+		t.Errorf("a draft of 4,000 entries held the observation for %s", took)
 	}
-	if !strings.Contains(got, "Alert fired: HighErrorRate") || !strings.Contains(got, "note 4000 ") || strings.Contains(got, "note 1 ") || !strings.Contains(got, "of 4001 entries._") || !strings.Contains(got, "still firing when this was written: 1") {
+	if !strings.Contains(got, "end 4000 ") || strings.Contains(got, "end 1 ") || !strings.Contains(got, "of 4001 entries._") {
 		t.Errorf("draft:\n%s", got)
 	}
 }

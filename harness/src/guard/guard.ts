@@ -308,7 +308,14 @@ const streakStops: Record<StreakKind, StreakStop> = {
 type SaveOutcome =
   | {
       kind: "accepted"
-      as: "built" | "saved" | "finding" | "suggested" | "proposed" | "drafted"
+      as:
+        | "built"
+        | "card"
+        | "saved"
+        | "finding"
+        | "suggested"
+        | "proposed"
+        | "drafted"
     }
   | { kind: "rejected"; streak: StreakKind }
   | { kind: "neutral" }
@@ -323,7 +330,7 @@ function errorCode(content: string): string {
   }
 }
 
-export function saveOutcomeOf(result: CallResult): SaveOutcome {
+export function saveOutcomeOf(tool: string, result: CallResult): SaveOutcome {
   if (result.isError) {
     if (result.settled !== null) {
       return { kind: "neutral" }
@@ -338,7 +345,7 @@ export function saveOutcomeOf(result: CallResult): SaveOutcome {
   }
   switch (result.settled) {
     case null:
-      return { kind: "accepted", as: "built" }
+      return { kind: "accepted", as: tool === saveResult ? "card" : "built" }
     case "finding":
     case "suggested":
     case "proposed":
@@ -580,7 +587,7 @@ export class Guard {
           return growth === null ? {} : { growth }
         }
       case "save":
-        return this.settleSave(result)
+        return this.settleSave(call.name, result)
     }
     this.settleRead(call, adm, result)
     return {}
@@ -967,13 +974,13 @@ export class Guard {
     }
   }
 
-  private settleSave(result: CallResult): Settled {
+  private settleSave(tool: string, result: CallResult): Settled {
     const s = this.state
     const stage = this.stage()
     if (result.call?.refusal === "one_panel") {
       s.counts.onePanelRefusals++
     }
-    const outcome = saveOutcomeOf(result)
+    const outcome = saveOutcomeOf(tool, result)
     if (outcome.kind === "neutral") {
       s.turn.progress = false
       s.turn.rejected = false
@@ -1013,6 +1020,7 @@ export class Guard {
         break
       case "proposed":
       case "drafted":
+      case "card":
         s.window = freshWindow()
         break
       case "built": {

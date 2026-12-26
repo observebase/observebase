@@ -414,7 +414,7 @@ func unknownIDs(field, noun string, wanted, stored []pgtype.UUID, lookup func([]
 	}
 	for _, id := range fresh {
 		if !slices.Contains(found, id) {
-			return invalid("%s names a %s who does not exist here or cannot be told: %s", field, noun, id)
+			return invalid("%s names a %s that does not exist here or cannot be told: %s", field, noun, id)
 		}
 	}
 	return nil

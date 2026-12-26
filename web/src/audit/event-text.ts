@@ -41,7 +41,7 @@ function shortId(id: string): string {
 }
 
 function kindText(kind: string): string {
-  const words = kind.replaceAll("_", " ")
+  const words = kind === "team" ? "user group" : kind.replaceAll("_", " ")
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 

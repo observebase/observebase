@@ -1,6 +1,6 @@
 ---
 name: observebase
-description: Use for work in Observebase, the observability workspace - building or changing a dashboard, investigating why a metric, log or trace changed, searching logs or traces, answering comments on dashboards, observations and annotations, or doing a run assigned to you - through the Observebase MCP tools or the observebase CLI.
+description: Use for work in Observebase, the SRE Platform - building or changing a dashboard, investigating why a metric, log or trace changed, searching logs or traces, answering comments on dashboards, observations and annotations, or doing a run assigned to you - through the Observebase MCP tools or the observebase CLI.
 ---
 
 # /observebase

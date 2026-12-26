@@ -1,6 +1,6 @@
 # Observebase
 
-Observebase is an open-source observability workspace where a team and its agents query Prometheus, ClickHouse, Loki, Tempo, Jaeger, Elasticsearch and OpenSearch, and keep what they learn.
+Observebase is an open-source SRE Platform where a team and its agents query Prometheus, ClickHouse, Loki, Tempo, Jaeger, Elasticsearch and OpenSearch, and keep what they learn.
 This repository holds the Go server, the web app, the CLI and the built-in agent.
 Everything outside `ee/` is Apache-2.0 and must work without `ee/`.
 

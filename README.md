@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  <strong>The open-source observability workspace for humans and agents.</strong>
+  <strong>The open-source SRE Platform for humans and agents.</strong>
 </p>
 
 <p align="center">

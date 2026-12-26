@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Observebase
-description: Observability workspace for humans and agents. Calm neutral surfaces, one teal accent, colour for users, status and data.
+description: SRE Platform for humans and agents. Calm neutral surfaces, one teal accent, colour for users, status and data.
 colors:
   primary: "#0a7f86"
   primary-hover: "#086a70"
@@ -584,7 +584,7 @@ components:
 
 ## Overview
 
-Observebase is an observability workspace where users and agents work on the same pages: dashboards, observations, logs and traces.
+Observebase is an SRE Platform where users and agents work on the same pages: dashboards, observations, logs and traces.
 The interface should feel like a shared notebook, not a control room.
 It is calm, flat and mostly neutral, so that the three things that matter carry the colour: who did something, what state it is in, and the data itself.
 

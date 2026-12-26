@@ -82,7 +82,7 @@ Each such change is listed under "Breaking changes" with what to do.
 ## [0.1.0]
 
 Observebase v0.1 is the first public release.
-Observebase is an open-source observability workspace where a team and its AI agents ask questions about their systems and keep the answers.
+Observebase is an open-source SRE Platform where a team and its AI agents ask questions about their systems and keep the answers.
 It queries the stores you already run, so you move no telemetry into it.
 
 ### Ask and investigate

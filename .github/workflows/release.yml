@@ -64,13 +64,13 @@ jobs:
             repository: ghcr.io/observebase/observebase
             edition: open
             title: Observebase
-            description: An open-source observability workspace where a team and its agents work questions together and keep what they learn.
+            description: An open-source SRE Platform where a team and its agents work questions together and keep what they learn.
             licenses: Apache-2.0
           - name: observebase-ee
             repository: ghcr.io/observebase/observebase-ee
             edition: enterprise
             title: Observebase Enterprise
-            description: The Enterprise edition of Observebase, an observability workspace where a team and its agents work questions together and keep what they learn.
+            description: The Enterprise edition of Observebase, an SRE Platform where a team and its agents work questions together and keep what they learn.
             licenses: Apache-2.0 AND LicenseRef-Observebase-Enterprise
     steps:
       - name: Checkout

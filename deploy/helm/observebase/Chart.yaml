@@ -9,5 +9,6 @@ sources:
   - https://github.com/observebase/observebase
 keywords:
   - observability
+  - sre
   - dashboards
   - prometheus

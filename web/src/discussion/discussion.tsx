@@ -239,8 +239,8 @@ export function DiscussionFeed({
     messages,
     posting: { thread: posting, canWrite },
   } = useMemo(
-    () => discussionModel(threads, canComment, replying, !threadCards),
-    [threads, canComment, replying, threadCards]
+    () => discussionModel(threads, canComment, replying),
+    [threads, canComment, replying]
   )
   const [repliedFocus, setRepliedFocus] = useState<string | undefined>()
   if (

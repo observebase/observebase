@@ -145,6 +145,10 @@ func readThreadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, 
 	}
 	answered := false
 	for _, row := range rows {
+		if len(row.Digest) == 0 {
+			chat.Digests = append(chat.Digests, digestOf(uuidText(row.ID), threaddigest.Digest{Root: objects.Cut(row.Body, threaddigest.MaxText)}))
+			continue
+		}
 		var d threaddigest.Digest
 		if json.Unmarshal(row.Digest, &d) != nil || d.V != threaddigest.Version {
 			continue

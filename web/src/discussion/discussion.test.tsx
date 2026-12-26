@@ -139,41 +139,24 @@ describe("discussion model", () => {
     expect(messageVerb(item)).toBe(verb)
   })
 
-  it("posts to the page thread when it allows replies", () => {
-    const model = discussionModel(
-      [
-        {
-          thread: page,
-          messages: [message({ id: "b", created_at: "2026-12-01T11:00:00Z" })],
-        },
-        {
-          thread: block,
-          messages: [message({ id: "a", created_at: "2026-12-01T11:00:00Z" })],
-        },
-      ],
-      false,
-      null
-    )
+  it("starts a new thread for a main message, whatever threads there are", () => {
+    const threads = [
+      {
+        thread: page,
+        messages: [message({ id: "b", created_at: "2026-12-01T11:00:00Z" })],
+      },
+      {
+        thread: block,
+        messages: [message({ id: "a", created_at: "2026-12-01T11:00:00Z" })],
+      },
+    ]
+    const model = discussionModel(threads, true, null)
     expect(model.messages.map((item) => item.id)).toEqual(["a", "b"])
-    expect(model.posting.thread?.thread).toBe(page)
-    expect(model.posting.canWrite).toBe(true)
-  })
-
-  it("leaves a thread on a panel out of the page thread", () => {
-    const onPanel = thread({ id: "t4", panel_id: "p1" })
-    expect(
-      discussionModel([{ thread: onPanel, messages: [] }], true, null).posting
-    ).toEqual({ thread: null, canWrite: true })
-    expect(
-      discussionModel(
-        [
-          { thread: onPanel, messages: [] },
-          { thread: page, messages: [] },
-        ],
-        true,
-        null
-      ).posting.thread?.thread
-    ).toBe(page)
+    expect(model.posting).toEqual({ thread: null, canWrite: true })
+    expect(discussionModel(threads, false, null).posting).toEqual({
+      thread: null,
+      canWrite: false,
+    })
   })
 
   it("posts into the quoted thread when replying, if it allows replies", () => {
@@ -191,39 +174,6 @@ describe("discussion model", () => {
         canWrite: true,
       }
     )
-  })
-
-  it("opens a new thread unless replying where messages do not share a page thread", () => {
-    const readOnly = thread({ id: "t5", allowed_actions: [] })
-    expect(
-      discussionModel(
-        [
-          { thread: page, messages: [] },
-          { thread: readOnly, messages: [] },
-        ],
-        true,
-        null,
-        false
-      ).posting
-    ).toEqual({ thread: null, canWrite: true })
-    expect(
-      discussionModel(
-        [{ thread: page, messages: [] }],
-        true,
-        { thread_id: "t1" },
-        false
-      ).posting.thread?.thread
-    ).toBe(page)
-  })
-
-  it("cannot write when the page thread refuses replies", () => {
-    const readOnly = thread({ id: "t1", allowed_actions: [] })
-    expect(
-      discussionModel([{ thread: readOnly, messages: [] }], true, null).posting
-    ).toEqual({
-      thread: null,
-      canWrite: false,
-    })
   })
 
   it("knows which threads take replies", () => {

@@ -108,7 +108,7 @@ func TestACustomAgentPickedInASharedChatOrMentionedInAPageDiscussionIsAskedAsThe
 	responder := func() string {
 		return w.text(t, `SELECT coalesce(m.agent_id::text, '-') FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.observation_id = $1 AND c.visibility = 'shared' AND m.kind = 'page'`, observation)
 	}
-	page := w.open(t, "ed", `{"target":"observation:`+observation.String()+`","body":"`+savedToken("Watcher", saved)+` what broke?"}`)
+	page := w.reply(t, "ed", w.pageRoot(t, ed, observation), `{"body":"`+savedToken("Watcher", saved)+` what broke?"}`)
 	if page.Message.Run == nil || page.Message.RunRefusal != nil {
 		t.Fatalf("page = %+v", page.Message)
 	}

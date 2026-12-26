@@ -63,7 +63,7 @@ export function useSaveWorkspaceSettings() {
 export const workspaceSettingsProblems: ProblemTexts = {
   codes: {
     set_by_environment: "That setting is set by the server. Change it there.",
-    over_limit: "The daily spend is above the limit set for this workspace.",
+    over_limit: "The daily spend is above the limit that is set for it.",
   },
 }
 
@@ -220,7 +220,7 @@ function fieldProblem(
       }
       const cap = workspace.limits.daily_spend_usd
       return cap > 0 && Number(text) > cap
-        ? `At most $${cap}, the daily spend limit set for this workspace.`
+        ? `At most $${cap}, the limit that is set for the daily spend.`
         : null
     }
     case "runSpend":

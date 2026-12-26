@@ -23,9 +23,7 @@ export function OutsideWorkspacePage({
   workspaceBase?: string
 }) {
   const named = workspaceBase !== ""
-  const title = named
-    ? "Workspace not found"
-    : "You are not a member of any workspace"
+  const title = named ? "Workspace not found" : "You are not a member yet"
   useDocumentTitle(`${title} - Observebase`)
   const { signOut, pending } = useSignOut()
   const ask = useQuery({
@@ -41,7 +39,7 @@ export function OutsideWorkspacePage({
       <p className="max-w-md text-sm text-muted-foreground">
         {named
           ? "This workspace does not exist, or you are not a member of it."
-          : "Ask an Admin to invite you to a workspace, then sign in again."}
+          : "Ask an Admin to invite you, then sign in again."}
       </p>
       {ask !== undefined && ask.length > 0 ? (
         <ul aria-label="Admins who can invite you" className="text-sm">

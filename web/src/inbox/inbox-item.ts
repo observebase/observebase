@@ -433,7 +433,7 @@ export function groupItems(items: readonly InboxItem[]): ItemGroup[] {
   const rest = items.filter((item) => item.reason === null)
   const groups: ItemGroup[] = [
     { key: "needs", label: "Needs you", items: needs },
-    { key: "activity", label: "Workspace activity", items: rest },
+    { key: "activity", label: "Other activity", items: rest },
   ]
   return groups.filter((group) => group.items.length > 0)
 }

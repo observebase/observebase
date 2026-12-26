@@ -533,7 +533,7 @@ describe("inbox item details", () => {
     const rest = inboxItem({ seq: 1 })
     expect(groupItems([rest, needs])).toEqual([
       { key: "needs", label: "Needs you", items: [needs] },
-      { key: "activity", label: "Workspace activity", items: [rest] },
+      { key: "activity", label: "Other activity", items: [rest] },
     ])
     expect(groupItems([rest]).map((group) => group.key)).toEqual(["activity"])
   })

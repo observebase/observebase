@@ -111,7 +111,7 @@ export function useThingPicker({
   const announcement = !open
     ? ""
     : loading && things.length === 0
-      ? "Searching the workspace."
+      ? "Searching."
       : things.length === 0
         ? "Nothing matches. Escape keeps the text."
         : `${things.length === 1 ? "1 match" : `${things.length} matches`}. Up and down arrows to choose, Enter or Tab to insert, Escape to keep the text.`

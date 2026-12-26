@@ -85,7 +85,7 @@ type ComposerProps = {
 }
 
 const keyboardHint =
-  "Enter sends. Shift+Enter adds a new line. Up arrow recalls an earlier prompt. Type a slash for commands, a hash to name a thing in the workspace."
+  "Enter sends. Shift+Enter adds a new line. Up arrow recalls an earlier prompt. Type a slash for commands, a hash to name a thing."
 
 export const holdingText = "Sending when the agent is ready"
 

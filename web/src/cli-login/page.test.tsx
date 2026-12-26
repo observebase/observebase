@@ -61,7 +61,7 @@ describe("CLI sign-in page", () => {
     ).toBeInTheDocument()
     expect(
       screen.queryByRole("heading", {
-        name: "You are not a member of any workspace",
+        name: "You are not a member yet",
       })
     ).toBeNull()
   })

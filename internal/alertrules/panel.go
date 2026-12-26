@@ -35,7 +35,7 @@ const (
 var (
 	errDuplicateSeries = errors.New("the panel gives several rows the same labels")
 	errIncomplete      = errors.New("the panel's result is incomplete")
-	errPanelGone       = invalid("the dashboard or panel does not exist, or not everyone in the workspace can read it and its datasources; a dashboard in My Dashboards must move to a shared folder first")
+	errPanelGone       = invalid("the dashboard or panel does not exist, or not every user can read it and its datasources; a dashboard in My Dashboards must move to a shared folder first")
 
 	panelsWithoutNumbers = []spec.PanelType{spec.Logs, spec.Traces, spec.NodeGraph, spec.FlameGraph}
 )

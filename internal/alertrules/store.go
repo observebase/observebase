@@ -32,7 +32,7 @@ func (s *Service) insert(ctx context.Context, by auth.Principal, r Rule) (Rule, 
 		case err != nil:
 			return err
 		case have >= MaxPerWorkspace:
-			return invalid("a workspace has at most %d alert rules", MaxPerWorkspace)
+			return invalid("there can be at most %d alert rules", MaxPerWorkspace)
 		}
 		row, err = q.InsertAlertRule(ctx, dbsqlc.InsertAlertRuleParams{
 			Name: r.Name, Kind: r.Kind, Source: r.Source, Comparison: r.Condition.Comparison, Threshold: r.Condition.Threshold,

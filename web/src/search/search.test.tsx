@@ -75,7 +75,9 @@ describe("SearchPage", () => {
     renderWithProviders(<SearchPage q="" kind={null} onChange={() => {}} />, {
       route,
     })
-    expect(await screen.findByText("Search the workspace")).toBeInTheDocument()
+    expect(
+      await screen.findByText("Search everything you can see")
+    ).toBeInTheDocument()
     expect(api.sent).toHaveLength(0)
     expect(document.title).toBe("Search - Observebase")
   })
@@ -88,7 +90,7 @@ describe("SearchPage", () => {
       { route }
     )
     await user.type(
-      await screen.findByRole("searchbox", { name: "Search the workspace" }),
+      await screen.findByRole("searchbox", { name: "Search" }),
       "  latency  "
     )
     await user.click(screen.getByRole("button", { name: "Search" }))

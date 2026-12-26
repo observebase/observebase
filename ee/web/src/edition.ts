@@ -15,6 +15,7 @@ import {
 } from "./workspaces/workspace-switcher"
 
 export const edition: Edition = {
+  namesWorkspace: true,
   SidebarWorkspace: WorkspaceSwitcher,
   RailWorkspace: RailWorkspaceSwitcher,
   Notice: LicenseNotice,

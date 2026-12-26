@@ -20,7 +20,9 @@ const kindIcons: Record<ThingKind, LucideIcon> = {
 }
 
 function heading(query: string): string {
-  return query === "" ? "Name a thing in the workspace" : `Matching "${query}"`
+  return query === ""
+    ? "Name a dashboard, an observation or another thing"
+    : `Matching "${query}"`
 }
 
 export function ThingPicker({

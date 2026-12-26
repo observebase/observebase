@@ -60,7 +60,7 @@ export function FirstSetup() {
           detail={
             admin
               ? "Prometheus, ClickHouse, Loki, Tempo, Jaeger, Elasticsearch or OpenSearch."
-              : "Only an Admin can add one. Ask an Admin of this workspace."
+              : "Only an Admin can add one. Ask an Admin."
           }
           action={
             admin ? (

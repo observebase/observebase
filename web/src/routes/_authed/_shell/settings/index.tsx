@@ -55,7 +55,7 @@ function noticeText({ hash, reason }: SectionNotice): string {
     case "admin-only":
       return "Only Admins can open that section."
     case "turned-off":
-      return "That section is turned off for this workspace."
+      return "That section is turned off."
     case "unknown":
       return `Settings has no section named "${hash.slice(0, 40)}".`
   }

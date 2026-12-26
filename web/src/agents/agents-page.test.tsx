@@ -274,7 +274,7 @@ describe("Agent Studio list", () => {
 
     const observer = cellOf(grid, "Observer")
     expect(within(observer).getByText("Built in")).toBeInTheDocument()
-    expect(within(observer).getByText("Workspace")).toBeInTheDocument()
+    expect(within(observer).getByText("Observebase")).toBeInTheDocument()
     expect(
       within(observer).getByText("Answers chats, comments and mentions")
     ).toBeInTheDocument()

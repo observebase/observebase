@@ -353,7 +353,7 @@ export const customAgentProblems: ProblemTexts = {
     tool_not_allowed: "The owner may not give this agent one of these tools.",
     invalid_trigger: "A trigger of this change is not valid.",
     trigger_limit:
-      "This agent has as many triggers as it may have, or the workspace has as many rules as it may have.",
+      "This agent has as many triggers as it may have, or there are as many rules in all as there may be.",
   },
   notFound: "This custom agent no longer exists.",
 }

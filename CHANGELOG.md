@@ -55,6 +55,8 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Changed
 
+- The open edition's web app no longer speaks of a workspace.
+  Its name is gone from the General settings; the CLI and the API still show and change it. The Enterprise edition keeps the name in its settings.
 - An agent's reply shows all of its evidence open, one below the other. You can collapse each item, or all of them.
   A number in the text opens its item and moves to it.
 - The sidebar groups its pages by task, under Respond, Explore, Agents and Manage.

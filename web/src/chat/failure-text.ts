@@ -101,7 +101,7 @@ const texts: Record<string, FailureText> = {
   },
   agent_off: {
     meaning:
-      "An Admin turned the built-in agent off for this workspace while the run was queued, so it did not start.",
+      "An Admin turned the built-in agent off while the run was queued, so it did not start.",
     next: "Ask an Admin to turn it back on in Settings, or ask an outside agent.",
   },
   agent_failed: {
@@ -120,12 +120,12 @@ const texts: Record<string, FailureText> = {
   },
   daily_spend_limit: {
     meaning:
-      "The workspace reached its daily agent spend limit, so the run did not start.",
+      "The daily agent spend limit is reached, so the run did not start.",
     next: "Try again after midnight UTC, or ask an admin to raise the limit.",
   },
   daily_run_limit: {
     meaning:
-      "The workspace reached its limit of agent runs for the day, so the run did not start.",
+      "The limit of agent runs for the day is reached, so the run did not start.",
     next: "Try again after midnight UTC, or ask an admin to raise the limit.",
   },
   daily_spend_unread: {
@@ -315,16 +315,16 @@ const dollars = new Intl.NumberFormat("en-US", {
 
 function spendText(admin: boolean, limitUsd: number | null): string {
   if (!admin) {
-    return "The workspace reached its daily agent spend limit. An admin can raise it in Settings, or try again after midnight UTC."
+    return "The daily agent spend limit is reached. An admin can raise it in Settings, or try again after midnight UTC."
   }
   const limit = limitUsd === null ? "" : ` (${dollars.format(limitUsd)})`
-  return `The workspace reached its daily agent spend limit${limit}. An admin can raise it in Settings.`
+  return `The daily agent spend limit${limit} is reached. An admin can raise it in Settings.`
 }
 
 function runLimitText(admin: boolean): string {
   return admin
-    ? "The workspace reached its limit of agent runs for the day. An admin can raise it in Settings."
-    : "The workspace reached its limit of agent runs for the day. An admin can raise it in Settings, or try again after midnight UTC."
+    ? "The limit of agent runs for the day is reached. An admin can raise it in Settings."
+    : "The limit of agent runs for the day is reached. An admin can raise it in Settings, or try again after midnight UTC."
 }
 
 export type FailureSentence = { where: string; next: string }

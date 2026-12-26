@@ -152,9 +152,7 @@ describe("Users in a multi-workspace server", () => {
       within(dialog).getByRole("button", { name: "Remove from workspace" })
     )
     expect(
-      await within(dialog).findByText(
-        "At least one active Admin must remain in this workspace."
-      )
+      await within(dialog).findByText("At least one active Admin must remain.")
     ).toBeInTheDocument()
   })
 

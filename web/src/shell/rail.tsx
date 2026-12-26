@@ -44,7 +44,6 @@ import {
   useOpenObservationsPage,
   useUnreadOpenCount,
 } from "./open-observations"
-import { PaletteButton } from "./palette-button"
 import { RailFlyout, RailTip, railItemClass } from "./rail-flyout"
 import { SidebarSheet } from "./sidebar-sheet"
 import { sidebarChordKey, sidebarKeyShortcuts } from "./sidebar-shortcut"
@@ -183,8 +182,8 @@ export function RailContent({ forced }: { forced: boolean }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const offers = useServerOffers()
   const items = visibleNavItems(principal.role, offers)
-  const main = items.filter((item) => item.group === "main")
-  const workspace = items.filter((item) => item.group === "workspace")
+  const main = items.filter((item) => item.group !== "manage")
+  const manage = items.filter((item) => item.group === "manage")
   const badges = useRailBadges()
   const logs = useBrowsableSources("logs").sources.length > 1
   const traces = useBrowsableSources("traces").sources.length > 1
@@ -247,17 +246,9 @@ export function RailContent({ forced }: { forced: boolean }) {
         </Link>
       </RailTip>
       {edition.RailWorkspace ? <edition.RailWorkspace /> : null}
-      <div className="mt-1.5 mb-2">
-        <RailTip
-          label="Search or jump to"
-          hint={modChordLabel(navigator.userAgent, "K")}
-        >
-          <PaletteButton variant="rail" />
-        </RailTip>
-      </div>
       {renderItems(main)}
       <span aria-hidden="true" className="my-2 h-px w-5 bg-border" />
-      {renderItems(workspace)}
+      {renderItems(manage)}
       <div className="flex-1" />
       <ExpandButton forced={forced} />
       <AccountMenu collapsed />

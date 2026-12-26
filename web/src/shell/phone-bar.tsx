@@ -83,7 +83,7 @@ export function PhoneBar({ title: pageTitle }: { title?: string } = {}) {
           </div>
         )}
       </div>
-      <PaletteButton variant="phone" />
+      <PaletteButton />
       <InboxBell size="icon-touch" className="[&_svg]:size-5" />
     </header>
   )

@@ -43,11 +43,10 @@ afterEach(() => {
 })
 
 describe("an edition's navigation slots", () => {
-  it("replaces the name in the sidebar", async () => {
+  it("adds its own to the sidebar", async () => {
     screenWidth(1400)
     const nav = await openNav()
     expect(nav.getByText("sidebar slot")).toBeVisible()
-    expect(nav.queryByRole("group", { name: /^Workspace:/ })).toBeNull()
   })
 
   it("adds its own to the rail", async () => {

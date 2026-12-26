@@ -55,6 +55,10 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Changed
 
+- The sidebar groups its pages by task, under Respond, Explore, Agents and Manage.
+  Items with a list under them can be closed and so can Manage, and the browser remembers it. A closed item shows how many things it holds, and a mark if one of them has a problem.
+  The search button is gone from the sidebar; Ctrl+K or Cmd+K opens the search on every page.
+  Only the Enterprise edition shows the workspace's name there.
 - On the Alerts page, a service links to its place in the service directory, and an alert's labels and annotations link the web addresses in them, such as a runbook's.
 - Folder access given to a user group now follows the group, not its name, so renaming a group keeps its members' access.
   Access that was given by a group's name moves to the group when the server is updated.

@@ -80,6 +80,27 @@ describe("the workspace switcher", () => {
     expect(rows[1]).not.toHaveAttribute("aria-current")
   })
 
+  it("names the only workspace and offers no list", async () => {
+    screenWidth(1400)
+    renderApp("/agents", {
+      base: "/w/payments",
+      routes: {
+        "GET /instance": { workspace_mode: "single" },
+        "GET /me/workspaces": {
+          workspaces: [workspace("payments", "Payments", "admin")],
+          ask: [],
+        },
+      },
+    })
+    const nav = await mainNav()
+    expect(
+      await within(nav).findByRole("group", { name: "Workspace: Payments" })
+    ).toBeVisible()
+    expect(
+      within(nav).queryByRole("button", { name: /^Workspace:/ })
+    ).toBeNull()
+  })
+
   it("offers Manage workspaces only to a Superuser", async () => {
     screenWidth(1400)
     const { user } = inPayments()

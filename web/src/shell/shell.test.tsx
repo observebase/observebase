@@ -6,7 +6,7 @@ import { fixture } from "@/test/api-fixtures"
 import { FakeEventSource } from "@/test/fake-event-source"
 import { must } from "@/test/must"
 import { screenWidth } from "@/test/screen-width"
-import { ada, asRole, problem, renderApp, type Routes } from "@/test/web-app"
+import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
 
 import { usePaletteStore } from "./palette-store"
 import { useSidebarStore } from "./sidebar-store"
@@ -102,7 +102,12 @@ async function mainNav() {
 }
 
 beforeEach(() => {
-  useSidebarStore.setState({ collapsed: false, sheetOpen: false, width: 248 })
+  useSidebarStore.setState({
+    closed: [],
+    collapsed: false,
+    sheetOpen: false,
+    width: 248,
+  })
   usePaletteStore.setState({ open: false })
 })
 
@@ -169,35 +174,68 @@ describe("sidebar on a wide screen", () => {
       await within(nav).findByText("Checkout overview")
     ).toBeInTheDocument()
     expect(
-      within(nav).getByRole("group", { name: "Workspace" })
+      within(nav).getByRole("group", { name: "Manage" })
     ).toBeInTheDocument()
   })
 
-  it("names the only workspace and offers no switcher", async () => {
-    renderApp("/agents", {
-      principal: { ...ada, manages_install: true },
-      routes: {
-        "GET /instance": { workspace_mode: "single" },
-        "GET /me/workspaces": {
-          workspaces: [
-            {
-              slug: "default",
-              name: "Acme",
-              role: "admin",
-              state: "active",
-              url: "http://localhost/w/default/",
-            },
-          ],
-          ask: [],
-        },
-      },
+  it("groups the pages by task and keeps search out of the sidebar", async () => {
+    app("/agents")
+    const nav = within(await mainNav())
+    const pages = (name: string) =>
+      within(nav.getByRole("group", { name }))
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+    expect(pages("Respond")).toEqual(
+      expect.arrayContaining(["/alerts", "/observations"])
+    )
+    expect(pages("Agents")).toEqual(["/agents", "/knowledge"])
+    expect(nav.queryByRole("button", { name: "Search or jump to" })).toBeNull()
+  })
+
+  it("closes an item with items under it, says what it hides, and remembers it", async () => {
+    const down = fixture(componentSchemas.DatasourceStatus, {
+      uid: "loki-down",
+      name: "Loki down",
+      type: "loki",
+      healthy: false,
+      message: "refused",
+    })
+    const { user } = app("/logs/loki", {
+      "GET /datasources": pageOf("datasources", [
+        { ...loki, healthy: true },
+        down,
+      ]),
     })
     const nav = within(await mainNav())
-    expect(
-      await nav.findByRole("group", { name: "Workspace: Acme" })
-    ).toHaveTextContent("Acme")
-    expect(nav.queryByRole("button", { name: /^Workspace:/ })).toBeNull()
-    expect(screen.queryByText(/manage workspaces/i)).toBeNull()
+    const toggle = await nav.findByRole("button", { name: "Log sources" })
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    await user.click(toggle)
+    expect(nav.queryByRole("list", { name: "Log sources" })).toBeNull()
+    const closed = nav.getByRole("button", {
+      name: "Log sources, 2, 1 unavailable",
+    })
+    expect(closed).toHaveAttribute("aria-expanded", "false")
+    expect(nav.getByRole("link", { name: "Logs" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    )
+    expect(localStorage.getItem("observebase-sidebar-closed")).toBe('["/logs"]')
+    await user.click(closed)
+    expect(nav.getByRole("list", { name: "Log sources" })).toBeInTheDocument()
+    expect(localStorage.getItem("observebase-sidebar-closed")).toBeNull()
+  })
+
+  it("closes the pages to manage, and marks them when one is open", async () => {
+    const { user } = app("/trash")
+    const nav = within(await mainNav())
+    await user.click(nav.getByRole("button", { name: "Manage" }))
+    expect(nav.queryByRole("link", { name: "Settings" })).toBeNull()
+    expect(nav.getByRole("button", { name: "Manage" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    )
+    await user.click(nav.getByRole("button", { name: "Manage" }))
+    expect(nav.getByRole("link", { name: "Settings" })).toBeInTheDocument()
   })
 
   it("shows each source's logo and no language, and marks an unavailable one", async () => {
@@ -246,6 +284,8 @@ describe("sidebar on a wide screen", () => {
     await within(list).findByRole("link", {
       name: "Checkout slow since deploy",
     })
+    const parent = within(nav).getByRole("link", { name: "Observations" })
+    parent.focus()
     open = []
     const stream = must(
       FakeEventSource.open().find((source) => source.url.endsWith("/stream"))
@@ -265,9 +305,10 @@ describe("sidebar on a wide screen", () => {
         within(nav).queryByRole("link", { name: "Checkout slow since deploy" })
       ).not.toBeInTheDocument()
     )
+    expect(parent).toHaveFocus()
   })
 
-  it("hides workspace pages from a Viewer", async () => {
+  it("hides the pages for Admins from a Viewer", async () => {
     app("/agents", {}, "viewer")
     const nav = await mainNav()
     expect(
@@ -385,13 +426,20 @@ describe("sidebar on a medium screen", () => {
 })
 
 describe("phone bar", () => {
-  it("opens the menu sheet and the palette", async () => {
+  it("opens the menu sheet", async () => {
     screenWidth(600)
     const { user } = app()
     await user.click(await screen.findByRole("button", { name: "Menu" }))
-    const sheet = await screen.findByRole("dialog", { name: "Menu" })
+    expect(
+      await screen.findByRole("dialog", { name: "Menu" })
+    ).toBeInTheDocument()
+  })
+
+  it("opens the palette", async () => {
+    screenWidth(600)
+    const { user } = app()
     await user.click(
-      within(sheet).getByRole("button", { name: "Search or jump to" })
+      await screen.findByRole("button", { name: "Search or jump to" })
     )
     expect(
       await screen.findByRole("dialog", { name: "Search or jump to" })

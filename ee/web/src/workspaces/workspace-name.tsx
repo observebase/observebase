@@ -1,5 +1,5 @@
-import { useWorkspaces } from "./use-workspaces"
-import { WorkspaceMark } from "./workspace-mark"
+import { useWorkspaces } from "@/workspaces/use-workspaces"
+import { WorkspaceMark } from "@/workspaces/workspace-mark"
 
 export function WorkspaceName() {
   const { isPending, current } = useWorkspaces()

@@ -1,4 +1,7 @@
 import { create } from "zustand"
+import * as z from "zod/mini"
+
+import { parseJson } from "@/lib/parse"
 
 import {
   clampSidebarWidth,
@@ -8,6 +11,9 @@ import {
 
 const widthKey = "observebase-sidebar-width"
 const collapsedKey = "observebase-sidebar-collapsed"
+const closedKey = "observebase-sidebar-closed"
+
+const storedClosed = z.array(z.string())
 
 function read(key: string): string | null {
   try {
@@ -29,16 +35,19 @@ function write(key: string, value: string | null) {
 type SidebarState = {
   width: number
   collapsed: boolean
+  closed: readonly string[]
   sheetOpen: boolean
   setWidth: (width: number) => void
   resetWidth: () => void
   setCollapsed: (collapsed: boolean) => void
+  toggleClosed: (part: string) => void
   setSheetOpen: (open: boolean) => void
 }
 
 export const useSidebarStore = create<SidebarState>((set, get) => ({
   width: parseStoredWidth(read(widthKey)),
   collapsed: read(collapsedKey) === "true",
+  closed: parseJson(storedClosed, read(closedKey), []),
   sheetOpen: false,
   setWidth: (width) => {
     const next = clampSidebarWidth(width)
@@ -49,6 +58,13 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
   setCollapsed: (collapsed) => {
     write(collapsedKey, collapsed ? "true" : null)
     set({ collapsed })
+  },
+  toggleClosed: (part) => {
+    const closed = get().closed.includes(part)
+      ? get().closed.filter((other) => other !== part)
+      : [...get().closed, part]
+    write(closedKey, closed.length === 0 ? null : JSON.stringify(closed))
+    set({ closed })
   },
   setSheetOpen: (sheetOpen) => set({ sheetOpen }),
 }))

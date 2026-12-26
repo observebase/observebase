@@ -439,6 +439,8 @@ paths:
     $ref: "./paths/observations.yaml#/observations-id-blocks"
   /observations/{id}/blocks/preview:
     $ref: "./paths/observations.yaml#/observations-id-blocks-preview"
+  /observations/{id}/edits:
+    $ref: "./paths/observation-edits.yaml#/observations-id-edits"
   /observations/{id}/layout:
     $ref: "./paths/observations.yaml#/observations-id-layout"
   /blocks/{id}:
@@ -736,6 +738,10 @@ components:
           type: string
         code:
           type: string
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         state:
           type: string
           description: The state of the object, when the refusal depends on it.
@@ -806,6 +812,10 @@ components:
           type: string
         code:
           type: string
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         issues:
           type: array
           items:
@@ -4047,6 +4057,10 @@ components:
         code:
           type: string
           enum: [restricted_content]
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         datasource:
           type: string
           description: The uid of the Admins-only datasource the content reads.
@@ -6846,6 +6860,10 @@ components:
           type: string
         code:
           type: string
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         ref:
           type: string
           description: The query that failed, when one query's run failed.
@@ -9961,6 +9979,10 @@ components:
         code:
           type: string
           enum: [invalid_transition]
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         state:
           type: string
         allowed_actions:
@@ -15620,6 +15642,10 @@ components:
         code:
           type: string
           enum: [version_conflict]
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         current:
           $ref: "#/components/schemas/ObservationBlock"
     CreateObservationRequest:
@@ -15735,6 +15761,120 @@ components:
         follow_page:
           type: boolean
           description: Clears a panel block's own range, so it follows the observation's. Don't send it with `body`.
+    EditObservationRequest:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: The changes, applied in order. Each names another block.
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/AddBlockChange"
+              - $ref: "#/components/schemas/UpdateBlockChange"
+              - $ref: "#/components/schemas/RemoveBlockChange"
+        layout:
+          type: array
+          maxItems: 100
+          description: The page order after the changes, as in `PUT /observations/{id}/layout`. Leave it out to keep the order.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id:
+                type: string
+                description: A block's id, or the `temp_id` of an added one.
+              width:
+                $ref: "#/components/schemas/ObservationBlockWidth"
+              height:
+                $ref: "#/components/schemas/ObservationBlockHeight"
+    AddBlockChange:
+      type: object
+      additionalProperties: false
+      required: [action, temp_id, kind, body]
+      properties:
+        action:
+          type: string
+          enum: [add]
+        temp_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: A name the caller chooses. The answer maps it to the block's id.
+        kind:
+          type: string
+          enum: [text, panel]
+        body:
+          type: object
+          additionalProperties: true
+          description: As in `POST /observations/{id}/blocks`.
+        width:
+          $ref: "#/components/schemas/ObservationBlockWidth"
+        height:
+          $ref: "#/components/schemas/ObservationBlockHeight"
+        position:
+          type: integer
+          minimum: 0
+          description: Where to insert the block; at the end by default.
+        after:
+          type: string
+          description: Instead of `position`, the block to insert it after. An id, or the `temp_id` of an earlier change.
+    UpdateBlockChange:
+      type: object
+      additionalProperties: false
+      required: [action, id, version, body]
+      properties:
+        action:
+          type: string
+          enum: [update]
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        body:
+          type: object
+          additionalProperties: true
+          description: Only for `text` and `panel` blocks (`body_not_editable` otherwise).
+    RemoveBlockChange:
+      type: object
+      additionalProperties: false
+      required: [action, id, version]
+      properties:
+        action:
+          type: string
+          enum: [remove]
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+    EditedObservation:
+      type: object
+      additionalProperties: false
+      required: [blocks, ids, updated_at]
+      properties:
+        blocks:
+          type: array
+          description: The added and updated blocks, in page order.
+          items:
+            $ref: "#/components/schemas/ObservationBlock"
+        ids:
+          type: object
+          additionalProperties:
+            type: string
+            format: uuid
+          description: The id of each added block, by its `temp_id`.
+        updated_at:
+          type: string
+          format: date-time
+          description: When the observation last changed.
     ObservationLayoutRequest:
       type: object
       additionalProperties: false

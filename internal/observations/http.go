@@ -283,6 +283,7 @@ func (h *Handler) Register(api auth.Routes) {
 	api.POST("/observations/:id/dashboard", auth.RoleViewer, auth.Write, h.makeObservationDashboard)
 	api.POST("/blocks/:id/dashboard", auth.RoleViewer, auth.Write, h.makeBlockDashboard)
 	api.POST("/observations/:id/blocks", auth.RoleViewer, auth.Write, h.addBlock)
+	api.POST("/observations/:id/edits", auth.RoleViewer, auth.Write, h.editPage)
 	api.PUT("/observations/:id/layout", auth.RoleViewer, auth.Write, h.arrange)
 	api.PATCH("/blocks/:id", auth.RoleViewer, auth.Write, h.updateBlock)
 	api.DELETE("/blocks/:id", auth.RoleViewer, auth.Write, h.removeBlock)

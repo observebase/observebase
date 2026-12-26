@@ -510,7 +510,7 @@ describe("text the server did not write", () => {
       expect(added).toBe(
         kind === "custom_agent"
           ? "\n\nYou are a custom agent. Its name, instructions and scope are in the first message."
-          : ""
+          : "\n\nYou are Observer, the SRE agent of Observebase."
       )
     }
   )

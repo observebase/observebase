@@ -65,7 +65,7 @@ func (r *Registry) refusalFor(ctx context.Context, owner auth.Principal, t Tool)
 	case t.UserOnly && owner.Kind != auth.KindUser:
 		return t.Name + " needs a user as the owner, and this owner is a service account"
 	case mcpSourceTools[t.Name] && r.switchedOff(ctx, t.Name):
-		return t.Name + " reaches MCP sources, and they are off in this workspace"
+		return t.Name + " reaches MCP sources, and they are turned off"
 	case mcpSourceTools[t.Name] && !r.ownerReadsASource(ctx, owner):
 		return t.Name + " reaches MCP sources, and no source is open to its owner"
 	}

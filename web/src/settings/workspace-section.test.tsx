@@ -262,6 +262,26 @@ describe("Workspace settings", () => {
     expect(calls("PATCH", "/workspace")).toHaveLength(0)
   })
 
+  it("never sends a name that the edition does not show", async () => {
+    delete edition.namesWorkspace
+    const { user, calls, queryClient } = open(
+      { "PATCH /workspace/settings": acme },
+      "general"
+    )
+    const retention = await screen.findByLabelText("Activity log")
+    await user.clear(retention)
+    await user.type(retention, "30")
+    queryClient.setQueryData(workspaceSettingsQuery().queryKey, {
+      ...acme,
+      name: "Acme prod",
+    })
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    await waitFor(() =>
+      expect(calls("PATCH", "/workspace/settings")).toHaveLength(1)
+    )
+    expect(calls("PATCH", "/workspace")).toHaveLength(0)
+  })
+
   it("renames only after the settings were saved", async () => {
     const { user, calls } = open(
       {

@@ -481,8 +481,8 @@ func TestADraftThatCannotBeWrittenSaysWhy(t *testing.T) {
 		"no model":            {failing(tools.ErrDraftUnavailable), nil, drafts.Failure{Code: "agent_unavailable", Error: "No model is connected, so Ask is off."}},
 		"an unexpected error": {failing(errors.New("secret")), nil, drafts.Failure{Code: "internal", Error: "internal error"}},
 		"a panic":             {&writer{}, nil, drafts.Failure{Code: "internal", Error: "internal error"}},
-		"an agent turned off": {answering("up"), func(c *drafts.JobsConfig) { c.On = func(context.Context) bool { return false } }, drafts.Failure{Code: "agent_off", Error: "the built-in agent is off in this workspace"}},
-		"a person who left":   {answering("up"), func(c *drafts.JobsConfig) { c.Principals = people{err: auth.ErrPrincipalGone} }, drafts.Failure{Code: "forbidden_role", Error: "you no longer have access to this workspace"}},
+		"an agent turned off": {answering("up"), func(c *drafts.JobsConfig) { c.On = func(context.Context) bool { return false } }, drafts.Failure{Code: "agent_off", Error: "the built-in agent is off"}},
+		"a person who left":   {answering("up"), func(c *drafts.JobsConfig) { c.Principals = people{err: auth.ErrPrincipalGone} }, drafts.Failure{Code: "forbidden_role", Error: "you no longer have access"}},
 		"a failed lookup":     {answering("up"), func(c *drafts.JobsConfig) { c.Principals = people{err: errors.New("down")} }, drafts.Failure{Code: "internal", Error: "internal error"}},
 	} {
 		tune := tc.tune

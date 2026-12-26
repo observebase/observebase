@@ -114,11 +114,14 @@ function SettingsForm({
   const saved = formOf(workspace)
   const form = draft ?? saved
   const fields = fieldsOf(workspace)
-  const problems = problemsOf(workspace, form, partFields[part])
-  const change = changeOf(workspace, form, partFields[part])
+  const shown = partFields[part].filter(
+    (id) => id !== "name" || edition.namesWorkspace
+  )
+  const problems = problemsOf(workspace, form, shown)
+  const change = changeOf(workspace, form, shown)
   const blocked = Object.keys(problems).length > 0
   const guard = useDiscardGuard({
-    unsaved: partFields[part].some((id) => form[id] !== saved[id]),
+    unsaved: shown.some((id) => form[id] !== saved[id]),
     title:
       part === "general"
         ? "Discard changes to the settings?"

@@ -62,7 +62,7 @@ func (s *Service) SetDefaultModel(ctx context.Context, id *string) error {
 		}
 		chosen, ok := entryWhere(offered, func(e catalogue.Entry) bool { return e.ID == *id })
 		if !ok {
-			return &InvalidError{Fields: []config.FieldError{{Field: "model", Message: "is not a model this workspace offers"}}}
+			return &InvalidError{Fields: []config.FieldError{{Field: "model", Message: "is not a model you can choose"}}}
 		}
 		stored = chosen.Stored()
 	}

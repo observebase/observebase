@@ -53,7 +53,7 @@ const consequences: Partial<Record<UserAction, string>> = {
   grant_superuser:
     "A Superuser reaches everything on this server: every setting, and other people's private chats, runs and My Dashboards.",
   revoke_superuser:
-    "They keep the role that an Admin gave them and lose access to everything else.",
+    "They keep their own role and lose access to everything else.",
 }
 
 function title(action: UserAction, user: User, workspace: string | null) {

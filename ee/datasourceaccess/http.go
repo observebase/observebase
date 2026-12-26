@@ -26,7 +26,7 @@ func NewHandler(service *Service, core *workspaces.Service) *Handler {
 
 func (h *Handler) Register(api extension.Routes) {
 	api.GET("/datasources/:uid/user-groups", extension.RoleAdmin, extension.Read, h.get)
-	api.PUT("/datasources/:uid/user-groups", extension.RoleAdmin, extension.BrowserOnly, h.set)
+	api.PUT("/datasources/:uid/user-groups", extension.RoleAdmin, extension.BrowserOnly, extension.RequireUser, h.set)
 }
 
 type groupJSON struct {

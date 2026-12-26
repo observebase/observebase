@@ -25,7 +25,7 @@ func NewHandler(service *Service, core *workspaces.Service) *Handler {
 
 func (h *Handler) Register(api extension.Routes) {
 	api.GET("/action-approval-rules", extension.RoleAdmin, extension.Read, h.get)
-	api.PUT("/action-approval-rules", extension.RoleAdmin, extension.BrowserOnly, h.replace)
+	api.PUT("/action-approval-rules", extension.RoleAdmin, extension.BrowserOnly, extension.RequireUser, h.replace)
 }
 
 type rulesJSON struct {

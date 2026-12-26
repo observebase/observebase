@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
 	"github.com/observebase/observebase/internal/actionrequests"
@@ -77,6 +78,8 @@ const (
 const MaxActionApprovers = actionrequests.MaxApprovers
 
 const SignInCallbackPath = auth.SignInCallbackPath
+
+func RequireUser(c *gin.Context) { auth.RequireUser(c) }
 
 func PrincipalFrom(ctx context.Context) (Principal, bool) {
 	return auth.FromContext(ctx)

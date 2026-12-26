@@ -186,10 +186,10 @@ func TestAnAdminReadsAndReplacesTheGroupsOverTheAPI(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	logger, _ := extensiontest.NewLogger()
-	routes := func(role extension.Role) http.Handler {
-		return extensiontest.Serve(extension.Principal{Role: role}, NewHandler(e.Service, extensiontest.Workspaces(t, e.d, logger)))
+	routes := func(p extension.Principal) http.Handler {
+		return extensiontest.Serve(p, NewHandler(e.Service, extensiontest.Workspaces(t, e.d, logger)))
 	}
-	admin := routes(extension.RoleAdmin)
+	admin := routes(extension.Principal{Kind: "user", Role: extension.RoleAdmin})
 	e.datasource(workspaces.First, "orders", "admins")
 	e.datasource(workspaces.First, "open", "everyone")
 	payments, search := e.group(workspaces.First, "payments"), e.group(workspaces.First, "search")
@@ -238,9 +238,12 @@ func TestAnAdminReadsAndReplacesTheGroupsOverTheAPI(t *testing.T) {
 		t.Errorf("PUT under a lapsed license = %d %s", status, body)
 	}
 	for _, method := range []string{http.MethodGet, http.MethodPut} {
-		if status, _ := send(routes(extension.RoleEditor), method, "orders", ids()); status != http.StatusForbidden {
+		if status, _ := send(routes(extension.Principal{Kind: "user", Role: extension.RoleEditor}), method, "orders", ids()); status != http.StatusForbidden {
 			t.Errorf("%s for an Editor = %d", method, status)
 		}
+	}
+	if status, body := send(routes(extension.Principal{Kind: "service_account", Role: extension.RoleAdmin}), http.MethodPut, "orders", ids()); status != http.StatusForbidden || !strings.Contains(body, "service accounts cannot") {
+		t.Errorf("PUT with the key of an Admin = %d %s", status, body)
 	}
 	changes := e.d.AuditEvents(t, actionChange)
 	if len(changes) != 2 || changes[0].Outcome != "success" || changes[0].Data["uid"] != "orders" {

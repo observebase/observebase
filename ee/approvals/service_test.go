@@ -116,6 +116,18 @@ func TestARuleForOneSourceLeavesTheOthersAlone(t *testing.T) {
 	}
 }
 
+func TestAKeyReadsTheRulesAndNeverChangesThem(t *testing.T) {
+	e := newEnv(t)
+	key := extension.Principal{Kind: "service_account", ID: uuid.NewString(), Name: "ci", Role: extension.RoleAdmin}
+	e.api = extensiontest.Serve(key, NewHandler(e.service, extensiontest.Workspaces(t, e.d, slog.New(slog.DiscardHandler))))
+	if status, body := e.send(http.MethodGet, ""); status != http.StatusOK {
+		t.Errorf("GET = %d %s", status, body)
+	}
+	if status, body := e.send(http.MethodPut, `{"revision":0,"rules":[]}`); status != http.StatusForbidden || !strings.Contains(body, "service accounts cannot") {
+		t.Errorf("PUT = %d %s", status, body)
+	}
+}
+
 func TestAChangeThatCannotBeFollowedIsRefused(t *testing.T) {
 	e := newEnv(t)
 	rule := func(fields string) string {

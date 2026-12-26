@@ -115,7 +115,7 @@ func takeChat(ctx context.Context, conversations Conversations, q *dbsqlc.Querie
 
 func openNewChat(ctx context.Context, conversations Conversations, q *dbsqlc.Queries, owner string, ownerID pgtype.UUID, subject chatSubject) (chatSlot, error) {
 	id := pgtype.UUID{Bytes: uuid.New(), Valid: true}
-	opening := ChatOpening{ID: id, OwnerKind: owner, OwnerID: ownerID, DashboardID: subject.dashboard, ObservationID: subject.observation, Scope: scopeColumn(ctx)}
+	opening := ChatOpening{ID: id, OwnerKind: owner, OwnerID: ownerID, DashboardID: subject.dashboard, ObservationID: subject.observation, Scope: chatScopeColumn(ctx)}
 	if err := conversations.OpenChat(ctx, q, opening); err != nil {
 		return chatSlot{}, fmt.Errorf("create chat: %w", err)
 	}

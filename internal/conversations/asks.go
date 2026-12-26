@@ -411,11 +411,15 @@ func promptOf(body string, agents []Mention, rows agentRows) string {
 }
 
 func startRefusal(err error) *RunRefusal {
-	if errors.Is(err, errA2AUnavailable) {
+	if errors.Is(err, errA2AUnavailable) || errors.Is(err, revisions.ErrAssigneeUnavailable) {
 		return &RunRefusal{Code: RefusalAgentUnavailable, Message: revisions.ErrAssigneeUnavailable.Error()}
 	}
-	if errors.Is(err, revisions.ErrModelUnpriced) {
-		return &RunRefusal{Code: revisions.CodeModelUnpriced, Message: err.Error()}
+	var refusal *revisions.AgentRefusal
+	if errors.As(err, &refusal) {
+		return &RunRefusal{Code: refusal.Code, Message: refusal.Message}
+	}
+	if code, ok := revisions.ChoiceCode(err); ok {
+		return &RunRefusal{Code: code, Message: err.Error()}
 	}
 	return capRefusal(err)
 }
@@ -464,7 +468,13 @@ func (r *ask) enqueue(q *dbsqlc.Queries, thread Thread, message Message, agent r
 		return revisions.Run{}, err
 	}
 	if picked.Valid {
-		ctx = revisions.WithPickedAgent(ctx, picked)
+		scope, err := r.asks.service.askRunScope(ctx, r.by, picked)
+		if err != nil {
+			return revisions.Run{}, err
+		}
+		if ctx, err = r.asks.queue.WithAskedAgent(revisions.WithPickedAgent(ctx, picked), scope); err != nil {
+			return revisions.Run{}, err
+		}
 	}
 	return r.asks.queue.EnqueueAssignedInvestigate(ctx, q, params)
 }

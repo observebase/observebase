@@ -463,7 +463,7 @@ LEFT JOIN LATERAL (
       AND ((l.kind = 'builtin' AND (r.agent_id IS NULL OR r.agent_id = l.id) AND r.origin IN ('user', 'mention')
           AND ($1::boolean OR (r.requested_by_kind = $2::text AND r.requested_by_id = $3::uuid)))
         OR (l.kind = 'service_account' AND $4::boolean AND r.agent_id = l.id)
-        OR (l.kind IN ('custom', 'mcp', 'a2a') AND r.agent_id = l.id))
+        OR (l.kind IN ('custom', 'mcp', 'a2a') AND r.agent_id = l.id AND r.input #> '{scope,agent,asked}' IS NULL))
   ORDER BY r.created_at DESC, r.id DESC LIMIT 1
 ) lr ON true
 LEFT JOIN LATERAL (

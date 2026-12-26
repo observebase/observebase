@@ -249,6 +249,9 @@ func StartReplyFor(err error) Reply {
 	if errors.As(err, &invalid) {
 		return Reply{Status: http.StatusBadRequest, Code: "invalid_request", Message: invalid.Error()}
 	}
+	if reply, refused := refusalReplyFor(err); refused {
+		return reply
+	}
 	if reply, known := failureReplyFor(err); known {
 		return reply
 	}

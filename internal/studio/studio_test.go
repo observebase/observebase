@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,20 +52,21 @@ func (f fakePrincipals) Principal(_ context.Context, _ auth.PrincipalKind, id st
 }
 
 type env struct {
-	t        *testing.T
-	d        *dbtest.Database
-	service  *Service
-	notes    *observations.Service
-	users    map[string]auth.Principal
-	hidden   map[string]bool
-	tools    fakeTools
-	choice   error
-	racing   *racingObservations
-	runs     *fakeRuns
-	known    fakePrincipals
-	lookup   error
-	members  Principals
-	unpriced bool
+	t          *testing.T
+	d          *dbtest.Database
+	service    *Service
+	notes      *observations.Service
+	users      map[string]auth.Principal
+	hidden     map[string]bool
+	unreadable map[string][]string
+	tools      fakeTools
+	choice     error
+	racing     *racingObservations
+	runs       *fakeRuns
+	known      fakePrincipals
+	lookup     error
+	members    Principals
+	unpriced   bool
 }
 
 type racingObservations struct {
@@ -84,7 +86,7 @@ func (r *racingObservations) CreateWith(ctx context.Context, by auth.Principal, 
 func newEnv(t *testing.T) *env {
 	d := dbtest.New(t)
 	access := folders.NewAccess(d.DB)
-	e := &env{t: t, d: d, users: map[string]auth.Principal{}, hidden: map[string]bool{}, tools: fakeTools{refuse: map[string]string{}}}
+	e := &env{t: t, d: d, users: map[string]auth.Principal{}, hidden: map[string]bool{}, unreadable: map[string][]string{}, tools: fakeTools{refuse: map[string]string{}}}
 	e.notes = observations.New(d.DB, access, nil, links.Base{}, slog.Default())
 	e.racing = &racingObservations{Observations: e.notes}
 	principals := fakePrincipals{}
@@ -107,8 +109,8 @@ func newEnv(t *testing.T) *env {
 		}),
 		Runs:      e.runs,
 		AgentRuns: revisions.NewService(d.DB, slog.New(slog.DiscardHandler)),
-		DatasourceReadable: func(_ context.Context, _ auth.Principal, uid string) bool {
-			return uid != "gone" && !e.hidden[uid]
+		DatasourceReadable: func(_ context.Context, by auth.Principal, uid string) bool {
+			return uid != "gone" && !e.hidden[uid] && !slices.Contains(e.unreadable[by.Name], uid)
 		},
 		Choice: func(context.Context, *string, *string) (string, error) { return "", e.choice },
 		Priced: func(context.Context, *string) (bool, error) { return !e.unpriced, nil },
@@ -124,6 +126,10 @@ func newEnv(t *testing.T) *env {
 		principals[id] = who
 	}
 	return e
+}
+
+func (e *env) admitOwn(id string) error {
+	return e.service.Admit(e.t.Context(), revisions.AgentScope{ID: id}, auth.Principal{})
 }
 
 type principalsFunc func(context.Context, auth.PrincipalKind, string) (auth.Principal, error)
@@ -688,7 +694,7 @@ func TestAnAgentWhoseModelLostItsPriceDoesNotRunAndIsNotStopped(t *testing.T) {
 	_, err := e.service.RunNow(t.Context(), e.users["Ed"], e.id(a))
 	wantInvalid(t, err, CodeModelUnpriced)
 	var refusal *revisions.CustomAgentRefusal
-	if err := e.service.Admit(t.Context(), a.ID); !errors.As(err, &refusal) || !strings.Contains(refusal.Message, "no price") {
+	if err := e.admitOwn(a.ID); !errors.As(err, &refusal) || !strings.Contains(refusal.Message, "no price") {
 		t.Errorf("admit: %v, want a refusal naming the missing price", err)
 	}
 	if len(e.runs.started) != 0 {
@@ -698,7 +704,7 @@ func TestAnAgentWhoseModelLostItsPriceDoesNotRunAndIsNotStopped(t *testing.T) {
 	if got, _ := e.service.Get(t.Context(), e.users["Ed"], e.id(a)); got.State != StateActive {
 		t.Errorf("state %v, want active: a missing price is not lost access", got.State)
 	}
-	if err := e.service.Admit(t.Context(), a.ID); err != nil {
+	if err := e.admitOwn(a.ID); err != nil {
 		t.Errorf("admit once priced: %v", err)
 	}
 }

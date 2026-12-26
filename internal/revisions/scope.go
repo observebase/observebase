@@ -51,15 +51,86 @@ func checkSignal(raw string) (string, error) {
 }
 
 type AgentScope struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Tools      []string `json:"tools"`
-	FolderIDs  []string `json:"folder_ids,omitempty"`
-	CostCapUSD float64  `json:"cost_cap_usd"`
-	TriggerID  string   `json:"trigger_id,omitempty"`
-	Hop        int      `json:"hop,omitempty"`
-	AlertID    string   `json:"alert_id,omitempty"`
-	A2A        bool     `json:"a2a,omitempty"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Tools          []string `json:"tools"`
+	DatasourceUIDs []string `json:"datasource_uids,omitempty"`
+	FolderIDs      []string `json:"folder_ids,omitempty"`
+	CostCapUSD     float64  `json:"cost_cap_usd"`
+	TriggerID      string   `json:"trigger_id,omitempty"`
+	Hop            int      `json:"hop,omitempty"`
+	AlertID        string   `json:"alert_id,omitempty"`
+	A2A            bool     `json:"a2a,omitempty"`
+	Asked          bool     `json:"asked,omitempty"`
+	Model          *string  `json:"-"`
+	Effort         *string  `json:"-"`
+}
+
+const CodeOutsideAgentScope = "outside_agent_scope"
+
+func (a *AgentScope) narrow(chosen []string) []string {
+	if a == nil || !a.Asked || len(a.DatasourceUIDs) == 0 {
+		return chosen
+	}
+	if shared := sharedNames(a.DatasourceUIDs, chosen); len(shared) > 0 {
+		return shared
+	}
+	return a.DatasourceUIDs
+}
+
+func (a *AgentScope) choice(model, effort *string) (*string, *string) {
+	switch {
+	case a == nil || !a.Asked:
+		return model, effort
+	case a.Model != nil:
+		return a.Model, a.Effort
+	case a.Effort != nil:
+		return model, a.Effort
+	}
+	return model, effort
+}
+
+func (s Scope) forAgent(ctx context.Context, agent AgentScope) (Scope, error) {
+	s.Agent = &agent
+	chosen := unionNames(s.DatasourceUIDs, contextDatasources(contextFrom(ctx)))
+	if agent.Asked && len(agent.DatasourceUIDs) > 0 && len(chosen) > 0 && len(sharedNames(agent.DatasourceUIDs, chosen)) == 0 {
+		return Scope{}, &AgentRefusal{Code: CodeOutsideAgentScope, Message: agent.Name + " uses none of the datasources chosen for this question; choose one it uses, or choose none"}
+	}
+	return s, nil
+}
+
+func sharedNames(all, some []string) []string {
+	var shared []string
+	for _, name := range all {
+		if slices.Contains(some, name) {
+			shared = append(shared, name)
+		}
+	}
+	return shared
+}
+
+func askedAgentOf(ctx context.Context) *AgentScope {
+	if agent, ok := AgentScopeOf(ctx); ok && agent.Asked {
+		return &agent
+	}
+	return nil
+}
+
+func (s *Service) WithAskedAgent(ctx context.Context, agent AgentScope) (context.Context, error) {
+	ctx = WithAgent(ctx, agent)
+	if agent.Model != nil || agent.Effort != nil {
+		sent := choiceOf(ctx)
+		model, effort := agent.choice(httpapi.OptionalString(sent.Model), httpapi.OptionalString(sent.Effort))
+		var err error
+		if ctx, err = s.WithRequestedChoice(ctx, model, effort); err != nil {
+			return ctx, err
+		}
+	}
+	scope, err := scopeFrom(ctx).forAgent(ctx, agent)
+	if err != nil {
+		return ctx, err
+	}
+	return WithScope(ctx, scope), nil
 }
 
 func (s Scope) empty() bool {
@@ -112,6 +183,14 @@ func scopeFrom(ctx context.Context) Scope {
 
 func scopeColumn(ctx context.Context) []byte {
 	return encodeScope(scopeFrom(ctx))
+}
+
+func chatScopeColumn(ctx context.Context) []byte {
+	scope := scopeFrom(ctx)
+	if askedAgentOf(ctx) != nil {
+		scope.Agent = nil
+	}
+	return encodeScope(scope)
 }
 
 func encodeScope(scope Scope) []byte {
@@ -338,7 +417,10 @@ func (s *Service) startScope(ctx context.Context, by auth.Principal, req StartRe
 		scope.Signal = signal
 	}
 	if agent, ok := AgentScopeOf(ctx); ok {
-		scope.Agent = &agent
+		var err error
+		if scope, err = scope.forAgent(ctx, agent); err != nil {
+			return ctx, err
+		}
 	}
 	return WithScope(ctx, scope), nil
 }

@@ -116,7 +116,7 @@ func (s *Service) admit(ctx context.Context, c Claimant, row Run) (Request, admi
 		s.logger.ErrorContext(ctx, "check agent request requester access", logattrs.Failure("agent_requester_access_failed", err, logAttrs(row)...)...)
 		return Request{}, s.checkFailedAdmission(ctx, row, checkRequesterAccess, err)
 	}
-	switch refused, err := s.admitCustomAgent(ctx, row); {
+	switch refused, err := s.admitCustomAgent(ctx, row, requester); {
 	case refused != nil:
 		s.finishLogged(ctx, row, *refused)
 		return Request{}, settled
@@ -430,7 +430,7 @@ func RequestOf(row Run) Request {
 
 		AsOf: optionalTime(row.Input.AsOf),
 
-		DatasourceUIDs: unionNames(scope.DatasourceUIDs, contextDatasources(refs)),
+		DatasourceUIDs: scope.Agent.narrow(unionNames(scope.DatasourceUIDs, contextDatasources(refs))),
 		Services:       unionNames(scope.Services, contextServices(refs)),
 		CustomAgent:    scope.Agent,
 		Context:        refs,

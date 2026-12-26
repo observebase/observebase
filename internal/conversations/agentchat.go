@@ -76,7 +76,7 @@ func (a *Asks) pickCustomAgent(ctx context.Context, by auth.Principal, agent dbs
 	if err != nil {
 		return ctx, err
 	}
-	ctx, _, err = a.service.responderRun(ctx, by, picked)
+	ctx, _, err = a.responderAssignee(ctx, by, &picked)
 	return ctx, err
 }
 

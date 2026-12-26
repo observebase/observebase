@@ -50,7 +50,6 @@ import { threadPlace, ungated, type GateInput } from "@/conversation/delivery"
 import {
   answerCoversBody,
   RunAnswer,
-  RunLine,
   shownAnswer,
 } from "@/conversation/run-answer"
 import { subjectOf } from "@/conversation/send-plan"
@@ -81,6 +80,7 @@ import {
   type BlockRef,
   type DiscussionChange,
 } from "./discussion-model"
+import { FailedRun, WaitingRun } from "./run-state"
 import { threadDigest } from "./thread-digest"
 
 type DiscussionFeedProps = {
@@ -557,10 +557,13 @@ export function DiscussionFeed({
                     />
                   )}
                   {waitingOn === null ? null : (
-                    <RunLine
+                    <WaitingRun
                       run={waitingOn}
                       agentName={askedAgentName(message, waitingOn)}
                     />
+                  )}
+                  {answer !== null || message.actor.run_id === null ? null : (
+                    <FailedRun runId={message.actor.run_id} />
                   )}
                   {digest === null ? null : (
                     <DashboardThreadCard

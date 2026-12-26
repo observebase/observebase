@@ -482,6 +482,85 @@ describe("Discussion", () => {
       expect(onOpen).toHaveBeenCalledWith("m5")
     })
 
+    it("shows the live step of a custom agent under its name", async () => {
+      serveApi({
+        "GET /threads": {
+          threads: [thread({ id: "m5" })],
+          messages: [
+            message({
+              id: "m5",
+              thread_id: "m5",
+              body: "Why the 5xx?",
+              run: { id: "r1", status: "running", assigned_kind: "builtin" },
+            }),
+          ],
+          can_comment: true,
+          next_cursor: null,
+        },
+        "GET /mentionables": { users: [], agents: [] },
+        "GET /runs/r1": {
+          request: fixture(componentSchemas.AgentRequest, {
+            id: "r1",
+            state: "running",
+            status: "running",
+            steps: [{ status: "ok", message: "Read the error logs" }],
+            scope: { custom_agent: { id: "a1", name: "Triage" } },
+          }),
+        },
+      })
+      renderAuthed(<DiscussionFeed target={target} emptyText="Nothing yet" />)
+      expect(await screen.findByText("Read the error logs")).toBeVisible()
+      expect(screen.getByText("Triage")).toBeVisible()
+      expect(screen.getByRole("link", { name: "View the run" })).toBeVisible()
+    })
+
+    it("offers to retry a failed answer and links to its run", async () => {
+      let retried = false
+      serveApi({
+        "GET /threads": {
+          threads: [thread({ id: "m5" })],
+          messages: [
+            message({ id: "m5", thread_id: "m5", body: "Why the 5xx?" }),
+            message({
+              id: "m6",
+              thread_id: "m5",
+              body: "The run failed: the model did not answer.",
+              actor: { ...actor("agent", "Observer"), run_id: "r1" },
+            }),
+          ],
+          can_comment: true,
+          next_cursor: null,
+        },
+        "GET /mentionables": { users: [], agents: [] },
+        "GET /runs/r1": () => ({
+          request: fixture(componentSchemas.AgentRequest, {
+            id: "r1",
+            state: "failed",
+            status: "failed",
+            allowed_actions: retried ? [] : ["retry"],
+          }),
+        }),
+        "POST /runs/r1/retry": () => {
+          retried = true
+          return {
+            request: fixture(componentSchemas.AgentRequest, { id: "r2" }),
+          }
+        },
+      })
+      const { user } = renderAuthed(
+        <DiscussionFeed target={target} emptyText="Nothing yet" />
+      )
+      const list = within(
+        await screen.findByRole("list", { name: "Discussion" })
+      )
+      await user.click(await list.findByRole("button", { name: "Retry" }))
+      await waitFor(() =>
+        expect(list.queryByRole("button", { name: "Retry" })).toBeNull()
+      )
+      expect(retried).toBe(true)
+      expect(screen.getByRole("link", { name: "View the run" })).toBeVisible()
+    })
+
     it("keeps every reply in the feed when the page opens no thread", async () => {
       serveBlockThread()
       renderAuthed(
@@ -1121,17 +1200,11 @@ describe("Discussion", () => {
       renderAuthed(
         <DiscussionFeed target={dashboardTarget} emptyText="Nothing yet" />
       )
-      expect(
-        await screen.findByText("Observer is working on it", { exact: false })
-      ).toBeInTheDocument()
+      expect(await screen.findByText("Thinking")).toBeInTheDocument()
       expect(screen.getByText("Asked Observer")).toBeVisible()
       ended = true
       await act(() => vi.advanceTimersByTimeAsync(10_000))
-      await waitFor(() =>
-        expect(
-          screen.queryByText("Observer is working on it", { exact: false })
-        ).toBeNull()
-      )
+      await waitFor(() => expect(screen.queryByText("Thinking")).toBeNull())
     })
 
     it("puts the panel and the time of its spot above a message anchored to a panel", async () => {

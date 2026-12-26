@@ -37,7 +37,7 @@ export function RunLink({
   )
 }
 
-function useRefreshThreadsWhenEnded(progress: RunProgress) {
+export function useRefreshThreadsWhenEnded(progress: RunProgress) {
   const queryClient = useQueryClient()
   const working = progress === "queued" || progress === "running"
   const wasWorking = useRef(working)

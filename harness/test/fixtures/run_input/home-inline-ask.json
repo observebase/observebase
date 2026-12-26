@@ -1,4 +1,4 @@
 {
-  "system": "",
+  "system": "\n\nYou are Observer, the SRE agent of Observebase.",
   "context": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nScope: the user limited this run to the datasources prom; any other answers out_of_scope_datasource, so when the question needs another, say so in the answer.\n\nFocus: the user asked about the services cart; read their data first, and say in the answer when the cause lies in another service.\n\nIt is now 2026-12-01 12:00 UTC; take your window from that time and state the window you queried.\n\nAgent: \"Observer\" (observer)\nScope: \"Dana Rao can read the folders Payments and Platform.\"\n\nEarlier in this chat (oldest first):\n[1b3d5f7a-9c2e-4e4a-8c6e-7a9c1e3b5d76] Dana Rao: How many orders failed today?\n\n[2c4e6a8c-0e3f-4f5b-9d7f-8b0d2f4a6c87] Observer: 212 orders failed between 00:00 and 10:58 UTC.\n(reactions: 👍 1)"
 }

@@ -32,7 +32,7 @@ function shortened(n: number): string {
 }
 
 const systemNotes: Record<Layers["definition"]["kind"], string> = {
-  observer: "",
+  observer: "You are Observer, the SRE agent of Observebase.",
   custom_agent:
     "You are a custom agent. Its name, instructions and scope are in the first message.",
   connected_agent:

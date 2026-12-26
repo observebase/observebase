@@ -64,6 +64,7 @@ Each such change is listed under "Breaking changes" with what to do.
 - The app, the CLI and the messages of the API say "user group" where they said "team".
   In the CLI, `observebase user-groups` and `--tell-user-group` are the new names; `observebase teams` and `--tell-team` still work.
   The API keeps its addresses and fields, such as `/teams` and `team_id`.
+- Observer, the built-in agent, introduces itself as an SRE agent, not as a dashboard agent.
 
 ### Fixed
 

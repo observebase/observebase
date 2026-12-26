@@ -451,6 +451,8 @@ paths:
     $ref: "./paths/observations.yaml#/blocks-id-dashboard"
   /blocks/{id}/keep:
     $ref: "./paths/observations.yaml#/blocks-id-keep"
+  /blocks/{id}/restore:
+    $ref: "./paths/observation-history.yaml#/blocks-id-restore"
   /blocks/{id}/discard:
     $ref: "./paths/observations.yaml#/blocks-id-discard"
   /blocks/{id}/data:
@@ -465,6 +467,10 @@ paths:
     $ref: "./paths/observation-postmortem.yaml#/observations-id-postmortem-draft"
   /observations/{id}/timeline:
     $ref: "./paths/observation-timeline.yaml#/observations-id-timeline"
+  /observations/{id}/history:
+    $ref: "./paths/observation-history.yaml#/observations-id-history"
+  /observations/{id}/history/restore:
+    $ref: "./paths/observation-history.yaml#/observations-id-history-restore"
   /observations/{id}/rcas:
     $ref: "./paths/rcas.yaml#/observations-id-rcas"
   /observations/{id}/rcas/{revision}:
@@ -4540,13 +4546,13 @@ components:
               type: boolean
     ActivityType:
       type: string
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, action_request.opened, action_request.approval_added, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, action_request.opened, action_request.approval_added, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
     WakingActivityType:
       type: string
       description: >-
         The activity types an event trigger can read.
         Administrative, `home_dashboard.` and `custom_agent.` types never wake an agent.
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
     ActivityEvent:
       type: object
       additionalProperties: false
@@ -15985,6 +15991,93 @@ components:
             - $ref: "#/components/schemas/Actor"
           nullable: true
           description: Who did it. Null for an alert.
+    ObservationHistory:
+      type: object
+      additionalProperties: false
+      required: [versions, updated_at, next_cursor]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationBlockVersion"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the observation last changed. Send it back to restore the page.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass it as `cursor` to read earlier versions. Null on the last page.
+    ObservationBlockVersion:
+      type: object
+      additionalProperties: false
+      required: [block_id, version, kind, state, body, snapshot_id, run_id, agent_text, removed, author, created_at]
+      properties:
+        block_id:
+          type: string
+          format: uuid
+          description: The block, which may be gone from the page.
+        version:
+          type: integer
+          minimum: 1
+          description: The block's version when this content was first saved.
+        kind:
+          $ref: "#/components/schemas/ObservationBlockKind"
+        state:
+          $ref: "#/components/schemas/ObservationBlockState"
+        body:
+          type: object
+          additionalProperties: true
+          description: The content, in the shape of the block's `body`. For a removal, the content that was removed.
+        snapshot_id:
+          type: string
+          format: uuid
+          nullable: true
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The run that the block belongs to.
+        agent_text:
+          type: boolean
+          description: True when an agent wrote some of this content.
+        removed:
+          type: boolean
+          description: True when this version records that the block was removed.
+        author:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          description: Who saved, removed or restored it. For a block older than its history, who added it.
+        created_at:
+          type: string
+          format: date-time
+          description: When this version began. It also holds the edits its author made in the next five minutes, unless a run made them.
+    RestoreObservationHistoryRequest:
+      type: object
+      additionalProperties: false
+      required: [at, updated_at]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: The time to return to, such as the `created_at` of a version.
+        updated_at:
+          type: string
+          format: date-time
+          description: The `updated_at` that came with the history.
+    RestoreObservationBlockRequest:
+      type: object
+      additionalProperties: false
+      required: [version, to_version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The block's current `version`. For a removed block, the version that records the removal.
+        to_version:
+          type: integer
+          minimum: 1
+          description: The version to return to.
     ObservationRCASummary:
       type: object
       additionalProperties: false

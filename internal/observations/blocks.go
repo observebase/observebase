@@ -353,26 +353,13 @@ func (s *Service) insertBlock(ctx context.Context, q *dbsqlc.Queries, parent dbs
 	if err := s.placeBlock(ctx, q, parent, p.kind, p.body, p.snapshot); err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
-	counts, err := q.CountBlocks(ctx, parent.ID)
-	if err != nil {
-		return dbsqlc.ObservationBlock{}, fmt.Errorf("count observation blocks: %w", err)
-	}
-	if counts.Total >= MaxBlocks {
-		return dbsqlc.ObservationBlock{}, ErrTooManyBlocks
-	}
-	if (p.kind == KindPanel || p.kind == KindSnapshot) && counts.Panels >= MaxPanelBlocks {
-		return dbsqlc.ObservationBlock{}, ErrTooManyPanels
-	}
 	cols, err := by.Columns()
 	if err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
-	position := clamp(p.position, int(counts.Total), int(counts.Total))
-	if position < int(counts.Total) {
-		err := q.ShiftBlocks(ctx, dbsqlc.ShiftBlocksParams{ObservationID: parent.ID, Delta: 1, FromPosition: httpapi.Int32(position), ToPosition: math.MaxInt32})
-		if err != nil {
-			return dbsqlc.ObservationBlock{}, fmt.Errorf("make room for a block: %w", err)
-		}
+	position, err := makeRoom(ctx, q, parent.ID, p.kind, p.position)
+	if err != nil {
+		return dbsqlc.ObservationBlock{}, err
 	}
 	body, snapshotID, err := insertBlockSnapshot(ctx, q, parent, p, cols)
 	if err != nil {
@@ -382,7 +369,7 @@ func (s *Service) insertBlock(ctx context.Context, q *dbsqlc.Queries, parent dbs
 		ObservationID: parent.ID,
 		Kind:          string(p.kind),
 		State:         string(state),
-		Position:      httpapi.Int32(position),
+		Position:      position,
 		Width:         string(p.width),
 		Height:        pgInt4(p.height),
 		Body:          body,
@@ -398,6 +385,9 @@ func (s *Service) insertBlock(ctx context.Context, q *dbsqlc.Queries, parent dbs
 	if err != nil {
 		return dbsqlc.ObservationBlock{}, fmt.Errorf("insert observation block: %w", err)
 	}
+	if err := addVersion(ctx, q, row.ID, by); err != nil {
+		return dbsqlc.ObservationBlock{}, err
+	}
 	if err := q.TouchObservation(ctx, parent.ID); err != nil {
 		return dbsqlc.ObservationBlock{}, fmt.Errorf("touch observation: %w", err)
 	}
@@ -411,6 +401,28 @@ func (s *Service) insertBlock(ctx context.Context, q *dbsqlc.Queries, parent dbs
 	data.State = state
 	err = appendEvent(ctx, q, activity.TypeObservationBlockAdded, by, parent.ID, data)
 	return row, err
+}
+
+func makeRoom(ctx context.Context, q *dbsqlc.Queries, observationID pgtype.UUID, kind Kind, requested *int) (int32, error) {
+	counts, err := q.CountBlocks(ctx, observationID)
+	if err != nil {
+		return 0, fmt.Errorf("count observation blocks: %w", err)
+	}
+	total := int(counts.Total)
+	if total >= MaxBlocks {
+		return 0, ErrTooManyBlocks
+	}
+	if (kind == KindPanel || kind == KindSnapshot) && counts.Panels >= MaxPanelBlocks {
+		return 0, ErrTooManyPanels
+	}
+	position := httpapi.Int32(clamp(requested, total, total))
+	if int(position) < total {
+		err := q.ShiftBlocks(ctx, dbsqlc.ShiftBlocksParams{ObservationID: observationID, Delta: 1, FromPosition: position, ToPosition: math.MaxInt32})
+		if err != nil {
+			return 0, fmt.Errorf("make room for a block: %w", err)
+		}
+	}
+	return position, nil
 }
 
 func blockRun(p preparedBlock, cols actor.Columns) pgtype.UUID {
@@ -568,18 +580,13 @@ func (s *Service) UpdateBlock(ctx context.Context, by auth.Principal, blockID pg
 		if err != nil {
 			return fmt.Errorf("update observation block: %w", err)
 		}
-		if err := q.TouchObservation(ctx, parent.ID); err != nil {
-			return fmt.Errorf("touch observation: %w", err)
-		}
-		if err := s.reindex(ctx, q, parent, row); err != nil {
-			return err
+		if !bytes.Equal(row.Body, current.Body) {
+			if err := addOrExtendVersion(ctx, q, row.ID, by); err != nil {
+				return err
+			}
 		}
 		updated, held, who = row, abilities, by
-		data, err := blockEvent(ctx, q, parent, row)
-		if err != nil {
-			return err
-		}
-		return appendEvent(ctx, q, activity.TypeObservationBlockUpdated, by, parent.ID, data)
+		return s.blockChanged(ctx, q, parent, row, by, activity.TypeObservationBlockUpdated)
 	})
 	if err != nil {
 		return Block{}, err
@@ -697,18 +704,11 @@ func (s *Service) KeepBlock(ctx context.Context, by auth.Principal, blockID pgty
 		if err != nil {
 			return fmt.Errorf("keep observation block: %w", err)
 		}
-		if err := q.TouchObservation(ctx, parent.ID); err != nil {
-			return fmt.Errorf("touch observation: %w", err)
-		}
-		if err := s.reindex(ctx, q, parent, row); err != nil {
+		if err := addVersion(ctx, q, row.ID, by); err != nil {
 			return err
 		}
 		kept, held, who = row, abilities, by
-		data, err := blockEvent(ctx, q, parent, row)
-		if err != nil {
-			return err
-		}
-		return appendEvent(ctx, q, activity.TypeObservationBlockKept, by, parent.ID, data)
+		return s.blockChanged(ctx, q, parent, row, by, activity.TypeObservationBlockKept)
 	})
 	if err != nil {
 		return Block{}, err
@@ -745,6 +745,16 @@ func (s *Service) deleteBlock(ctx context.Context, by auth.Principal, blockID pg
 }
 
 func (s *Service) dropBlock(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, current dbsqlc.ObservationBlock, from []string, by actor.Actor, event string) error {
+	if err := takeOffPage(ctx, q, current, from, by); err != nil {
+		return err
+	}
+	return s.blockChanged(ctx, q, parent, current, by, event)
+}
+
+func takeOffPage(ctx context.Context, q *dbsqlc.Queries, current dbsqlc.ObservationBlock, from []string, by actor.Actor) error {
+	if err := addRemovedVersion(ctx, q, current.ID, by); err != nil {
+		return err
+	}
 	n, err := q.DeleteBlock(ctx, dbsqlc.DeleteBlockParams{ID: current.ID, FromStates: from})
 	if err != nil {
 		return fmt.Errorf("delete observation block: %w", err)
@@ -752,17 +762,21 @@ func (s *Service) dropBlock(ctx context.Context, q *dbsqlc.Queries, parent dbsql
 	if n != 1 {
 		return ErrNotFound
 	}
-	err = q.ShiftBlocks(ctx, dbsqlc.ShiftBlocksParams{ObservationID: parent.ID, Delta: -1, FromPosition: current.Position + 1, ToPosition: math.MaxInt32})
+	err = q.ShiftBlocks(ctx, dbsqlc.ShiftBlocksParams{ObservationID: current.ObservationID, Delta: -1, FromPosition: current.Position + 1, ToPosition: math.MaxInt32})
 	if err != nil {
 		return fmt.Errorf("close the gap of a deleted block: %w", err)
 	}
+	return nil
+}
+
+func (s *Service) blockChanged(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock, by actor.Actor, event string) error {
 	if err := q.TouchObservation(ctx, parent.ID); err != nil {
 		return fmt.Errorf("touch observation: %w", err)
 	}
-	if err := s.reindex(ctx, q, parent, current); err != nil {
+	if err := s.reindex(ctx, q, parent, changed); err != nil {
 		return err
 	}
-	data, err := blockEvent(ctx, q, parent, current)
+	data, err := blockEvent(ctx, q, parent, changed)
 	if err != nil {
 		return err
 	}

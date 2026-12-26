@@ -185,12 +185,12 @@ function NewTeamButton() {
     <>
       <Button ref={trigger} variant="outline" onClick={() => setOpen(true)}>
         <PlusIcon aria-hidden="true" />
-        New team
+        New user group
       </Button>
       <TeamNameDialog
         open={open}
-        title="New team"
-        action="Create team"
+        title="New user group"
+        action="Create user group"
         current=""
         pending={create.isPending}
         finalFocus={trigger}
@@ -201,7 +201,7 @@ function NewTeamButton() {
         onSave={(name, fail) =>
           create.mutate(name, {
             onSuccess: (team) => {
-              toast.success(`Created team ${team.name}`)
+              toast.success(`Created user group ${team.name}`)
               setOpen(false)
               create.reset()
             },
@@ -230,15 +230,15 @@ function RenameTeamButton({ team }: { team: Team }) {
         variant="outline"
         size="sm"
         className="narrow:h-11"
-        aria-label={`Rename team ${team.name}`}
+        aria-label={`Rename user group ${team.name}`}
         onClick={() => setOpen(true)}
       >
         Rename
       </Button>
       <TeamNameDialog
         open={open}
-        title={`Rename team ${team.name}`}
-        action="Rename team"
+        title={`Rename user group ${team.name}`}
+        action="Rename user group"
         current={team.name}
         pending={rename.isPending}
         finalFocus={trigger}
@@ -252,7 +252,7 @@ function RenameTeamButton({ team }: { team: Team }) {
             { id: team.id, name },
             {
               onSuccess: (renamed) => {
-                toast.success(`Renamed team to ${renamed.name}`)
+                toast.success(`Renamed user group to ${renamed.name}`)
                 close()
               },
               onError: (error) => fail(problemText(error, teamProblems)),
@@ -381,7 +381,7 @@ function DeleteTeamButton({ team }: { team: Team }) {
         variant="outline"
         size="sm"
         className="narrow:h-11"
-        aria-label={`Delete team ${team.name}`}
+        aria-label={`Delete user group ${team.name}`}
         onClick={() => setOpen(true)}
       >
         Delete
@@ -390,7 +390,7 @@ function DeleteTeamButton({ team }: { team: Team }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="wrap-anywhere">
-              Delete team {team.name}?
+              Delete user group {team.name}?
             </AlertDialogTitle>
           </AlertDialogHeader>
           {remove.isError ? (
@@ -412,7 +412,7 @@ function DeleteTeamButton({ team }: { team: Team }) {
               onClick={() => {
                 void remove.mutateAsync(team.id).then(
                   () => {
-                    toast.success(`Deleted team ${team.name}`)
+                    toast.success(`Deleted user group ${team.name}`)
                     setOpen(false)
                   },
                   () => {}
@@ -425,7 +425,7 @@ function DeleteTeamButton({ team }: { team: Team }) {
                   className="motion-safe:animate-spin"
                 />
               ) : null}
-              Delete team
+              Delete user group
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -438,7 +438,7 @@ function teamColumns(users: readonly User[]): DataGridColumn<Team>[] {
   return [
     {
       id: "team",
-      header: "Team",
+      header: "User group",
       minWidth: 140,
       autoHeight: true,
       cell: (team) => (
@@ -485,7 +485,7 @@ function TeamsBody() {
   if (teams.data === undefined) {
     return (
       <LoadProblem
-        title={couldNotLoad("teams")}
+        title={couldNotLoad("user groups")}
         detail={loadProblemText(teams.error)}
         retrying={teams.isFetching}
         onRetry={() => void teams.refetch()}
@@ -495,13 +495,13 @@ function TeamsBody() {
   if (teams.data.total_count === 0) {
     return (
       <p className="rounded-card border px-4 py-6 text-center text-sm text-muted-foreground">
-        No teams yet
+        No user groups yet
       </p>
     )
   }
   return (
     <DataGrid
-      label="Teams"
+      label="User groups"
       rows={teams.data.teams}
       columns={teamColumns(users.data ?? [])}
       rowId={teamId}
@@ -510,7 +510,7 @@ function TeamsBody() {
         <ButtonPager
           paging={paging}
           total={teams.data.total_count}
-          noun="teams"
+          noun="user groups"
           busy={teams.isFetching}
         />
       }
@@ -524,7 +524,7 @@ export function TeamsCard() {
     <section aria-labelledby={headingId} className="mt-8 flex flex-col gap-2">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 id={headingId} className="text-sm font-semibold">
-          Teams
+          User groups
         </h2>
         <NewTeamButton />
       </div>

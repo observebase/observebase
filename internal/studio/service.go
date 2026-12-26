@@ -388,7 +388,7 @@ func (s *Service) checkTell(ctx context.Context, storedUsers, storedTeams []pgty
 	if err != nil {
 		return err
 	}
-	return unknownIDs("tell_team_ids", "team", in.tellTeams, storedTeams, func(ids []pgtype.UUID) ([]pgtype.UUID, error) {
+	return unknownIDs("tell_team_ids", "user group", in.tellTeams, storedTeams, func(ids []pgtype.UUID) ([]pgtype.UUID, error) {
 		rows, err := q.CustomAgentTellTeams(ctx, ids)
 		found := make([]pgtype.UUID, len(rows))
 		for i, r := range rows {
@@ -414,7 +414,7 @@ func unknownIDs(field, noun string, wanted, stored []pgtype.UUID, lookup func([]
 	}
 	for _, id := range fresh {
 		if !slices.Contains(found, id) {
-			return invalid("%s names a %s who does not exist here or cannot be told: %s", field, noun, id)
+			return invalid("%s names a %s that does not exist here or cannot be told: %s", field, noun, id)
 		}
 	}
 	return nil

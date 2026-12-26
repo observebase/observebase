@@ -54,7 +54,8 @@ func (a *app) agentsAddCommand() *cobra.Command {
 	flags.StringSliceVar(&f.datasources, "datasource", nil, "the datasource uids its runs may read, comma separated or repeated")
 	flags.StringSliceVar(&f.folders, "folder", nil, "the folder ids its runs may read, comma separated or repeated")
 	flags.StringSliceVar(&f.tellUsers, "tell-user", nil, "the user ids its answers are for")
-	flags.StringSliceVar(&f.tellTeams, "tell-team", nil, "the team ids its answers are for")
+	flags.SetNormalizeFunc(tellTeamIsTellUserGroup)
+	flags.StringSliceVar(&f.tellTeams, "tell-user-group", nil, "the user group ids its answers are for")
 	return cmd
 }
 
@@ -82,7 +83,7 @@ func (a *app) runAgentsAdd(cmd *cobra.Command, _ []string) error {
 	for flag, entry := range map[string]struct {
 		key  string
 		list []string
-	}{"datasource": {"datasource_uids", f.datasources}, "folder": {"folder_ids", f.folders}, "tell-user": {"tell_user_ids", f.tellUsers}, "tell-team": {"tell_team_ids", f.tellTeams}} {
+	}{"datasource": {"datasource_uids", f.datasources}, "folder": {"folder_ids", f.folders}, "tell-user": {"tell_user_ids", f.tellUsers}, "tell-user-group": {"tell_team_ids", f.tellTeams}} {
 		if flags.Changed(flag) {
 			payload[entry.key] = entry.list
 		}

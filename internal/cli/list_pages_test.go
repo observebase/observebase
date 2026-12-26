@@ -39,7 +39,7 @@ func TestListReadersFollowEveryPage(t *testing.T) {
 			out:   `{"sources":[]}` + "\n",
 		},
 		{
-			name:  "teams list reads every page",
+			name:  "teams still names user-groups, which reads every page",
 			args:  []string{"teams", "list"},
 			calls: twoPages("teams", "teams", team(id1, "SRE"), team(id2, "Ops")),
 			out:   tab("ID\tNAME\tMEMBERS\tUSERS", id1+"\tSRE\t0\t", id2+"\tOps\t0\t"),

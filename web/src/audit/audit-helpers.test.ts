@@ -100,6 +100,13 @@ describe("event text", () => {
       "Service account 2dbe319d",
     ],
     [
+      event({
+        target_kind: "team",
+        target_id: "2dbe319d-5a1c-4c1e-9f0e-4b8b0f3c2a11",
+      }),
+      "User group 2dbe319d",
+    ],
+    [
       event({ target_kind: "tool", target_id: "list_dashboard_versions" }),
       "Tool list_dashboard_versions",
     ],

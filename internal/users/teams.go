@@ -86,7 +86,7 @@ func (h *Handler) team(c *gin.Context, id pgtype.UUID) (teamJSON, bool) {
 	q := h.db.Queries()
 	row, err := q.GetTeam(c.Request.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		httpapi.AbortError(c, http.StatusNotFound, "not_found", "team not found")
+		httpapi.AbortError(c, http.StatusNotFound, "not_found", "user group not found")
 		return teamJSON{}, false
 	}
 	if err != nil {
@@ -146,10 +146,10 @@ func (h *Handler) createTeam(c *gin.Context) {
 	row, err := groups{h.db}.create(ctx, caller, name)
 	switch {
 	case errors.Is(err, ErrTooManyGroups):
-		httpapi.AbortError(c, http.StatusUnprocessableEntity, "too_many_teams", "200 teams already exist; delete one first")
+		httpapi.AbortError(c, http.StatusUnprocessableEntity, "too_many_teams", "200 user groups already exist; delete one first")
 		return
 	case errors.Is(err, ErrGroupExists):
-		httpapi.AbortError(c, http.StatusConflict, "team_exists", "a team with this name already exists")
+		httpapi.AbortError(c, http.StatusConflict, "team_exists", "a user group with this name already exists")
 		return
 	case err != nil:
 		h.fail(c, "create team", err)
@@ -189,10 +189,10 @@ func (h *Handler) renameTeam(c *gin.Context) {
 	err := groups{h.db}.rename(ctx, httpapi.Caller(c), id, name)
 	switch {
 	case errors.Is(err, ErrNoGroup):
-		httpapi.AbortError(c, http.StatusNotFound, "not_found", "team not found")
+		httpapi.AbortError(c, http.StatusNotFound, "not_found", "user group not found")
 		return
 	case errors.Is(err, ErrGroupExists):
-		httpapi.AbortError(c, http.StatusConflict, "team_exists", "a team with this name already exists")
+		httpapi.AbortError(c, http.StatusConflict, "team_exists", "a user group with this name already exists")
 		return
 	case err != nil:
 		h.fail(c, "rename team", err, slog.String("team_id", id.String()))
@@ -211,7 +211,7 @@ func (h *Handler) deleteTeam(c *gin.Context) {
 	}
 	err := groups{h.db}.delete(c.Request.Context(), httpapi.Caller(c), id)
 	if errors.Is(err, ErrNoGroup) {
-		httpapi.AbortError(c, http.StatusNotFound, "not_found", "team not found")
+		httpapi.AbortError(c, http.StatusNotFound, "not_found", "user group not found")
 		return
 	}
 	if err != nil {
@@ -275,7 +275,7 @@ func missingReference(err error) string {
 		return ""
 	}
 	if pgErr.ConstraintName == "team_members_team_id_fkey" {
-		return "team not found"
+		return "user group not found"
 	}
 	return "user not found"
 }

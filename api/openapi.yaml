@@ -1038,7 +1038,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-          description: The group name that a folder entry uses for the team.
+          description: The name of the user group.
         created_by:
           type: string
         created_at:
@@ -10926,7 +10926,7 @@ components:
           format: uuid
         name:
           type: string
-          description: Empty when the user or team no longer exists or is deactivated.
+          description: Empty when the user or user group no longer exists or is deactivated.
     CustomAgentOwner:
       type: object
       additionalProperties: false
@@ -15251,7 +15251,7 @@ components:
           items:
             type: string
             format: uuid
-          description: The teams the agent's findings are for.
+          description: The user groups the agent's findings are for.
         model:
           type: string
           nullable: true

@@ -61,6 +61,9 @@ Each such change is listed under "Breaking changes" with what to do.
   Where users also bring a group of the same name from the identity provider, both keep their access.
 - Deleting a user group removes its folder access.
   A folder that listed only that group is then open to Admins alone.
+- The app, the CLI and the messages of the API say "user group" where they said "team".
+  In the CLI, `observebase user-groups` and `--tell-user-group` are the new names; `observebase teams` and `--tell-team` still work.
+  The API keeps its addresses and fields, such as `/teams` and `team_id`.
 
 ### Fixed
 

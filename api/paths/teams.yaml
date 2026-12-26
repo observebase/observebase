@@ -33,7 +33,7 @@ teams:
     summary: Create a team to share folders with.
     description: >-
       Admin only.
-      A folder entry whose `group` is the team's name matches its members, as does an identity-provider group of that name.
+      A folder entry with the team's id in `team_id` gives its members that access.
       A team never changes a role.
     requestBody:
       required: true
@@ -112,7 +112,7 @@ teams-id:
     summary: Rename a team.
     description: >-
       Admin only.
-      Folder entries name a team by its name, so after a rename the old entries stop matching its members.
+      Folder access that was given to the team stays with it.
     requestBody:
       required: true
       content:

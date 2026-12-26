@@ -32,7 +32,7 @@ func (c CardConfig) base() string {
 }
 
 func (c CardConfig) description() string {
-	text := "Observer, the built-in observability agent of Observebase: answers questions, investigates incidents and builds verified dashboards from your metrics, logs and traces."
+	text := "Observer, the built-in SRE agent of Observebase: answers questions, investigates incidents and builds verified dashboards from your metrics, logs and traces."
 	if c.Workspace != "" {
 		text += " Workspace: " + c.Workspace + "."
 	}

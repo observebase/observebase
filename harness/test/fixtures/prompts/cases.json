@@ -580,8 +580,8 @@
   "build": [
     {
       "guide": "guide-prometheus.md",
-      "bytes": 24007,
-      "sha256": "9f4ea4a4668f1e21234fb4216693f866cd4825b6854ddfd061d73ad351e17a75"
+      "bytes": 24025,
+      "sha256": "900c13c58ac8a0c0f10fe816f539fa20791a39d670dba5cba408c4805972fd2f"
     }
   ]
 }

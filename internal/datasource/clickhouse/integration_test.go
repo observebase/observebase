@@ -267,6 +267,23 @@ func TestTheAdapterReadsSeededRowsFromARealClickHouse(t *testing.T) {
 		}
 	})
 
+	t.Run("log lines over the row limit are cut to the newest", func(t *testing.T) {
+		lines := datasource.Query{Text: "SELECT Timestamp, Body FROM otel_logs WHERE $__timeFilter(Timestamp)", Format: "logs", Limits: datasource.Limits{MaxRows: 2}}
+		instant, err := d.QueryInstant(t.Context(), lines, w)
+		if err != nil || len(instant) != 1 || !slices.Equal(column(t, instant[0], "Body"), []any{"slow render", "item removed"}) || instant[0].Meta == nil || !instant[0].Meta.Truncated {
+			t.Errorf("instant = %+v, %v", instant, err)
+		}
+		ranged, err := d.QueryRange(t.Context(), lines, w, time.Minute)
+		if err != nil || len(ranged) != 1 || len(column(t, ranged[0], "Body")) != 2 || ranged[0].Meta == nil || !ranged[0].Meta.Truncated {
+			t.Errorf("range = %+v, %v", ranged, err)
+		}
+		untimed := lines
+		untimed.Text = "SELECT Body FROM otel_logs WHERE $__timeFilter(Timestamp)"
+		if _, err := d.QueryInstant(t.Context(), untimed, w); !errors.Is(err, datasource.ErrLimitExceeded) {
+			t.Errorf("lines without a time = %v", err)
+		}
+	})
+
 	t.Run("an instant query returns one table frame with typed columns", func(t *testing.T) {
 		var expanded string
 		frames, err := d.QueryInstant(t.Context(), datasource.Query{

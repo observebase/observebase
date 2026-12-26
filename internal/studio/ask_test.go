@@ -13,13 +13,13 @@ import (
 	"github.com/observebase/observebase/internal/revisions"
 )
 
-func wantRefusal(t *testing.T, err error, code string) *revisions.AgentRefusal {
+func wantRefusal(t *testing.T, err error, code string) string {
 	t.Helper()
 	var refusal *revisions.AgentRefusal
 	if !errors.As(err, &refusal) || refusal.Code != code {
 		t.Fatalf("error %v, want a refusal with the code %s", err, code)
 	}
-	return refusal
+	return refusal.Message
 }
 
 func (e *env) wantState(agent Agent, want State) {
@@ -76,9 +76,9 @@ func TestAnAskerWhoCanReadNoneOfAnAgentsScopeIsRefusedAndTheAgentStaysActive(t *
 	} {
 		agent := e.createShared("Ada", in)
 		_, err := e.service.AskRunScope(t.Context(), e.users["Eve"], e.id(agent))
-		refusal := wantRefusal(t, err, CodeScopeNotRead)
-		if !strings.Contains(refusal.Message, what) || strings.Contains(refusal.Message, "secret") || strings.Contains(refusal.Message, closed.String()) || strings.Contains(refusal.Message, "Payroll") {
-			t.Errorf("message %q, want it to say %s and name none", refusal.Message, what)
+		message := wantRefusal(t, err, CodeScopeNotRead)
+		if !strings.Contains(message, what) || strings.Contains(message, "secret") || strings.Contains(message, closed.String()) || strings.Contains(message, "Payroll") {
+			t.Errorf("message %q, want it to say %s and name none", message, what)
 		}
 		e.wantState(agent, StateActive)
 	}

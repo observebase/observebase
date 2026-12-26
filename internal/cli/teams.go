@@ -28,7 +28,7 @@ func (a *app) teamsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "teams",
 		Short: "Manage the teams that folders are shared with",
-		Long:  "teams lists, shows, creates, renames and deletes teams and changes their members.\nA folder entry naming a team's name as a group gives its members that access.\nEvery verb needs an Admin key.",
+		Long:  "teams lists, shows, creates, renames and deletes teams and changes their members.\nFolder access given to a team follows the team when it is renamed.\nEvery verb needs an Admin key.",
 		Args:  groupArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}

@@ -167,7 +167,7 @@ A custom agent is a named set of instructions, scope, tools, model and budget th
 
 ## Action request
 
-An action request is one call of an MCP source's tool that may write, with its exact arguments, returned by `GET /api/v1/action-requests/{id}`. It runs only after a user approves it.
+An action request is one call of an MCP source's tool that may write, with its exact arguments, returned by `GET /api/v1/action-requests/{id}`, and it runs only after a user approves it.
 
 | State | Meaning | Actions |
 | --- | --- | --- |

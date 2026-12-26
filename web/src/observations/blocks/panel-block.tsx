@@ -59,7 +59,12 @@ const noUnverified = new Map<string, string>()
 
 function ignore() {}
 
-type Props = { block: Block; height: number; onCanvas?: boolean }
+type Props = {
+  block: Block
+  height: number
+  onCanvas: boolean
+  actions: readonly MenuItem[]
+}
 
 function RangeCaption({
   datasource,
@@ -138,12 +143,8 @@ function ReadablePanelBlock({
   body,
   height,
   onCanvas,
-}: {
-  block: Block
-  body: PanelBlockBody
-  height: number
-  onCanvas: boolean
-}) {
+  actions,
+}: Props & { body: PanelBlockBody }) {
   const { panel } = body
   const page = useContext(PageRangeContext)
   const range = useMemo(() => resolveBlockRange(page, body), [page, body])
@@ -232,7 +233,7 @@ function ReadablePanelBlock({
     : []
   const blockMenu: BlockMenuHost = {
     ...(inspect === null ? {} : { onInspect: () => inspect.open(block.id) }),
-    actions: [...editActions, ...pinActions],
+    actions: [...editActions, ...pinActions, ...actions],
   }
   const dataPanel = isDataPanel(panel) ? panel : undefined
   const datasourceUid = dataPanel ? datasourceUidOf(dataPanel) : undefined
@@ -329,7 +330,7 @@ function ReadablePanelBlock({
   )
 }
 
-export function PanelBlock({ block, height, onCanvas = false }: Props) {
+export function PanelBlock({ block, height, onCanvas, actions }: Props) {
   const body = useMemo(() => panelBlockBody(block), [block])
   if (body === null) {
     return (
@@ -350,6 +351,7 @@ export function PanelBlock({ block, height, onCanvas = false }: Props) {
       body={body}
       height={height}
       onCanvas={onCanvas}
+      actions={actions}
     />
   )
 }

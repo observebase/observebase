@@ -15,6 +15,7 @@ import { dashboardLink, observationPath } from "@/lib/links"
 import { appUrl } from "@/lib/workspace-base"
 
 import { DeleteObservationsDialog } from "./delete-dialog"
+import { makeDashboardProblem } from "./make-dashboard-problem"
 import {
   useDraftPostmortem,
   useMakeDashboard,
@@ -131,7 +132,10 @@ export function ObservationMenu({
                       void navigate(
                         dashboardLink(saved.dashboard.id, saved.dashboard.title)
                       ),
-                    onError: (error) => toast.error(problemText(error)),
+                    onError: (error) =>
+                      toast.error(
+                        makeDashboardProblem(error, observation.blocks ?? [])
+                      ),
                   })
                 }
               >

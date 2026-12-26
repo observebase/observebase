@@ -56,7 +56,7 @@ var refusalTexts = map[string]string{
 	ReasonTooManyAlerts:            "the trigger already woke the agent for 10 other alerts within its cooldown",
 	ReasonStartFailed:              "the run could not be queued",
 	ReasonOwnerBelowEditor:         "the agent runs as its owner, who no longer has the Editor role; it runs again once they do",
-	ReasonBuiltinAgentOff:          "the built-in agent is off for this workspace",
+	ReasonBuiltinAgentOff:          "the built-in agent is off",
 }
 
 func ReasonText(code string) string { return refusalTexts[code] }

@@ -38,8 +38,8 @@ var (
 	errLostHold = errors.New("another worker holds this draft, or its person canceled it")
 
 	stopped  = &tools.DraftEndedError{Code: "agent_unavailable", Message: tools.ErrDraftStopped.Error()}
-	agentOff = &tools.DraftEndedError{Code: "agent_off", Message: "the built-in agent is off in this workspace"}
-	noAccess = &tools.DraftEndedError{Code: forbidden.Code, Message: "you no longer have access to this workspace"}
+	agentOff = &tools.DraftEndedError{Code: "agent_off", Message: "the built-in agent is off"}
+	noAccess = &tools.DraftEndedError{Code: forbidden.Code, Message: "you no longer have access"}
 )
 
 func (j *Jobs) Run(ctx context.Context, served workspace.Set) {

@@ -182,7 +182,7 @@ describe("problems", () => {
 
   it("refuses a daily spend above the workspace's limit", () => {
     expect(problemsOf(w, { ...formOf(w), dailySpend: "101" }).dailySpend).toBe(
-      "At most $100, the daily spend limit set for this workspace."
+      "At most $100, the limit that is set for the daily spend."
     )
     expect(problemsOf(w, { ...formOf(w), dailySpend: "100" })).toEqual({})
   })

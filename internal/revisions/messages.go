@@ -32,7 +32,7 @@ var failureMessages = map[FailureCode]string{
 	FailureModelCallLimit:   "the run reached its limit of model calls",
 	FailureDailySpendLimit:  "the agent reached the server's daily spend limit, so the run did not start; it starts again after midnight UTC",
 	FailureDailySpendUnread: "the server could not check today's agent limits, so the run did not start; try again",
-	FailureDailyRunLimit:    "the workspace reached its limit of agent runs for the day, so the run did not start; ask again after midnight UTC",
+	FailureDailyRunLimit:    "the limit of agent runs for the day is reached, so the run did not start; ask again after midnight UTC",
 	FailureRestrictedAnswer: "the run read data only Admins can read, so what it saved cannot go where users who are not Admins read",
 	FailureCallCeiling:      "the investigation used every model call of its budget without saving an answer",
 	FailureA2AAuthRequired:  "the A2A agent asked for credentials this server cannot give it",

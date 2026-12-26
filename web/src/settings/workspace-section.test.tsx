@@ -5,6 +5,8 @@ import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
 
+import { edition } from "@/edition"
+
 import { workspaceSettingsQuery, type SettingEntry } from "./workspace-settings"
 
 function entry(
@@ -46,8 +48,11 @@ function open(
   })
 }
 
+vi.mock("@/edition", () => ({ edition: { namesWorkspace: true } }))
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  edition.namesWorkspace = true
 })
 
 describe("Workspace settings", () => {
@@ -58,6 +63,14 @@ describe("Workspace settings", () => {
     expect(screen.queryByLabelText("Spend a day")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled()
+  })
+
+  it("leaves the name out of an edition that names no workspace", async () => {
+    delete edition.namesWorkspace
+    open({}, "general")
+    expect(await screen.findByLabelText("Activity log")).toHaveValue("90")
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument()
+    expect(screen.queryByText("Workspace")).not.toBeInTheDocument()
   })
 
   it("shows the agent limits", async () => {
@@ -90,9 +103,7 @@ describe("Workspace settings", () => {
     await waitFor(() => expect(calls("PATCH", "/workspace")).toHaveLength(1))
     expect(calls("PATCH", "/workspace")[0]?.body).toEqual({ name: "Acme prod" })
     expect(calls("PATCH", "/workspace/settings")).toHaveLength(0)
-    expect(
-      await screen.findByText("Saved the workspace settings")
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Saved the settings")).toBeInTheDocument()
   })
 
   it("sends only the limits that changed", async () => {
@@ -138,7 +149,7 @@ describe("Workspace settings", () => {
     await user.type(spend, "150")
     expect(
       await screen.findByText(
-        "At most $100, the daily spend limit set for this workspace."
+        "At most $100, the limit that is set for the daily spend."
       )
     ).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Save changes" }))
@@ -161,7 +172,7 @@ describe("Workspace settings", () => {
     await user.type(retention, "30")
     await user.click(screen.getByRole("link", { name: "Sign-in" }))
     const ask = await screen.findByRole("alertdialog")
-    expect(ask).toHaveTextContent("Discard changes to the workspace settings?")
+    expect(ask).toHaveTextContent("Discard changes to the settings?")
     await user.click(within(ask).getByRole("button", { name: "Keep editing" }))
     expect(screen.getByLabelText("Activity log")).toHaveValue("30")
   })
@@ -208,7 +219,7 @@ describe("Workspace settings", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }))
     expect(
       await screen.findByText(
-        "The daily spend is above the limit set for this workspace."
+        "The daily spend is above the limit that is set for it."
       )
     ).toBeInTheDocument()
     expect(spend).toHaveValue("3")
@@ -251,6 +262,26 @@ describe("Workspace settings", () => {
     expect(calls("PATCH", "/workspace")).toHaveLength(0)
   })
 
+  it("never sends a name that the edition does not show", async () => {
+    delete edition.namesWorkspace
+    const { user, calls, queryClient } = open(
+      { "PATCH /workspace/settings": acme },
+      "general"
+    )
+    const retention = await screen.findByLabelText("Activity log")
+    await user.clear(retention)
+    await user.type(retention, "30")
+    queryClient.setQueryData(workspaceSettingsQuery().queryKey, {
+      ...acme,
+      name: "Acme prod",
+    })
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    await waitFor(() =>
+      expect(calls("PATCH", "/workspace/settings")).toHaveLength(1)
+    )
+    expect(calls("PATCH", "/workspace")).toHaveLength(0)
+  })
+
   it("renames only after the settings were saved", async () => {
     const { user, calls } = open(
       {
@@ -267,7 +298,7 @@ describe("Workspace settings", () => {
     await user.type(retention, "30")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
     await screen.findByText(
-      "The daily spend is above the limit set for this workspace."
+      "The daily spend is above the limit that is set for it."
     )
     expect(calls("PATCH", "/workspace")).toHaveLength(0)
   })
@@ -275,7 +306,7 @@ describe("Workspace settings", () => {
   it("says when the settings cannot be loaded", async () => {
     open({ "GET /workspace/settings": problem(500, "internal", "Down") })
     expect(
-      await screen.findByText("Could not load the workspace settings")
+      await screen.findByText("Could not load the settings")
     ).toBeInTheDocument()
   })
 })

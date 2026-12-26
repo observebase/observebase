@@ -129,9 +129,7 @@ describe("webhooks off", () => {
   it("leaves the section out and says it is turned off", async () => {
     open("/settings#webhooks", { webhooks: false })
     expect(
-      await screen.findByText(
-        "That section is turned off for this workspace. Showing General."
-      )
+      await screen.findByText("That section is turned off. Showing General.")
     ).toBeVisible()
     const nav = screen.getByRole("navigation", { name: "Settings sections" })
     expect(within(nav).queryByRole("link", { name: "Webhooks" })).toBeNull()

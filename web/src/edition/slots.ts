@@ -20,6 +20,7 @@ type DatasourceUserGroups = {
 }
 
 export type Edition = {
+  namesWorkspace?: true
   SidebarWorkspace?: ComponentType
   RailWorkspace?: ComponentType
   Notice?: ComponentType

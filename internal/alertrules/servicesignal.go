@@ -54,7 +54,7 @@ func (k serviceSignal) clean(ctx context.Context, raw json.RawMessage, compariso
 	}
 	switch err := k.reader.CheckSeries(ctx, in.DatasourceUID, in.Signal); {
 	case signals.NotReadable(err):
-		return nil, invalid("the datasource does not exist or not everyone in the workspace can read it")
+		return nil, invalid("the datasource does not exist or not every user can read it")
 	case signals.UnsupportedDatasource(err):
 		return nil, invalid("a service signal is read from span metrics in Prometheus, and this datasource is of another type")
 	case err != nil:

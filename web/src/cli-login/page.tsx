@@ -145,7 +145,7 @@ const accessText: Record<
   },
   write: {
     name: "This sign-in can make changes.",
-    text: "It reads and changes what you can. Creating keys, approving agents and saving credentials stay in your browser. With it, a Superuser can also manage workspaces, members and users.",
+    text: "It reads and changes what you can. Creating keys, approving agents and saving credentials stay in your browser. With it, a Superuser can also manage this server, including its users.",
   },
 }
 

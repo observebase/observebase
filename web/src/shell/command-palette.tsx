@@ -293,8 +293,8 @@ function PaletteBody({ close }: { close: () => void }) {
             strokeWidth={1.8}
           />
           <Autocomplete.Input
-            aria-label="Search the workspace or jump to a page"
-            placeholder="Search the workspace or jump to a page"
+            aria-label="Search or jump to a page"
+            placeholder="Search or jump to a page"
             onKeyDown={openHighlightedInNewTab}
             className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />

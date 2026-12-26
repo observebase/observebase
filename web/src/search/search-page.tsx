@@ -124,7 +124,7 @@ function SearchForm({
     <form role="search" onSubmit={submit} className="mb-3 flex gap-2">
       <Input
         type="search"
-        aria-label="Search the workspace"
+        aria-label="Search"
         placeholder="Search dashboards, observations, comments, annotations, saved searches and knowledge"
         value={text}
         maxLength={200}
@@ -220,7 +220,7 @@ export function SearchPage({
         onSearch={(next) => onChange({ q: next, kind })}
       />
       {q === "" ? (
-        <EmptyState title="Search the workspace" docs="use/search" />
+        <EmptyState title="Search everything you can see" docs="use/search" />
       ) : (
         <>
           <FilterToolbar label="Kind of result">

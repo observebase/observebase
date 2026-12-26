@@ -37,7 +37,7 @@ var (
 	ErrEmptyChange    = errors.New("give owner, links or both to change")
 	ErrRoleTooLow     = errors.New("the caller's role does not allow this")
 	errOwnerMalformed = &InvalidError{Message: "owner needs a kind, user or user_group, and the id of one"}
-	errOwnerMissing   = &InvalidError{Message: "owner must name an active user or a user group of this workspace"}
+	errOwnerMissing   = &InvalidError{Message: "owner must name an active user or a user group"}
 )
 
 type InvalidError struct {

@@ -109,7 +109,7 @@ describe("Manage workspaces", () => {
     expect(await within(grid).findByText("Acme")).toBeInTheDocument()
     expect(
       screen.queryByRole("heading", {
-        name: "You are not a member of any workspace",
+        name: "You are not a member yet",
       })
     ).toBeNull()
   })

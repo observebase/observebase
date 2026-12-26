@@ -197,7 +197,7 @@ export function A2AFormFields({
           />
         </Field>
       )}
-      <Field id={`${baseId}-role`} label="Role in this workspace">
+      <Field id={`${baseId}-role`} label="Role">
         <Select
           items={a2aRoles}
           value={form.role}

@@ -502,7 +502,7 @@ describe("command palette", () => {
     return {
       dialog,
       input: within(dialog).getByRole("combobox", {
-        name: "Search the workspace or jump to a page",
+        name: "Search or jump to a page",
       }),
     }
   }

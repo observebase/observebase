@@ -51,9 +51,9 @@ const closesFolders = "A folder that listed only them becomes Admins only."
 const consequences: Partial<Record<UserAction, string>> = {
   remove_from_workspace: closesFolders,
   grant_superuser:
-    "A Superuser reaches everything on this server: every workspace, every setting, and other people's private chats, runs and My Dashboards.",
+    "A Superuser reaches everything on this server: every setting, and other people's private chats, runs and My Dashboards.",
   revoke_superuser:
-    "They keep their role in each workspace they are a member of and lose access to everything else.",
+    "They keep their own role and lose access to everything else.",
 }
 
 function title(action: UserAction, user: User, workspace: string | null) {

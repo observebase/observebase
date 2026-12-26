@@ -407,7 +407,7 @@ function AgentName({
 
 function OwnerCell({ row }: { row: AgentListItem }) {
   if (row.kind === "builtin") {
-    return <span className="text-muted-foreground">Workspace</span>
+    return <span className="text-muted-foreground">Observebase</span>
   }
   if (row.owner === null) return null
   return (

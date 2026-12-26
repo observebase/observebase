@@ -213,7 +213,7 @@ export const a2aProblems: ProblemTexts = {
     a2a_no_supported_binding: "The card has no supported interface.",
     a2a_auth_not_offered: "The card does not offer this sign-in.",
     a2a_agent_limit:
-      "This workspace already has 20 A2A agents. Remove one to add another.",
+      "There are already 20 A2A agents. Remove one to add another.",
     a2a_secret_needed:
       "The card sends the agent's credential to a new host. Enter the secret again, or set the sign-in to None.",
     custom_agent_name_taken: "Another agent already has this name.",

@@ -144,7 +144,7 @@ function A2ABody({ agent, a2a }: { agent: CustomAgent; a2a: A2AConnection }) {
           {a2a.secret_set ? ", with a stored secret" : ""}
         </Muted>
       </Section>
-      <Section title="Role in this workspace">
+      <Section title="Role">
         <Muted>{roleText(a2a.role)}</Muted>
       </Section>
       <Section title="Its changes">

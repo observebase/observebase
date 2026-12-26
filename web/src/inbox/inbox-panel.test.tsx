@@ -259,7 +259,7 @@ describe("InboxPanel", () => {
     const heading = await screen.findByRole("heading", { name: "Inbox" })
     await waitFor(() => expect(heading).toHaveFocus())
     expect(await screen.findByText("Needs you")).toBeInTheDocument()
-    expect(screen.getByText("Workspace activity")).toBeInTheDocument()
+    expect(screen.getByText("Other activity")).toBeInTheDocument()
     expect(screen.getByText("Mention")).toBeInTheDocument()
     expect(screen.getByText("Can you look?")).toBeInTheDocument()
     expect(

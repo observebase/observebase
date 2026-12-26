@@ -227,7 +227,7 @@ export function ServiceDialog({
             </Button>
           </fieldset>
           <p className="text-xs text-muted-foreground">
-            Everyone in the workspace can read a service you add or edit.
+            Every user can read a service you add or edit.
           </p>
           {problem === null ? null : (
             <Alert variant="destructive">

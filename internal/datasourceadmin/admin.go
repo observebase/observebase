@@ -80,7 +80,7 @@ type User struct {
 type LimitError struct{ Limit int }
 
 func (e *LimitError) Error() string {
-	return fmt.Sprintf("this workspace may have at most %d datasources added in the app", e.Limit)
+	return fmt.Sprintf("at most %d datasources can be added in the app", e.Limit)
 }
 
 type InUseError struct {

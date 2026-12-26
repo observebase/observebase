@@ -109,9 +109,9 @@ func TestModelProviders(t *testing.T) {
 		{
 			name:  "default reports a model the workspace does not offer",
 			args:  []string{"models", "default", "gone"},
-			calls: []call{{req: "PUT model-providers/default-model", body: `{"model":"gone"}`, status: 422, reply: `{"error":"model: is not a model this workspace offers","code":"invalid_model_provider"}`}},
+			calls: []call{{req: "PUT model-providers/default-model", body: `{"model":"gone"}`, status: 422, reply: `{"error":"model: is not a model you can choose","code":"invalid_model_provider"}`}},
 			code:  1,
-			err:   "model: is not a model this workspace offers (invalid_model_provider)\n",
+			err:   "model: is not a model you can choose (invalid_model_provider)\n",
 		},
 		{
 			name:  "edit changes what it is given",

@@ -25,7 +25,7 @@ describe("signed in outside a workspace", () => {
     })
     expect(
       await screen.findByRole("heading", {
-        name: "You are not a member of any workspace",
+        name: "You are not a member yet",
       })
     ).toBeVisible()
     expect(

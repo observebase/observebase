@@ -763,7 +763,7 @@ func TestTheWorkspaceLimitHoldsTheDatasourcesAddedInTheApp(t *testing.T) {
 			t.Fatalf("create %s = %d %s", uid, rec.Code, rec.Body)
 		}
 	}
-	wantError(t, e.do(t, admin, http.MethodPost, "/datasources", promBody("c", "http://10.0.0.1:9090")), http.StatusUnprocessableEntity, "datasource_limit", "this workspace may have at most 2 datasources added in the app")
+	wantError(t, e.do(t, admin, http.MethodPost, "/datasources", promBody("c", "http://10.0.0.1:9090")), http.StatusUnprocessableEntity, "datasource_limit", "at most 2 datasources can be added in the app")
 	var none *string
 	if _, err := settings.Apply(ctx, nil, []workspacesettings.Change{{Key: config.KeyLimitDatasources, Value: none}}); err != nil {
 		t.Fatal(err)

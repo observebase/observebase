@@ -169,7 +169,7 @@ func TestACustomAgentMayUseMCPSourceToolsOnlyWhileMCPSourcesAreOn(t *testing.T) 
 	}
 	check := func() error { return w.reg.CheckAllowlist(t.Context(), w.editor, []string{"call_mcp_tool"}) }
 
-	if err := check(); offered() || err == nil || !strings.Contains(err.Error(), "off in this workspace") {
+	if err := check(); offered() || err == nil || !strings.Contains(err.Error(), "they are turned off") {
 		t.Errorf("off: offered %v, check %v", offered(), err)
 	}
 	on.Store(true)

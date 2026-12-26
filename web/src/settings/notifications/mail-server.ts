@@ -116,7 +116,7 @@ const errorTexts: Record<string, string> = {
   mail_server_missing: "No mail server is set",
   secret_unreadable:
     "The mail server's password cannot be read; enter it again",
-  user_removed: "The user is no longer active in this workspace",
+  user_removed: "The user is no longer active",
   invalid_address: "The user has no valid email address",
   expired: "It waited more than 24 hours",
   internal: "The server had a problem",

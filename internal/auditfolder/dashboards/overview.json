@@ -1,7 +1,7 @@
 {
   "specVersion": "0",
   "title": "Audit overview",
-  "description": "What users, agents and the server did in this workspace, from the built-in audit datasource.",
+  "description": "What users, agents and the server did, from the built-in audit datasource.",
   "tags": [
     "audit"
   ],

@@ -733,7 +733,7 @@ describe("failure texts", () => {
     expect(failureText(null)).toBeNull()
     expect(failureText("nope")).toBeNull()
     expect(failureText("daily_run_limit")?.meaning).toBe(
-      "The workspace reached its limit of agent runs for the day, so the run did not start."
+      "The limit of agent runs for the day is reached, so the run did not start."
     )
     expect(failureText("canceled")?.next).toBe(
       "Save what was built, continue it, or try again."
@@ -894,7 +894,7 @@ describe("failure texts", () => {
       { code: "daily_spend_limit" },
       {
         where:
-          "The workspace reached its daily agent spend limit. An admin can raise it in Settings, or try again after midnight UTC.",
+          "The daily agent spend limit is reached. An admin can raise it in Settings, or try again after midnight UTC.",
         next: "",
       },
     ],
@@ -902,7 +902,7 @@ describe("failure texts", () => {
       { code: "daily_spend_limit", admin: true, spendLimitUsd: 25 },
       {
         where:
-          "The workspace reached its daily agent spend limit ($25.00). An admin can raise it in Settings.",
+          "The daily agent spend limit ($25.00) is reached. An admin can raise it in Settings.",
         next: "",
       },
     ],
@@ -910,7 +910,7 @@ describe("failure texts", () => {
       { code: "daily_spend_limit", admin: true },
       {
         where:
-          "The workspace reached its daily agent spend limit. An admin can raise it in Settings.",
+          "The daily agent spend limit is reached. An admin can raise it in Settings.",
         next: "",
       },
     ],
@@ -918,7 +918,7 @@ describe("failure texts", () => {
       { code: "daily_run_limit" },
       {
         where:
-          "The workspace reached its limit of agent runs for the day. An admin can raise it in Settings, or try again after midnight UTC.",
+          "The limit of agent runs for the day is reached. An admin can raise it in Settings, or try again after midnight UTC.",
         next: "",
       },
     ],
@@ -926,7 +926,7 @@ describe("failure texts", () => {
       { code: "daily_run_limit", admin: true },
       {
         where:
-          "The workspace reached its limit of agent runs for the day. An admin can raise it in Settings.",
+          "The limit of agent runs for the day is reached. An admin can raise it in Settings.",
         next: "",
       },
     ],

@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { UnitInput } from "@/components/ui/unit-input"
+import { edition } from "@/edition"
 import { couldNotLoad } from "@/lib/copy"
 
 import { FeaturesCard } from "./features-card"
@@ -44,7 +45,7 @@ import {
 } from "./workspace-settings"
 
 const partCard: Record<FormPart, { title: string }> = {
-  general: { title: "Workspace" },
+  general: { title: "Retention" },
   agents: { title: "Limits" },
   runs: { title: "Limits" },
 }
@@ -68,7 +69,7 @@ export function WorkspaceSettingsForm({ part }: { part: FormPart }) {
     return (
       <SettingsCard title={card.title}>
         <SettingsProblem
-          title={couldNotLoad("the workspace settings")}
+          title={couldNotLoad("the settings")}
           detail={loadProblemText(query.error)}
           retrying={query.isFetching}
           onRetry={() => void query.refetch()}
@@ -113,14 +114,17 @@ function SettingsForm({
   const saved = formOf(workspace)
   const form = draft ?? saved
   const fields = fieldsOf(workspace)
-  const problems = problemsOf(workspace, form, partFields[part])
-  const change = changeOf(workspace, form, partFields[part])
+  const shown = partFields[part].filter(
+    (id) => id !== "name" || edition.namesWorkspace
+  )
+  const problems = problemsOf(workspace, form, shown)
+  const change = changeOf(workspace, form, shown)
   const blocked = Object.keys(problems).length > 0
   const guard = useDiscardGuard({
-    unsaved: partFields[part].some((id) => form[id] !== saved[id]),
+    unsaved: shown.some((id) => form[id] !== saved[id]),
     title:
       part === "general"
-        ? "Discard changes to the workspace settings?"
+        ? "Discard changes to the settings?"
         : "Discard changes to the limits?",
   })
 
@@ -146,9 +150,7 @@ function SettingsForm({
         setDraft(null)
         setSubmitted(false)
         toast.success(
-          part === "general"
-            ? "Saved the workspace settings"
-            : "Saved the agent limits"
+          part === "general" ? "Saved the settings" : "Saved the agent limits"
         )
       },
       onError: (error) =>
@@ -185,7 +187,7 @@ function SettingsForm({
       noValidate
       aria-label={
         part === "general"
-          ? "Workspace settings"
+          ? "General settings"
           : part === "agents"
             ? "Agent limits"
             : "Run limits"
@@ -194,7 +196,11 @@ function SettingsForm({
     >
       {part === "general" ? (
         <>
-          <SettingsCard title="Workspace">{field("name", "Name")}</SettingsCard>
+          {edition.namesWorkspace ? (
+            <SettingsCard title="Workspace">
+              {field("name", "Name")}
+            </SettingsCard>
+          ) : null}
           <SettingsCard title="Retention">
             {field("retention", "Activity log", {
               suffix: "days",

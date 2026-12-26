@@ -92,7 +92,7 @@ export const lifecycleProblems: ProblemTexts = {
       "Someone reactivated this user. Deactivate them before removing them.",
     role_locked:
       "This membership comes from a setting or a group, and the next sign-in would add it again.",
-    last_admin: "At least one active Admin must remain in this workspace.",
+    last_admin: "At least one active Admin must remain.",
     forbidden_role: "Only a Superuser can change a Superuser.",
     workspace_deleting: "This workspace is being deleted.",
   },

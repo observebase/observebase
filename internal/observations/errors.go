@@ -25,6 +25,8 @@ var (
 	ErrNotFound         = errors.New("observation not found")
 	ErrFolderNotFound   = errors.New("folder not found")
 	ErrInvalidCursor    = errors.New("invalid cursor")
+	ErrVersionNotFound  = errors.New("block version not found")
+	ErrHistoryChanged   = errors.New("the page changed since you read its history")
 	ErrNothingToUpdate  = errors.New("nothing to update")
 	ErrCursorOrder      = errors.New("a cursor needs the default order, most recently changed first; page with an offset to sort another way")
 	ErrTooManyBlocks    = &InvalidInputError{Code: CodeTooManyBlocks, Message: "an observation holds at most 100 blocks"}

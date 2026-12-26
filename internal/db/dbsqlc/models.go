@@ -916,6 +916,30 @@ type ObservationBlock struct {
 	WorkspaceID   pgtype.UUID
 }
 
+type ObservationBlockVersion struct {
+	WorkspaceID   pgtype.UUID
+	ObservationID pgtype.UUID
+	BlockID       pgtype.UUID
+	Version       int32
+	Kind          string
+	State         string
+	Body          []byte
+	Position      int32
+	Width         string
+	Height        pgtype.Int4
+	SnapshotID    pgtype.UUID
+	RunID         pgtype.UUID
+	AgentText     bool
+	Removed       bool
+	AuthorKind    string
+	AuthorID      pgtype.UUID
+	AuthorName    string
+	Origin        pgtype.Text
+	OriginClient  pgtype.Text
+	EditedByRun   pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
 type ObservationEntry struct {
 	ID            pgtype.UUID
 	WorkspaceID   pgtype.UUID

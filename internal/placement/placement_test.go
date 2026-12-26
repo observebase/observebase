@@ -241,7 +241,13 @@ func TestMovingAnObservationReadsItsPanelsAndSnapshots(t *testing.T) {
 	snapshot := w.observation("Snapshot", w.vault, "")
 	w.d.Exec(t, `INSERT INTO snapshots (workspace_id, observation_id, panel, query, frames, time_from, time_to, created_by_kind, created_by_id, created_by_name, datasource_uids)
 VALUES ('00000000-0000-0000-0000-000000000001', $1, '{"title":"s"}', '[{"datasource":"open"}]', '{}', now() - interval '1 hour', now(), 'user', gen_random_uuid(), 'x', '{filed}')`, snapshot)
-	for id, want := range map[pgtype.UUID]string{panel: "audit", snapshot: "filed"} {
+	removed := w.observation("Removed", w.vault, "")
+	w.d.Exec(t, `INSERT INTO observation_block_versions (workspace_id, observation_id, block_id, version, kind, state, body, position, width, agent_text, author_kind, author_id, author_name)
+VALUES ('00000000-0000-0000-0000-000000000001', $1, gen_random_uuid(), 1, 'panel', 'live', '{"panel":{"datasource":"audit"},"variables":[]}', 0, 'full', false, 'user', gen_random_uuid(), 'x')`, removed)
+	if census, err := w.guard.FolderCensus(ctx, w.q, w.vault); err != nil || census.Shared != 3 {
+		t.Errorf("FolderCensus = %+v, %v, want the panel, the snapshot and the removed panel", census, err)
+	}
+	for id, want := range map[pgtype.UUID]string{panel: "audit", snapshot: "filed", removed: "audit"} {
 		if ds, err := w.guard.ObservationDatasource(ctx, w.q, id); ds != want || err != nil {
 			t.Errorf("ObservationDatasource = %q, %v", ds, err)
 		}

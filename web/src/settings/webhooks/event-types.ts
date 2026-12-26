@@ -43,6 +43,7 @@ const wakingLabels = {
   "observation.block_kept": "Block kept",
   "observation.block_discarded": "Block discarded",
   "observation.block_removed": "Block removed",
+  "observation.version_restored": "Earlier version restored",
   "observation.follow_up_changed": "Follow-up changed",
   "knowledge.created": "Runbook or lesson added",
   "knowledge.updated": "Runbook or lesson changed",

@@ -1,6 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 
 import { AgentAnswerText } from "@/answers/agent-answer-text"
 import type { components } from "@/api/schema.gen"
@@ -8,7 +7,7 @@ import { citeButtonClass } from "@/components/cite-chip"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DuplicateAction } from "@/dashboards/duplicate-action"
 import { useLatestChange } from "@/dashboards/permissions"
-import { EvidencePanel } from "@/answers/evidence-panel"
+import { EvidenceList, useEvidenceFolds } from "@/answers/evidence-list"
 import { evidencePanels, type Answer } from "@/answers/queries"
 import { type ObservebaseRequest } from "@/observebase/queries"
 import { cn } from "@/lib/utils"
@@ -21,7 +20,6 @@ import { runLink } from "@/lib/links"
 
 import {
   CreateObservation,
-  evidenceChipText,
   starterCardNote,
   type RevisionAsked,
 } from "./answer-card"
@@ -29,15 +27,12 @@ import { useRevisionsAsked } from "./revisions-asked"
 import {
   answerKind,
   answerMetaText,
-  citesEvidence,
   coverageLineText,
   evidenceNumeral,
   runSummaryText,
   runToolsText,
 } from "./thread-answer-model"
 import { threadCardClass } from "./thread-card"
-
-const evidenceHeight = 180
 
 type Claim = components["schemas"]["FindingClaim"]
 type RunSummary = components["schemas"]["AnswerRunSummary"]
@@ -209,9 +204,7 @@ export function ThreadAnswer({
   const panels = useMemo(() => evidencePanels(finding), [finding])
   const items = useMemo(() => evidenceItems(finding), [finding])
   const claims = finding.claims ?? []
-  const [shown, setShown] = useState<string | null>(null)
-  const evidenceId = useId()
-  const chipped = citesEvidence(claims)
+  const folds = useEvidenceFolds()
   const change = finding.suggested_change
   const coverage = coverageLineText(
     finding,
@@ -222,19 +215,9 @@ export function ThreadAnswer({
       scope: run?.scope ?? null,
     })
   )
-  const visible =
-    shown === "all"
-      ? panels.map((panel, index) => ({ panel, item: items[index] }))
-      : panels.flatMap((panel, index) =>
-          items[index]?.id === shown ? [{ panel, item: items[index] }] : []
-        )
   const createObservation = canSave && finding.observation_id === null
   const tools = summary === null ? null : runToolsText(summary)
-  const actionRow =
-    openable ||
-    createObservation ||
-    (panels.length > 0 && !chipped) ||
-    actions != null
+  const actionRow = openable || createObservation || actions != null
 
   return (
     <div className={threadCardClass}>
@@ -262,8 +245,8 @@ export function ThreadAnswer({
         <ThreadClaims
           claims={claims}
           items={items}
-          picked={shown}
-          onPick={(id) => setShown(shown === id ? null : id)}
+          picked={folds.picked}
+          onPick={folds.pick}
         />
       )}
       {change === null ? null : (
@@ -271,26 +254,12 @@ export function ThreadAnswer({
           Suggested change: {change}
         </p>
       )}
-      {visible.length === 0 ? null : (
-        <div id={evidenceId} className="flex flex-col gap-2">
-          {visible.map(({ panel, item }) => (
-            <figure key={panel.id} className="flex min-w-0 flex-col gap-1">
-              {item === undefined ? null : (
-                <figcaption className="font-mono text-xs font-medium">
-                  {item.label}
-                </figcaption>
-              )}
-              <EvidencePanel
-                answerId={finding.id}
-                panel={panel}
-                from={item?.from ?? finding.from}
-                to={item?.to ?? finding.to}
-                height={evidenceHeight}
-              />
-            </figure>
-          ))}
-        </div>
-      )}
+      <EvidenceList
+        answerId={finding.id}
+        items={items}
+        panels={panels}
+        folds={folds}
+      />
       {coverage === null ? null : (
         <p className="text-[11.5px] wrap-anywhere text-muted-foreground">
           {coverage}
@@ -316,23 +285,6 @@ export function ThreadAnswer({
             >
               Open chat
             </Link>
-          ) : null}
-          {panels.length > 0 && !chipped ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              aria-expanded={shown === "all"}
-              aria-controls={evidenceId}
-              onClick={() => setShown(shown === "all" ? null : "all")}
-            >
-              {evidenceChipText(panels.length)}
-              {shown === "all" ? (
-                <ChevronUpIcon aria-hidden="true" />
-              ) : (
-                <ChevronDownIcon aria-hidden="true" />
-              )}
-            </Button>
           ) : null}
           {createObservation ? (
             <CreateObservation requestId={requestId} variant="outline" />

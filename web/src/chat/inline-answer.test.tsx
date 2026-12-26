@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import showPanelResult from "@/mcp-panel/fixtures/show-panel-result.json"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
@@ -156,6 +157,76 @@ describe("the actions under an inline run", () => {
     )
     expect(screen.queryByRole("button", { name: /^Apply/ })).toBeNull()
     expect(screen.queryByRole("link", { name: "Open dashboard" })).toBeNull()
+  })
+
+  it("shows every piece of evidence open, and each can be collapsed", async () => {
+    const { panel, data } = showPanelResult.structuredContent
+    const claim = (text: string, evidence: string) => ({
+      text,
+      figures: [],
+      evidence: [evidence],
+      inferred: false,
+    })
+    const api = serve(
+      request({
+        result_kind: "answer",
+        finding: fixture(componentSchemas.Finding, {
+          id: "f1",
+          agent_request_id: "r1",
+          observation_id: null,
+          title: "Checkout errors",
+          markdown: "Checkout fails since the deploy.",
+          evidence: [
+            { ...panel, id: "E1", title: "Error rate" },
+            { ...panel, id: "E2", title: "Latency" },
+          ],
+          claims: [
+            claim("Errors rose.", "E1"),
+            claim("Latency rose too.", "E2"),
+          ],
+          suggested_change: null,
+          ask_on: null,
+        }),
+      }),
+      "ask",
+      {
+        "GET /runs/f1/answer/panels/E1/data": data,
+        "GET /runs/f1/answer/panels/E2/data": data,
+      }
+    )
+    const { user } = await renderSignedIn(<ChatPage chatId="c1" />)
+    const list = within(await screen.findByRole("list", { name: "Evidence" }))
+    for (const id of ["E1", "E2"]) {
+      await waitFor(() =>
+        expect(
+          api.sent("GET", `/runs/f1/answer/panels/${id}/data`)
+        ).toHaveLength(1)
+      )
+    }
+    const errors = list.getByRole("button", { name: "Error rate" })
+    const latency = list.getByRole("button", { name: "Latency" })
+    expect(errors).toHaveAttribute("aria-expanded", "true")
+    expect(latency).toHaveAttribute("aria-expanded", "true")
+
+    await user.click(errors)
+    expect(errors).toHaveAttribute("aria-expanded", "false")
+    expect(latency).toHaveAttribute("aria-expanded", "true")
+
+    await user.click(screen.getByRole("button", { name: "Collapse all" }))
+    expect(latency).toHaveAttribute("aria-expanded", "false")
+
+    await user.click(
+      screen.getByRole("button", { name: "Evidence 2: Latency" })
+    )
+    expect(errors).toHaveAttribute("aria-expanded", "false")
+    expect(latency).toHaveAttribute("aria-expanded", "true")
+    await waitFor(() => expect(latency.closest("li")).toHaveFocus())
+
+    await user.click(screen.getByRole("button", { name: "Collapse all" }))
+    await user.click(screen.getByRole("button", { name: "Expand all" }))
+    expect(errors).toHaveAttribute("aria-expanded", "true")
+    expect(latency).toHaveAttribute("aria-expanded", "true")
+    expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(1)
   })
 
   it("points to the dashboard that already covers the request, and can build anyway", async () => {

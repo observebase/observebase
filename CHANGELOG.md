@@ -55,6 +55,8 @@ Each such change is listed under "Breaking changes" with what to do.
 
 ### Changed
 
+- An agent's reply shows all of its evidence open, one below the other. You can collapse each item, or all of them.
+  A number in the text opens its item and moves to it.
 - The sidebar groups its pages by task, under Respond, Explore, Agents and Manage.
   Items with a list under them can be closed and so can Manage, and the browser remembers it. A closed item shows how many things it holds, and a mark if one of them has a problem.
   The search button is gone from the sidebar; Ctrl+K or Cmd+K opens the search on every page.

@@ -19,20 +19,6 @@ export * from "./fake-server"
 configure({ asyncUtilTimeout: 15_000 })
 vi.setConfig({ testTimeout: 30_000 })
 
-type VisibleCallback = (entries: { isIntersecting: boolean }[]) => void
-
-class VisibleObserver {
-  private readonly callback: VisibleCallback
-  constructor(callback: VisibleCallback) {
-    this.callback = callback
-  }
-  observe() {
-    queueMicrotask(() => this.callback([{ isIntersecting: true }]))
-  }
-  unobserve() {}
-  disconnect() {}
-}
-
 type SizedCallback = (
   entries: { target: Element; contentRect: DOMRectReadOnly }[]
 ) => void
@@ -81,7 +67,6 @@ afterEach(async () => {
 })
 
 export function renderRoute(url: string) {
-  vi.stubGlobal("IntersectionObserver", VisibleObserver)
   vi.stubGlobal("ResizeObserver", SizedObserver)
   vi.stubGlobal("getComputedStyle", paddedStyle)
   for (const property of ["offsetWidth", "clientWidth"]) {

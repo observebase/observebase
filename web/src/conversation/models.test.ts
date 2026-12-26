@@ -18,7 +18,6 @@ import {
 import {
   answerKind,
   answerMetaText,
-  citesEvidence,
   coverageLineText,
   evidenceNumeral,
   runSummaryText,
@@ -417,13 +416,6 @@ describe("answers in threads", () => {
     ["Evidence", "Evidence"],
   ])("numbers evidence %s", (label, numeral) => {
     expect(evidenceNumeral(label)).toBe(numeral)
-  })
-
-  it("knows whether claims cite evidence", () => {
-    const claim = { text: "x", figures: [], evidence: ["E1"], inferred: false }
-    expect(citesEvidence([claim])).toBe(true)
-    expect(citesEvidence([{ ...claim, inferred: true }])).toBe(false)
-    expect(citesEvidence([{ ...claim, evidence: [] }])).toBe(false)
   })
 
   it("summarises steps and time", () => {

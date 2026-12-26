@@ -1,19 +1,18 @@
-import { useId, useMemo, useState, type ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 
 import { sentence } from "@/api/errors"
 import { AgentAnswerText } from "@/answers/agent-answer-text"
-import { EvidencePanel } from "@/answers/evidence-panel"
+import { EvidenceList, useEvidenceFolds } from "@/answers/evidence-list"
 import { evidencePanels, type Answer } from "@/answers/queries"
 import { FigureText } from "@/answers/figure-text"
 import { evidenceItems, type EvidenceItem } from "@/runs/claims-model"
-import { useRailRoute } from "@/runs/evidence-context"
 import { citeButtonClass } from "@/components/cite-chip"
 import { evidenceNumeral } from "@/conversation/thread-answer-model"
 import { cardsShown } from "@/signals/result-model"
 import { ResultCards } from "@/signals/result-cards"
 import type { ExplorerOrigin } from "@/signals/result-model"
-import { arrivingClass, Fold } from "@/components/motion"
+import { arrivingClass } from "@/components/motion"
 import { cn } from "@/lib/utils"
 import {
   useObservebaseRequest,
@@ -29,8 +28,6 @@ import { isWorking } from "./chat-messages"
 import { ExistingMatches } from "./existing-matches"
 import { OpenSavedDashboard } from "./open-saved-dashboard"
 import { LiveRun, RunLine } from "./run-line"
-
-const evidenceHeight = 180
 
 function CiteChip({
   item,
@@ -152,15 +149,11 @@ export function InlineAnswer({
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const request = useObservebaseRequest(runId).data
-  const [shown, setShown] = useState<string | null>(null)
-  const [lastShown, setLastShown] = useState(shown)
-  if (shown !== null && shown !== lastShown) setLastShown(shown)
+  const folds = useEvidenceFolds()
   const arrived = useArrival(
     runId,
     request !== undefined && isWorking(request.state)
   )
-  const evidenceId = useId()
-  const rail = useRailRoute()
   const finding = request?.finding ?? null
   const panels = useMemo(
     () => (finding === null ? [] : evidencePanels(finding)),
@@ -209,20 +202,13 @@ export function InlineAnswer({
       </div>
     )
   }
-  const visible = panels.flatMap((panel, index) =>
-    items[index]?.id === lastShown ? [{ panel, item: items[index] }] : []
-  )
-  const pick = (id: string) => {
-    if (rail !== null) rail.pick(request.id, id)
-    else setShown(shown === id ? null : id)
-  }
   return (
     <div className={cn("mt-1 flex flex-col gap-2", arrived && arrivingClass)}>
       <AnswerText
         finding={finding}
         items={items}
-        picked={shown}
-        onPick={pick}
+        picked={folds.picked}
+        onPick={folds.pick}
       />
       <ExistingMatches
         matches={finding.existing ?? []}
@@ -230,39 +216,12 @@ export function InlineAnswer({
         request={request}
       />
       <ResultCards cards={cards} origin={origin} />
-      {items.length === 0 ? null : (
-        <div className="flex flex-wrap gap-1.5">
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={shown === item.id}
-              aria-controls={evidenceId}
-              onClick={() => pick(item.id)}
-              className="inline-flex h-[26px] items-center gap-1.5 rounded-control bg-muted px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary-container"
-            >
-              <span className="font-mono font-semibold text-on-primary-container">
-                {evidenceNumeral(item.label)}
-              </span>
-              {item.title}
-            </button>
-          ))}
-        </div>
-      )}
-      <Fold open={shown !== null && visible.length > 0}>
-        <div id={evidenceId} className="flex flex-col gap-2">
-          {visible.map(({ panel, item }) => (
-            <EvidencePanel
-              key={panel.id}
-              answerId={finding.id}
-              panel={panel}
-              from={item.from}
-              to={item.to}
-              height={evidenceHeight}
-            />
-          ))}
-        </div>
-      </Fold>
+      <EvidenceList
+        answerId={finding.id}
+        items={items}
+        panels={panels}
+        folds={folds}
+      />
       <BesideSwitcher switcher={switcher}>
         <RunLine kind={runKind} request={request} onOpen={onOpenRun} />
       </BesideSwitcher>

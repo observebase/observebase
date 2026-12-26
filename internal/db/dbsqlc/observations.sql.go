@@ -11,6 +11,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addBlockVersion = `-- name: AddBlockVersion :exec
+INSERT INTO observation_block_versions (observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed,
+  author_kind, author_id, author_name, origin, origin_client, edited_by_run)
+SELECT b.observation_id, b.id, b.version + (CASE WHEN $1::boolean THEN 1 ELSE 0 END), b.kind, b.state, b.body, b.position, b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, $1::boolean,
+  $2::text, $3::uuid, $4::text, $5::text, $6::text, $7::uuid
+FROM observation_blocks b
+WHERE b.id = $8
+`
+
+type AddBlockVersionParams struct {
+	Removed      bool
+	AuthorKind   string
+	AuthorID     pgtype.UUID
+	AuthorName   string
+	Origin       pgtype.Text
+	OriginClient pgtype.Text
+	EditedByRun  pgtype.UUID
+	BlockID      pgtype.UUID
+}
+
+func (q *Queries) AddBlockVersion(ctx context.Context, arg AddBlockVersionParams) error {
+	_, err := q.db.Exec(ctx, addBlockVersion,
+		arg.Removed,
+		arg.AuthorKind,
+		arg.AuthorID,
+		arg.AuthorName,
+		arg.Origin,
+		arg.OriginClient,
+		arg.EditedByRun,
+		arg.BlockID,
+	)
+	return err
+}
+
 const arrangeBlocks = `-- name: ArrangeBlocks :exec
 WITH arranged AS (
   SELECT unnest($2::uuid[]) AS id, unnest($3::integer[]) AS position,
@@ -71,6 +105,97 @@ func (q *Queries) BlockByID(ctx context.Context, id pgtype.UUID) (ObservationBlo
 		&i.WorkspaceID,
 	)
 	return i, err
+}
+
+const blockVersion = `-- name: BlockVersion :one
+SELECT workspace_id, observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed, author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at FROM observation_block_versions WHERE block_id = $1 AND version = $2
+`
+
+type BlockVersionParams struct {
+	BlockID pgtype.UUID
+	Version int32
+}
+
+func (q *Queries) BlockVersion(ctx context.Context, arg BlockVersionParams) (ObservationBlockVersion, error) {
+	row := q.db.QueryRow(ctx, blockVersion, arg.BlockID, arg.Version)
+	var i ObservationBlockVersion
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.ObservationID,
+		&i.BlockID,
+		&i.Version,
+		&i.Kind,
+		&i.State,
+		&i.Body,
+		&i.Position,
+		&i.Width,
+		&i.Height,
+		&i.SnapshotID,
+		&i.RunID,
+		&i.AgentText,
+		&i.Removed,
+		&i.AuthorKind,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.EditedByRun,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const blockVersionsAt = `-- name: BlockVersionsAt :many
+SELECT DISTINCT ON (block_id) workspace_id, observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed, author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at FROM observation_block_versions
+WHERE observation_id = $1 AND created_at <= $2::timestamptz
+ORDER BY block_id, version DESC
+`
+
+type BlockVersionsAtParams struct {
+	ObservationID pgtype.UUID
+	At            pgtype.Timestamptz
+}
+
+func (q *Queries) BlockVersionsAt(ctx context.Context, arg BlockVersionsAtParams) ([]ObservationBlockVersion, error) {
+	rows, err := q.db.Query(ctx, blockVersionsAt, arg.ObservationID, arg.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ObservationBlockVersion
+	for rows.Next() {
+		var i ObservationBlockVersion
+		if err := rows.Scan(
+			&i.WorkspaceID,
+			&i.ObservationID,
+			&i.BlockID,
+			&i.Version,
+			&i.Kind,
+			&i.State,
+			&i.Body,
+			&i.Position,
+			&i.Width,
+			&i.Height,
+			&i.SnapshotID,
+			&i.RunID,
+			&i.AgentText,
+			&i.Removed,
+			&i.AuthorKind,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.Origin,
+			&i.OriginClient,
+			&i.EditedByRun,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const blocksOfObservation = `-- name: BlocksOfObservation :many
@@ -336,6 +461,40 @@ func (q *Queries) ExpiredTrashedObservations(ctx context.Context, arg ExpiredTra
 	return items, nil
 }
 
+const extendBlockVersion = `-- name: ExtendBlockVersion :execrows
+UPDATE observation_block_versions v
+SET body = b.body, agent_text = b.agent_text
+FROM observation_blocks b
+WHERE b.id = $1 AND v.block_id = b.id
+  AND v.version = (SELECT max(latest.version) FROM observation_block_versions latest WHERE latest.block_id = b.id)
+  AND v.created_at > now() - interval '5 minutes'
+  AND v.author_kind = $2 AND v.author_id = $3
+  AND v.origin IS NOT DISTINCT FROM $4::text AND v.origin_client IS NOT DISTINCT FROM $5::text
+  AND v.edited_by_run IS NULL
+`
+
+type ExtendBlockVersionParams struct {
+	BlockID      pgtype.UUID
+	AuthorKind   string
+	AuthorID     pgtype.UUID
+	Origin       pgtype.Text
+	OriginClient pgtype.Text
+}
+
+func (q *Queries) ExtendBlockVersion(ctx context.Context, arg ExtendBlockVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, extendBlockVersion,
+		arg.BlockID,
+		arg.AuthorKind,
+		arg.AuthorID,
+		arg.Origin,
+		arg.OriginClient,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertBlock = `-- name: InsertBlock :one
 INSERT INTO observation_blocks (observation_id, kind, state, position, width, height, body, snapshot_id, run_id,
   created_by_kind, created_by_id, created_by_name, origin, origin_client, agent_text)
@@ -511,6 +670,112 @@ func (q *Queries) KeepBlock(ctx context.Context, arg KeepBlockParams) (Observati
 		&i.WorkspaceID,
 	)
 	return i, err
+}
+
+const latestBlockVersion = `-- name: LatestBlockVersion :one
+SELECT workspace_id, observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed, author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at FROM observation_block_versions WHERE block_id = $1 ORDER BY version DESC LIMIT 1
+`
+
+func (q *Queries) LatestBlockVersion(ctx context.Context, blockID pgtype.UUID) (ObservationBlockVersion, error) {
+	row := q.db.QueryRow(ctx, latestBlockVersion, blockID)
+	var i ObservationBlockVersion
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.ObservationID,
+		&i.BlockID,
+		&i.Version,
+		&i.Kind,
+		&i.State,
+		&i.Body,
+		&i.Position,
+		&i.Width,
+		&i.Height,
+		&i.SnapshotID,
+		&i.RunID,
+		&i.AgentText,
+		&i.Removed,
+		&i.AuthorKind,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.EditedByRun,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listBlockVersions = `-- name: ListBlockVersions :many
+SELECT v.workspace_id, v.observation_id, v.block_id, v.version, v.kind, v.state, v.body, v.position, v.width, v.height, v.snapshot_id, v.run_id, v.agent_text, v.removed, v.author_kind, v.author_id, v.author_name, v.origin, v.origin_client, v.edited_by_run, v.created_at FROM observation_block_versions v
+WHERE v.observation_id = $1
+  AND (v.state = 'live' OR $2::boolean OR EXISTS (
+    SELECT 1 FROM observation_block_versions first
+    WHERE first.block_id = v.block_id AND first.author_kind = $3::text AND first.author_id = $4::uuid
+      AND first.version = (SELECT min(oldest.version) FROM observation_block_versions oldest WHERE oldest.block_id = v.block_id)))
+  AND ($5::timestamptz IS NULL
+    OR (v.created_at, v.block_id) < ($5::timestamptz, $6::uuid))
+ORDER BY v.created_at DESC, v.block_id DESC
+LIMIT $7
+`
+
+type ListBlockVersionsParams struct {
+	ObservationID pgtype.UUID
+	CanEdit       bool
+	ViewerKind    string
+	ViewerID      pgtype.UUID
+	CursorTime    pgtype.Timestamptz
+	CursorID      pgtype.UUID
+	RowLimit      int32
+}
+
+func (q *Queries) ListBlockVersions(ctx context.Context, arg ListBlockVersionsParams) ([]ObservationBlockVersion, error) {
+	rows, err := q.db.Query(ctx, listBlockVersions,
+		arg.ObservationID,
+		arg.CanEdit,
+		arg.ViewerKind,
+		arg.ViewerID,
+		arg.CursorTime,
+		arg.CursorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ObservationBlockVersion
+	for rows.Next() {
+		var i ObservationBlockVersion
+		if err := rows.Scan(
+			&i.WorkspaceID,
+			&i.ObservationID,
+			&i.BlockID,
+			&i.Version,
+			&i.Kind,
+			&i.State,
+			&i.Body,
+			&i.Position,
+			&i.Width,
+			&i.Height,
+			&i.SnapshotID,
+			&i.RunID,
+			&i.AgentText,
+			&i.Removed,
+			&i.AuthorKind,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.Origin,
+			&i.OriginClient,
+			&i.EditedByRun,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listObservations = `-- name: ListObservations :many
@@ -888,6 +1153,47 @@ func (q *Queries) ResolveObservation(ctx context.Context, arg ResolveObservation
 	return i, err
 }
 
+const restoreBlockContent = `-- name: RestoreBlockContent :one
+UPDATE observation_blocks
+SET body = $1::jsonb, agent_text = $2, version = version + 1, updated_at = clock_timestamp()
+WHERE id = $3
+RETURNING id, observation_id, kind, state, position, width, version, body, snapshot_id, run_id, created_by_kind, created_by_id, created_by_name, origin, origin_client, created_at, updated_at, height, agent_text, workspace_id
+`
+
+type RestoreBlockContentParams struct {
+	Body      []byte
+	AgentText bool
+	ID        pgtype.UUID
+}
+
+func (q *Queries) RestoreBlockContent(ctx context.Context, arg RestoreBlockContentParams) (ObservationBlock, error) {
+	row := q.db.QueryRow(ctx, restoreBlockContent, arg.Body, arg.AgentText, arg.ID)
+	var i ObservationBlock
+	err := row.Scan(
+		&i.ID,
+		&i.ObservationID,
+		&i.Kind,
+		&i.State,
+		&i.Position,
+		&i.Width,
+		&i.Version,
+		&i.Body,
+		&i.SnapshotID,
+		&i.RunID,
+		&i.CreatedByKind,
+		&i.CreatedByID,
+		&i.CreatedByName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Height,
+		&i.AgentText,
+		&i.WorkspaceID,
+	)
+	return i, err
+}
+
 const restoreObservation = `-- name: RestoreObservation :execrows
 UPDATE observations SET deleted_at = NULL, deleted_by_kind = NULL, deleted_by_id = NULL, deleted_by_name = NULL
 WHERE id = $1 AND deleted_at IS NOT NULL
@@ -899,6 +1205,54 @@ func (q *Queries) RestoreObservation(ctx context.Context, id pgtype.UUID) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const returnRemovedBlock = `-- name: ReturnRemovedBlock :one
+INSERT INTO observation_blocks (id, observation_id, kind, state, position, width, height, version, body, snapshot_id, run_id, agent_text,
+  created_by_kind, created_by_id, created_by_name, origin, origin_client, created_at)
+SELECT v.block_id, v.observation_id, v.kind, latest.state, $1, latest.width, latest.height, latest.version + 1, v.body, v.snapshot_id, v.run_id, v.agent_text,
+  first.author_kind, first.author_id, first.author_name, first.origin, first.origin_client, first.created_at
+FROM observation_block_versions v
+JOIN observation_block_versions latest ON latest.block_id = v.block_id
+  AND latest.version = (SELECT max(newest.version) FROM observation_block_versions newest WHERE newest.block_id = v.block_id)
+JOIN observation_block_versions first ON first.block_id = v.block_id
+  AND first.version = (SELECT min(oldest.version) FROM observation_block_versions oldest WHERE oldest.block_id = v.block_id)
+WHERE v.block_id = $2 AND v.version = $3
+RETURNING id, observation_id, kind, state, position, width, version, body, snapshot_id, run_id, created_by_kind, created_by_id, created_by_name, origin, origin_client, created_at, updated_at, height, agent_text, workspace_id
+`
+
+type ReturnRemovedBlockParams struct {
+	Position int32
+	BlockID  pgtype.UUID
+	Version  int32
+}
+
+func (q *Queries) ReturnRemovedBlock(ctx context.Context, arg ReturnRemovedBlockParams) (ObservationBlock, error) {
+	row := q.db.QueryRow(ctx, returnRemovedBlock, arg.Position, arg.BlockID, arg.Version)
+	var i ObservationBlock
+	err := row.Scan(
+		&i.ID,
+		&i.ObservationID,
+		&i.Kind,
+		&i.State,
+		&i.Position,
+		&i.Width,
+		&i.Version,
+		&i.Body,
+		&i.SnapshotID,
+		&i.RunID,
+		&i.CreatedByKind,
+		&i.CreatedByID,
+		&i.CreatedByName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Height,
+		&i.AgentText,
+		&i.WorkspaceID,
+	)
+	return i, err
 }
 
 const shiftBlocks = `-- name: ShiftBlocks :exec

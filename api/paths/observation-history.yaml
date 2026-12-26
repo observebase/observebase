@@ -1,0 +1,155 @@
+observations-id-history:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getObservationHistory
+    x-audit: { none: "read; only dashboard, observation and public link views are recorded", target: { kind: observation, id: path.id } }
+    summary: Read the versions of an observation's blocks, the latest first.
+    description: >-
+      Anyone who can view the observation's folder may read it.
+      A version is added when a block is added, kept, removed or restored, and when its content changes.
+      Edits by one person to one block within five minutes are one version, and each edit by a run is its own.
+      Moving or resizing a block adds none.
+      The versions of a requested block are shown to Editors and to whoever asked for it.
+    parameters:
+      - name: cursor
+        in: query
+        description: The `next_cursor` of the previous page.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+    responses:
+      "200":
+        description: One page of the history.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationHistory"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+observations-id-history-restore:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: restoreObservationHistory
+    x-audit: { action: observation.version_restore, target: { kind: observation, id: path.id } }
+    summary: Return the blocks of an observation to what they were at a point in time.
+    description: >-
+      Needs Edit on the folder.
+      Blocks added since are removed, removed blocks return under their old ids, and changed blocks get their content back.
+      Blocks that stay keep their place and size, and requested blocks are left alone.
+      Each change is a new version, so a restore can be undone.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/RestoreObservationHistoryRequest"
+    responses:
+      "200":
+        description: The restored observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict` (the observation changed since the history was read), or `restricted_content` or `restricted_answer` (the content comes from Admin-only data, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+blocks-id-restore:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: restoreObservationBlock
+    x-audit: { action: observation.version_restore, target: { kind: block, id: path.id } }
+    summary: Return a block to an earlier version.
+    description: >-
+      Needs Edit on the folder and the block's current `version`.
+      A removed block returns under its old id, where it was, with its comments.
+      A version that was only requested can't replace a kept one.
+      The restore is itself a new version.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/RestoreObservationBlockRequest"
+    responses:
+      "200":
+        description: The restored block.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/BlockEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict` (with the current block, unless it was removed), or `restricted_content` or `restricted_answer` (the content comes from Admin-only data, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/BlockConflict"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

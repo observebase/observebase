@@ -52,22 +52,23 @@ const (
 	TypeServiceUpdated = "service.updated"
 	TypeServiceDeleted = "service.deleted"
 
-	TypeObservationCreated        = "observation.created"
-	TypeObservationUpdated        = "observation.updated"
-	TypeObservationMoved          = "observation.moved"
-	TypeObservationDeleted        = "observation.deleted"
-	TypeObservationUndeleted      = "observation.undeleted"
-	TypeObservationResolved       = "observation.resolved"
-	TypeObservationReopened       = "observation.reopened"
-	TypeObservationPublished      = "observation.published"
-	TypeObservationRCAWithdrawn   = "observation.rca_withdrawn"
-	TypeObservationRCAUndeleted   = "observation.rca_undeleted"
-	TypeObservationBlockAdded     = "observation.block_added"
-	TypeObservationBlockUpdated   = "observation.block_updated"
-	TypeObservationBlockKept      = "observation.block_kept"
-	TypeObservationBlockDiscarded = "observation.block_discarded"
-	TypeObservationBlockRemoved   = "observation.block_removed"
-	TypeObservationFollowUp       = "observation.follow_up_changed"
+	TypeObservationCreated         = "observation.created"
+	TypeObservationUpdated         = "observation.updated"
+	TypeObservationMoved           = "observation.moved"
+	TypeObservationDeleted         = "observation.deleted"
+	TypeObservationUndeleted       = "observation.undeleted"
+	TypeObservationResolved        = "observation.resolved"
+	TypeObservationReopened        = "observation.reopened"
+	TypeObservationPublished       = "observation.published"
+	TypeObservationRCAWithdrawn    = "observation.rca_withdrawn"
+	TypeObservationRCAUndeleted    = "observation.rca_undeleted"
+	TypeObservationBlockAdded      = "observation.block_added"
+	TypeObservationBlockUpdated    = "observation.block_updated"
+	TypeObservationBlockKept       = "observation.block_kept"
+	TypeObservationBlockDiscarded  = "observation.block_discarded"
+	TypeObservationBlockRemoved    = "observation.block_removed"
+	TypeObservationVersionRestored = "observation.version_restored"
+	TypeObservationFollowUp        = "observation.follow_up_changed"
 
 	TypeProposalOpened    = "proposal.opened"
 	TypeProposalUpdated   = "proposal.updated"
@@ -261,6 +262,7 @@ var workspaceTypes = []string{
 	TypeObservationBlockKept,
 	TypeObservationBlockDiscarded,
 	TypeObservationBlockRemoved,
+	TypeObservationVersionRestored,
 	TypeObservationFollowUp,
 	TypeProposalOpened,
 	TypeProposalUpdated,

@@ -49,6 +49,11 @@ func describeBlock(e activityEvent) (string, bool) {
 		return "discarded a " + block + " on " + target, true
 	case "observation.block_removed":
 		return "removed a " + block + " from " + target, true
+	case "observation.version_restored":
+		if d.BlockKind == "" {
+			return "restored an earlier version of " + target, true
+		}
+		return "restored an earlier version of a " + block + " on " + target, true
 	}
 	return "", false
 }

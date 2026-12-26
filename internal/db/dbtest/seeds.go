@@ -69,6 +69,8 @@ var coreSeeds = []Seed{
 		VALUES (` + ws + `, 'query', '{}', 'user', ` + user + `, 'Seed', 'viewer')`},
 	{"observation_blocks", `INSERT INTO observation_blocks (workspace_id, observation_id, kind, position, body, created_by_kind, created_by_id, created_by_name)
 		VALUES (` + ws + `, ` + its("observations") + `, 'text', 0, '{}', 'user', ` + user + `, 'Seed')`},
+	{"observation_block_versions", `INSERT INTO observation_block_versions (workspace_id, observation_id, block_id, version, kind, state, body, position, width, agent_text, author_kind, author_id, author_name)
+		VALUES (` + ws + `, ` + its("observations") + `, ` + its("observation_blocks") + `, 1, 'text', 'live', '{}', 0, 'full', false, 'user', ` + user + `, 'Seed')`},
 	{"answers", `INSERT INTO answers (workspace_id, answer_id, run_id, title, markdown, time_from, time_to, created_by_kind, created_by_id, created_by_name)
 		VALUES (` + ws + `, ` + its("runs") + `, ` + its("runs") + `, 'Seed', 'Seed', now() - interval '1 hour', now(), 'user', ` + user + `, 'Seed')`},
 	{"folder_permissions", `INSERT INTO folder_permissions (workspace_id, folder_id, user_id, level) VALUES (` + ws + `, ` + its("folders") + `, ` + user + `, 'view')`},

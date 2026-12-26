@@ -161,6 +161,7 @@ GET	/api/v1/objects/{kind}/card	viewer	read
 GET	/api/v1/observations	viewer	read
 GET	/api/v1/observations/{id}	viewer	read
 GET	/api/v1/observations/{id}/follow-ups	viewer	read
+GET	/api/v1/observations/{id}/history	viewer	read
 GET	/api/v1/observations/{id}/rcas	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}/public-links	viewer	read
@@ -257,6 +258,7 @@ POST	/api/v1/auth/logout	none	none
 POST	/api/v1/blocks/{id}/dashboard	viewer	write
 POST	/api/v1/blocks/{id}/discard	viewer	write
 POST	/api/v1/blocks/{id}/keep	viewer	write
+POST	/api/v1/blocks/{id}/restore	viewer	write
 POST	/api/v1/chats	viewer	write
 POST	/api/v1/chats/{id}/archive	viewer	write
 POST	/api/v1/chats/{id}/messages	viewer	write
@@ -336,6 +338,7 @@ POST	/api/v1/observations/{id}/blocks	viewer	write
 POST	/api/v1/observations/{id}/blocks/preview	viewer	read
 POST	/api/v1/observations/{id}/dashboard	viewer	write
 POST	/api/v1/observations/{id}/follow-ups	viewer	write
+POST	/api/v1/observations/{id}/history/restore	viewer	write
 POST	/api/v1/observations/{id}/move	viewer	write
 POST	/api/v1/observations/{id}/pin	viewer	write
 POST	/api/v1/observations/{id}/postmortem-draft	viewer	write

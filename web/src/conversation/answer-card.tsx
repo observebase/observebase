@@ -21,6 +21,7 @@ import {
 import { problemText, type ProblemTexts } from "@/api/errors"
 import { DuplicateAction } from "@/dashboards/duplicate-action"
 import { starterNote, useLatestChange } from "@/dashboards/permissions"
+import { useEvidenceFolds } from "@/answers/evidence-list"
 import { EvidencePanel } from "@/answers/evidence-panel"
 import { MakeDashboardAction, PinAction } from "@/answers/answer-actions"
 import { evidencePanels, type Answer } from "@/answers/queries"
@@ -282,7 +283,8 @@ export function AnswerCard({
   const run = useContext(RunEvidenceContext)
   const inRun = run?.requestId === requestId
   const [picked, setPicked] = useState<string | null>(null)
-  const [unfolded, setUnfolded] = useState(false)
+  const [unfolded, setUnfolded] = useState(true)
+  const folds = useEvidenceFolds()
   const [writtenShown, setWrittenShown] = useState(false)
   const [rerunOpen, setRerunOpen] = useState(false)
   const inRail = useEvidenceInRail(requestId)
@@ -327,6 +329,7 @@ export function AnswerCard({
   function pick(id: string) {
     setPicked(id)
     if (id !== leadEntry?.item.id) setUnfolded(true)
+    folds.open(id)
     revealEvidence(requestId, id)
   }
 
@@ -503,8 +506,8 @@ export function AnswerCard({
         </section>
       ) : null}
       <Fold open={shownInline}>
-        <div id={evidenceId} className="@container">
-          <div className="grid grid-cols-1 gap-2.5 @[640px]:grid-cols-2">
+        <div id={evidenceId}>
+          <div className="flex flex-col gap-2.5">
             {inlinePanels.map((panel) => {
               const item = items.find((entry) => entry.id === panel.id)
               const chart = (
@@ -514,6 +517,7 @@ export function AnswerCard({
                   from={item?.from ?? finding.from}
                   to={item?.to ?? finding.to}
                   height={evidenceHeight}
+                  fold={folds.foldOf(panel.id)}
                 />
               )
               return item === undefined ? (

@@ -37,15 +37,17 @@ import { evidenceElementId } from "./run-record"
 
 type Finding = components["schemas"]["Finding"]
 
-export function revealEvidence(requestId: string, evidenceId: string) {
+export function revealElement(elementId: string) {
   requestAnimationFrame(() => {
-    const element = document.getElementById(
-      evidenceElementId(requestId, evidenceId)
-    )
+    const element = document.getElementById(elementId)
     if (element === null) return
     element.scrollIntoView({ block: "nearest" })
     element.focus({ preventScroll: true })
   })
+}
+
+export function revealEvidence(requestId: string, evidenceId: string) {
+  revealElement(evidenceElementId(requestId, evidenceId))
 }
 
 export function RichText({ parts }: { parts: readonly TextPart[] }) {
@@ -212,7 +214,10 @@ function useDatasourceNames(enabled: boolean): ReadonlyMap<string, string> {
   )
 }
 
-function useCaptionSource(item: EvidenceItem, panel: unknown): string | null {
+export function useCaptionSource(
+  item: EvidenceItem,
+  panel: unknown
+): string | null {
   const run = useContext(RunEvidenceContext)
   const raw =
     panel ??

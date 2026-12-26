@@ -330,14 +330,19 @@ describe("ThreadView", () => {
       screen.getByRole("button", { name: "Create observation" })
     ).toBeVisible()
 
-    const chip = screen.getByRole("button", { name: /^Evidence 1/ })
-    await user.click(chip)
-    expect(chip).toHaveAttribute("aria-pressed", "true")
     await waitFor(() =>
       expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(1)
     )
+    const openEvidence = screen.getByRole("list", { name: "Evidence" })
+    const fold = within(openEvidence).getByRole("button", {
+      expanded: true,
+    })
+    await user.click(fold)
+    expect(fold).toHaveAttribute("aria-expanded", "false")
+    const chip = screen.getByRole("button", { name: /^Evidence 1/ })
     await user.click(chip)
-    expect(chip).toHaveAttribute("aria-pressed", "false")
+    expect(chip).toHaveAttribute("aria-pressed", "true")
+    expect(fold).toHaveAttribute("aria-expanded", "true")
   })
 
   it.each([

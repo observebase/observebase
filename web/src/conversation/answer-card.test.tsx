@@ -97,7 +97,7 @@ async function openMenu(user: { click: (element: Element) => Promise<void> }) {
 }
 
 describe("AnswerCard", () => {
-  it("leads with a chart, folds the rest of the evidence open and shows the answer as written", async () => {
+  it("leads with a chart, shows the rest of the evidence open and shows the answer as written", async () => {
     const api = fakeApi(evidenceRoutes)
     const { user } = await renderSignedIn(
       <AnswerCard finding={twoPanels} requestId="r1" canSave={false} menu />
@@ -107,12 +107,13 @@ describe("AnswerCard", () => {
     await waitFor(() =>
       expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(1)
     )
-    const toggle = screen.getByRole("button", { name: "2 evidence panels" })
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute("aria-expanded", "true")
     await waitFor(() =>
       expect(api.sent("GET", "/runs/f1/answer/panels/E2/data")).toHaveLength(1)
     )
+    const toggle = screen.getByRole("button", { name: "2 evidence panels" })
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
 
     await openMenu(user)
     await user.click(

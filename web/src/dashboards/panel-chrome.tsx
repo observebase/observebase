@@ -35,8 +35,8 @@ import { timeOverrideLabel } from "./time-override"
 
 export type PanelState = "loading" | "ready" | "empty" | "error" | "unsupported"
 
-const panelHeaderHeight = 39
-const panelBorderWidth = 1
+export const panelHeaderHeight = 39
+export const panelBorderWidth = 1
 const noticeRowHeight = 24
 
 export function panelBodySize(
@@ -95,6 +95,7 @@ type Props = {
   refreshing?: boolean | undefined
   notice?: string | undefined
   onRetry?: (() => void) | undefined
+  mark?: ReactNode | undefined
   badge?: ReactNode | undefined
   links?: ResolvedLink[] | undefined
   menu?: ReactNode | undefined
@@ -119,6 +120,7 @@ export function PanelChrome({
   refreshing = false,
   notice,
   onRetry,
+  mark,
   badge,
   links = [],
   menu,
@@ -178,6 +180,7 @@ export function PanelChrome({
         ) : arrangeable ? (
           <PanelMoveHint shown={grabbable} />
         ) : null}
+        {mark}
         <h2
           id={titleId}
           title={title}

@@ -51,6 +51,7 @@ import {
 } from "@/conversation/answer-card"
 
 import { AgentAnswerText } from "./agent-answer-text"
+import { useEvidenceFolds } from "./evidence-list"
 import { EvidencePanel } from "./evidence-panel"
 import { MakeDashboardAction, PinAction } from "./answer-actions"
 import { evidencePanels, type Answer } from "./queries"
@@ -248,7 +249,6 @@ export function SavedAnswerCard({
   const panels = useMemo(() => evidencePanels(finding), [finding])
   const items = useMemo(() => evidenceItems(finding), [finding])
   const [picked, setPicked] = useState<string | null>(null)
-  const [unfolded, setUnfolded] = useState(false)
   const [writtenShown, setWrittenShown] = useState(false)
   const evidenceId = useId()
   const layout = variants[variant]
@@ -256,6 +256,8 @@ export function SavedAnswerCard({
   const requestId = finding.agent_request_id ?? finding.id
   const run = useContext(RunEvidenceContext)
   const inRun = run?.requestId === requestId
+  const [unfolded, setUnfolded] = useState(inRun)
+  const folds = useEvidenceFolds()
   const inRail = useEvidenceInRail(requestId)
   const claims = finding.claims ?? []
   const cause = finding.root_cause ?? null
@@ -282,6 +284,7 @@ export function SavedAnswerCard({
   function pick(id: string) {
     setPicked(id)
     if (id !== leadEntry?.item.id) setUnfolded(true)
+    folds.open(id)
     revealEvidence(requestId, id)
   }
 
@@ -391,7 +394,9 @@ export function SavedAnswerCard({
       ) : null}
       {unfolded && !inRail && inlinePanels.length > 0 ? (
         <div id={evidenceId} className="@container">
-          <div className={cn("grid grid-cols-1 gap-2.5", layout.grid)}>
+          <div
+            className={cn("grid grid-cols-1 gap-2.5", !inRun && layout.grid)}
+          >
             {inlinePanels.map((panel) => {
               const item = items.find((entry) => entry.id === panel.id)
               const chart = (
@@ -401,6 +406,7 @@ export function SavedAnswerCard({
                   from={item?.from ?? finding.from}
                   to={item?.to ?? finding.to}
                   height={evidenceHeight}
+                  fold={folds.foldOf(panel.id)}
                 />
               )
               return item === undefined ? (

@@ -1,13 +1,16 @@
 import { Link } from "@tanstack/react-router"
-import { CompassIcon } from "lucide-react"
+import { ChevronRightIcon, CompassIcon } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 
-import { buttonVariants } from "@/components/ui/button"
+import { citeChipClass } from "@/components/cite-chip"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useMeasuredWidth } from "@/lib/use-measured-width"
 import { cn } from "@/lib/utils"
 
 import {
   panelBodySize,
+  panelBorderWidth,
+  panelHeaderHeight,
   PanelChrome,
   type PanelState,
 } from "@/dashboards/panel-chrome"
@@ -22,6 +25,7 @@ import { createSharedCursor } from "@/panels/shared-cursor"
 import type { PreparedFrame } from "@/panels/transforms"
 import {
   isDataPanel,
+  panelTitle,
   isRowPanel,
   resolveDatasourceRef,
   type Panel,
@@ -38,6 +42,8 @@ function noSelections(ref: string) {
   return resolveDatasourceRef(ref, {})
 }
 
+export type EvidenceFold = { open: boolean; onToggle: () => void }
+
 type Props = {
   answerId: string
   panel: Panel
@@ -45,6 +51,10 @@ type Props = {
   to: string
   height: number
   header?: boolean | undefined
+  numeral?: string | undefined
+  source?: string | undefined
+  highlighted?: boolean | undefined
+  fold?: EvidenceFold | undefined
 }
 
 export function EvidencePanel({
@@ -54,7 +64,12 @@ export function EvidencePanel({
   to,
   height,
   header = true,
+  numeral,
+  source,
+  highlighted,
+  fold,
 }: Props) {
+  const open = fold?.open ?? true
   const { width, mounted, containerRef } = useMeasuredWidth()
   const [cursor] = useState(createSharedCursor)
   const dataPanel = isDataPanel(panel) ? panel : undefined
@@ -69,7 +84,7 @@ export function EvidencePanel({
     answerId,
     panel,
     maxDataPoints: maxDataPointsFor(panel, body.width),
-    enabled: dataPanel !== undefined && supported && mounted,
+    enabled: dataPanel !== undefined && supported && mounted && open,
   })
   const fields = useMemo(
     () => (dataPanel ? createFieldResolver(dataPanel, noVars) : undefined),
@@ -116,38 +131,79 @@ export function EvidencePanel({
   if (isRowPanel(panel)) return null
 
   let state: PanelState = "loading"
-  if (!supported) state = "unsupported"
+  if (!open) state = "ready"
+  else if (!supported) state = "unsupported"
   else if (!dataPanel) state = "ready"
   else if (query.data) state = populated ? "ready" : "empty"
   else if (query.isError) state = "error"
 
   return (
-    <div ref={containerRef} style={{ height }} className="w-full">
+    <div
+      ref={containerRef}
+      style={{
+        height: open ? height : panelHeaderHeight + 2 * panelBorderWidth,
+      }}
+      className="w-full"
+    >
       {mounted ? (
         <PanelChrome
           panel={panel}
           state={state}
           error={query.error}
-          refreshing={query.isFetching && query.data !== undefined}
+          refreshing={open && query.isFetching && query.data !== undefined}
           onRetry={() => void query.refetch()}
           headerHidden={!header}
-          menu={
-            explore !== undefined && "opening" in explore ? (
-              <Link
-                {...explore.opening.target}
-                title={explore.opening.label}
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "xs" }),
-                  "text-muted-foreground"
-                )}
+          highlighted={highlighted}
+          datasourceLabel={source}
+          mark={
+            numeral === undefined ? undefined : (
+              <span
+                aria-hidden="true"
+                className={cn(citeChipClass, "shrink-0")}
               >
-                <CompassIcon aria-hidden="true" />
-                Open in Explore
-              </Link>
-            ) : undefined
+                {numeral}
+              </span>
+            )
+          }
+          menu={
+            <>
+              {explore !== undefined && "opening" in explore ? (
+                <Link
+                  {...explore.opening.target}
+                  title={explore.opening.label}
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "xs" }),
+                    "text-muted-foreground"
+                  )}
+                >
+                  <CompassIcon aria-hidden="true" />
+                  <span className="@max-[24rem]/panel:sr-only">
+                    Open in Explore
+                  </span>
+                </Link>
+              ) : null}
+              {fold === undefined ? null : (
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  aria-label={panelTitle(panel)}
+                  aria-expanded={fold.open}
+                  className="relative text-muted-foreground after:absolute after:-inset-1 not-hover:aria-expanded:bg-transparent narrow:after:-inset-2.5"
+                  onClick={fold.onToggle}
+                >
+                  <ChevronRightIcon
+                    aria-hidden="true"
+                    className={cn(
+                      "motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+                      fold.open && "rotate-90"
+                    )}
+                  />
+                </Button>
+              )}
+            </>
           }
         >
-          {dataPanel && query.data ? (
+          {open && dataPanel && query.data ? (
             <PanelBody
               panel={dataPanel}
               data={query.data}
@@ -163,7 +219,7 @@ export function EvidencePanel({
               {...(columnOverrides === undefined ? {} : { columnOverrides })}
             />
           ) : null}
-          {isStaticPanel(panel) && supported ? (
+          {open && isStaticPanel(panel) && supported ? (
             <StaticPanelBody
               panel={panel}
               width={body.width}

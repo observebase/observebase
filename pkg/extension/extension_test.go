@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,9 +12,11 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/pkg/extension"
 	"github.com/observebase/observebase/pkg/extension/extensiontest"
 	"github.com/observebase/observebase/pkg/extension/workspaces"
@@ -242,6 +245,19 @@ func TestAChangeAndItsAuditEventAreKeptOrDroppedTogether(t *testing.T) {
 			return err
 		}); err != nil || got != "kept" {
 			t.Errorf("%s = %q, %v, want only the kept one", what, got, err)
+		}
+	}
+}
+
+func TestRequireUserRefusesAKey(t *testing.T) {
+	for kind, want := range map[auth.PrincipalKind]int{auth.KindUser: http.StatusNoContent, auth.KindServiceAccount: http.StatusForbidden} {
+		w := httptest.NewRecorder()
+		router := gin.New()
+		router.PUT("/", extension.RequireUser, func(c *gin.Context) { c.Status(http.StatusNoContent) })
+		r := httptest.NewRequestWithContext(auth.WithPrincipal(t.Context(), extension.Principal{Kind: kind}), http.MethodPut, "/", http.NoBody)
+		router.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Errorf("a %s got %d, want %d", kind, w.Code, want)
 		}
 	}
 }

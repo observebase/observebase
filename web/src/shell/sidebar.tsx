@@ -32,6 +32,7 @@ import {
 import { AccountMenu } from "./account-menu"
 import { AuditList, auditRows } from "./audit-list"
 import {
+  isNavItemActive,
   mainGroups,
   subNavState,
   visibleNavItems,
@@ -367,6 +368,7 @@ export function SidebarContent({
       >
         <NavHeadingToggle
           open={manageOpen}
+          holdsCurrent={manage.some(({ to }) => isNavItemActive(to, pathname))}
           onToggle={() => toggleClosed("manage")}
         >
           Manage

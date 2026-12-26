@@ -102,7 +102,12 @@ async function mainNav() {
 }
 
 beforeEach(() => {
-  useSidebarStore.setState({ collapsed: false, sheetOpen: false, width: 248 })
+  useSidebarStore.setState({
+    closed: [],
+    collapsed: false,
+    sheetOpen: false,
+    width: 248,
+  })
   usePaletteStore.setState({ open: false })
 })
 
@@ -210,17 +215,25 @@ describe("sidebar on a wide screen", () => {
       name: "Log sources, 2, 1 unavailable",
     })
     expect(closed).toHaveAttribute("aria-expanded", "false")
+    expect(nav.getByRole("link", { name: "Logs" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    )
     expect(localStorage.getItem("observebase-sidebar-closed")).toBe('["/logs"]')
     await user.click(closed)
     expect(nav.getByRole("list", { name: "Log sources" })).toBeInTheDocument()
     expect(localStorage.getItem("observebase-sidebar-closed")).toBeNull()
   })
 
-  it("closes the pages to manage", async () => {
-    const { user } = app("/agents")
+  it("closes the pages to manage, and marks them when one is open", async () => {
+    const { user } = app("/trash")
     const nav = within(await mainNav())
     await user.click(nav.getByRole("button", { name: "Manage" }))
     expect(nav.queryByRole("link", { name: "Settings" })).toBeNull()
+    expect(nav.getByRole("button", { name: "Manage" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    )
     await user.click(nav.getByRole("button", { name: "Manage" }))
     expect(nav.getByRole("link", { name: "Settings" })).toBeInTheDocument()
   })
@@ -271,6 +284,8 @@ describe("sidebar on a wide screen", () => {
     await within(list).findByRole("link", {
       name: "Checkout slow since deploy",
     })
+    const parent = within(nav).getByRole("link", { name: "Observations" })
+    parent.focus()
     open = []
     const stream = must(
       FakeEventSource.open().find((source) => source.url.endsWith("/stream"))
@@ -290,6 +305,7 @@ describe("sidebar on a wide screen", () => {
         within(nav).queryByRole("link", { name: "Checkout slow since deploy" })
       ).not.toBeInTheDocument()
     )
+    expect(parent).toHaveFocus()
   })
 
   it("hides the pages for Admins from a Viewer", async () => {

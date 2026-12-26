@@ -89,7 +89,7 @@ function NavLink({
         linkProps.onClick?.(event)
         onNavigate?.()
       }}
-      aria-current={state === "current" ? "page" : undefined}
+      aria-current={state === "current" ? "page" : highlighted || undefined}
       className={cn(
         "relative flex h-8 items-center gap-2.5 rounded-control border border-transparent px-2.5 text-sm text-foreground no-underline hover:bg-nav-active aria-[current=page]:bg-nav-active narrow:h-11",
         highlighted && "bg-nav-active",
@@ -123,37 +123,29 @@ export function NavRow({
 }) {
   const closed = useSidebarStore((store) => store.closed.includes(item.to))
   const toggleClosed = useSidebarStore((store) => store.toggleClosed)
-  if (nested === undefined || nested.count === 0) {
-    return (
-      <>
-        <NavLink
-          item={item}
-          state={state}
-          highlighted={false}
-          onNavigate={onNavigate}
-        />
-        {closed ? null : nested?.list}
-      </>
-    )
-  }
-  const { list, ...toggle } = nested
+  const collapsible = nested !== undefined && nested.count > 0
   return (
     <>
       <div className="relative">
         <NavLink
           item={item}
           state={state}
-          highlighted={closed && state === "contains-current"}
-          className={closed ? "pr-18" : "pr-9"}
+          highlighted={collapsible && closed && state === "contains-current"}
+          className={collapsible ? (closed ? "pr-18" : "pr-9") : undefined}
           onNavigate={onNavigate}
         />
-        <ChildrenToggle
-          {...toggle}
-          open={!closed}
-          onToggle={() => toggleClosed(item.to)}
-        />
+        {collapsible ? (
+          <ChildrenToggle
+            label={nested.label}
+            count={nested.count}
+            more={nested.more}
+            problem={nested.problem}
+            open={!closed}
+            onToggle={() => toggleClosed(item.to)}
+          />
+        ) : null}
       </div>
-      {closed ? null : list}
+      {closed ? null : nested?.list}
     </>
   )
 }
@@ -168,10 +160,12 @@ export function NavHeading({ id, children }: { id: string; children: string }) {
 
 export function NavHeadingToggle({
   open,
+  holdsCurrent,
   onToggle,
   children,
 }: {
   open: boolean
+  holdsCurrent: boolean
   onToggle: () => void
   children: string
 }) {
@@ -179,9 +173,10 @@ export function NavHeadingToggle({
     <button
       type="button"
       aria-expanded={open}
+      aria-current={(!open && holdsCurrent) || undefined}
       onClick={onToggle}
       className={cn(
-        "flex h-8 items-center justify-between gap-2 rounded-control px-2.5 text-left text-xs text-muted-foreground hover:bg-nav-active hover:text-foreground narrow:h-11",
+        "flex h-8 items-center justify-between gap-2 rounded-control px-2.5 text-left text-xs text-muted-foreground hover:bg-nav-active hover:text-foreground aria-[current=true]:bg-nav-active aria-[current=true]:text-foreground narrow:h-11",
         focusRing
       )}
     >

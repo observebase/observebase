@@ -6,6 +6,7 @@ import { loadApiSchemas } from "@/api/schemas"
 import { useRevisionsAsked } from "@/conversation/revisions-asked"
 
 import { FakeEventSource } from "./fake-event-source"
+import { VisibleObserver } from "./visible-observer"
 
 await loadApiSchemas()
 
@@ -22,6 +23,12 @@ if (typeof ResizeObserver === "undefined") {
     disconnect() {}
   }
 }
+
+Object.defineProperty(globalThis, "IntersectionObserver", {
+  value: VisibleObserver,
+  writable: true,
+  configurable: true,
+})
 
 if (typeof EventSource === "undefined") {
   Object.defineProperty(globalThis, "EventSource", {

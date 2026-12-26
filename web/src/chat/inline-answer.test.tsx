@@ -220,6 +220,13 @@ describe("the actions under an inline run", () => {
     )
     expect(errors).toHaveAttribute("aria-expanded", "false")
     expect(latency).toHaveAttribute("aria-expanded", "true")
+    await waitFor(() => expect(latency.closest("li")).toHaveFocus())
+
+    await user.click(screen.getByRole("button", { name: "Collapse all" }))
+    await user.click(screen.getByRole("button", { name: "Expand all" }))
+    expect(errors).toHaveAttribute("aria-expanded", "true")
+    expect(latency).toHaveAttribute("aria-expanded", "true")
+    expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(1)
   })
 
   it("points to the dashboard that already covers the request, and can build anyway", async () => {

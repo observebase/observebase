@@ -4,15 +4,10 @@ import { datasourceNames } from "@/runs/claims-model"
 
 type Finding = components["schemas"]["Finding"]
 type AgentStep = components["schemas"]["AgentStep"]
-type Claim = components["schemas"]["FindingClaim"]
 type RunSummary = components["schemas"]["AnswerRunSummary"]
 
 export function evidenceNumeral(label: string): string {
   return /^E([0-9]+)$/.exec(label)?.[1] ?? label
-}
-
-export function citesEvidence(claims: readonly Claim[]): boolean {
-  return claims.some((claim) => !claim.inferred && claim.evidence.length > 0)
 }
 
 export function answerMetaText(steps: number, took: string | undefined) {

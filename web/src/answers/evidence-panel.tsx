@@ -15,6 +15,7 @@ import {
   type PanelState,
 } from "@/dashboards/panel-chrome"
 import { exploreTarget } from "@/dashboards/explore-link"
+import { useInView } from "@/dashboards/use-in-view"
 import { maxDataPointsFor } from "@/dashboards/use-panel-data"
 import { datasourceTypeOf, useDatasources } from "@/datasources/queries"
 import { isRenderable, isStaticPanel } from "@/panels"
@@ -71,6 +72,9 @@ export function EvidencePanel({
 }: Props) {
   const open = fold?.open ?? true
   const { width, mounted, containerRef } = useMeasuredWidth()
+  const { seen } = useInView(containerRef)
+  const [wanted, setWanted] = useState(false)
+  if (open && seen && !wanted) setWanted(true)
   const [cursor] = useState(createSharedCursor)
   const dataPanel = isDataPanel(panel) ? panel : undefined
   const supported = !isRowPanel(panel) && isRenderable(panel.type)
@@ -84,7 +88,7 @@ export function EvidencePanel({
     answerId,
     panel,
     maxDataPoints: maxDataPointsFor(panel, body.width),
-    enabled: dataPanel !== undefined && supported && mounted && open,
+    enabled: dataPanel !== undefined && supported && mounted && wanted,
   })
   const fields = useMemo(
     () => (dataPanel ? createFieldResolver(dataPanel, noVars) : undefined),

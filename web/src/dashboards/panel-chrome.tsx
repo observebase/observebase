@@ -142,7 +142,8 @@ export function PanelChrome({
   const title = draftTitle ?? panelTitle(panel)
   const emphasized = editing || highlighted
   const timeOverride = isDataPanel(panel) ? timeOverrideLabel(panel) : null
-  const titleHidden = isDataPanel(panel) && panel.titleHidden === true
+  const titleHidden =
+    mark === undefined && isDataPanel(panel) && panel.titleHidden === true
   const transparent = "transparent" in panel && panel.transparent
   const selectable = onSelect !== undefined && !titleHidden
   const showsNotice = showsNoticeRow(state, notice)

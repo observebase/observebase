@@ -30,8 +30,11 @@ import { blockTitle, rowGridClass, spanClass } from "../block-rows"
 import { headerBlocks } from "../finding-header"
 import { useObservationCanvas } from "../observation-canvas"
 import type { PanelSources } from "../page-bar"
-import type { Observation } from "../queries"
+import type { AgentEdit } from "../margin/agent-edits"
+import type { Block, Observation } from "../queries"
+import type { Suggestion } from "../suggestion-queries"
 import { RemoveBlockDialog } from "../remove-block-dialog"
+import { showChanges, type RowChange, type RowChanges } from "./change-marks"
 import { EditorBar } from "./editor-bar"
 import { makeRoom } from "./insert-piece"
 import { openPage, viewPage, type KeptPage } from "./kept-pages"
@@ -43,7 +46,7 @@ import {
   useObjectHosts,
 } from "./object-row"
 import { caretNear, findRow } from "./page-commands"
-import { isBlank, isTextRow, rowIdOf, widthOf } from "./page-rows"
+import { isBlank, isTextRow, markdownOf, rowIdOf, widthOf } from "./page-rows"
 import { ObjectRow, RawMarkdown, TextRow } from "./page-schema"
 import { PageScreenContext, type PageScreen } from "./page-screen"
 import { textRowTitle } from "./row-title"
@@ -182,6 +185,32 @@ function RemovalQuestion({ page }: { page: KeptPage }) {
   )
 }
 
+function rowChanges(
+  { session }: KeptPage,
+  blocks: readonly Block[],
+  suggestions: ReadonlyMap<string, Suggestion>,
+  edits: readonly AgentEdit[]
+): RowChanges {
+  const changes = new Map<string, RowChange>()
+  for (const block of blocks) {
+    if (block.kind !== "text") continue
+    const now = markdownOf(block)
+    const suggestion = suggestions.get(block.id)
+    const edit = edits.find(({ version }) => version.block_id === block.id)
+    const rowId = session.rowIdFor(block.id)
+    if (suggestion !== undefined) {
+      if (suggestion.body === null) continue
+      const wanted = markdownOf({ body: suggestion.body })
+      changes.set(rowId, { kind: "suggestion", id: suggestion.id, now, wanted })
+    } else if (edit !== undefined && edit.before.kind !== "unknown") {
+      const before =
+        edit.before.kind === "version" ? markdownOf(edit.before.version) : ""
+      changes.set(rowId, { kind: "agent-edit", now, before })
+    }
+  }
+  return changes
+}
+
 export type PageHandle = {
   makeRoom: () => Promise<number>
   flush: () => Promise<void>
@@ -191,6 +220,10 @@ export type PageEditorProps = {
   ref?: Ref<PageHandle>
   observation: Observation
   canComment: boolean
+  onlyYou: boolean
+  suggestions: ReadonlyMap<string, Suggestion>
+  edits: readonly AgentEdit[]
+  onSuggest: (block: Block) => void
   threads: ReadonlyMap<string, readonly ThreadWithMessages[]>
   highlightedBlockId: string | null
   onOpenThread: (threadId: string) => void
@@ -206,6 +239,10 @@ export default function PageEditor({
   ref,
   observation,
   canComment,
+  onlyYou,
+  suggestions,
+  edits,
+  onSuggest,
   threads,
   highlightedBlockId,
   onOpenThread,
@@ -240,6 +277,7 @@ export default function PageEditor({
     observationId: observation.id,
     blocks,
     canComment,
+    onlyYou,
     arranging: arrange.arranging,
     onOpenThread,
   })
@@ -253,6 +291,8 @@ export default function PageEditor({
       threads,
       highlightedBlockId,
       canComment,
+      suggestions,
+      onSuggest,
       onOpenThread,
       showBlock,
     }),
@@ -265,10 +305,16 @@ export default function PageEditor({
       threads,
       highlightedBlockId,
       canComment,
+      suggestions,
+      onSuggest,
       onOpenThread,
       showBlock,
     ]
   )
+
+  useEffect(() => {
+    showChanges(editor.view, rowChanges(page, blocks, suggestions, edits))
+  }, [editor, page, blocks, suggestions, edits])
 
   useEffect(() => {
     if (reveal === null) return

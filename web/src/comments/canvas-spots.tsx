@@ -38,7 +38,10 @@ export function CanvasSpots({ owner, panelTitle, surfaceRef }: Props) {
     ownsSpot(state.openTurn, owner) ? state.openTurn : null
   )
   if (host === null || host.gate.layoutEditing) return null
-  const askSpot = openTurn ?? (draft?.tool === "ask" ? draft : null)
+  const asksInPrivate =
+    draft?.tool === "ask" &&
+    (host.subject.kind === "dashboard" || !host.gate.canComment)
+  const askSpot = openTurn ?? (asksInPrivate ? draft : null)
   if (askSpot !== null) {
     return (
       <AskPopover
@@ -54,7 +57,7 @@ export function CanvasSpots({ owner, panelTitle, surfaceRef }: Props) {
       />
     )
   }
-  if (draft?.tool !== "comment") return null
+  if (draft === null) return null
   return (
     <CanvasComposer
       key={spotKeyOf(draft)}
@@ -64,6 +67,7 @@ export function CanvasSpots({ owner, panelTitle, surfaceRef }: Props) {
       surfaceRef={surfaceRef}
       gate={host.gate}
       onPosted={host.showPosted}
+      onlyYou={host.onlyYou}
     />
   )
 }

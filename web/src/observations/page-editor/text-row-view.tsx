@@ -11,11 +11,13 @@ import { blockSurfaceId } from "@/comments/canvas-host"
 import { CanvasSpots } from "@/comments/canvas-spots"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 
 import { blockTitle } from "../block-rows"
 import { FindingHeader } from "../finding-header"
 import { takesBlockComments } from "../observation-canvas"
 import type { Block } from "../queries"
+import { isRemoval, removalClass } from "../removal-look"
 import { sectionId } from "../section-id"
 import { caretNear } from "./page-commands"
 import { heightOf, isBlank, rowIdOf, widthOf } from "./page-rows"
@@ -46,7 +48,8 @@ function CommentSpots({
 }
 
 export function TextRowView({ node }: NodeViewProps) {
-  const { view, headers, highlightedBlockId, canComment } = usePageScreen()
+  const { view, headers, highlightedBlockId, canComment, suggestions } =
+    usePageScreen()
   const surfaceRef = useRef<HTMLDivElement>(null)
   const id = rowIdOf(node)
   const block = view.blocks.get(id)
@@ -68,7 +71,13 @@ export function TextRowView({ node }: NodeViewProps) {
       data-highlighted={
         block !== undefined && highlightedBlockId === block.id ? "" : undefined
       }
-      className="group/block relative min-w-0 rounded-card data-[highlighted]:bg-selection data-[highlighted]:ring-4 data-[highlighted]:ring-selection"
+      data-removal={
+        block === undefined ? undefined : isRemoval(suggestions.get(block.id))
+      }
+      className={cn(
+        "group/block relative min-w-0 rounded-card data-[highlighted]:bg-selection data-[highlighted]:ring-4 data-[highlighted]:ring-selection",
+        removalClass
+      )}
     >
       <div contentEditable={false} data-row-chrome="">
         {block === undefined && isBlank(node) ? null : (

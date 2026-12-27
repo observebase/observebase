@@ -8,6 +8,7 @@ import { isModEnter } from "@/lib/shortcuts"
 import { addProblemText } from "./block-rows"
 import { PageBar, type PanelSources } from "./page-bar"
 import { useAddBlock, type Observation } from "./queries"
+import { useUnsentText } from "./unsent-text"
 
 function SuggestedText({
   observation,
@@ -112,8 +113,10 @@ export function SuggestBar({
   onAdded: (blockId: string) => void
   onAsk: () => void
 }) {
-  const [isWriting, setIsWriting] = useState(false)
-  const [text, setText] = useState("")
+  const { value: text, onChange: setText } = useUnsentText(
+    `page:${observation.id}`
+  )
+  const [isWriting, setIsWriting] = useState(text !== "")
   const freeze = useAddBlock(observation.id)
   return (
     <>

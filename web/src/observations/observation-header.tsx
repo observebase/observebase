@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react"
 import { ArrowLeftIcon, HistoryIcon } from "lucide-react"
@@ -34,6 +35,7 @@ export const titleType =
 
 type HeaderProps = {
   observation: Observation
+  modeMenu: ReactNode
   saveRef: (node: HTMLElement | null) => void
   discussionShown: boolean
   threadCount: number
@@ -46,8 +48,13 @@ type HeaderProps = {
   rca: RcaAction | null
 }
 
-function EditableTitle({ observation }: { observation: Observation }) {
-  const canEdit = observation.allowed_actions.includes("update")
+function EditableTitle({
+  observation,
+  canEdit,
+}: {
+  observation: Observation
+  canEdit: boolean
+}) {
   const update = useUpdateObservation(observation.id)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(observation.title)
@@ -156,6 +163,7 @@ function EditableTitle({ observation }: { observation: Observation }) {
 
 export function ObservationHeader({
   observation,
+  modeMenu,
   saveRef,
   discussionShown,
   threadCount,
@@ -170,6 +178,7 @@ export function ObservationHeader({
   return (
     <TopRowActions>
       <span ref={saveRef} className="empty:hidden" />
+      {modeMenu}
       <Button
         ref={discussionButtonRef}
         variant="ghost"
@@ -221,12 +230,14 @@ export function HistoryHeader({ onBack }: { onBack: () => void }) {
 
 export function ObservationTitle({
   envelope,
+  canEdit,
 }: {
   envelope: ObservationEnvelope
+  canEdit: boolean
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <EditableTitle observation={envelope.observation} />
+      <EditableTitle observation={envelope.observation} canEdit={canEdit} />
       <ObservationByline
         observation={envelope.observation}
         folder={envelope.folder}

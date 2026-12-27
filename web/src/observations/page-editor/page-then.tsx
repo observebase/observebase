@@ -1,7 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react"
-import { DOMSerializer, type Node } from "@tiptap/pm/model"
+import type { ReactNode } from "react"
 
-import { AnswerMarkdown } from "@/answers/answer-markdown"
 import { cn } from "@/lib/utils"
 
 import { BlockBody } from "../block-list"
@@ -9,67 +7,20 @@ import { blockTitle, rowGridClass, spanClass } from "../block-rows"
 import type { BlockVersion } from "../page-history-queries"
 import { blockAsOf, type BlockThen } from "../page-moments"
 import type { Block, Observation } from "../queries"
+import ChangedText, { addedClass, removedClass } from "./changed-text"
 import { markdownOf } from "./page-rows"
-import { textClass } from "./text-class"
-import { textDiff, textDiffSchema, type TextPart } from "./text-diff"
-
-const addedClass = "bg-diff-add text-diff-add-foreground"
-const removedClass = "bg-diff-del text-diff-del-foreground"
-
-const wordsClass = cn(
-  textClass,
-  "[&_ins]:bg-diff-add [&_ins]:text-diff-add-foreground [&_ins]:underline [&_ins]:underline-offset-2",
-  "[&_del]:bg-diff-del [&_del]:text-diff-del-foreground [&_del]:line-through"
-)
 
 const noHeaders = new Map()
 
-function ChangedPiece({ piece }: { piece: Node }) {
-  const host = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    host.current?.replaceChildren(
-      DOMSerializer.fromSchema(textDiffSchema).serializeNode(piece)
-    )
-  }, [piece])
-  return <div ref={host} className={wordsClass} />
-}
-
-function Part({ part, agent }: { part: TextPart; agent: boolean }) {
-  if (part.kind === "changed") return <ChangedPiece piece={part.piece} />
-  const text = <AnswerMarkdown markdown={part.markdown} agent={agent} />
-  if (part.kind === "same") return text
-  const Mark = part.kind === "added" ? "ins" : "del"
-  return (
-    <Mark
-      className={cn(
-        "block rounded-control px-1.5 py-0.5",
-        part.kind === "added"
-          ? cn(addedClass, "underline underline-offset-2")
-          : cn(removedClass, "line-through")
-      )}
-    >
-      <span className="sr-only">
-        {part.kind === "added" ? "Added: " : "Removed: "}
-      </span>
-      {text}
-    </Mark>
-  )
-}
-
-function TextThen({ then }: { then: BlockThen }) {
-  const { before, after } = then
+function TextThen({ then: { before, after } }: { then: BlockThen }) {
   const wrote = (version: BlockVersion | null) =>
     version === null ? "" : markdownOf(version)
   return (
-    <div className="flex flex-col gap-2">
-      {textDiff(wrote(before), wrote(after)).map((part, index) => (
-        <Part
-          key={index}
-          part={part}
-          agent={(after ?? before)?.agent_text !== false}
-        />
-      ))}
-    </div>
+    <ChangedText
+      before={wrote(before)}
+      after={wrote(after)}
+      agent={(after ?? before)?.agent_text !== false}
+    />
   )
 }
 

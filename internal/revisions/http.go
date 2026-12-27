@@ -183,7 +183,10 @@ func (s *Service) fail(c *gin.Context, action string, err error, idAttrs ...any)
 	if clientgone.Handle(c, s.logger, action, err) {
 		return
 	}
-	reply, known := failureReplyFor(err)
+	reply, known := refusalReplyFor(err)
+	if !known {
+		reply, known = failureReplyFor(err)
+	}
 	switch {
 	case known && errors.Is(err, ErrForbidden):
 		c.AbortWithStatusJSON(reply.Status, forbidden.BodyOf(err))
@@ -198,9 +201,6 @@ func (s *Service) fail(c *gin.Context, action string, err error, idAttrs ...any)
 var missingForFail = []error{ErrNotFound, ErrDashboardNotFound, ErrObservationNotFound, ErrDashboardVersionNotFound, ErrChatNotFound, ErrChatSubjectNotFound, ErrRequestNotFound, ErrFindingNotFound, ErrNoQueuedTurn}
 
 func failureReplyFor(err error) (Reply, bool) {
-	if reply, refused := refusalReplyFor(err); refused {
-		return reply, true
-	}
 	switch {
 	case slices.ContainsFunc(missingForFail, func(target error) bool { return errors.Is(err, target) }):
 		return Reply{Status: http.StatusNotFound, Code: "not_found", Message: err.Error()}, true
@@ -251,6 +251,9 @@ func StartReplyFor(err error) Reply {
 	var invalid *StartError
 	if errors.As(err, &invalid) {
 		return Reply{Status: http.StatusBadRequest, Code: "invalid_request", Message: invalid.Error()}
+	}
+	if reply, refused := refusalReplyFor(err); refused {
+		return reply
 	}
 	if reply, known := failureReplyFor(err); known {
 		return reply

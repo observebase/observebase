@@ -26,6 +26,13 @@ func (a *Asks) refuseAgentPost(ctx context.Context, by auth.Principal, agent pgt
 	return errAgentChatIsReadOnly
 }
 
+func (a *Asks) answerRun(ctx context.Context, by auth.Principal, chat dbsqlc.GetPostConversationRow, pick *dbsqlc.GetResponderAgentRow, in PostInput) (Posted, bool, error) {
+	if posted, answered, err := a.answerPrivate(ctx, by, chat, pick, in); err != nil || answered {
+		return posted, answered, err
+	}
+	return a.answerSharedRun(ctx, by, chat, in)
+}
+
 func (a *Asks) answerSharedRun(ctx context.Context, by auth.Principal, chat dbsqlc.GetPostConversationRow, in PostInput) (Posted, bool, error) {
 	if !chat.AgentID.Valid || !in.ThreadID.Valid {
 		return Posted{}, false, nil

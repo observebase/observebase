@@ -140,10 +140,7 @@ func (a *Asks) postPrivate(ctx context.Context, by auth.Principal, chat dbsqlc.G
 	if in.BlockID != nil || in.ReplyToID != nil {
 		return Posted{}, fieldNotAllowed("block_id and reply_to_id apply only to a shared chat's threads")
 	}
-	if posted, answered, err := a.answerPrivate(ctx, by, chat, pick, in); err != nil || answered {
-		return posted.delivered(nil), err
-	}
-	if posted, answered, err := a.answerSharedRun(ctx, by, chat, in); err != nil || answered {
+	if posted, answered, err := a.answerRun(ctx, by, chat, pick, in); err != nil || answered {
 		return posted.delivered(nil), err
 	}
 	agent, err := a.privateResponder(ctx, by, chat, pick)

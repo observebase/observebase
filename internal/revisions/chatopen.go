@@ -91,6 +91,23 @@ func openingOn(subject ChatSubject, reader chatReader, scope []byte) (ChatOpenin
 	return opening, held
 }
 
+func keepViewableSubject(ctx context.Context, q *dbsqlc.Queries, subject ChatSubject, reader chatReader, visible []pgtype.UUID) error {
+	if subject.Kind == ChatSubjectHome {
+		return nil
+	}
+	if err := keyShareChatSubject(ctx, q, subject); err != nil {
+		return err
+	}
+	viewable, err := q.ChatSubjectViewable(ctx, dbsqlc.ChatSubjectViewableParams{Kind: subject.Kind, ID: subject.ID, Folders: visible, ReaderAdmin: reader.admin, ReaderKind: reader.kind, ReaderID: reader.id})
+	switch {
+	case err != nil:
+		return fmt.Errorf("check the chat subject: %w", err)
+	case !viewable:
+		return ErrChatSubjectNotFound
+	}
+	return nil
+}
+
 func openedChat(ctx context.Context, q *dbsqlc.Queries, reader chatReader, opening ChatOpening) (id pgtype.UUID, created bool, err error) {
 	if !opening.AgentID.Valid {
 		return opening.ID, true, nil
@@ -130,17 +147,8 @@ func (s *Service) OpenChat(ctx context.Context, by auth.Principal, in OpenChatIn
 		if err := lockChatSubject(ctx, q, held); err != nil {
 			return err
 		}
-		if err := keyShareChatSubject(ctx, q, in.Subject); err != nil {
+		if err := keepViewableSubject(ctx, q, in.Subject, reader, visible); err != nil {
 			return err
-		}
-		if in.Subject.Kind != ChatSubjectHome {
-			viewable, err := q.ChatSubjectViewable(ctx, dbsqlc.ChatSubjectViewableParams{Kind: in.Subject.Kind, ID: in.Subject.ID, Folders: visible, ReaderAdmin: reader.admin, ReaderKind: reader.kind, ReaderID: reader.id})
-			switch {
-			case err != nil:
-				return fmt.Errorf("check the chat subject: %w", err)
-			case !viewable:
-				return ErrChatSubjectNotFound
-			}
 		}
 		if err := s.conversations.OpenChat(ctx, q, opening); err != nil {
 			return fmt.Errorf("open chat: %w", err)

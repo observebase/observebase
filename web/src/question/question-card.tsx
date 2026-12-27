@@ -1,4 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 import {
@@ -19,6 +26,7 @@ import {
 } from "@/observebase/queries"
 
 import { answerProblem, useAnswerQuestion } from "./answer-question"
+import { forgetQuestionDrafts, questionDraftKey } from "./question-drafts"
 import { QuestionForm } from "./question-form"
 import {
   answerRows,
@@ -194,6 +202,11 @@ export function QuestionCard({ question, agent, thread }: QuestionCardProps) {
   const shown =
     question.state === "open" && sent?.id === question.id ? sent : question
   const focus = useFocusKept(shown.state)
+  const draftKey = questionDraftKey(principal.id, question.id)
+  const hasEnded = shown.state !== "open"
+  useEffect(() => {
+    if (hasEnded) forgetQuestionDrafts(draftKey)
+  }, [hasEnded, draftKey])
   const mine = shown.state === "open" && shown.can_answer
   const asked =
     request === undefined || request.requested_by.id === principal.id
@@ -211,6 +224,7 @@ export function QuestionCard({ question, agent, thread }: QuestionCardProps) {
     case "open":
       body = mine ? (
         <QuestionForm
+          draftKey={draftKey}
           questions={shown.questions}
           sending={send.isPending}
           problem={send.isError ? answerProblem(send.error) : null}

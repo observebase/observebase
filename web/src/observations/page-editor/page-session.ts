@@ -87,6 +87,18 @@ function mayPassLater(error: unknown): boolean {
   )
 }
 
+function namesMissingBlock({ changes }: PageEdits, error: unknown): boolean {
+  if (error instanceof PageEditRefused) {
+    const change = changes[error.change]
+    return (
+      error.status === 404 &&
+      change?.action === "add" &&
+      change.after !== undefined
+    )
+  }
+  return false
+}
+
 function quiet(tr: Transaction): Transaction {
   return tr.setMeta("addToHistory", false)
 }
@@ -316,7 +328,7 @@ export class PageSession {
   private async save(leaving: boolean): Promise<void> {
     try {
       if (this.unsure) {
-        this.takeRemote(await this.transport.reload())
+        await this.reload()
         this.unsure = false
       }
       await this.returnRemoved()
@@ -361,20 +373,39 @@ export class PageSession {
     return edits.changes.length === 0 && edits.layout === null ? null : edits
   }
 
+  private async reload(): Promise<readonly Block[]> {
+    const blocks = await this.transport.reload()
+    this.latest = null
+    this.takeRemote(blocks)
+    return blocks
+  }
+
+  private async findsRemovedBlocks(): Promise<boolean> {
+    const known = [...this.saved.values()].map(({ blockId }) => blockId)
+    const now = new Set((await this.reload()).map(({ id }) => id))
+    return known.some((blockId) => !now.has(blockId))
+  }
+
   private async send(edits: PageEdits): Promise<void> {
     const { changes, layout } = edits
-    if (changes.length === 0) {
-      await this.transport.arrange({ blocks: layout ?? [] })
-      this.accept(edits, [], {})
-      return
-    }
     try {
+      if (changes.length === 0) {
+        await this.transport.arrange({ blocks: layout ?? [] })
+        this.accept(edits, [], {})
+        return
+      }
       const { blocks, ids } = await this.transport.edit({
         changes,
         ...(layout === null ? {} : { layout }),
       })
       this.accept(edits, blocks, ids)
     } catch (error) {
+      if (
+        namesMissingBlock(edits, error) &&
+        (await this.findsRemovedBlocks())
+      ) {
+        return
+      }
       if (!(error instanceof PageEditRefused)) throw error
       this.hold(edits, error)
     }

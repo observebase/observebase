@@ -68,13 +68,24 @@ class Server {
     this.blocks = numbered(blocks)
   }
 
-  private arranged(layout: { id: string }[]) {
-    const place = new Map(layout.map(({ id }, index) => [id, index]))
-    this.blocks = numbered(
-      this.blocks.toSorted(
-        (a, b) => (place.get(a.id) ?? 99) - (place.get(b.id) ?? 99)
-      )
-    )
+  private arranged(blocks: readonly Block[], layout: { id: string }[]) {
+    const order = layout.map(({ id }) => {
+      const named = blocks.find((each) => each.id === id)
+      if (named === undefined) {
+        throw new ApiError(
+          422,
+          "invalid_block",
+          `block ${id} is not on this observation`
+        )
+      }
+      return named
+    })
+    blocks.forEach((each, index) => {
+      if (order.includes(each)) return
+      const above = blocks[index - 1]
+      order.splice(above === undefined ? 0 : order.indexOf(above) + 1, 0, each)
+    })
+    return numbered(order)
   }
 
   readonly transport: PageTransport = {
@@ -86,15 +97,24 @@ class Server {
       this.requests.push(body)
       const ids: Record<string, string> = {}
       const touched: string[] = []
+      let blocks = [...this.blocks]
+      const gone: Block[] = []
       body.changes.forEach((change, index) => {
         if (change.action === "add") {
           this.added += 1
           const id = `s${this.added}`
-          const after = this.blocks.findIndex(
+          const after = blocks.findIndex(
             (each) => each.id === (ids[change.after ?? ""] ?? change.after)
           )
+          if (change.after !== undefined && after < 0) {
+            throw new PageEditRefused(
+              new ApiError(404, "not_found", "observation block not found"),
+              index,
+              undefined
+            )
+          }
           ids[change.temp_id] = id
-          this.blocks.splice(
+          blocks.splice(
             after + 1,
             0,
             block(id, { body: change.body, width: change.width ?? "full" })
@@ -102,8 +122,8 @@ class Server {
           touched.push(id)
           return
         }
-        const at = this.blocks.findIndex((each) => each.id === change.id)
-        const now = this.blocks[at]
+        const at = blocks.findIndex((each) => each.id === change.id)
+        const now = blocks[at]
         if (now === undefined) {
           throw new PageEditRefused(
             new ApiError(404, "not_found", "not found"),
@@ -119,21 +139,23 @@ class Server {
           )
         }
         if (change.action === "remove") {
-          this.gone.set(now.id, now)
-          this.blocks.splice(at, 1)
+          gone.push(now)
+          blocks.splice(at, 1)
           return
         }
-        this.blocks[at] = {
+        blocks[at] = {
           ...now,
           body: change.body,
           version: now.version + 1,
         }
         touched.push(now.id)
       })
-      this.blocks = numbered(this.blocks)
       if (body.layout !== undefined) {
-        this.arranged(body.layout.map(({ id }) => ({ id: ids[id] ?? id })))
+        const layout = body.layout.map(({ id }) => ({ id: ids[id] ?? id }))
+        blocks = this.arranged(blocks, layout)
       }
+      this.blocks = numbered(blocks)
+      for (const each of gone) this.gone.set(each.id, each)
       if (this.loseAnswer) {
         this.loseAnswer = false
         throw new NetworkError("gone")
@@ -147,7 +169,7 @@ class Server {
     arrange: async ({ blocks }) => {
       await Promise.resolve()
       this.layouts.push(blocks.map(({ id }) => id))
-      this.arranged(blocks)
+      this.blocks = this.arranged(this.blocks, blocks)
     },
     bringBack: async (blockId) => {
       await Promise.resolve()
@@ -162,6 +184,10 @@ class Server {
       this.calls.push("reload")
       return Promise.resolve(this.blocks)
     },
+  }
+
+  remove(id: string) {
+    this.blocks = numbered(this.blocks.filter((each) => each.id !== id))
   }
 
   change(id: string, patch: Partially<Block>) {
@@ -673,6 +699,58 @@ describe("two people on one page", () => {
     page.session.keepMine("a")
     await pause()
     expect(page.server.texts).toEqual(["xOne.", "Two."])
+  })
+
+  it("saves new text where it now stands when the block above it was removed", async () => {
+    const page = open([text("a", "One."), panel("p"), text("b", "Two.")])
+    const { state, view } = page.editor
+    const row = state.schema.node("textRow", { id: "new-1" }, [
+      state.schema.node("paragraph", null, [state.schema.text("Mine")]),
+    ])
+    view.dispatch(state.tr.insert(find(page, "Two.") - 2, row))
+    page.server.remove("p")
+    await pause()
+    expect(page.server.texts).toEqual(["One.", "Mine", "Two."])
+    expect(page.editor.state.doc.childCount).toBe(3)
+    expect(page.session.isSettled).toBe(true)
+  })
+
+  it("keeps an edit of the removed block apart from new text below it", async () => {
+    const page = open([
+      text("a", "One."),
+      text("r", "Answer.", { run_id: "run1" }),
+    ])
+    select(page, find(page, "Answer"))
+    type(page, "x")
+    select(page, page.editor.state.doc.content.size - 2)
+    type(page, "Mine")
+    page.server.remove("r")
+    await pause()
+    expect(page.server.texts).toEqual(["One.", "Mine"])
+    expect(page.session.current().problems.get("r")).toEqual({
+      kind: "conflict",
+      theirs: null,
+    })
+  })
+
+  it("shows a refusal of new text that the page cannot repair", async () => {
+    const page = open([panel("p")])
+    page.server.failWith = Array.from(
+      { length: 9 },
+      () =>
+        new PageEditRefused(
+          new ApiError(404, "not_found", "observation block not found"),
+          0,
+          undefined
+        )
+    )
+    select(page, page.editor.state.doc.content.size - 2)
+    type(page, "Below")
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect([...page.session.current().problems.values()]).toMatchObject([
+      { kind: "refused", text: "Observation block not found." },
+    ])
+    expect(page.server.calls).toEqual(["edit", "reload"])
   })
 
   it("follows blocks that others add, move, resize and remove", () => {

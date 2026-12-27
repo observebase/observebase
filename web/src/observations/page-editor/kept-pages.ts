@@ -162,6 +162,10 @@ function transportFor(
     },
     reload: async () => {
       requireWriter(personId)
+      await queryClient.cancelQueries({
+        queryKey: observationKeys.one(id),
+        exact: true,
+      })
       const envelope = await queryClient.query({
         ...observationQuery(id),
         staleTime: 0,

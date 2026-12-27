@@ -133,8 +133,8 @@ WITH running AS (
       ))
     AND (@assigned_kind::text <> 'builtin' OR NOT run_in_private_thread(r) OR (
       SELECT count(*) FROM runs o
-      WHERE o.state IN ('running', 'canceling') AND o.lease_until >= clock_timestamp() AND o.id <> r.id AND run_in_private_thread(o)
-        AND (o.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = o.agent_id AND a.kind IN ('builtin', 'custom')))
+      WHERE o.state IN ('running', 'canceling') AND o.lease_until >= clock_timestamp() AND run_in_private_thread(o)
+        AND EXISTS (SELECT 1 FROM run_events e WHERE e.run_id = o.id AND e.kind = 'state' AND e.data ->> 'claimed_by' = @claimed_by::text AND (e.data ->> 'claim_epoch')::integer = o.claim_epoch)
     ) < @thread_places::integer)
   ORDER BY run_in_private_thread(r), coalesce(running.runs, 0), r.created_at, r.id
   FOR UPDATE OF r SKIP LOCKED

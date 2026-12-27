@@ -20,6 +20,7 @@ const contextKinds: Record<string, string> = {
   user: "user",
   agent: "agent",
   query: "query",
+  run: "run",
 }
 
 export function contextLine(ref: ContextRef): string {

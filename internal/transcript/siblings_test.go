@@ -120,6 +120,7 @@ VALUES ($1, $2, $3, 'rule', $4, 'woke', $5, 0, $6)`, workspaceID, e.agent, trigg
 }
 
 type failingSiblingReads struct {
+	NoteReads
 	kind string
 	fail string
 }

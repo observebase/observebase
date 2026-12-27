@@ -513,21 +513,21 @@ describe("Discussion", () => {
     })
   })
 
-  it("docks the composer under the messages of a page feed", async () => {
-    serveThreads({
-      threads: [thread({ id: "m1" })],
-      messages: [message({ id: "m1", thread_id: "m1", body: "First" })],
-      can_comment: true,
-    })
-    renderAuthed(
-      <DiscussionFeed layout="page" target={target} emptyText="Nothing yet" />
+  it("writes about what the page asked about, and forgets it when removed", async () => {
+    serveThreads({ threads: [], messages: [], can_comment: true })
+    const onRemove = vi.fn()
+    const { user } = renderAuthed(
+      <DiscussionFeed
+        target={target}
+        emptyText="Nothing yet"
+        about={{ target: { blockId: "b1" }, label: "Root cause", onRemove }}
+      />
     )
-    const list = await screen.findByRole("list", { name: "Discussion" })
-    expect(within(list).getByText("First")).toBeInTheDocument()
-    const field = screen.getByPlaceholderText("Write a comment")
-    expect(
-      list.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).not.toBe(0)
+    expect(await screen.findByText("About Root cause")).toBeVisible()
+    await user.click(
+      screen.getByRole("button", { name: "Write about the whole page" })
+    )
+    expect(onRemove).toHaveBeenCalledOnce()
   })
 
   it("asks the picked agent from a new comment and names the block it is on", async () => {

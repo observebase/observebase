@@ -76,7 +76,7 @@ func TestPrompt(t *testing.T) {
 		{name: "--context service needs both parts of a nested name", args: []string{"a b", "--context", "service:prom/"}, code: 2, err: "--context service takes <name> or <datasource uid>/<name>\n"},
 		{name: "--context takes at most 20 values", args: append([]string{"a b"}, manyContext(21)...), code: 2, err: "--context takes at most 20 values\n"},
 		{name: "--context time_range needs both ends", args: []string{"a b", "--context", "time_range:now-1h"}, code: 2, err: "--context time_range takes <from>..<to>\n"},
-		{name: "--context kind is checked", args: []string{"a b", "--context", "team:x"}, code: 2, err: "--context kind must be dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent or query\n"},
+		{name: "--context kind is checked", args: []string{"a b", "--context", "team:x"}, code: 2, err: "--context kind must be dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query or run\n"},
 		{name: "--context query needs a source, a language and text", args: []string{"a b", "--context", "query:loki/{up}"}, code: 2, err: "--context query takes <datasource uid>/<language>/<query>\n"},
 		{name: "--datasource must not be empty", args: []string{"a b", "--datasource", " "}, code: 2, err: "--datasource must not be empty\n"},
 		{name: "--service takes at most 20", args: append([]string{"a b"}, strings.Split(strings.Repeat("--service s ", 21), " ")[:42]...), code: 2, err: "--service takes at most 20 values\n"},

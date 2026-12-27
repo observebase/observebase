@@ -611,6 +611,7 @@ export function useObservationLive(
   const discussion = threadKeys.list(`observation:${observation.id}`)
   const timeline = observationKeys.timeline(observation.id)
   const followUps = observationKeys.followUps(observation.id)
+  const history = observationKeys.history(observation.id)
   useActivitySubscription({
     folderId: observation.folder_id,
     onEvent: (event) => {
@@ -624,6 +625,7 @@ export function useObservationLive(
           exact: true,
         })
         void queryClient.invalidateQueries({ queryKey: followUps })
+        void queryClient.invalidateQueries({ queryKey: history })
       }
       if (touched === "discussion" || touched === "both") {
         void queryClient.invalidateQueries({ queryKey: discussion })
@@ -636,6 +638,7 @@ export function useObservationLive(
         exact: true,
       })
       void queryClient.invalidateQueries({ queryKey: followUps })
+      void queryClient.invalidateQueries({ queryKey: history })
       void queryClient.invalidateQueries({ queryKey: discussion })
     },
   })

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react"
+import { useMemo } from "react"
 import {
   infiniteQueryOptions,
   useInfiniteQuery,
@@ -15,6 +15,7 @@ import { resendOnceOffline, unwrap } from "@/api/errors"
 import { dashboardKeys, observebaseKeys, threadKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
 import { noCursor } from "@/lib/paging"
+import { useEveryPage } from "@/lib/use-every-page"
 
 export type Thread = components["schemas"]["Thread"]
 export type Message = components["schemas"]["Message"]
@@ -94,17 +95,7 @@ function threadsQuery(target: string) {
 
 export function useThreads(target: string) {
   const query = useInfiniteQuery(threadsQuery(target))
-  const {
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-  } = query
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
-      void fetchNextPage({ cancelRefetch: false })
-    }
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
+  useEveryPage(query)
   const threads = useMemo(
     () => groupThreadPages(query.data?.pages ?? []),
     [query.data]

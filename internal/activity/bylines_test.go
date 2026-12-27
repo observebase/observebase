@@ -16,7 +16,7 @@ type agentCase struct {
 
 var agentCases = []agentCase{
 	{"builtin", "Observer", "Observer", "Observer"},
-	{"custom", "Checkout watcher", "Checkout watcher", "Custom agent"},
+	{"custom", "Checkout watcher", "Checkout watcher", "Checkout watcher"},
 	{"a2a", "Incident bot", "Incident bot", "A2A agent"},
 	{"service_account", "pager", "pager", "pager"},
 	{"mcp", "claude-code", "Claude Code", "Claude Code"},

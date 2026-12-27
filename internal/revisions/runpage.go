@@ -59,6 +59,19 @@ func (s *Service) MayReadRun(ctx context.Context, by auth.Principal, id pgtype.U
 	return err == nil, err
 }
 
+func (s *Service) ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error) {
+	page := s.pageOf(ctx, by, ids...)
+	readable := make(map[pgtype.UUID]bool, len(ids))
+	for _, id := range ids {
+		_, _, err := page.resolve(id)
+		if err != nil && !errors.Is(err, ErrRequestNotFound) {
+			return nil, err
+		}
+		readable[id] = err == nil
+	}
+	return readable, nil
+}
+
 func (s *Service) runsByID(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]Run, error) {
 	rows, err := LoadRuns(ctx, s.db.Queries(), ids)
 	if err != nil {

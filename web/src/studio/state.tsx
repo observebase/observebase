@@ -28,6 +28,19 @@ export function CustomAgentStatus({ state }: { state: CustomAgentState }) {
   )
 }
 
+export const restingText: Partial<Record<CustomAgentState, string>> = {
+  paused: "is paused",
+  paused_admin: "is paused by an Admin",
+  paused_budget: "is paused: its budget is spent",
+  stopped_lost_access: "has stopped: its owner lost access",
+}
+
+export function takesQuestions(
+  agent: Pick<CustomAgent, "may_ask" | "state">
+): boolean {
+  return agent.may_ask === true && restingText[agent.state] === undefined
+}
+
 export function mayDo(
   agent: Pick<CustomAgent, "allowed_actions">,
   action: CustomAgent["allowed_actions"][number]

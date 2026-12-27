@@ -192,9 +192,30 @@ describe("home helpers", () => {
       "Ada resolved it on Mon, Nov 2",
     ],
     [
-      { type: "observation.updated", created_at: "nope" },
+      {
+        type: "observation.version_restored",
+        created_at: "2026-12-04T10:00:00",
+      },
+      "u1",
+      "Ada restored an earlier version today",
+    ],
+    [
+      {
+        type: "observation.updated",
+        created_at: "nope",
+        data: { title: "New", from_title: "Old" },
+      },
       "u1",
       "Ada renamed it",
+    ],
+    [
+      {
+        type: "observation.updated",
+        created_at: "nope",
+        data: { title: "Same" },
+      },
+      "u1",
+      "Ada edited it",
     ],
     [{ type: "dashboard.created" }, "u1", null],
   ])("words the latest change %j", (partial, meId, text) => {
@@ -272,6 +293,15 @@ describe("home helpers", () => {
       { kind: "retry", requestId: "r" },
     ],
     [{ reason: "run_failed", target: { kind: "dashboard", id: "d" } }, null],
+    [
+      {
+        reason: "question",
+        target: { kind: "run", id: "r" },
+        chat_id: "c",
+        thread_id: "t",
+      },
+      { kind: "link", label: "Reply", to: { to: "/chats/c/t/t" } },
+    ],
     [
       {
         reason: "custom_agent_wake",

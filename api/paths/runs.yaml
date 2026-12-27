@@ -822,6 +822,65 @@ runs-id-conclude:
           application/json:
             schema:
               $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-question-answer:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: answerRunQuestion
+    x-audit: { action: run.answer, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [answer_question]
+      cli: [observebase answer-question]
+    summary: Answer the question a run waits on.
+    description: |-
+      Only the user who started the run can answer, and Superusers can't.
+      The run goes back in the queue and continues with the answer.
+
+      A message of theirs in the same chat or thread answers it too.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [answers]
+            properties:
+              answers:
+                type: array
+                minItems: 1
+                maxItems: 4
+                description: One answer for each question, in their order.
+                items:
+                  $ref: "../openapi.yaml#/components/schemas/QuestionAnswer"
+    responses:
+      "200":
+        description: The run, queued to continue.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`question_settled`: the run waits for no answer."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
 runs-id-continue:
   parameters:
     - name: id

@@ -68,7 +68,7 @@ const (
 	MaxModelSpecBytes = 128 << 10
 	maxSuggestResult  = 64 << 10
 	maxSpecGuideBytes = 96 << 10
-	maxBriefBytes     = 2*MaxModelSpecBytes + maxSpecGuideBytes + MaxAgentStateBytes + 32<<10
+	maxBriefBytes     = 2*MaxModelSpecBytes + maxSpecGuideBytes + MaxAgentStateBytes + maxSavedConversation + 64<<10
 )
 
 var (
@@ -120,6 +120,7 @@ type Tool struct {
 	OnlyIn      Mode
 	AlsoInChats bool
 	ChangesKind bool
+	AsksPerson  bool
 	Claim       bool
 	MinRole     auth.Role
 	UserOnly    bool
@@ -157,17 +158,6 @@ type Result struct {
 	OnlyRead   bool
 
 	MaskedInput json.RawMessage
-}
-
-type ExistingCheck struct {
-	Matches []ExistingMatch
-}
-
-type ExistingMatch struct {
-	Kind  string       `json:"kind"`
-	ID    string       `json:"id"`
-	Grade string       `json:"grade"`
-	Why   []search.Why `json:"why,omitempty"`
 }
 
 type Edits struct {
@@ -215,6 +205,7 @@ type Deps struct {
 	Claims         ClaimService
 	RunSessions    RunSessions
 	RunKinds       RunKinds
+	RunQuestions   RunQuestions
 	LiveText       LiveText
 	Search         *search.Service
 	Stars          *stars.Service
@@ -256,6 +247,8 @@ func (t Tool) OfferedIn(mode Mode) bool {
 		return false
 	case t.ChangesKind:
 		return mode == ModeCreate || mode == ModeInvestigate
+	case t.AsksPerson:
+		return mode != ModeSuggest
 	case t.OnlyIn != "":
 		return mode == t.OnlyIn
 	case t.Answers, phaseOf(t) == PhaseWrite:
@@ -281,6 +274,9 @@ func (t Tool) OfferedInRun(run Run) bool {
 func (t Tool) OfferedInMode(run Run) bool {
 	if t.ChangesKind {
 		return len(run.KindChanges) > 0
+	}
+	if t.AsksPerson {
+		return run.MayAsk
 	}
 	return t.OfferedIn(run.Mode) || t.AlsoInChats && run.Chat()
 }
@@ -316,6 +312,7 @@ type Run struct {
 	Folders       []pgtype.UUID
 
 	KindChanges     []string
+	MayAsk          bool
 	BuildNew        bool
 	ExistingChecked bool
 	Existing        []ExistingMatch
@@ -677,6 +674,7 @@ var runEnding = []error{
 	errAlertRulesNotConfigured,
 	errClaimsNotConfigured,
 	errRunKindsNotConfigured,
+	errRunQuestionsNotConfigured,
 	errMCPSourcesNotConfigured,
 	errActionsNotConfigured,
 }

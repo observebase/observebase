@@ -54,6 +54,8 @@ import { RequestTurn, type TurnSummary } from "./request-turn"
 import { offersFollowUps } from "./turn-model"
 import { RetryButton } from "./turn-failure"
 import {
+  runChips,
+  type AskedRun,
   panelChips,
   panelTarget,
   useFocusOnPanel,
@@ -160,6 +162,7 @@ export function ConversationComposer({
   subject,
   dashboardTitle,
   panel,
+  run = null,
   state,
   runningRequestId,
   size = "full",
@@ -171,6 +174,7 @@ export function ConversationComposer({
   subject: Subject | null
   dashboardTitle: string | undefined
   panel: ChatPanel | null
+  run?: AskedRun | null
   state: ComposerState
   runningRequestId?: string | undefined
   size?: "full" | "line"
@@ -191,6 +195,7 @@ export function ConversationComposer({
           },
         ]),
     ...panelChips(panel),
+    ...runChips(run),
   ]
   const model = useComposer({
     subject,
@@ -200,10 +205,13 @@ export function ConversationComposer({
     gate: ungated,
     runningRequestId,
     queues: state.active,
-    onSent: (sent) =>
-      sent.via === "chat" ? onSent(sent.request, sent.opens) : undefined,
+    onSent: (sent) => {
+      run?.onRemove()
+      return sent.via === "chat" ? onSent(sent.request, sent.opens) : undefined
+    },
   })
   useFocusOnPanel(panel, model.field)
+  useFocusOnPanel(run, model.field)
   useImperativeHandle(reuse, () => (text: string) => {
     const typed = model.text.trim()
     model.replaceText(typed === "" ? text : `${typed}\n${text}`)

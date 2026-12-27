@@ -48,6 +48,7 @@ import {
   useAddBlock,
   useUpdateBlock,
   type Block,
+  type FindPlace,
   type Observation,
 } from "./queries"
 
@@ -176,6 +177,7 @@ type Props = {
   blocks: readonly Block[]
   request: BlockEditRequest
   canEdit: boolean
+  place?: FindPlace
   onClose: () => void
   onSaved: (blockId: string) => void
   replaceGuardRef: RefObject<ReplaceGuard | null>
@@ -200,10 +202,11 @@ function useBlockSave(
   deletedBlock: Block | null,
   editable: EditableBlock | null,
   canEdit: boolean,
+  place: FindPlace | undefined,
   savedId: { current: string | null }
 ): BlockTarget | null {
   const update = useUpdateBlock(observationId)
-  const add = useAddBlock(observationId)
+  const add = useAddBlock(observationId, place)
   if (editable === null) return null
   const base = {
     kind: "block" as const,
@@ -285,6 +288,7 @@ function BlockEditorPane({
   blocks,
   request,
   canEdit,
+  place,
   onClose,
   onSaved,
   replaceGuardRef,
@@ -357,6 +361,7 @@ function BlockEditorPane({
     deletedBlock,
     editable,
     canEdit,
+    place,
     savedId
   )
   const mode = saveModeOf(block ?? lastBlock)

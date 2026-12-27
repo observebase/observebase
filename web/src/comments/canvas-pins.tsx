@@ -11,24 +11,15 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 
 import { AuthorMark } from "@/components/author-mark"
 import { Button } from "@/components/ui/button"
-import { clientNameFrom } from "@/activity/client-name"
-import { useCommentAsk } from "@/conversation/comment-ask"
-import { Composer } from "@/conversation/composer"
-import {
-  deliveryGate,
-  threadPlace,
-  type GateInput,
-} from "@/conversation/delivery"
-import { ThreadView } from "@/conversation/thread-view"
+import type { GateInput } from "@/conversation/delivery"
 import { threadTargetOf } from "@/conversation/send-plan"
-import { useComposer } from "@/conversation/use-composer"
 import { useCanvasTool } from "@/dashboards/canvas-tools"
 import { actorText, markOf } from "@/lib/author"
 import { plainText } from "@/search/plain-text"
 import { cn } from "@/lib/utils"
 import type { Point, Size } from "@/panels/anchors"
 
-import { SizedPopup, useBoxSized } from "./canvas-box-grip"
+import { SizedPopup } from "./canvas-box-grip"
 import type { CanvasBox } from "./canvas-box-size"
 import { sitsOn, useCanvasHost, type CanvasSubject } from "./canvas-host"
 import {
@@ -38,8 +29,8 @@ import {
   type PinPlacement,
   type PinView,
 } from "./canvas-target"
-import { threadParticipants } from "./mentions"
 import { plainTitle } from "./plain-title"
+import { ThreadBox } from "./thread-box"
 import {
   useThreads,
   type Anchor,
@@ -139,71 +130,6 @@ export function pinLabel(pin: PanelPin): string {
   return parts.join(", ")
 }
 
-function PinThread({
-  pin,
-  subject,
-  panelTitle,
-  gateInput,
-}: {
-  pin: PanelPin
-  subject: CanvasSubject
-  panelTitle: string
-  gateInput: GateInput
-}) {
-  const { thread, messages } = pin.entry
-  const target = threadTargetOf(subject)
-  const users = threadParticipants(messages.map((message) => message.actor))
-  const canReply = thread.allowed_actions.includes("reply")
-  const ask = useCommentAsk(subject, gateInput, {
-    id: thread.id,
-    agent: thread.agent,
-    agentOff: thread.agent_off,
-  })
-  const model = useComposer({
-    ask,
-    subject,
-    place: threadPlace(thread.id, thread),
-    gate: gateInput,
-    users,
-    onSent: () => undefined,
-  })
-  const gate = deliveryGate(gateInput, { to: "agent", visibleTo: "everyone" })
-  const sized = useBoxSized()
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-2 overflow-y-auto",
-        sized ? "min-h-0 flex-auto" : "max-h-[min(32rem,70vh)]"
-      )}
-    >
-      {pin.placement.gone ? (
-        <p className="text-xs text-muted-foreground">
-          {goneTextOf(pin.anchor)}
-        </p>
-      ) : null}
-      <ThreadView
-        entry={pin.entry}
-        target={target}
-        panelTitle={panelTitle}
-        gate={gate}
-        clientName={clientNameFrom(null)}
-        onReplyHere={() => model.field.current?.focus()}
-      />
-      {canReply ? (
-        <div className={cn(sized && "mt-auto")}>
-          <Composer
-            model={model}
-            size="comment"
-            label="Reply"
-            formLabel="Reply in this thread"
-            placeholder="Reply in this thread"
-          />
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 type PinProps = {
   subject: CanvasSubject
   panelTitle: string
@@ -263,8 +189,9 @@ function Pin({
         />
       </PopoverPrimitive.Trigger>
       <PinPopup label={`Thread on ${panelTitle}`} box="thread">
-        <PinThread
-          pin={pin}
+        <ThreadBox
+          entry={pin.entry}
+          note={pin.placement.gone ? goneTextOf(pin.anchor) : null}
           subject={subject}
           panelTitle={panelTitle}
           gateInput={gateInput}
@@ -425,8 +352,9 @@ function StackedPins({
               <ChevronLeftIcon aria-hidden="true" />
               All {stack.pins.length} comments here
             </Button>
-            <PinThread
-              pin={shown}
+            <ThreadBox
+              entry={shown.entry}
+              note={shown.placement.gone ? goneTextOf(shown.anchor) : null}
               subject={subject}
               panelTitle={panelTitle}
               gateInput={gateInput}

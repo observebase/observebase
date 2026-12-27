@@ -4,6 +4,7 @@ export const turnMetaKey = "observebase.com/turn"
 export const runMetaKey = "observebase.com/run"
 export const callMetaKey = "observebase.com/call"
 export const codeRunMetaKey = "observebase.com/code_run"
+export const conversationMetaKey = "observebase.com/conversation"
 
 export type CallHints = { sweep?: boolean; step?: string }
 
@@ -44,6 +45,7 @@ export const briefReasons = [
   "no_answer",
   "draft",
   "saved",
+  "answered",
 ] as const
 export type BriefReason = (typeof briefReasons)[number]
 
@@ -295,6 +297,21 @@ export const runInput = z.object({
 })
 export type RunInput = z.infer<typeof runInput>
 
+const askedQuestion = z.object({
+  state: z.string(),
+  questions: z.array(z.object({ label: z.string(), question: z.string() })),
+  answers: z.array(
+    z.object({
+      choices: z.array(z.string()),
+      text: z.string(),
+      decide_for_me: z.boolean(),
+    })
+  ),
+  reply: z.string().nullish(),
+  answered_by: z.string().nullish(),
+  waited_seconds: count,
+})
+
 export const runBrief = z.object({
   request: z.object({
     mode: z.string(),
@@ -336,6 +353,7 @@ export const runBrief = z.object({
             "user",
             "agent",
             "query",
+            "run",
           ]),
           id: z.string().nullish(),
           parent_id: z.string().nullish(),
@@ -349,6 +367,8 @@ export const runBrief = z.object({
       .default([]),
     build_new: z.boolean().default(false),
     kind_changes: z.array(z.enum(["investigate", "revise"])).default([]),
+    may_ask: z.boolean().optional(),
+    questions: z.array(askedQuestion).default([]),
   }),
   current: z
     .object({
@@ -405,6 +425,7 @@ export const briefAnswer = z.object({
   build: buildProgress.nullish(),
   brief: runBrief.nullish().catch(null),
   agent_state: agentState.nullish().catch(null),
+  resume: z.object({ conversation: z.string() }).nullish().catch(null),
 })
 export type BriefAnswer = z.infer<typeof briefAnswer>
 

@@ -16,8 +16,13 @@ WITH listed AS NOT MATERIALIZED (
       WHERE w.id = l.run_id AND NOT w.input ? 'retry' AND l.thread_id IS NULL AND l.kind = 'run'
         AND f.conversation_id = l.conversation_id AND f.thread_id IS NULL AND f.kind = 'run' AND f.state = 'sent'
     )
+  UNION ALL
+  SELECT l.id, l.kind, l.conversation_id, l.thread_id, l.run_id, l.author_kind, l.author_id, l.author_name, l.origin, l.origin_client,
+    l.body, l.refs, l.created_at, l.edited_at, l.digest, l.resolved_at, l.last_reply_at
+  FROM messages l
+  WHERE l.conversation_id = sqlc.narg('feed_id')::uuid AND l.thread_id IS NULL AND l.kind IN ('wake', 'system') AND l.state = 'sent'
 )
-SELECT m.id, m.kind, m.author_kind, m.author_id, m.author_name, m.origin, m.origin_client,
+SELECT m.id, m.conversation_id, m.kind, m.author_kind, m.author_id, m.author_name, m.origin, m.origin_client,
   m.body, m.refs, m.created_at, m.edited_at, m.digest, m.resolved_at, m.last_reply_at,
   (m.run_id IS NOT NULL)::boolean AS written_by_run,
   (SELECT count(*) FROM messages x WHERE x.thread_id = m.id AND x.state = 'sent')::integer AS replies,
@@ -122,12 +127,14 @@ FROM messages
 WHERE conversation_id = @conversation_id AND author_kind = @author_kind AND author_id = @author_id AND client_id = @client_id::text;
 
 -- name: ReadWaitingQuestions :many
-SELECT r.thread_id::uuid AS thread_id, a.id AS agent_id, a.name AS agent_name, q.body AS text
+SELECT r.thread_id::uuid AS thread_id, a.id AS agent_id, a.name AS agent_name, a.kind AS agent_kind, r.requested_by_kind, r.requested_by_id, q.body AS text
 FROM runs r
-JOIN agents a ON a.workspace_id = r.workspace_id AND a.id = r.agent_id AND a.protocol = 'a2a'
+JOIN agents a ON a.workspace_id = r.workspace_id AND a.id = r.agent_id
 JOIN LATERAL (
   SELECT m.body FROM messages m
-  WHERE m.conversation_id = r.conversation_id AND m.thread_id = r.thread_id AND m.author_kind = 'agent' AND m.author_id = a.id AND m.state = 'sent'
+  WHERE m.conversation_id = r.conversation_id AND m.thread_id = r.thread_id AND m.state = 'sent'
+    AND CASE WHEN a.protocol = 'a2a' THEN m.author_kind = 'agent' AND m.author_id = a.id
+      ELSE m.id = (SELECT w.message_id FROM run_questions w WHERE w.run_id = r.id AND w.state = 'open') END
   ORDER BY m.created_at DESC, m.id DESC
   LIMIT 1
 ) q ON true

@@ -180,6 +180,62 @@ describe("ChatPage", () => {
     expect(await screen.findByText("3 replies · last 2 min ago")).toBeVisible()
   })
 
+  it("opens the thread of an automated run in the chat that holds it", async () => {
+    serve([
+      chatMessage({
+        id: "m1",
+        chat_id: "feed1",
+        automated: {
+          trigger: "schedule",
+          state: "succeeded",
+          result_hidden: false,
+        },
+        thread: thread(),
+      }),
+    ])
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    expect(
+      await screen.findByRole("link", {
+        name: "Open thread: Deploy raised latency",
+      })
+    ).toHaveAttribute("href", "/chats/feed1/t/m1")
+    expect(screen.queryByRole("link", { name: "Reply in thread" })).toBeNull()
+  })
+
+  it("shows only the trigger, time and state of a run whose result is hidden", async () => {
+    serve([
+      chatMessage({
+        id: "m1",
+        chat_id: "feed1",
+        kind: "wake",
+        body: "",
+        actor: {
+          ...chatMessage().actor,
+          id: "a1",
+          name: "Watcher",
+          label: "Watcher",
+        },
+        automated: {
+          trigger: "schedule",
+          state: "failed",
+          result_hidden: true,
+        },
+      }),
+    ])
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    const row = await screen.findByRole("article", { name: /^Watcher, / })
+    expect(row).toHaveTextContent("Started on a schedule · Failed")
+    expect(row).toHaveTextContent(
+      "You can't see the result, because it is in an observation you can't open."
+    )
+    expect(row.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-11-25T14:00:00Z"
+    )
+    expect(within(row).queryByRole("link")).toBeNull()
+    expect(within(row).queryByRole("button")).toBeNull()
+  })
+
   it("offers the dashboard a build saved from its digest", async () => {
     serve([chatMessage({ id: "m1", thread: thread() })], {
       "GET /runs/r2": {

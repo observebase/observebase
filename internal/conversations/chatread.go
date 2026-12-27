@@ -33,6 +33,8 @@ var (
 
 type ChatGate interface {
 	Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (revisions.Chat, []revisions.Run, error)
+	AgentFeed(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (revisions.AgentFeed, error)
+	ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error)
 	RecordSharedChatView(ctx context.Context, id pgtype.UUID)
 }
 
@@ -50,6 +52,7 @@ type ChatMessagesPage struct {
 
 type ChatMessage struct {
 	ID        string
+	ChatID    string
 	Kind      string
 	Body      string
 	Author    actor.Actor
@@ -58,9 +61,11 @@ type ChatMessage struct {
 	Context   json.RawMessage
 	Wake      *ChatMessageWake
 	RunNow    bool
+	Automated *AutomatedRun
 	Run       *ChatMessageRun
 	Thread    *ChatMessageThread
 	Reactions []Reaction
+	Question  *revisions.QuestionView
 }
 
 type ChatMessageWake struct {
@@ -110,8 +115,12 @@ func (s *Service) readChatMessages(ctx context.Context, by auth.Principal, chatI
 	if err != nil {
 		return ChatMessagesPage{}, err
 	}
+	feed, err := s.feedOf(ctx, by, access, chatID, threadID)
+	if err != nil {
+		return ChatMessagesPage{}, err
+	}
 	limit = min(max(limit, 1), MaxChatMessages)
-	params := dbsqlc.ListChatMessagesParams{ConversationID: chatID, ThreadID: threadID, RowLimit: httpapi.Int32(limit + 1)}
+	params := dbsqlc.ListChatMessagesParams{ConversationID: chatID, FeedID: feed.ID, ThreadID: threadID, RowLimit: httpapi.Int32(limit + 1)}
 	if before != nil {
 		params.BeforeAt = pgtype.Timestamptz{Time: before.Time, Valid: true}
 		params.BeforeID = before.ID
@@ -120,7 +129,7 @@ func (s *Service) readChatMessages(ctx context.Context, by auth.Principal, chatI
 	if err != nil {
 		return ChatMessagesPage{}, fmt.Errorf("list chat messages: %w", err)
 	}
-	page := ChatMessagesPage{ChatID: chatID.String(), ReadOnly: access.readOnly, Messages: make([]ChatMessage, 0, min(len(rows), limit))}
+	page := ChatMessagesPage{ChatID: chatID.String(), ReadOnly: access.readOnly}
 	if before == nil {
 		page.Total = new(0)
 		if len(rows) > 0 {
@@ -132,17 +141,17 @@ func (s *Service) readChatMessages(ctx context.Context, by auth.Principal, chatI
 		last := rows[len(rows)-1]
 		page.NextCursor = httpapi.EncodeTimeCursor(last.CreatedAt.Time, last.ID.String())
 	}
-	for _, row := range rows {
-		page.Messages = append(page.Messages, chatMessageOf(row))
+	if page.Messages, err = s.chatMessagesOf(ctx, by, feed, rows); err != nil {
+		return ChatMessagesPage{}, err
 	}
-	if err := s.describeChatMessages(ctx, by, chatID, access.listed(threadID), page.Messages); err != nil {
+	if err := s.describeChatMessages(ctx, by, access.listed(threadID), page.Messages); err != nil {
 		return ChatMessagesPage{}, err
 	}
 	return page, nil
 }
 
-func (s *Service) describeChatMessages(ctx context.Context, by auth.Principal, chatID pgtype.UUID, listed listedChat, messages []ChatMessage) error {
-	if err := s.addReactions(ctx, by, messages); err != nil {
+func (s *Service) describeChatMessages(ctx context.Context, by auth.Principal, listed listedChat, messages []ChatMessage) error {
+	if err := s.addReactionsAndQuestions(ctx, by, messages); err != nil {
 		return err
 	}
 	if listed.private {
@@ -155,7 +164,7 @@ func (s *Service) describeChatMessages(ctx context.Context, by auth.Principal, c
 			return err
 		}
 	}
-	participants, err := s.threadParticipants(ctx, chatID, messages)
+	participants, err := s.threadParticipants(ctx, messages)
 	if err != nil {
 		return err
 	}
@@ -205,6 +214,16 @@ func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) er
 	return nil
 }
 
+func (s *Service) mayAnswerWaiting(ctx context.Context, by auth.Principal, row dbsqlc.ReadWaitingQuestionsRow, sharedRun bool) (bool, error) {
+	switch {
+	case row.AgentKind != AgentKindA2A:
+		return row.RequestedByKind == string(by.Kind) && row.RequestedByID.String() == by.ID, nil
+	case sharedRun:
+		return s.mayRunA2A(ctx, by, row.AgentID)
+	}
+	return true, nil
+}
+
 func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, agentChat pgtype.UUID, messages []ChatMessage) error {
 	if len(messages) == 0 {
 		return nil
@@ -217,18 +236,20 @@ func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, ag
 	if err != nil {
 		return fmt.Errorf("read the questions agents wait on: %w", err)
 	}
+	automated := make(map[pgtype.UUID]bool, len(messages))
+	for i, id := range ids {
+		automated[id] = messages[i].Automated != nil
+	}
 	asked := make(map[pgtype.UUID]*WaitingQuestion, len(rows))
 	for _, row := range rows {
-		if agentChat.Valid {
-			may, err := s.mayRunA2A(ctx, by, row.AgentID)
-			if err != nil {
-				return err
-			}
-			if !may {
-				continue
-			}
+		may, err := s.mayAnswerWaiting(ctx, by, row, agentChat.Valid || automated[row.ThreadID])
+		if err != nil {
+			return err
 		}
-		asked[row.ThreadID] = &WaitingQuestion{Agent: Responder{Kind: AgentKindA2A, ID: row.AgentID.String(), Name: row.AgentName}, Text: row.Text}
+		if !may {
+			continue
+		}
+		asked[row.ThreadID] = &WaitingQuestion{Agent: Responder{Kind: row.AgentKind, ID: row.AgentID.String(), Name: row.AgentName}, Text: row.Text}
 	}
 	for i, id := range ids {
 		if messages[i].Thread != nil {
@@ -238,7 +259,7 @@ func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, ag
 	return nil
 }
 
-func (s *Service) addReactions(ctx context.Context, by auth.Principal, messages []ChatMessage) error {
+func (s *Service) addReactionsAndQuestions(ctx context.Context, by auth.Principal, messages []ChatMessage) error {
 	ids, err := messageIDs(messages)
 	if err != nil {
 		return err
@@ -247,14 +268,23 @@ func (s *Service) addReactions(ctx context.Context, by auth.Principal, messages 
 	if err != nil {
 		return err
 	}
+	questions, err := s.questionsIn(ctx, by, ids)
+	if err != nil {
+		return err
+	}
 	for i, id := range ids {
+		if messages[i].hidesResult() {
+			delete(reactions, id)
+			delete(questions, id)
+		}
 		messages[i].Reactions = nonNilReactions(reactions[id])
+		messages[i].Question = questions[id]
 	}
 	return nil
 }
 
-func (s *Service) threadParticipants(ctx context.Context, chatID pgtype.UUID, messages []ChatMessage) (map[string][]digest.Participant, error) {
-	var roots []pgtype.UUID
+func (s *Service) threadParticipants(ctx context.Context, messages []ChatMessage) (map[string][]digest.Participant, error) {
+	roots := map[string][]pgtype.UUID{}
 	for _, m := range messages {
 		if m.Thread == nil || m.Thread.Digest == nil {
 			continue
@@ -263,18 +293,21 @@ func (s *Service) threadParticipants(ctx context.Context, chatID pgtype.UUID, me
 		if err != nil {
 			return nil, fmt.Errorf("message id: %w", err)
 		}
-		roots = append(roots, id)
-	}
-	if len(roots) == 0 {
-		return nil, nil
-	}
-	rows, err := s.db.Queries().ListThreadParticipants(ctx, dbsqlc.ListThreadParticipantsParams{ConversationID: chatID, RootIds: roots, RecentLimit: digest.ParticipantScan, RowLimit: digest.MaxParticipants})
-	if err != nil {
-		return nil, fmt.Errorf("list thread participants: %w", err)
+		roots[m.ChatID] = append(roots[m.ChatID], id)
 	}
 	out := map[string][]digest.Participant{}
-	for _, row := range rows {
-		out[row.RootID.String()] = append(out[row.RootID.String()], digest.Participant{Kind: row.Kind, ID: optionalUUID(row.ID), Name: row.Name, AgentKind: nonEmpty(row.AgentKind), Client: nonEmpty(row.Client)})
+	for chat, ids := range roots {
+		chatID, err := db.ParseUUID(chat)
+		if err != nil {
+			return nil, fmt.Errorf("chat id: %w", err)
+		}
+		rows, err := s.db.Queries().ListThreadParticipants(ctx, dbsqlc.ListThreadParticipantsParams{ConversationID: chatID, RootIds: ids, RecentLimit: digest.ParticipantScan, RowLimit: digest.MaxParticipants})
+		if err != nil {
+			return nil, fmt.Errorf("list thread participants: %w", err)
+		}
+		for _, row := range rows {
+			out[row.RootID.String()] = append(out[row.RootID.String()], digest.Participant{Kind: row.Kind, ID: optionalUUID(row.ID), Name: row.Name, AgentKind: nonEmpty(row.AgentKind), Client: nonEmpty(row.Client)})
+		}
 	}
 	return out, nil
 }
@@ -346,6 +379,7 @@ func chatMessageOf(row dbsqlc.ListChatMessagesRow) ChatMessage {
 	}
 	m := ChatMessage{
 		ID:        row.ID.String(),
+		ChatID:    row.ConversationID.String(),
 		Kind:      row.Kind,
 		Body:      row.Body,
 		Author:    actor.FromColumns(author),

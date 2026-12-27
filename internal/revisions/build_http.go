@@ -168,7 +168,14 @@ func ReplyFor(err error) (Reply, bool) {
 }
 
 func accessReplyFor(err error) (Reply, bool) {
+	var invalid *InvalidQuestionError
 	switch {
+	case errors.As(err, &invalid):
+		return Reply{Status: http.StatusBadRequest, Code: "invalid_request", Message: err.Error()}, true
+	case errors.Is(err, ErrQuestionSettled):
+		return Reply{Status: http.StatusConflict, Code: "question_settled", Message: ErrQuestionSettled.Error()}, true
+	case errors.Is(err, ErrNotAskedOfYou):
+		return Reply{Status: http.StatusForbidden, Code: "forbidden", Message: ErrNotAskedOfYou.Error()}, true
 	case errors.Is(err, ErrNotRequester), errors.Is(err, ErrPrivateRun):
 		return Reply{Status: http.StatusForbidden, Code: "forbidden", Message: err.Error()}, true
 	case errors.Is(err, folders.ErrNoAccess):

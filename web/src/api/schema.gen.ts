@@ -3153,6 +3153,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/question/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answerRunQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/continue": {
         parameters: {
             query?: never;
@@ -7033,7 +7051,7 @@ export interface components {
             actor: components["schemas"]["Actor"];
             data: Record<string, unknown>;
             created_at: string;
-            reason: "proposal" | "requested_block" | "suggested_change" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | null;
+            reason: "proposal" | "requested_block" | "suggested_change" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | "question" | null;
             unread: boolean;
             state: "done" | "unread" | "read";
             target_title: string | null;
@@ -7531,6 +7549,7 @@ export interface components {
                 message: string;
             } | null;
             reactions: components["schemas"]["Reaction"][];
+            question?: components["schemas"]["RunQuestion"] | null;
         };
         ThreadPage: {
             threads: components["schemas"]["Thread"][];
@@ -8087,6 +8106,36 @@ export interface components {
             url: string;
             replayed: boolean;
         };
+        RunQuestion: {
+            id: string;
+            run_id: string;
+            state: "open" | "answered" | "withdrawn" | "expired";
+            questions: {
+                label: string;
+                question: string;
+                options: {
+                    label: string;
+                    description: string;
+                    recommended: boolean;
+                }[];
+                multiple: boolean;
+            }[];
+            answers: components["schemas"]["QuestionAnswer"][];
+            reply: string | null;
+            answered_by: {
+                id: string;
+                name: string;
+            } | null;
+            asked_at: string;
+            expires_at: string;
+            settled_at: string | null;
+            can_answer: boolean;
+        };
+        QuestionAnswer: {
+            choices?: string[];
+            text?: string;
+            decide_for_me?: boolean;
+        };
         AgentRequest: {
             id: string;
             kind: "build" | "investigate";
@@ -8125,6 +8174,7 @@ export interface components {
             settled: "saved" | "proposed" | "drafted" | "finding" | "suggested" | "ended" | null;
             check_failures: number;
             check_failures_max: number;
+            question?: components["schemas"]["RunQuestion"] | null;
             cancel_requested_at: string | null;
             conclude_requested_at: string | null;
             daily_spend_limit_usd?: number;
@@ -8188,7 +8238,7 @@ export interface components {
             created_at: string;
         };
         ContextRefInput: {
-            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query";
+            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "run";
             id?: string;
             parent_id?: string;
             from?: string;
@@ -8197,7 +8247,7 @@ export interface components {
             query?: string;
         };
         ContextRef: {
-            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "alert";
+            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "run" | "alert";
             id: string | null;
             parent_id: string | null;
             name: string;
@@ -8360,6 +8410,7 @@ export interface components {
         };
         ChatMessage: {
             id: string;
+            chat_id: string;
             kind: string;
             body: string;
             actor: components["schemas"]["Actor"];
@@ -8368,9 +8419,16 @@ export interface components {
             context: components["schemas"]["ContextRef"][];
             wake: components["schemas"]["ChatMessageWake"] | null;
             run_now: boolean;
+            automated: components["schemas"]["AutomatedRun"] | null;
             run: components["schemas"]["ChatMessageRun"] | null;
             thread: components["schemas"]["ChatMessageThread"] | null;
             reactions: components["schemas"]["Reaction"][];
+            question?: components["schemas"]["RunQuestion"] | null;
+        };
+        AutomatedRun: {
+            trigger: "event" | "rule" | "schedule" | "run_now";
+            state: string | null;
+            result_hidden: boolean;
         };
         ChatMessageWake: {
             trigger_id: string;
@@ -9545,7 +9603,7 @@ export interface components {
                 email: string;
             };
             channel: "email";
-            kind: "test" | "alert";
+            kind: "test" | "alert" | "question";
             state: "waiting" | "sent" | "failed";
             attempts: number;
             next_attempt_at: string | null;
@@ -10455,6 +10513,8 @@ export interface components {
             body: {
                 [key: string]: unknown;
             };
+            position: number;
+            width: components["schemas"]["ObservationBlockWidth"];
             snapshot_id: string | null;
             run_id: string | null;
             agent_text: boolean;
@@ -20373,6 +20433,46 @@ export interface operations {
             };
         };
     };
+    answerRunQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answers: components["schemas"]["QuestionAnswer"][];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
     continueRun: {
         parameters: {
             query?: never;
@@ -26307,7 +26407,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "knowledge" | "service" | "thread";
+                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "run" | "saved_search" | "knowledge" | "service" | "thread";
             };
             cookie?: never;
         };

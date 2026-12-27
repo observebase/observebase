@@ -40,6 +40,8 @@ async function neverSaves(
   const make: SessionFactory = () =>
     Promise.resolve({
       compact: () => Promise.resolve(),
+      save: () => ({}),
+      restore: () => undefined,
       next: (results) => {
         heard.push(JSON.stringify(results ?? ""))
         turns++

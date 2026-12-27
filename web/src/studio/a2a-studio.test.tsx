@@ -328,7 +328,11 @@ describe("A2A agent page", () => {
   it("opens as the agent's chat with no box to ask it", async () => {
     app(`/agents/custom/${agentId}`, {
       [`GET /custom-agents/${agentId}`]: a2aAgent({ chat_id: "c1" }),
-      "GET /chats/c1/messages": chatMessages([]),
+      "POST /chats": fixture(componentSchemas.Chat, {
+        id: "c2",
+        subject: { kind: "agent", id: agentId },
+      }),
+      "GET /chats/c2/messages": chatMessages([], { chat_id: "c2" }),
       [`GET /custom-agents/${agentId}/threads`]: {
         threads: [],
         next_cursor: null,
@@ -338,9 +342,7 @@ describe("A2A agent page", () => {
       await screen.findByRole("region", { name: "Conversation" })
     ).toBeInTheDocument()
     expect(screen.queryByRole("tab")).toBeNull()
-    expect(
-      screen.queryByRole("textbox", { name: /Ask Incident bot/ })
-    ).toBeNull()
+    expect(screen.queryByRole("textbox")).toBeNull()
     expect(screen.getByRole("link", { name: "Setup" })).toHaveAttribute(
       "href",
       `/agents/custom/${agentId}/setup`

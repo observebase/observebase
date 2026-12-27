@@ -233,7 +233,7 @@ func (q *Queries) GetLastInlineTurn(ctx context.Context, arg GetLastInlineTurnPa
 }
 
 const getSiblingChat = `-- name: GetSiblingChat :one
-SELECT h.subject_kind, s.id AS shared_id
+SELECT h.subject_kind, (h.visibility = 'private')::boolean AS private, h.agent_id, s.id AS shared_id
 FROM conversations h
 LEFT JOIN conversations s ON s.visibility = 'shared' AND s.subject_kind = h.subject_kind
   AND coalesce(s.dashboard_id, s.observation_id, s.proposal_id, s.agent_id) = coalesce(h.dashboard_id, h.observation_id, h.proposal_id, h.agent_id)
@@ -242,13 +242,20 @@ WHERE h.id = $1::uuid
 
 type GetSiblingChatRow struct {
 	SubjectKind string
+	Private     bool
+	AgentID     pgtype.UUID
 	SharedID    pgtype.UUID
 }
 
 func (q *Queries) GetSiblingChat(ctx context.Context, id pgtype.UUID) (GetSiblingChatRow, error) {
 	row := q.db.QueryRow(ctx, getSiblingChat, id)
 	var i GetSiblingChatRow
-	err := row.Scan(&i.SubjectKind, &i.SharedID)
+	err := row.Scan(
+		&i.SubjectKind,
+		&i.Private,
+		&i.AgentID,
+		&i.SharedID,
+	)
 	return i, err
 }
 
@@ -402,7 +409,7 @@ func (q *Queries) ListChatLayerDigests(ctx context.Context, arg ListChatLayerDig
 }
 
 const listChatLayerMessages = `-- name: ListChatLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
 FROM messages m
@@ -539,7 +546,7 @@ func (q *Queries) ListOpenThreadDigests(ctx context.Context, arg ListOpenThreadD
 }
 
 const listThreadLayerMessages = `-- name: ListThreadLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions,
        CASE WHEN m.kind = 'run' AND m.run_id IS NOT NULL AND NOT run_answer_kept_with_admins(m.run_id, '{}')
@@ -663,14 +670,15 @@ func (q *Queries) ListTriggerWakeDigests(ctx context.Context, arg ListTriggerWak
 const listWakeDigests = `-- name: ListWakeDigests :many
 SELECT m.id, m.body, m.digest, m.created_at
 FROM messages m
-WHERE m.conversation_id = $1::uuid AND m.thread_id IS NULL AND m.kind = 'wake' AND m.state = 'sent'
-  AND m.id IS DISTINCT FROM $2::uuid AND m.created_at <= $3::timestamptz
+WHERE m.conversation_id = $1::uuid AND m.thread_id IS NULL AND (m.kind = 'wake' OR ($2::boolean AND m.kind = 'system')) AND m.state = 'sent'
+  AND m.id IS DISTINCT FROM $3::uuid AND m.created_at <= $4::timestamptz
 ORDER BY m.created_at DESC, m.id DESC
-LIMIT $4::int
+LIMIT $5::int
 `
 
 type ListWakeDigestsParams struct {
 	ConversationID pgtype.UUID
+	RunNow         bool
 	ThreadID       pgtype.UUID
 	Before         pgtype.Timestamptz
 	Most           int32
@@ -686,6 +694,7 @@ type ListWakeDigestsRow struct {
 func (q *Queries) ListWakeDigests(ctx context.Context, arg ListWakeDigestsParams) ([]ListWakeDigestsRow, error) {
 	rows, err := q.db.Query(ctx, listWakeDigests,
 		arg.ConversationID,
+		arg.RunNow,
 		arg.ThreadID,
 		arg.Before,
 		arg.Most,

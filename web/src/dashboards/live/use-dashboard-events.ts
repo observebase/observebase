@@ -5,9 +5,8 @@ import { toast } from "sonner"
 
 import { ApiError } from "@/api/errors"
 import { dashboardKeys, proposalKeys, threadKeys } from "@/api/keys"
-import { refreshSession } from "@/lib/auth"
 import { closeWhileCached } from "@/lib/page-cache"
-import { catchUpWithSession } from "@/lib/session-sync"
+import { catchUpWithSession, followSession } from "@/lib/session-sync"
 import { apiBase } from "@/lib/workspace-base"
 import { holdPageStream } from "@/live/page-stream"
 
@@ -303,8 +302,11 @@ export function useDashboardEvents(
 
     async function recover() {
       reportReconnecting()
-      const authenticated = await refreshSession().then(
-        ({ session }) => session.authenticated,
+      const authenticated = await followSession(
+        latest.current.router,
+        queryClient
+      ).then(
+        (session) => session.authenticated,
         () => true
       )
       if (disposed || suspended) return

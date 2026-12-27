@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -78,7 +79,7 @@ func ReadThread(ctx context.Context, q ThreadReads, in PlaceRequest) ([]Message,
 		}
 		m := messageOf(layerRow{ID: row.ID, Kind: row.Kind, AuthorName: row.AuthorName, CreatedAt: row.CreatedAt, Body: body, Reactions: row.Reactions}, 0)
 		if len(m.Body) > threaddigest.MaxText {
-			m.Digest = objects.Cut(m.Body, threaddigest.MaxText)
+			m.Digest = cutKeepingAnswer(m.Body, threaddigest.MaxText)
 		}
 		out[len(rows)-1-i] = m
 	}
@@ -228,10 +229,25 @@ func digestOf(threadID string, d threaddigest.Digest) Digest {
 	return out
 }
 
+func cutKeepingAnswer(body string, most int) string {
+	at := strings.LastIndex(body, "\n\n")
+	if len(body) <= most || at < 0 {
+		return objects.Cut(body, most)
+	}
+	answer := body[at:]
+	if _, quoted, found := strings.Cut(answer[2:], "\n"); !found || !strings.HasPrefix(quoted, "> ") {
+		return objects.Cut(body, most)
+	}
+	if len(answer) >= most {
+		return objects.Cut(answer[2:], most)
+	}
+	return objects.Cut(body[:at], most-len(answer)) + answer
+}
+
 func messageOf(row layerRow, most int) Message {
 	body := row.Body
 	if most > 0 {
-		body = objects.Cut(body, most)
+		body = cutKeepingAnswer(body, most)
 	}
 	return Message{
 		ID: uuidText(row.ID), Author: row.AuthorName, Kind: row.Kind, CreatedAt: row.CreatedAt.Time,

@@ -87,7 +87,7 @@ func newAgents(s *contentServices) *agentServices {
 	s.settings.WhenBuiltInAgentTurnedOff(revisionsService.RefuseQueuedBuiltIn)
 	objectKinds := objects.New(slices.Concat(
 		s.dashboards.Objects(), s.observations.Objects(), s.proposals.Objects(), s.knowledge.Objects(), s.findings.Objects(),
-		s.savedSearches.Objects(), s.registry.Objects(), s.signals.Objects(), customAgentsService.Objects(), s.threads.Objects(), s.alerts.Objects(),
+		s.savedSearches.Objects(), s.registry.Objects(), s.signals.Objects(), customAgentsService.Objects(), s.threads.Objects(), s.alerts.Objects(), revisionsService.Objects(),
 	)...)
 	s.threads.ReadAgentChatsWith(agentChatPlace(customAgentsService, s.observations))
 	revisionsService.ObjectsWith(objectKinds)
@@ -214,6 +214,7 @@ func toolDeps(a *agentServices) tools.Deps {
 		Claims:         a.claims,
 		RunSessions:    a.runSessions,
 		RunKinds:       a.revisions,
+		RunQuestions:   a.revisions,
 		LiveText:       a.liveText,
 		Search:         a.search,
 		Stars:          stars.New(a.database, a.folders),

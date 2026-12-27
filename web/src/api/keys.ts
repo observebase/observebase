@@ -590,6 +590,8 @@ export const observationKeys = {
   allChanges: (id: string) => ["observations", id, "changes"] as const,
   timeline: (id: string) => ["observations", id, "timeline"] as const,
   followUps: (id: string) => ["observations", id, "follow-ups"] as const,
+  history: (id: string) => ["observations", id, "history"] as const,
+  suggestions: (id: string) => ["observations", id, "suggestions"] as const,
   rcas: (id: string) => ["observations", id, "rcas"] as const,
   rca: (id: string, revision: number) =>
     ["observations", id, "rcas", revision] as const,
@@ -702,6 +704,7 @@ export const customAgentKeys = {
   draftBacktest: (body: object, windowSeconds: number) =>
     ["custom-agents", "draft-backtest", body, windowSeconds] as const,
   requestHandoff: ["custom-agents", "request-handoff"] as const,
+  ownChat: (id: string) => ["custom-agent-chat", id] as const,
 }
 
 export type AuditWindowKey = { q: string; since: string; until: string }

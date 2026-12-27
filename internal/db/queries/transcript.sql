@@ -15,7 +15,7 @@ SELECT f.trigger_kind, f.fired_at, f.summary, f.hop
 FROM agent_trigger_firings f WHERE f.id = @id;
 
 -- name: ListThreadLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions,
        CASE WHEN m.kind = 'run' AND m.run_id IS NOT NULL AND NOT run_answer_kept_with_admins(m.run_id, '{}')
@@ -64,7 +64,7 @@ ORDER BY m.created_at DESC, m.id DESC
 LIMIT 1;
 
 -- name: ListChatLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
 FROM messages m
@@ -74,7 +74,7 @@ ORDER BY m.created_at DESC, m.id DESC
 LIMIT @most::int;
 
 -- name: GetSiblingChat :one
-SELECT h.subject_kind, s.id AS shared_id
+SELECT h.subject_kind, (h.visibility = 'private')::boolean AS private, h.agent_id, s.id AS shared_id
 FROM conversations h
 LEFT JOIN conversations s ON s.visibility = 'shared' AND s.subject_kind = h.subject_kind
   AND coalesce(s.dashboard_id, s.observation_id, s.proposal_id, s.agent_id) = coalesce(h.dashboard_id, h.observation_id, h.proposal_id, h.agent_id)
@@ -92,7 +92,7 @@ LIMIT @most::int;
 -- name: ListWakeDigests :many
 SELECT m.id, m.body, m.digest, m.created_at
 FROM messages m
-WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.kind = 'wake' AND m.state = 'sent'
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND (m.kind = 'wake' OR (@run_now::boolean AND m.kind = 'system')) AND m.state = 'sent'
   AND m.id IS DISTINCT FROM sqlc.narg('thread_id')::uuid AND m.created_at <= @before::timestamptz
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT @most::int;

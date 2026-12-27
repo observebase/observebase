@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { asksPerson, carrying, conversationToKeep, resumed } from "./asking"
 import { callableFromCode, codeModeIn, withCodeTool } from "./code/mode"
 import { log, type Fields } from "./log"
 import { type Made, madeAnswer, madeBy } from "./made"
@@ -46,6 +47,7 @@ import {
   type ToolSpec,
 } from "./session/types"
 import { RunState } from "./runstate"
+import { settledOf } from "./settled"
 import { executeTurn } from "./turn"
 
 export const compactTailTurns = 4
@@ -113,17 +115,6 @@ type SessionEnd =
 type TurnStep =
   { kind: "continue"; results: ToolResult[] } | { kind: "end"; end: SessionEnd }
 
-const settledPriority = [
-  "finding",
-  "results",
-  "suggested",
-  "proposed",
-  "drafted",
-  "saved",
-  "restarted",
-  "ended",
-] as const
-
 function modeOf(run: OfferedRun): Mode {
   if (run.kind === "investigate" || run.kind === "search") {
     return "investigate"
@@ -170,15 +161,6 @@ export function failedCallFields(error: CallError): Fields {
 
 function failureOf(error: unknown): FailureCode {
   return error instanceof Failure ? error.code : "internal"
-}
-
-function settledOf(metas: RunMeta[]): RunMeta["settled"] {
-  for (const kind of settledPriority) {
-    if (metas.some((meta) => meta.settled === kind)) {
-      return kind
-    }
-  }
-  return null
 }
 
 function sizeOfTurn(
@@ -464,12 +446,13 @@ class RunLoop {
     let results: ToolResult[] | undefined
     if (carry === undefined || this.session === undefined) {
       this.session = await this.open(text.system, text.user)
+      results = resumed(this.claimed.model, this.session, brief, new Date())
     } else {
       await this.compact(this.session, text.user, reason)
       results = carry.results
     }
     for (;;) {
-      const step = await this.turn(this.session, results)
+      const step = await this.turn(state, this.session, results)
       if (step.kind === "end") {
         return step.end
       }
@@ -543,6 +526,12 @@ class RunLoop {
     }
   }
 
+  private async shorten(state: RunState, session: Session): Promise<void> {
+    const brief = await this.loadBrief("renewed")
+    const { user } = state.render(brief, new Date())
+    await this.compact(session, user, "renewed")
+  }
+
   private spend(usage: Spend): void {
     this.inputTokens += usage.inputTokens
     this.outputTokens += usage.outputTokens
@@ -561,6 +550,7 @@ class RunLoop {
   }
 
   private async turn(
+    state: RunState,
     session: Session,
     results: ToolResult[] | undefined
   ): Promise<TurnStep> {
@@ -630,8 +620,13 @@ class RunLoop {
     if (turn.toolCalls.length === 0) {
       return this.finishWithoutCall()
     }
+    const conversation = asksPerson(turn.toolCalls)
+      ? await conversationToKeep(this.claimed.model, session, () =>
+          this.shorten(state, session)
+        )
+      : undefined
     const executed = await executeTurn(
-      this.tools,
+      carrying(this.tools, conversation),
       turn.toolCalls,
       randomUUID(),
       this.usageBody(),

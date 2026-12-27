@@ -176,13 +176,13 @@ SELECT a.id AS agent_id,
       CASE WHEN r.finished_at >= $1 THEN coalesce((r.usage->>'cost_usd')::float8,
         CASE WHEN coalesce((r.usage->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, 0)
       ELSE 0 END
-    WHEN r.state IN ('queued', 'running', 'canceling') THEN coalesce((s.state->'live'->>'cost_usd')::float8,
+    WHEN r.state IN ('queued', 'running', 'canceling', 'input_required') THEN coalesce((s.state->'live'->>'cost_usd')::float8,
       CASE WHEN coalesce((s.state->'live'->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, 0)
     ELSE 0 END), 0)::float8 AS cost_usd
 FROM agents a
 LEFT JOIN runs r ON r.agent_id = a.id AND (r.finished_at IS NULL OR r.finished_at >= $1)
 LEFT JOIN LATERAL (SELECT q.session AS state FROM runs q
-  WHERE q.id = r.id AND (q.session ->> 'attempt')::integer = q.attempt AND q.usage IS NULL AND q.state IN ('running', 'canceling')) s ON true
+  WHERE q.id = r.id AND (q.session ->> 'attempt')::integer = q.attempt AND q.usage IS NULL AND q.state IN ('running', 'canceling', 'input_required')) s ON true
 WHERE a.id = ANY($2::uuid[])
 GROUP BY a.id
 `

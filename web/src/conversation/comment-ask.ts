@@ -212,7 +212,8 @@ function stateOf(query: {
 export function useCommentAsk(
   subject: Subject | null,
   gate: GateInput,
-  thread: ThreadSeed | null = null
+  thread: ThreadSeed | null = null,
+  startsTicked = false
 ): CommentAsk {
   const param = subject === null ? undefined : subjectParam(subject)
   const { principal } = useRouteContext({ from: "/_authed" })
@@ -250,7 +251,8 @@ export function useCommentAsk(
     (state === "loading" || current !== null) &&
     !asksBlocked(gate, current)
   const ticked =
-    (choices.wanted ?? asksAtFirst(thread, followsOther)) && tickable
+    (choices.wanted ?? (startsTicked || asksAtFirst(thread, followsOther))) &&
+    tickable
   return {
     state,
     shown: state === "loading" || current !== null,

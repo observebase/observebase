@@ -1,6 +1,6 @@
 import {
   isStoredRecord,
-  packRecord,
+  packWithin,
   type StoredRecord,
   unpackRecord,
 } from "./grounding/stored"
@@ -68,6 +68,7 @@ export function stepRouted(task: Task): string {
 
 const saveFinding = "save_answer"
 const noteHypotheses = "note_hypotheses"
+const factIDs = /\bf\d+\b/g
 const maxStoredDigestBytes = 8 << 10
 const sweepReadTimeoutMs = defaultLimits.time
 
@@ -437,25 +438,34 @@ export class RunState implements Watch {
   }
 
   private agentState(): string {
-    const stored: z.input<typeof storedShape> = {
-      version: 1,
-      task: this.task,
-      guard: this.guard.snapshot(),
-      grounding: this.grounding ? packRecord(this.grounding) : null,
-      triage: this.triage,
-      digest: this.digest,
-      dataReads: this.dataReads,
-      transientAt: this.transientAt,
-    }
     const carry: Carried = { triage: this.triage }
-    let text = JSON.stringify({ session: stored, carry })
-    if (byteLength(text) > maxAgentStateBytes) {
-      log("warn", "agent state too large, grounding record left out", {
-        bytes: byteLength(text),
-      })
-      text = JSON.stringify({ session: { ...stored, grounding: null }, carry })
+    const withGrounding = (grounding: StoredRecord | null): string => {
+      const session: z.input<typeof storedShape> = {
+        version: 1,
+        task: this.task,
+        guard: this.guard.snapshot(),
+        grounding,
+        triage: this.triage,
+        digest: this.digest,
+        dataReads: this.dataReads,
+        transientAt: this.transientAt,
+      }
+      return JSON.stringify({ session, carry })
     }
-    return text
+    const rest = withGrounding(null)
+    if (this.grounding === undefined) {
+      return rest
+    }
+    const grounding = packWithin(
+      this.grounding,
+      maxAgentStateBytes - byteLength(rest),
+      new Set(rest.match(factIDs))
+    )
+    const dropped = this.grounding.facts.length - (grounding?.facts.length ?? 0)
+    if (dropped > 0) {
+      log("warn", "agent state too large, oldest figures left out", { dropped })
+    }
+    return withGrounding(grounding)
   }
 
   beginTurn(saves: number): void {

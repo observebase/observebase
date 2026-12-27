@@ -7,6 +7,7 @@ import {
   type BriefInput,
   type RunBrief,
   ToolError,
+  maxAgentStateBytes,
   runBrief,
 } from "../src/protocol"
 import {
@@ -862,6 +863,90 @@ describe("an investigation", () => {
       expect(outcome(claim)).toEqual([{ attempt: 1, outcome: "succeeded" }])
     }
   )
+
+  it("still cites a figure its hypotheses name after the stored state outgrew what the server takes", async () => {
+    const investigating = {
+      kind: "investigate",
+      agent: { grounding: "enforce" as const },
+    }
+    const first = new FakeClaim()
+    first.tools.handler = ({ name }, n) =>
+      Promise.resolve(
+        reply({
+          content:
+            name === "note_hypotheses"
+              ? "{}"
+              : JSON.stringify({
+                  op: "total",
+                  query: `sum(x${n})`,
+                  from: "2026-11-20T09:00:00Z",
+                  to: "2026-11-20T11:00:00Z",
+                  values: Array.from({ length: 120 }, (_, i) => ({
+                    value: 7001 + n * 120 + i,
+                  })),
+                }),
+        })
+      )
+    const read = (n: number): Step => ({
+      calls: [["measure_aggregate", { query: `x${n}` }]],
+    })
+    const noted: Step = {
+      calls: [
+        [
+          "note_hypotheses",
+          {
+            hypotheses: [
+              {
+                id: "h1",
+                text: "the pool is full",
+                status: "supported",
+                evidence: ["{{f1}} checkouts failed"],
+              },
+            ],
+          },
+        ],
+      ],
+    }
+    await play(
+      first,
+      "why did checkout fail",
+      investigating,
+      scripted([
+        read(0),
+        noted,
+        ...Array.from({ length: 80 }, (_, n) => read(n + 1)),
+      ]).make
+    )
+    const states = first.reports.flatMap((r) => r.agent_state ?? [])
+    for (const state of states) {
+      expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThanOrEqual(
+        maxAgentStateBytes
+      )
+    }
+
+    const second = new FakeClaim()
+    second.brief = () => ({ agent_state: { ...states.at(-1) } })
+    second.tools.handler = () =>
+      Promise.resolve(reply({ meta: meta("finding") }))
+    await play(
+      second,
+      "why did checkout fail",
+      investigating,
+      scripted([
+        {
+          calls: [
+            [
+              "save_answer",
+              { title: "Failures", markdown: "Checkout failed {{f1}} times." },
+            ],
+          ],
+        },
+      ]).make
+    )
+    expect(second.tools.calls[0]?.args["markdown"]).toBe(
+      "Checkout failed 7001 times."
+    )
+  }, 30_000)
 
   it("answers a tool call that could not complete and goes on", async () => {
     const claim = new FakeClaim()

@@ -753,6 +753,49 @@ describe("two people on one page", () => {
     expect(page.server.calls).toEqual(["edit", "reload"])
   })
 
+  function moveToTop(page: Page, id: string) {
+    const tr = moveRow(page.editor.state, id, 0)
+    if (tr !== null) page.editor.view.dispatch(tr)
+  }
+
+  it("saves a move again without a block that someone else removed", async () => {
+    const page = open([panel("p"), text("b", "Two."), text("c", "Three.")])
+    moveToTop(page, "c")
+    page.server.remove("b")
+    await pause()
+    expect(page.server.layouts).toEqual([
+      ["c", "p", "b"],
+      ["c", "p"],
+    ])
+    expect(page.server.texts).toEqual(["Three.", "panel"])
+    expect(page.session.isSettled).toBe(true)
+  })
+
+  it("saves a move and a change of text again without a removed block", async () => {
+    const page = open([panel("p"), text("b", "Two."), text("c", "Three.")])
+    moveToTop(page, "c")
+    select(page, find(page, "Three"))
+    type(page, "x")
+    page.server.remove("b")
+    await pause()
+    expect(page.server.texts).toEqual(["xThree.", "panel"])
+    expect(page.session.isSettled).toBe(true)
+  })
+
+  it("stops when the server keeps refusing a move", async () => {
+    const page = open([panel("p"), text("c", "Three.")])
+    const arrange = vi
+      .spyOn(page.server.transport, "arrange")
+      .mockRejectedValue(new ApiError(422, "invalid_block", "not this order"))
+    moveToTop(page, "c")
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(arrange).toHaveBeenCalledTimes(1)
+    expect(page.session.current().save).toMatchObject({
+      kind: "failed",
+      triesAgain: false,
+    })
+  })
+
   it("follows blocks that others add, move, resize and remove", () => {
     const page = open([text("a", "One."), panel("p"), text("b", "Two.")])
     select(page, find(page, "Two") + 2)

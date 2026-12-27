@@ -96,7 +96,7 @@ function namesMissingBlock({ changes }: PageEdits, error: unknown): boolean {
       change.after !== undefined
     )
   }
-  return false
+  return error instanceof ApiError && error.code === "invalid_block"
 }
 
 function quiet(tr: Transaction): Transaction {

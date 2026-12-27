@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { useDocumentTitle } from "@/lib/document-title"
+import { keepAskedRun } from "@/lib/links"
 import { AgentRunPage } from "@/studio/agent-run-page"
 import { requireStudio } from "@/studio/require-studio"
 import { parseRunPageSearch, runPageSearchOf } from "@/studio/run-page-search"
@@ -28,7 +29,10 @@ function AgentRunRouteComponent() {
       threadId={threadId}
       tab={tab}
       onTab={(next) =>
-        void navigate({ search: runPageSearchOf(next), replace: true })
+        void navigate({
+          search: (now) => ({ ...keepAskedRun(now), ...runPageSearchOf(next) }),
+          replace: true,
+        })
       }
     />
   )

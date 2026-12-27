@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
-import { chatThreadLink } from "@/lib/links"
+import { chatThreadLink, keepAskedRun } from "@/lib/links"
 
 export type ThreadOpensIn =
   | { kind: "chat" }
@@ -34,7 +34,11 @@ export function MessageThreadLink({
         <Link
           to="/agents/custom/$customAgentId"
           params={{ customAgentId: opensIn.customAgentId }}
-          search={{ thread: messageId, chat: chatId }}
+          search={(now) => ({
+            ...keepAskedRun(now),
+            thread: messageId,
+            chat: chatId,
+          })}
           {...rest}
         />
       )

@@ -10,6 +10,7 @@ import type { ChatMessage } from "./chat-messages"
 import { digestTitle, repliesText } from "./message-model"
 import { MessageThreadLink, type ThreadOpensIn } from "./message-thread-link"
 import { OpenSavedDashboard } from "./open-saved-dashboard"
+import { threadOfLastRun } from "./started-threads"
 import { ThreadLine } from "./thread/thread-line"
 import { threadLineState, threadLineWords } from "./thread/thread-line-state"
 import { useQuestionHere } from "./use-question-here"
@@ -26,7 +27,7 @@ export function MessageThreadLine({
   opensIn: ThreadOpensIn
 }) {
   const now = useNow()
-  const thread = message.thread
+  const thread = threadOfLastRun(message)
   const runId = thread?.digest?.run?.id ?? message.run?.id ?? ""
   const request = useQuery({
     ...observebaseRequestQuery(runId),

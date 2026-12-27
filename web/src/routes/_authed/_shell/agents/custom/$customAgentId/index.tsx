@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { threadParam } from "@/discussion/thread-param"
 import { useDocumentTitle } from "@/lib/document-title"
+import { keepAskedRun } from "@/lib/links"
 import { requireStudio } from "@/studio/require-studio"
 import { CustomAgentPage } from "@/studio/custom-agent-page"
 
@@ -48,7 +49,7 @@ function CustomAgentRoute() {
             replace: true,
           }),
       ]}
-      onCloseThread={() => void navigate({ search: {} })}
+      onCloseThread={() => void navigate({ search: keepAskedRun })}
     />
   )
 }

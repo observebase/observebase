@@ -326,10 +326,10 @@ function ConversationView({
   const agentOff = agent.data?.available === false
   const hasDashboard = subject?.kind === "dashboard"
   const latestTurn = turns.at(-1)
-  const latestActive = latestTurn !== undefined && holdsChat(latestTurn.summary)
+  const chatActive = turns.some((turn) => holdsChat(turn.summary))
   const replaying = scope?.as_of != null
   const composerState: ComposerState = {
-    active: latestActive,
+    active: chatActive,
     replaying,
     afterFinding:
       latestTurn?.summary.kind === "investigate" &&

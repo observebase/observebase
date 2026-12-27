@@ -31,9 +31,8 @@ import { type ChatPanel } from "./panel-target"
 type OpenChatData = NonNullable<ReturnType<typeof useChat>["data"]>
 
 function composerState(open: OpenChatData): ComposerState {
-  const latest = open.turns.at(-1)
   return {
-    active: latest !== undefined && holdsChat(latest),
+    active: open.turns.some(holdsChat),
     replaying: false,
     afterFinding: false,
     scoped: open.chat.scope != null,

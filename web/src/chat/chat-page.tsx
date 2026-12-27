@@ -101,8 +101,7 @@ export function ChatPage({
     id: summary.id,
     summary,
   }))
-  const latest = chat.data?.turns.at(-1)
-  const active = latest !== undefined && holdsChat(latest)
+  const active = chat.data?.turns.some(holdsChat) ?? false
   const first = chat.data?.turns.at(0)
   const name = useChatName(chatId)
   useDocumentTitle(

@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { observebaseKeys } from "@/api/keys"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { Toaster } from "@/components/ui/sonner"
+import { useCanvasTool } from "@/dashboards/canvas-tools"
 import {
   ActionsHost,
   created,
@@ -728,6 +729,38 @@ describe("suggesting blocks", () => {
       ...extra,
     })
   }
+
+  it("starts a comment from a block's menu without offering to remove it", async () => {
+    fakeApi({
+      ...suggesting(),
+      "GET /observations/o1": envelope(
+        {
+          allowed_actions: [],
+          blocks: [
+            block({
+              id: "s1",
+              kind: "snapshot",
+              body: {},
+              allowed_actions: [],
+            }),
+          ],
+        },
+        commenter
+      ),
+    })
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
+    await user.click(
+      await screen.findByRole("button", { name: "Block actions" })
+    )
+    const comment = await screen.findByRole("menuitem", { name: "Comment" })
+    expect(screen.queryByRole("menuitem", { name: "Delete block" })).toBeNull()
+    fireEvent.click(comment)
+    expect(useCanvasTool.getState().draft).toMatchObject({
+      ownerId: "s1",
+      tool: "comment",
+    })
+    act(() => useCanvasTool.getState().close())
+  })
 
   it("suggests text and reports a suggestion that failed", async () => {
     let calls = 0

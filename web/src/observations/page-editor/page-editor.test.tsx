@@ -466,6 +466,20 @@ describe("the bar over selected text", () => {
   })
 })
 
+describe("leaving the selected text", () => {
+  it("closes the bar when the focus moves elsewhere", async () => {
+    server([text("a", "Errors rose")])
+    const { editor, unmount } = await open()
+    select(editor, "rose")
+    const bar = await screen.findByRole("toolbar", { name: "Selected text" })
+    act(() => within(bar).getByRole("button", { name: "Bold" }).focus())
+    expect(bar).toBeInTheDocument()
+    act(() => screen.getByRole("button", { name: "Lists" }).focus())
+    expect(screen.queryByRole("toolbar", { name: "Selected text" })).toBeNull()
+    unmount()
+  })
+})
+
 describe("the bar at the bottom", () => {
   it("adds a list where the cursor is", async () => {
     const { edits } = server([text("a", "Errors rose")])

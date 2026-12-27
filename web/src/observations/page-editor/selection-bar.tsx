@@ -84,6 +84,7 @@ export function SelectionBar() {
         setDismissed(selection)
         editor.view.focus()
       }}
+      onLeave={() => setDismissed(selection)}
     />
   )
 }
@@ -117,10 +118,12 @@ function OpenBar({
   editor,
   selection,
   onDismiss,
+  onLeave,
 }: {
   editor: Editor
   selection: Selection
   onDismiss: () => void
+  onLeave: () => void
 }) {
   const { page, canComment } = usePageScreen()
   const mayAsk = useAgentInfo().data?.available === true && canComment
@@ -143,6 +146,16 @@ function OpenBar({
     field.addEventListener("keydown", onKey)
     return () => field.removeEventListener("keydown", onKey)
   }, [editor, bar, onDismiss])
+
+  useEffect(() => {
+    const onFocus = ({ target }: FocusEvent) => {
+      if (!(target instanceof Node)) return
+      if (editor.view.dom.contains(target)) return
+      if (bar.current?.contains(target) !== true) onLeave()
+    }
+    document.addEventListener("focusin", onFocus)
+    return () => document.removeEventListener("focusin", onFocus)
+  }, [editor, bar, onLeave])
 
   async function openSpot(tool: DraftTool) {
     const words = await wordsOnBlock(page)

@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { useFeedKeeper } from "@/lib/feed-place"
+
 import { useChatScroll } from "./chat-scroll"
 
 let resized: (() => void)[] = []
@@ -162,6 +164,29 @@ describe("chat scroll", () => {
     turn(near.list, "r1", () => ({ top: 100, height: 100 }))
     renderHook(() => useChatScroll({ current: near.list }, "r1"))
     expect(near.parent.scrollTop).toBe(0)
+  })
+
+  it("comes back to the point the person had read to, not to the open turn", () => {
+    const { result } = renderHook(() => useFeedKeeper("c1"))
+    const place = result.current
+    const { parent, list } = scroller()
+    turn(list, "r1", () => ({ top: 0 - parent.scrollTop, height: 1000 }))
+    turn(list, "r2", () => ({ top: 1000 - parent.scrollTop, height: 1000 }))
+    const read = () =>
+      renderHook(() => useChatScroll({ current: list }, "r2", { place }))
+    const first = read()
+    expect(parent.scrollTop).toBe(1000)
+    parent.dispatchEvent(new Event("wheel"))
+    parent.scrollTop = 400
+    parent.dispatchEvent(new Event("scroll"))
+    first.unmount()
+    parent.scrollTop = 0
+    const second = read()
+    expect(parent.scrollTop).toBe(400)
+    second.unmount()
+    place.forget()
+    read()
+    expect(parent.scrollTop).toBe(1000)
   })
 
   it("does not follow growth after opening on an earlier turn until pinned", () => {

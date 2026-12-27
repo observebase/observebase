@@ -25,7 +25,8 @@ export function runKindWord(kind: string | undefined): string | null {
   return runKindWords[kind] ?? null
 }
 
-export type DigestMood = "working" | "done" | "proposal" | "failed" | "idle"
+export type DigestMood =
+  "working" | "waiting" | "done" | "proposal" | "failed" | "idle"
 
 export function digestMood(digest: Digest | null | undefined): DigestMood {
   const run = digest?.run
@@ -35,8 +36,9 @@ export function digestMood(digest: Digest | null | undefined): DigestMood {
     case "queued":
     case "running":
     case "canceling":
-    case "input_required":
       return "working"
+    case "input_required":
+      return "waiting"
     case "failed":
     case "canceled":
       return "failed"

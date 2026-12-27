@@ -104,7 +104,12 @@ export function RunningEntry({ entry }: Props) {
           <Link
             from="/d/$dashboardId/{-$slug}"
             to="."
-            search={(prev) => ({ ...prev, tab: "chat", chat: chatId })}
+            search={(prev) => ({
+              ...prev,
+              tab: "chat",
+              chat: chatId,
+              open: undefined,
+            })}
             onClick={announcePaneOpening}
             className="flex-none rounded-control text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >

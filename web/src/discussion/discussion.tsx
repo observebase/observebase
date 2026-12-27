@@ -61,25 +61,24 @@ import { askedAgentName, unansweredRun } from "@/conversation/thread-state"
 import { useComposer } from "@/conversation/use-composer"
 import { actingLine, actorText, markOf } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { liveRegionText } from "@/lib/live-region"
 import { cn } from "@/lib/utils"
 
 import { AnchorChip } from "./anchor-chip"
-import { BlockThreadCard } from "./block-thread-card"
-import { DashboardThreadCard } from "./dashboard-thread-card"
-import { InvestigationCard } from "./investigation-card"
 import {
   discussionEntries,
   discussionModel,
-  firstReplyLine,
-  lastReplyAt,
   threadAllowsReply,
-  threadActors,
-  threadMessageCount,
   quotedText,
   type BlockRef,
   type DiscussionChange,
 } from "./discussion-model"
+import {
+  BlockThreadLine,
+  DashboardThreadLine,
+  DiscussionThreadLine,
+} from "./discussion-thread-line"
 import { FailedRun, WaitingRun } from "./run-state"
 import { threadDigest } from "./thread-digest"
 
@@ -107,6 +106,8 @@ type DiscussionFeedProps = {
   ) => ReactNode
   readOnlyAction?: ReactNode
   focusedThreadId?: string | undefined
+  openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
   onOpenThread?: ((threadId: string) => void) | undefined
   zone?: string | undefined
   composerRef?: Ref<HTMLTextAreaElement | null>
@@ -203,6 +204,8 @@ export function DiscussionFeed({
   messageActions,
   readOnlyAction,
   focusedThreadId,
+  openThreadId,
+  place,
   onOpenThread,
   zone,
   composerRef,
@@ -345,8 +348,11 @@ export function DiscussionFeed({
   )
   const anchor =
     blocks?.items.find((block) => block.id === blocks.anchor)?.id ?? null
+  const list = useRef<HTMLOListElement>(null)
   const stickRef = useStickToBottom(
-    `${shown.length}:${shown.at(-1)?.key ?? ""}`
+    `${shown.length}:${shown.at(-1)?.key ?? ""}`,
+    list,
+    place
   )
   const stickPageRef = useCallback(
     (node: HTMLElement | null) =>
@@ -455,7 +461,11 @@ export function DiscussionFeed({
             Every thread here is resolved.
           </p>
         ) : null}
-        <ol aria-label="Discussion" className="flex flex-col px-4 pt-1 pb-4">
+        <ol
+          ref={list}
+          aria-label="Discussion"
+          className="flex flex-col px-4 pt-1 pb-4"
+        >
           {withDayBreaks(shown, today).map((row) => {
             if (row.kind === "day") {
               return <DayBreakRow key={row.key} label={row.label} />
@@ -463,9 +473,10 @@ export function DiscussionFeed({
             const { entry } = row
             if (entry.kind === "message") {
               const { message } = entry
-              const answerThread = threads.find(
+              const home = threads.find(
                 (item) => item.thread.id === message.thread_id
-              )?.thread
+              )
+              const answerThread = home?.thread
               const actions = messageActions?.(message, {
                 reply: threadAllowsReply(threads, message.thread_id)
                   ? () => setReplyingTo(message)
@@ -486,13 +497,13 @@ export function DiscussionFeed({
                 blockId === null
                   ? undefined
                   : blocks?.items.find((item) => item.id === blockId)
-              const blockCard =
+              const blockThread =
                 blocks?.thread === undefined ||
-                answerThread === undefined ||
+                home === undefined ||
                 !message.is_root ||
-                answerThread.block_id === null
+                home.thread.block_id === null
                   ? null
-                  : { thread: answerThread, ...blocks.thread }
+                  : { entry: home, ...blocks.thread }
               const digest = message.is_root
                 ? (digests.get(message.thread_id) ?? null)
                 : null
@@ -534,15 +545,16 @@ export function DiscussionFeed({
                     bodyHidden={answerCoversBody(message, answer)}
                   />
                   {answer === null ||
+                  home === undefined ||
                   answerThread === undefined ? null : investigation !== null ? (
-                    <InvestigationCard
-                      threadId={answerThread.id}
-                      runId={investigation.runId}
+                    <DiscussionThreadLine
+                      entry={home}
                       title={answer.finding.title}
+                      label={`Open thread: ${answer.finding.title}`}
+                      state="done"
+                      runId={investigation.runId}
                       added={answer.finding.observation_id !== null}
-                      participants={threadActors(threads, answerThread.id)}
-                      replies={threadMessageCount(threads, answerThread.id) - 1}
-                      lastReplyAt={lastReplyAt(threads, answerThread.id)}
+                      open={openThreadId === home.thread.id}
                       onOpen={investigation.onOpen}
                       onHover={investigation.onHover}
                     />
@@ -565,10 +577,13 @@ export function DiscussionFeed({
                   {answer !== null || message.actor.run_id === null ? null : (
                     <FailedRun runId={message.actor.run_id} />
                   )}
-                  {digest === null ? null : (
-                    <DashboardThreadCard
-                      digest={digest}
+                  {digest === null || home === undefined ? null : (
+                    <DashboardThreadLine
+                      entry={home}
+                      label={`Open thread: ${digest.title}`}
+                      open={openThreadId === home.thread.id}
                       onOpen={onOpenThread}
+                      {...digest}
                     />
                   )}
                   <MessageReactions
@@ -576,27 +591,16 @@ export function DiscussionFeed({
                     reactions={message.reactions}
                     queryKey={threadKeys.list(target)}
                   />
-                  {blockCard === null ? null : (
-                    <BlockThreadCard
-                      thread={blockCard.thread}
-                      blockTitle={
-                        blocks?.items.find(
-                          (item) => item.id === blockCard.thread.block_id
-                        )?.title ?? "a block"
-                      }
-                      firstReply={firstReplyLine(threads, blockCard.thread.id)}
-                      participants={threadActors(threads, blockCard.thread.id)}
-                      replies={
-                        threadMessageCount(threads, blockCard.thread.id) - 1
-                      }
-                      lastReplyAt={lastReplyAt(threads, blockCard.thread.id)}
-                      onOpen={blockCard.onOpen}
-                      onHover={blockCard.onHover}
+                  {blockThread === null ? null : (
+                    <BlockThreadLine
+                      blocks={blocks?.items ?? []}
+                      open={openThreadId === blockThread.entry.thread.id}
+                      {...blockThread}
                     />
                   )}
                   {threadCards ||
                   block === undefined ||
-                  blockCard?.thread.block_id === block.id ? null : (
+                  blockThread?.entry.thread.block_id === block.id ? null : (
                     <EntryMeta>
                       <span>On {block.title}</span>
                       <EntryAction

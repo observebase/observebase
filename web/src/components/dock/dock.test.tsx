@@ -507,6 +507,67 @@ describe("DockPanel resizing", () => {
   })
 })
 
+describe("two panels side by side", () => {
+  function Panel({ kind, beside }: { kind: string; beside?: boolean }) {
+    return (
+      <DockPanel
+        panelKey={kind}
+        labelledBy={kind}
+        size={{ kind, name: kind }}
+        stacked={beside === true ? "beside" : "container"}
+      >
+        <h2 id={kind}>{kind}</h2>
+      </DockPanel>
+    )
+  }
+
+  const widthOf = (name: string) =>
+    screen
+      .getByRole("complementary", { name })
+      .style.getPropertyValue("--dock-w")
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("shares the room beside the page, and gives a panel its own width back", () => {
+    vi.stubGlobal("innerWidth", 1440)
+    localStorage.setItem("observebase-panel-width-chat:u1", "500")
+    localStorage.setItem("observebase-panel-width-thread:u1", "450")
+    const view = render(<Panel kind="chat" />)
+    expect(widthOf("chat")).toBe("500px")
+    view.rerender(
+      <>
+        <Panel kind="chat" />
+        <Panel kind="thread" beside />
+      </>
+    )
+    expect(widthOf("thread")).toBe("450px")
+    expect(widthOf("chat")).toBe("430px")
+    view.rerender(<Panel kind="chat" />)
+    expect(widthOf("chat")).toBe("500px")
+  })
+
+  it("lets the panel being resized take room from the other down to its least width", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const keys = userEvent.setup()
+    render(
+      <>
+        <Panel kind="chat" />
+        <Panel kind="thread" beside />
+      </>
+    )
+    screen.getByRole("separator", { name: "Resize chat" }).focus()
+    await keys.keyboard("{End}{Home}")
+    const widths = [widthOf("chat"), widthOf("thread")].map((width) =>
+      Number.parseInt(width, 10)
+    )
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(360)
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(
+      1440 - 560
+    )
+    expect(localStorage.getItem("observebase-panel-width-thread:u1")).toBeNull()
+  })
+})
+
 describe("DockHeader and DockToggle", () => {
   it("says why a disabled toggle cannot open", () => {
     const { rerender } = render(

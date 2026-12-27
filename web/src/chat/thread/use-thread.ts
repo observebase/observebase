@@ -12,6 +12,8 @@ import { ApiError, problemText, unwrap } from "@/api/errors"
 import { chatKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
 import { noCursor } from "@/lib/paging"
+import { uniqueById } from "@/lib/unique-by-id"
+import { useEveryPage } from "@/lib/use-every-page"
 import { observebaseRequestQuery } from "@/observebase/queries"
 
 import {
@@ -45,22 +47,32 @@ function useSharedReplies(
   live: boolean,
   enabled: boolean
 ) {
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: chatKeys.thread(chatId, threadId),
     enabled,
-    queryFn: ({ signal }) =>
+    initialPageParam: noCursor,
+    queryFn: ({ pageParam, signal }) =>
       api
         .GET("/threads/{id}/messages", {
-          params: { path: { id: threadId } },
+          params: {
+            path: { id: threadId },
+            query: pageParam === undefined ? {} : { cursor: pageParam },
+          },
           signal,
         })
         .then(unwrap),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     retry: false,
-    refetchInterval: (query) =>
-      live || query.state.data?.messages.some((m) => replyRunStatus(m) !== null)
+    refetchInterval: ({ state }) =>
+      live ||
+      state.data?.pages.some((page) =>
+        page.messages.some((message) => replyRunStatus(message) !== null)
+      )
         ? sharedPollMs
         : false,
   })
+  useEveryPage(query)
+  return query
 }
 
 function usePrivateReplies(
@@ -153,7 +165,9 @@ export function useThread(chatId: string, threadId: string) {
     isLoaded:
       visibility === "private"
         ? !privateReplies.isPending
-        : visibility === "shared" && !sharedReplies.isPending,
+        : visibility === "shared" &&
+          !sharedReplies.isPending &&
+          (!sharedReplies.hasNextPage || sharedReplies.isFetchNextPageError),
     isError:
       visibility === "private" ? privateReplies.isError : sharedReplies.isError,
     error:
@@ -183,7 +197,9 @@ export function useThread(chatId: string, threadId: string) {
   }, [working, queryClient, chatId, threadId])
   const cardId = runCardId(root, runId)
   const posted = sharedRepliesBesideRunCard(
-    sharedReplies.data?.messages.filter((message) => !message.is_root) ?? [],
+    uniqueById(sharedReplies.data?.pages, (page) => page.messages).filter(
+      (message) => !message.is_root
+    ),
     request === undefined ? null : cardId
   )
   const { messages: chatPosted, total: chatPostedTotal } = repliesBesideRunCard(
@@ -214,7 +230,7 @@ export function useThread(chatId: string, threadId: string) {
     answered,
     chatPosted,
     chatPostedTotal,
-    sharedThread: sharedReplies.data?.threads[0],
+    sharedThread: sharedReplies.data?.pages[0]?.threads[0],
     chat: chat.data?.chat,
     visibility,
   }

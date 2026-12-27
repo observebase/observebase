@@ -3,7 +3,7 @@ import type { components } from "@/api/schema.gen"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
-import { editor } from "@/test/signed-in"
+import { editor, type SentRequest } from "@/test/signed-in"
 
 const agent = fixture(componentSchemas.AgentInfo, {
   available: true,
@@ -151,6 +151,28 @@ export function routes(
   }
 }
 
+const sharedPageSize = 100
+
+function sharedPages(
+  thread: Partially<components["schemas"]["Thread"]>,
+  messages: readonly components["schemas"]["Message"][]
+) {
+  return (asked: Request | SentRequest) => {
+    const search =
+      asked instanceof Request ? new URL(asked.url).searchParams : asked.search
+    const cursor = search.get("cursor")
+    const from = messages.findIndex((message) => message.id === cursor) + 1
+    const page = messages.slice(from, from + sharedPageSize)
+    return fixture(componentSchemas.ThreadPage, {
+      threads: [fixture(componentSchemas.Thread, { id: "t1", ...thread })],
+      messages: page,
+      next_cursor:
+        from + page.length < messages.length ? (page.at(-1)?.id ?? null) : null,
+      can_comment: true,
+    })
+  }
+}
+
 export function sharedRoutes(
   run: ObservebaseRequest,
   thread: Partially<components["schemas"]["Thread"]> = {},
@@ -158,11 +180,6 @@ export function sharedRoutes(
 ) {
   return routes(run, {
     "GET /chats/c1": chatDetail("shared"),
-    "GET /threads/m1/messages": fixture(componentSchemas.ThreadPage, {
-      threads: [fixture(componentSchemas.Thread, { id: "t1", ...thread })],
-      messages,
-      next_cursor: null,
-      can_comment: true,
-    }),
+    "GET /threads/m1/messages": sharedPages(thread, messages),
   })
 }

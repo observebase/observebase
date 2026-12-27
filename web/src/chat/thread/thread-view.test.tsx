@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from "react"
 import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { chatKeys } from "@/api/keys"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { PhoneHeaderHostContext } from "@/shell/phone-header"
 import { TitleHostContext } from "@/shell/top-row-title"
@@ -25,6 +26,7 @@ import {
   fakeApi,
   problem,
   renderSignedIn,
+  type SentRequest,
 } from "@/test/signed-in"
 
 import { OpenThread } from "./open-thread"
@@ -669,6 +671,68 @@ describe("thread in the centre", () => {
     expect(await screen.findByText("Older reply")).toBeVisible()
     expect(screen.getByText("Newer reply")).toBeVisible()
     expect(screen.getByRole("separator", { name: "2 replies" })).toBeVisible()
+  })
+
+  describe("a shared thread with more replies than one page", () => {
+    const path = "/threads/m1/messages"
+    const replies = Array.from({ length: 130 }, (_, index) => ({
+      ...reply(),
+      id: `reply-${index}`,
+      body: `Reply number ${index}.`,
+      created_at: new Date(Date.UTC(2026, 11, 9, 14, index)).toISOString(),
+    }))
+
+    function served(messages = replies) {
+      return {
+        ...sharedRoutes(request(), {}, messages),
+        "GET /agents": fixture(componentSchemas.AgentsOverview, { agents: [] }),
+      }
+    }
+
+    it("shows every reply, oldest first", async () => {
+      const api = fakeApi(served())
+      await renderSignedIn(centre())
+      expect(await screen.findByText("Reply number 129.")).toBeVisible()
+      expect(
+        screen.getAllByText(/^Reply number/).map((each) => each.textContent)
+      ).toEqual(replies.map(({ body }) => body))
+      expect(
+        screen.getByRole("separator", { name: "130 replies" })
+      ).toBeVisible()
+      expect(api.sent("GET", path)).toHaveLength(2)
+    })
+
+    it("shows a reply that starts a new page", async () => {
+      const messages = replies.slice(0, 100)
+      fakeApi(served(messages))
+      const { queryClient } = await renderSignedIn(centre())
+      expect(await screen.findByText("Reply number 99.")).toBeVisible()
+      messages.push(...replies.slice(100, 101))
+      void queryClient.invalidateQueries({
+        queryKey: chatKeys.thread("c1", "m1"),
+      })
+      expect(await screen.findByText("Reply number 100.")).toBeVisible()
+    })
+
+    it("offers Retry when a later page does not load", async () => {
+      let broken = true
+      const shared: Record<string, unknown> = served()
+      const pages = shared[`GET ${path}`] as (asked: SentRequest) => unknown
+      fakeApi({
+        ...shared,
+        [`GET ${path}`]: (asked: SentRequest) =>
+          broken && asked.search.has("cursor")
+            ? problem(500, "internal")
+            : pages(asked),
+      })
+      const { user } = await renderSignedIn(centre())
+      const retry = await screen.findByRole("button", { name: "Retry" })
+      expect(screen.getByText("Reply number 99.")).toBeVisible()
+      broken = false
+      await user.click(retry)
+      expect(await screen.findByText("Reply number 129.")).toBeVisible()
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+    })
   })
 
   it("shows a queued run of a reply from the server's data", async () => {

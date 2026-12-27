@@ -25,6 +25,8 @@ import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDatasources } from "@/datasources/queries"
 import { couldNotLoad } from "@/lib/copy"
+import { useMeasuredWidth } from "@/lib/use-measured-width"
+import { useAgentInfo } from "@/observebase/queries"
 import { useDocumentTitle } from "@/lib/document-title"
 import { useFeedKeeper } from "@/lib/feed-place"
 import { observationsLink } from "@/lib/links"
@@ -52,6 +54,11 @@ import { PageRangeContext } from "./blocks/block-data"
 import { DiscussionPanel } from "./discussion-panel"
 import { observationIsMissing } from "./errors"
 import { FollowUps } from "./follow-ups"
+import { useAgentEdits } from "./margin/agent-edits"
+import type { MarginHost } from "./margin/margin-context"
+import { notesOf, suggestionsOnPage, threadKey } from "./margin/margin-notes"
+import { useMarginStore } from "./margin/margin-store"
+import { PageMargin } from "./margin/page-margin"
 import { MovePanel } from "./move-panel"
 import { ObservationDiscussion } from "./observation-discussion"
 import {
@@ -62,19 +69,29 @@ import {
 } from "./observation-header"
 import type { RcaAction } from "./observation-menu"
 import { ObservationTimeline } from "./observation-timeline"
+import { AskBar } from "./page-bar"
 import type { PageHandle } from "./page-editor/page-editor"
+import { modesFor, PageModeMenu, type PageMode } from "./page-mode"
 import { PanelPicker } from "./panel-picker"
 import {
   useObservation,
   useObservationLive,
+  type Block,
   type ObservationEnvelope,
 } from "./queries"
 import { SuggestBar } from "./suggest-bar"
+import { startSuggestion, SuggestingProvider } from "./suggesting"
+import { noSuggestions, suggestionsQuery } from "./suggestion-queries"
 
 const PageEditor = lazy(guardLoad(() => import("./page-editor/page-editor")))
 const PageHistory = lazy(guardLoad(() => import("./page-editor/page-history")))
 
 const columnClass = "mx-auto flex w-full max-w-[720px] flex-col"
+const columnWithMarginClass = "max-w-[1046px] pr-[326px]"
+const roomForMargin = 1046
+
+const noThreads: readonly ThreadWithMessages[] = []
+const noKeys: readonly string[] = []
 
 const askObserverText = "@observer "
 
@@ -114,6 +131,15 @@ function ObservationNotFound() {
   )
 }
 
+function withoutDecisions(block: Block): Block {
+  return {
+    ...block,
+    allowed_actions: block.allowed_actions.filter(
+      (action) => action !== "keep" && action !== "discard"
+    ),
+  }
+}
+
 type RcaControl = { open: boolean; onOpenChange: (open: boolean) => void }
 
 type FocusTarget =
@@ -131,10 +157,15 @@ function LoadedObservation({
   onThreadChange: (threadId: string | null) => void
 }) {
   const { observation, permissions } = envelope
-  const blocks = observation.blocks ?? []
+  const blocks = useMemo(() => observation.blocks ?? [], [observation.blocks])
   const canWrite = observation.allowed_actions.includes("update")
   const canAdd = permissions.edit || permissions.comment
   const canPublish = observation.allowed_actions.includes("publish")
+  const modes = modesFor({ write: canWrite, comment: permissions.comment })
+  const [wantedMode, setWantedMode] = useState<PageMode>(modes[0])
+  const mode = modes.includes(wantedMode) ? wantedMode : modes[0]
+  const isEditing = mode === "editing"
+  const canAddHere = isEditing || (mode === "suggesting" && !canWrite && canAdd)
   const isPrivate = envelope.folder.personal
   const mustMoveToPublish =
     isPrivate && observation.allowed_actions.includes("move")
@@ -176,15 +207,36 @@ function LoadedObservation({
   const datasources = useDatasources()
   const { threads } = useThreads(`observation:${observation.id}`)
   const [hoveredThread, setHoveredThread] = useState<string | null>(null)
+  const { containerRef: roomRef, width } = useMeasuredWidth()
+  const hasRoom = width >= roomForMargin
+  const { data: suggestions = noSuggestions } = useQuery(
+    suggestionsQuery(observation.id)
+  )
+  const edits = useAgentEdits(observation, blocks)
+  const activeNote = useMarginStore((state) => state.active)
+  const notes = useMemo(
+    () => notesOf({ blocks, threads, suggestions, edits }),
+    [blocks, threads, suggestions, edits]
+  )
+  const [placedNotes, setPlacedNotes] = useState(noKeys)
+  const suggesting = useMemo(
+    () => ({
+      canSuggest: mode === "suggesting",
+      shown: suggestionsOnPage(suggestions, notes, activeNote),
+    }),
+    [mode, suggestions, notes, activeNote]
+  )
+  const agentAvailable = useAgentInfo().data?.available
   const threadsByBlock = useMemo(() => {
-    const byBlock = new Map<string, ThreadWithMessages[]>()
+    const byBlock = new Map<string, readonly ThreadWithMessages[]>()
     for (const entry of threads) {
       const blockId = entry.thread.block_id
       if (blockId === null) continue
-      byBlock.set(blockId, [...(byBlock.get(blockId) ?? []), entry])
+      if (placedNotes.includes(threadKey(entry.thread.id))) continue
+      byBlock.set(blockId, [...(byBlock.get(blockId) ?? noThreads), entry])
     }
     return byBlock
-  }, [threads])
+  }, [threads, placedNotes])
   const openedThread = threads.find(
     (entry) => entry.thread.id === focusedThreadId
   )
@@ -309,6 +361,51 @@ function LoadedObservation({
     [threads, threadBeside, onThreadChange]
   )
 
+  const marginHost = useMemo<MarginHost>(
+    () => ({
+      subject: { kind: "observation", id: observation.id },
+      gate: {
+        canComment: permissions.comment,
+        agentAvailable,
+        pinned: false,
+        layoutEditing: false,
+      },
+      mayChangePage: isEditing,
+      beforeWrite: () => page.current?.flush() ?? Promise.resolve(),
+      onOpenThread: openThread,
+      onReturn: (blockId) => setReveal({ id: blockId, focus: true }),
+    }),
+    [observation.id, permissions.comment, agentAvailable, isEditing, openThread]
+  )
+
+  function showWords(threadId: string) {
+    const blockId = threads.find(({ thread }) => thread.id === threadId)?.thread
+      .block_id
+    if (blockId === null || blockId === undefined) return
+    showBlock(blockId, false)
+    const key = threadKey(threadId)
+    if (placedNotes.includes(key)) {
+      useMarginStore.getState().show(key, { focus: true })
+    }
+  }
+
+  function changeMode(next: PageMode) {
+    replaceEditor(() => {
+      setEditing(null)
+      setPicking(false)
+      const saved = page.current?.flush() ?? Promise.resolve()
+      void saved.then(() => setWantedMode(next))
+    })
+  }
+
+  const suggestOn = useCallback(
+    (block: Block) => {
+      startSuggestion(block)
+      setWantedMode("suggesting")
+    },
+    [setWantedMode]
+  )
+
   function closeDiscussion() {
     focusNext.current = thread === null ? "discussion-button" : "discussion"
     setDiscussionOpen(false)
@@ -380,9 +477,10 @@ function LoadedObservation({
   const list = (
     <BlockList
       observation={observation}
-      blocks={blocks}
-      canAdd={canAdd}
-      canComment={permissions.comment}
+      blocks={canWrite && !isEditing ? blocks.map(withoutDecisions) : blocks}
+      canAdd={canAddHere}
+      canComment={permissions.comment && mode !== "viewing"}
+      onlyYou={isPrivate}
       reveal={reveal}
       onRevealed={revealed}
       onAdded={added}
@@ -399,6 +497,9 @@ function LoadedObservation({
       ) : (
         <ObservationHeader
           observation={observation}
+          modeMenu={
+            <PageModeMenu mode={mode} allowed={modes} onChange={changeMode} />
+          }
           saveRef={setSaveSlot}
           discussionShown={discussionShown}
           threadCount={threads.length}
@@ -426,37 +527,58 @@ function LoadedObservation({
             </EditorBoundary>
           </div>
         ) : null}
-        <div className={cn(columnClass, "min-h-full")} hidden={historyOpen}>
+        <div ref={roomRef} aria-hidden="true" />
+        <div
+          className={cn(
+            columnClass,
+            "min-h-full",
+            hasRoom && placedNotes.length > 0 && columnWithMarginClass
+          )}
+          hidden={historyOpen}
+        >
           <div className="flex flex-col gap-8">
-            <ObservationTitle envelope={envelope} />
+            <ObservationTitle envelope={envelope} canEdit={isEditing} />
             <ObservationTimeline
               observation={observation}
               onShowBlock={onShowBlock}
             />
-            <BlockEditorContext value={canAdd ? blockEditor : null}>
+            <BlockEditorContext value={canAddHere ? blockEditor : null}>
               <BlockInspectContext value={inspect.context}>
-                {canWrite ? (
-                  <EditorBoundary subject="the page editor" fallback={list}>
-                    <Suspense fallback={<BlocksSkeleton />}>
-                      <PageEditor
-                        ref={page}
-                        observation={observation}
-                        canComment={permissions.comment}
-                        threads={threadsByBlock}
-                        highlightedBlockId={highlightedBlockId}
-                        onOpenThread={openThread}
-                        reveal={reveal}
-                        onRevealed={revealed}
-                        panels={panels}
-                        onAsk={askObserver}
-                        saveSlot={saveSlot}
-                        barSlot={barSlot}
-                      />
-                    </Suspense>
-                  </EditorBoundary>
-                ) : (
-                  list
-                )}
+                <SuggestingProvider value={suggesting}>
+                  <PageMargin
+                    notes={notes}
+                    hasRoom={hasRoom}
+                    host={marginHost}
+                    onPlaced={setPlacedNotes}
+                  >
+                    {isEditing ? (
+                      <EditorBoundary subject="the page editor" fallback={list}>
+                        <Suspense fallback={<BlocksSkeleton />}>
+                          <PageEditor
+                            ref={page}
+                            observation={observation}
+                            canComment={permissions.comment}
+                            onlyYou={isPrivate}
+                            suggestions={suggesting.shown}
+                            edits={edits}
+                            onSuggest={suggestOn}
+                            threads={threadsByBlock}
+                            highlightedBlockId={highlightedBlockId}
+                            onOpenThread={openThread}
+                            reveal={reveal}
+                            onRevealed={revealed}
+                            panels={panels}
+                            onAsk={askObserver}
+                            saveSlot={saveSlot}
+                            barSlot={barSlot}
+                          />
+                        </Suspense>
+                      </EditorBoundary>
+                    ) : (
+                      list
+                    )}
+                  </PageMargin>
+                </SuggestingProvider>
               </BlockInspectContext>
             </BlockEditorContext>
             <FollowUps
@@ -464,8 +586,10 @@ function LoadedObservation({
               canEdit={permissions.edit}
             />
           </div>
-          {canWrite ? (
+          {isEditing ? (
             <div ref={setBarSlot} className="contents" />
+          ) : mode === "viewing" ? null : canWrite ? (
+            <AskBar onAsk={() => askObserver(null)} />
           ) : canAdd ? (
             <SuggestBar
               observation={observation}
@@ -512,6 +636,7 @@ function LoadedObservation({
             onAdded={addedFromDiscussion}
             onOpenThread={openThread}
             onHoverThread={setHoveredThread}
+            onShowWords={showWords}
           />
         </DiscussionPanel>
       ) : null}

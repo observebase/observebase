@@ -1,5 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { AtSignIcon, MessageSquarePlusIcon } from "lucide-react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react"
+import { AtSignIcon, MessageSquarePlusIcon, PencilIcon } from "lucide-react"
 
 import { AskPins } from "@/comments/ask-pins"
 import {
@@ -7,7 +14,6 @@ import {
   useCanvasHost,
   type CanvasHost,
 } from "@/comments/canvas-host"
-import { CanvasPins } from "@/comments/canvas-pins"
 import { CanvasSpots } from "@/comments/canvas-spots"
 import type { CanvasSurface } from "@/comments/canvas-target"
 import { Button } from "@/components/ui/button"
@@ -20,6 +26,9 @@ import { AnswerMarkdown } from "@/answers/answer-markdown"
 import type { Point } from "@/panels/anchors"
 
 import { blockTitle } from "./block-rows"
+import { BlockWords } from "./block-words"
+import { isClickOnWords } from "./margin/word-highlights"
+import { startSuggestion, useSuggesting } from "./suggesting"
 import { useSize } from "./use-size"
 import type { Block } from "./queries"
 import {
@@ -54,10 +63,12 @@ function SelectionActions({
   offer,
   mayAsk,
   onOpen,
+  onSuggest,
 }: {
   offer: Offer
   mayAsk: boolean
   onOpen: (tool: DraftTool) => void
+  onSuggest: (() => void) | null
 }) {
   return (
     <div
@@ -71,6 +82,12 @@ function SelectionActions({
         <MessageSquarePlusIcon aria-hidden="true" />
         Comment
       </Button>
+      {onSuggest === null ? null : (
+        <Button variant="ghost" size="sm" onClick={onSuggest}>
+          <PencilIcon aria-hidden="true" />
+          Suggest
+        </Button>
+      )}
       {mayAsk ? (
         <Button variant="ghost" size="sm" onClick={() => onOpen("ask")}>
           <AtSignIcon aria-hidden="true" />
@@ -104,6 +121,7 @@ function TextSurface({
     idle: !host.gate.layoutEditing,
   })
   const title = blockTitle(block)
+  const { canSuggest, shown } = useSuggesting()
 
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -169,6 +187,17 @@ function TextSurface({
     else setOffer(next)
   }
 
+  function onTextClick(event: MouseEvent) {
+    if (!canSuggest || pointing !== "select") return
+    if (document.getSelection()?.isCollapsed === false) return
+    if (isClickOnWords(event.nativeEvent)) return
+    const { target } = event
+    if (target instanceof Element && target.closest("a, button") !== null) {
+      return
+    }
+    startSuggestion(block)
+  }
+
   return (
     <>
       <div ref={surfaceRef} data-canvas-surface="" className="relative">
@@ -176,25 +205,22 @@ function TextSurface({
           ref={rootRef}
           onPointerUp={offerSelection}
           onKeyUp={offerSelection}
+          onClick={onTextClick}
         >
-          <AnswerMarkdown markdown={markdown} agent={block.agent_text} />
+          <BlockWords
+            markdown={markdown}
+            agent={block.agent_text}
+            suggestion={shown.get(block.id)}
+          />
         </div>
         {offer === null ? null : (
           <SelectionActions
             offer={offer}
             mayAsk={mayAsk}
             onOpen={(chosen) => open(chosen, offer)}
+            onSuggest={canSuggest ? () => startSuggestion(block) : null}
           />
         )}
-        <CanvasPins
-          subject={host.subject}
-          ownerId={block.id}
-          panelTitle={title}
-          surface={surface}
-          body={body}
-          view="data"
-          gateInput={host.gate}
-        />
         <AskPins
           subject={host.subject}
           ownerId={block.id}

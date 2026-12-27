@@ -19,6 +19,7 @@ import {
   writeLayout,
   type Observation,
 } from "../queries"
+import { ChangeMarks } from "./change-marks"
 import { createPageEditor } from "./create-editor"
 import { MentionMenu } from "./mention-menu"
 import { removeRow } from "./page-commands"
@@ -48,7 +49,7 @@ export class KeptPage {
     const editor = createPageEditor({
       ...(rows === undefined ? {} : { rows }),
       attributes,
-      more: [PageTyping, this.mentions.extension],
+      more: [PageTyping, ChangeMarks, this.mentions.extension],
       question: {
         isNeeded: (row) => {
           const block = this.session.blockOf(rowIdOf(row))

@@ -18,6 +18,7 @@ export type CanvasHost = {
   chat: AskChat
   openThread?: ((threadId: string) => void) | undefined
   showPosted?: (() => void) | undefined
+  onlyYou?: boolean | undefined
 }
 
 const CanvasHostContext = createContext<CanvasHost | null>(null)

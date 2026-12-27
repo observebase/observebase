@@ -91,25 +91,46 @@ export function DashboardThreadLine(props: Omit<Props, "added" | "onHover">) {
   )
 }
 
+function WordsChip({ quote, onShow }: { quote: string; onShow: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Show "${quote}" on the page`}
+      onClick={onShow}
+      className="flex max-w-full items-start gap-1.5 self-start rounded-chip border-l-2 border-status-warning bg-status-warning-container px-2 py-0.5 text-left text-xs text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="line-clamp-2 min-w-0 wrap-anywhere">{quote}</span>
+    </button>
+  )
+}
+
 export function BlockThreadLine({
   entry,
   blocks,
+  onShowWords,
   ...rest
 }: Pick<Props, "entry" | "open" | "onOpen" | "onHover"> & {
   blocks: readonly BlockRef[]
+  onShowWords?: (threadId: string) => void
 }) {
+  const quote = entry.thread.anchor?.quote
   const title =
     blocks.find((block) => block.id === entry.thread.block_id)?.title ??
     "a block"
   const digest = threadDigest(entry)
   return (
-    <DiscussionThreadLine
-      {...rest}
-      entry={entry}
-      title={firstReplyLine([entry], entry.thread.id) ?? `Thread on ${title}`}
-      label={`Open the thread on ${title}`}
-      state={digest?.state ?? "idle"}
-      runId={digest?.runId ?? null}
-    />
+    <>
+      {quote === undefined || onShowWords === undefined ? null : (
+        <WordsChip quote={quote} onShow={() => onShowWords(entry.thread.id)} />
+      )}
+      <DiscussionThreadLine
+        {...rest}
+        entry={entry}
+        title={firstReplyLine([entry], entry.thread.id) ?? `Thread on ${title}`}
+        label={`Open the thread on ${title}`}
+        state={digest?.state ?? "idle"}
+        runId={digest?.runId ?? null}
+      />
+    </>
   )
 }

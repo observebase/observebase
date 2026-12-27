@@ -95,6 +95,7 @@ type DiscussionFeedProps = {
     thread?: {
       onOpen: (threadId: string) => void
       onHover: (threadId: string | null) => void
+      onShowWords?: (threadId: string) => void
     }
   }
   messageActions?: (

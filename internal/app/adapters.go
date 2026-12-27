@@ -253,18 +253,20 @@ func agentChatPlace(agents *studio.Service, places *observations.Service) conver
 		if err != nil {
 			return conversations.Place{}, err
 		}
-		if found.Summary {
+		unplaced := func() (conversations.Place, error) {
+			if by.Role.AtLeast(auth.RoleAdmin) || found.Owner.Kind == by.Kind && found.Owner.ID == by.ID {
+				return conversations.Place{ReadOnly: found.DeletedAt != nil}, nil
+			}
 			return conversations.Place{}, conversations.ErrNotFound
 		}
-		deleted := found.DeletedAt != nil
 		observation, err := db.ParseUUID(found.ObservationID)
 		if err != nil {
-			return conversations.Place{ReadOnly: deleted}, nil
+			return unplaced()
 		}
 		placement, err := places.Access(ctx, by, observation)
-		if err != nil {
-			return conversations.Place{ReadOnly: deleted}, nil
+		if err != nil || !placement.Abilities.View {
+			return unplaced()
 		}
-		return conversations.Place{Folder: placement.Folder.String(), AdminsOnly: placement.AdminsOnly, ReadOnly: deleted}, nil
+		return conversations.Place{Folder: placement.Folder.String(), AdminsOnly: placement.AdminsOnly, ReadOnly: found.DeletedAt != nil}, nil
 	}
 }

@@ -168,13 +168,19 @@ func (q *Queries) SetChatPinForUser(ctx context.Context, arg SetChatPinForUserPa
 }
 
 const setChatReadForUser = `-- name: SetChatReadForUser :exec
-WITH seen AS (
+WITH marked AS (
+  SELECT $3::uuid AS id
+  UNION
+  SELECT feed.id FROM conversations v
+  JOIN conversations feed ON feed.subject_kind = 'agent' AND feed.agent_id = v.agent_id AND feed.visibility = 'shared'
+  WHERE v.id = $3::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private'
+), seen AS (
   INSERT INTO user_bookmarks (user_id, kind, conversation_id)
-  SELECT $2::uuid, 'read', $3::uuid WHERE $1::boolean
+  SELECT $2::uuid, 'read', c.id FROM marked c WHERE $1::boolean
   ON CONFLICT (conversation_id, user_id, kind) WHERE conversation_id IS NOT NULL DO UPDATE SET marked_at = EXCLUDED.marked_at
 )
 DELETE FROM user_bookmarks
-WHERE NOT $1::boolean AND user_id = $2::uuid AND kind = 'read' AND conversation_id = $3::uuid
+WHERE NOT $1::boolean AND user_id = $2::uuid AND kind = 'read' AND conversation_id IN (SELECT c.id FROM marked c)
 `
 
 type SetChatReadForUserParams struct {

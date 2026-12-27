@@ -25,21 +25,36 @@ type NotesRequest struct {
 	WriteFolders []pgtype.UUID
 }
 
-func ReadNotes(ctx context.Context, q NoteReads, req NotesRequest, levels folders.Levels) ([]Note, int, error) {
-	notebook, err := q.GetAgentNotebook(ctx, req.AgentID)
+type notebook struct {
+	dbsqlc.GetAgentNotebookRow
+	keptWithAdmins bool
+}
+
+func openNotebook(ctx context.Context, q NoteReads, req NotesRequest, levels folders.Levels) (notebook, bool, error) {
+	row, err := q.GetAgentNotebook(ctx, req.AgentID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return []Note{}, 0, nil
+		return notebook{}, false, nil
 	case err != nil:
-		return nil, 0, fmt.Errorf("read the agent's observation: %w", err)
-	case req.Asked && !levels.Of(notebook.FolderID).View:
+		return notebook{}, false, fmt.Errorf("read the agent's observation: %w", err)
+	}
+	readElsewhere := !slices.Contains(req.WriteFolders, row.FolderID)
+	return notebook{row, row.AdminsOnly && readElsewhere}, !req.Asked || levels.Of(row.FolderID).View, nil
+}
+
+func ReadNotes(ctx context.Context, q NoteReads, req NotesRequest, levels folders.Levels) ([]Note, int, error) {
+	notebook, readable, err := openNotebook(ctx, q, req, levels)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !readable {
 		return []Note{}, 0, nil
 	}
 	rows, err := q.ListAgentNotes(ctx, notebook.ID)
 	if err != nil {
 		return nil, 0, fmt.Errorf("read the agent's notes: %w", err)
 	}
-	if readElsewhere := !slices.Contains(req.WriteFolders, notebook.FolderID); notebook.AdminsOnly && readElsewhere {
+	if notebook.keptWithAdmins {
 		return []Note{}, len(rows), nil
 	}
 	notes := make([]Note, len(rows))

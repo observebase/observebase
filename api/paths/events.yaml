@@ -70,6 +70,7 @@ chats-id-events:
       For the same readers as `GET /chats/{id}`.
       Frames carry IDs, never text:
       `chat.message` says a message was added or rewritten, and `thread.digest` that a thread changed; read them with `GET /chats/{id}/messages`.
+      Your chat with a custom agent also carries the agent's own runs, with the `chat_id` of its shared chat.
       Events are never replayed: refetch on every `ready` and `resync`.
       A caller can hold 20 chat streams and a server process 1000.
     responses:

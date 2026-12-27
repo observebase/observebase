@@ -15,6 +15,7 @@ import { keepFocusThroughPaneSwitch } from "@/components/dock/dock-focus"
 import { useChatScroll } from "@/chat/chat-scroll"
 import { useChat } from "@/chat/chats-queries"
 import { useLatestDashboardChat } from "@/chat/dashboard-chat"
+import { OwnMessage } from "@/chat/own-message"
 import { ChatAnswer } from "@/chat/request-turn"
 import { TurnFailure } from "@/chat/turn-failure"
 import { noFindingText } from "@/chat/turn-model"
@@ -323,6 +324,7 @@ function AskTurn({
   subject: CanvasSubject
   onAsked: (request: ObservebaseRequest) => void
 }) {
+  const { principal } = useRouteContext({ from: "/_authed" })
   const query = useQuery(observebaseRequestQuery(requestId))
   const [settledAtFirst] = useState(() => isTerminal(query.data))
   const request = query.data
@@ -333,14 +335,23 @@ function AskTurn({
       </li>
     )
   }
+  const prompt = (
+    <p className="text-13 wrap-anywhere whitespace-pre-wrap">
+      {request.prompt}
+    </p>
+  )
   return (
     <li className="flex flex-col gap-2.5" data-request={requestId}>
-      <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium">You</span>
-        <p className="text-13 wrap-anywhere whitespace-pre-wrap">
-          {request.prompt}
-        </p>
-      </div>
+      {request.requested_by.id === principal.id ? (
+        <OwnMessage createdAt={request.created_at}>{prompt}</OwnMessage>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-medium">
+            {request.requested_by.name}
+          </span>
+          {prompt}
+        </div>
+      )}
       <div className="flex gap-2.5">
         <AuthorMark mark={observebaseAgentMark} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">

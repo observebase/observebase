@@ -178,8 +178,16 @@ export function choosesResponder(place: Place): boolean {
   )
 }
 
-export function placeholderFor(responder: Responder | null): string | null {
-  return answersOutside(responder) ? `Message ${responder?.name ?? ""}` : null
+export function placeholderFor(
+  responder: Responder | null,
+  place: Place,
+  locked: boolean
+): string | null {
+  const ownChat =
+    locked && place.kind === "chat" && place.threadId === undefined
+  return responder !== null && (ownChat || answersOutside(responder))
+    ? `Message ${responder.name}`
+    : null
 }
 
 export type Delivered = components["schemas"]["ChatPosted"]["delivery"]

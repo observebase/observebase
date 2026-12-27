@@ -225,17 +225,17 @@ func TestAnObservationReadInARunNeverCarriesAPrivateAgentName(t *testing.T) {
 	team := w.folder(w.editor, "Team").String()
 	created := w.ok(w.editor, "create_observation", map[string]any{"title": "Checkout", "folder_id": team, "from": "2026-12-04T00:00:00Z", "to": "2026-12-04T01:00:00Z"})
 	oid := created.str("observation_id")
-	agent := w.uuid(`INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind) VALUES ('00000000-0000-0000-0000-000000000001', 'Checkout watcher', 'user', $1, 'x', 1, 'custom') RETURNING id`, w.editor.ID)
+	agent := w.uuid(`INSERT INTO agents (workspace_id, name, owner_kind, owner_id, cost_cap_usd, protocol, card_url, endpoint_url, kind) VALUES ('00000000-0000-0000-0000-000000000001', 'Incident bot', 'user', $1, 1, 'a2a', 'https://bot.example/card', 'https://bot.example/a2a', 'a2a') RETURNING id`, w.editor.ID)
 	made := w.request(w.editor, "ask", nil)
 	w.exec(`UPDATE runs SET agent_id = $2 WHERE id = $1`, mustID(t, made), agent)
 	w.exec(`UPDATE observations SET run_id = $2 WHERE id = $1`, mustID(t, oid), mustID(t, made))
 
 	outside := w.ok(w.editor, "get_observation", map[string]any{"observation_id": oid})
-	if !strings.Contains(outside.raw, "Checkout watcher") {
+	if !strings.Contains(outside.raw, "Incident bot") {
 		t.Errorf("the owner reading outside a run: %s", outside.raw)
 	}
 	inside := w.okIn(w.editor, tools.Run{Mode: tools.ModeInvestigate, RequestID: w.request(w.editor, "ask", nil)}, "get_observation", map[string]any{"observation_id": oid})
-	if strings.Contains(inside.raw, "Checkout watcher") || !strings.Contains(inside.raw, "Custom agent") {
+	if strings.Contains(inside.raw, "Incident bot") || !strings.Contains(inside.raw, "A2A agent") {
 		t.Errorf("a run reading the observation: %s", inside.raw)
 	}
 }

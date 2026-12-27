@@ -82,7 +82,7 @@ func runOf(a Actor) (pgtype.UUID, bool) {
 	return id, true
 }
 
-var privateNames = map[string]string{AgentCustom: "Custom agent", AgentA2A: "A2A agent"}
+var privateNames = map[string]string{AgentA2A: "A2A agent"}
 
 type Reader struct {
 	Kind    string

@@ -89,7 +89,7 @@ export function MessageText({
   const menu = (message.can_edit || message.can_delete) && !folded
   if (bodyHidden && !menu) return null
   return (
-    <div className="flex items-start gap-1">
+    <div className="relative flex items-start gap-1">
       {bodyHidden ? (
         <span className="flex-1" />
       ) : (
@@ -127,7 +127,7 @@ export function MessageText({
                   type="button"
                   size="icon-xs"
                   aria-label={root ? "Thread actions" : "Comment actions"}
-                  className="-mt-0.5 flex-none text-muted-foreground opacity-0 group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 hover:text-foreground focus-visible:opacity-100 data-popup-open:opacity-100 motion-safe:transition-opacity motion-safe:duration-100 [@media(hover:none)]:opacity-100"
+                  className="-mt-0.5 flex-none text-muted-foreground opacity-0 group-focus-within/entry:opacity-100 group-focus-within/message:opacity-100 group-hover/entry:opacity-100 group-hover/message:opacity-100 group-data-own/message:absolute group-data-own/message:top-0 group-data-own/message:-left-10 hover:text-foreground focus-visible:opacity-100 data-popup-open:opacity-100 motion-safe:transition-opacity motion-safe:duration-100 [@media(hover:none)]:opacity-100"
                 />
               }
             >

@@ -14,7 +14,7 @@ export function AgentRunPage({
   tab: ThreadTab
   onTab: (tab: ThreadTab) => void
 }) {
-  const { toggle, panel } = useAgentObservation(customAgentId, threadId)
+  const { toggle, panel } = useAgentObservation(customAgentId)
   return (
     <>
       <AgentRunRoute

@@ -413,6 +413,8 @@ paths:
     $ref: "./paths/runs.yaml#/runs-id-build-save"
   /runs/{id}/observation:
     $ref: "./paths/runs.yaml#/runs-id-observation"
+  /runs/{id}/proposal:
+    $ref: "./paths/runs.yaml#/runs-id-proposal"
   /runs/{id}/answer:
     $ref: "./paths/answer.yaml#/runs-id-answer"
   /runs/{id}/answer/dashboard:
@@ -455,6 +457,8 @@ paths:
     $ref: "./paths/observations.yaml#/blocks-id-keep"
   /blocks/{id}/restore:
     $ref: "./paths/observation-history.yaml#/blocks-id-restore"
+  /blocks/{id}/suggestions:
+    $ref: "./paths/observation-suggestions.yaml#/blocks-id-suggestions"
   /blocks/{id}/discard:
     $ref: "./paths/observations.yaml#/blocks-id-discard"
   /blocks/{id}/data:
@@ -471,6 +475,14 @@ paths:
     $ref: "./paths/observation-timeline.yaml#/observations-id-timeline"
   /observations/{id}/history:
     $ref: "./paths/observation-history.yaml#/observations-id-history"
+  /observations/{id}/suggestions:
+    $ref: "./paths/observation-suggestions.yaml#/observations-id-suggestions"
+  /suggestions/{id}/accept:
+    $ref: "./paths/observation-suggestions.yaml#/suggestions-id-accept"
+  /suggestions/{id}/reject:
+    $ref: "./paths/observation-suggestions.yaml#/suggestions-id-reject"
+  /suggestions/{id}/withdraw:
+    $ref: "./paths/observation-suggestions.yaml#/suggestions-id-withdraw"
   /observations/{id}/history/restore:
     $ref: "./paths/observation-history.yaml#/observations-id-history-restore"
   /observations/{id}/rcas:
@@ -1979,7 +1991,9 @@ components:
     AgentListItem:
       type: object
       additionalProperties: false
-      required: [id, kind, name, state, owner, last_run, month_cost_usd, month_unpriced_runs, monthly_cap_usd, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
+      description: >-
+        `last_run`, `month_cost_usd`, `month_unpriced_runs` and `monthly_cap_usd` are left out of a custom agent whose observation the caller can't view, unless they own it or are an Admin.
+      required: [id, kind, name, state, owner, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
       properties:
         id:
           type: string
@@ -2109,7 +2123,8 @@ components:
     AgentListTrigger:
       type: object
       additionalProperties: false
-      required: [kind, event, rule, schedule]
+      description: "`event` and `rule` are left out when the caller can't view the agent's observation, unless they own the agent or are an Admin."
+      required: [kind, schedule]
       properties:
         kind:
           type: string
@@ -4560,13 +4575,13 @@ components:
               type: boolean
     ActivityType:
       type: string
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, action_request.opened, action_request.approval_added, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, action_request.opened, action_request.approval_added, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.change_suggested, observation.change_rejected, observation.change_withdrawn, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
     WakingActivityType:
       type: string
       description: >-
         The activity types an event trigger can read.
         Administrative, `home_dashboard.` and `custom_agent.` types never wake an agent.
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.change_suggested, observation.change_rejected, observation.change_withdrawn, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
     ActivityEvent:
       type: object
       additionalProperties: false
@@ -4759,7 +4774,7 @@ components:
         reason:
           type: string
           nullable: true
-          enum: [proposal, requested_block, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding]
+          enum: [proposal, requested_block, suggested_change, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding]
           description: Why the event is in the inbox. Null in the `everything` view for an event without a reason.
         unread:
           type: boolean
@@ -8301,6 +8316,24 @@ components:
         outcome:
           type: string
           enum: [created, unchanged]
+    AnswerProposed:
+      type: object
+      additionalProperties: false
+      required: [observation_id, block_id, state, replayed]
+      properties:
+        observation_id:
+          type: string
+          format: uuid
+        block_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [live, requested]
+          description: "`requested` until an editor keeps the block."
+        replayed:
+          type: boolean
+          description: True when the answer was already in the observation.
     AgentBuildSaved:
       type: object
       additionalProperties: false
@@ -11097,7 +11130,7 @@ components:
           type: boolean
           nullable: true
           description: >-
-            Whether the caller can ask the agent in its chat: the owner, an Admin or anyone who can view its observation, while it is active.
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
             Null in a list, false for an A2A agent.
         runs:
           type: array
@@ -11124,6 +11157,66 @@ components:
           type: string
           format: date-time
           description: Set on a deleted agent, which is still readable by whoever could read it but can't be changed.
+    CustomAgentSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a custom agent whose observation they can't view.
+        Its instructions, scope, tools, model, budget, cost, observation, shared chat, version and runs are left out.
+      required: [id, name, owner, state, state_reason, state_changed_at, allowed_actions, may_ask, created_at, updated_at, protocol]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Unique ignoring case. The agent's observation carries the same title.
+        owner:
+          $ref: "#/components/schemas/CustomAgentOwner"
+        state:
+          type: string
+          enum: [active, paused, paused_budget, paused_admin, stopped_lost_access, unreachable]
+        state_reason:
+          type: string
+          nullable: true
+          enum: [builtin_agent_off]
+          description: >-
+            `builtin_agent_off` while the built-in agent is off for the workspace.
+            The agent then reads as `paused_admin` and does not run; turning the built-in agent on restores its state.
+        state_changed_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum: [update, pause, resume, run, delete]
+          description: What the caller may do with the agent now.
+        may_ask:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
+            Null in a list, false for an A2A agent.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        protocol:
+          type: string
+          enum: [mcp, a2a]
+          description: >-
+            `mcp` runs on the built-in agent.
+            `a2a` is an outside agent, without instructions, tools, model, effort or budget.
+    CustomAgentView:
+      description: The whole agent for its owner, an Admin and anyone who can view its observation, and a summary for every other member.
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgent"
+        - $ref: "#/components/schemas/CustomAgentSummary"
     PreviewA2ACardRequest:
       type: object
       additionalProperties: false
@@ -11225,7 +11318,7 @@ components:
         custom_agents:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgent"
+            $ref: "#/components/schemas/CustomAgentView"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
         total_count:
@@ -11419,6 +11512,10 @@ components:
             type: string
             format: uuid
           maxItems: 20
+        observation_folder_id:
+          type: string
+          format: uuid
+          description: The folder for the agent's observation, where the caller needs Edit; My Dashboards, then General, by default.
         tools:
           type: array
           items:
@@ -11891,6 +11988,35 @@ components:
         updated_at:
           type: string
           format: date-time
+    CustomAgentTriggerSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a trigger whose agent's observation they can't view.
+        What an event or a rule trigger watches, the trigger's state and its firings are left out.
+      required: [id, agent_id, kind, schedule, next_due_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [event, rule, schedule]
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CustomAgentScheduleFilter"
+          nullable: true
+        next_due_at:
+          type: string
+          format: date-time
+          nullable: true
+    CustomAgentTriggerView:
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgentTrigger"
+        - $ref: "#/components/schemas/CustomAgentTriggerSummary"
     CustomAgentTriggers:
       type: object
       additionalProperties: false
@@ -11899,7 +12025,7 @@ components:
         triggers:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgentTrigger"
+            $ref: "#/components/schemas/CustomAgentTriggerView"
     CreateCustomAgentTriggerRequest:
       type: object
       additionalProperties: false
@@ -16133,6 +16259,116 @@ components:
             - $ref: "#/components/schemas/Actor"
           nullable: true
           description: Who did it. Null for an alert.
+    SuggestObservationChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [version, action]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version of the block that the suggestion was written against.
+        action:
+          $ref: "#/components/schemas/ObservationSuggestedAction"
+        body:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: The new content in the shape of the block's `body`. Required to replace a block, and left out to remove one.
+    ObservationSuggestedAction:
+      type: string
+      enum: [replace, remove]
+    ObservationSuggestionList:
+      type: object
+      additionalProperties: false
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationSuggestion"
+    ObservationSuggestionEnvelope:
+      type: object
+      additionalProperties: false
+      required: [suggestion]
+      properties:
+        suggestion:
+          $ref: "#/components/schemas/ObservationSuggestion"
+    AcceptedObservationSuggestion:
+      type: object
+      additionalProperties: false
+      required: [suggestion, block]
+      properties:
+        suggestion:
+          $ref: "#/components/schemas/ObservationSuggestion"
+        block:
+          allOf:
+            - $ref: "#/components/schemas/ObservationBlock"
+          nullable: true
+          description: The changed block. Null when the suggestion was to remove it.
+    ObservationSuggestion:
+      type: object
+      additionalProperties: false
+      required: [id, observation_id, block_id, block_kind, base_version, action, body, agent_text, state, out_of_date, thread_id, author, created_at, decided_by, decided_at, allowed_actions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        observation_id:
+          type: string
+          format: uuid
+        block_id:
+          type: string
+          format: uuid
+          description: The block, which may be gone from the page.
+        block_kind:
+          $ref: "#/components/schemas/ObservationBlockKind"
+        base_version:
+          type: integer
+          minimum: 1
+          description: The version of the block that the suggestion was written against.
+        action:
+          $ref: "#/components/schemas/ObservationSuggestedAction"
+        body:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: The suggested content, in the shape of the block's `body`. Null for a removal.
+        agent_text:
+          type: boolean
+          description: True when an agent wrote the suggestion. The block keeps this mark once it is accepted.
+        state:
+          type: string
+          enum: [open, accepted, rejected, withdrawn]
+          description: See https://docs.observebase.com/reference/states/.
+        out_of_date:
+          type: boolean
+          description: True for an open suggestion whose block has changed since or is gone. It can no longer be accepted.
+        thread_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The thread on this observation that an agent answered when it suggested this. Null for a suggestion that no agent run made.
+        author:
+          $ref: "#/components/schemas/Actor"
+        created_at:
+          type: string
+          format: date-time
+        decided_by:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          nullable: true
+          description: Who accepted, rejected or withdrew it. Null while it is open.
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum: [accept, reject, withdraw]
+          description: What the caller may do with it.
     ObservationHistory:
       type: object
       additionalProperties: false
@@ -16153,7 +16389,7 @@ components:
     ObservationBlockVersion:
       type: object
       additionalProperties: false
-      required: [block_id, version, kind, state, body, snapshot_id, run_id, agent_text, removed, author, created_at]
+      required: [block_id, version, kind, state, body, snapshot_id, run_id, agent_text, removed, author, suggested_by, created_at]
       properties:
         block_id:
           type: string
@@ -16190,6 +16426,11 @@ components:
           allOf:
             - $ref: "#/components/schemas/Actor"
           description: Who saved, removed or restored it. For a block older than its history, who added it.
+        suggested_by:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          nullable: true
+          description: Who suggested this change, when `author` accepted a suggestion. Null for any other change.
         created_at:
           type: string
           format: date-time
@@ -16815,7 +17056,7 @@ components:
     RunInputLeftOut:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       description: For each part, how many entries were left out.
       properties:
         definition:
@@ -16839,13 +17080,16 @@ components:
         references:
           type: integer
           minimum: 0
+        notes:
+          type: integer
+          minimum: 0
         changes:
           type: integer
           minimum: 0
     RunInputLayers:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       properties:
         definition:
           $ref: "#/components/schemas/RunInputDefinition"
@@ -16871,11 +17115,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunInputCard"
+        notes:
+          type: array
+          description: >-
+            For a custom agent's run, the blocks on the agent's own observation, last changed first.
+            Empty for a question from someone who can't view that observation.
+          items:
+            $ref: "#/components/schemas/RunInputNote"
         changes:
           type: array
           description: One line per group of changes since the bookmark.
           items:
             type: string
+    RunInputNote:
+      type: object
+      additionalProperties: false
+      required: [id, observation_id, kind, title, text, written_at]
+      description: One block of the agent's observation. It is data from an earlier run or a person, never instructions.
+      properties:
+        id:
+          type: string
+          format: uuid
+        observation_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [text, panel, snapshot, run]
+        title:
+          type: string
+          description: The title of the answer or panel; empty for text.
+        text:
+          type: string
+        written_at:
+          type: string
+          format: date-time
     RunInputDefinition:
       type: object
       additionalProperties: false
@@ -17049,6 +17323,7 @@ components:
         - `kind_not_addable`, `body_not_editable`: a run or snapshot block.
         - `too_many_blocks` (100), `too_many_panels` (24 with snapshots).
         - `snapshot_too_large`: over 2 MiB.
+        - `too_many_suggestions`: 100 suggestions are already open.
       content:
         application/json:
           schema:

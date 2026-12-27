@@ -664,6 +664,53 @@ runs-id-observation:
                 - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
+runs-id-proposal:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: proposeRunAnswer
+    x-audit: { action: finding.propose, target: { kind: run, id: path.id } }
+    summary: Propose a custom agent's answer for its observation.
+    description: >-
+      Requester only, with Comment on the observation's folder.
+      The answer becomes a requested block, for editors too, and an editor keeps it or discards it.
+      Editors of the observation can read the answer while it is requested, and everyone who can view the observation once it is kept.
+      The conversation around it stays private.
+      A repeat answers 200 with `replayed` true.
+    responses:
+      "200":
+        description: The answer was already in the observation.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AnswerProposed"
+      "201":
+        description: The answer was proposed.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AnswerProposed"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`no_answer`, `observation_full`, or `restricted_answer` (Admin-only data needs an Admins-only folder)."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
 runs-id-cancel:
   parameters:
     - name: id

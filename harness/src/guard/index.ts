@@ -3,10 +3,10 @@ export {
   type GuardOptions,
   type GuardState,
   type PhaseOf,
-  saveOutcomeOf,
   toolPhase,
 } from "./guard"
 export { callKey } from "./key"
+export { saveOutcomeOf } from "./save-outcome"
 export { stepResumed } from "./text"
 export type {
   Admission,

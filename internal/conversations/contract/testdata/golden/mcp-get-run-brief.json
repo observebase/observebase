@@ -128,6 +128,7 @@
           "name": "Cursor",
           "scope": "Ada can read the folders My Dashboards, Payments and General."
         },
+        "notes": [],
         "references": [],
         "siblings": [
           {
@@ -159,6 +160,7 @@
         "changes": 0,
         "chat": 0,
         "definition": 0,
+        "notes": 0,
         "references": 0,
         "siblings": 0,
         "subject": 0,

@@ -13,6 +13,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/observations"
 	"github.com/observebase/observebase/internal/revisions"
 )
@@ -200,6 +201,7 @@ func (s *Service) withLiveObservation(ctx context.Context, q *dbsqlc.Queries, ro
 }
 
 func (s *Service) observationOf(ctx context.Context, owner auth.Principal, row dbsqlc.Agent) (pgtype.UUID, error) {
+	last := row.ObservationID
 	row, err := s.withLiveObservation(ctx, s.store.db.Queries(), row)
 	switch {
 	case err != nil:
@@ -207,8 +209,12 @@ func (s *Service) observationOf(ctx context.Context, owner auth.Principal, row d
 	case row.ObservationID.Valid:
 		return row.ObservationID, nil
 	}
+	folder, err := s.folderOfDeleted(ctx, owner, last)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
 	var existing pgtype.UUID
-	created, err := s.Observations.CreateWith(ctx, owner, observations.CreateInput{Title: row.Name}, func(q *dbsqlc.Queries, id pgtype.UUID) error {
+	created, err := s.Observations.CreateWith(ctx, owner, observations.CreateInput{Title: row.Name, FolderID: folder}, func(q *dbsqlc.Queries, id pgtype.UUID) error {
 		current, err := q.LockCustomAgent(ctx, row.ID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -237,6 +243,21 @@ func (s *Service) observationOf(ctx context.Context, owner auth.Principal, row d
 		return pgtype.UUID{}, err
 	}
 	return id, nil
+}
+
+func (s *Service) folderOfDeleted(ctx context.Context, owner auth.Principal, observation pgtype.UUID) (pgtype.UUID, error) {
+	deleted, err := s.store.db.Queries().TrashedObservation(ctx, observation)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return pgtype.UUID{}, nil
+	case err != nil:
+		return pgtype.UUID{}, fmt.Errorf("read the deleted observation of a custom agent: %w", err)
+	}
+	folder, err := s.Access.CreationFolder(ctx, owner, deleted.FolderID)
+	if errors.Is(err, folders.ErrNotFound) || errors.Is(err, folders.ErrForbidden) {
+		return pgtype.UUID{}, nil
+	}
+	return folder.ID, err
 }
 
 func (s *Service) noteRun(ctx context.Context, row dbsqlc.Agent, runID string) error {
@@ -272,7 +293,7 @@ func (s *Service) Admit(ctx context.Context, agent revisions.AgentScope, by auth
 	}
 	row, err := s.store.get(ctx, id)
 	switch {
-	case errors.Is(err, ErrNotFound), err == nil && agent.Asked && !s.visible(ctx, by, row):
+	case errors.Is(err, ErrNotFound):
 		return &revisions.CustomAgentRefusal{Message: "the custom agent this run was started for was deleted"}
 	case err != nil:
 		return err

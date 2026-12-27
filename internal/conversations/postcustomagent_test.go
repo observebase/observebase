@@ -104,7 +104,7 @@ func TestAPickedCustomAgentNamesItselfOnItsAnswerInTheChat(t *testing.T) {
 	}
 }
 
-func TestACustomAgentTheWriterMayNotRunOrThatIsNotActiveIsRefused(t *testing.T) {
+func TestACustomAgentAnswersEveryMemberOnlyWhileItIsActive(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -120,17 +120,16 @@ func TestACustomAgentTheWriterMayNotRunOrThatIsNotActiveIsRefused(t *testing.T) 
 	}
 	boChat := w.uuid(t, `SELECT conversation_id FROM messages WHERE id = $1`, w.chatAsk(t, bo, nil, nil)).String()
 
-	wantCode(t, w, "bo", "/api/v1/chats/"+boChat+"/messages", pick(mine), http.StatusUnprocessableEntity, "invalid_responder")
-	wantError(t, w.setResponder(t, "bo", boChat, agentRefBody("custom", mine)), http.StatusUnprocessableEntity, "invalid_responder", "")
-
 	for _, state := range []string{"paused", "paused_budget", "paused_admin", "stopped_lost_access", "unreachable"} {
 		w.exec(t, `UPDATE agents SET state = $2 WHERE id = $1`, mine, state)
 		wantCode(t, w, "ed", "/api/v1/chats/"+chat+"/messages", pick(mine), http.StatusUnprocessableEntity, "invalid_responder")
 		wantError(t, w.setResponder(t, "ed", chat, agentRefBody("custom", mine)), http.StatusUnprocessableEntity, "invalid_responder", "")
+		wantCode(t, w, "bo", "/api/v1/chats/"+boChat+"/messages", pick(mine), http.StatusUnprocessableEntity, "invalid_responder")
 	}
 
 	w.exec(t, `UPDATE agents SET state = 'active' WHERE id = $1`, mine)
 	wantStatus(t, w.setResponder(t, "ed", chat, agentRefBody("custom", mine)), http.StatusOK)
+	wantStatus(t, w.setResponder(t, "bo", boChat, agentRefBody("custom", mine)), http.StatusOK)
 	w.exec(t, `UPDATE agents SET state = 'paused' WHERE id = $1`, mine)
 	wantCode(t, w, "ed", "/api/v1/chats/"+chat+"/messages", `{"body":"hi"}`, http.StatusUnprocessableEntity, "responder_not_allowed")
 	if n := w.count(t, `SELECT count(*) FROM runs WHERE input ->> 'agent_id' IS NOT NULL`); n != 0 {

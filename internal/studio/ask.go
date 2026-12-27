@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Service) AskRunScope(ctx context.Context, by auth.Principal, id pgtype.UUID) (revisions.AgentScope, error) {
-	row, err := s.open(ctx, by, id)
+	row, err := s.store.get(ctx, id)
 	if errors.Is(err, ErrNotFound) || err == nil && isA2A(row) {
 		return revisions.AgentScope{}, revisions.ErrAssigneeUnavailable
 	}

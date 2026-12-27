@@ -110,25 +110,46 @@ func TestAClaimedQuestionIsCheckedAgainForItsAskerAndNeverStopsTheAgent(t *testi
 		t.Errorf("a question to an agent an Admin paused: %v, want a refusal", err)
 	}
 
-	hidden := foldertest.Restricted(t, e.d, "Payroll", "finance")
-	e.d.Exec(t, `UPDATE observations SET folder_id = $2 WHERE id = $1::uuid`, agent.ObservationID, hidden)
-	unseen := e.service.Admit(t.Context(), scope, eve)
 	e.d.Exec(t, `UPDATE agents SET deleted_at = now() WHERE id = $1`, e.id(agent))
-	if deleted := e.service.Admit(t.Context(), scope, eve); unseen == nil || deleted == nil || unseen.Error() != deleted.Error() {
-		t.Errorf("an agent the asker no longer sees answers %v, a deleted one %v; want the same", unseen, deleted)
+	if err := e.service.Admit(t.Context(), scope, eve); !errors.As(err, &refused) {
+		t.Errorf("a question to a deleted agent: %v, want a refusal", err)
 	}
 }
 
-func TestAnAgentTheAskerCannotSeeAnswersLikeAnUnknownOne(t *testing.T) {
+func TestAMemberWhoCannotViewTheObservationAsksWithinTheirOwnAccess(t *testing.T) {
 	e := newEnv(t)
-	agent := e.createShared("Ada", basic("Watcher"))
-	e.d.Exec(t, `UPDATE observations SET folder_id = $2 WHERE id = $1::uuid`, agent.ObservationID, foldertest.Restricted(t, e.d, "Payroll", "finance"))
-	e.d.Exec(t, `UPDATE agents SET state = 'paused' WHERE id = $1`, e.id(agent))
-	var unknown pgtype.UUID
-	if err := unknown.Scan("0190a5c0-0000-7000-8000-00000000dead"); err != nil {
-		t.Fatal(err)
+	payroll := foldertest.Restricted(t, e.d, "Payroll", "finance")
+	agent := e.create("Ada", Input{Name: "Watcher", Instructions: "x", DatasourceUIDs: []string{"loki", "secret"}})
+	e.d.Exec(t, `UPDATE observations SET folder_id = $2 WHERE id = $1::uuid`, agent.ObservationID, payroll)
+	vic := e.users["Vic"]
+	e.unreadable["Vic"] = []string{"secret"}
+
+	scope, err := e.service.AskRunScope(t.Context(), vic, e.id(agent))
+	if err != nil || !scope.Asked || !slices.Equal(scope.DatasourceUIDs, []string{"loki"}) {
+		t.Fatalf("scope %+v, %v; want only the datasource Vic can read", scope, err)
 	}
-	for name, id := range map[string]pgtype.UUID{"unseen": e.id(agent), "unknown": unknown} {
+	if err := e.service.Admit(t.Context(), scope, vic); err != nil {
+		t.Errorf("the run of the question: %v", err)
+	}
+
+	e.unreadable["Vic"] = []string{"loki", "secret"}
+	_, err = e.service.AskRunScope(t.Context(), vic, e.id(agent))
+	if wantRefusal(t, err, CodeScopeNotRead); strings.Contains(err.Error(), "loki") || strings.Contains(err.Error(), "secret") {
+		t.Errorf("the refusal names a datasource Vic cannot read: %v", err)
+	}
+
+	e.d.Exec(t, `UPDATE agents SET datasource_uids = '{}', folder_ids = $2 WHERE id = $1`, e.id(agent), []pgtype.UUID{payroll})
+	_, err = e.service.AskRunScope(t.Context(), vic, e.id(agent))
+	if wantRefusal(t, err, CodeScopeNotRead); strings.Contains(err.Error(), "Payroll") || strings.Contains(err.Error(), payroll.String()) {
+		t.Errorf("the refusal names a folder Vic cannot read: %v", err)
+	}
+}
+
+func TestADeletedAgentAnswersAQuestionLikeAnUnknownOne(t *testing.T) {
+	e := newEnv(t)
+	agent := e.create("Ada", basic("Watcher"))
+	e.d.Exec(t, `UPDATE agents SET deleted_at = now() WHERE id = $1`, e.id(agent))
+	for name, id := range map[string]pgtype.UUID{"deleted": e.id(agent), "unknown": mustUUID(t, "0190a5c0-0000-7000-8000-00000000dead")} {
 		if _, err := e.service.AskRunScope(t.Context(), e.users["Eve"], id); !errors.Is(err, revisions.ErrAssigneeUnavailable) {
 			t.Errorf("%s: %v, want the answer for an unknown agent", name, err)
 		}

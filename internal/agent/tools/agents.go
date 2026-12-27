@@ -20,7 +20,7 @@ const (
 	defaultListAgents = 20
 	maxListAgents     = 50
 
-	descListAgents = "List every agent this key can see: Observer, custom agents, the user's connected agents, service accounts that take runs and A2A agents. Each has its kind, owner, state, last run and this month's spend in US dollars (null when its finished runs have no recorded cost; month_unpriced_runs counts them). Filter by kind, owner (a user's id), state and q, text in the name. Page with next_cursor; total_count is how many match, whatever the page."
+	descListAgents = "List every agent this key can see: Observer, custom agents, the user's connected agents, service accounts that take runs and A2A agents. Each has its kind, owner, state, last run and this month's spend in US dollars (null when its finished runs have no recorded cost; month_unpriced_runs counts them). A custom agent whose observation this key cannot view comes without its last run, spend, budget and what its triggers watch. Filter by kind, owner (a user's id), state and q, text in the name. Page with next_cursor; total_count is how many match, whatever the page."
 
 	descSetAgentRunWait = "Set how many hours a run waits for an outside agent to take it, 1 to 168; it applies at once to the runs that already wait. The user who connected an agent sets it for that agent, and an Admin for a service account. Observer, a custom agent, an A2A agent and an agent the caller may not change answer not_found; an Admin sets an A2A agent's wait on its page in the web app. list_agents gives each agent's id and its run_wait_hours."
 

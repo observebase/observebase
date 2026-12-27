@@ -128,7 +128,7 @@ export function KnowledgePage({ filter, onFilter }: Props) {
   return (
     <>
       <PageHeader
-        title="Knowledge"
+        title="Knowledge Base"
         actions={
           first?.can_create === true || first?.can_suggest === true ? (
             <Link to="/knowledge/new" className={cn(buttonVariants())}>

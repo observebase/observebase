@@ -183,7 +183,10 @@ func (s *Service) fail(c *gin.Context, action string, err error, idAttrs ...any)
 	if clientgone.Handle(c, s.logger, action, err) {
 		return
 	}
-	reply, known := failureReplyFor(err)
+	reply, known := refusalReplyFor(err)
+	if !known {
+		reply, known = failureReplyFor(err)
+	}
 	switch {
 	case known && errors.Is(err, ErrForbidden):
 		c.AbortWithStatusJSON(reply.Status, forbidden.BodyOf(err))

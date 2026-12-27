@@ -56,7 +56,7 @@ func TestTheCustomAgentListsSkipTheObserverAndConnectedAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed) != 1 || total != 1 || listed[0].Name != "Checkout watcher" || listed[0].OwnerID != pgUUID(t, owner) {
+	if len(listed) != 1 || total != 1 || listed[0].Agent.Name != "Checkout watcher" || listed[0].Agent.OwnerID != pgUUID(t, owner) {
 		t.Errorf("the custom agent list holds %d rows (count %d), want only the one custom agent", len(listed), total)
 	}
 	inStates, err := raw.Queries().ListCustomAgentsInStates(ctx, []string{"active"})

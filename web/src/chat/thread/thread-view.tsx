@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type ReactNode, type Ref } from "react"
 import {
   ArrowLeftIcon,
   EllipsisIcon,
@@ -33,6 +33,7 @@ import {
   topRowTitleClass,
 } from "@/shell/top-row-title"
 
+import { LayoutSwitch } from "./layout-switch"
 import { PlaceLink, type ThreadPlace } from "./thread-place"
 import { QueuedTurnRow } from "../queued-row"
 import { ThreadFeed } from "./thread-feed"
@@ -71,8 +72,11 @@ type ViewProps = {
   place: ThreadPlace
   parentLabel: string
   onClose?: () => void
+  back?: { label: string; onBack: () => void } | undefined
   headingId?: string
+  headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
+  split?: boolean | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
   tab?: ThreadTab | undefined
@@ -123,20 +127,6 @@ function ThreadMissing({
   )
 }
 
-function Dock({
-  placement,
-  children,
-}: {
-  placement: Placement
-  children: ReactNode
-}) {
-  return placement === "pane" ? (
-    <div className="flex-none px-4 pb-4">{children}</div>
-  ) : (
-    <ComposerDock>{children}</ComposerDock>
-  )
-}
-
 function ThreadTabsBody({
   chatId,
   threadId,
@@ -159,6 +149,9 @@ function ThreadTabsBody({
   onTab: (tab: ThreadTab) => void
 }) {
   const { request } = state
+  const takesReply =
+    !state.readOnly &&
+    (place.kind !== "agent" || state.root?.thread?.question != null)
   const counts = tabCounts(
     state.root?.thread?.replies ?? state.posted.length + state.chatPostedTotal,
     request
@@ -207,6 +200,7 @@ function ThreadTabsBody({
           <ThreadFeed
             chatId={chatId}
             threadId={threadId}
+            layout={placement}
             state={state}
             queued={waiting}
             onCite={cite}
@@ -236,8 +230,8 @@ function ThreadTabsBody({
           <ThreadEvidence request={request} answered={state.answered} />
         </TabsContent>
       </Tabs>
-      {state.readOnly ? null : (
-        <Dock placement={placement}>
+      {!takesReply ? null : (
+        <ComposerDock inPane={placement === "pane"}>
           <ThreadComposer
             chatId={chatId}
             threadId={threadId}
@@ -252,7 +246,7 @@ function ThreadTabsBody({
                 : "Reply in this thread"
             }
           />
-        </Dock>
+        </ComposerDock>
       )}
     </>
   )
@@ -260,39 +254,62 @@ function ThreadTabsBody({
 
 function PaneHeader({
   headingId,
+  headingRef,
   title,
-  subtitle,
   controls,
   place,
+  back,
+  split,
   onClose,
 }: {
   headingId: string | undefined
+  headingRef: Ref<HTMLHeadingElement> | undefined
   title: string
-  subtitle: string
+  back: ViewProps["back"]
+  split: boolean | undefined
   controls: ThreadControls
   place: ThreadPlace
   onClose: (() => void) | undefined
 }) {
   return (
-    <header className="flex h-[50px] flex-none items-center gap-2 pr-3 pl-5">
-      <div className="min-w-0 flex-1">
-        <h2 id={headingId} className="truncate text-sm font-semibold">
-          {title}
-        </h2>
-        <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-      </div>
-      <ResolveButton controls={controls} size="sm" />
-      {place.kind !== "chat" ? null : (
-        <PlaceLink
-          place={place}
-          to="expand"
-          aria-label="Open as a page"
-          title="Open as a page"
-          className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))}
-        >
-          <Maximize2Icon aria-hidden="true" />
-        </PlaceLink>
+    <header
+      className={cn(
+        "mb-2.5 flex min-h-[50px] flex-none items-center gap-2 border-b pr-3",
+        back === undefined ? "pl-5" : "pl-3"
       )}
+    >
+      {back === undefined ? null : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={back.label}
+          title={back.label}
+          onClick={back.onBack}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+      )}
+      <h2
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        title={title}
+        className="min-w-0 flex-1 truncate text-sm font-semibold outline-none"
+      >
+        {title}
+      </h2>
+      <ResolveButton controls={controls} size="sm" />
+      {split === undefined ? null : <LayoutSwitch split={split} />}
+      <PlaceLink
+        place={place}
+        to="expand"
+        aria-label="Open as a page"
+        title="Open as a page"
+        className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))}
+      >
+        <Maximize2Icon aria-hidden="true" />
+      </PlaceLink>
       {onClose === undefined ? null : (
         <Button
           type="button"
@@ -315,12 +332,14 @@ function CentreHeader({
   parentLabel,
   controls,
   panel,
+  split,
 }: {
   state: ThreadState
   place: ThreadPlace
   parentLabel: string
   controls: ThreadControls
   panel: PanelToggle | undefined
+  split: boolean | undefined
 }) {
   const { root, request } = state
   const at = root === undefined ? "" : runAtText(root, request)
@@ -359,6 +378,7 @@ function CentreHeader({
       </TopRowTitle>
       <TopRowActions>
         <ThreadActionButtons request={request} controls={controls} />
+        {split === undefined ? null : <LayoutSwitch split={split} />}
         {panel === undefined ? null : (
           <Button
             type="button"
@@ -430,6 +450,12 @@ function PhoneBar({
   )
 }
 
+const frameClass: Record<Placement, string> = {
+  pane: "contents",
+  centre: "mx-auto flex min-h-full w-full max-w-[820px] flex-col",
+  phone: "flex min-h-full flex-col",
+}
+
 export function ThreadView({
   chatId,
   threadId,
@@ -437,8 +463,11 @@ export function ThreadView({
   place,
   parentLabel,
   onClose,
+  back,
   headingId,
+  headingRef,
   panel,
+  split,
   quote,
   wake,
   tab: shownTab,
@@ -447,7 +476,8 @@ export function ThreadView({
   const state = useThread(chatId, threadId)
   const controls = useThreadControls(chatId, threadId, state)
   const [ownTab, setOwnTab] = useState<ThreadTab>("thread")
-  const tab = shownTab ?? ownTab
+  const wantedTab = shownTab ?? ownTab
+  const tab = tabsOf(placement).includes(wantedTab) ? wantedTab : "thread"
   const setTab = onTab ?? setOwnTab
   const { root, request } = state
   const body: ReactNode =
@@ -466,41 +496,34 @@ export function ThreadView({
         wake={placement === "centre" ? wake?.(request) : null}
       />
     )
-  if (placement === "pane") {
-    return (
-      <>
+  const centre = placement === "centre"
+  const title = root === undefined ? "" : threadTitle(root, state.rootRequest)
+  return (
+    <div className={frameClass[placement]}>
+      {placement === "pane" ? (
         <PaneHeader
           headingId={headingId}
-          title="Thread"
-          subtitle={
-            root === undefined ? "" : threadTitle(root, state.rootRequest)
-          }
+          headingRef={headingRef}
+          title={title || "Thread"}
+          back={back}
+          split={split}
           controls={controls}
           place={place}
           onClose={onClose}
         />
-        {body}
-      </>
-    )
-  }
-  if (placement === "phone") {
-    return (
-      <>
+      ) : centre ? (
+        <CentreHeader
+          state={state}
+          place={place}
+          parentLabel={parentLabel}
+          controls={controls}
+          panel={panel}
+          split={split}
+        />
+      ) : (
         <PhoneBar place={place} parentLabel={parentLabel} controls={controls} />
-        <div className="flex min-h-full flex-col">{body}</div>
-      </>
-    )
-  }
-  return (
-    <div className="mx-auto flex min-h-full w-full max-w-[820px] flex-col">
-      <CentreHeader
-        state={state}
-        place={place}
-        parentLabel={parentLabel}
-        controls={controls}
-        panel={panel}
-      />
-      {root === undefined ? null : (
+      )}
+      {!centre || root === undefined ? null : (
         <div className="py-1 pb-2">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             {threadWorking(request) ? (
@@ -512,11 +535,15 @@ export function ThreadView({
             {threadStatusLine(root, request)}
           </p>
           <h1 className="mt-1 mb-3 text-xl leading-[1.3] font-semibold">
-            {threadTitle(root, state.rootRequest)}
+            {title}
           </h1>
         </div>
       )}
-      {quote}
+      {quote === undefined || quote === null ? null : (
+        <div className={cn("flex-none", placement === "pane" && "px-5")}>
+          {quote}
+        </div>
+      )}
       {body}
     </div>
   )

@@ -92,7 +92,7 @@ const countCustomAgents = `-- name: CountCustomAgents :one
 SELECT count(*)::integer FROM agents a
 LEFT JOIN live_observations o ON o.id = a.observation_id
 WHERE a.owner_id IS NOT NULL AND a.deleted_at IS NULL
-  AND ($1::boolean
+  AND (a.kind = 'custom' OR $1::boolean
     OR (a.owner_kind = $2::text AND a.owner_id = $3::uuid)
     OR o.folder_id = ANY($4::uuid[]))
   AND ($5::text IS NULL OR (CASE WHEN $6::boolean AND a.protocol <> 'a2a' AND a.state IN ('active', 'paused_budget', 'paused_admin') THEN 'paused_admin' ELSE a.state END) = $5::text)
@@ -831,10 +831,13 @@ func (q *Queries) ListCustomAgentVersions(ctx context.Context, arg ListCustomAge
 }
 
 const listCustomAgents = `-- name: ListCustomAgents :many
-SELECT a.id, a.workspace_id, a.name, a.owner_kind, a.owner_id, a.instructions, a.datasource_uids, a.folder_ids, a.tools, a.tell_user_ids, a.tell_team_ids, a.model, a.effort, a.activation, a.cost_cap_usd, a.state, a.observation_id, a.created_at, a.updated_at, a.monthly_cap_usd, a.state_changed_at, a.version, a.seen_xid, a.seen_seq, a.protocol, a.builtin, a.grant_id, a.service_account_id, a.role, a.write_mode, a.allow_private, a.card_url, a.card, a.card_fetched_at, a.skills, a.binding, a.endpoint_url, a.auth_kind, a.secret, a.kind, a.deleted_at, a.run_wait_hours, a.private_granted FROM agents a
+SELECT a.id, a.workspace_id, a.name, a.owner_kind, a.owner_id, a.instructions, a.datasource_uids, a.folder_ids, a.tools, a.tell_user_ids, a.tell_team_ids, a.model, a.effort, a.activation, a.cost_cap_usd, a.state, a.observation_id, a.created_at, a.updated_at, a.monthly_cap_usd, a.state_changed_at, a.version, a.seen_xid, a.seen_seq, a.protocol, a.builtin, a.grant_id, a.service_account_id, a.role, a.write_mode, a.allow_private, a.card_url, a.card, a.card_fetched_at, a.skills, a.binding, a.endpoint_url, a.auth_kind, a.secret, a.kind, a.deleted_at, a.run_wait_hours, a.private_granted,
+  ($1::boolean OR (a.owner_kind = $2::text AND a.owner_id = $3::uuid)
+    OR coalesce(o.folder_id = ANY($4::uuid[]), false))::boolean AS whole
+FROM agents a
 LEFT JOIN live_observations o ON o.id = a.observation_id
 WHERE a.owner_id IS NOT NULL AND a.deleted_at IS NULL
-  AND ($1::boolean
+  AND (a.kind = 'custom' OR $1::boolean
     OR (a.owner_kind = $2::text AND a.owner_id = $3::uuid)
     OR o.folder_id = ANY($4::uuid[]))
   AND ($5::text IS NULL OR (CASE WHEN $6::boolean AND a.protocol <> 'a2a' AND a.state IN ('active', 'paused_budget', 'paused_admin') THEN 'paused_admin' ELSE a.state END) = $5::text)
@@ -857,7 +860,12 @@ type ListCustomAgentsParams struct {
 	RowLimit        int32
 }
 
-func (q *Queries) ListCustomAgents(ctx context.Context, arg ListCustomAgentsParams) ([]Agent, error) {
+type ListCustomAgentsRow struct {
+	Agent Agent
+	Whole bool
+}
+
+func (q *Queries) ListCustomAgents(ctx context.Context, arg ListCustomAgentsParams) ([]ListCustomAgentsRow, error) {
 	rows, err := q.db.Query(ctx, listCustomAgents,
 		arg.SeesAll,
 		arg.OwnerKind,
@@ -874,53 +882,54 @@ func (q *Queries) ListCustomAgents(ctx context.Context, arg ListCustomAgentsPara
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Agent
+	var items []ListCustomAgentsRow
 	for rows.Next() {
-		var i Agent
+		var i ListCustomAgentsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.WorkspaceID,
-			&i.Name,
-			&i.OwnerKind,
-			&i.OwnerID,
-			&i.Instructions,
-			&i.DatasourceUids,
-			&i.FolderIds,
-			&i.Tools,
-			&i.TellUserIds,
-			&i.TellTeamIds,
-			&i.Model,
-			&i.Effort,
-			&i.Activation,
-			&i.CostCapUsd,
-			&i.State,
-			&i.ObservationID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.MonthlyCapUsd,
-			&i.StateChangedAt,
-			&i.Version,
-			&i.SeenXid,
-			&i.SeenSeq,
-			&i.Protocol,
-			&i.Builtin,
-			&i.GrantID,
-			&i.ServiceAccountID,
-			&i.Role,
-			&i.WriteMode,
-			&i.AllowPrivate,
-			&i.CardUrl,
-			&i.Card,
-			&i.CardFetchedAt,
-			&i.Skills,
-			&i.Binding,
-			&i.EndpointUrl,
-			&i.AuthKind,
-			&i.Secret,
-			&i.Kind,
-			&i.DeletedAt,
-			&i.RunWaitHours,
-			&i.PrivateGranted,
+			&i.Agent.ID,
+			&i.Agent.WorkspaceID,
+			&i.Agent.Name,
+			&i.Agent.OwnerKind,
+			&i.Agent.OwnerID,
+			&i.Agent.Instructions,
+			&i.Agent.DatasourceUids,
+			&i.Agent.FolderIds,
+			&i.Agent.Tools,
+			&i.Agent.TellUserIds,
+			&i.Agent.TellTeamIds,
+			&i.Agent.Model,
+			&i.Agent.Effort,
+			&i.Agent.Activation,
+			&i.Agent.CostCapUsd,
+			&i.Agent.State,
+			&i.Agent.ObservationID,
+			&i.Agent.CreatedAt,
+			&i.Agent.UpdatedAt,
+			&i.Agent.MonthlyCapUsd,
+			&i.Agent.StateChangedAt,
+			&i.Agent.Version,
+			&i.Agent.SeenXid,
+			&i.Agent.SeenSeq,
+			&i.Agent.Protocol,
+			&i.Agent.Builtin,
+			&i.Agent.GrantID,
+			&i.Agent.ServiceAccountID,
+			&i.Agent.Role,
+			&i.Agent.WriteMode,
+			&i.Agent.AllowPrivate,
+			&i.Agent.CardUrl,
+			&i.Agent.Card,
+			&i.Agent.CardFetchedAt,
+			&i.Agent.Skills,
+			&i.Agent.Binding,
+			&i.Agent.EndpointUrl,
+			&i.Agent.AuthKind,
+			&i.Agent.Secret,
+			&i.Agent.Kind,
+			&i.Agent.DeletedAt,
+			&i.Agent.RunWaitHours,
+			&i.Agent.PrivateGranted,
+			&i.Whole,
 		); err != nil {
 			return nil, err
 		}

@@ -48,7 +48,10 @@ func (s *Service) ReadableAgent(ctx context.Context, by auth.Principal, id strin
 }
 
 func (s *Service) readableA2A(ctx context.Context, by auth.Principal, id pgtype.UUID) (string, bool, error) {
-	name, err := s.mentionableA2A(ctx, s.db.Queries(), by, Mention{A2AAgentID: id}, false)
+	if may, err := s.mayRunA2A(ctx, by, id); err != nil || !may {
+		return "", false, err
+	}
+	name, err := mentionableA2A(ctx, s.db.Queries(), Mention{A2AAgentID: id}, false)
 	if errors.Is(err, errInvalidMention) {
 		return "", false, nil
 	}

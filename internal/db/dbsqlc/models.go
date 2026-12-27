@@ -1009,6 +1009,32 @@ type ObservationRca struct {
 	DeletedByName    pgtype.Text
 }
 
+type ObservationSuggestion struct {
+	ID              pgtype.UUID
+	WorkspaceID     pgtype.UUID
+	ObservationID   pgtype.UUID
+	BlockID         pgtype.UUID
+	BaseVersion     int32
+	Kind            string
+	Action          string
+	Body            []byte
+	AgentText       bool
+	State           string
+	ThreadID        pgtype.UUID
+	RunID           pgtype.UUID
+	AuthorKind      string
+	AuthorID        pgtype.UUID
+	AuthorName      string
+	Origin          pgtype.Text
+	OriginClient    pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	DecidedAt       pgtype.Timestamptz
+	DecidedByKind   pgtype.Text
+	DecidedByID     pgtype.UUID
+	DecidedByName   pgtype.Text
+	AcceptedVersion pgtype.Int4
+}
+
 type OutboundDomain struct {
 	Domain        string
 	CreatedAt     pgtype.Timestamptz

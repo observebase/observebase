@@ -121,6 +121,13 @@ func (s *Service) one(ctx context.Context, by auth.Principal, row dbsqlc.Agent) 
 	return out[0], nil
 }
 
+func summaryOf(a Agent) Agent {
+	return Agent{
+		ID: a.ID, Name: a.Name, Owner: a.Owner, State: a.State, StateReason: a.StateReason, StateChangedAt: a.StateChangedAt,
+		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, AllowedActions: a.AllowedActions, MayAsk: a.MayAsk, Protocol: a.Protocol, Summary: true,
+	}
+}
+
 func uuidStrings(ids []pgtype.UUID) []string {
 	out := make([]string, len(ids))
 	for i, id := range ids {

@@ -57,8 +57,8 @@ func (f failingRuns) Chat(context.Context, auth.Principal, pgtype.UUID) (json.Ra
 	return nil, f.err
 }
 
-func (f failingRuns) OpenChat(context.Context, auth.Principal, revisions.OpenChatInput) (json.RawMessage, error) {
-	return nil, f.err
+func (f failingRuns) OpenChat(context.Context, auth.Principal, revisions.OpenChatInput) (json.RawMessage, bool, error) {
+	return nil, false, f.err
 }
 
 func (f failingRuns) SetChatState(context.Context, auth.Principal, pgtype.UUID, revisions.ChatStateInput) (json.RawMessage, error) {

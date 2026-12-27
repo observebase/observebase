@@ -21,6 +21,7 @@ import {
 
 import type { AgentEdit } from "../margin/agent-edits"
 import { observationQuery, type Block } from "../queries"
+import { findQuotes } from "../text-quote"
 import { findRow } from "./page-commands"
 import PageEditor from "./page-editor"
 
@@ -499,6 +500,34 @@ describe("the bar over selected text", () => {
         anchor: { quote: "rose" },
       })
     )
+    unmount()
+  })
+
+  it("quotes a mention as it stands on the page", async () => {
+    server([
+      text(
+        "a",
+        "Ask @[Priya Shah](user:0b7a7a52-7d43-4c5c-9d6b-0f1f5b5f0001) today"
+      ),
+    ])
+    const { user, field, editor, unmount } = await open()
+    act(() => {
+      editor.view.dom.focus()
+      const { state, view } = editor
+      const end = state.doc.child(0).nodeSize - 2
+      view.dispatch(
+        state.tr.setSelection(TextSelection.create(state.doc, 2, end))
+      )
+    })
+    await user.click(await screen.findByRole("button", { name: "Comment" }))
+    await waitFor(() =>
+      expect(useCanvasTool.getState().draft?.anchor?.quote).toBe(
+        "Ask @Priya Shah today"
+      )
+    )
+    expect(findQuotes(field, "Ask @Priya Shah today").map(String)).toEqual([
+      "Ask @Priya Shah today",
+    ])
     unmount()
   })
 

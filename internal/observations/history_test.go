@@ -446,6 +446,13 @@ func TestARestoredPageHasTheOrderItHad(t *testing.T) {
 			},
 			want: "a@0,b@1,c@2,d@3",
 		},
+		"a block was removed before one was added above": {
+			after: func(t *testing.T, o string, on page) {
+				w.drop(t, "ed", on["b"])
+				add(t, o, "new", 0)
+			},
+			want: "a@0,b@1,c@2,d@3",
+		},
 		"one save adds a block above the one it removes": {
 			after: func(t *testing.T, o string, on page) {
 				w.edits(t, "ed", o, `{"action":"add","temp_id":"n","kind":"text","position":0,"body":{"markdown":"new"}}`, removing(on["c"]))

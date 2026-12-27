@@ -330,12 +330,16 @@ func TestSourceOfMarksARunThatNamesItsAgentInItsInputAsPicked(t *testing.T) {
 	agent := parseAgent("55555555-5555-4555-8555-555555555555")
 	observer := parseAgent("66666666-6666-4666-8666-666666666666")
 	picked, err := SourceOf(revisions.Run{AgentID: observer, Input: revisions.Input{AgentID: agent}}, revisions.Request{}, nil, datasource.Access{})
-	if err != nil || !picked.Picked || picked.AgentID != agent {
+	if err != nil || !picked.Picked || !picked.Asked || picked.AgentID != agent {
 		t.Errorf("a picked run = %+v, %v", picked, err)
 	}
 	own, err := SourceOf(revisions.Run{AgentID: agent}, revisions.Request{CustomAgent: &revisions.AgentScope{}}, nil, datasource.Access{})
-	if err != nil || own.Picked {
+	if err != nil || own.Picked || own.Asked {
 		t.Errorf("a scheduled run = %+v, %v", own, err)
+	}
+	asked, err := SourceOf(revisions.Run{AgentID: agent}, revisions.Request{CustomAgent: &revisions.AgentScope{Asked: true}}, nil, datasource.Access{})
+	if err != nil || !asked.Asked {
+		t.Errorf("a question = %+v, %v", asked, err)
 	}
 }
 
@@ -422,10 +426,25 @@ func (f faultyReads) GetAgentBookmark(ctx context.Context, id pgtype.UUID) (dbsq
 	return f.Reads.GetAgentBookmark(ctx, id)
 }
 
+func (f faultyReads) GetAgentNotebook(ctx context.Context, id pgtype.UUID) (dbsqlc.GetAgentNotebookRow, error) {
+	if f.fail == "notebook" {
+		return dbsqlc.GetAgentNotebookRow{}, errRead
+	}
+	return f.Reads.GetAgentNotebook(ctx, id)
+}
+
+func (f faultyReads) ListAgentNotes(ctx context.Context, id pgtype.UUID) ([]dbsqlc.ListAgentNotesRow, error) {
+	if f.fail == "notes" {
+		return nil, errRead
+	}
+	return f.Reads.ListAgentNotes(ctx, id)
+}
+
 func TestAFailedReadOfAnyLayerFailsTheBuild(t *testing.T) {
 	e := newBuildEnv(t)
 	own := e.wake(t, "rule fired", "", 20, `{"objects":[{"kind":"dashboard","id":"d1"}]}`)
-	for _, fail := range []string{"definition", "cause", "subject", "thread", "chat", "siblings", "bookmark"} {
+	e.notebook(t, e.folder)
+	for _, fail := range []string{"notebook", "notes", "definition", "cause", "subject", "thread", "chat", "siblings", "bookmark"} {
 		if _, err := e.builder.Build(t.Context(), faultyReads{Reads: e.d.Queries(), fail: fail}, e.source(t, own)); !errors.Is(err, errRead) {
 			t.Errorf("a failed %s read: %v", fail, err)
 		}

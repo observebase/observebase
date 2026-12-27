@@ -206,14 +206,16 @@ type createRequest struct {
 	Protocol       string           `json:"protocol"`
 	DraftRunID     string           `json:"draft_run_id"`
 	a2aFields
+
+	ObservationFolderID *string `json:"observation_folder_id"`
 }
 
 func (h *Handler) fromDraft(c *gin.Context, req createRequest) (createRequest, bool) {
 	if req.DraftRunID == "" {
 		return req, true
 	}
-	if !reflect.DeepEqual(req, createRequest{DraftRunID: req.DraftRunID}) {
-		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "draft_run_id is sent alone, the agent is created from the stored draft")
+	if !reflect.DeepEqual(req, createRequest{DraftRunID: req.DraftRunID, ObservationFolderID: req.ObservationFolderID}) {
+		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "draft_run_id is sent with nothing but observation_folder_id, the agent is created from the stored draft")
 		return req, false
 	}
 	runID, err := db.ParseUUID(req.DraftRunID)
@@ -237,6 +239,7 @@ func (h *Handler) fromDraft(c *gin.Context, req createRequest) (createRequest, b
 		h.fail(c, "decode a stored draft", err)
 		return req, false
 	}
+	body.Agent.ObservationFolderID = req.ObservationFolderID
 	return body.Agent, true
 }
 
@@ -430,6 +433,14 @@ func (h *Handler) create(c *gin.Context) {
 	if !ok {
 		return
 	}
+	var observationFolder pgtype.UUID
+	if req.ObservationFolderID != nil {
+		var err error
+		if observationFolder, err = db.ParseUUID(*req.ObservationFolderID); err != nil {
+			httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "observation_folder_id must be a UUID")
+			return
+		}
+	}
 	a2aIn, ok := req.a2aInput(c)
 	if !ok {
 		return
@@ -441,7 +452,7 @@ func (h *Handler) create(c *gin.Context) {
 	saved, err := h.service.Create(c.Request.Context(), httpapi.Caller(c), Input{
 		Name: req.Name, Instructions: req.Instructions, DatasourceUIDs: req.DatasourceUIDs, FolderIDs: folderIDs,
 		Tools: req.Tools, TellUserIDs: tellUsers, TellTeamIDs: tellTeams, Model: req.Model, Effort: req.Effort, CostCapUSD: req.CostCapUSD, MonthlyCapUSD: req.MonthlyCapUSD,
-		Triggers: triggers, BuildNew: req.BuildNew, A2A: a2aIn,
+		Triggers: triggers, BuildNew: req.BuildNew, A2A: a2aIn, ObservationFolderID: observationFolder,
 	})
 	if err != nil {
 		h.fail(c, "create custom agent", err)

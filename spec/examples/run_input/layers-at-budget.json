@@ -690,6 +690,56 @@
         "links": []
       }
     ],
+    "notes": [
+      {
+        "id": "note0000-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 0",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T09:00:00Z"
+      },
+      {
+        "id": "note0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 1",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "note0002-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 2",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T07:00:00Z"
+      },
+      {
+        "id": "note0003-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 3",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T06:00:00Z"
+      },
+      {
+        "id": "note0004-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 4",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T05:00:00Z"
+      },
+      {
+        "id": "note0005-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 5",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T04:00:00Z"
+      }
+    ],
     "changes": [
       "0 dashboards changed (checkout latency checkout latency checkout latency checkout )",
       "1 dashboards changed (checkout latency checkout latency checkout latency checkout )",
@@ -718,6 +768,7 @@
     "chat": 0,
     "siblings": 7,
     "references": 4,
+    "notes": 0,
     "changes": 13
   },
   "finish": {

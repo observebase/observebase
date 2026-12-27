@@ -82,6 +82,9 @@ export function NewCustomAgentPage() {
   const create = useCreateCustomAgent()
   const editDraft = useEditCustomAgentDraft()
   const [saveProblem, setSaveProblem] = useState<string | null>(null)
+  const [observationFolderId, setObservationFolderId] = useState<string | null>(
+    null
+  )
   const [seed, setSeed] = useState({ text: "", count: 0 })
   const [handed, setHanded] = useState<string | null>(
     () =>
@@ -106,7 +109,12 @@ export function NewCustomAgentPage() {
   function save(draft: CustomAgentDraft) {
     setSaveProblem(null)
     create.mutate(
-      { draft_run_id: draft.run_id },
+      {
+        draft_run_id: draft.run_id,
+        ...(observationFolderId === null
+          ? {}
+          : { observation_folder_id: observationFolderId }),
+      },
       {
         onSuccess: (saved) => {
           session.saved()
@@ -152,6 +160,8 @@ export function NewCustomAgentPage() {
     saving: create.isPending,
     problem: saveProblem,
     onEdit: edit,
+    observationFolderId,
+    onObservationFolderChange: setObservationFolderId,
     onSave: () => {
       if (latest !== null) save(latest)
     },

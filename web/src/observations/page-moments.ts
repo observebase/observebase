@@ -6,7 +6,7 @@ export type Moment = {
   key: string
   at: string
   author: BlockVersion["author"]
-  suggestedBy: BlockVersion["author"] | null
+  suggestedBy: BlockVersion["suggested_by"]
   versions: readonly BlockVersion[]
   start: number
   end: number
@@ -46,7 +46,7 @@ export function momentsOf(versions: readonly BlockVersion[]): Moment[] {
       key: `${version.block_id}:${version.version}`,
       at: version.created_at,
       author: version.author,
-      suggestedBy: version.suggested_by ?? null,
+      suggestedBy: version.suggested_by,
       versions: [version],
       start: index,
       end: index + 1,

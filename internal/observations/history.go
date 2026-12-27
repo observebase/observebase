@@ -41,6 +41,7 @@ type BlockVersion struct {
 	AgentText  bool
 	Removed    bool
 	Author     actor.Actor
+	Suggested  *actor.Actor
 	CreatedAt  time.Time
 }
 
@@ -84,13 +85,19 @@ func (s *Service) History(ctx context.Context, by auth.Principal, id pgtype.UUID
 	history := History{UpdatedAt: parent.UpdatedAt.Time.UTC()}
 	if len(rows) > limit {
 		rows = rows[:limit]
-		history.Next = httpapi.EncodeTimeCursor(rows[limit-1].CreatedAt.Time, rows[limit-1].BlockID.String())
+		last := rows[limit-1].ObservationBlockVersion
+		history.Next = httpapi.EncodeTimeCursor(last.CreatedAt.Time, last.BlockID.String())
 	}
 	history.Versions = make([]BlockVersion, len(rows))
-	authors := make([]*actor.Actor, len(rows))
+	authors := make([]*actor.Actor, 0, 2*len(rows))
 	for i, row := range rows {
-		history.Versions[i] = blockVersionOf(row)
-		authors[i] = &history.Versions[i].Author
+		version := &history.Versions[i]
+		*version = blockVersionOf(row.ObservationBlockVersion)
+		authors = append(authors, &version.Author)
+		if row.SuggestedByKind.Valid {
+			version.Suggested = new(actorOf(row.SuggestedByKind.String, row.SuggestedByID, row.SuggestedByName.String, row.SuggestedOrigin, row.SuggestedOriginClient, row.SuggestedByRun))
+			authors = append(authors, version.Suggested)
+		}
 	}
 	return history, actor.Resolve(ctx, q, s.access.Sight(by), authors...)
 }

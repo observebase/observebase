@@ -14,9 +14,7 @@ import type { Block } from "./queries"
 
 type Schemas = components["schemas"]
 
-export type BlockVersion = Schemas["ObservationBlockVersion"] & {
-  suggested_by?: Schemas["Actor"] | null
-}
+export type BlockVersion = Schemas["ObservationBlockVersion"]
 
 const pageSize = 50
 const longestPage = 100

@@ -127,6 +127,10 @@ func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in Open
 		return written{}, err
 	}
 	body, mentions, at, refs := first.body, first.mentions, first.at, first.refs
+	runnable, err := s.runnableAmong(ctx, by, mentions)
+	if err != nil {
+		return written{}, err
+	}
 	author := actorOf(ctx, by)
 	var thread Thread
 	var message Message
@@ -148,7 +152,7 @@ func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in Open
 		if err != nil {
 			return err
 		}
-		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil)
+		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil, runnable)
 		if err != nil {
 			return err
 		}

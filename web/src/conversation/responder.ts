@@ -180,9 +180,12 @@ export function choosesResponder(place: Place): boolean {
 
 export function placeholderFor(
   responder: Responder | null,
-  onlyThisOne = false
+  place: Place,
+  locked: boolean
 ): string | null {
-  return responder !== null && (onlyThisOne || answersOutside(responder))
+  const ownChat =
+    locked && place.kind === "chat" && place.threadId === undefined
+  return responder !== null && (ownChat || answersOutside(responder))
     ? `Message ${responder.name}`
     : null
 }

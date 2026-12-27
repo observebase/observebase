@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished } from "vitest"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 
@@ -11,6 +11,7 @@ function editorWith(markdown: string) {
     question: { isNeeded: () => false, ask: () => undefined },
     more: [ChangeMarks],
   })
+  onTestFinished(() => editor.destroy())
   const text = new PageText(editor.schema)
   const row = text.rowFor(
     fixture(componentSchemas.ObservationBlock, {

@@ -1,5 +1,5 @@
 import { Fragment, Slice } from "@tiptap/pm/model"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, describe, expect, it } from "vitest"
 
 import { createPageEditor } from "./create-editor"
 import { piecesOnly } from "./page-typing"
@@ -10,6 +10,7 @@ const editor = createPageEditor({
 const { schema } = editor
 
 afterEach(() => editor.commands.clearContent())
+afterAll(() => editor.destroy())
 
 function row(id: string, words: string) {
   return schema.node("textRow", { id, staysAlone: true }, [

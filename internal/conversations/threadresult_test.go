@@ -105,6 +105,7 @@ func TestAChatListsTheThreadsOfAMessageAndNotTheirOpeners(t *testing.T) {
 	w.exec(t, `UPDATE runs SET usage = '{"cost_usd": 0.25}' WHERE id = $1`, done)
 	w.succeed(t, done, ed, "Cache is cold", "")
 	w.exec(t, `UPDATE runs SET state = 'running', lease_until = now() + interval '1 minute', started_at = now() WHERE id = $1`, running)
+	w.exec(t, `UPDATE messages SET resolved_at = now(), resolved_by_kind = 'user', resolved_by_id = $2, resolved_by_name = 'ed' WHERE id = $1`, done, ed.ID)
 	w.exec(t, `INSERT INTO run_events (workspace_id, run_id, seq, kind, tool, status, data) SELECT workspace_id, id, 1, 'step', 'measure', 'ok', '{"message": "Measured p99"}' FROM runs WHERE id = $1`, running)
 
 	page, err := w.svc.ChatMessages(ctxAs(t, ed), ed, w.uuid(t, `SELECT conversation_id FROM runs WHERE id = $1`, parent), 50, "")
@@ -124,6 +125,9 @@ func TestAChatListsTheThreadsOfAMessageAndNotTheirOpeners(t *testing.T) {
 	first, second := question.Threads[0], question.Threads[1]
 	if first.Title != "Checkout errors" || first.CostUSD == nil || *first.CostUSD != 0.25 || first.Result == "" || first.Step != "" || first.FinishedAt == nil {
 		t.Errorf("the ended thread = %+v", first)
+	}
+	if first.ResolvedAt == nil || second.ResolvedAt != nil {
+		t.Errorf("the threads are resolved at %v and %v, want only the first", first.ResolvedAt, second.ResolvedAt)
 	}
 	if first.ParentID != parent.String() || second.ParentID != parent.String() {
 		t.Errorf("the threads name %s and %s as the run that started them, want %s", first.ParentID, second.ParentID, parent)

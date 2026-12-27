@@ -86,6 +86,7 @@ type ChatThreadRun struct {
 	Kind       string
 	State      string
 	Step       string
+	ResolvedAt *time.Time
 	StartedAt  *time.Time
 	FinishedAt *time.Time
 	CostUSD    *float64
@@ -250,7 +251,7 @@ func (s *Service) addThreadRuns(ctx context.Context, chatID pgtype.UUID, message
 	for _, row := range rows {
 		thread := ChatThreadRun{
 			ThreadID: row.ThreadID.String(), Title: row.Title, Request: row.Request, RunID: row.RunID.String(), ParentID: row.ParentID.String(), Kind: row.Kind, State: row.State, Step: row.Step,
-			StartedAt: timeOf(row.StartedAt), FinishedAt: timeOf(row.FinishedAt), Result: row.Result,
+			ResolvedAt: timeOf(row.ResolvedAt), StartedAt: timeOf(row.StartedAt), FinishedAt: timeOf(row.FinishedAt), Result: row.Result,
 		}
 		if row.CostUsd > 0 {
 			thread.CostUSD = &row.CostUsd

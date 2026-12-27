@@ -9783,7 +9783,7 @@ components:
     ChatThreadRun:
       type: object
       additionalProperties: false
-      required: [thread_id, title, request, run_id, parent_id, kind, state, step, started_at, finished_at, cost_usd, result]
+      required: [thread_id, title, request, run_id, parent_id, kind, state, step, resolved_at, started_at, finished_at, cost_usd, result]
       properties:
         thread_id:
           type: string
@@ -9814,6 +9814,11 @@ components:
           type: string
           nullable: true
           description: The latest step, while the run is active.
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the thread was resolved. Null while it is open.
         started_at:
           type: string
           format: date-time

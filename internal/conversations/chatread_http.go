@@ -52,6 +52,7 @@ type chatThreadRunJSON struct {
 	Kind       string   `json:"kind"`
 	State      string   `json:"state"`
 	Step       *string  `json:"step"`
+	ResolvedAt *string  `json:"resolved_at"`
 	StartedAt  *string  `json:"started_at"`
 	FinishedAt *string  `json:"finished_at"`
 	CostUSD    *float64 `json:"cost_usd"`
@@ -160,7 +161,7 @@ func threadRunsJSON(threads []ChatThreadRun) []chatThreadRunJSON {
 	for i, t := range threads {
 		out[i] = chatThreadRunJSON{
 			ThreadID: t.ThreadID, Title: httpapi.OptionalString(t.Title), Request: t.Request, RunID: t.RunID, ParentID: httpapi.OptionalString(t.ParentID), Kind: t.Kind, State: t.State, Step: httpapi.OptionalString(t.Step),
-			StartedAt: formatOptional(t.StartedAt), FinishedAt: formatOptional(t.FinishedAt), CostUSD: t.CostUSD, Result: httpapi.OptionalString(t.Result),
+			ResolvedAt: formatOptional(t.ResolvedAt), StartedAt: formatOptional(t.StartedAt), FinishedAt: formatOptional(t.FinishedAt), CostUSD: t.CostUSD, Result: httpapi.OptionalString(t.Result),
 		}
 	}
 	return out

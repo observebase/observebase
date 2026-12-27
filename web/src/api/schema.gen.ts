@@ -8444,6 +8444,7 @@ export interface components {
             kind: string;
             state: string;
             step: string | null;
+            resolved_at: string | null;
             started_at: string | null;
             finished_at: string | null;
             cost_usd: number | null;

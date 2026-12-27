@@ -159,6 +159,27 @@ describe("ThreadView", () => {
     )
   })
 
+  it("puts the reader's own messages on the right, and nobody else's", async () => {
+    fakeApi({})
+    const mine = message({ id: "m3", body: "Rolling it back.", can_edit: true })
+    await view(entry([message(), reply, mine]))
+    const own = (text: string) => screen.getByText(text).closest("[data-own]")
+    expect(own("Why is checkout slow?")).not.toBeNull()
+    expect(own("Rolling it back.")).not.toBeNull()
+    expect(own("It is the deploy.")).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "Comment actions" })
+    ).toBeInTheDocument()
+  })
+
+  it("keeps a thread that someone else started on the left", async () => {
+    fakeApi({})
+    await view(entry([reply, message()]))
+    const own = (text: string) => screen.getByText(text).closest("[data-own]")
+    expect(own("It is the deploy.")).toBeNull()
+    expect(own("Why is checkout slow?")).not.toBeNull()
+  })
+
   it("folds a resolved thread to its reply count until it is shown", async () => {
     const reopened = entry([message(), reply]).thread
     const api = fakeApi({ "POST /threads/t1/reopen": { thread: reopened } })

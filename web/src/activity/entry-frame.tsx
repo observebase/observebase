@@ -14,7 +14,7 @@ import { runLink } from "@/lib/links"
 
 import { EntryTime } from "./entry-time"
 
-type Props = {
+export type EntryProps = {
   avatar: AuthorMarkModel
   who: string
   acting?: string | null | undefined
@@ -34,6 +34,71 @@ export const boxClass = "rounded-control border px-2.5 py-2 text-13"
 export const panelLinkClass =
   "rounded-sm text-left font-medium wrap-anywhere text-foreground underline-offset-3 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 
+type ItemProps = Pick<
+  EntryProps,
+  "focused" | "unread" | "className" | "children"
+>
+
+export function EntryItem({ focused, unread, className, children }: ItemProps) {
+  const item = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (focused) item.current?.scrollIntoView({ block: "nearest" })
+  }, [focused])
+  return (
+    <li
+      ref={item}
+      aria-current={focused ? "true" : undefined}
+      onClickCapture={unread?.onRead}
+      onFocusCapture={unread?.onRead}
+      className={cn(
+        "group/entry relative flex",
+        focused && "rounded-control bg-selection",
+        className
+      )}
+    >
+      {children}
+    </li>
+  )
+}
+
+export function UnreadMark({ onRead }: { onRead: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Unread, mark as read"
+      title="Unread, mark as read"
+      onClick={onRead}
+      className="size-2 flex-none self-center rounded-full bg-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    />
+  )
+}
+
+export function EntrySubject({
+  verb,
+  panel,
+}: Pick<EntryProps, "verb" | "panel">) {
+  return (
+    <>
+      {verb === undefined ? null : (
+        <span className="text-muted-foreground">{verb}</span>
+      )}
+      {panel === undefined ? null : panel.onSelect === undefined ? (
+        <span className="font-medium wrap-anywhere text-foreground">
+          {panel.title}
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={panelLinkClass}
+          onClick={panel.onSelect}
+        >
+          {panel.title}
+        </button>
+      )}
+    </>
+  )
+}
+
 export function EntryFrame({
   avatar,
   who,
@@ -47,23 +112,12 @@ export function EntryFrame({
   unread,
   className,
   children,
-}: Props) {
-  const item = useRef<HTMLLIElement>(null)
-  useEffect(() => {
-    if (focused) item.current?.scrollIntoView({ block: "nearest" })
-  }, [focused])
+}: EntryProps) {
   return (
-    <li
-      ref={item}
-      aria-current={focused ? "true" : undefined}
-      onClickCapture={unread?.onRead}
-      onFocusCapture={unread?.onRead}
-      className={cn(
-        "group/entry relative flex gap-2.5",
-        nested ? "py-1.5" : "py-2",
-        focused && "rounded-control bg-selection",
-        className
-      )}
+    <EntryItem
+      focused={focused}
+      unread={unread}
+      className={cn("gap-2.5", nested ? "py-1.5" : "py-2", className)}
     >
       {nested ? null : (
         <span
@@ -75,36 +129,13 @@ export function EntryFrame({
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
         <div className="flex items-baseline gap-2 text-13">
           <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-1">
-            {unread === undefined ? null : (
-              <button
-                type="button"
-                aria-label="Unread, mark as read"
-                title="Unread, mark as read"
-                onClick={unread.onRead}
-                className="size-2 flex-none self-center rounded-full bg-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            )}
+            {unread === undefined ? null : <UnreadMark {...unread} />}
             <BylineName
               name={who}
               acting={acting}
               className="font-medium wrap-anywhere text-foreground"
             />
-            {verb === undefined ? null : (
-              <span className="text-muted-foreground">{verb}</span>
-            )}
-            {panel === undefined ? null : panel.onSelect === undefined ? (
-              <span className="font-medium wrap-anywhere text-foreground">
-                {panel.title}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className={panelLinkClass}
-                onClick={panel.onSelect}
-              >
-                {panel.title}
-              </button>
-            )}
+            <EntrySubject verb={verb} panel={panel} />
           </p>
           <span className="ml-auto flex-none pl-2 text-xs text-muted-foreground tabular-nums">
             {edited ? "edited · " : null}
@@ -113,7 +144,7 @@ export function EntryFrame({
         </div>
         {children}
       </div>
-    </li>
+    </EntryItem>
   )
 }
 

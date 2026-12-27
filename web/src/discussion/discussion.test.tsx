@@ -267,7 +267,7 @@ describe("Discussion", () => {
     expect(within(list).getByText("Latency is up")).toBeInTheDocument()
     expect(within(list).getByText("Latency @Ada")).toBeInTheDocument()
     expect(within(list).getByText("replied to Grace")).toBeInTheDocument()
-    expect(within(list).getByText("edited")).toBeInTheDocument()
+    expect(within(list).getAllByText("edited")).toHaveLength(2)
     await user.click(within(list).getByRole("button", { name: "Show Latency" }))
     expect(onShow).toHaveBeenCalledWith("b1")
     expect(
@@ -606,6 +606,58 @@ describe("Discussion", () => {
     expect(screen.getByText("Replying to Grace")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Stop replying" }))
     expect(screen.queryByText("Replying to Grace")).not.toBeInTheDocument()
+  })
+
+  it("puts the reader's own message on the right with its actions, and nobody else's", async () => {
+    serveThreads({
+      threads: [thread({ id: "m1" }), thread({ id: "m2" })],
+      messages: [
+        message({ id: "m1", thread_id: "m1", body: "From Grace" }),
+        message({
+          id: "m2",
+          thread_id: "m2",
+          body: "From me",
+          actor: actor("u1", "Ada"),
+          edited_at: "2026-12-01T12:05:00Z",
+          can_edit: true,
+          reactions: [{ emoji: "👍", count: 1, mine: false, actors: [] }],
+        }),
+      ],
+      can_comment: true,
+    })
+    const onSelect = vi.fn()
+    renderAuthed(
+      <DiscussionFeed
+        target={target}
+        emptyText="Nothing yet"
+        changes={{
+          entries: [change({ actor: actor("u1", "Ada") })],
+          onSelect,
+        }}
+        messageActions={(item, { reply }) =>
+          reply === null ? null : (
+            <button type="button" onClick={reply}>
+              Reply to {item.body}
+            </button>
+          )
+        }
+      />
+    )
+    const mine = (await screen.findByText("From me")).closest<HTMLElement>(
+      "[data-own]"
+    )!
+    expect(
+      within(mine).getByRole("button", { name: "Thread actions" })
+    ).toBeInTheDocument()
+    expect(
+      within(mine).getByRole("button", { name: "Reply to From me" })
+    ).toBeInTheDocument()
+    expect(within(mine).getByRole("button", { name: /👍/ })).toBeInTheDocument()
+    expect(within(mine).getByText("edited")).toBeInTheDocument()
+    expect(screen.getByText("From Grace").closest("[data-own]")).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "Latency" }).closest("[data-own]")
+    ).toBeNull()
   })
 
   it("hides the panel to write on while replying to a dashboard message", async () => {

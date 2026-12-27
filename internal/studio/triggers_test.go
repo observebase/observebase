@@ -922,14 +922,32 @@ func TestOnlyTheOwnerOrAnAdminChangesTriggers(t *testing.T) {
 	if err := e.service.DeleteTrigger(t.Context(), e.users["Eve"], e.id(agent), mustUUID(t, made.ID)); err == nil {
 		t.Error("another editor deleted a trigger")
 	}
-	if _, err := e.service.ListTriggers(t.Context(), e.users["Eve"], e.id(agent)); err == nil {
-		t.Error("another editor listed triggers")
-	}
 	if _, err := e.service.CreateTrigger(t.Context(), e.users["Ada"], e.id(agent), schedule(120)); err != nil {
 		t.Errorf("an Admin: %v", err)
 	}
 	if runs := len(e.runs.started); runs != 0 {
 		t.Errorf("%d runs started by changing triggers", runs)
+	}
+}
+
+func TestAMemberWhoCannotViewTheObservationReadsOnlyTheKindAndTimesOfTriggers(t *testing.T) {
+	e := newTriggerEnv(t)
+	agent := e.create("Ed", basic("Checkout watcher"))
+	e.trigger("Ed", agent, schedule(3600))
+	e.trigger("Ed", agent, eventInput(activity.TypeObservationCreated))
+
+	got, err := e.service.ListTriggers(t.Context(), e.users["Vic"], e.id(agent))
+	if err != nil || len(got) != 2 {
+		t.Fatalf("triggers = %+v, %v; want both", got, err)
+	}
+	for _, trigger := range got {
+		wantKeys(t, "a "+trigger.Kind+" trigger", TriggerJSONOf(trigger), "agent_id", "id", "kind", "next_due_at", "schedule")
+	}
+	if at := got[0]; at.Kind != KindSchedule || at.Schedule == nil || at.Schedule.IntervalSeconds != 3600 || at.NextDueAt == nil {
+		t.Errorf("the schedule = %+v, want its times", at)
+	}
+	if on := got[1]; on.Kind != KindEvent || on.Event != nil || on.Schedule != nil {
+		t.Errorf("the event trigger = %+v, want its kind only", on)
 	}
 }
 
@@ -1218,7 +1236,7 @@ func TestTheTriggerAPISavesListsBacktestsAndDeletes(t *testing.T) {
 		"an empty patch":        {"Ed", http.MethodPatch, base + "/triggers/" + id, `{}`, http.StatusBadRequest, "invalid_request"},
 		"an unknown trigger":    {"Ed", http.MethodPatch, base + "/triggers/0190a5c0-0000-7000-8000-0000000000ff", `{"state":"active"}`, http.StatusNotFound, "not_found"},
 		"a bad trigger id":      {"Ed", http.MethodDelete, base + "/triggers/x", "", http.StatusBadRequest, "invalid_request"},
-		"someone else's agent":  {"Eve", http.MethodGet, base + "/triggers", "", http.StatusNotFound, "not_found"},
+		"someone else's wakes":  {"Eve", http.MethodGet, base + "/wakes", "", http.StatusNotFound, "not_found"},
 		"a viewer saving":       {"Vic", http.MethodPost, base + "/triggers", `{"kind":"schedule","schedule":{"interval_seconds":60}}`, http.StatusNotFound, "not_found"},
 		"a bad wakes cursor":    {"Ed", http.MethodGet, base + "/wakes?cursor=zz", "", http.StatusBadRequest, "invalid_request"},
 	} {

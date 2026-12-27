@@ -205,6 +205,18 @@ func (s *Service) openKept(ctx context.Context, by auth.Principal, id pgtype.UUI
 	return s.openWith(ctx, by, id, s.store.getKept)
 }
 
+func (s *Service) openListed(ctx context.Context, by auth.Principal, id pgtype.UUID) (row dbsqlc.Agent, whole bool, err error) {
+	row, err = s.store.getKept(ctx, id)
+	if err != nil {
+		return dbsqlc.Agent{}, false, err
+	}
+	whole = s.visible(ctx, by, row)
+	if !whole && (isA2A(row) || row.DeletedAt.Valid) {
+		return dbsqlc.Agent{}, false, ErrNotFound
+	}
+	return row, whole, nil
+}
+
 func (s *Service) openWith(ctx context.Context, by auth.Principal, id pgtype.UUID, get func(context.Context, pgtype.UUID) (dbsqlc.Agent, error)) (dbsqlc.Agent, error) {
 	row, err := get(ctx, id)
 	if err != nil {
@@ -452,13 +464,16 @@ func (s *Service) checkScope(ctx context.Context, owner auth.Principal, datasour
 }
 
 func (s *Service) Get(ctx context.Context, by auth.Principal, id pgtype.UUID) (Agent, error) {
-	row, err := s.openKept(ctx, by, id)
+	row, whole, err := s.openListed(ctx, by, id)
 	if err != nil {
 		return Agent{}, err
 	}
 	out, err := s.one(ctx, by, row)
 	if err != nil {
 		return Agent{}, err
+	}
+	if !whole {
+		return summaryOf(out), nil
 	}
 	if isOwner(by, row) || by.Role.AtLeast(auth.RoleAdmin) {
 		out.Runs, err = s.runsOf(ctx, row)
@@ -482,11 +497,22 @@ func (s *Service) List(ctx context.Context, by auth.Principal, filter ListFilter
 	listing := Listing{Total: total}
 	if len(rows) > page.Limit {
 		rows = rows[:page.Limit]
-		last := rows[page.Limit-1]
+		last := rows[page.Limit-1].Agent
 		listing.NextCursor = httpapi.EncodeTimeCursor(last.UpdatedAt.Time, last.ID.String())
 	}
-	listing.Agents, err = s.render(ctx, by, rows)
-	return listing, err
+	agents := make([]dbsqlc.Agent, len(rows))
+	for i, row := range rows {
+		agents[i] = row.Agent
+	}
+	if listing.Agents, err = s.render(ctx, by, agents); err != nil {
+		return listing, err
+	}
+	for i, row := range rows {
+		if !row.Whole {
+			listing.Agents[i] = summaryOf(listing.Agents[i])
+		}
+	}
+	return listing, nil
 }
 
 func (s *Service) Update(ctx context.Context, by auth.Principal, id pgtype.UUID, patch Patch) (Agent, error) {

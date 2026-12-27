@@ -7,7 +7,8 @@ custom-agents:
       cli: [observebase agents list]
     summary: List custom agents.
     description: >-
-      The agents the caller owns or whose observation they can view, and every agent for an Admin; last changed first.
+      Every custom agent, last changed first, and the A2A agents the caller owns, can view the observation of or administers.
+      A custom agent whose observation the caller can't view comes as a summary.
       `runs` is null here.
       While the built-in agent is off for the workspace, agents that aren't paused by their owner or stopped read `paused_admin`.
     parameters:
@@ -178,7 +179,8 @@ custom-agents-id:
       cli: [observebase agents get]
     summary: Read one custom agent with its last runs.
     description: >-
-      For the owner, Admins and anyone who can view the agent's observation.
+      The whole agent for its owner, Admins and anyone who can view its observation, and a summary for every other member.
+      An A2A agent and a deleted agent answer 404 to other members.
       `runs` holds the last 10 runs for the owner and Admins, and is null for others.
       `observation_id` is null when the observation was deleted; the next run makes a new one.
       A deleted agent stays readable with `deleted_at` set, and any change to it answers 404.
@@ -188,7 +190,7 @@ custom-agents-id:
         content:
           application/json:
             schema:
-              $ref: "../openapi.yaml#/components/schemas/CustomAgent"
+              $ref: "../openapi.yaml#/components/schemas/CustomAgentView"
       "400":
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":
@@ -494,7 +496,7 @@ custom-agents-id-versions:
       cli: [observebase agents versions]
     summary: List the versions of a custom agent's definition.
     description: >-
-      Newest first, for anyone who can see the agent.
+      Newest first, for the owner, Admins and anyone who can view the agent's observation.
       Each change to the definition, including adding or removing a trigger, writes a version; pausing, resuming and running don't.
       `before` and `after` hold the whole definition, and `before` is null for version 1.
     parameters:
@@ -534,7 +536,7 @@ custom-agents-id-versions-version:
     operationId: getCustomAgentVersion
     x-audit: { none: "read; reads are not recorded" }
     summary: Read one version of a custom agent's definition.
-    description: For anyone who can see the agent. Returns one entry of `GET /custom-agents/{id}/versions`.
+    description: For the owner, Admins and anyone who can view the agent's observation. Returns one entry of `GET /custom-agents/{id}/versions`.
     responses:
       "200":
         description: The version.

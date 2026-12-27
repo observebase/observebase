@@ -543,6 +543,31 @@ describe("Custom agent page", () => {
     })
   })
 
+  it("lets a member who cannot view the observation ask, and offers nothing else", async () => {
+    const summary = fixture(componentSchemas.CustomAgentSummary, {
+      id: agentId,
+      name: "Checkout watcher",
+      state: "active",
+      allowed_actions: [],
+      may_ask: true,
+    })
+    const { calls } = app(
+      `/agents/custom/${agentId}`,
+      {
+        [`GET /custom-agents/${agentId}`]: summary,
+        "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
+      },
+      asRole("viewer")
+    )
+    expect(
+      await screen.findByRole("textbox", { name: "Ask Checkout watcher" })
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText("Active")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Setup" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /panel/ })).toBeNull()
+    expect(calls("GET", `/custom-agents/${agentId}/threads`)).toHaveLength(0)
+  })
+
   it("says why a question was refused and keeps the text", async () => {
     const { user } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
@@ -735,6 +760,18 @@ describe("Custom agent page", () => {
   it("says when the agent is not found", async () => {
     app(`/agents/custom/${agentId}`, {
       [`GET /custom-agents/${agentId}`]: problem(404, "not_found", "Not found"),
+    })
+    expect(
+      await screen.findByRole("heading", { name: "Custom agent not found" })
+    ).toBeInTheDocument()
+  })
+
+  it("answers the setup page like a missing agent to a member who cannot view the observation", async () => {
+    app(`/agents/custom/${agentId}/setup`, {
+      [`GET /custom-agents/${agentId}`]: fixture(
+        componentSchemas.CustomAgentSummary,
+        { id: agentId, name: "Checkout watcher", allowed_actions: [] }
+      ),
     })
     expect(
       await screen.findByRole("heading", { name: "Custom agent not found" })

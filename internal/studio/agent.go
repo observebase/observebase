@@ -103,6 +103,7 @@ type Agent struct {
 	Protocol       string
 	A2A            *A2A
 	DeletedAt      *time.Time
+	Summary        bool
 }
 
 type Input struct {

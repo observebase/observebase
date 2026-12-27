@@ -123,7 +123,7 @@ func TestACustomAgentPickedInASharedChatOrMentionedInAPageDiscussionIsAskedAsThe
 	w.wantQuestionsOnlyInTheSpend(t, saved, 3)
 }
 
-func TestACustomAgentTheWriterMayNotRunOrThatIsPausedIsRefusedInASharedChat(t *testing.T) {
+func TestEveryMemberAsksACustomAgentInASharedChatUntilItIsPaused(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -139,8 +139,9 @@ func TestACustomAgentTheWriterMayNotRunOrThatIsPausedIsRefusedInASharedChat(t *t
 	chat := w.uuid(t, `SELECT conversation_id FROM messages WHERE id = $1`, id(t, opened.Message.ID)).String()
 	pick := `{"body":"hi","agent":{"kind":"custom","id":"` + mine.String() + `"}}`
 
-	wantError(t, w.api.do(t, "bo", http.MethodPost, threads, body(mine)), http.StatusUnprocessableEntity, "invalid_mention", "")
-	wantCode(t, w, "bo", "/api/v1/chats/"+chat+"/messages", pick, http.StatusUnprocessableEntity, "invalid_responder")
+	if byMember := w.open(t, "bo", body(mine)); byMember.Message.Run == nil {
+		t.Errorf("a member's mention of a custom agent = %+v", byMember.Message)
+	}
 	if byAdmin := w.open(t, "ada", body(mine)); byAdmin.Message.Run == nil {
 		t.Errorf("an Admin's mention of a custom agent = %+v", byAdmin.Message)
 	}
@@ -178,7 +179,7 @@ func TestAnotherReaderRepliesInAStickyCustomAgentThreadWithTheirOwnAccess(t *tes
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
 	ada := w.user(t, "ada", auth.RoleAdmin)
-	w.user(t, "bo", auth.RoleEditor)
+	bo := w.user(t, "bo", auth.RoleEditor)
 	board := w.dashboard(t, ed, w.general, "Checkout")
 	saved := w.agentOfKind(t, ed, bylineCase{kind: "custom", agent: "Watcher"})
 	first := w.open(t, "ed", `{"target":"dashboard:`+board.String()+`","body":"`+savedToken("Watcher", saved)+` why is it slow?"}`)
@@ -192,16 +193,13 @@ func TestAnotherReaderRepliesInAStickyCustomAgentThreadWithTheirOwnAccess(t *tes
 	}
 	w.wantPickedRun(t, byAda.Message.Run.ID, saved, ada)
 
-	runs := w.count(t, `SELECT count(*) FROM runs`)
 	byBo := w.reply(t, "bo", first.Thread.ID, `{"body":"and the errors?"}`)
-	if byBo.Message.Run != nil || byBo.Message.RunRefusal == nil || byBo.Message.RunRefusal.Code != "agent_not_yours" {
-		t.Errorf("a reply from someone who may not run the agent = %+v", byBo.Message)
+	if byBo.Message.Run == nil || byBo.Message.RunRefusal != nil {
+		t.Fatalf("another member's plain reply = %+v", byBo.Message)
 	}
+	w.wantPickedRun(t, byBo.Message.Run.ID, saved, bo)
 	if a := byBo.Thread.Agent; a == nil || a.Kind != "custom" || a.ID == nil || *a.ID != saved.String() || a.State != "following" {
 		t.Errorf("the thread's agent after bo's reply = %+v", a)
-	}
-	if got := w.count(t, `SELECT count(*) FROM runs`); got != runs {
-		t.Errorf("runs = %d after bo's reply, want %d", got, runs)
 	}
 }
 

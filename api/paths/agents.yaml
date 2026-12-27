@@ -7,7 +7,7 @@ agents:
       cli: [observebase agents list]
     summary: List every agent the signed-in user can see.
     description: |-
-      Observer first, then agents by last change, newest first. Everyone sees Observer and the service accounts that take runs. A custom or A2A agent is visible to its owner, to Admins and to anyone who can view its observation; a connected agent only to the user who connected it.
+      Observer first, then agents by last change, newest first. Everyone sees Observer and the service accounts that take runs. Every member sees every custom agent. An A2A agent is visible to its owner, to Admins and to anyone who can view its observation; a connected agent only to the user who connected it.
 
       `observebase_agent` is null for a service-account key. Its `last_7_days` covers every run people started with Observer for a Superuser, and the caller's own runs for anyone else. While the built-in agent is off for the workspace, custom agents read as `paused_admin`.
     parameters:

@@ -53,9 +53,22 @@ type runJSON struct {
 }
 
 type AgentJSON struct {
-	ID             string     `json:"id"`
-	Name           string     `json:"name"`
-	Owner          ownerJSON  `json:"owner"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	Owner          ownerJSON `json:"owner"`
+	State          State     `json:"state"`
+	StateReason    *string   `json:"state_reason"`
+	StateChangedAt string    `json:"state_changed_at"`
+	AllowedActions []Action  `json:"allowed_actions"`
+	MayAsk         *bool     `json:"may_ask"`
+	CreatedAt      string    `json:"created_at"`
+	UpdatedAt      string    `json:"updated_at"`
+	Protocol       string    `json:"protocol"`
+	DeletedAt      *string   `json:"deleted_at,omitempty"`
+	*AgentDetailJSON
+}
+
+type AgentDetailJSON struct {
 	Instructions   string     `json:"instructions"`
 	DatasourceUIDs []string   `json:"datasource_uids"`
 	FolderIDs      []string   `json:"folder_ids"`
@@ -67,20 +80,11 @@ type AgentJSON struct {
 	CostCapUSD     float64    `json:"cost_cap_usd"`
 	MonthlyCapUSD  float64    `json:"monthly_cap_usd"`
 	SpentUSD       float64    `json:"spent_this_month_usd"`
-	State          State      `json:"state"`
-	StateReason    *string    `json:"state_reason"`
-	StateChangedAt string     `json:"state_changed_at"`
 	ObservationID  *string    `json:"observation_id"`
 	ChatID         *string    `json:"chat_id"`
 	Version        int        `json:"version"`
-	AllowedActions []Action   `json:"allowed_actions"`
-	MayAsk         *bool      `json:"may_ask"`
 	Runs           *[]runJSON `json:"runs"`
-	CreatedAt      string     `json:"created_at"`
-	UpdatedAt      string     `json:"updated_at"`
-	Protocol       string     `json:"protocol"`
 	A2A            *a2aJSON   `json:"a2a"`
-	DeletedAt      *string    `json:"deleted_at,omitempty"`
 }
 
 type a2aJSON struct {
@@ -141,6 +145,27 @@ func JSONOf(a Agent) AgentJSON {
 		ID:             a.ID,
 		Name:           a.Name,
 		Owner:          ownerJSON{Kind: a.Owner.Kind, ID: a.Owner.ID, Name: a.Owner.Name},
+		State:          a.State,
+		StateReason:    httpapi.OptionalString(a.StateReason),
+		StateChangedAt: httpapi.FormatTime(a.StateChangedAt),
+		AllowedActions: nonNil(a.AllowedActions),
+		MayAsk:         a.MayAsk,
+		CreatedAt:      httpapi.FormatTime(a.CreatedAt),
+		UpdatedAt:      httpapi.FormatTime(a.UpdatedAt),
+		Protocol:       a.Protocol,
+	}
+	if a.DeletedAt != nil {
+		deleted := httpapi.FormatTime(*a.DeletedAt)
+		out.DeletedAt = &deleted
+	}
+	if !a.Summary {
+		out.AgentDetailJSON = detailJSONOf(a)
+	}
+	return out
+}
+
+func detailJSONOf(a Agent) *AgentDetailJSON {
+	out := &AgentDetailJSON{
 		Instructions:   a.Instructions,
 		DatasourceUIDs: nonNil(a.DatasourceUIDs),
 		FolderIDs:      nonNil(a.FolderIDs),
@@ -152,25 +177,10 @@ func JSONOf(a Agent) AgentJSON {
 		CostCapUSD:     a.CostCapUSD,
 		MonthlyCapUSD:  a.MonthlyCapUSD,
 		SpentUSD:       a.SpentUSD,
-		State:          a.State,
-		StateReason:    httpapi.OptionalString(a.StateReason),
-		StateChangedAt: httpapi.FormatTime(a.StateChangedAt),
 		ObservationID:  httpapi.OptionalString(a.ObservationID),
 		ChatID:         httpapi.OptionalString(a.ChatID),
 		Version:        a.Version,
-		AllowedActions: a.AllowedActions,
-		MayAsk:         a.MayAsk,
-		CreatedAt:      httpapi.FormatTime(a.CreatedAt),
-		UpdatedAt:      httpapi.FormatTime(a.UpdatedAt),
-		Protocol:       a.Protocol,
-	}
-	out.A2A = a2aJSONOf(a.A2A)
-	if a.DeletedAt != nil {
-		deleted := httpapi.FormatTime(*a.DeletedAt)
-		out.DeletedAt = &deleted
-	}
-	if out.AllowedActions == nil {
-		out.AllowedActions = []Action{}
+		A2A:            a2aJSONOf(a.A2A),
 	}
 	if a.Runs != nil {
 		runs := make([]runJSON, len(a.Runs))

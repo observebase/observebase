@@ -19,10 +19,13 @@ SELECT * FROM agents WHERE id = @id AND owner_id IS NOT NULL AND deleted_at IS N
 SELECT EXISTS (SELECT 1 FROM agents WHERE lower(name) = lower(@name::text) AND id IS DISTINCT FROM sqlc.narg('except_id')::uuid AND deleted_at IS NULL);
 
 -- name: ListCustomAgents :many
-SELECT a.* FROM agents a
+SELECT sqlc.embed(a),
+  (@sees_all::boolean OR (a.owner_kind = @owner_kind::text AND a.owner_id = @owner_id::uuid)
+    OR coalesce(o.folder_id = ANY(@folders::uuid[]), false))::boolean AS whole
+FROM agents a
 LEFT JOIN live_observations o ON o.id = a.observation_id
 WHERE a.owner_id IS NOT NULL AND a.deleted_at IS NULL
-  AND (@sees_all::boolean
+  AND (a.kind = 'custom' OR @sees_all::boolean
     OR (a.owner_kind = @owner_kind::text AND a.owner_id = @owner_id::uuid)
     OR o.folder_id = ANY(@folders::uuid[]))
   AND (sqlc.narg('state')::text IS NULL OR (CASE WHEN @module_off::boolean AND a.protocol <> 'a2a' AND a.state IN ('active', 'paused_budget', 'paused_admin') THEN 'paused_admin' ELSE a.state END) = sqlc.narg('state')::text)
@@ -35,7 +38,7 @@ LIMIT @row_limit OFFSET @row_offset;
 SELECT count(*)::integer FROM agents a
 LEFT JOIN live_observations o ON o.id = a.observation_id
 WHERE a.owner_id IS NOT NULL AND a.deleted_at IS NULL
-  AND (@sees_all::boolean
+  AND (a.kind = 'custom' OR @sees_all::boolean
     OR (a.owner_kind = @owner_kind::text AND a.owner_id = @owner_id::uuid)
     OR o.folder_id = ANY(@folders::uuid[]))
   AND (sqlc.narg('state')::text IS NULL OR (CASE WHEN @module_off::boolean AND a.protocol <> 'a2a' AND a.state IN ('active', 'paused_budget', 'paused_admin') THEN 'paused_admin' ELSE a.state END) = sqlc.narg('state')::text);

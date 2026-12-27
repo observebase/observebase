@@ -41,7 +41,11 @@ import { sendsOnEnter } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { agentInfoQuery, useAgentInfo } from "@/observebase/queries"
 
-import { useAskAgent, type CustomAgent } from "./queries"
+import {
+  useAskAgent,
+  type CustomAgent,
+  type CustomAgentSummary,
+} from "./queries"
 import { kindText } from "./trigger-text"
 
 function triggerLabel(kind: string | null | undefined): string | null {
@@ -51,7 +55,7 @@ function triggerLabel(kind: string | null | undefined): string | null {
 
 const toObserver: Delivery = { to: "agent", visibleTo: "me" }
 
-function lockedResponder(agent: CustomAgent): ResponderState {
+function lockedResponder(agent: CustomAgentSummary): ResponderState {
   return {
     active: true,
     groups: [],
@@ -158,7 +162,7 @@ function AgentMessages({
   )
 }
 
-function AskBox({ agent }: { agent: CustomAgent }) {
+function AskBox({ agent }: { agent: CustomAgentSummary }) {
   const errorId = useId()
   const clientId = useRef(crypto.randomUUID())
   const coarse = useCoarsePointer()
@@ -296,7 +300,7 @@ export function AgentChat({ agent }: { agent: CustomAgent }) {
   )
 }
 
-export function AgentAskDock({ agent }: { agent: CustomAgent }) {
+export function AgentAskDock({ agent }: { agent: CustomAgentSummary }) {
   if (agent.may_ask !== true) return null
   return (
     <ComposerDock>

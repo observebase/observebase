@@ -276,7 +276,7 @@ func (s *Service) Admit(ctx context.Context, agent revisions.AgentScope, by auth
 	}
 	row, err := s.store.get(ctx, id)
 	switch {
-	case errors.Is(err, ErrNotFound), err == nil && agent.Asked && !s.visible(ctx, by, row):
+	case errors.Is(err, ErrNotFound):
 		return &revisions.CustomAgentRefusal{Message: "the custom agent this run was started for was deleted"}
 	case err != nil:
 		return err

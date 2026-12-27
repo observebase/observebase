@@ -11,7 +11,12 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
 
-import { customAgentQuery, type CustomAgent } from "./queries"
+import {
+  customAgentQuery,
+  isWholeAgent,
+  type CustomAgent,
+  type CustomAgentSummary,
+} from "./queries"
 
 function NotFound() {
   return (
@@ -34,14 +39,19 @@ function NotFound() {
 
 export function CustomAgentGate({
   id,
+  summary,
   children,
 }: {
   id: string
+  summary?: (agent: CustomAgentSummary) => ReactNode
   children: (agent: CustomAgent) => ReactNode
 }) {
   const query = useQuery(customAgentQuery(id))
   const agent = query.data
-  if (agent !== undefined) return children(agent)
+  if (agent !== undefined) {
+    if (isWholeAgent(agent)) return children(agent)
+    return summary === undefined ? <NotFound /> : summary(agent)
+  }
   if (query.error instanceof ApiError && query.error.status === 404) {
     return <NotFound />
   }

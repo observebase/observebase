@@ -14,8 +14,9 @@ custom-agents-id-triggers:
       cli: [observebase agents triggers list]
     summary: List the triggers of a custom agent.
     description: >-
-      For anyone who can see the agent.
-      Each trigger carries its last firing, and a rule its `rule_status`;
+      For every member who can see the agent.
+      Without a view of the agent's observation they read each trigger's kind and a schedule's times only.
+      For the owner, Admins and anyone who can view the observation, each trigger carries its last firing, and a rule its `rule_status`;
       `no_data` and `error` never wake the agent.
     responses:
       "200":
@@ -277,7 +278,7 @@ custom-agents-id-threads:
     x-audit: { none: "read; lists are not recorded" }
     summary: List a custom agent's runs as threads.
     description: >-
-      Newest first, for anyone who can view the agent.
+      Newest first, for the owner, Admins and anyone who can view the agent's observation.
       A `thread` entry is a wake or Run now with its latest run, finding and reply count;
       `not_woken` is a refused wake with its reason.
       `show=findings` keeps runs that reported something, and `show=quiet` runs with nothing to report.

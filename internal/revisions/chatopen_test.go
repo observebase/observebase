@@ -237,9 +237,7 @@ func TestACustomAgentsSharedChatIsNeverListedAndItsPrivateChatsAre(t *testing.T)
 	agent := w.customAgent(ada, "Watcher")
 	subject := map[string]any{"subject": map[string]any{"kind": "agent", "id": agent}}
 
-	if got := w.want(vic, http.MethodPost, "/chats", subject, http.StatusNotFound); got["code"] != "not_found" {
-		t.Errorf("a Viewer opening a chat on an agent they cannot view = %v", got)
-	}
+	w.want(vic, http.MethodPost, "/chats", subject, http.StatusCreated)
 	private := w.want(ada, http.MethodPost, "/chats", subject, http.StatusCreated)["id"].(string)
 	w.want(root, http.MethodPost, "/chats", subject, http.StatusCreated)
 

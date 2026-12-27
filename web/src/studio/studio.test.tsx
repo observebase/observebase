@@ -8,6 +8,8 @@ import { chatMessage, chatMessages } from "@/test/chat-messages"
 import { must } from "@/test/must"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
 
+import { useShownObservation } from "./shown-observation"
+
 const agentId = "0a1b2c3d-0000-4000-8000-0000000000c1"
 const runId = "0a1b2c3d-0000-4000-8000-0000000000d1"
 const observationId = "0a1b2c3d-0000-4000-8000-0000000000e1"
@@ -108,6 +110,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
   useThreadLayout.setState(useThreadLayout.getInitialState())
+  useShownObservation.setState(useShownObservation.getInitialState())
 })
 
 const chatId = "0a1b2c3d-0000-4000-8000-0000000000c9"

@@ -18,5 +18,10 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vite.panel.config.ts", "vitest.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "vite.panel.config.ts",
+    "vitest.config.ts",
+    "src/source-rules.test.ts"
+  ]
 }

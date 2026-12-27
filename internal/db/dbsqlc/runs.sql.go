@@ -2195,6 +2195,18 @@ func (q *Queries) LockRun(ctx context.Context, id pgtype.UUID) (pgtype.UUID, err
 	return id_2, err
 }
 
+const lockRunAndItsThreads = `-- name: LockRunAndItsThreads :exec
+SELECT r.id FROM runs r
+WHERE r.id = $1 OR r.parent_id = $1
+ORDER BY r.id
+FOR UPDATE OF r
+`
+
+func (q *Queries) LockRunAndItsThreads(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockRunAndItsThreads, id)
+	return err
+}
+
 const lockRunQueue = `-- name: LockRunQueue :exec
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 `

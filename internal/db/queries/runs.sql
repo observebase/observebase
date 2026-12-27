@@ -250,6 +250,12 @@ FROM (
 WHERE r.id = s.id
 RETURNING r.id;
 
+-- name: LockRunAndItsThreads :exec
+SELECT r.id FROM runs r
+WHERE r.id = @id OR r.parent_id = @id
+ORDER BY r.id
+FOR UPDATE OF r;
+
 -- name: LockRunToCancel :one
 SELECT r.id, r.state AS prior_state, (r.cancel_requested_at IS NULL)::boolean AS first_request,
   (r.state = 'queued' OR r.lease_until IS NULL OR r.lease_until < clock_timestamp())::boolean AS finishes

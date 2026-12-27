@@ -249,11 +249,10 @@ func TestARemovedBlockReturnsUnderItsOldIDWhereItWas(t *testing.T) {
 	}
 }
 
-func TestASnapshotAndADiscardedRequestCanReturn(t *testing.T) {
+func TestASnapshotCanReturn(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	ed := w.user(t, "ed", auth.RoleEditor)
-	w.user(t, "co", auth.RoleCommenter)
 	o := w.create(t, ed, w.general, "Snapshots", panelBlock(errorsPanel))
 	panel := w.blocks(t, "ed", o.ID)[0]
 	snapshot := w.addBlock(t, "ed", o.ID, `{"kind":"snapshot","from_block_id":"`+panel.ID+`"}`)
@@ -263,9 +262,23 @@ func TestASnapshotAndADiscardedRequestCanReturn(t *testing.T) {
 	if back := decode[blockEnvelope](t, rec).Block; back.SnapshotID == nil || *back.SnapshotID != *snapshot.SnapshotID {
 		t.Errorf("the restored snapshot = %+v", back)
 	}
+}
+
+func TestOnlyItsFirstAuthorBringsADiscardedRequestBack(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	w.user(t, "co", auth.RoleCommenter)
+	o := w.create(t, ed, w.general, "Asked", textBlock("base"))
 	asked := w.addBlock(t, "co", o.ID, `{"kind":"text","body":{"markdown":"look"}}`)
-	wantStatus(t, w.api.do(t, "ed", http.MethodPost, "/api/v1/blocks/"+asked.ID+"/discard", ""), http.StatusNoContent)
-	rec = w.api.do(t, "ed", http.MethodPost, "/api/v1/blocks/"+asked.ID+"/restore", `{"version":2,"to_version":1}`)
+	wantStatus(t, w.api.do(t, "co", http.MethodPost, "/api/v1/blocks/"+asked.ID+"/discard", ""), http.StatusNoContent)
+	path := "/api/v1/blocks/" + asked.ID + "/restore"
+	wantError(t, w.api.do(t, "ed", http.MethodPost, path, `{"version":2,"to_version":1}`), 403, "forbidden_role", "")
+	if got := kinds(w.blocks(t, "ed", o.ID)); got != "base@0" {
+		t.Errorf("blocks after the refusal = %s", got)
+	}
+	w.user(t, "co", auth.RoleEditor)
+	rec := w.api.do(t, "co", http.MethodPost, path, `{"version":2,"to_version":1}`)
 	wantStatus(t, rec, http.StatusOK)
 	if back := decode[blockEnvelope](t, rec).Block; back.State != "requested" || back.CreatedBy.Name != "co" {
 		t.Errorf("the restored request = %+v", back)

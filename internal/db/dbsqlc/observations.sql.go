@@ -500,6 +500,39 @@ func (q *Queries) ExtendBlockVersion(ctx context.Context, arg ExtendBlockVersion
 	return result.RowsAffected(), nil
 }
 
+const firstBlockVersion = `-- name: FirstBlockVersion :one
+SELECT workspace_id, observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed, author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at FROM observation_block_versions WHERE block_id = $1 ORDER BY version LIMIT 1
+`
+
+func (q *Queries) FirstBlockVersion(ctx context.Context, blockID pgtype.UUID) (ObservationBlockVersion, error) {
+	row := q.db.QueryRow(ctx, firstBlockVersion, blockID)
+	var i ObservationBlockVersion
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.ObservationID,
+		&i.BlockID,
+		&i.Version,
+		&i.Kind,
+		&i.State,
+		&i.Body,
+		&i.Position,
+		&i.Width,
+		&i.Height,
+		&i.SnapshotID,
+		&i.RunID,
+		&i.AgentText,
+		&i.Removed,
+		&i.AuthorKind,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.EditedByRun,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const insertBlock = `-- name: InsertBlock :one
 INSERT INTO observation_blocks (observation_id, kind, state, position, width, height, body, snapshot_id, run_id,
   created_by_kind, created_by_id, created_by_name, origin, origin_client, agent_text)

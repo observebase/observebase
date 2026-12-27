@@ -215,6 +215,9 @@ SELECT DISTINCT ON (block_id) * FROM observation_block_versions
 WHERE observation_id = @observation_id AND created_at <= @at::timestamptz
 ORDER BY block_id, version DESC;
 
+-- name: FirstBlockVersion :one
+SELECT * FROM observation_block_versions WHERE block_id = @block_id ORDER BY version LIMIT 1;
+
 -- name: RestoreBlockContent :one
 UPDATE observation_blocks
 SET body = @body::jsonb, agent_text = @agent_text, version = version + 1, updated_at = clock_timestamp()

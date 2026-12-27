@@ -187,7 +187,7 @@ func (s *Service) RestoreBlock(ctx context.Context, by auth.Principal, blockID p
 		current, err := q.BlockByID(ctx, blockID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			restored, err = s.returnRemovedAt(ctx, q, parent, target, in.Version)
+			restored, err = s.returnRemovedAt(ctx, q, parent, target, in.Version, by)
 		case err != nil:
 			err = fmt.Errorf("lock observation block: %w", err)
 		default:
@@ -244,7 +244,7 @@ func refuseSkippingKeep(target dbsqlc.ObservationBlockVersion, state string) err
 	return nil
 }
 
-func (s *Service) returnRemovedAt(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, target dbsqlc.ObservationBlockVersion, version int) (dbsqlc.ObservationBlock, error) {
+func (s *Service) returnRemovedAt(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, target dbsqlc.ObservationBlockVersion, version int, by actor.Actor) (dbsqlc.ObservationBlock, error) {
 	removal, err := latestVersion(ctx, q, target.BlockID)
 	if err != nil {
 		return dbsqlc.ObservationBlock{}, err
@@ -252,10 +252,27 @@ func (s *Service) returnRemovedAt(ctx context.Context, q *dbsqlc.Queries, parent
 	if int(removal.Version) != version {
 		return dbsqlc.ObservationBlock{}, ErrHistoryChanged
 	}
+	if err := refuseReturningRequestOfAnother(ctx, q, removal, by); err != nil {
+		return dbsqlc.ObservationBlock{}, err
+	}
 	if err := refuseSkippingKeep(target, removal.State); err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
 	return s.returnRemoved(ctx, q, parent, target, removal)
+}
+
+func refuseReturningRequestOfAnother(ctx context.Context, q *dbsqlc.Queries, removal dbsqlc.ObservationBlockVersion, by actor.Actor) error {
+	if BlockState(removal.State) != BlockRequested {
+		return nil
+	}
+	first, err := q.FirstBlockVersion(ctx, removal.BlockID)
+	if err != nil {
+		return fmt.Errorf("read the first block version: %w", err)
+	}
+	if first.AuthorKind != string(by.Kind) || first.AuthorID.String() != by.ID {
+		return folders.ErrForbidden
+	}
+	return nil
 }
 
 func (s *Service) returnRemoved(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, target, removal dbsqlc.ObservationBlockVersion) (dbsqlc.ObservationBlock, error) {

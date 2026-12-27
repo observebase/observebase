@@ -3153,6 +3153,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/question/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answerRunQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/continue": {
         parameters: {
             query?: never;
@@ -7423,6 +7441,7 @@ export interface components {
                 message: string;
             } | null;
             reactions: components["schemas"]["Reaction"][];
+            question?: components["schemas"]["RunQuestion"] | null;
         };
         ThreadPage: {
             threads: components["schemas"]["Thread"][];
@@ -7973,6 +7992,36 @@ export interface components {
             url: string;
             replayed: boolean;
         };
+        RunQuestion: {
+            id: string;
+            run_id: string;
+            state: "open" | "answered" | "withdrawn" | "expired";
+            questions: {
+                label: string;
+                question: string;
+                options: {
+                    label: string;
+                    description: string;
+                    recommended: boolean;
+                }[];
+                multiple: boolean;
+            }[];
+            answers: components["schemas"]["QuestionAnswer"][];
+            reply: string | null;
+            answered_by: {
+                id: string;
+                name: string;
+            } | null;
+            asked_at: string;
+            expires_at: string;
+            settled_at: string | null;
+            can_answer: boolean;
+        };
+        QuestionAnswer: {
+            choices?: string[];
+            text?: string;
+            decide_for_me?: boolean;
+        };
         AgentRequest: {
             id: string;
             kind: "build" | "investigate";
@@ -8011,6 +8060,7 @@ export interface components {
             settled: "saved" | "proposed" | "drafted" | "finding" | "suggested" | "ended" | null;
             check_failures: number;
             check_failures_max: number;
+            question?: components["schemas"]["RunQuestion"] | null;
             cancel_requested_at: string | null;
             conclude_requested_at: string | null;
             daily_spend_limit_usd?: number;
@@ -8258,6 +8308,7 @@ export interface components {
             run: components["schemas"]["ChatMessageRun"] | null;
             thread: components["schemas"]["ChatMessageThread"] | null;
             reactions: components["schemas"]["Reaction"][];
+            question?: components["schemas"]["RunQuestion"] | null;
         };
         ChatMessageWake: {
             trigger_id: string;
@@ -20187,6 +20238,46 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    answerRunQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answers: components["schemas"]["QuestionAnswer"][];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
         };
     };
     continueRun: {

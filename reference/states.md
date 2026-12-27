@@ -15,7 +15,7 @@ A run is one agent request, started by `POST /runs`, a comment, a prompt, an inv
 | `queued` | Waiting for a worker. | `cancel`, `pin`, `archive` |
 | `running` | A worker holds its lease and runs the agent. | `cancel`, `conclude`, `pin`, `archive` |
 | `canceling` | The requester or a Superuser canceled it and its worker is stopping. | `cancel`, `pin`, `archive` |
-| `input_required` | An A2A agent asked a question in the run's thread and holds the run's task until someone answers there; no worker holds a lease. | `cancel`, `pin`, `archive` |
+| `input_required` | The agent asked a question and waits for the answer; no worker holds a lease. An A2A agent keeps the run's task open until someone answers in the thread. | `cancel`, `conclude`, `pin`, `archive` |
 | `succeeded` | It saved its result: a version, a suggestion, or an answer written into the investigation's observation or kept on the run until its requester saves it. Final. | `save_draft`, `discard_draft`, `retry`, `rerun`, `pin`, `archive` |
 | `failed` | It stopped without a result; a build it left can be kept or continued. Final. | `conclude`, `keep_build`, `save_draft`, `discard_draft`, `continue`, `resume`, `retry`, `rerun`, `pin`, `archive` |
 | `canceled` | The requester or a Superuser canceled it; a build it left can be kept or continued. Final. | `keep_build`, `save_draft`, `discard_draft`, `continue`, `retry`, `rerun`, `pin`, `archive` |
@@ -28,7 +28,7 @@ A run is one agent request, started by `POST /runs`, a comment, a prompt, an inv
 | `await_input` | `running` | `input_required` | `run.input_requested` | server |
 | `answer` | `input_required` | `queued` | `run.queued` | server |
 | `cancel` | `queued`, `running`, `canceling`, `input_required` | `canceling`, `canceled`, `succeeded` | `run.canceling` or `run.canceled` or `run.succeeded` | requester, superuser |
-| `conclude` | `running`, `failed` | - | - | requester, superuser |
+| `conclude` | `running`, `input_required`, `failed` | - | - | requester, superuser |
 | `succeed` | `running`, `canceling` | `succeeded` | `run.succeeded` | server |
 | `fail` | `running` | `failed` | `run.failed` | server |
 | `settle` | `queued`, `canceling` | `canceled`, `succeeded` | `run.canceled` or `run.succeeded` | server |

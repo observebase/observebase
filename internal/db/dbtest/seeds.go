@@ -134,6 +134,7 @@ var coreSeeds = []Seed{
 	{"team_members", `INSERT INTO team_members (workspace_id, team_id, user_id) VALUES (` + ws + `, ` + its("teams") + `, ` + user + `)`},
 	{"run_events", `INSERT INTO run_events (workspace_id, run_id, seq, kind) VALUES (` + ws + `, ` + its("runs") + `, 1, 'step')`},
 	{"run_outputs", `INSERT INTO run_outputs (workspace_id, run_id, seq, kind) VALUES (` + ws + `, ` + its("runs") + `, 1, 'result')`},
+	{"run_questions", `INSERT INTO run_questions (workspace_id, run_id, questions, expires_at) VALUES (` + ws + `, ` + its("runs") + `, '[]', now() + interval '7 days')`},
 	{"run_drafts", `INSERT INTO run_drafts (workspace_id, run_id, kind, body) VALUES (` + ws + `, ` + its("runs") + `, 'build', '{"spec": {}}')`},
 	{"run_texts", `INSERT INTO run_texts (workspace_id, run_id, claim_epoch, ends_at, text) VALUES (` + ws + `, ` + its("runs") + `, 1, 4, 'Seed')`},
 	{"message_reactions", `INSERT INTO message_reactions (workspace_id, message_id, actor_kind, actor_id, actor_name, emoji)

@@ -19,7 +19,8 @@ func (w *world) agentAsks(t *testing.T, run pgtype.UUID, question string) {
 		if err != nil {
 			return err
 		}
-		return conversations.NewRuns().AgentAsked(t.Context(), q, row, question)
+		_, err = conversations.NewRuns().AgentAsked(t.Context(), q, row, question)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -71,15 +72,15 @@ func TestAnAgentsQuestionInAPrivateChatIsWrittenOnceAndCutToItsLimit(t *testing.
 	}
 }
 
-func TestAnAgentsQuestionWithoutAThreadIsWrittenNowhere(t *testing.T) {
+func TestAnAgentsQuestionOutsideAThreadIsWrittenOnceInTheMainChat(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
 	p := w.parkedInPrivateChat(t, ada, "Triage")
-	before := w.count(t, `SELECT count(*) FROM messages`)
 	w.exec(t, `UPDATE runs SET thread_id = NULL WHERE id = $1`, p.run)
-	w.agentAsks(t, p.run, "Which region?")
-	if n := w.count(t, `SELECT count(*) FROM messages`); n != before {
-		t.Errorf("messages went from %d to %d, want no change", before, n)
+	w.agentAsks(t, p.run, "Which cluster?")
+	w.agentAsks(t, p.run, "Which cluster?")
+	if n := w.count(t, `SELECT count(*) FROM messages WHERE conversation_id = $1 AND thread_id IS NULL AND body = 'Which cluster?'`, p.chat); n != 1 {
+		t.Errorf("the main chat holds %d copies of the question, want 1", n)
 	}
 }

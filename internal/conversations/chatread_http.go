@@ -24,18 +24,19 @@ type chatMessagesJSON struct {
 }
 
 type chatMessageJSON struct {
-	ID        string                 `json:"id"`
-	Kind      string                 `json:"kind"`
-	Body      string                 `json:"body"`
-	Actor     actor.JSON             `json:"actor"`
-	CreatedAt string                 `json:"created_at"`
-	EditedAt  *string                `json:"edited_at"`
-	Context   any                    `json:"context"`
-	Wake      *ChatMessageWake       `json:"wake"`
-	RunNow    bool                   `json:"run_now"`
-	Run       *chatMessageRunJSON    `json:"run"`
-	Thread    *chatMessageThreadJSON `json:"thread"`
-	Reactions []reactionJSON         `json:"reactions"`
+	ID        string                  `json:"id"`
+	Kind      string                  `json:"kind"`
+	Body      string                  `json:"body"`
+	Actor     actor.JSON              `json:"actor"`
+	CreatedAt string                  `json:"created_at"`
+	EditedAt  *string                 `json:"edited_at"`
+	Context   any                     `json:"context"`
+	Wake      *ChatMessageWake        `json:"wake"`
+	RunNow    bool                    `json:"run_now"`
+	Run       *chatMessageRunJSON     `json:"run"`
+	Thread    *chatMessageThreadJSON  `json:"thread"`
+	Reactions []reactionJSON          `json:"reactions"`
+	Question  *revisions.QuestionView `json:"question"`
 }
 
 type chatMessageRunJSON struct {
@@ -105,7 +106,7 @@ func NewChatMessagesJSON(p ChatMessagesPage) any {
 	for _, m := range p.Messages {
 		j := chatMessageJSON{
 			ID: m.ID, Kind: m.Kind, Body: m.Body, Actor: m.Author.JSON(), CreatedAt: httpapi.FormatTime(m.CreatedAt),
-			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Reactions: newReactionsJSON(m.Reactions),
+			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
 		}
 		if m.Run != nil {
 			j.Run = &chatMessageRunJSON{ID: m.Run.ID, Kind: m.Run.Kind, State: m.Run.State}

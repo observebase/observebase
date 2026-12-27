@@ -213,6 +213,7 @@ func toolDeps(a *agentServices) tools.Deps {
 		Claims:         a.claims,
 		RunSessions:    a.runSessions,
 		RunKinds:       a.revisions,
+		RunQuestions:   a.revisions,
 		LiveText:       a.liveText,
 		Search:         a.search,
 		Stars:          stars.New(a.database, a.folders),

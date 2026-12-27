@@ -17,7 +17,7 @@ const (
 	maxNamedTools = 20
 )
 
-var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreTools, nameReact, nameUnreact, nameWhatsChanged, nameGetKnowledge}
+var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreTools, nameReact, nameUnreact, nameWhatsChanged, nameGetKnowledge, nameAskPerson}
 
 var mcpSourceTools = map[string]bool{nameListMCPSources: true, nameFindMCPTools: true, nameCallMCPTool: true, nameProposeAction: true, nameGetActionRequest: true}
 
@@ -58,7 +58,7 @@ type AllowableTool struct {
 
 func (r *Registry) refusalFor(ctx context.Context, owner auth.Principal, t Tool) string {
 	switch {
-	case !t.OfferedIn(ModeInvestigate), t.ChangesKind:
+	case !t.OfferedIn(ModeInvestigate), t.ChangesKind, t.AsksPerson:
 		return t.Name + " is not a tool an investigation can use"
 	case !owner.Role.AtLeast(t.MinRole):
 		return fmt.Sprintf("%s needs the role %s and its owner's role is %s", t.Name, t.MinRole, owner.Role)

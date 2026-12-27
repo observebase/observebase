@@ -1212,6 +1212,23 @@ type RunOutput struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type RunQuestion struct {
+	WorkspaceID    pgtype.UUID
+	ID             pgtype.UUID
+	RunID          pgtype.UUID
+	MessageID      pgtype.UUID
+	State          string
+	Questions      []byte
+	Answers        []byte
+	Reply          pgtype.Text
+	Conversation   []byte
+	AskedAt        pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	SettledAt      pgtype.Timestamptz
+	AnsweredByID   pgtype.UUID
+	AnsweredByName pgtype.Text
+}
+
 type RunText struct {
 	WorkspaceID pgtype.UUID
 	RunID       pgtype.UUID

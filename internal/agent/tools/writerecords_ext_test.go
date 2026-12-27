@@ -8,7 +8,9 @@ import (
 
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/audit"
+	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/origin"
+	"github.com/observebase/observebase/internal/revisions"
 )
 
 func inCall(ctx context.Context, tool string) context.Context {
@@ -91,6 +93,29 @@ func TestAConcludedRunIsRecordedWithTheRequestToConclude(t *testing.T) {
 	if got := w.recorded(as(t.Context(), w.editor), "conclude_run", map[string]any{"id": id}); !slices.Equal(got, []string{"run.conclude"}) {
 		t.Errorf("conclude_run recorded %v", got)
 	}
+}
+
+func TestAnAnswerToARunsQuestionIsRecordedWithoutItsWords(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	id := w.ok(w.editor, "start_run", map[string]any{"prompt": "why is checkout slow", "new_chat": true}).str("id")
+	w.exec(`UPDATE runs SET state = 'running', lease_until = now() + interval '1 hour', started_at = now(), attempt = 1, claim_epoch = 1 WHERE id = $1`, id)
+	run, err := db.ParseUUID(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	questions := []revisions.Question{{Label: "Region", Question: "Which region?", Options: []revisions.QuestionOption{{Label: "eu-west", Description: "Ireland"}, {Label: "us-east", Description: "Virginia"}}}}
+	if err := w.runs.AskPerson(t.Context(), run, 1, questions, nil); err != nil {
+		t.Fatal(err)
+	}
+	answer := map[string]any{"id": id, "answers": []map[string]any{{"text": "the northern one"}}}
+	if got := w.recorded(as(t.Context(), w.editor), "answer_question", answer); !slices.Equal(got, []string{"run.answer", "run.queue"}) {
+		t.Errorf("answer_question recorded %v", got)
+	}
+	if n := w.count(`SELECT count(*) FROM audit_events e WHERE to_jsonb(e)::text LIKE '%northern%'`); n != 0 {
+		t.Errorf("%d audit events hold the answer", n)
+	}
+	wantCode(t, w.callCtx(inCall(as(t.Context(), w.editor), "answer_question"), "answer_question", answer), "question_settled")
 }
 
 func TestAWriteThatFailsAtItsCommitLeavesNoRecordAndAnUnrecordedWriteDoesNotHappen(t *testing.T) {

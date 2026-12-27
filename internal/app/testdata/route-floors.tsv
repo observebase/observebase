@@ -364,6 +364,7 @@ POST	/api/v1/runs/{id}/cancel	viewer	write
 POST	/api/v1/runs/{id}/conclude	viewer	write
 POST	/api/v1/runs/{id}/continue	viewer	write
 POST	/api/v1/runs/{id}/observation	viewer	write
+POST	/api/v1/runs/{id}/question/answer	viewer	write
 POST	/api/v1/runs/{id}/rerun	viewer	write
 POST	/api/v1/runs/{id}/resume	viewer	write
 POST	/api/v1/runs/{id}/retry	viewer	write

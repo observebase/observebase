@@ -329,7 +329,7 @@ func (q *Queries) ListChatLayerDigests(ctx context.Context, arg ListChatLayerDig
 }
 
 const listChatLayerMessages = `-- name: ListChatLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
 FROM messages m
@@ -466,7 +466,7 @@ func (q *Queries) ListOpenThreadDigests(ctx context.Context, arg ListOpenThreadD
 }
 
 const listThreadLayerMessages = `-- name: ListThreadLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions,
        CASE WHEN m.kind = 'run' AND m.run_id IS NOT NULL AND NOT run_answer_kept_with_admins(m.run_id, '{}')

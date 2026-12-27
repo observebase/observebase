@@ -551,8 +551,9 @@ const schemaRunInputMessage = z.strictObject({ id: z.string(), author: z.string(
 const schemaRunInputCause = z.strictObject({ kind: z.enum(["message","wake","system"]), message: schemaRunInputMessage, refs: z.array(schemaRunInputRef), pointer: z.strictObject({ anchor: z.nullable(z.record(z.string(), z.unknown())), block_id: z.nullable(z.string()), observation_id: z.nullable(z.string()), thread_ask: z.boolean() }), wake: z.nullable(z.strictObject({ trigger: z.string(), rule: z.string(), value: z.string(), at: z.string(), hop: z.number() })), continue_note: z.string() })
 const schemaRunInputDigest = z.strictObject({ thread_id: z.string(), text: z.string(), state: z.string(), result_kind: z.string(), title: z.string(), leading_cause: z.string() })
 const schemaRunInputChat = z.strictObject({ root: z.nullable(schemaRunInputMessage), digests: z.array(schemaRunInputDigest), messages: z.array(schemaRunInputMessage) })
-const schemaRunInputLayers = z.strictObject({ definition: schemaRunInputDefinition, subject: z.nullable(schemaRunInputCard), cause: schemaRunInputCause, thread: z.array(schemaRunInputMessage), chat: schemaRunInputChat, siblings: z.array(schemaRunInputDigest), references: z.array(schemaRunInputCard), changes: z.array(z.string()) })
-const schemaRunInputLeftOut = z.strictObject({ definition: z.number(), subject: z.number(), cause: z.number(), thread: z.number(), chat: z.number(), siblings: z.number(), references: z.number(), changes: z.number() })
+const schemaRunInputNote = z.strictObject({ id: z.string(), observation_id: z.string(), kind: z.enum(["text","panel","snapshot","run"]), title: z.string(), text: z.string(), written_at: z.string() })
+const schemaRunInputLayers = z.strictObject({ definition: schemaRunInputDefinition, subject: z.nullable(schemaRunInputCard), cause: schemaRunInputCause, thread: z.array(schemaRunInputMessage), chat: schemaRunInputChat, siblings: z.array(schemaRunInputDigest), references: z.array(schemaRunInputCard), notes: z.array(schemaRunInputNote), changes: z.array(z.string()) })
+const schemaRunInputLeftOut = z.strictObject({ definition: z.number(), subject: z.number(), cause: z.number(), thread: z.number(), chat: z.number(), siblings: z.number(), references: z.number(), notes: z.number(), changes: z.number() })
 const schemaRunInputFinish = z.strictObject({ result: z.enum(["save_answer","proposal","version"]), tool: z.literal("finish_run") })
 const schemaRunInputV1 = z.strictObject({ version: z.literal("run_input.v1"), run: schemaRunInputRun, layers: schemaRunInputLayers, left_out: schemaRunInputLeftOut, finish: schemaRunInputFinish })
 
@@ -1105,6 +1106,7 @@ export const componentSchemas = {
   RunInputCause: schemaRunInputCause,
   RunInputDigest: schemaRunInputDigest,
   RunInputChat: schemaRunInputChat,
+  RunInputNote: schemaRunInputNote,
   RunInputLayers: schemaRunInputLayers,
   RunInputLeftOut: schemaRunInputLeftOut,
   RunInputFinish: schemaRunInputFinish,

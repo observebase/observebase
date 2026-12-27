@@ -10430,6 +10430,7 @@ export interface components {
             chat: number;
             siblings: number;
             references: number;
+            notes: number;
             changes: number;
         };
         RunInputLayers: {
@@ -10440,7 +10441,16 @@ export interface components {
             chat: components["schemas"]["RunInputChat"];
             siblings: components["schemas"]["RunInputDigest"][];
             references: components["schemas"]["RunInputCard"][];
+            notes: components["schemas"]["RunInputNote"][];
             changes: string[];
+        };
+        RunInputNote: {
+            id: string;
+            observation_id: string;
+            kind: "text" | "panel" | "snapshot" | "run";
+            title: string;
+            text: string;
+            written_at: string;
         };
         RunInputDefinition: {
             kind: "observer" | "custom_agent" | "connected_agent" | "service_account" | "a2a";

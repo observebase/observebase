@@ -14,7 +14,9 @@ type Props = {
   opensIn: ThreadOpensIn
   className?: string
   "aria-label"?: string
+  "aria-current"?: "true" | undefined
   title?: string
+  onClick?: () => void
   children?: ReactNode
 }
 

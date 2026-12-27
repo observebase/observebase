@@ -71,7 +71,7 @@ describe("the docked composer", () => {
     const home = await dockOf(<ChatHome />, "/")
     const chat = await dockOf(<ChatPage chatId="r9" />, "/chats/r9")
     const agentPage = await dockOf(
-      <AgentChat agent={customAgent} />,
+      <AgentChat agent={customAgent} about={[null, () => undefined]} />,
       "/agents/a1"
     )
     const studio = await dockOf(<EmptyStudio agents={[]} />, "/agents")

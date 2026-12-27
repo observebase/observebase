@@ -566,6 +566,18 @@ describe("Custom agent page", () => {
     expect(router.state.location.pathname).toBe(`/agents/custom/${agentId}`)
   })
 
+  it("takes the run named in the address as context for the next question", async () => {
+    const { user, router } = app(
+      `/agents/custom/${agentId}?about=${wakeRunId}`,
+      pageRoutes()
+    )
+    const chips = await screen.findByRole("list", { name: "Context" })
+    await waitFor(() => expect(chips).toHaveTextContent(wakeTitle))
+    await user.click(within(chips).getByRole("button", { name: /^Remove/ }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(screen.queryByRole("list", { name: "Context" })).toBeNull()
+  })
+
   it("puts a note with Resume in place of the box while the agent is paused", async () => {
     const { user, calls } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),

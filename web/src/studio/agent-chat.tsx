@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { loadProblemText, problemText } from "@/api/errors"
-import { ConversationBody } from "@/chat/conversation-body"
+import { ConversationBody, type AskedAbout } from "@/chat/conversation-body"
 import { LoadProblem } from "@/components/load-problem"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -12,20 +12,12 @@ import type { FeedKeeper } from "@/lib/feed-place"
 import {
   customAgentProblems,
   isWholeAgent,
-  keptAgentChatQuery,
   ownAgentChatQuery,
   useResumeCustomAgent,
   type CustomAgent,
   type CustomAgentSummary,
 } from "./queries"
-import { mayDo } from "./state"
-
-const restingText: Partial<Record<CustomAgent["state"], string>> = {
-  paused: "is paused",
-  paused_admin: "is paused by an Admin",
-  paused_budget: "is paused: its budget is spent",
-  stopped_lost_access: "has stopped: its owner lost access",
-}
+import { mayDo, restingText } from "./state"
 
 function RestingNote({
   agent,
@@ -69,20 +61,20 @@ function RestingNote({
 export function AgentChat({
   agent,
   message,
+  about,
   openThreadId,
   place,
 }: {
   agent: CustomAgent | CustomAgentSummary
   message?: string | undefined
+  about: AskedAbout
   openThreadId?: string | undefined
   place?: FeedKeeper | undefined
 }) {
   const whole = isWholeAgent(agent)
   const deleted = whole && agent.deleted_at !== undefined
-  const opened = useQuery(
-    deleted ? keptAgentChatQuery(agent.id) : ownAgentChatQuery(agent.id)
-  )
-  if (opened.data === undefined) {
+  const opened = useQuery({ ...ownAgentChatQuery(agent.id), enabled: !deleted })
+  if (!deleted && opened.data === undefined) {
     return opened.isError ? (
       <LoadProblem
         title={couldNotLoad("your chat with this agent")}
@@ -94,8 +86,8 @@ export function AgentChat({
       <Skeleton aria-busy="true" className="h-32 rounded-card" />
     )
   }
-  const chatId = opened.data ?? (whole ? agent.chat_id : null)
-  if (chatId === null) return null
+  const chatId = deleted ? agent.chat_id : opened.data
+  if (chatId == null) return null
   const resting = restingText[agent.state]
   return (
     <ConversationBody
@@ -111,6 +103,7 @@ export function AgentChat({
       opensIn={{ kind: "agent", customAgentId: agent.id }}
       highlight={openThreadId ?? message}
       bring={message}
+      about={about}
       openThreadId={openThreadId}
       place={place}
       emptyText={

@@ -2,26 +2,15 @@ import { AuthorMark } from "@/components/author-mark"
 import { markOf } from "@/lib/author"
 import { cn } from "@/lib/utils"
 
+import { runStateWord, type Automated } from "./automated-run"
 import type { ChatMessage } from "./chat-messages"
 import { clockTime } from "./message-model"
-
-type Automated = NonNullable<ChatMessage["automated"]>
 
 const triggerWords: Record<Automated["trigger"], string> = {
   event: "Started by an event",
   rule: "Started by a rule",
   schedule: "Started on a schedule",
   run_now: "Started with Run now",
-}
-
-const stateWords: Record<string, string> = {
-  queued: "Queued",
-  running: "Running",
-  canceling: "Stopping",
-  input_required: "Waiting for an answer",
-  succeeded: "Finished",
-  failed: "Failed",
-  canceled: "Stopped",
 }
 
 export function HiddenRunRow({
@@ -33,8 +22,7 @@ export function HiddenRunRow({
   automated: Automated
   highlighted: boolean
 }) {
-  const state =
-    automated.state === null ? undefined : stateWords[automated.state]
+  const state = runStateWord(automated)
   const time = clockTime(message.created_at)
   return (
     <article
@@ -54,6 +42,10 @@ export function HiddenRunRow({
           {triggerWords[automated.trigger]}
           {state === undefined ? null : ` · ${state}`}
         </div>
+        <p className="text-13 text-muted-foreground">
+          You can&apos;t see the result, because it is in an observation you
+          can&apos;t open.
+        </p>
         <time
           dateTime={message.created_at}
           className="text-11 text-muted-foreground"

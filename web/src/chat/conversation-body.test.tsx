@@ -59,7 +59,7 @@ const places: Place[] = [
   },
   {
     name: "the agent page",
-    ui: <AgentChat agent={agent} />,
+    ui: <AgentChat agent={agent} about={[null, vi.fn()]} />,
     subject: { kind: "agent", id: "a1" },
     answeredBy: "Checkout watcher",
     replyHref: "/agents/custom/a1?thread=m1&chat=c1",
@@ -101,7 +101,8 @@ function runOf(
 function serve(
   place: Place,
   run: ObservebaseRequest | null = null,
-  chatPatch: Partially<Chat> = {}
+  chatPatch: Partially<Chat> = {},
+  routes: Record<string, unknown> = {}
 ) {
   const chat = fixture(componentSchemas.Chat, {
     id: "c1",
@@ -149,6 +150,7 @@ function serve(
       { request: runOf(place, { id: "r2", state: "queued" }) },
       { status: 202 }
     ),
+    ...routes,
   })
 }
 
@@ -230,5 +232,133 @@ describe.each(places)("The conversation on $name", (place) => {
     await renderSignedIn(place.ui)
     expect(await screen.findByText("The model did not answer.")).toBeVisible()
     expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull()
+  })
+})
+
+describe("An agent's own runs in the chat with it", () => {
+  const place = must(places[2])
+  const watcher = {
+    ...chatMessage().actor,
+    id: "a1",
+    name: "Checkout watcher",
+    label: "Checkout watcher",
+    agent: { kind: "custom" as const, name: "Checkout watcher", client: null },
+  }
+
+  function wake(id: string, minute: number, title: string) {
+    const runId = `run-${id}`
+    return chatMessage({
+      id,
+      chat_id: "feed1",
+      kind: "wake",
+      body: "Every hour",
+      actor: watcher,
+      created_at: `2026-11-25T14:${String(minute).padStart(2, "0")}:00Z`,
+      wake: {
+        trigger_id: "t1",
+        trigger_kind: "schedule",
+        trigger_text: "Every hour",
+        value: "",
+      },
+      automated: {
+        trigger: "schedule",
+        state: "succeeded",
+        result_hidden: false,
+      },
+      run: { id: runId, kind: "investigate", state: "succeeded" },
+      thread: {
+        replies: 0,
+        last_reply_at: null,
+        resolved_at: null,
+        queued_turn: null,
+        question: null,
+        digest: fixture(componentSchemas.ThreadDigest, {
+          v: 1,
+          root: "Every hour",
+          run: { id: runId, state: "succeeded", result_kind: "answer" },
+          answer: { title, leading_cause: "The deploy set a short timeout." },
+        }),
+      },
+    })
+  }
+
+  function runThread(id: string, quiet: boolean) {
+    return fixture(componentSchemas.CustomAgentRunThread, {
+      kind: "thread",
+      thread_id: id,
+      root_kind: "wake",
+      run: { id: `run-${id}`, state: "succeeded" },
+      finding: { title: "Checked", no_incident: quiet },
+      replies: 0,
+      question: null,
+    })
+  }
+
+  function serveRuns() {
+    return serve(
+      place,
+      null,
+      {},
+      {
+        "GET /chats/c1/messages": chatMessages([
+          wake("w4", 40, "The deploy broke payments"),
+          wake("w3", 30, "All fine again"),
+          wake("w2", 20, "All fine"),
+        ]),
+        "GET /custom-agents/a1/threads": {
+          threads: [
+            runThread("w4", false),
+            runThread("w3", true),
+            runThread("w2", true),
+          ],
+          next_cursor: null,
+        },
+      }
+    )
+  }
+
+  it("shows a run under its trigger with its result, and folds the ones that found nothing new", async () => {
+    serveRuns()
+    const { user } = await renderSignedIn(place.ui)
+    const fold = await screen.findByRole("button", {
+      name: "2 scheduled runs found nothing new",
+    })
+    const rows = screen.getAllByRole("article")
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent("Every hour")
+    expect(rows[0]).toHaveTextContent("The deploy set a short timeout.")
+    expect(
+      screen.getByRole("link", {
+        name: "Open thread: The deploy broke payments",
+      })
+    ).toHaveAttribute("href", "/agents/custom/a1?thread=w4&chat=feed1")
+    expect(screen.queryByRole("link", { name: "Reply in thread" })).toBeNull()
+    await user.click(fold)
+    expect(screen.getAllByRole("article")).toHaveLength(3)
+  })
+
+  it("asks about a run in this chat with the run as context", async () => {
+    const api = serveRuns()
+    const { user } = await renderSignedIn(<ChatPage chatId="c1" />)
+    await user.click(
+      await screen.findByRole("button", { name: "Ask about this" })
+    )
+    const chips = await screen.findByRole("list", { name: "Context" })
+    expect(chips).toHaveTextContent("The deploy broke payments")
+    const box = screen.getByRole("textbox")
+    expect(box).toHaveFocus()
+    await user.type(box, "Is it over?{Enter}")
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs")[0]?.body).toMatchObject({
+        chat_id: "c1",
+        prompt: "Is it over?",
+        context: [{ kind: "run", id: "run-w4" }],
+      })
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByText("The deploy broke payments", { selector: "li *" })
+      ).toBeNull()
+    )
   })
 })

@@ -9,6 +9,7 @@ import {
 import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
+import type { AskedAbout } from "@/chat/conversation-body"
 import { OpenThread } from "@/chat/thread/open-thread"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { PanelToggle } from "@/chat/thread/thread-view"
@@ -24,6 +25,7 @@ import { TopRowTitle, topRowTitleClass } from "@/shell/top-row-title"
 
 import { AgentChat } from "./agent-chat"
 import { AgentDeleted } from "./agent-deleted"
+import { AskAboutRun } from "./ask-about-run"
 import { useAgentObservation } from "./agent-observation-panel"
 import {
   customAgentProblems,
@@ -36,7 +38,12 @@ import {
 import { RunNowButton } from "./run-now-button"
 import { CustomAgentGate } from "./custom-agent-gate"
 import { DeleteAgentMenu } from "./delete-agent"
-import { mayDo, customAgentStateText, customAgentTone } from "./state"
+import {
+  customAgentStateText,
+  customAgentTone,
+  mayDo,
+  takesQuestions,
+} from "./state"
 
 const dotClass = {
   ok: "bg-status-ok",
@@ -171,12 +178,14 @@ export function CustomAgentPage({
   threadId,
   threadChatId,
   message,
+  about,
   onCloseThread,
 }: {
   id: string
   threadId: string | undefined
   threadChatId: string | undefined
   message: string | undefined
+  about: AskedAbout
   onCloseThread: () => void
 }) {
   const { toggle, panel } = useAgentObservation(id)
@@ -203,6 +212,7 @@ export function CustomAgentPage({
           <AgentChat
             agent={agent}
             message={message}
+            about={about}
             openThreadId={threadId}
             place={feedPlace}
           />
@@ -230,6 +240,21 @@ export function CustomAgentPage({
                       agent={whole}
                       threadId={thread.threadId}
                       request={request}
+                    />
+                  )
+            }
+            ask={
+              whole === null || !takesQuestions(whole)
+                ? undefined
+                : (runId) => (
+                    <AskAboutRun
+                      agentId={id}
+                      runId={runId}
+                      beside={
+                        placement.at === "beside"
+                          ? { chat: thread.chatId, thread: thread.threadId }
+                          : undefined
+                      }
                     />
                   )
             }

@@ -137,7 +137,7 @@ export function customAgentRunThreadsQuery(id: string, show: RunThreadShow) {
 export function ownAgentChatQuery(agentId: string) {
   return queryOptions({
     queryKey: customAgentKeys.ownChat(agentId),
-    queryFn: async ({ client, signal }): Promise<string | null> => {
+    queryFn: async ({ client, signal }) => {
       const chat = await api
         .POST("/chats", {
           body: { subject: { kind: "agent", id: agentId } },
@@ -149,26 +149,6 @@ export function ownAgentChatQuery(agentId: string) {
     },
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-  })
-}
-
-export function keptAgentChatQuery(agentId: string) {
-  return queryOptions({
-    queryKey: customAgentKeys.ownChat(agentId, "kept"),
-    queryFn: ({ signal }) =>
-      api
-        .GET("/chats", {
-          params: {
-            query: {
-              subject: `agent:${agentId}`,
-              visibility: "private",
-              limit: 1,
-            },
-          },
-          signal,
-        })
-        .then(unwrap)
-        .then((page) => page.chats[0]?.id ?? null),
   })
 }
 

@@ -36,6 +36,7 @@ import { chatKeys } from "@/api/keys"
 import { queryText } from "@/conversation/context-refs"
 
 import { isWorking, type ChatMessage } from "./chat-messages"
+import { AutomatedRunRow } from "./automated-run-row"
 import { HiddenRunRow } from "./hidden-run-row"
 import { InlineAnswer } from "./inline-answer"
 import { LiveRun } from "./run-line"
@@ -220,6 +221,7 @@ type ChatMessageRowProps = {
   opensIn?: ThreadOpensIn | undefined
   onOpenRun?: ((runId: string) => void) | undefined
   onReuse?: ((text: string) => void) | undefined
+  onAskAboutRun?: ((runId: string) => void) | undefined
   latest?: boolean
   stoppedByComposer?: string | undefined
 }
@@ -289,7 +291,19 @@ export function ChatMessageRow(props: ChatMessageRowProps) {
       />
     )
   }
-  const row = <MessageRow {...props} />
+  const row =
+    message.automated === null ? (
+      <MessageRow {...props} />
+    ) : (
+      <AutomatedRunRow
+        message={message}
+        automated={message.automated}
+        highlighted={props.highlighted}
+        threadOpen={props.threadOpen ?? false}
+        opensIn={props.opensIn ?? opensInChat}
+        onAsk={props.onAskAboutRun}
+      />
+    )
   if (message.run === null || !awaitsAnswer(message)) return row
   return (
     <>
@@ -324,7 +338,6 @@ function MessageRow({
   const named = !isObserverActor(message.actor)
   const run = message.run
   const queryKey = chatKeys.messages(chatId)
-  const threadChatId = message.automated === null ? chatId : message.chat_id
   const [pick, setPick] = useState<VersionPick | null>(null)
   const newest = useQuery({
     ...observebaseRequestQuery(run?.id ?? ""),
@@ -359,7 +372,7 @@ function MessageRow({
         size="icon-sm"
         className={messageActionClass}
       />
-      {threadId !== undefined || message.automated !== null ? null : (
+      {threadId !== undefined ? null : (
         <MessageThreadLink
           chatId={chatId}
           messageId={message.id}
@@ -377,7 +390,7 @@ function MessageRow({
       <CopyMessageLink
         link={
           threadId === undefined
-            ? chatMessagePath(threadChatId, message.id)
+            ? chatMessagePath(chatId, message.id)
             : threadPath(chatId, threadId)
         }
       />
@@ -386,7 +399,7 @@ function MessageRow({
   const digest =
     message.thread === null || threadId !== undefined ? null : (
       <MessageThreadLine
-        chatId={threadChatId}
+        chatId={chatId}
         message={message}
         open={threadOpen}
         opensIn={opensIn}

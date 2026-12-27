@@ -702,8 +702,7 @@ export const customAgentKeys = {
   draftBacktest: (body: object, windowSeconds: number) =>
     ["custom-agents", "draft-backtest", body, windowSeconds] as const,
   requestHandoff: ["custom-agents", "request-handoff"] as const,
-  ownChat: (id: string, state = "open") =>
-    ["custom-agent-chat", id, state] as const,
+  ownChat: (id: string) => ["custom-agent-chat", id] as const,
 }
 
 export type AuditWindowKey = { q: string; since: string; until: string }

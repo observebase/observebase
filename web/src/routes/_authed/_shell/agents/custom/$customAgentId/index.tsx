@@ -9,6 +9,7 @@ type CustomAgentSearch = {
   thread?: string | undefined
   chat?: string | undefined
   message?: string | undefined
+  about?: string | undefined
 }
 
 export const Route = createFileRoute(
@@ -21,6 +22,7 @@ export const Route = createFileRoute(
     thread: threadParam(search.thread),
     chat: threadParam(search.chat),
     message: threadParam(search.message),
+    about: threadParam(search.about),
   }),
   beforeLoad: requireStudio,
   component: CustomAgentRoute,
@@ -29,7 +31,7 @@ export const Route = createFileRoute(
 function CustomAgentRoute() {
   useDocumentTitle("Custom agent - Observebase")
   const { customAgentId } = Route.useParams()
-  const { thread, chat, message } = Route.useSearch()
+  const { thread, chat, message, about } = Route.useSearch()
   const navigate = Route.useNavigate()
   return (
     <CustomAgentPage
@@ -38,6 +40,14 @@ function CustomAgentRoute() {
       threadId={thread}
       threadChatId={chat}
       message={message}
+      about={[
+        about ?? null,
+        (runId) =>
+          void navigate({
+            search: (now) => ({ ...now, about: runId ?? undefined }),
+            replace: true,
+          }),
+      ]}
       onCloseThread={() => void navigate({ search: {} })}
     />
   )

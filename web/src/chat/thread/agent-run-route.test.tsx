@@ -105,6 +105,42 @@ describe("a run of a custom agent", () => {
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull()
   })
 
+  it("offers to ask about the run in the person's own chat instead of a reply", async () => {
+    fakeApi({
+      ...routes("c1"),
+      "GET /custom-agents/a1": {
+        ...customAgent("c1"),
+        state: "active",
+        may_ask: true,
+      },
+      "GET /chats/c1/messages": chatMessages([
+        chatMessage({
+          id: "m1",
+          body: "Deploy woke it",
+          run: { id: "r1", kind: "investigate", state: "succeeded" },
+        }),
+      ]),
+      "GET /runs/r1": {
+        request: fixture(componentSchemas.AgentRequest, {
+          id: "r1",
+          state: "succeeded",
+          status: "succeeded",
+        }),
+      },
+    })
+    await renderSignedIn(
+      <LeadHost>
+        <ActionsHost>
+          <AgentRunRoute customAgentId="a1" threadId="m1" />
+        </ActionsHost>
+      </LeadHost>
+    )
+    expect(
+      await screen.findByRole("link", { name: "Ask about this run" })
+    ).toHaveAttribute("href", "/agents/custom/a1?about=r1")
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull()
+  })
+
   it("marks a reply as the answer to the question its agent waits on", async () => {
     const api = fakeApi({
       ...routes("c1"),

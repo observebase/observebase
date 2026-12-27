@@ -17,7 +17,9 @@ import { holdsChat, runningOwnTurnId } from "@/observebase/conversation"
 import { SendQueuedNowButton } from "@/observebase/request-actions"
 
 import { ChatMessageRow } from "./chat-message-row"
-import { useChatMessages } from "./chat-messages"
+import { foldQuiet, runIdOf, useQuietRuns } from "./automated-run"
+import { QuietRuns } from "./automated-run-row"
+import { useChatMessages, type ChatMessage } from "./chat-messages"
 import { useChatScroll } from "./chat-scroll"
 import { chatWorks, isMissing, useChat } from "./chats-queries"
 import {
@@ -26,6 +28,7 @@ import {
   type ReuseText,
 } from "./conversation"
 import { JumpToLatest } from "./jump-to-latest"
+import { digestTitle } from "./message-model"
 import type { ThreadOpensIn } from "./message-thread-link"
 import { useOpenSent } from "./open-sent"
 import type { ChatPanel } from "./panel-target"
@@ -33,6 +36,11 @@ import { QueuedTurnRow } from "./queued-row"
 import { SharedChatComposer } from "./thread/thread-composer"
 
 type Size = "page" | "panel"
+
+export type AskedAbout = readonly [
+  runId: string | null,
+  ask: (runId: string | null) => void,
+]
 
 function MessagesSkeleton() {
   return (
@@ -102,6 +110,7 @@ export function ConversationBody({
   place,
   justStarted = false,
   emptyText,
+  about,
   onOpenRun,
 }: {
   chatId: string
@@ -116,6 +125,7 @@ export function ConversationBody({
   place?: FeedKeeper | undefined
   justStarted?: boolean
   emptyText?: string
+  about?: AskedAbout
   onOpenRun?: ((runId: string) => void) | undefined
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
@@ -127,6 +137,11 @@ export function ConversationBody({
   const list = useRef<HTMLDivElement>(null)
   const reuse = useRef<ReuseText | null>(null)
   const today = useToday()
+  const ownAbout = useState<string | null>(null)
+  const [askedRunId, askAbout] = about ?? ownAbout
+  const agentId =
+    chat?.subject.kind === "agent" ? (chat.subject.id ?? null) : null
+  const quiet = useQuietRuns(agentId, messages)
   const [target, setTarget] = useState<string | null>(null)
   if (query.data !== undefined && target === null) setTarget(highlight ?? "")
   const [brought, setBrought] = useState(bring)
@@ -159,20 +174,58 @@ export function ConversationBody({
   }
 
   const writes = !readOnly && asks
+  const asked = messages.find((message) => runIdOf(message) === askedRunId)
+  const askedRun =
+    askedRunId === null
+      ? null
+      : {
+          id: askedRunId,
+          title: asked === undefined ? "This run" : digestTitle(asked),
+          onRemove: () => askAbout(null),
+        }
   const running = runningOwnTurnId(turns, principal.id)
   const latest = turns.at(-1)
   const queued = chat?.queued_turn ?? null
   const shared =
     chat === undefined ? isMissing(open.error) : chat.visibility === "shared"
-  const rows = withoutLoneToday(
-    withDayBreaks(
-      messages.map((message) => ({
-        key: message.id,
-        at: message.created_at,
-        message,
-      })),
-      today
-    )
+  const rows = foldQuiet(
+    withoutLoneToday(
+      withDayBreaks(
+        messages.map((message) => ({
+          key: message.id,
+          at: message.created_at,
+          message,
+        })),
+        today
+      )
+    ),
+    (row) =>
+      row.kind !== "day" &&
+      quiet.has(row.entry.key) &&
+      row.entry.key !== target &&
+      row.entry.key !== openThreadId &&
+      row.entry.message.automated?.trigger !== "run_now"
+  )
+  const drawn = (message: ChatMessage) => (
+    <ChatMessageRow
+      key={message.id}
+      chatId={chatId}
+      message={message}
+      highlighted={message.id === highlight}
+      threadOpen={message.id === openThreadId}
+      opensIn={
+        message.automated === null || agentId === null
+          ? opensIn
+          : { kind: "agent", customAgentId: agentId }
+      }
+      onAskAboutRun={
+        writes && insteadOfBox === undefined ? askAbout : undefined
+      }
+      latest={message === messages.at(-1)}
+      stoppedByComposer={writes ? running : undefined}
+      onReuse={writes ? (text) => reuse.current?.(text) : undefined}
+      onOpenRun={onOpenRun}
+    />
   )
 
   return (
@@ -205,24 +258,22 @@ export function ConversationBody({
               {emptyText}
             </p>
           ) : (
-            rows.map((row) =>
-              row.kind === "day" ? (
-                <DayRow key={row.key} label={row.label} />
-              ) : (
-                <ChatMessageRow
-                  key={row.entry.key}
-                  chatId={chatId}
-                  message={row.entry.message}
-                  highlighted={row.entry.message.id === highlight}
-                  threadOpen={row.entry.message.id === openThreadId}
-                  opensIn={opensIn}
-                  latest={row.entry.message === messages.at(-1)}
-                  stoppedByComposer={writes ? running : undefined}
-                  onReuse={writes ? (text) => reuse.current?.(text) : undefined}
-                  onOpenRun={onOpenRun}
-                />
-              )
-            )
+            rows.map((row) => {
+              if (row.kind === "day") {
+                return <DayRow key={row.key} label={row.label} />
+              }
+              if (row.kind === "quiet") {
+                const runs = row.rows.flatMap((each) =>
+                  each.kind === "day" ? [] : [each.entry.message]
+                )
+                return (
+                  <QuietRuns key={`quiet-${runs[0]?.id ?? ""}`} messages={runs}>
+                    {runs.map(drawn)}
+                  </QuietRuns>
+                )
+              }
+              return drawn(row.entry.message)
+            })
           )}
           {!writes || queued === null || queued.thread_id !== null ? null : (
             <QueuedTurnRow
@@ -257,6 +308,7 @@ export function ConversationBody({
                     : undefined
                 }
                 panel={panel}
+                run={askedRun}
                 state={{
                   active: latest !== undefined && holdsChat(latest),
                   replaying: false,

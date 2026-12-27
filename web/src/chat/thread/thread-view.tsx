@@ -80,6 +80,7 @@ type ViewProps = {
   split?: boolean | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
+  ask?: ((runId: string) => ReactNode) | undefined
   tab?: ThreadTab | undefined
   onTab?: ((tab: ThreadTab) => void) | undefined
 }
@@ -137,9 +138,11 @@ function ThreadTabsBody({
   tab,
   onTab,
   wake,
+  ask,
   place,
 }: {
   wake: ReactNode
+  ask: ViewProps["ask"]
   chatId: string
   threadId: string
   placement: Placement
@@ -231,7 +234,13 @@ function ThreadTabsBody({
           <ThreadEvidence request={request} answered={state.answered} />
         </TabsContent>
       </Tabs>
-      {!takesReply ? null : (
+      {!takesReply ? (
+        ask === undefined || request === undefined ? null : (
+          <ComposerDock inPane={placement === "pane"}>
+            {ask(request.id)}
+          </ComposerDock>
+        )
+      ) : (
         <ComposerDock inPane={placement === "pane"}>
           <ThreadComposer
             chatId={chatId}
@@ -472,6 +481,7 @@ export function ThreadView({
   split,
   quote,
   wake,
+  ask,
   tab: shownTab,
   onTab,
 }: ViewProps) {
@@ -496,6 +506,7 @@ export function ThreadView({
         tab={tab}
         onTab={setTab}
         wake={placement === "centre" ? wake?.(request) : null}
+        ask={ask}
       />
     )
   const centre = placement === "centre"

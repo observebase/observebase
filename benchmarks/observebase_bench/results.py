@@ -78,7 +78,7 @@ def _error_of(info: Any) -> str | None:
 
 
 def run_facts(run: Path) -> dict[str, Any]:
-    facts: dict[str, Any] = {"task_type": None, "call_limit": None, "stage_at_save": None}
+    facts: dict[str, Any] = {"task_type": None, "stage_at_save": None}
     if not run.is_file():
         return facts
     request = _read_json(run)
@@ -89,7 +89,6 @@ def run_facts(run: Path) -> dict[str, Any]:
         if found:
             facts["task_type"] = found.group(1)
     usage = request.get("usage") or {}
-    facts["call_limit"] = usage.get("call_limit")
     facts["stage_at_save"] = usage.get("stage_at_save")
     return facts
 
@@ -205,7 +204,6 @@ def _attempt(trial: dict[str, Any], failure: dict[str, str] | None) -> dict[str,
         "agent_seconds": trial["agent_seconds"],
         "trial_seconds": trial["trial_seconds"],
         "task_type": trial["task_type"],
-        "call_limit": trial["call_limit"],
         "stage_at_save": trial["stage_at_save"],
         "error": trial["error"],
         "failure": failure,

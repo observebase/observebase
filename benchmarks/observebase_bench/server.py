@@ -32,9 +32,7 @@ class ServerConfig:
     llm_provider: str
     llm_model: str | None = None
     llm_effort: str | None = None
-    investigation_calls: int | None = None
     investigation_loop: bool | None = None
-    investigation_calls_max: int | None = None
     finding_grounding: str | None = None
     investigation_brief: str | None = None
     code_mode: bool | None = None
@@ -91,9 +89,7 @@ def server_env(config: ServerConfig, database_url: str) -> dict[str, str]:
     optional = {
         "OBSERVEBASE_LLM_MODEL": config.llm_model,
         "OBSERVEBASE_LLM_EFFORT": config.llm_effort,
-        "OBSERVEBASE_AGENT_INVESTIGATION_CALLS": config.investigation_calls,
         "OBSERVEBASE_AGENT_INVESTIGATION_LOOP": None if config.investigation_loop is None else str(config.investigation_loop).lower(),
-        "OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX": config.investigation_calls_max,
         "OBSERVEBASE_AGENT_FINDING_GROUNDING": config.finding_grounding,
         "OBSERVEBASE_AGENT_INVESTIGATION_BRIEF": config.investigation_brief,
         "OBSERVEBASE_AGENT_CODE_MODE": None if config.code_mode is None else str(config.code_mode).lower(),

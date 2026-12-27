@@ -15,7 +15,7 @@ import {
 import { dashboardLink, runLink } from "@/lib/links"
 import {
   ConcludeStoppedButton,
-  MoreCallsButton,
+  ContinueButton,
   ResumeButton,
 } from "@/observebase/request-actions"
 import {
@@ -335,7 +335,7 @@ export function TurnFailure({
             />
           ) : null}
           {canContinue ? (
-            <MoreCallsButton
+            <ContinueButton
               request={request}
               onContinued={(next) => void openNewRun(next)}
             />

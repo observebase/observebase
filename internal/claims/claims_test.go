@@ -164,7 +164,7 @@ func TestOnlyThisServersBuiltInAndARunTakingAccountMayClaim(t *testing.T) {
 func TestOnlyTheBuiltInOfferCarriesTheModelAndAgentSettings(t *testing.T) {
 	t.Parallel()
 	asked := []bool{}
-	agent := &AgentSettings{DefaultCalls: 9, TaskCalls: map[string]int{"build": 4}}
+	agent := &AgentSettings{SuggestCalls: 9}
 	w := newWorld(t, func(c *Config) {
 		c.InternalURL = &url.URL{Scheme: "http", Host: "server-1:8080"}
 		c.Model = func(question bool) *ModelSettings {
@@ -189,9 +189,8 @@ func TestOnlyTheBuiltInOfferCarriesTheModelAndAgentSettings(t *testing.T) {
 	if offer.Model == nil || offer.Model.Model != "haiku" || offer.Model.Effort != "low" || offer.Model.APIKey != "sk-secret" || fmt.Sprint(asked) != "[false]" {
 		t.Errorf("model = %+v, asked %v", offer.Model, asked)
 	}
-	offer.Agent.TaskCalls["build"] = 99
-	if offer.Agent.DefaultCalls != 9 || agent.TaskCalls["build"] != 4 {
-		t.Errorf("agent = %+v, the server's settings now %v", offer.Agent, agent.TaskCalls)
+	if offer.Agent.SuggestCalls != 9 {
+		t.Errorf("agent = %+v", offer.Agent)
 	}
 	if offer.Session.URL != "http://server-1:8080/mcp" || !strings.HasPrefix(offer.Session.Token, "obt_") || offer.LeaseSeconds != 60 || offer.SystemPrompt.Name != "observebase" || offer.SystemPrompt.Arguments["kind"] != "build" {
 		t.Errorf("offer = %+v %+v", offer.Session, offer.SystemPrompt)
@@ -378,11 +377,11 @@ func (unreadSettings) For(context.Context) (config.WorkspaceSettings, error) {
 func TestTheOfferTakesTheModelCallCapFromTheWorkspace(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, func(c *Config) {
-		c.Agent = &AgentSettings{DefaultCalls: 9, MaxModelCalls: 7}
+		c.Agent = &AgentSettings{SuggestCalls: 9, MaxModelCalls: 7}
 		c.Settings = fixedSettings{AgentRunMaxModelCalls: 300}
 	})
 	w.ask(w.user("Ada"), prompt("Why is checkout slow?"))
-	if offer := w.offer(w.svc.BuiltIn()); offer.Agent == nil || offer.Agent.MaxModelCalls != 300 || offer.Agent.DefaultCalls != 9 {
+	if offer := w.offer(w.svc.BuiltIn()); offer.Agent == nil || offer.Agent.MaxModelCalls != 300 || offer.Agent.SuggestCalls != 9 {
 		t.Errorf("agent = %+v", offer.Agent)
 	}
 }

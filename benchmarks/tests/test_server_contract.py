@@ -60,7 +60,7 @@ CALLS = [
         (
             *(f"request.{name}" for name in ("id", "state", "error", "failure_code", "as_of", "created_at", "finished_at", "dashboard_id", "base_version", "result_version", "proposal_id")),
             *(f"request.steps.[].{name}" for name in ("at", "attempt", "phase", "tool", "status", "message", "duration_ms")),
-            *(f"request.usage.{name}" for name in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cost_usd", "model_calls", "tool_calls", "call_limit", "stage_at_save")),
+            *(f"request.usage.{name}" for name in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cost_usd", "model_calls", "tool_calls", "stage_at_save")),
             *(f"{ANSWER}.{name}" for name in ("markdown", "onset", "impact", "confidence", "ruled_out", "next_steps", "no_incident", "ask_on.dashboard_id")),
             *(f"{ANSWER}.root_cause.{name}" for name in ("component", "kind", "summary")),
             *(f"{ANSWER}.causes.[].{name}" for name in ("component.kind", "component.name", "component.namespace", "kind", "mechanism", "trigger.kind", "trigger.key", "trigger.value", "onset", "affected.[].name", "relation", "knock_on_of", "evidence.queries", "evidence.trace_ids", "band", "stated")),
@@ -98,7 +98,7 @@ def test_the_server_has_every_setting_the_adapters_send():
     documented = {name for name in re.findall(r'"name": "(OBSERVEBASE_\w+)"', (REPO / "reference/settings.json").read_text())}
     config = server.ServerConfig(
         "img", "net", "replay", llm_model="m", llm_effort="high", run_max_cost_usd=1, replay_dir=Path("fixtures"),
-        **{**LoopOptions().server_settings(), "investigation_calls": 20, "code_mode": True},
+        **{**LoopOptions().server_settings(), "code_mode": True},
         extra_env=adapter.mcp_source_settings("host"),
     )
     assert set(server.server_env(config, "postgres://db")) <= documented

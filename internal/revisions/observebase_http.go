@@ -125,7 +125,6 @@ type agentRequestJSON struct {
 	AllowedActions      []string    `json:"allowed_actions"`
 	ContinuesID         *string     `json:"continues_id"`
 	ContinueNote        *string     `json:"continue_note"`
-	ExtraCalls          int         `json:"extra_calls"`
 	ContinuedBy         *string     `json:"continued_by"`
 	RetriedBy           *string     `json:"retried_by"`
 	ProposalID          *string     `json:"proposal_id"`

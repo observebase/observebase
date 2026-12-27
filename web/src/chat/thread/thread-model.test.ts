@@ -93,7 +93,7 @@ describe("thread model", () => {
       usage: fixture(componentSchemas.AgentUsage, { call_limit: 8 }),
     })
     expect(threadStatusLine(root(), working)).toMatch(
-      /· Investigation · step 0 of about 8$/
+      /· Investigation · step 0$/
     )
     expect(threadWorking(working)).toBe(true)
     expect(threadWorking(request())).toBe(false)

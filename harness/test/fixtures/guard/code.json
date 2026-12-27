@@ -3,21 +3,21 @@
   "traces": [
     {
       "name": "the first code call of a turn is free and each later one counts until reads are refused",
-      "start": {"mode":"investigate","agent":{"investigation_calls":6},"window_calls":2},
+      "start": {"mode":"investigate","task":"search","window_calls":0},
       "steps": [
         {"turn":{"saves":0}},
-        {"check":{"window_calls":3}},
+        {"check":{"window_calls":1}},
         {"code_call":true},
         {"call":{"name":"list_metrics","input":{"n":1}},"expect":{"verdict":"dispatch","phase":"discover"},"result":{}},
-        {"check":{"window_calls":3}},
+        {"check":{"window_calls":1}},
         {"code_call":true},
         {"call":{"name":"query_instant","input":{"n":2}},"expect":{"verdict":"dispatch","phase":"query"},"result":{}},
         {"code_call":true},
         {"call":{"name":"list_metrics","input":{"n":3}},"expect":{"verdict":"dispatch"},"result":{}},
-        {"check":{"window_calls":5}},
+        {"check":{"window_calls":3}},
         {"code_call":true},
-        {"call":{"name":"list_metrics","input":{"n":4}},"expect":{"verdict":"refuse","code":"invalid_request","step":"Refused list_metrics: 6 model calls passed without an answer","message_has":"only save_answer can run now"}},
-        {"check":{"window_calls":6,"usage":{"save_now_refusals":1}}},
+        {"call":{"name":"list_metrics","input":{"n":4}},"expect":{"verdict":"refuse","code":"invalid_request","step":"Refused list_metrics: 4 model calls passed without an answer","message_has":"only save_answer can run now"}},
+        {"check":{"window_calls":4,"usage":{"save_now_refusals":1}}},
         {"end_turn":{"stop":null}},
         {"turn":{"saves":0}},
         {"code_call":true},
@@ -26,7 +26,7 @@
     },
     {
       "name": "a turn that saves keeps its code reads past the limit",
-      "start": {"mode":"investigate","agent":{"investigation_calls":6},"window_calls":5},
+      "start": {"mode":"investigate","task":"search","window_calls":3},
       "steps": [
         {"turn":{"saves":1}},
         {"code_call":true},
@@ -34,12 +34,12 @@
         {"code_call":true},
         {"code_call":true},
         {"call":{"name":"list_metrics","input":{"n":2}},"expect":{"verdict":"dispatch"},"result":{}},
-        {"check":{"window_calls":8}}
+        {"check":{"window_calls":6}}
       ]
     },
     {
       "name": "an identical read from code reuses the turn's first one and is refused once repeated across turns",
-      "start": {"mode":"investigate","agent":{"investigation_calls":30}},
+      "start": {"mode":"investigate"},
       "steps": [
         {"turn":{"saves":0}},
         {"code_call":true},

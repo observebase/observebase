@@ -116,7 +116,7 @@ const texts: Record<string, FailureText> = {
   call_ceiling: {
     meaning:
       "The investigation used every model call up to its ceiling before it concluded. Its evidence and hypotheses are kept.",
-    next: "Continue it with more calls, or ask a narrower question.",
+    next: "Continue it, or ask a narrower question.",
   },
   daily_spend_limit: {
     meaning:

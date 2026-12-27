@@ -141,7 +141,7 @@ func TestDefaults(t *testing.T) {
 		"LLM.Effort":            "",
 		"LLM.QuestionEffort":    "",
 		"LLM.LogProviderErrors": false,
-		"Agent":                 config.Agent{Workers: 8, InvestigationLoop: true, InvestigationCallsMax: 40, FindingGrounding: "enforce", InvestigationBrief: true},
+		"Agent":                 config.Agent{Workers: 8, InvestigationLoop: true, FindingGrounding: "enforce", InvestigationBrief: true},
 		"OutboundDomainsLocked": false,
 		"TrustedProxies":        0,
 		"SecretKey":             true,
@@ -262,7 +262,6 @@ func TestEveryVariableIsRead(t *testing.T) {
 			"OBSERVEBASE_AGENT_RUN_TIMEOUT":         "1m",
 			"OBSERVEBASE_AGENT_SESSION_RENEW_KIB":   "32",
 			"OBSERVEBASE_AGENT_WORKERS":             "64",
-			"OBSERVEBASE_AGENT_INVESTIGATION_CALLS": "50",
 			"OBSERVEBASE_AGENT_INVESTIGATION_LOOP":  "false",
 			"OBSERVEBASE_AGENT_FINDING_GROUNDING":   "off",
 			"OBSERVEBASE_AGENT_INVESTIGATION_BRIEF": "off",
@@ -271,14 +270,14 @@ func TestEveryVariableIsRead(t *testing.T) {
 			"OBSERVEBASE_AGENT_RUN_MAX_MODEL_CALLS": "2000",
 			"OBSERVEBASE_AGENT_CODE_MODE":           "true",
 		}, func(c config.Config) any { return []any{c.Agent, c.Workspace} }, []any{config.Agent{
-			SessionRenewBytes: 32 << 10, Workers: 64, InvestigationCalls: 50, InvestigationCallsMax: 50,
+			SessionRenewBytes: 32 << 10, Workers: 64,
 			FindingGrounding: "off", CodeMode: true,
 		}, config.WorkspaceSettings{
 			ActivityRetention: 4320 * time.Hour, TrashRetention: 720 * time.Hour, AgentRunTimeout: time.Minute, AgentRunMaxCostUSD: 2.5, AgentDailyMaxCostUSD: 1000000, AgentRunMaxModelCalls: 2000, BuiltinAgent: true, PrivateChatResponders: allPrivateChatResponders, Features: allFeatures,
 		}}},
-		{"investigation calls and max", map[string]string{"OBSERVEBASE_AGENT_INVESTIGATION_CALLS": "6", "OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX": "60", "OBSERVEBASE_AGENT_INVESTIGATION_BRIEF": "on", "OBSERVEBASE_AGENT_FINDING_GROUNDING": "enforce"}, func(c config.Config) any {
-			return []any{c.Agent.InvestigationCalls, c.Agent.InvestigationCallsMax, c.Agent.InvestigationBrief, c.Agent.FindingGrounding}
-		}, []any{6, 60, true, "enforce"}},
+		{"investigation brief and grounding", map[string]string{"OBSERVEBASE_AGENT_INVESTIGATION_BRIEF": "on", "OBSERVEBASE_AGENT_FINDING_GROUNDING": "enforce"}, func(c config.Config) any {
+			return []any{c.Agent.InvestigationBrief, c.Agent.FindingGrounding}
+		}, []any{true, "enforce"}},
 		{"no limits", map[string]string{"OBSERVEBASE_AGENT_RUN_TIMEOUT": "0", "OBSERVEBASE_AGENT_RUN_MAX_COST_USD": "0"}, func(c config.Config) any { return [2]any{c.Workspace.AgentRunTimeout, c.Workspace.AgentRunMaxCostUSD} }, [2]any{time.Duration(0), 0.0}},
 		{"sign-in", with(signIn,
 			"OBSERVEBASE_OIDC_INTERNAL_URL", "http://dex:5556",
@@ -539,9 +538,6 @@ func TestRefusedValues(t *testing.T) {
 		{"session renew", map[string]string{"OBSERVEBASE_AGENT_SESSION_RENEW_KIB": "4097"}, `OBSERVEBASE_AGENT_SESSION_RENEW_KIB: must be a number of KiB between 32 and 4096, got "4097"`},
 		{"workers zero", map[string]string{"OBSERVEBASE_AGENT_WORKERS": "0"}, `OBSERVEBASE_AGENT_WORKERS: must be a whole number from 1 to 64, got "0"`},
 		{"workers text", map[string]string{"OBSERVEBASE_AGENT_WORKERS": "eight"}, `OBSERVEBASE_AGENT_WORKERS: must be a whole number from 1 to 64, got "eight"`},
-		{"investigation calls", map[string]string{"OBSERVEBASE_AGENT_INVESTIGATION_CALLS": "5"}, `OBSERVEBASE_AGENT_INVESTIGATION_CALLS: must be a whole number from 6 to 60, got "5"`},
-		{"investigation max below calls", map[string]string{"OBSERVEBASE_AGENT_INVESTIGATION_CALLS": "30", "OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX": "29"}, `OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX: must be a whole number from 30, and not below OBSERVEBASE_AGENT_INVESTIGATION_CALLS, to 60, got "29"`},
-		{"investigation max high", map[string]string{"OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX": "61"}, `OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX: must be a whole number from 6, and not below OBSERVEBASE_AGENT_INVESTIGATION_CALLS, to 60, got "61"`},
 		{"investigation loop", map[string]string{"OBSERVEBASE_AGENT_INVESTIGATION_LOOP": "yes"}, `OBSERVEBASE_AGENT_INVESTIGATION_LOOP: must be true, false, on or off, got "yes"`},
 		{"grounding unknown", map[string]string{"OBSERVEBASE_AGENT_FINDING_GROUNDING": "strict"}, `OBSERVEBASE_AGENT_FINDING_GROUNDING: must be off or enforce, got "strict"`},
 		{"brief", map[string]string{"OBSERVEBASE_AGENT_INVESTIGATION_BRIEF": "On"}, `OBSERVEBASE_AGENT_INVESTIGATION_BRIEF: must be true, false, on or off, got "On"`},

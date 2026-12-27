@@ -8020,7 +8020,6 @@ export interface components {
             redacted: boolean;
             continues_id: string | null;
             continue_note: string | null;
-            extra_calls: number;
             continued_by: string | null;
             retried_by: string | null;
             proposal_id: string | null;
@@ -8355,7 +8354,6 @@ export interface components {
         };
         ContinueRunRequest: {
             note?: string | null;
-            extra_calls?: number;
         };
         ResumeRunRequest: {
             note?: string | null;

@@ -432,7 +432,6 @@ func (r *RunDesk) view(ctx context.Context, row Run, caller auth.Principal, stat
 		AllowedActions:      actionStrings(allowed),
 		ContinuesID:         optionalUUID(row.ContinuesID),
 		ContinueNote:        httpapi.OptionalString(row.Input.ContinueNote.String),
-		ExtraCalls:          int(row.Input.ExtraCalls),
 		ContinuedBy:         state.continuedBy,
 		RetriedBy:           state.retriedBy,
 		ProposalID:          state.proposalID,

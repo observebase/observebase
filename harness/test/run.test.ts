@@ -485,17 +485,15 @@ describe("a build run", () => {
   })
 
   it("fails the run with the guard's code when the model keeps reading", async () => {
-    const claim = await play(new FakeClaim(), "harness keeps reading", {
-      agent: { chat_calls: 1 },
-    })
+    const claim = await play(new FakeClaim(), "harness keeps reading")
     expect(outcome(claim)).toEqual([
       { attempt: 1, outcome: "failed", failure_code: "no_progress" },
     ])
-    expect(claim.tools.calls).toEqual([])
+    expect(claim.tools.calls).toHaveLength(2)
     expect(steps(claim).map((s) => s.message)).toEqual([
-      "Refused list_metrics: 1 model calls passed without a save",
-      "Refused list_metrics: 1 model calls passed without a save",
-      "Stopped: the model kept reading after 1 calls without a save",
+      "Refused list_metrics: the same read was asked 3 times",
+      "Refused list_metrics: the same read was asked 3 times",
+      "Stopped: the same read was asked 3 times",
     ])
   })
 
@@ -704,7 +702,7 @@ describe("an investigation", () => {
     expect(steps(second)).toEqual([])
   })
 
-  it("grows the call limit of a continued investigation and records the budget", async () => {
+  it("says that a continued investigation resumed where it stopped", async () => {
     const first = new FakeClaim()
     await play(
       first,
@@ -715,7 +713,7 @@ describe("an investigation", () => {
     const stored = first.reports.find((r) => r.agent_state)?.agent_state
     const claim = new FakeClaim()
     claim.brief = () => ({
-      brief: brief("continue-investigate", { extra_calls: 5 }),
+      brief: brief("continue-investigate"),
       agent_state: { ...stored, continued: true },
     })
     await play(
@@ -724,15 +722,15 @@ describe("an investigation", () => {
       { kind: "investigate" },
       scripted([{ text: "x" }, { text: "y" }]).make
     )
-    const [step] = steps(claim)
-    expect(step).toMatchObject({
+    expect(steps(claim)[0]).toEqual({
       phase: "stage",
       status: "ok",
-      budget: { to: 5, ceiling: 5 },
+      message:
+        "Resumed where the earlier run stopped; the ledger and the reads so far are kept",
     })
   })
 
-  it("reports the loop's stage, limits and hypothesis ledger in usage", async () => {
+  it("reports the loop's stage and hypothesis ledger in usage", async () => {
     const claim = new FakeClaim()
     claim.brief = () => ({ brief: brief("investigate-triage-ledger-facts") })
     claim.tools.specs = [
@@ -762,8 +760,6 @@ describe("an investigation", () => {
     )
     const usage = lastUsage(claim)
     expect(usage).toMatchObject({
-      call_limit: 30,
-      call_ceiling: 40,
       focus: "h1",
       hypotheses: [{ id: "h1", text: "a bad deploy", status: "open" }],
     })
@@ -832,6 +828,40 @@ describe("an investigation", () => {
       digest: [{ datasource: "prom", of: "metrics", names: ["up"] }],
     })
   })
+
+  it.each([
+    {
+      kind: "investigate",
+      reads: 100,
+      save: "save_answer",
+      settled: "finding",
+    },
+    { kind: "build", reads: 40, save: "create_dashboard", settled: "saved" },
+  ] as const)(
+    "lets a run of kind $kind make $reads different reads before it saves",
+    async ({ kind, reads, save, settled }) => {
+      const claim = new FakeClaim()
+      claim.tools.handler = ({ name }, nth) =>
+        Promise.resolve(
+          name === save
+            ? reply({ meta: meta(settled) })
+            : reply({ content: JSON.stringify({ value: nth }) })
+        )
+      await play(
+        claim,
+        "why did checkout fail",
+        { kind },
+        scripted([
+          ...Array.from({ length: reads }, (_, n): Step => ({
+            calls: [["query_range", { query: `x${n}` }]],
+          })),
+          { calls: [[save, { markdown: "m" }]] },
+        ]).make
+      )
+      expect(claim.tools.calls).toHaveLength(reads + 1)
+      expect(outcome(claim)).toEqual([{ attempt: 1, outcome: "succeeded" }])
+    }
+  )
 
   it("answers a tool call that could not complete and goes on", async () => {
     const claim = new FakeClaim()
@@ -1123,10 +1153,10 @@ describe("a run the server ends", () => {
     claim.reportError = (input) =>
       input.steps !== undefined &&
       input.usage !== undefined &&
-      claim.reports.length > 2
+      claim.reports.length > 4
         ? new ToolError("invalid_request", "x")
         : undefined
-    await play(claim, "harness keeps reading", { agent: { chat_calls: 1 } })
+    await play(claim, "harness keeps reading")
     expect(outcome(claim)).toEqual([
       { attempt: 1, outcome: "failed", failure_code: "no_progress" },
     ])

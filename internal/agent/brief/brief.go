@@ -23,7 +23,6 @@ type Task struct {
 	From, To      *time.Time
 	ContinueNote  string
 	Continues     bool
-	ExtraCalls    int
 	Attempt       int
 	Investigation bool
 	Observations  []string

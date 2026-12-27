@@ -12,14 +12,9 @@ export const maxWritesPerAttempt = 8
 export const maxUnchecked = 8
 export const maxChecked = 20
 export const maxReasonsShown = 2
-export const limitGrowth = 3
 export const quietTurnsToNudge = 2
 
-export const defaultInvestigationCalls = 30
-export const defaultInvestigationCallsMax = 40
-export const defaultChatCalls = 12
 export const searchCalls = 4
-export const defaultSaveCalls = 6
 export const defaultSuggestCalls = 12
 
 export const codeInvalidRequest = "invalid_request"
@@ -33,10 +28,6 @@ export const messageReplacement =
   "This save deleted a panel and added another, which is not progress. Keep the panels you have, save the next panel, or set finish: true when every planned panel is built."
 export const messageReplayed =
   "This is the result of the same earlier call. A third identical call is refused."
-export const messageSaveNext =
-  "Save the next panel, or call save_answer if the request only asks a question, in your next call. From then on, reads run only in the same call as a save."
-export const messageAnswerNext =
-  "Save the first panel if the request asks for a dashboard, otherwise call save_answer with what you found, in your next call. From then on, reads run only in the same call as a save."
 export const messageProposeNext =
   "Propose the panel in your next call. From then on, reads run only in the same call as a proposal."
 export const messageFindingNext =
@@ -45,9 +36,6 @@ export const messageConclude =
   "Your ledger has a supported cause and nothing open. Call save_answer now with the evidence you read, and say what you did not read."
 export const stepResumed =
   "Resumed where the earlier run stopped; the ledger and the reads so far are kept"
-export function stepContinued(extra: number, from: number, to: number): string {
-  return `Continued with ${String(extra)} more model calls: the budget went from ${String(from)} to ${String(to)}`
-}
 export const messageConcludeAsked =
   "The user who asked wants the answer now. Stop reading and call save_answer with the evidence you already read; say what you did not check."
 export const stepConcludeAsked = "Asked to conclude: saving the answer now"
@@ -80,7 +68,6 @@ export const usersUngrounded =
   "it named a figure, service or time that the run never read"
 
 export type GuardName =
-  | "save_now"
   | "finding_now"
   | "propose_now"
   | "repeated_read"
@@ -93,7 +80,7 @@ export type GuardName =
 export type Rule = { message: string; refused: string; stopped: string }
 
 const fixedRules: Record<
-  Exclude<GuardName, "save_now" | "finding_now" | "propose_now">,
+  Exclude<GuardName, "finding_now" | "propose_now">,
   Rule
 > = {
   repeated_read: {
@@ -134,11 +121,7 @@ const fixedRules: Record<
   },
 }
 
-export function ruleOf(
-  name: GuardName,
-  calls: number,
-  answering: boolean
-): Rule {
+export function ruleOf(name: GuardName, calls: number): Rule {
   switch (name) {
     case "propose_now":
       return {
@@ -152,16 +135,6 @@ export function ruleOf(
         refused: `${calls} model calls passed without an answer`,
         stopped: `Stopped: the model kept reading after ${calls} calls without an answer`,
       }
-    case "save_now": {
-      const choice = answering
-        ? "Save the first panel if the request asks for a dashboard, otherwise call save_answer with what you found"
-        : "Save the panel you have checked, or call save_answer if the request only asks a question"
-      return {
-        message: `${calls} model calls without a save; only a save can run now. ${choice}, and say in it what you did not read; reads in the same call as a save still run.`,
-        refused: `${calls} model calls passed without a save`,
-        stopped: `Stopped: the model kept reading after ${calls} calls without a save`,
-      }
-    }
   }
   return fixedRules[name]
 }

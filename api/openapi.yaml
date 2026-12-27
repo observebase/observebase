@@ -7998,7 +7998,7 @@ components:
       type: object
       additionalProperties: false
       required: [from, to, ceiling]
-      description: Set on a `stage` step where an investigation's call limit grew.
+      description: Set on a `stage` step where an agent that limits its own model calls raised the limit.
       properties:
         from:
           type: integer
@@ -8137,11 +8137,11 @@ components:
         call_limit:
           type: integer
           minimum: 1
-          description: The investigation's model-call limit, after any growth.
+          description: The model-call limit the agent set itself. Not set by the built-in agent.
         call_ceiling:
           type: integer
           minimum: 1
-          description: The most the call limit can grow to.
+          description: The most `call_limit` can grow to.
         calls_used:
           type: integer
           minimum: 0
@@ -8459,7 +8459,6 @@ components:
         - redacted
         - continues_id
         - continue_note
-        - extra_calls
         - continued_by
         - retried_by
         - proposal_id
@@ -8709,11 +8708,6 @@ components:
           type: string
           nullable: true
           description: The note given when continuing a stopped run.
-        extra_calls:
-          type: integer
-          minimum: 0
-          maximum: 20
-          description: Extra model calls given when the run continues a stopped investigation; 0 otherwise.
         continued_by:
           type: string
           format: uuid
@@ -9952,13 +9946,6 @@ components:
           nullable: true
           maxLength: 4000
           description: An instruction for the continued run. Follows the text rules.
-        extra_calls:
-          type: integer
-          minimum: 1
-          maximum: 20
-          description: >-
-            For an investigation only: model calls to add to the ones already used; 20 by default.
-            A build answers 400 `invalid_request`.
     ResumeRunRequest:
       type: object
       additionalProperties: false
@@ -10018,7 +10005,7 @@ components:
             - `no_build`: the run left no build.
             - `kept`: the build was saved as a version.
             - `continued`, `retried`: another run already did it.
-            - `investigation`: it continues only after it stopped at its call or cost limit.
+            - `investigation`: it continues only after it stopped at a limit.
             - `not_investigation`: only an investigation can conclude, and only an investigation or a chat question without a build can resume.
             - `failure_code`: this failure can't be resumed.
             - `no_calls`: nothing to resume, so retry.

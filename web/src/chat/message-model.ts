@@ -78,12 +78,6 @@ export function outcomeWord(digest: Digest | null | undefined): string | null {
   }
 }
 
-export function stepLine(steps: number, limit: number | undefined): string {
-  return limit === undefined
-    ? `step ${steps}`
-    : `step ${steps} of about ${limit}`
-}
-
 export function durationText(
   startedAt: string | null,
   finishedAt: string | null

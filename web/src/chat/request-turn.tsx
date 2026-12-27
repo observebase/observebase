@@ -63,7 +63,6 @@ import { useRunEvents } from "@/observebase/use-run-events"
 import { useSettledRefresh } from "@/observebase/use-settled-refresh"
 
 import {
-  BudgetTrack,
   LeadingHypothesisBlock,
   RailButtons,
   RunByline,
@@ -91,6 +90,7 @@ import {
   VersionTabs,
 } from "@/runs/versions-strip"
 import {
+  callsText,
   evidenceSoFar,
   hypothesisLabel,
   isPartialAnswer,
@@ -615,7 +615,7 @@ export function RequestTurn({
         <div className="flex flex-col gap-3">
           <StageTrack stage={usage.stage} finished={!active} />
           {active ? (
-            <BudgetTrack usage={usage} steps={steps} growth={!narrow} />
+            <p className="text-13 text-muted-foreground">{callsText(usage)}</p>
           ) : null}
         </div>
       ) : null}

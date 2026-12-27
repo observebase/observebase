@@ -39,8 +39,6 @@ const (
 	MaxSteps                         = 1000
 	MaxStepMessageRunes              = 200
 	MaxStepQueryRunes                = 2000
-	MaxExtraCalls                    = 20
-	ConcludeExtraCalls               = 5
 	BuildRetentionDays               = 7
 	MaxWaitingForAgent               = 20
 	AgentLostAfter                   = 10 * time.Minute
@@ -97,8 +95,6 @@ var (
 	ErrRequestFinished   = errors.New("the request already finished")
 	ErrNotContinuable    = errors.New("the request has no stopped build to continue")
 	ErrNotConcludable    = errors.New("only a running investigation can be asked to conclude")
-
-	ErrExtraCallsNotInvestigation = errors.New("extra_calls applies only to an investigation")
 
 	ErrAssigneeUnavailable = errors.New("the agent this run was assigned to cannot take it again: its connection was revoked, expired or is not yours, the service account no longer takes runs, or only an Admin may run the A2A agent")
 
@@ -271,7 +267,6 @@ type Request struct {
 
 	Continues    bool
 	ContinueNote string
-	ExtraCalls   int
 
 	ThreadAsk bool
 

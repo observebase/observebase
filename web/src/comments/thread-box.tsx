@@ -1,0 +1,84 @@
+import { clientNameFrom } from "@/activity/client-name"
+import { useCommentAsk } from "@/conversation/comment-ask"
+import { Composer } from "@/conversation/composer"
+import {
+  deliveryGate,
+  threadPlace,
+  type GateInput,
+} from "@/conversation/delivery"
+import { threadTargetOf } from "@/conversation/send-plan"
+import { ThreadView } from "@/conversation/thread-view"
+import { useComposer } from "@/conversation/use-composer"
+import { cn } from "@/lib/utils"
+
+import { useBoxSized } from "./canvas-box-grip"
+import type { CanvasSubject } from "./canvas-host"
+import { threadParticipants } from "./mentions"
+import type { ThreadWithMessages } from "./thread-queries"
+
+export function ThreadBox({
+  entry,
+  note = null,
+  subject,
+  panelTitle,
+  gateInput,
+  draft,
+}: {
+  entry: ThreadWithMessages
+  note?: string | null
+  subject: CanvasSubject
+  panelTitle: string | null
+  gateInput: GateInput
+  draft?: { value: string; onChange: (text: string) => void }
+}) {
+  const { thread, messages } = entry
+  const users = threadParticipants(messages.map((message) => message.actor))
+  const canReply = thread.allowed_actions.includes("reply")
+  const ask = useCommentAsk(subject, gateInput, {
+    id: thread.id,
+    agent: thread.agent,
+    agentOff: thread.agent_off,
+  })
+  const model = useComposer({
+    ask,
+    subject,
+    place: threadPlace(thread.id, thread),
+    gate: gateInput,
+    users,
+    ...(draft === undefined ? {} : { draft }),
+    onSent: () => undefined,
+  })
+  const gate = deliveryGate(gateInput, { to: "agent", visibleTo: "everyone" })
+  const sized = useBoxSized()
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-2 overflow-y-auto",
+        sized ? "min-h-0 flex-auto" : "max-h-[min(32rem,70vh)]"
+      )}
+    >
+      {note === null ? null : (
+        <p className="text-xs text-muted-foreground">{note}</p>
+      )}
+      <ThreadView
+        entry={entry}
+        target={threadTargetOf(subject)}
+        panelTitle={panelTitle}
+        gate={gate}
+        clientName={clientNameFrom(null)}
+        onReplyHere={() => model.field.current?.focus()}
+      />
+      {canReply ? (
+        <div className={cn(sized && "mt-auto")}>
+          <Composer
+            model={model}
+            size="comment"
+            label="Reply"
+            formLabel="Reply in this thread"
+            placeholder="Reply in this thread"
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}

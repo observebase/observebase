@@ -222,9 +222,9 @@ WHERE r.id IN (
 ORDER BY r.id
 FOR NO KEY UPDATE OF r;
 
--- name: LockQueuedBuiltInRuns :many
+-- name: LockUnheldBuiltInRuns :many
 SELECT r.id, (r.cancel_requested_at IS NOT NULL)::boolean AS cancel_requested FROM runs r
-WHERE r.state = 'queued'
+WHERE r.state IN ('queued', 'input_required')
   AND (r.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = r.agent_id AND a.kind IN ('builtin', 'custom')))
 ORDER BY r.id
 FOR NO KEY UPDATE OF r;

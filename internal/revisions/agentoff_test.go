@@ -44,7 +44,7 @@ func TestTurningTheBuiltInAgentOffWaitsForTheClaimLockBeforeRefusingQueuedRuns(t
 	refused := make(chan error, 1)
 	go func() {
 		refused <- w.d.InTxWithSavepoints(t.Context(), func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
-			return w.svc.RefuseQueuedBuiltIn(t.Context(), q, savepoint)
+			return w.svc.RefuseUnheldBuiltIn(t.Context(), q, savepoint)
 		})
 	}()
 	waitForAWaitingLock(t, w.d.SQLDB(t), "advisory")
@@ -73,7 +73,7 @@ func TestTheSwitchAndTheSweepLockQueuedRunsInIdOrder(t *testing.T) {
 		lock func(q *dbsqlc.Queries, w *world) ([]pgtype.UUID, error)
 	}{
 		{"the switch", func(q *dbsqlc.Queries, w *world) ([]pgtype.UUID, error) {
-			rows, err := q.LockQueuedBuiltInRuns(w.t.Context())
+			rows, err := q.LockUnheldBuiltInRuns(w.t.Context())
 			ids := make([]pgtype.UUID, 0, len(rows))
 			for _, row := range rows {
 				ids = append(ids, row.ID)

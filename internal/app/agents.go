@@ -84,7 +84,7 @@ func newAgents(s *contentServices) *agentServices {
 	revisionsService.A2ARunnersWith(customAgentsService)
 	s.threads.A2AAgentsWith(customAgentsService)
 	s.threads.CustomAgentsWith(customAgentsService)
-	s.settings.WhenBuiltInAgentTurnedOff(revisionsService.RefuseQueuedBuiltIn)
+	s.settings.WhenBuiltInAgentTurnedOff(revisionsService.RefuseUnheldBuiltIn)
 	objectKinds := objects.New(slices.Concat(
 		s.dashboards.Objects(), s.observations.Objects(), s.proposals.Objects(), s.knowledge.Objects(), s.findings.Objects(),
 		s.savedSearches.Objects(), s.registry.Objects(), s.signals.Objects(), customAgentsService.Objects(), s.threads.Objects(), s.alerts.Objects(), revisionsService.Objects(),

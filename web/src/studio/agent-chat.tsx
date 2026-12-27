@@ -172,7 +172,7 @@ function AgentMessages({
   )
 }
 
-function askBoxPlace(agentId: string): Place {
+function unsentAskPlace(agentId: string): Place {
   return { kind: "chat", chatId: agentId }
 }
 
@@ -183,11 +183,11 @@ function AskBox({ agent }: { agent: CustomAgentSummary }) {
   const queryClient = useQueryClient()
   const info = useAgentInfo()
   const [text, setText] = useState(() => {
-    const place = askBoxPlace(agent.id)
+    const place = unsentAskPlace(agent.id)
     return unsentText(place, placeKey(place)) ?? ""
   })
   useEffect(() => {
-    const place = askBoxPlace(agent.id)
+    const place = unsentAskPlace(agent.id)
     holdUnsentText(place, placeKey(place), text)
   }, [agent.id, text])
   const history = useRecall("prompts", text, setText)

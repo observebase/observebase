@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
 import { Button } from "@/components/ui/button"
+import { keepAskedRun } from "@/lib/links"
 
 import {
   customAgentProblems,
@@ -32,7 +33,10 @@ export function RunNowButton({ agent, iconOnly = false }: Props) {
             void navigate({
               to: "/agents/custom/$customAgentId",
               params: { customAgentId: agent.id },
-              search: { message: started.thread_id },
+              search: (now) => ({
+                ...keepAskedRun(now),
+                message: started.thread_id,
+              }),
             }),
           onError: (error) =>
             toast.error(problemText(error, customAgentProblems)),

@@ -16,4 +16,12 @@ describe("the run page's tab in the address", () => {
     expect(parseRunPageSearch({ tab: "logs" })).toEqual({})
     expect(parseRunPageSearch({})).toEqual({})
   })
+
+  it("keeps the run that a question is about, if it can be one", () => {
+    expect(parseRunPageSearch({ tab: "trace", about: "r1" })).toEqual({
+      tab: "trace",
+      about: "r1",
+    })
+    expect(parseRunPageSearch({ about: "not a run" })).toEqual({})
+  })
 })

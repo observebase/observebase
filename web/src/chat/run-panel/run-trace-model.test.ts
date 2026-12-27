@@ -90,6 +90,18 @@ describe("runSubline", () => {
     ).toBe("Investigation by Pager, started 13:52")
   })
 
+  it("names the custom agent that ran it", () => {
+    expect(
+      runSubline(
+        request({
+          started_at: null,
+          finished_at: null,
+          scope: { custom_agent: { id: "a1", name: "Checkout watcher" } },
+        })
+      )
+    ).toBe("Investigation by Checkout watcher")
+  })
+
   it("drops the times of a run that has not started", () => {
     expect(runSubline(request({ started_at: null, finished_at: null }))).toBe(
       "Investigation by Observer"

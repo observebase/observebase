@@ -15,6 +15,7 @@ inbox:
       | --- | --- |
       | `proposal` | An open proposal on a dashboard the caller can edit. |
       | `requested_block` | A block requested on the caller's observation. |
+      | `suggested_change` | A change suggested to a block of the caller's observation, while it can still be accepted. |
       | `mention` | A comment that mentions the caller. |
       | `reply` | A reply in the caller's thread, or to their run. |
       | `run_failed` | The caller's failed run. |

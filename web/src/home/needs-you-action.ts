@@ -26,6 +26,7 @@ export function needsYouAction(item: InboxItem): NeedsYouAction | null {
   switch (item.reason) {
     case "proposal":
     case "requested_block":
+    case "suggested_change":
       return linkAction(item, "Review")
     case "mention":
     case "reply":

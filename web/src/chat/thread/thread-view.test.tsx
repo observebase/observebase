@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type ComponentProps, type ReactNode } from "react"
 import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -78,6 +78,20 @@ function Hosts({ children }: { children: ReactNode }) {
 
 const place = { kind: "chat", chatId: "c1", threadId: "m1" } as const
 
+function pane(props: Partial<ComponentProps<typeof ThreadPane>> = {}) {
+  return (
+    <ThreadPane
+      chatId="c1"
+      threadId="m1"
+      place={place}
+      parentLabel="Checkout incident"
+      foldsSidebar={false}
+      onClose={() => undefined}
+      {...props}
+    />
+  )
+}
+
 function centre() {
   return (
     <Hosts>
@@ -95,10 +109,13 @@ function centre() {
 describe("thread in the right pane", () => {
   it("shows the thread, its run card and its replies under Thread and Evidence tabs", async () => {
     fakeApi(routes(request()))
-    await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
-    expect(await screen.findByRole("heading", { name: "Thread" })).toBeVisible()
+    await renderSignedIn(pane())
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "payment timed out after its 13:40 deploy",
+      })
+    ).toBeVisible()
     expect(
       await screen.findByRole("tab", { name: "Thread, 1 reply" })
     ).toBeVisible()
@@ -118,9 +135,7 @@ describe("thread in the right pane", () => {
 
   it("replies in a shared thread as a comment through the thread's messages", async () => {
     const api = fakeApi(dashboardThreadRoutes())
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     const tick = await screen.findByRole("checkbox", { name: "Ask" })
     expect(tick).not.toBeChecked()
     await user.type(
@@ -198,9 +213,7 @@ describe("thread in the right pane", () => {
           ...extra,
         })
       )
-      const { user } = await renderSignedIn(
-        <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-      )
+      const { user } = await renderSignedIn(pane())
       await user.type(
         await screen.findByRole("textbox", { name: "Message" }),
         "eu-west"
@@ -227,9 +240,7 @@ describe("thread in the right pane", () => {
 
   it("does not mark a private chat reply as an answer when nothing is asked", async () => {
     fakeApi(routes(request()))
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     await user.type(
       await screen.findByRole("textbox", { name: "Message" }),
       "eu-west"
@@ -237,18 +248,40 @@ describe("thread in the right pane", () => {
     expect(screen.queryByText(/Your reply answers/)).toBeNull()
   })
 
-  it("expands to the page placement and closes back to the chat", async () => {
+  it("expands to the page placement, and closes by its button or Escape", async () => {
     fakeApi(routes(request()))
-    const { router, user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const onClose = vi.fn()
+    const { user } = await renderSignedIn(pane({ onClose }))
     expect(
       await screen.findByRole("link", { name: "Open as a page" })
     ).toHaveAttribute("href", "/chats/c1/t/m1?view=page")
     await user.click(screen.getByRole("button", { name: "Close thread" }))
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/chats/c1")
-    )
+    expect(onClose).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole("textbox", { name: "Message" }))
+    await user.keyboard("{Escape}")
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    [
+      { kind: "agent", customAgentId: "a1", threadId: "m1" },
+      "/agents/custom/a1/runs/m1",
+    ],
+    [
+      {
+        kind: "observation",
+        observationId: "o1",
+        chatId: "c1",
+        threadId: "m1",
+      },
+      "/chats/c1/t/m1?view=page",
+    ],
+  ] as const)("opens as a page from %j", async (from, href) => {
+    fakeApi(routes(request()))
+    await renderSignedIn(pane({ place: from }))
+    expect(
+      await screen.findByRole("link", { name: "Open as a page" })
+    ).toHaveAttribute("href", href)
   })
 
   it("resolves the thread", async () => {
@@ -257,9 +290,7 @@ describe("thread in the right pane", () => {
         "POST /threads/m1/resolve": { thread: {} },
       })
     )
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     await user.click(await screen.findByRole("button", { name: "Resolve" }))
     await waitFor(() =>
       expect(api.sent("POST", "/threads/m1/resolve")).toHaveLength(1)
@@ -268,17 +299,13 @@ describe("thread in the right pane", () => {
 
   it("offers Reopen on a resolved thread", async () => {
     fakeApi(routes(request(), {}, "2026-12-09T14:30:00Z"))
-    await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    await renderSignedIn(pane())
     expect(await screen.findByRole("button", { name: "Reopen" })).toBeVisible()
   })
 
   it("opens the cited evidence in the Evidence tab", async () => {
     fakeApi(routes(request()))
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     await user.click(await screen.findByRole("button", { name: "Evidence 1" }))
     expect(screen.getByRole("tab", { name: /^Evidence/ })).toHaveAttribute(
       "aria-selected",
@@ -291,9 +318,7 @@ describe("thread in the right pane", () => {
       ...routes(request()),
       "GET /chats/c1/messages": chatMessages([chatMessage({ id: "other" })]),
     })
-    await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m9" chatTitle="Checkout incident" />
-    )
+    await renderSignedIn(pane({ threadId: "m9" }))
     expect(await screen.findByText("Thread not found")).toBeVisible()
   })
 })

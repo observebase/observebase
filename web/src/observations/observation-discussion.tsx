@@ -159,7 +159,8 @@ export function ObservationDiscussion({
           onShow: onShowBlock,
           thread: { onOpen: onOpenThread, onHover: onHoverThread },
         }}
-        {...(focusedThreadId === undefined ? {} : { focusedThreadId })}
+        focusedThreadId={focusedThreadId}
+        openThreadId={focusedThreadId}
         readOnlyAction={
           <RequestCommentAccess
             object={{ kind: "observation", id: observation.id }}

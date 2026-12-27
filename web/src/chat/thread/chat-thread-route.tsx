@@ -1,12 +1,13 @@
-import { Outlet, useMatch } from "@tanstack/react-router"
+import { Outlet, useMatch, useNavigate } from "@tanstack/react-router"
 
 import { ChatHeader } from "@/chat/chat-header"
-import { useNarrow } from "@/lib/use-narrow"
+import { chatLink } from "@/lib/links"
 
 import { ChatPage } from "../chat-page"
 import { useChatName } from "../chats-queries"
 import { RunPanel } from "../run-panel/run-panel"
 import { ThreadPane } from "./thread-pane"
+import { useThreadPlacement } from "./thread-placement"
 import { ThreadView } from "./thread-view"
 
 export type ThreadViewSearch = { view?: "page" }
@@ -24,11 +25,14 @@ export function ChatLayout({
   run: string | undefined
   runPage?: boolean
 }) {
-  const narrow = useNarrow()
+  const { at } = useThreadPlacement()
   const thread = useMatch({ from: threadRouteId, shouldThrow: false })
   const ownsPage =
-    thread !== undefined && (narrow || thread.search.view === "page")
-  const runShownAsPage = run !== undefined && runPage && !narrow
+    thread !== undefined &&
+    (at === "phone" ||
+      thread.search.view === "page" ||
+      (run === undefined && at === "instead"))
+  const runShownAsPage = run !== undefined && runPage && at !== "phone"
   return (
     <>
       {ownsPage ? null : (
@@ -41,6 +45,7 @@ export function ChatLayout({
               key={chatId}
               chatId={chatId}
               highlight={thread?.params.threadId ?? message}
+              openThreadId={thread?.params.threadId}
               run={runShownAsPage ? undefined : run}
             />
           </div>
@@ -66,15 +71,20 @@ export function ChatThreadRoute({
   view: ThreadViewSearch["view"]
   run: string | undefined
 }) {
-  const narrow = useNarrow()
+  const { at, foldsSidebar } = useThreadPlacement()
+  const navigate = useNavigate()
   const title = useChatName(chatId).title ?? "Chat"
-  if (narrow || view === "page") {
+  if (
+    at === "phone" ||
+    view === "page" ||
+    (run === undefined && at === "instead")
+  ) {
     return (
       <ThreadView
         key={threadId}
         chatId={chatId}
         threadId={threadId}
-        placement={narrow ? "phone" : "centre"}
+        placement={at === "phone" ? "phone" : "centre"}
         place={{ kind: "chat", chatId, threadId }}
         parentLabel={title}
       />
@@ -83,10 +93,12 @@ export function ChatThreadRoute({
   if (run !== undefined) return null
   return (
     <ThreadPane
-      key={threadId}
       chatId={chatId}
       threadId={threadId}
-      chatTitle={title}
+      place={{ kind: "chat", chatId, threadId }}
+      parentLabel={title}
+      foldsSidebar={foldsSidebar}
+      onClose={() => void navigate(chatLink(chatId))}
     />
   )
 }

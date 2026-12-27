@@ -46,12 +46,16 @@ export function PanelChat({
   asks,
   panel,
   justStarted = false,
+  inDashboard = false,
+  openThreadId,
 }: {
   chatId: string
   chat: OpenChatData
   asks: boolean
   panel: ChatPanel | null
   justStarted?: boolean
+  inDashboard?: boolean
+  openThreadId?: string | undefined
 }) {
   const queryClient = useQueryClient()
   const { query, messages, readOnly } = useChatMessages(
@@ -111,6 +115,8 @@ export function PanelChat({
                 chatId={chatId}
                 message={message}
                 highlighted={false}
+                threadOpen={message.id === openThreadId}
+                inDashboard={inDashboard}
                 latest={message === messages.at(-1)}
                 stoppedByComposer={writes ? running : undefined}
                 onReuse={writes ? (text) => reuse.current?.(text) : undefined}

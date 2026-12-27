@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -10,11 +11,15 @@ import {
 import { withoutKeys } from "@/lib/without-keys"
 import type { Selections } from "@/api/keys"
 import { DashboardChat, type OpenChat } from "@/chat/dashboard-chat"
+import { threadLineOf } from "@/chat/thread/thread-line-element"
+import { ThreadPane } from "@/chat/thread/thread-pane"
+import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import { openThreadCount, useThreads } from "@/comments/thread-queries"
 import { editWidth } from "@/components/dock/card-width"
 import { DockHeader } from "@/components/dock/dock-header"
 import { DockPanel } from "@/components/dock/dock-panel"
 import { useDockFocus } from "@/components/dock/dock-focus"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { activityCardId, paneOpener } from "@/dashboards/pane-openers"
 import { useViewZone } from "@/dashboards/view-zone"
 import {
@@ -31,6 +36,7 @@ import type { SidePanelCard } from "@/dashboards/dock"
 
 import { ActivityFeed } from "./activity-feed"
 import { DashboardDiscussion } from "./dashboard-discussion"
+import { ThreadInCard, useDashboardThread } from "./dashboard-thread"
 import {
   dashboardPanelKind,
   useActivityStacked,
@@ -39,6 +45,8 @@ import {
 } from "./activity-store"
 import { EditPane, type EditGuard } from "./edit-pane"
 import { SidePanelTabs } from "./side-panel-tabs"
+
+const besideConversation = { otherPanels: [rightPanelMin], rail: true }
 
 type Props = {
   view: SidePanelCard
@@ -91,7 +99,7 @@ export function ActivityCard({
   const chatId = useCurrentChat(dashboardId, search.chat)
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
-  const card = useRef<HTMLElement>(null)
+  const pane = useRef<HTMLElement>(null)
 
   const panelId = search.panel
   const editingId = canEdit && cardView === "edit" ? panelId : undefined
@@ -101,6 +109,16 @@ export function ActivityCard({
     cardView === "chat" || cardView === "discussion" ? cardView : "activity"
   const view: EditorView = search.edit === "json" ? "json" : "editor"
   const stacked = useActivityStacked(editing)
+  const threadId =
+    !hidden && (cardView === "chat" || cardView === "discussion")
+      ? search.open
+      : undefined
+  const thread = useDashboardThread(
+    threadId,
+    cardView === "chat" ? chatId : undefined
+  )
+  const { at, foldsSidebar } = useThreadPlacement(besideConversation)
+  const threadInCard = at === "beside" && !thread.missing ? undefined : threadId
   const openThreads = openThreadCount(
     useThreads(`dashboard:${dashboardId}`).threads
   )
@@ -110,14 +128,32 @@ export function ActivityCard({
     [sharing]
   )
   const { close } = useDockFocus({
-    pane: card,
+    pane,
     heading,
     opener: openerOfPane,
     onClose,
     closeOnEscape: !editing,
     active: !hidden,
-    modeKey: `${panelId}|${editing}|${sharing}|${tab}`,
+    modeKey: `${panelId}|${editing}|${sharing}|${tab}|${threadInCard}`,
   })
+
+  const leftThread = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (threadInCard !== undefined) {
+      leftThread.current = threadInCard
+      return
+    }
+    const left = leftThread.current
+    leftThread.current = undefined
+    if (left !== undefined && threadId === undefined) {
+      threadLineOf(left)?.focus()
+    }
+  }, [threadInCard, threadId])
+
+  const closeThread = useCallback(
+    () => setSearch((state) => withoutKeys(state, ["open"])),
+    [setSearch]
+  )
 
   const onScopeChange = useCallback(
     (next: string | null) =>
@@ -200,11 +236,11 @@ export function ActivityCard({
     [setSearch]
   )
 
-  return (
+  const card = (
     <DockPanel
       panelKey="activity"
       id={activityCardId}
-      ref={card}
+      ref={pane}
       labelledBy={headingId}
       size={
         editing
@@ -215,7 +251,13 @@ export function ActivityCard({
             }
           : { kind: dashboardPanelKind, name: "the side panel" }
       }
-      stacked={editing && stacked ? "sheet" : stacked}
+      stacked={
+        threadInCard !== undefined && at === "phone"
+          ? "screen"
+          : editing && stacked
+            ? "sheet"
+            : stacked
+      }
       hidden={hidden}
     >
       {editingId !== undefined ? (
@@ -255,6 +297,18 @@ export function ActivityCard({
             canManage={canManage}
           />
         </>
+      ) : threadInCard !== undefined ? (
+        <ThreadInCard
+          thread={thread}
+          threadId={threadInCard}
+          dashboardTitle={spec.title}
+          back={{
+            label: tab === "chat" ? "Back to chat" : "Back to discussion",
+            onBack: closeThread,
+          }}
+          headingId={headingId}
+          headingRef={heading}
+        />
       ) : (
         <SidePanelTabs
           headingId={headingId}
@@ -271,6 +325,7 @@ export function ActivityCard({
               chatId={chatId}
               onOpenChat={onOpenChat}
               panel={chatPanel}
+              openThreadId={threadId}
             />
           ) : tab === "discussion" ? (
             <DashboardDiscussion
@@ -285,15 +340,9 @@ export function ActivityCard({
               composerRef={composerRef}
               focusedThreadId={search.thread}
               openThread={{
-                id: search.open,
-                onOpen: (threadId) =>
-                  setSearch((state) => ({
-                    ...state,
-                    tab: "discussion",
-                    open: threadId,
-                  })),
-                onBack: () =>
-                  setSearch((state) => withoutKeys(state, ["open"])),
+                id: threadId,
+                onOpen: (open) =>
+                  setSearch((state) => ({ ...state, tab: "discussion", open })),
               }}
               zone={zone}
             />
@@ -313,5 +362,23 @@ export function ActivityCard({
         </SidePanelTabs>
       )}
     </DockPanel>
+  )
+
+  return (
+    <>
+      {card}
+      {threadId === undefined ||
+      threadInCard !== undefined ||
+      thread.chatId === undefined ? null : (
+        <ThreadPane
+          chatId={thread.chatId}
+          threadId={threadId}
+          place={{ kind: "chat", chatId: thread.chatId, threadId }}
+          parentLabel={spec.title}
+          foldsSidebar={foldsSidebar}
+          onClose={closeThread}
+        />
+      )}
+    </>
   )
 }

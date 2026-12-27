@@ -69,10 +69,12 @@ function MessagesSkeleton() {
 export function ChatPage({
   chatId,
   highlight,
+  openThreadId,
   run,
 }: {
   chatId: string
   highlight?: string | undefined
+  openThreadId?: string | undefined
   run?: string | undefined
 }) {
   const openRun = useOpenRun()
@@ -182,6 +184,7 @@ export function ChatPage({
                   chatId={chatId}
                   message={row.entry.message}
                   highlighted={row.entry.message.id === highlight}
+                  threadOpen={row.entry.message.id === openThreadId}
                   latest={row.entry.message === messages.at(-1)}
                   stoppedByComposer={readOnly ? undefined : running}
                   onReuse={

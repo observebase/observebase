@@ -1,16 +1,11 @@
-import { useQuery } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
-import { ArrowLeftIcon } from "lucide-react"
 import { useEffect, type Ref } from "react"
 
 import { RequestCommentAccess } from "@/access/request-comment-access"
 import { EntryAction } from "@/activity/entry-frame"
-import { ThreadView } from "@/chat/thread/thread-view"
-import { cardQuery } from "@/comments/thread-link-card"
 import { useSetThreadStatus } from "@/comments/thread-queries"
 import { threadStatusChange } from "@/comments/thread-status"
 import { RoleNote } from "@/components/role-note"
-import { Button } from "@/components/ui/button"
 import {
   composerMode,
   readerNote,
@@ -49,47 +44,8 @@ type Props = {
   openThread: {
     id: string | undefined
     onOpen: (threadId: string) => void
-    onBack: () => void
   }
   zone: string | undefined
-}
-
-function OpenThread({
-  threadId,
-  dashboardTitle,
-  onBack,
-}: {
-  threadId: string
-  dashboardTitle: string
-  onBack: () => void
-}) {
-  const card = useQuery(cardQuery("thread", threadId))
-  const chatId = card.data?.links.find((link) => link.kind === "chat")?.id
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-none px-3 pt-2">
-        <Button type="button" variant="ghost" size="xs" onClick={onBack}>
-          <ArrowLeftIcon aria-hidden="true" />
-          Back to discussion
-        </Button>
-      </div>
-      {chatId === undefined ? (
-        card.isError ? (
-          <p className="px-5 py-3 text-13 text-muted-foreground">
-            This thread is not there, or you cannot see it.
-          </p>
-        ) : null
-      ) : (
-        <ThreadView
-          chatId={chatId}
-          threadId={threadId}
-          placement="pane"
-          place={{ kind: "chat", chatId, threadId }}
-          parentLabel={dashboardTitle}
-        />
-      )}
-    </div>
-  )
 }
 
 export function DashboardDiscussion({
@@ -156,21 +112,12 @@ export function DashboardDiscussion({
     }
   }, [panels, storedTarget, setTarget, dashboardId])
 
-  if (openThread.id !== undefined) {
-    return (
-      <OpenThread
-        threadId={openThread.id}
-        dashboardTitle={title}
-        onBack={openThread.onBack}
-      />
-    )
-  }
-
   return (
     <DiscussionFeed
       target={target}
       emptyText="No messages yet"
       focusedThreadId={focusedThreadId}
+      openThreadId={openThread.id}
       onOpenThread={openThread.onOpen}
       zone={zone}
       composerRef={composerRef}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  withoutLeftThread,
   backFromSearch,
   dashboardSearchFromBack,
   panelEditorShowsNewerVersion,
@@ -10,6 +11,23 @@ import {
   validateDashboardSearch,
   withVariables,
 } from "./search"
+
+describe("withoutLeftThread", () => {
+  const before = validateDashboardSearch({
+    tab: "chat",
+    chat: "c1",
+    open: "m1",
+  })
+
+  it.each([
+    [{ tab: "discussion" }, undefined],
+    [{ chat: "c2" }, undefined],
+    [{ panel: "p1" }, "m1"],
+    [{ tab: "discussion", open: "m2" }, "m2"],
+  ] as const)("after %j keeps %s open", (change, open) => {
+    expect(withoutLeftThread(before, { ...before, ...change }).open).toBe(open)
+  })
+})
 
 describe("the dashboard address", () => {
   it("keeps every valid key and writes it back the same way", () => {

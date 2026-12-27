@@ -9,7 +9,11 @@ import {
 import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
+import { AgentRunRoute } from "@/chat/thread/agent-run-route"
+import { ThreadPane } from "@/chat/thread/thread-pane"
+import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { PanelToggle } from "@/chat/thread/thread-view"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { TopRowActions } from "@/shell/top-row-actions"
@@ -156,8 +160,27 @@ function AgentTopBar({
   )
 }
 
-export function CustomAgentPage({ id }: { id: string }) {
-  const { toggle, panel } = useAgentObservation(id)
+export function CustomAgentPage({
+  id,
+  threadId,
+  onCloseThread,
+}: {
+  id: string
+  threadId: string | undefined
+  onCloseThread: () => void
+}) {
+  const { toggle, panel } = useAgentObservation(id, threadId)
+  const { at, foldsSidebar } = useThreadPlacement({
+    otherPanels: panel === null ? [] : [rightPanelMin],
+  })
+  if (threadId !== undefined && at !== "beside") {
+    return (
+      <>
+        <AgentRunRoute customAgentId={id} threadId={threadId} panel={toggle} />
+        {panel}
+      </>
+    )
+  }
   return (
     <CustomAgentGate id={id}>
       {(agent) => (
@@ -168,7 +191,17 @@ export function CustomAgentPage({ id }: { id: string }) {
           ) : (
             <AgentDeleted kept />
           )}
-          <AgentChat agent={agent} />
+          <AgentChat agent={agent} openThreadId={threadId} />
+          {threadId === undefined || agent.chat_id === null ? null : (
+            <ThreadPane
+              chatId={agent.chat_id}
+              threadId={threadId}
+              place={{ kind: "agent", customAgentId: id, threadId }}
+              parentLabel={agent.name}
+              foldsSidebar={foldsSidebar}
+              onClose={onCloseThread}
+            />
+          )}
           {panel}
         </>
       )}

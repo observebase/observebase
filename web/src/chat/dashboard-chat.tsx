@@ -52,6 +52,7 @@ type Props = {
   chatId: string | undefined
   onOpenChat: OpenChat
   panel?: ChatPanel | null
+  openThreadId?: string | undefined
 }
 
 function useDashboardChats(dashboardId: string) {
@@ -74,6 +75,7 @@ export function DashboardChat({
   chatId,
   onOpenChat,
   panel = null,
+  openThreadId,
 }: Props) {
   const fresh = chatId === newChatId
   const mayAsk = useMayAsk(dashboardId)
@@ -177,6 +179,8 @@ export function DashboardChat({
                 asks={!elsewhere && mayAsk}
                 panel={elsewhere ? null : panel}
                 justStarted={openId === startedId}
+                inDashboard
+                openThreadId={openThreadId}
               />
             )}
             {open.data !== undefined && elsewhere ? (

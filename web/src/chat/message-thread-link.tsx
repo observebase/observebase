@@ -1,35 +1,54 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
-import { agentRunLink, chatThreadLink } from "@/lib/links"
+import { chatThreadLink } from "@/lib/links"
+
+export type ThreadOpensIn =
+  | { kind: "chat" }
+  | { kind: "agent"; customAgentId: string }
+  | { kind: "dashboard" }
 
 type Props = {
   chatId: string
   messageId: string
-  customAgentId: string | undefined
+  opensIn: ThreadOpensIn
   className?: string
   "aria-label"?: string
   title?: string
-  children: ReactNode
+  children?: ReactNode
 }
 
 export function MessageThreadLink({
   chatId,
   messageId,
-  customAgentId,
-  children,
+  opensIn,
   ...rest
 }: Props) {
-  if (customAgentId === undefined) {
-    return (
-      <Link {...chatThreadLink(chatId, messageId)} {...rest}>
-        {children}
-      </Link>
-    )
+  switch (opensIn.kind) {
+    case "chat":
+      return <Link {...chatThreadLink(chatId, messageId)} {...rest} />
+    case "agent":
+      return (
+        <Link
+          to="/agents/custom/$customAgentId"
+          params={{ customAgentId: opensIn.customAgentId }}
+          search={{ thread: messageId }}
+          {...rest}
+        />
+      )
+    case "dashboard":
+      return (
+        <Link
+          from="/d/$dashboardId/{-$slug}"
+          to="."
+          search={(prev) => ({
+            ...prev,
+            tab: "chat",
+            chat: chatId,
+            open: messageId,
+          })}
+          {...rest}
+        />
+      )
   }
-  return (
-    <Link {...agentRunLink(customAgentId, messageId)} {...rest}>
-      {children}
-    </Link>
-  )
 }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type ReactNode, type Ref } from "react"
 import {
   ArrowLeftIcon,
   EllipsisIcon,
@@ -71,7 +71,9 @@ type ViewProps = {
   place: ThreadPlace
   parentLabel: string
   onClose?: () => void
+  back?: { label: string; onBack: () => void } | undefined
   headingId?: string
+  headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
@@ -260,39 +262,59 @@ function ThreadTabsBody({
 
 function PaneHeader({
   headingId,
+  headingRef,
   title,
-  subtitle,
   controls,
   place,
+  back,
   onClose,
 }: {
   headingId: string | undefined
+  headingRef: Ref<HTMLHeadingElement> | undefined
   title: string
-  subtitle: string
+  back: ViewProps["back"]
   controls: ThreadControls
   place: ThreadPlace
   onClose: (() => void) | undefined
 }) {
   return (
-    <header className="flex h-[50px] flex-none items-center gap-2 pr-3 pl-5">
-      <div className="min-w-0 flex-1">
-        <h2 id={headingId} className="truncate text-sm font-semibold">
-          {title}
-        </h2>
-        <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-      </div>
-      <ResolveButton controls={controls} size="sm" />
-      {place.kind !== "chat" ? null : (
-        <PlaceLink
-          place={place}
-          to="expand"
-          aria-label="Open as a page"
-          title="Open as a page"
-          className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))}
-        >
-          <Maximize2Icon aria-hidden="true" />
-        </PlaceLink>
+    <header
+      className={cn(
+        "mb-2.5 flex min-h-[50px] flex-none items-center gap-2 border-b pr-3",
+        back === undefined ? "pl-5" : "pl-3"
       )}
+    >
+      {back === undefined ? null : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={back.label}
+          title={back.label}
+          onClick={back.onBack}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+      )}
+      <h2
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        title={title}
+        className="min-w-0 flex-1 truncate text-sm font-semibold outline-none"
+      >
+        {title}
+      </h2>
+      <ResolveButton controls={controls} size="sm" />
+      <PlaceLink
+        place={place}
+        to="expand"
+        aria-label="Open as a page"
+        title="Open as a page"
+        className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))}
+      >
+        <Maximize2Icon aria-hidden="true" />
+      </PlaceLink>
       {onClose === undefined ? null : (
         <Button
           type="button"
@@ -437,7 +459,9 @@ export function ThreadView({
   place,
   parentLabel,
   onClose,
+  back,
   headingId,
+  headingRef,
   panel,
   quote,
   wake,
@@ -471,14 +495,20 @@ export function ThreadView({
       <>
         <PaneHeader
           headingId={headingId}
-          title="Thread"
-          subtitle={
-            root === undefined ? "" : threadTitle(root, state.rootRequest)
+          headingRef={headingRef}
+          title={
+            root === undefined
+              ? "Thread"
+              : threadTitle(root, state.rootRequest) || "Thread"
           }
+          back={back}
           controls={controls}
           place={place}
           onClose={onClose}
         />
+        {quote === undefined || quote === null ? null : (
+          <div className="flex-none px-5">{quote}</div>
+        )}
         {body}
       </>
     )

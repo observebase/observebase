@@ -3,9 +3,12 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
 import { loadProblemText } from "@/api/errors"
+import { ThreadPane } from "@/chat/thread/thread-pane"
+import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import { ThreadView } from "@/chat/thread/thread-view"
 import { useThreads, type ThreadWithMessages } from "@/comments/thread-queries"
-import { opensByDefault } from "@/components/dock/card-width"
+import { editWidth, opensByDefault } from "@/components/dock/card-width"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { LoadProblem } from "@/components/load-problem"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -245,6 +248,7 @@ function LoadedObservation({
 
   function onToggle() {
     if (panelShown) {
+      focusAfterToggle.current = "toggle"
       setPanelShown(false)
       return
     }
@@ -257,9 +261,33 @@ function LoadedObservation({
     setPanelShown(false)
   }
 
+  const otherPanels =
+    editing !== null
+      ? [editWidth.min]
+      : panelShown || inspecting || rca.open || moving
+        ? [rightPanelMin]
+        : []
+  const { at, foldsSidebar } = useThreadPlacement({ otherPanels })
+  const thread =
+    chatId === null || focusedThreadId === undefined
+      ? null
+      : {
+          chatId,
+          threadId: focusedThreadId,
+          place: {
+            kind: "observation" as const,
+            observationId: observation.id,
+            chatId,
+            threadId: focusedThreadId,
+          },
+          parentLabel: plainTitle(observation.title),
+          quote:
+            openBlock === undefined ? null : <BlockQuote block={openBlock} />,
+        }
+
   return (
     <>
-      {chatId === null || focusedThreadId === undefined ? (
+      {thread === null || at === "beside" ? (
         <>
           <ObservationHeader
             panel={{ shown: panelShown, onToggle, toggleRef }}
@@ -276,19 +304,20 @@ function LoadedObservation({
             onOpenThread={openThread}
             onHoverThread={setHoveredThread}
           />
+          {thread === null ? null : (
+            <ThreadPane
+              {...thread}
+              foldsSidebar={foldsSidebar}
+              onClose={() => onThreadChange(null)}
+            />
+          )}
         </>
       ) : (
         <ThreadView
-          key={focusedThreadId}
-          chatId={chatId}
-          threadId={focusedThreadId}
+          key={thread.threadId}
+          {...thread}
           placement="centre"
-          place={{ kind: "observation", observationId: observation.id }}
-          parentLabel={plainTitle(observation.title)}
           panel={{ label: "Observation", shown: panelShown, onToggle }}
-          quote={
-            openBlock === undefined ? null : <BlockQuote block={openBlock} />
-          }
         />
       )}
       {panelShown ? (

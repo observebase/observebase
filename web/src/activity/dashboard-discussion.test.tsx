@@ -1,4 +1,4 @@
-import { createRef, useState } from "react"
+import { createRef } from "react"
 import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -153,7 +153,7 @@ function renderDiscussion(props: Props = {}) {
       onSelectPanel={onSelectPanel}
       composerRef={composerRef}
       focusedThreadId={undefined}
-      openThread={{ id: undefined, onOpen: vi.fn(), onBack: vi.fn() }}
+      openThread={{ id: undefined, onOpen: vi.fn() }}
       zone={undefined}
       {...props}
     />,
@@ -614,30 +614,6 @@ describe("DashboardDiscussion", () => {
       })
     }
 
-    function OpensInPlace() {
-      const [open, setOpen] = useState<string | undefined>()
-      return (
-        <DashboardDiscussion
-          dashboardId="d1"
-          apiId="d1"
-          title="Checkout"
-          pinned={false}
-          madeBy={null}
-          panelId={null}
-          onScopeChange={vi.fn()}
-          onSelectPanel={vi.fn()}
-          composerRef={createRef()}
-          focusedThreadId={undefined}
-          openThread={{
-            id: open,
-            onOpen: setOpen,
-            onBack: () => setOpen(undefined),
-          }}
-          zone={undefined}
-        />
-      )
-    }
-
     it("lists a reply under its comment, with no card for a plain thread", async () => {
       serveApi(
         routes({
@@ -670,17 +646,17 @@ describe("DashboardDiscussion", () => {
       ).toBeNull()
     })
 
-    it("shows an asked thread as one card named by the answer, never by the comment", async () => {
+    it("shows an asked thread as one line named by the answer, never by the comment", async () => {
       serveApi(threadRoutes(() => false))
       const onOpen = vi.fn()
       const { user } = renderDiscussion({
-        openThread: { id: undefined, onOpen, onBack: vi.fn() },
+        openThread: { id: undefined, onOpen },
       })
       const list = await screen.findByRole("list", { name: "Discussion" })
       const card = await within(list).findByRole("button", {
         name: "Open thread: payment timed out after its 13:40 deploy",
       })
-      expect(card).toHaveTextContent("Ask in a thread · Answer")
+      expect(card).toHaveAccessibleDescription("Done")
       expect(
         within(list).getAllByText("Why did checkout 5xx jump?")
       ).toHaveLength(1)
@@ -689,43 +665,6 @@ describe("DashboardDiscussion", () => {
       ).toBeNull()
       await user.click(card)
       expect(onOpen).toHaveBeenCalledWith("m1")
-    })
-
-    it("opens the thread in the panel with the comment box and its Ask tick, and lists a reply sent there on the way back", async () => {
-      let posted = false
-      const { calls } = serveApi({
-        ...threadRoutes(() => posted),
-        "POST /threads/m1/messages": () => {
-          posted = true
-          return fixture(componentSchemas.ThreadSent, { to: "everyone" })
-        },
-      })
-      const { user } = renderAuthed(<OpensInPlace />, {
-        path: "/d/$dashboardId/{-$slug}",
-        url: "/d/d1",
-      })
-      await screen.findByRole("list", { name: "Discussion" })
-      await user.click(
-        await screen.findByRole("button", {
-          name: "Open thread: payment timed out after its 13:40 deploy",
-        })
-      )
-      expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
-      const tick = await screen.findByRole("checkbox", { name: "Ask" })
-      expect(tick).not.toBeChecked()
-      expect(screen.queryByRole("button", { name: /^Model:/ })).toBeNull()
-      await user.type(
-        screen.getByRole("textbox", { name: "Message" }),
-        "Rolled back{Enter}"
-      )
-      await waitFor(() =>
-        expect(calls("POST", "/threads/m1/messages")).toHaveLength(1)
-      )
-      await user.click(
-        screen.getByRole("button", { name: "Back to discussion" })
-      )
-      const list = await screen.findByRole("list", { name: "Discussion" })
-      expect(await within(list).findByText("Rolled back")).toBeVisible()
     })
   })
 })

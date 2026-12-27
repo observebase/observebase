@@ -1,6 +1,8 @@
 import { screen, waitFor } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { useSidebarStore } from "@/shell/sidebar-store"
+import { screenWidth } from "@/test/screen-width"
 import { routes, request } from "@/test/thread-fixtures"
 import { problem, renderApp } from "@/test/web-app"
 
@@ -20,7 +22,78 @@ function card(kind: string, id: string, title: string, links: string[][] = []) {
   }
 }
 
+const title = "payment timed out after its 13:40 deploy"
+
+function sidebarWidth(): string {
+  return screen.getByRole("navigation", { name: "Main" }).style.width
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  useSidebarStore.setState(useSidebarStore.getInitialState())
+})
+
 describe("chat with a thread beside it", () => {
+  it("folds the sidebar only while the thread has no other room, and never saves that", async () => {
+    vi.stubGlobal("innerWidth", 1220)
+    screenWidth(1220)
+    useSidebarStore.setState({ width: 320 })
+    const { user } = renderApp("/chats/c1", { routes: routes(request()) })
+    const line = await screen.findByRole("link", { name: /^Open thread:/ })
+    expect(sidebarWidth()).toBe("320px")
+    await user.click(line)
+    expect(
+      await screen.findByRole("complementary", { name: title })
+    ).toBeVisible()
+    expect(line).toBeVisible()
+    expect(sidebarWidth()).toBe("52px")
+    expect(useSidebarStore.getState().collapsed).toBe(false)
+    expect(localStorage.getItem("observebase-sidebar-collapsed")).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Close thread" }))
+    await waitFor(() => expect(sidebarWidth()).toBe("320px"))
+    expect(line).toHaveFocus()
+  })
+
+  it("leaves the sidebar open when everything fits", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    screenWidth(1440)
+    renderApp("/chats/c1/t/m1", { routes: routes(request()) })
+    expect(
+      await screen.findByRole("complementary", { name: title })
+    ).toBeVisible()
+    expect(sidebarWidth()).toBe("248px")
+  })
+
+  it("puts the thread in the place of the chat in a narrow window, with a way back", async () => {
+    vi.stubGlobal("innerWidth", 940)
+    const { user, router } = renderApp("/chats/c1/t/m1", {
+      routes: routes(request()),
+    })
+    expect(
+      await screen.findByRole("heading", { level: 1, name: title })
+    ).toBeVisible()
+    expect(screen.queryByRole("link", { name: /^Open thread:/ })).toBeNull()
+    await user.click(
+      screen.getByRole("link", { name: "Back to Checkout incident" })
+    )
+    expect(
+      await screen.findByRole("link", { name: /^Open thread:/ })
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe("/chats/c1")
+  })
+
+  it("fills the page with the thread on a phone", async () => {
+    vi.stubGlobal("innerWidth", 390)
+    screenWidth(390)
+    renderApp("/chats/c1/t/m1", { routes: routes(request()) })
+    expect(
+      await screen.findByRole("link", { name: "Back to Checkout incident" })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /^Open thread:/ })).toBeNull()
+    expect(screen.queryByRole("complementary", { name: title })).toBeNull()
+  })
+
   it("keeps the chat mounted when the thread opens and closes", async () => {
     const { user, router } = renderApp("/chats/c1", {
       routes: routes(request()),
@@ -31,7 +104,9 @@ describe("chat with a thread beside it", () => {
     const row = card.closest("article")
     expect(row).not.toBeNull()
     await user.click(card)
-    expect(await screen.findByRole("heading", { name: "Thread" })).toBeVisible()
+    expect(
+      await screen.findByRole("heading", { level: 2, name: title })
+    ).toBeVisible()
     expect(router.state.location.pathname).toBe("/chats/c1/t/m1")
     expect(row?.isConnected).toBe(true)
     await user.click(screen.getByRole("button", { name: "Close thread" }))

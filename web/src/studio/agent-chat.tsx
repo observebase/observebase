@@ -76,15 +76,19 @@ function MessagesSkeleton() {
 function AgentMessages({
   agent,
   chatId,
+  openThreadId,
 }: {
   agent: CustomAgent
   chatId: string
+  openThreadId: string | undefined
 }) {
   const { query, messages } = useChatMessages(chatId)
   const list = useRef<HTMLDivElement>(null)
   const today = useToday()
   const [target, setTarget] = useState<string | null>(null)
-  if (query.data !== undefined && target === null) setTarget("")
+  if (query.data !== undefined && target === null) {
+    setTarget(openThreadId ?? "")
+  }
   useChatScroll(list, target)
   if (query.isError && query.data === undefined) {
     return (
@@ -143,6 +147,7 @@ function AgentMessages({
               chatId={chatId}
               message={row.entry.message}
               highlighted={false}
+              threadOpen={row.entry.message.id === openThreadId}
               latest={row.entry.message === messages.at(-1)}
               agent={{
                 customAgentId: agent.id,
@@ -286,11 +291,21 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
   )
 }
 
-export function AgentChat({ agent }: { agent: CustomAgent }) {
+export function AgentChat({
+  agent,
+  openThreadId,
+}: {
+  agent: CustomAgent
+  openThreadId?: string | undefined
+}) {
   if (agent.chat_id === null) return null
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[820px] flex-col">
-      <AgentMessages agent={agent} chatId={agent.chat_id} />
+      <AgentMessages
+        agent={agent}
+        chatId={agent.chat_id}
+        openThreadId={openThreadId}
+      />
       <AgentAskDock agent={agent} />
     </div>
   )

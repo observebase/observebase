@@ -174,9 +174,10 @@ describe("ChatPage", () => {
       name: "Open thread: Deploy raised latency",
     })
     expect(card).toHaveAttribute("href", "/chats/c1/t/m1")
-    const row = card.closest("article")
-    await waitFor(() => expect(row).toHaveTextContent("Finding"))
-    expect(row).toHaveTextContent("3 replies · last 2 min ago")
+    expect(card).toHaveAccessibleDescription("Done")
+    expect(card).not.toHaveAttribute("aria-current")
+    act(() => card.focus())
+    expect(await screen.findByText("3 replies · last 2 min ago")).toBeVisible()
   })
 
   it("offers the dashboard a build saved from its digest", async () => {
@@ -200,12 +201,11 @@ describe("ChatPage", () => {
       "GET /runs/r2": { request: request({ id: "r2" }) },
     })
     await renderSignedIn(<ChatPage chatId="c1" />)
-    const card = await screen.findByRole("link", {
+    const line = await screen.findByRole("link", {
       name: "Open thread: Deploy raised latency",
     })
-    await waitFor(() =>
-      expect(card.closest("article")).toHaveTextContent("Finding")
-    )
+    act(() => line.focus())
+    await screen.findByRole("group", { name: "About Deploy raised latency" })
     expect(screen.queryByRole("link", { name: "Open dashboard" })).toBeNull()
   })
 
@@ -244,9 +244,11 @@ describe("ChatPage", () => {
     const card = await screen.findByRole("link", {
       name: "Open thread: Why is checkout slow?",
     })
-    await waitFor(() =>
-      expect(card).toHaveTextContent("Reading cart traces from 13:30 to 14:00")
-    )
+    expect(card).toHaveAccessibleDescription("Working")
+    act(() => card.focus())
+    expect(
+      await screen.findByText("Reading cart traces from 13:30 to 14:00")
+    ).toBeVisible()
   })
 
   it("applies a proposal from its digest", async () => {

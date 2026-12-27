@@ -1034,7 +1034,7 @@ describe("block threads on the observation page", () => {
     expect(text.closest("blockquote")).not.toBeNull()
   })
 
-  it("hides and shows the panel from the thread's top row", async () => {
+  it("brings the discussion back beside the thread when the page is hidden", async () => {
     fakeApi(heldThread)
     const { user } = await renderSignedIn(
       threadPage({ focusedThreadId: "m1" }),
@@ -1048,8 +1048,31 @@ describe("block threads on the observation page", () => {
       screen.queryByRole("complementary", { name: "Observation" })
     ).toBeNull()
     expect(
-      await screen.findByRole("button", { name: "Observation panel, hidden" })
+      await screen.findByRole("list", { name: "Discussion" })
     ).toBeVisible()
+    expect(screen.getByRole("button", { name: "Observation" })).toHaveFocus()
+    expect(screen.getByRole("button", { name: "Close thread" })).toBeVisible()
+  })
+
+  it("keeps the discussion beside the thread and the page when all three fit", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    fakeApi(heldThread)
+    const onThreadChange = vi.fn()
+    const { user } = await renderSignedIn(
+      threadPage({ focusedThreadId: "m1", onThreadChange }),
+      { url: "/o/o1?thread=m1" }
+    )
+    const feed = await screen.findByRole("list", { name: "Discussion" })
+    expect(
+      within(feed).getByRole("button", { name: `Open the thread on ${title}` })
+    ).toHaveAttribute("aria-current", "true")
+    expect(
+      screen.getByRole("complementary", { name: "Observation" })
+    ).toBeVisible()
+    await user.click(
+      await screen.findByRole("button", { name: "Close thread" })
+    )
+    expect(onThreadChange).toHaveBeenCalledWith(null)
   })
 
   it("highlights a block while its digest card is hovered", async () => {

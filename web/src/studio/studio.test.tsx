@@ -243,20 +243,18 @@ describe("Custom agent page", () => {
     expect(rows[1]).toHaveTextContent("Event trigger")
   })
 
-  it("hangs each run below its message as a digest that opens the run with the panel", async () => {
+  it("hangs each run below its message as a line that opens the thread on the same page", async () => {
     const { user, router } = app(`/agents/custom/${agentId}`, pageRoutes())
     const card = await screen.findByRole("link", {
       name: `Open thread: ${wakeTitle}`,
     })
     expect(card).toHaveAttribute(
       "href",
-      `/agents/custom/${agentId}/runs/${wakeId}`
+      `/agents/custom/${agentId}?thread=${wakeId}`
     )
     await user.click(card)
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(
-        `/agents/custom/${agentId}/runs/${wakeId}`
-      )
+      expect(router.state.location.search).toEqual({ thread: wakeId })
     })
     expect(
       await screen.findByRole("button", { name: "Observation panel, shown" })
@@ -270,6 +268,32 @@ describe("Custom agent page", () => {
       return found
     })
     expect(current).toHaveTextContent(wakeTitle)
+    await user.click(
+      screen.getByRole("link", { name: "Back to Checkout watcher" })
+    )
+    expect(
+      await screen.findByRole("region", { name: "Conversation" })
+    ).toBeVisible()
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it("keeps the agent's chat beside an open thread when the panels fit", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const { user, router } = app(
+      `/agents/custom/${agentId}?thread=${wakeId}`,
+      pageRoutes()
+    )
+    const pane = await screen.findByRole("complementary", { name: wakeTitle })
+    expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
+    expect(
+      screen.getByRole("complementary", { name: "Checkout watcher" })
+    ).toBeVisible()
+    expect(
+      await screen.findByRole("link", { name: `Open thread: ${wakeTitle}` })
+    ).toHaveAttribute("aria-current")
+    await user.click(within(pane).getByRole("button", { name: "Close thread" }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(screen.queryByRole("complementary", { name: wakeTitle })).toBeNull()
   })
 
   it("keeps the run page's tab in the address so it survives a reload", async () => {

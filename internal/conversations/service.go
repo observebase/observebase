@@ -20,6 +20,7 @@ type Service struct {
 	answers      *answerReads
 	chats        ChatGate
 	a2a          A2AAgents
+	customAgents CustomAgents
 	choices      AgentChoices
 	agentChats   AgentChatReader
 }

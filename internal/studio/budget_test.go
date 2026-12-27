@@ -278,7 +278,7 @@ func TestARunOnAPausedAgentStartsNothingAndSaysWhy(t *testing.T) {
 				t.Errorf("message %q, want %q", err.Error(), want)
 			}
 			var gone *revisions.CustomAgentRefusal
-			if err := e.service.Admit(t.Context(), agent.ID); !errors.As(err, &gone) {
+			if err := e.admitOwn(agent.ID); !errors.As(err, &gone) {
 				t.Errorf("admit: %v, want a refusal", err)
 			}
 			if len(e.runs.started) != 0 {
@@ -295,7 +295,7 @@ func TestAdmitRefusesAnAgentOverItsMonthlyBudget(t *testing.T) {
 	e.spend(agent, "succeeded", `{"cost_usd":2,"model_calls":3}`, "", june.Add(-time.Hour))
 
 	var refusal *revisions.CustomAgentRefusal
-	if err := e.service.Admit(t.Context(), agent.ID); !errors.As(err, &refusal) {
+	if err := e.admitOwn(agent.ID); !errors.As(err, &refusal) {
 		t.Fatalf("admit: %v, want a refusal", err)
 	}
 	if got, _ := e.service.Get(t.Context(), e.users["Ed"], e.id(agent)); got.State != StatePausedBudget {
@@ -475,7 +475,7 @@ func TestARunIsAdmittedOnWhatWasSpentNotOnWhatQueuedRunsHold(t *testing.T) {
 	e.spend(agent, "succeeded", `{"cost_usd":1,"model_calls":3}`, "", june.Add(-time.Hour))
 	e.run(agent, runSpec{status: "queued", created: june.Add(-time.Minute), cap: 1})
 
-	if err := e.service.Admit(t.Context(), agent.ID); err != nil {
+	if err := e.admitOwn(agent.ID); err != nil {
 		t.Errorf("a run holding the last dollar was refused for its own hold: %v", err)
 	}
 	if got, _ := e.service.Get(t.Context(), e.users["Ed"], e.id(agent)); got.State != StateActive || got.SpentUSD != 1 {

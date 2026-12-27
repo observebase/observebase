@@ -1257,7 +1257,7 @@ func (q *Queries) LatestRunsForComments(ctx context.Context, commentIds []pgtype
 
 const listCustomAgentRuns = `-- name: ListCustomAgentRuns :many
 SELECT id, state, created_at, finished_at, failure_code FROM runs
-WHERE agent_id = $1::uuid
+WHERE agent_id = $1::uuid AND input #> '{scope,agent}' IS NOT NULL AND input #> '{scope,agent,asked}' IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT $2
 `

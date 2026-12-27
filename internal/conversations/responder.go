@@ -111,6 +111,21 @@ func (s *Service) AgentChoicesWith(choices AgentChoices) {
 	s.choices = choices
 }
 
+type CustomAgents interface {
+	AskRunScope(ctx context.Context, by auth.Principal, id pgtype.UUID) (revisions.AgentScope, error)
+}
+
+func (s *Service) CustomAgentsWith(agents CustomAgents) {
+	s.customAgents = agents
+}
+
+func (s *Service) askRunScope(ctx context.Context, by auth.Principal, agent pgtype.UUID) (revisions.AgentScope, error) {
+	if s.customAgents == nil {
+		return revisions.AgentScope{}, revisions.ErrAssigneeUnavailable
+	}
+	return s.customAgents.AskRunScope(ctx, by, agent)
+}
+
 func (s *Service) chosenAgent(ctx context.Context, by auth.Principal, ref AgentRef, purpose agentsview.Purpose) (dbsqlc.GetResponderAgentRow, error) {
 	if !slices.Contains(agentKinds, ref.Kind) || !ref.ID.Valid {
 		return dbsqlc.GetResponderAgentRow{}, errInvalidResponder
@@ -205,7 +220,11 @@ func (s *Service) responderRun(ctx context.Context, by auth.Principal, agent dbs
 	}
 	chosen := revisions.ChosenAgent{Kind: agent.Kind, ID: agent.ID, Name: agent.Name, Assignee: assignee}
 	if agent.Kind == AgentKindCustom {
-		ctx = revisions.WithPickedAgent(ctx, agent.ID)
+		scope, err := s.askRunScope(ctx, by, agent.ID)
+		if err != nil {
+			return ctx, chosen, err
+		}
+		return revisions.WithAgent(revisions.WithPickedAgent(ctx, agent.ID), scope), chosen, nil
 	}
 	if agent.Kind != AgentKindA2A {
 		return ctx, chosen, nil

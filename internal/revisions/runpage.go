@@ -51,12 +51,13 @@ func (s *Service) pageOf(ctx context.Context, by auth.Principal, ids ...pgtype.U
 	}
 }
 
-func (s *Service) MayReadRun(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error) {
-	_, _, err := s.pageOf(ctx, by, id).resolve(id)
+func (s *Service) MayReadWholeRun(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error) {
+	page := s.pageOf(ctx, by, id)
+	row, _, err := page.resolve(id)
 	if errors.Is(err, ErrRequestNotFound) {
 		return false, nil
 	}
-	return err == nil, err
+	return err == nil && page.view(row) == viewFull, err
 }
 
 func (s *Service) ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error) {

@@ -48,7 +48,7 @@ var (
 )
 
 type Runs interface {
-	MayReadRun(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error)
+	MayReadWholeRun(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error)
 }
 
 type Request struct {
@@ -246,7 +246,7 @@ func (s *Service) visible(ctx context.Context, by auth.Principal, row dbsqlc.Act
 	case !row.RunID.Valid:
 		return true, nil
 	}
-	return s.runs.MayReadRun(ctx, by, row.RunID)
+	return s.runs.MayReadWholeRun(ctx, by, row.RunID)
 }
 
 func requestedBy(by auth.Principal, row dbsqlc.ActionRequest) bool {

@@ -120,7 +120,155 @@ describe("pageAt", () => {
   })
 })
 
+type Save = readonly string[]
+
+function changeOf(change: string, minute: number, version: number) {
+  const [, sign, id = "", position] = /^([+-])(\w+)@(\d+)$/.exec(change) ?? []
+  return saved(id, version, minute, {
+    removed: sign === "-",
+    position: Number(position),
+    state: id === "asked" ? "requested" : "live",
+  })
+}
+
+function versionsOf(saves: readonly Save[]): BlockVersion[] {
+  const latest = new Map<string, number>()
+  return saves
+    .map((save, index) =>
+      save.map((change) => {
+        const id = change.slice(1, change.indexOf("@"))
+        const version = (latest.get(id) ?? 0) + 1
+        latest.set(id, version)
+        return changeOf(change, index * 10, version)
+      })
+    )
+    .reverse()
+    .flat()
+}
+
+const created: Save = ["+a@0", "+b@1", "+c@2", "+d@3"]
+
+describe("the page at a moment", () => {
+  it.each<{
+    name: string
+    before?: readonly Save[]
+    after: readonly Save[]
+    now: string
+    want: string
+  }>([
+    {
+      name: "one save removes two blocks from the top down",
+      after: [["-a@0", "-c@2"]],
+      now: "b d",
+      want: "a b c d",
+    },
+    {
+      name: "one save removes two blocks from the bottom up",
+      after: [["-c@2", "-a@0"]],
+      now: "b d",
+      want: "a b c d",
+    },
+    {
+      name: "several saves remove blocks",
+      after: [["-b@1"], ["-a@0", "-d@2"], ["-c@0"]],
+      now: "",
+      want: "a b c d",
+    },
+    {
+      name: "the page was put together in several saves",
+      before: [["+x@0"], ["+y@2"]],
+      after: [["-a@1", "-y@2"]],
+      now: "x b c d",
+      want: "x a y b c d",
+    },
+    {
+      name: "a block was added above before one was removed",
+      after: [["+new@0"], ["-b@2"]],
+      now: "new a c d",
+      want: "a b c d",
+    },
+    {
+      name: "a block was removed before one was added above",
+      after: [["-b@1"], ["+new@0"]],
+      now: "new a c d",
+      want: "a b c d",
+    },
+    {
+      name: "one save adds a block above the one it removes",
+      after: [["+new@0", "-c@2"]],
+      now: "new a b d",
+      want: "a b c d",
+    },
+    {
+      name: "a block came and went",
+      after: [["+new@1"], ["-c@3"], ["-new@1"]],
+      now: "a b d",
+      want: "a b c d",
+    },
+    {
+      name: "a block moved after one was removed",
+      after: [["-b@1"]],
+      now: "d a c",
+      want: "d b a c",
+    },
+    {
+      name: "a requested block came between",
+      after: [["+asked@2"], ["-a@0", "-d@4"]],
+      now: "b asked c",
+      want: "a b c d",
+    },
+    {
+      name: "a removal has a place past the end of the page",
+      after: [["-d@40"]],
+      now: "a b c",
+      want: "a b c d",
+    },
+  ])("has the order that a restore gives: $name", (c) => {
+    const { before = [], after, now, want } = c
+    const versions = versionsOf([created, ...before, ...after])
+    const blocks = now
+      .split(" ")
+      .filter((id) => id !== "")
+      .map((id, position) => onPage(id, position))
+    const page = pageAt(versions, blocks, momentAt(versions, after.length))
+    expect(page.map(({ id }) => id).join(" ")).toBe(want)
+  })
+
+  it("does not undo what came before an edit", () => {
+    const versions = [saved("a", 2, 30), ...versionsOf([created, ["-b@1"]])]
+    const blocks = ["a", "c", "d"].map(onPage)
+    expect(drawn(versions, blocks, 0)).toEqual([
+      "a: 1 to 2",
+      "c: 1 to 1",
+      "d: 1 to 1",
+    ])
+  })
+
+  it("keeps the blocks that a moment removed beside the ones it added", () => {
+    const versions = versionsOf([
+      created,
+      ["+new@1", "-b@1", "-d@3"],
+      ["-a@0", "+top@0"],
+    ])
+    const blocks = ["top", "new", "c"].map(onPage)
+    expect(drawn(versions, blocks, 1)).toEqual([
+      "a: 1 to 1",
+      "b: 1 to -",
+      "new: - to 1",
+      "c: 1 to 1",
+      "d: 1 to -",
+    ])
+  })
+})
+
 describe("needsOlder", () => {
+  it("is true while the moment may go on in an entry that is not loaded", () => {
+    const versions = [saved("a", 2, 30), saved("a", 1, 20)]
+    const blocks = [onPage("a", 0)]
+    expect(needsOlder(versions, blocks, momentAt(versions, 0))).toBe(false)
+    expect(needsOlder(versions, blocks, momentAt(versions, 1))).toBe(true)
+  })
+
   it("is true while the content of a block at that time is not loaded", () => {
     const versions = [saved("a", 3, 30), saved("b", 1, 0)]
     const blocks = [onPage("a", 0), onPage("b", 1)]

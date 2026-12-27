@@ -39,7 +39,7 @@ func (a *Asks) postWithoutRun(ctx context.Context, by auth.Principal, chat dbsql
 	}
 	var posted Posted
 	err = a.service.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		if _, err := q.TouchChat(ctx, dbsqlc.TouchChatParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
+		if _, err := revisions.WriteInChat(ctx, q, dbsqlc.TouchChatParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
 			return &StartFailure{Err: ownerRefusal(ctx, q, by, chatID, err)}
 		}
 		root, err := privateThreadRoot(ctx, q, chatID, in.ThreadID)

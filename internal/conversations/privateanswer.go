@@ -62,7 +62,7 @@ func (a *Asks) answerWaiting(ctx context.Context, q *dbsqlc.Queries, by auth.Pri
 	if err != nil {
 		return Posted{}, fmt.Errorf("chat owner id: %w", err)
 	}
-	if _, err := q.TouchChat(ctx, dbsqlc.TouchChatParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
+	if _, err := revisions.WriteInChat(ctx, q, dbsqlc.TouchChatParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
 		return Posted{}, &StartFailure{Err: ownerRefusal(ctx, q, by, chatID, err)}
 	}
 	posted, err := a.resumeAsked(ctx, q, by, chatID, agent, in)

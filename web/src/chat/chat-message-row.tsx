@@ -36,6 +36,7 @@ import { chatKeys } from "@/api/keys"
 import { queryText } from "@/conversation/context-refs"
 
 import { isWorking, type ChatMessage } from "./chat-messages"
+import { HiddenRunRow } from "./hidden-run-row"
 import { InlineAnswer } from "./inline-answer"
 import { LiveRun } from "./run-line"
 import { RunMessageActions } from "./run-message-actions"
@@ -279,6 +280,15 @@ function PendingAnswer({
 
 export function ChatMessageRow(props: ChatMessageRowProps) {
   const { message } = props
+  if (message.automated?.result_hidden === true) {
+    return (
+      <HiddenRunRow
+        message={message}
+        automated={message.automated}
+        highlighted={props.highlighted}
+      />
+    )
+  }
   const row = <MessageRow {...props} />
   if (message.run === null || !awaitsAnswer(message)) return row
   return (
@@ -314,6 +324,7 @@ function MessageRow({
   const named = !isObserverActor(message.actor)
   const run = message.run
   const queryKey = chatKeys.messages(chatId)
+  const threadChatId = message.automated === null ? chatId : message.chat_id
   const [pick, setPick] = useState<VersionPick | null>(null)
   const newest = useQuery({
     ...observebaseRequestQuery(run?.id ?? ""),
@@ -348,7 +359,7 @@ function MessageRow({
         size="icon-sm"
         className={messageActionClass}
       />
-      {threadId !== undefined ? null : (
+      {threadId !== undefined || message.automated !== null ? null : (
         <MessageThreadLink
           chatId={chatId}
           messageId={message.id}
@@ -366,7 +377,7 @@ function MessageRow({
       <CopyMessageLink
         link={
           threadId === undefined
-            ? chatMessagePath(chatId, message.id)
+            ? chatMessagePath(threadChatId, message.id)
             : threadPath(chatId, threadId)
         }
       />
@@ -375,7 +386,7 @@ function MessageRow({
   const digest =
     message.thread === null || threadId !== undefined ? null : (
       <MessageThreadLine
-        chatId={chatId}
+        chatId={threadChatId}
         message={message}
         open={threadOpen}
         opensIn={opensIn}

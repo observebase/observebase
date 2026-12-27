@@ -25,6 +25,7 @@ const (
 type readableChats struct {
 	mu      sync.Mutex
 	ownedBy map[string]string
+	feeds   map[string]revisions.AgentFeed
 	err     error
 }
 
@@ -44,6 +45,18 @@ func (r *readableChats) CanReadChat(_ context.Context, by auth.Principal, id pgt
 		return revisions.ErrChatNotFound
 	}
 	return nil
+}
+
+func (r *readableChats) AgentFeed(_ context.Context, by auth.Principal, _ pgtype.UUID) (revisions.AgentFeed, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.feeds[by.ID], nil
+}
+
+func (r *readableChats) showFeed(by auth.Principal, feed revisions.AgentFeed) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.feeds[by.ID] = feed
 }
 
 func (e *env) chatStream(owned *readableChats, configure func(*ChatHandler)) *httptest.Server {

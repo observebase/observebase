@@ -273,7 +273,7 @@ func newWorld(t *testing.T, extra []datasource.Instance, opts ...worldOption) *w
 	searches := savedsearches.New(d.DB, access, registry, linkBase, logger)
 	objectKinds := objects.New(slices.Concat(
 		dash.Objects(), obs.Objects(), props.Objects(), entries.Objects(), answerSvc.Objects(), searches.Objects(),
-		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(), alerts.New(d.DB, access).Objects(),
+		registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), customAgents.Objects(), alerts.New(d.DB, access).Objects(), runs.Objects(),
 	)...)
 	runs.ObjectsWith(objectKinds)
 	deps := tools.Deps{

@@ -5,12 +5,14 @@ import remarkGfm from "remark-gfm"
 import remarkParse from "remark-parse"
 import { unified } from "unified"
 
+import { escapePlainWords } from "./plain-words"
 import { textExtensions } from "./text-extensions"
 
 const parser = unified().use(remarkParse).use(remarkGfm)
 const writer = new MarkdownManager({
   extensions: [Document, ...textExtensions],
 })
+Object.assign(writer, { encodeTextForMarkdown: (text: string) => text })
 
 type Tree = {
   type: string
@@ -41,7 +43,10 @@ export function sameMeaning(a: string, b: string): boolean {
 
 export function writeNodes(nodes: JSONContent[]): string {
   return writer
-    .serialize({ type: "doc", content: nodes })
+    .serialize({
+      type: "doc",
+      content: nodes.map((node) => escapePlainWords(node)),
+    })
     .replace(/^\n+|\n+$/g, "")
 }
 

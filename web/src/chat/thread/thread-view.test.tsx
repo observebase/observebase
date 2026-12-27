@@ -8,6 +8,7 @@ import { TitleHostContext } from "@/shell/top-row-title"
 import { fixture } from "@/test/api-fixtures"
 import { must } from "@/test/must"
 import { pageOf } from "@/test/paged"
+import { observerActor, runQuestion } from "@/test/run-question"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
 import {
   chatReply,
@@ -170,6 +171,35 @@ describe("thread in the right pane", () => {
       body: "Which region? @observer",
       to: "agent",
     })
+  })
+
+  it("shows the question of a run in a shared thread as a card", async () => {
+    const question = runQuestion({ can_answer: false })
+    fakeApi({
+      ...sharedRoutes(
+        request({
+          state: "input_required",
+          question,
+          requested_by: { kind: "user", id: "u9", name: "Priya Shah" },
+        }),
+        {},
+        [
+          fixture(componentSchemas.Message, {
+            ...reply(),
+            actor: observerActor,
+            question,
+          }),
+        ]
+      ),
+      "GET /agents": fixture(componentSchemas.AgentsOverview, { agents: [] }),
+    })
+    await renderSignedIn(pane())
+    expect(
+      await screen.findByRole("group", {
+        name: "Observer asks Priya Shah Waiting on Priya Shah",
+      })
+    ).toBeVisible()
+    expect(screen.getByText(/^Paused/)).toBeVisible()
   })
 
   it.each([

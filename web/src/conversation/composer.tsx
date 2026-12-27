@@ -545,7 +545,11 @@ function ComposerBox({
       aria-label={label}
       value={model.text}
       rows={full && !narrow ? rows : 1}
-      placeholder={model.messagePlaceholder ?? placeholder}
+      placeholder={
+        model.answering
+          ? placeholder
+          : (model.messagePlaceholder ?? placeholder)
+      }
       readOnly={model.pending}
       disabled={unavailable}
       aria-invalid={

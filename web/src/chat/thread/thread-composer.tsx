@@ -131,17 +131,13 @@ function ChatThreadComposer({
   placeholder,
 }: ThreadComposerProps) {
   const { chat, request } = state
-  const working = threadWorking(request)
+  const question = state.root?.thread?.question ?? null
+  const queues = threadWorking(request) && question === null
   const model = useComposer({
     subject: chatSubject(chat),
-    place: chatThreadPlace(
-      chatId,
-      threadId,
-      place,
-      state.root?.thread?.question ?? null
-    ),
+    place: chatThreadPlace(chatId, threadId, place, question),
     gate: ungated,
-    queues: working,
+    queues,
     queued: state.root?.thread?.queued_turn,
     runningRequestId: useOwnRunningRequest(request),
     onSent: useRefreshThread(chatId, threadId),

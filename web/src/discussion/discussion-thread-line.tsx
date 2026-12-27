@@ -6,6 +6,7 @@ import type { ThreadLineState } from "@/chat/thread/thread-line-state"
 import { cardQuery } from "@/comments/thread-link-card"
 import type { ThreadWithMessages } from "@/comments/thread-queries"
 import { useNow } from "@/components/relative-time"
+import { waitingWords } from "@/question/question-model"
 
 import { firstReplyLine, type BlockRef } from "./discussion-model"
 import { threadDigest } from "./thread-digest"
@@ -25,9 +26,14 @@ type Props = {
 function lineWords(
   state: ThreadLineState,
   resolved: boolean,
-  replies: string | null
+  replies: string | null,
+  messages: ThreadWithMessages["messages"]
 ): string | null {
-  if (state === "waiting") return "Waiting on you"
+  if (state === "waiting") {
+    return waitingWords(
+      messages.find(({ question }) => question?.state === "open")?.question
+    )
+  }
   if (state === "failed") return "Failed"
   if (state === "working") return null
   if (resolved) return "Resolved"
@@ -60,7 +66,7 @@ export function DiscussionThreadLine({
       title={title}
       label={label}
       state={state}
-      words={lineWords(state, thread.status === "resolved", replies)}
+      words={lineWords(state, thread.status === "resolved", replies, messages)}
       open={open}
       trigger={
         onOpen === undefined ? null : (

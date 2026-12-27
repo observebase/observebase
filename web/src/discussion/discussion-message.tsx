@@ -8,6 +8,7 @@ import { isOwnMessage } from "@/chat/message-model"
 import type { MentionUser } from "@/comments/mentions"
 import { MessageReactions } from "@/comments/message-reactions"
 import { MessageText } from "@/comments/message-text"
+import { QuestionSlot } from "@/question/question-slot"
 import type {
   Message,
   Thread,
@@ -126,14 +127,18 @@ export function DiscussionMessage({
           onShow={() => blocks?.onShow(block.id)}
         />
       )}
-      <MessageText
-        message={message}
-        users={users}
-        target={target}
-        queryKey={queryKey}
-        root={message.is_root}
-        bodyHidden={answerCoversBody(message, answer)}
-      />
+      {message.question != null ? (
+        <QuestionSlot question={message.question} agent={message.actor.label} />
+      ) : (
+        <MessageText
+          message={message}
+          users={users}
+          target={target}
+          queryKey={queryKey}
+          root={message.is_root}
+          bodyHidden={answerCoversBody(message, answer)}
+        />
+      )}
     </>
   )
   const attached = (
@@ -226,7 +231,9 @@ export function DiscussionMessage({
         />
       )}
       {waiting}
-      {answer !== null || message.actor.run_id === null ? null : (
+      {answer !== null ||
+      message.question != null ||
+      message.actor.run_id === null ? null : (
         <FailedRun runId={message.actor.run_id} />
       )}
       {attached}

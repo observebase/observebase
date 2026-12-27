@@ -37,10 +37,15 @@ export function threadDigest({
   const agent =
     asking?.run == null ? answer?.by.label : askedAgentName(asking, asking.run)
   if (agent === undefined) return null
+  const waits = messages.some(({ question }) => question?.state === "open")
   const answerTitle = answer?.shown.finding.title ?? ""
   return {
     title: answerTitle === "" ? `Asked ${agent}` : answerTitle,
-    state: answer === undefined ? askedState(asking?.run) : "done",
+    state: waits
+      ? "waiting"
+      : answer === undefined
+        ? askedState(asking?.run)
+        : "done",
     runId: answer?.shown.finding.agent_request_id ?? asking?.run?.id ?? null,
   }
 }

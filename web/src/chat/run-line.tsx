@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon, PauseIcon } from "lucide-react"
 
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { RunStopButton } from "@/observebase/request-actions"
@@ -6,7 +6,7 @@ import { useRunEvents } from "@/observebase/use-run-events"
 
 import { durationText } from "./message-model"
 import { useSecondClock } from "./run-duration"
-import { answerLineText, liveLineText } from "./thread/thread-model"
+import { answerLineText, isPaused, liveLineText } from "./thread/thread-model"
 
 export function RunLine({
   kind,
@@ -57,9 +57,10 @@ export function LiveRun({
   onOpen?: (() => void) | undefined
 }) {
   useRunEvents(request)
-  const now = useSecondClock()
+  const paused = isPaused(request)
+  const now = useSecondClock(!paused)
   const elapsed =
-    request.started_at === null
+    paused || request.started_at === null
       ? null
       : durationText(request.started_at, new Date(now).toISOString())
   const line = liveLineText(request)
@@ -76,10 +77,14 @@ export function LiveRun({
       role="status"
       className="flex min-h-7 min-w-0 items-center gap-2 text-sm text-muted-foreground"
     >
-      <span
-        aria-hidden="true"
-        className="size-2 flex-none rounded-full bg-primary motion-safe:animate-pulse"
-      />
+      {paused ? (
+        <PauseIcon aria-hidden="true" className="size-3 flex-none" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="size-2 flex-none rounded-full bg-primary motion-safe:animate-pulse"
+        />
+      )}
       {onOpen === undefined ? (
         <span className="flex min-w-0 items-center gap-2">{content}</span>
       ) : (

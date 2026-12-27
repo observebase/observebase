@@ -46,6 +46,7 @@ import {
 } from "./thread-controls"
 import { ThreadEvidence } from "./thread-evidence"
 import {
+  isPaused,
   runAtText,
   tabAriaLabel,
   tabCounts,
@@ -155,7 +156,8 @@ function ThreadTabsBody({
   const { request } = state
   const takesReply =
     !state.readOnly &&
-    (place.kind !== "agent" || state.root?.thread?.question != null)
+    (place.kind !== "agent" ||
+      state.root?.thread?.question?.agent.kind === "a2a")
   const counts = tabCounts(
     state.root?.thread?.replies ?? state.posted.length + state.chatPostedTotal,
     request
@@ -539,7 +541,7 @@ export function ThreadView({
       {!centre || root === undefined ? null : (
         <div className="py-1 pb-2">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            {threadWorking(request) ? (
+            {threadWorking(request) && !isPaused(request) ? (
               <span
                 aria-hidden="true"
                 className="size-2 flex-none rounded-full bg-primary motion-safe:animate-pulse"

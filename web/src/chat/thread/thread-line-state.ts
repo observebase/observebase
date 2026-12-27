@@ -1,5 +1,6 @@
 import { repliesText, digestMood, outcomeWord } from "../message-model"
 import type { ChatMessage } from "../chat-messages"
+import { waitingWords } from "@/question/question-model"
 
 type ChatMessageThread = NonNullable<ChatMessage["thread"]>
 
@@ -18,7 +19,7 @@ export function threadLineWords(
   state: ThreadLineState,
   thread: Pick<
     ChatMessageThread,
-    "digest" | "resolved_at" | "replies" | "last_reply_at"
+    "digest" | "question" | "resolved_at" | "replies" | "last_reply_at"
   >,
   now: number
 ): string | null {
@@ -26,7 +27,7 @@ export function threadLineWords(
     case "working":
       return null
     case "waiting":
-      return "Waiting on you"
+      return thread.question === null ? waitingWords(null) : "Waiting on you"
     case "failed":
       return outcomeWord(thread.digest)
     default:

@@ -28,7 +28,7 @@ import {
   type ReuseText,
 } from "./conversation"
 import { JumpToLatest } from "./jump-to-latest"
-import { digestTitle } from "./message-model"
+import { digestTitle, liveRuns } from "./message-model"
 import type { ThreadOpensIn } from "./message-thread-link"
 import { useOpenSent } from "./open-sent"
 import type { ChatPanel } from "./panel-target"
@@ -206,6 +206,7 @@ export function ConversationBody({
       row.entry.key !== openThreadId &&
       row.entry.message.automated?.trigger !== "run_now"
   )
+  const live = liveRuns(messages)
   const drawn = (message: ChatMessage) => (
     <ChatMessageRow
       key={message.id}
@@ -222,6 +223,7 @@ export function ConversationBody({
         writes && insteadOfBox === undefined ? askAbout : undefined
       }
       latest={message === messages.at(-1)}
+      liveRunId={live.get(message.id)}
       stoppedByComposer={writes ? running : undefined}
       onReuse={writes ? (text) => reuse.current?.(text) : undefined}
       onOpenRun={onOpenRun}

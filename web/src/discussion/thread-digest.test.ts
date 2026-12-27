@@ -8,6 +8,8 @@ import type {
 } from "@/comments/thread-queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
 
+import { runQuestion } from "@/test/run-question"
+
 import { threadDigest } from "./thread-digest"
 
 function actor(id: string, label: string) {
@@ -94,6 +96,22 @@ describe("threadDigest", () => {
       state: "working",
       runId: "r1",
     })
+  })
+
+  it("waits while a question of its run is open, also after an answer", () => {
+    const asked = message({
+      id: "m3",
+      actor: { ...actor("u9", "Observer"), run_id: "r1" },
+      question: runQuestion(),
+    })
+    const start = message({
+      id: "m1",
+      run: { id: "r1", status: "running", assigned_kind: "builtin" },
+    })
+    expect(threadDigest(entry([start, asked]))?.state).toBe("waiting")
+    expect(
+      threadDigest(entry([start, answered("m2", "The deploy"), asked]))?.state
+    ).toBe("waiting")
   })
 
   it("takes the title and the run of an agent's answer", () => {

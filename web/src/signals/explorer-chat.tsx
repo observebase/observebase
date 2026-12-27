@@ -10,6 +10,7 @@ import {
 import { chatKeys } from "@/api/keys"
 import { ChatMessageRow } from "@/chat/chat-message-row"
 import { useChatMessages } from "@/chat/chat-messages"
+import { liveRuns } from "@/chat/message-model"
 import { useChat } from "@/chat/chats-queries"
 import type { ContextChip } from "@/chat/context-chips"
 import { Composer } from "@/conversation/composer"
@@ -88,6 +89,7 @@ function Messages({
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" })
   }, [count])
+  const live = liveRuns(messages)
   return (
     <div role="region" aria-label="Conversation" className="flex flex-col">
       {messages.map((entry) => (
@@ -96,6 +98,7 @@ function Messages({
           chatId={chat}
           message={entry}
           highlighted={entry.id === message}
+          liveRunId={live.get(entry.id)}
         />
       ))}
       <div ref={end} />

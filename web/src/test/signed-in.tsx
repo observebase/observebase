@@ -12,7 +12,7 @@ import { configure, render } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { vi } from "vitest"
 
-import type { Principal } from "@/lib/auth"
+import { getSession, type Principal } from "@/lib/auth"
 import { parseSearch, stringifySearch } from "@/lib/search"
 import { PanelHostContext } from "@/shell/side-panel"
 import { ActionsHostContext } from "@/shell/top-row-actions"
@@ -62,26 +62,32 @@ export function failing(): never {
 
 export function fakeApi(routes: Record<string, unknown>) {
   const requests: SentRequest[] = []
-  const fetch = completing(async (input: Request) => {
-    const url = new URL(input.url)
-    const text = await input.clone().text()
-    const request: SentRequest = {
-      method: input.method,
-      path: url.pathname.replace(/^\/api\/v1/, ""),
-      search: url.searchParams,
-      body: text === "" ? undefined : (JSON.parse(text) as unknown),
+  const fetch = completing(
+    async (asked: Request | string, init?: RequestInit) => {
+      const input =
+        asked instanceof Request
+          ? asked
+          : new Request(new URL(asked, "http://localhost"), init)
+      const url = new URL(input.url)
+      const text = await input.clone().text()
+      const request: SentRequest = {
+        method: input.method,
+        path: url.pathname.replace(/^\/api\/v1/, ""),
+        search: url.searchParams,
+        body: text === "" ? undefined : (JSON.parse(text) as unknown),
+      }
+      requests.push(request)
+      const key = `${request.method} ${request.path}`
+      if (!Object.hasOwn(routes, key))
+        return problem(404, "not_found", "not found")
+      const route = routes[key]
+      const answer: unknown =
+        typeof route === "function" ? await (route as Handler)(request) : route
+      if (answer instanceof Response) return answer.clone()
+      if (answer === undefined) return new Response(null, { status: 204 })
+      return Response.json(answer)
     }
-    requests.push(request)
-    const key = `${request.method} ${request.path}`
-    if (!Object.hasOwn(routes, key))
-      return problem(404, "not_found", "not found")
-    const route = routes[key]
-    const answer: unknown =
-      typeof route === "function" ? await (route as Handler)(request) : route
-    if (answer instanceof Response) return answer.clone()
-    if (answer === undefined) return new Response(null, { status: 204 })
-    return Response.json(answer)
-  })
+  )
   vi.stubGlobal("fetch", fetch)
   return {
     requests,
@@ -124,6 +130,7 @@ export function ActionsHost({ children }: { children: ReactNode }) {
 
 type Options = {
   principal?: Principal
+  asksSession?: boolean
   url?: string
   queryClient?: QueryClient
 }
@@ -135,7 +142,14 @@ export async function renderSignedIn(ui: ReactNode, options: Options = {}) {
   const authed = createRoute({
     getParentRoute: () => root,
     id: "_authed",
-    beforeLoad: () => ({ principal }),
+    beforeLoad: async () => {
+      if (options.asksSession !== true) return { principal }
+      const session = await getSession()
+      if (!session.authenticated || session.principal === null) {
+        throw new Error("nobody is signed in")
+      }
+      return { principal: session.principal }
+    },
     component: Outlet,
   })
   const page = createRoute({

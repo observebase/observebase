@@ -34,6 +34,7 @@ import type { AgentEdit } from "../margin/agent-edits"
 import type { Block, Observation } from "../queries"
 import type { Suggestion } from "../suggestion-queries"
 import { RemoveBlockDialog } from "../remove-block-dialog"
+import { usePersonId } from "../unsent-text"
 import { showChanges, type RowChange, type RowChanges } from "./change-marks"
 import { EditorBar } from "./editor-bar"
 import { makeRoom } from "./insert-piece"
@@ -104,14 +105,15 @@ function useKeptPage(observation: Observation): KeptPage {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { id } = observation
+  const personId = usePersonId()
   const [page] = useState(() =>
-    openPage(observation, queryClient, {
+    openPage(observation, personId, queryClient, {
       rows: rowViews,
       attributes: pageAttributes,
     })
   )
   useEffect(
-    () => viewPage(id, page, () => void navigate(observationLink(id))),
+    () => viewPage(page, () => void navigate(observationLink(id))),
     [id, page, navigate]
   )
   useEffect(() => {

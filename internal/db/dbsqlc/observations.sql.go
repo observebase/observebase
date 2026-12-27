@@ -314,6 +314,7 @@ WHERE folder_id = ANY($1::uuid[])
   AND ($4::text IS NULL OR title ILIKE '%' || $4::text || '%')
   AND ($5::uuid IS NULL
     OR (created_by_kind = $6::text AND created_by_id = $5::uuid))
+  AND ($7::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL))
 `
 
 type CountObservationsParams struct {
@@ -323,6 +324,7 @@ type CountObservationsParams struct {
 	TitleQuery    pgtype.Text
 	CreatedByID   pgtype.UUID
 	CreatedByKind pgtype.Text
+	IncludeAgents bool
 }
 
 func (q *Queries) CountObservations(ctx context.Context, arg CountObservationsParams) (int32, error) {
@@ -333,6 +335,7 @@ func (q *Queries) CountObservations(ctx context.Context, arg CountObservationsPa
 		arg.TitleQuery,
 		arg.CreatedByID,
 		arg.CreatedByKind,
+		arg.IncludeAgents,
 	)
 	var column_1 int32
 	err := row.Scan(&column_1)
@@ -786,18 +789,19 @@ WHERE observations.deleted_at IS NULL AND folder_id = ANY($1::uuid[])
   AND ($4::text IS NULL OR title ILIKE '%' || $4::text || '%')
   AND ($5::uuid IS NULL
     OR (created_by_kind = $6::text AND created_by_id = $5::uuid))
-  AND ($7::timestamptz IS NULL
-    OR (updated_at, id) < ($7::timestamptz, $8::uuid))
+  AND ($7::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL))
+  AND ($8::timestamptz IS NULL
+    OR (updated_at, id) < ($8::timestamptz, $9::uuid))
 ORDER BY
-  (CASE WHEN $9::text = 'title' AND NOT $10::boolean THEN lower(title) END) ASC,
-  (CASE WHEN $9::text = 'title' AND $10::boolean THEN lower(title) END) DESC,
-  (CASE WHEN $9::text = 'created' AND NOT $10::boolean THEN created_at END) ASC,
-  (CASE WHEN $9::text = 'created' AND $10::boolean THEN created_at END) DESC,
-  (CASE WHEN $9::text = 'updated' AND NOT $10::boolean THEN updated_at END) ASC,
-  (CASE WHEN $9::text = 'updated' AND $10::boolean THEN updated_at END) DESC,
-  (CASE WHEN NOT $10::boolean THEN id END) ASC,
-  (CASE WHEN $10::boolean THEN id END) DESC
-LIMIT $12 OFFSET $11
+  (CASE WHEN $10::text = 'title' AND NOT $11::boolean THEN lower(title) END) ASC,
+  (CASE WHEN $10::text = 'title' AND $11::boolean THEN lower(title) END) DESC,
+  (CASE WHEN $10::text = 'created' AND NOT $11::boolean THEN created_at END) ASC,
+  (CASE WHEN $10::text = 'created' AND $11::boolean THEN created_at END) DESC,
+  (CASE WHEN $10::text = 'updated' AND NOT $11::boolean THEN updated_at END) ASC,
+  (CASE WHEN $10::text = 'updated' AND $11::boolean THEN updated_at END) DESC,
+  (CASE WHEN NOT $11::boolean THEN id END) ASC,
+  (CASE WHEN $11::boolean THEN id END) DESC
+LIMIT $13 OFFSET $12
 `
 
 type ListObservationsParams struct {
@@ -807,6 +811,7 @@ type ListObservationsParams struct {
 	TitleQuery      pgtype.Text
 	CreatedByID     pgtype.UUID
 	CreatedByKind   pgtype.Text
+	IncludeAgents   bool
 	CursorUpdatedAt pgtype.Timestamptz
 	CursorID        pgtype.UUID
 	Sort            string
@@ -823,6 +828,7 @@ func (q *Queries) ListObservations(ctx context.Context, arg ListObservationsPara
 		arg.TitleQuery,
 		arg.CreatedByID,
 		arg.CreatedByKind,
+		arg.IncludeAgents,
 		arg.CursorUpdatedAt,
 		arg.CursorID,
 		arg.Sort,

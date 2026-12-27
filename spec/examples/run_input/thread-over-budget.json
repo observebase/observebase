@@ -62,6 +62,7 @@
     "chat": { "root": null, "digests": [], "messages": [] },
     "siblings": [],
     "references": [],
+    "notes": [],
     "changes": []
   },
   "left_out": {
@@ -72,6 +73,7 @@
     "chat": 0,
     "siblings": 0,
     "references": 0,
+    "notes": 0,
     "changes": 0
   },
   "finish": { "result": "save_answer", "tool": "finish_run" }

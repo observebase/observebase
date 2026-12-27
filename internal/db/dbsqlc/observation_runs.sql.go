@@ -111,6 +111,41 @@ func (q *Queries) ObservationHasActiveRun(ctx context.Context, observationID pgt
 	return exists, err
 }
 
+const proposedRunBlocks = `-- name: ProposedRunBlocks :many
+SELECT r.id AS run_id, o.folder_id, (b.state = 'live')::boolean AS kept
+FROM observation_blocks b
+JOIN live_observations o ON o.id = b.observation_id
+JOIN runs r ON r.id = b.run_id AND r.requested_by_kind = b.created_by_kind AND r.requested_by_id = b.created_by_id
+WHERE b.kind = 'run' AND b.run_id = ANY($1::uuid[]) AND r.observation_id IS DISTINCT FROM b.observation_id
+  AND NOT EXISTS (SELECT 1 FROM answers f WHERE f.run_id = r.id AND f.observation_id = b.observation_id)
+`
+
+type ProposedRunBlocksRow struct {
+	RunID    pgtype.UUID
+	FolderID pgtype.UUID
+	Kept     bool
+}
+
+func (q *Queries) ProposedRunBlocks(ctx context.Context, runIds []pgtype.UUID) ([]ProposedRunBlocksRow, error) {
+	rows, err := q.db.Query(ctx, proposedRunBlocks, runIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProposedRunBlocksRow
+	for rows.Next() {
+		var i ProposedRunBlocksRow
+		if err := rows.Scan(&i.RunID, &i.FolderID, &i.Kept); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const runBlockOfRun = `-- name: RunBlockOfRun :one
 SELECT id, observation_id, kind, state, position, width, version, body, snapshot_id, run_id, created_by_kind, created_by_id, created_by_name, origin, origin_client, created_at, updated_at, height, agent_text, workspace_id FROM observation_blocks
 WHERE observation_id = $1 AND run_id = $2 AND kind = 'run'

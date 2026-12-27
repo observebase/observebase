@@ -63,6 +63,12 @@ func LayerSize(in RunInput, l Layer) int {
 			n += cardSize(c)
 		}
 		return n
+	case LayerNotes:
+		n := 0
+		for _, note := range ls.Notes {
+			n += noteSize(note)
+		}
+		return n
 	case LayerChanges:
 		n := 0
 		for _, line := range ls.Changes {
@@ -98,6 +104,7 @@ func copied(in RunInput) RunInput {
 	for i := range ls.References {
 		ls.References[i].Links = nonNil(slices.Clone(ls.References[i].Links))
 	}
+	ls.Notes = nonNil(slices.Clone(ls.Notes))
 	ls.Changes = nonNil(slices.Clone(ls.Changes))
 	return out
 }
@@ -200,12 +207,29 @@ func cutLayer(in *RunInput, l Layer, budget int) {
 			ls.References = ls.References[:len(ls.References)-1]
 			in.LeftOut.References++
 		}
+	case LayerNotes:
+		kept := cutNotes(ls.Notes, budget)
+		in.LeftOut.Notes += len(ls.Notes) - len(kept)
+		ls.Notes = kept
 	case LayerChanges:
 		for LayerSize(*in, l) > budget && len(ls.Changes) > 0 {
 			ls.Changes = ls.Changes[:len(ls.Changes)-1]
 			in.LeftOut.Changes++
 		}
 	}
+}
+
+func cutNotes(newestFirst []Note, budget int) []Note {
+	kept := []Note{}
+	for _, note := range newestFirst {
+		size := noteSize(note)
+		if size > budget {
+			continue
+		}
+		budget -= size
+		kept = append(kept, note)
+	}
+	return kept
 }
 
 func cutThread(messages []Message, budget, leftOut int) ([]Message, int) {
@@ -259,6 +283,10 @@ func messageSize(m Message) int {
 		n += digestedFraming
 	}
 	return n
+}
+
+func noteSize(n Note) int {
+	return len(n.ID) + len(n.ObservationID) + len(n.Kind) + len(n.Title) + len(n.Text) + noteFraming
 }
 
 func digestSize(d Digest) int {

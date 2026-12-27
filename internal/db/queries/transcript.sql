@@ -111,6 +111,26 @@ LIMIT @most::int;
 SELECT c.subject_kind, c.visibility, coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) AS subject_id
 FROM conversations c WHERE c.id = @id::uuid;
 
+-- name: GetAgentNotebook :one
+SELECT o.id, o.folder_id, f.admins_only
+FROM agents a
+JOIN live_observations o ON o.id = a.observation_id
+JOIN folders f ON f.id = o.folder_id
+WHERE a.id = @agent_id::uuid AND a.deleted_at IS NULL;
+
+-- name: ListAgentNotes :many
+SELECT b.id, b.kind, b.body, b.updated_at, coalesce(s.panel, b.body -> 'panel', '{}'::jsonb)::jsonb AS panel,
+  coalesce(f.title, '')::text AS answer_title, coalesce(f.markdown, '')::text AS answer_markdown
+FROM observation_blocks b
+LEFT JOIN snapshots s ON s.id = b.snapshot_id
+LEFT JOIN answers f ON b.kind = 'run' AND f.run_id = b.run_id
+WHERE b.observation_id = @observation_id::uuid AND b.state = 'live'
+  AND (b.kind <> 'run' OR (f.id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM observation_blocks t WHERE t.observation_id = b.observation_id AND t.run_id = b.run_id AND t.kind = 'text')))
+  AND (b.run_id IS NULL OR NOT coalesce(run_answer_kept_with_admins(b.run_id, ARRAY[@observation_id::uuid]), false)
+    OR EXISTS (SELECT 1 FROM live_observations o JOIN folders d ON d.id = o.folder_id WHERE o.id = b.observation_id AND d.admins_only))
+ORDER BY b.updated_at DESC, b.position DESC;
+
 -- name: GetAgentBookmark :one
 SELECT a.seen_xid, a.seen_seq, a.owner_id FROM agents a WHERE a.id = @id::uuid;
 

@@ -13,6 +13,8 @@ export const maxUnchecked = 8
 export const maxChecked = 20
 export const maxReasonsShown = 2
 export const quietTurnsToNudge = 2
+export const fruitlessTurnsToNudge = 5
+export const maxFruitlessTurns = 10
 
 export const searchCalls = 4
 export const defaultSuggestCalls = 12
@@ -38,6 +40,10 @@ export const stepResumed =
   "Resumed where the earlier run stopped; the ledger and the reads so far are kept"
 export const messageConcludeAsked =
   "The user who asked wants the answer now. Stop reading and call save_answer with the evidence you already read; say what you did not check."
+export const messageFruitless = `Your last ${fruitlessTurnsToNudge} turns of reads found nothing new: every read failed, came back empty or repeated a result you already have. Read something different, or finish with what you have and say what you did not read.`
+export const messageFruitlessConclude = `Your last ${maxFruitlessTurns} turns of reads found nothing new. Stop reading and call save_answer with the evidence you already read; say what you did not read.`
+export const stepFruitlessConclude = `Saving the answer now: ${maxFruitlessTurns} turns of reads in a row found nothing new`
+export const stepFruitlessStop = `Stopped: ${maxFruitlessTurns} turns of reads in a row found nothing new`
 export const stepConcludeAsked = "Asked to conclude: saving the answer now"
 export const messageReminder =
   "You read for two turns without changing your hypotheses. Send the updated ledger with your next reads, or call save_answer."
@@ -76,6 +82,7 @@ export type GuardName =
   | "repeated_write"
   | "read_in_flight"
   | "conclude_now"
+  | "nothing_new"
 
 export type Rule = { message: string; refused: string; stopped: string }
 
@@ -112,6 +119,13 @@ const fixedRules: Record<
     refused: "the requester asked the run to conclude",
     stopped:
       "Stopped: the model kept reading after the requester asked it to conclude",
+  },
+  nothing_new: {
+    message:
+      "Your reads found nothing new for many turns; only save_answer can run now. Save what you found and the evidence you checked, and say in it what you did not read.",
+    refused: "earlier reads found nothing new for many turns",
+    stopped:
+      "Stopped: the model kept reading after its reads had found nothing new for many turns",
   },
   repeated_write: {
     message:

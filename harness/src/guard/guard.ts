@@ -13,6 +13,7 @@ import {
   stageOf,
   statusOpen,
 } from "./loop"
+import { bringsNew, noResults, type Results } from "./results"
 import * as text from "./text"
 import type {
   Admission,
@@ -56,6 +57,7 @@ type TurnState = {
   saveSeen: boolean
   answered: number
   progress: boolean
+  foundNew: boolean
   rejected: boolean
   diagnoseNext: boolean
   noted: boolean
@@ -90,6 +92,8 @@ export type GuardState = {
   loop: Loop | null
   concludeAsked?: boolean
   concludeTold?: boolean
+  nothingNew?: boolean
+  results?: Results
   turn: TurnState
   counts: {
     nudges: number
@@ -148,6 +152,7 @@ function freshTurn(readGuard: text.GuardName | "", hasSave = false): TurnState {
     saveSeen: false,
     answered: 0,
     progress: false,
+    foundNew: false,
     rejected: false,
     diagnoseNext: false,
     noted: false,
@@ -200,6 +205,7 @@ export function newGuardState(options: GuardOptions): GuardState {
       grounding: mode !== "suggest" && agent.grounding === "enforce",
     },
     ledger: [],
+    results: noResults(),
     loop: looping ? startLoop() : null,
     turn: freshTurn(""),
     counts: {
@@ -374,6 +380,8 @@ export class Guard {
     s.streak = null
     s.concludeAsked = false
     s.concludeTold = false
+    s.nothingNew = false
+    s.results = noResults()
   }
 
   concludeNow(): boolean {
@@ -417,6 +425,7 @@ export class Guard {
 
   beginSession(building: boolean): void {
     this.state.reads = {}
+    this.results().seen = []
     this.state.window = freshWindow()
     this.state.building = building
   }
@@ -521,6 +530,8 @@ export class Guard {
       case "write":
         if (result.isError) {
           this.forget(call)
+        } else {
+          s.turn.foundNew = true
         }
         return {}
       case "ledger":
@@ -561,7 +572,12 @@ export class Guard {
       }
     }
     nudge = this.loopNudge(nudge)
-    const stop = this.rejectionStop()
+    const fruitless = this.fruitlessTurns()
+    if (fruitless === text.fruitlessTurnsToNudge) {
+      s.counts.nudges++
+      nudge = text.messageFruitless
+    }
+    const stop = this.rejectionStop() ?? this.fruitlessStop(fruitless)
     if (stop !== undefined) {
       return {
         nudge,
@@ -575,8 +591,12 @@ export class Guard {
     let stageStep = stageLine === "" ? "" : this.stageChange()
     if (s.concludeAsked === true && s.concludeTold !== true) {
       s.concludeTold = true
-      nudge = text.messageConcludeAsked
-      stageStep = text.stepConcludeAsked
+      nudge = s.nothingNew
+        ? text.messageFruitlessConclude
+        : text.messageConcludeAsked
+      stageStep = s.nothingNew
+        ? text.stepFruitlessConclude
+        : text.stepConcludeAsked
       if (s.loop !== null) {
         s.loop.shown = "conclude"
         s.loop.concludeSent = true
@@ -588,6 +608,35 @@ export class Guard {
       stageStep,
       notes: [nudge, stageLine].filter((note) => note !== ""),
     }
+  }
+
+  private results(): Results {
+    return (this.state.results ??= noResults())
+  }
+
+  private fruitlessTurns(): number {
+    const { turn } = this.state
+    const results = this.results()
+    if (turn.foundNew || turn.progress) {
+      results.fruitlessTurns = 0
+    } else if (turn.reads > 0) {
+      results.fruitlessTurns++
+    }
+    return results.fruitlessTurns
+  }
+
+  private fruitlessStop(turns: number): Stop | undefined {
+    const s = this.state
+    if (turns < text.maxFruitlessTurns || s.callLimit !== undefined) {
+      return undefined
+    }
+    if (s.mode === "investigate" && !s.building) {
+      if (this.concludeNow()) {
+        s.nothingNew = true
+      }
+      return undefined
+    }
+    return { failure: "no_progress", step: text.stepFruitlessStop, message: "" }
   }
 
   private repairing(): boolean {
@@ -605,7 +654,7 @@ export class Guard {
       return ""
     }
     if (s.concludeAsked === true && s.mode === "investigate") {
-      return "conclude_now"
+      return s.nothingNew ? "nothing_new" : "conclude_now"
     }
     if (s.callLimit === undefined || s.window.calls < s.callLimit) {
       return ""
@@ -833,9 +882,11 @@ export class Guard {
 
   private noteLedger(next: Hypothesis[]): void {
     const s = this.state
+    const changed = !sameLedger(s.ledger, next)
+    s.turn.foundNew ||= changed
     if (s.loop !== null) {
       s.loop.base = baseStage(next)
-      s.turn.ledgerChanged ||= !sameLedger(s.ledger, next)
+      s.turn.ledgerChanged ||= changed
     }
     s.ledger = next
   }
@@ -843,6 +894,12 @@ export class Guard {
   private settleRead(call: Call, adm: Admission, result: CallResult): void {
     const s = this.state
     const phase = this.phaseOf(call.name)
+    if (
+      !result.isError &&
+      bringsNew(this.results(), call.name, result.content)
+    ) {
+      s.turn.foundNew = true
+    }
     if (phase !== "lint") {
       this.noteChecked(call, result)
     }

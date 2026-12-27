@@ -7,7 +7,13 @@ import type { components } from "@/api/schema.gen"
 
 import { PageEditRefused } from "../errors"
 import type { Block } from "../queries"
-import { findRow, newRowId, removeRow, rowOfSelection } from "./page-commands"
+import {
+  findRow,
+  needsLineBelow,
+  newRowId,
+  removeRow,
+  rowOfSelection,
+} from "./page-commands"
 import {
   editsFor,
   type EditBody,
@@ -123,12 +129,7 @@ export class PageSession {
       return this.text.rowFor(block, block.id)
     })
     this.savedOrder = sorted.map((block) => block.id)
-    const last = rows.at(-1)
-    if (
-      last === undefined ||
-      !isTextRow(last) ||
-      last.attrs.staysAlone === true
-    ) {
+    if (needsLineBelow(rows.at(-1) ?? null)) {
       rows.push(this.text.blankRow(newRowId()))
     }
     editor.view.updateState(

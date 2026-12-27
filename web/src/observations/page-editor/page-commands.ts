@@ -37,6 +37,22 @@ function staysAlone(row: Node | null): boolean {
   return row?.attrs.staysAlone === true
 }
 
+const piecesWithoutLineBelow = new Set([
+  "table",
+  "codeBlock",
+  "horizontalRule",
+  "rawMarkdown",
+])
+
+export function needsLineBelow(last: Node | null): boolean {
+  return (
+    last === null ||
+    !isTextRow(last) ||
+    staysAlone(last) ||
+    piecesWithoutLineBelow.has(last.lastChild?.type.name ?? "")
+  )
+}
+
 export function wellFormedRows(): Plugin {
   return new Plugin({
     appendTransaction: (transactions, _before, state) => {
@@ -53,8 +69,7 @@ export function wellFormedRows(): Plugin {
           })
         } else seen.add(id)
       })
-      const last = state.doc.lastChild
-      if (last === null || !isTextRow(last) || staysAlone(last)) {
+      if (needsLineBelow(state.doc.lastChild)) {
         const { textRow, paragraph } = state.schema.nodes
         const blank = paragraph?.create()
         if (textRow !== undefined && blank !== undefined) {

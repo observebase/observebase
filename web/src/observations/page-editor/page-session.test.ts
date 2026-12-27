@@ -586,6 +586,18 @@ describe("two people on one page", () => {
     expect(page.session.isSettled).toBe(true)
   })
 
+  it("asks again when their text changed after the person saw it", async () => {
+    const page = await inConflict()
+    page.server.change("a", { body: { markdown: "Theirs again." } })
+    page.session.keepMine("a")
+    await pause()
+    expect(page.server.texts).toEqual(["Theirs again.", "yTwo."])
+    expect(page.session.current().problems.get("a")).toMatchObject({
+      kind: "conflict",
+      theirs: { body: { markdown: "Theirs again." } },
+    })
+  })
+
   it("takes their text when the person chooses it, and undo brings the own text back", async () => {
     const page = await inConflict()
     page.session.useTheirs("a")

@@ -33,6 +33,7 @@ export class KeptPage {
   readonly session: PageSession
   title: string
   viewers = 0
+  hasCursor = false
   readonly mentions = new MentionMenu()
   private removal: Removal | null = null
   private readonly listeners = new Set<() => void>()
@@ -60,6 +61,9 @@ export class KeptPage {
           })
         },
       },
+    })
+    editor.on("focus", () => {
+      this.hasCursor = true
     })
     this.session = new PageSession(
       editor,

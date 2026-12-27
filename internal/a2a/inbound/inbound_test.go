@@ -29,6 +29,7 @@ type fakeRuns struct {
 	queries []inbound.Query
 	wakes   chan struct{}
 	results []bool
+	replies []string
 	pushes  map[string]serve.PushConfig
 }
 
@@ -123,6 +124,15 @@ func (f *fakeRuns) Cancel(_ context.Context, id string) (inbound.Run, error) {
 		return inbound.Run{}, a2a.ErrNotCancelable
 	}
 	run.State = inbound.RunCanceling
+	return *run, nil
+}
+
+func (f *fakeRuns) Reply(_ context.Context, id, text string) (inbound.Run, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	run := f.runs[id]
+	f.replies = append(f.replies, text)
+	run.State, run.Question = inbound.RunQueued, ""
 	return *run, nil
 }
 
@@ -375,9 +385,9 @@ func TestGetListAndCancelReadTheRuns(t *testing.T) {
 		if !slices.Equal(q.States, []string{inbound.RunQueued}) || q.ThreadID != "thread-run-2" || q.Cursor != "p" || q.Limit != 50 {
 			t.Fatalf("query %+v", q)
 		}
-		page, err = c.ListTasks(t.Context(), &wire.ListTasksRequest{Status: wire.TaskStateInputRequired})
+		page, err = c.ListTasks(t.Context(), &wire.ListTasksRequest{Status: wire.TaskStateAuthRequired})
 		if err != nil || len(page.Tasks) != 0 || len(runs.queries) != 2 {
-			t.Fatalf("input required %+v %v %d", page, err, len(runs.queries))
+			t.Fatalf("auth required %+v %v %d", page, err, len(runs.queries))
 		}
 		canceled, err := c.CancelTask(t.Context(), &wire.CancelTaskRequest{ID: "run-2"})
 		if err != nil || canceled.Status.State != wire.TaskStateWorking {

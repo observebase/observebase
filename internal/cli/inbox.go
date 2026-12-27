@@ -43,7 +43,7 @@ func (a *app) inboxCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "inbox",
 		Short:   "List what asks something of you, newest first",
-		Long:    "inbox lists your own inbox from the last 30 days: mentions, replies, proposals, failed runs and access requests." + personalLong,
+		Long:    "inbox lists your own inbox from the last 30 days: mentions, replies, proposals, failed runs, questions from agents and access requests." + personalLong,
 		Example: "  observebase inbox\n  observebase inbox --view mentions --filter unread",
 		Args:    noArgs,
 		RunE:    a.runInbox,

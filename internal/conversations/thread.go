@@ -69,6 +69,7 @@ type Message struct {
 	Run         *StartedRun
 	Answer      *Answer
 	Reactions   []Reaction
+	Question    *revisions.QuestionView
 }
 
 type ReplyTo struct {

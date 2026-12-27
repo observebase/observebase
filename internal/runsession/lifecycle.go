@@ -342,7 +342,7 @@ func briefTask(req revisions.Request, mode tools.Mode) brief.Task {
 		From: req.From, To: req.To, ContinueNote: req.ContinueNote, Continues: req.Continues, Attempt: req.Attempt,
 		ExtraCalls: req.ExtraCalls, Investigation: req.Investigation, TimeZone: req.TimeZone, AsOf: req.AsOf,
 		Pointer:     brief.Pointer{Anchor: req.Anchor, BlockID: req.BlockID, ObservationID: observationOf(req), ThreadAsk: req.ThreadAsk},
-		Datasources: req.DatasourceUIDs, Services: req.Services, BuildNew: req.BuildNew, KindChanges: req.KindChanges(), Context: req.Context,
+		Datasources: req.DatasourceUIDs, Services: req.Services, BuildNew: req.BuildNew, KindChanges: req.KindChanges(), Context: req.Context, MayAsk: req.MayAsk,
 	}
 }
 
@@ -459,6 +459,10 @@ func (sess *session) brief(ctx context.Context, why brief.Reason, health []datas
 	task := briefTask(sess.req, mode)
 	task.Withheld = tools.Withheld(sess.access)
 	task.Knowledge = sess.knowledge(ctx, task)
+	var err error
+	if task.Questions, err = sess.settledQuestions(ctx); err != nil {
+		return tools.BriefAnswer{}, err
+	}
 	current, build, restarted, err := sess.settleBuildOnLatest(ctx)
 	if err != nil || sess.ended {
 		return tools.BriefAnswer{}, err
@@ -468,6 +472,8 @@ func (sess *session) brief(ctx context.Context, why brief.Reason, health []datas
 		why = brief.Saved
 	case restarted:
 		why = brief.Conflict
+	case sess.state.Resumes && why == brief.Fresh:
+		why = brief.Answered
 	case build != nil && why == brief.Fresh:
 		why = brief.ResumeReason(task, build.CarriedFrom.Valid)
 	}
@@ -482,7 +488,11 @@ func (sess *session) brief(ctx context.Context, why brief.Reason, health []datas
 	}
 	view := brief.View{Current: current, Build: build}
 	structured := brief.Structured(health, everyone, task, view, sess.req.Draft)
-	return tools.BriefAnswer{Reason: string(why), Build: sess.state.Build, Brief: &structured, AgentState: sess.state.Agent}, nil
+	resume, err := sess.savedConversation(ctx, why)
+	if err != nil {
+		return tools.BriefAnswer{}, err
+	}
+	return tools.BriefAnswer{Reason: string(why), Build: sess.state.Build, Brief: &structured, AgentState: sess.state.Agent, Resume: resume}, nil
 }
 
 func (sess *session) knowledge(ctx context.Context, task brief.Task) []tools.BriefKnowledge {
@@ -529,9 +539,12 @@ func (sess *session) settleBuildOnLatest(ctx context.Context) (current *brief.Re
 }
 
 func (s *Service) NoteAgent(ctx context.Context, req revisions.Request, in tools.AgentReport) error {
-	err := s.with(ctx, req, func(_ context.Context, sess *session) error {
+	err := s.with(ctx, req, func(ctx context.Context, sess *session) error {
 		if in.State != nil {
 			sess.state.Agent = keptAgentState(*in.State)
+			if err := sess.noteResumed(ctx); err != nil {
+				return err
+			}
 		}
 		if in.Task != nil && sess.state.Mode == tools.ModeInvestigate && sess.state.Task == route.Full {
 			sess.state.Task = *in.Task

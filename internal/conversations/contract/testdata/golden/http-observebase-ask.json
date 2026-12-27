@@ -114,6 +114,7 @@
     "pinned_at": null,
     "prompt": "Why is checkout slow?",
     "proposal_id": null,
+    "question": null,
     "queue_position": null,
     "read_only": false,
     "redacted": false,

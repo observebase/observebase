@@ -40,6 +40,9 @@ type Task struct {
 	BuildNew bool
 
 	KindChanges []string
+
+	MayAsk    bool
+	Questions []tools.BriefQuestion
 }
 
 type Pointer struct {

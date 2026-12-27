@@ -151,6 +151,7 @@ type agentRequestJSON struct {
 	BlockID       *string           `json:"block_id"`
 	Finding       json.RawMessage   `json:"finding"`
 	Results       []json.RawMessage `json:"results,omitempty"`
+	Question      *QuestionView     `json:"question"`
 
 	Settled          *string `json:"settled"`
 	CheckFailures    int     `json:"check_failures"`
@@ -251,6 +252,7 @@ func (h *ObservebaseHandler) Register(api auth.Routes) {
 	api.POST("/runs/:id/proposal", auth.RoleViewer, auth.Write, h.proposeAnswer)
 	api.POST("/runs/:id/cancel", auth.RoleViewer, auth.Write, h.cancelObservebase)
 	api.POST("/runs/:id/conclude", auth.RoleViewer, auth.Write, h.concludeObservebase)
+	api.POST("/runs/:id/question/answer", auth.RoleViewer, auth.Write, h.answerQuestions)
 	api.POST("/runs/:id/continue", auth.RoleViewer, auth.Write, h.continueObservebase)
 	api.POST("/runs/:id/resume", auth.RoleViewer, auth.Write, h.resumeObservebase)
 	api.POST("/runs/:id/retry", auth.RoleViewer, auth.Write, h.retryObservebase)

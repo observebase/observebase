@@ -441,3 +441,54 @@ func TestAlertsThatOpenTogetherShareOneEmailUntilItIsTried(t *testing.T) {
 		t.Errorf("text = %q", text)
 	}
 }
+
+func TestAnAgentsQuestionReachesThePersonByEmailWithoutItsWords(t *testing.T) {
+	e := newEnv(t, testKey)
+	grace := e.user("grace")
+	run, question := uuid.New(), uuid.New()
+	e.d.Exec(t, `INSERT INTO runs (id, workspace_id, kind, intent, requested_by_kind, requested_by_id, requested_by_name, origin, state)
+		VALUES ($1, $2, 'ask', 'ask', 'user', $3, 'Grace', 'user', 'input_required')`, run, workspace.DefaultID, grace)
+	e.d.Exec(t, `INSERT INTO run_questions (id, workspace_id, run_id, questions, expires_at) VALUES ($1, $2, $3, '[{"question":"Which region?"}]', '2027-01-03 10:20:00Z')`, question, workspace.DefaultID, run)
+	enqueue := func() {
+		if err := EnqueueQuestion(t.Context(), e.d.Queries(), pgtype.UUID{Bytes: question, Valid: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enqueue()
+	if n := e.notifications(); len(n) != 0 {
+		t.Errorf("without a mail server %v wait", n)
+	}
+	e.want(http.MethodPut, "/mail-server", server(""), http.StatusOK, "")
+	enqueue()
+	e.worker.pass(t.Context())
+	if len(e.out.sent) != 0 {
+		t.Fatal("the email went out at once, while the person may still be in the chat")
+	}
+	e.due()
+	e.worker.pass(t.Context())
+	if len(e.out.sent) != 1 || e.out.sent[0].To != "grace@example.com" {
+		t.Fatalf("sent = %+v", e.out.sent)
+	}
+	read, err := mail.ReadMessage(strings.NewReader(string(e.out.sent[0].Message)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(quotedprintable.NewReader(read.Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read.Header.Get("Subject"); got != "Observer asked you a question" {
+		t.Errorf("subject = %q", got)
+	}
+	for _, want := range []string{"waits for your answer", "2027-01-03 10:20 UTC", "https://observebase.example.com/c/" + run.String()} {
+		if !strings.Contains(string(text), want) {
+			t.Errorf("%q is not in %q", want, text)
+		}
+	}
+	if strings.Contains(string(text), "region") {
+		t.Errorf("the email holds the question: %q", text)
+	}
+	if n := e.notifications(); len(n) != 1 || n[0]["kind"] != "question" || n[0]["state"] != StateSent {
+		t.Errorf("notifications = %v", n)
+	}
+}

@@ -87,6 +87,11 @@ func (s *Service) presentMessage(ctx context.Context, row threadMessage, mention
 		return Message{}, err
 	}
 	message.Reactions = reactions[row.ID]
+	questions, err := s.questionsIn(ctx, reader, []pgtype.UUID{row.ID})
+	if err != nil {
+		return Message{}, err
+	}
+	message.Question = questions[row.ID]
 	err = s.withAgents(ctx, s.db.Queries(), reader, authorsOf(&message)...)
 	return message, err
 }
@@ -113,7 +118,7 @@ func quotesOf(ctx context.Context, q *dbsqlc.Queries, rows []threadMessage) (map
 }
 
 func (s *Service) askingAmong(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, threadIDs []pgtype.UUID) (map[pgtype.UUID]bool, error) {
-	if len(threadIDs) == 0 || s.a2a == nil {
+	if len(threadIDs) == 0 {
 		return nil, nil
 	}
 	found, err := q.ThreadsWithAWaitingRun(ctx, threadIDs)
@@ -122,11 +127,13 @@ func (s *Service) askingAmong(ctx context.Context, q *dbsqlc.Queries, by auth.Pr
 	}
 	asking := make(map[pgtype.UUID]bool, len(found))
 	for _, f := range found {
-		may, err := s.a2a.MayRunA2A(ctx, by, f.AgentID)
-		if err != nil {
-			return nil, fmt.Errorf("check who may answer the waiting agent: %w", err)
+		may := f.AsksRequester && f.RequestedByKind == string(by.Kind) && f.RequestedByID.String() == by.ID
+		if !f.AsksRequester {
+			if may, err = s.mayRunA2A(ctx, by, f.AgentID); err != nil {
+				return nil, err
+			}
 		}
-		asking[f.ThreadID] = may
+		asking[f.ThreadID] = asking[f.ThreadID] || may
 	}
 	return asking, nil
 }

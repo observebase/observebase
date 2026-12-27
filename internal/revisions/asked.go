@@ -73,7 +73,8 @@ func (s *Service) AwaitInput(ctx context.Context, claimed Run, question string) 
 			return err
 		}
 		parked = true
-		return s.conversations.AgentAsked(parkCtx, q, row, question)
+		_, err = s.conversations.AgentAsked(parkCtx, q, row, question)
+		return err
 	})
 	if err != nil {
 		return false, err

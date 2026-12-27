@@ -62,9 +62,10 @@ const (
 	ReasonDatasourceAccess Reason = "datasource_access"
 	ReasonCustomAgentWake  Reason = "custom_agent_wake"
 	ReasonCustomAgentFound Reason = "custom_agent_finding"
+	ReasonQuestion         Reason = "question"
 )
 
-var Reasons = []Reason{ReasonProposal, ReasonRequestedBlock, ReasonSuggestedChange, ReasonMention, ReasonReply, ReasonRunFailed, ReasonRepaired, ReasonProposalClosed, ReasonAccessRequest, ReasonDatasourceAccess, ReasonCustomAgentWake, ReasonCustomAgentFound}
+var Reasons = []Reason{ReasonProposal, ReasonRequestedBlock, ReasonSuggestedChange, ReasonMention, ReasonReply, ReasonRunFailed, ReasonRepaired, ReasonProposalClosed, ReasonAccessRequest, ReasonDatasourceAccess, ReasonCustomAgentWake, ReasonCustomAgentFound, ReasonQuestion}
 
 const (
 	UnreadCap = 100

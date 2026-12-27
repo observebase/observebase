@@ -66,6 +66,17 @@ describe("itemText", () => {
   it.each<[Partially<InboxItem>, string]>([
     [
       {
+        type: "run.input_requested",
+        target: { kind: "run", id: "r1" },
+        actor: { ...ada, label: "Observer", run_id: "r1", agent: observer },
+        reason: "question",
+        question: "Why is checkout slow?",
+        excerpt: "Which region?",
+      },
+      "Observer asked you about Why is checkout slow?",
+    ],
+    [
+      {
         type: "folder.renamed",
         target: { kind: "folder", id: "f1" },
         data: { title: "Billing", from_title: "Payments" },
@@ -458,6 +469,7 @@ describe("inbox item details", () => {
   it("labels reasons", () => {
     expect(reasonLabel("datasource_access")).toBe("Read access")
     expect(reasonLabel("custom_agent_wake")).toBe("Agent wake")
+    expect(reasonLabel("question")).toBe("Question")
     expect(reasonLabel("custom_agent_finding")).toBe("Agent finding")
   })
 

@@ -73,12 +73,16 @@ func (s *Service) readableThreads(ctx context.Context, by auth.Principal, found 
 }
 
 func (s *Service) proposedTo(ctx context.Context, by auth.Principal, found []Answer) (map[pgtype.UUID]bool, error) {
-	runs := make([]pgtype.UUID, len(found))
-	for i, f := range found {
-		var err error
-		if runs[i], err = db.ParseUUID(f.AgentRequestID); err != nil {
+	var runs []pgtype.UUID
+	for _, f := range found {
+		if f.AgentRequestID == "" {
+			continue
+		}
+		run, err := db.ParseUUID(f.AgentRequestID)
+		if err != nil {
 			return nil, err
 		}
+		runs = append(runs, run)
 	}
 	return revisions.ProposedTo(ctx, s.store.db.Queries(), s.access, by, runs)
 }
@@ -211,7 +215,7 @@ func (p page) readPlace(f Answer) (Answer, folders.Folder, folders.Abilities, er
 }
 
 func (p page) proposed(f Answer) (bool, error) {
-	if f.Restricted && !p.by.Role.AtLeast(auth.RoleAdmin) {
+	if f.AgentRequestID == "" || f.Restricted && !p.by.Role.AtLeast(auth.RoleAdmin) {
 		return false, nil
 	}
 	run, err := db.ParseUUID(f.AgentRequestID)

@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 
 import { withDayBreaks, withoutLoneToday } from "@/activity/day-label"
 import { useToday } from "@/activity/timeline-list"
@@ -34,12 +35,13 @@ import { agentFailedText } from "@/conversation/use-composer"
 import { agentZone } from "@/lib/preferences"
 import { useCoarsePointer } from "@/lib/coarse-pointer"
 import { couldNotLoad } from "@/lib/copy"
+import { chatLink } from "@/lib/links"
 import { keysOf } from "@/lib/parse"
 import { sendsOnEnter } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { agentInfoQuery, useAgentInfo } from "@/observebase/queries"
 
-import { useAskInAgentChat, type CustomAgent } from "./queries"
+import { useAskAgent, type CustomAgent } from "./queries"
 import { kindText } from "./trigger-text"
 
 function triggerLabel(kind: string | null | undefined): string | null {
@@ -47,7 +49,7 @@ function triggerLabel(kind: string | null | undefined): string | null {
   return known === undefined ? null : `${kindText[known]} trigger`
 }
 
-const toObserver: Delivery = { to: "agent", visibleTo: "everyone" }
+const toObserver: Delivery = { to: "agent", visibleTo: "me" }
 
 function lockedResponder(agent: CustomAgent): ResponderState {
   return {
@@ -156,9 +158,8 @@ function AgentMessages({
   )
 }
 
-function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
+function AskBox({ agent }: { agent: CustomAgent }) {
   const errorId = useId()
-  const field = useRef<HTMLTextAreaElement | null>(null)
   const clientId = useRef(crypto.randomUUID())
   const coarse = useCoarsePointer()
   const queryClient = useQueryClient()
@@ -166,7 +167,8 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
   const [text, setText] = useState("")
   const history = useRecall("prompts", text, setText)
   const [unreachable, setUnreachable] = useState(false)
-  const ask = useAskInAgentChat(chatId)
+  const navigate = useNavigate()
+  const ask = useAskAgent(agent.id)
   const gate = deliveryGate(
     {
       ...ungated,
@@ -177,15 +179,14 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
   )
   const body = text.trim()
   const held = gate.kind === "hold"
-  const refusal = ask.data?.run_refusal?.message ?? null
   const problem = unreachable
     ? agentFailedText
     : ask.isError
       ? problemText(ask.error, {
-          notFound: "This chat is no longer available.",
+          notFound: "This agent is no longer available.",
         })
-      : refusal
-  const label = `Ask ${agent.name}, or write to everyone here`
+      : null
+  const label = `Ask ${agent.name}`
 
   if (gate.kind === "no-model") return <NoAgentNote />
 
@@ -206,11 +207,11 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
         timeZone: agentZone(undefined),
       },
       {
-        onSuccess: () => {
+        onSuccess: (posted) => {
           clientId.current = crypto.randomUUID()
           history.record(body)
           setText((now) => (now.trim() === body ? "" : now))
-          field.current?.focus()
+          void navigate(chatLink(posted.chat_id))
         },
       }
     )
@@ -234,7 +235,6 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
         className={composerFrameClass}
       >
         <textarea
-          ref={field}
           aria-label={label}
           aria-describedby={problem === null ? undefined : errorId}
           aria-invalid={problem !== null || undefined}
@@ -260,7 +260,7 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
             picker={
               <ResponderPicker state={lockedResponder(agent)} variant="line" />
             }
-            onlyYou={false}
+            onlyYou
           />
           <ComposerSendButton
             label="Send"
@@ -297,12 +297,10 @@ export function AgentChat({ agent }: { agent: CustomAgent }) {
 }
 
 export function AgentAskDock({ agent }: { agent: CustomAgent }) {
-  if (agent.chat_id === null || agent.may_ask !== true) {
-    return null
-  }
+  if (agent.may_ask !== true) return null
   return (
     <ComposerDock>
-      <AskBox agent={agent} chatId={agent.chat_id} />
+      <AskBox agent={agent} />
     </ComposerDock>
   )
 }

@@ -9,9 +9,9 @@ import { api } from "@/api/client"
 import { unwrap, type ProblemTexts } from "@/api/errors"
 import {
   agentKeys,
-  chatKeys,
   customAgentKeys,
   observationKeys,
+  observebaseKeys,
 } from "@/api/keys"
 import type { components, operations } from "@/api/schema.gen"
 import { isWorking } from "@/chat/chat-messages"
@@ -127,27 +127,30 @@ export function customAgentRunThreadsQuery(id: string, show: RunThreadShow) {
   })
 }
 
-export function useAskInAgentChat(chatId: string) {
+export function useAskAgent(agentId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { body: string; clientId: string; timeZone: string }) =>
-      api
+    mutationFn: async (input: {
+      body: string
+      clientId: string
+      timeZone: string
+    }) => {
+      const chat = await api
+        .POST("/chats", { body: { subject: { kind: "agent", id: agentId } } })
+        .then(unwrap)
+      return api
         .POST("/chats/{id}/messages", {
-          params: { path: { id: chatId } },
+          params: { path: { id: chat.id } },
           body: {
             body: input.body,
             client_id: input.clientId,
             time_zone: input.timeZone,
           },
         })
-        .then(unwrap),
+        .then(unwrap)
+    },
     onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: chatKeys.messages(chatId) }),
-        queryClient.invalidateQueries({
-          queryKey: [...customAgentKeys.all, "threads"],
-        }),
-      ]),
+      queryClient.invalidateQueries({ queryKey: observebaseKeys.mineAll() }),
   })
 }
 

@@ -11,7 +11,7 @@ export type ChatTarget =
   | { chatId: string }
   | {
       subject: {
-        kind: "home" | "dashboard" | "observation" | "proposal"
+        kind: "home" | "dashboard" | "observation" | "proposal" | "agent"
         id?: string
       }
     }

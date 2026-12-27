@@ -87,7 +87,7 @@ func (s *Service) Start(ctx context.Context, by auth.Principal, req StartRequest
 	if err != nil {
 		return Started{}, err
 	}
-	if err := s.inheritChatScope(ctx, by, &req); err != nil {
+	if ctx, err = s.inheritChat(ctx, by, &req); err != nil {
 		return Started{}, err
 	}
 	ctx, prompt, turn, err := s.turnOf(ctx, by, req)

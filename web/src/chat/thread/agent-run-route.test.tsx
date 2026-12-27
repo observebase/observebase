@@ -102,9 +102,7 @@ describe("a run of a custom agent", () => {
     expect(
       screen.getByText("Tells Grace, Payments if it finds something")
     ).toBeVisible()
-    expect(
-      await screen.findByRole("textbox", { name: "Message" })
-    ).toBeVisible()
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull()
   })
 
   it("marks a reply as the answer to the question its agent waits on", async () => {
@@ -134,7 +132,12 @@ describe("a run of a custom agent", () => {
           },
         }),
       ]),
-      "POST /chats/c1/messages": fixture(componentSchemas.ChatPosted, {
+      "POST /chats": fixture(componentSchemas.Chat, {
+        id: "own",
+        title: "Triage",
+        queued_turn: null,
+      }),
+      "POST /chats/own/messages": fixture(componentSchemas.ChatPosted, {
         chat_id: "c1",
         message_id: "m3",
         thread_id: "m1",
@@ -157,11 +160,14 @@ describe("a run of a custom agent", () => {
     ).toBeVisible()
     await user.click(screen.getByRole("button", { name: "Send answer" }))
     await waitFor(() =>
-      expect(api.sent("POST", "/chats/c1/messages")[0]?.body).toMatchObject({
+      expect(api.sent("POST", "/chats/own/messages")[0]?.body).toMatchObject({
         body: "eu-west",
         thread_id: "m1",
       })
     )
+    expect(api.sent("POST", "/chats")[0]?.body).toEqual({
+      subject: { kind: "agent", id: "a1" },
+    })
   })
 
   it("says so when the agent has no chat", async () => {

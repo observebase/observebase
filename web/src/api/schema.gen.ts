@@ -8737,6 +8737,7 @@ export interface components {
             allow_private?: boolean;
             datasource_uids?: string[];
             folder_ids?: string[];
+            observation_folder_id?: string;
             tools?: string[];
             tell_user_ids?: string[];
             tell_team_ids?: string[];

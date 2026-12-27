@@ -11405,6 +11405,10 @@ components:
             type: string
             format: uuid
           maxItems: 20
+        observation_folder_id:
+          type: string
+          format: uuid
+          description: The folder for the agent's observation, where the caller needs Edit; My Dashboards, then General, by default.
         tools:
           type: array
           items:

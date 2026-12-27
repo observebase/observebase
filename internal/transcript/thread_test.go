@@ -295,6 +295,16 @@ func (f failingThreadReads) GetLastInlineTurn(context.Context, dbsqlc.GetLastInl
 	return dbsqlc.GetLastInlineTurnRow{}, errRead
 }
 
+type failingOwnThreads struct{ failingThreadReads }
+
+func (failingOwnThreads) ListChatLayerMessages(context.Context, dbsqlc.ListChatLayerMessagesParams) ([]dbsqlc.ListChatLayerMessagesRow, error) {
+	return nil, nil
+}
+
+func (failingOwnThreads) GetLastInlineTurn(context.Context, dbsqlc.GetLastInlineTurnParams) (dbsqlc.GetLastInlineTurnRow, error) {
+	return dbsqlc.GetLastInlineTurnRow{}, pgx.ErrNoRows
+}
+
 func TestAFailedReadOfTheThreadOrChatIsAnError(t *testing.T) {
 	t.Parallel()
 	place := PlaceRequest{ConversationID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, ThreadID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}, Before: t0}
@@ -310,6 +320,9 @@ func TestAFailedReadOfTheThreadOrChatIsAnError(t *testing.T) {
 	place.ThreadID = pgtype.UUID{}
 	if _, err := ReadChat(t.Context(), failingThreadReads{}, place); !errors.Is(err, errRead) {
 		t.Errorf("messages error = %v", err)
+	}
+	if _, err := ReadChat(t.Context(), failingOwnThreads{}, place); !errors.Is(err, errRead) {
+		t.Errorf("own threads error = %v", err)
 	}
 }
 
@@ -590,6 +603,20 @@ func TestARootWithNoDigestIsNotInTheChatLayer(t *testing.T) {
 	chat, err := ReadChat(t.Context(), e.d.Queries(), PlaceRequest{ConversationID: e.conversationID(t), ThreadID: cause, CauseID: cause, Before: at(3)})
 	if err != nil || len(chat.Digests) != 1 || chat.Digests[0].Text != "answered" {
 		t.Errorf("chat = %+v, %v, want only the digested root", chat, err)
+	}
+}
+
+func TestACommentOnAnObservationWithNoDigestIsInTheChatLayerAsItsText(t *testing.T) {
+	e := newCauseEnv(t)
+	var chat string
+	mustScan(t, e.d, &chat, `WITH o AS (INSERT INTO observations (workspace_id, folder_id, title, created_by_kind, created_by_id, created_by_name)
+SELECT $1, folder_ids[1], 'Outage', 'user', gen_random_uuid(), 'Ada' FROM agents WHERE id = $2 RETURNING id)
+INSERT INTO conversations (workspace_id, subject_kind, observation_id, visibility) SELECT $1, 'observation', id, 'shared' FROM o RETURNING id::text`, workspaceID, e.agent)
+	comment := e.postIn(t, chat, chatMessage{kind: "message", body: "the deploy did it", at: at(1)})
+	cause := e.postIn(t, chat, chatMessage{kind: "message", body: "is that so?", at: at(3)})
+	got, err := ReadChat(t.Context(), e.d.Queries(), PlaceRequest{ConversationID: mustUUID(t, chat), ThreadID: cause, CauseID: cause, Before: at(3)})
+	if err != nil || len(got.Digests) != 1 || got.Digests[0].ThreadID != comment.String() || got.Digests[0].Text != "the deploy did it" {
+		t.Errorf("chat = %+v, %v, want the comment's text", got, err)
 	}
 }
 

@@ -67,7 +67,7 @@ type customAgentRow struct {
 	SpentUSD      float64  `json:"spent_this_month_usd"`
 	ObservationID *string  `json:"observation_id"`
 	UpdatedAt     string   `json:"updated_at"`
-	Instructions  string   `json:"instructions"`
+	Instructions  *string  `json:"instructions"`
 	Datasources   []string `json:"datasource_uids"`
 	Folders       []string `json:"folder_ids"`
 	Tools         []string `json:"tools"`
@@ -227,7 +227,7 @@ func (a *app) agentsGetCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <custom-agent-id>",
 		Short: "Show one custom agent with its last runs",
-		Long:  "get prints the agent's owner, state, scope, tools, model and budget, its observation and, for the owner and Admins, its last runs.",
+		Long:  "get prints the agent's owner, state, scope, tools, model and budget, its observation and, for the owner and Admins, its last runs.\nSomeone who cannot read the agent's observation gets only its name, state and owner.",
 		Args:  exactArgs(1, "one custom agent id"),
 		RunE:  a.runAgentsGet,
 	}
@@ -250,7 +250,10 @@ func (a *app) runAgentsGet(cmd *cobra.Command, args []string) error {
 	return render(out, data, func(s customAgentRow) error {
 		out.line("%s  %s  %s%s", text(s.ID), text(s.Name), text(s.State), reasonSuffix(s.StateReason))
 		out.line("owner: %s", text(s.Owner.Name))
-		out.line("instructions: %s", text(s.Instructions))
+		if s.Instructions == nil {
+			return nil
+		}
+		out.line("instructions: %s", text(*s.Instructions))
 		out.line("datasources: %s", listOrAll(s.Datasources))
 		out.line("folders: %s", listOrAll(s.Folders))
 		out.line("tools: %s", listOrNone(s.Tools))

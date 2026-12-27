@@ -2,7 +2,6 @@ package observations
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -121,20 +120,20 @@ func blockVersionOf(row dbsqlc.ObservationBlockVersion) BlockVersion {
 }
 
 func addVersion(ctx context.Context, q *dbsqlc.Queries, blockID pgtype.UUID, by actor.Actor) error {
-	return insertVersion(ctx, q, blockID, by, false)
+	return insertVersion(ctx, q, blockID, by, pgtype.Int4{})
 }
 
-func addRemovedVersion(ctx context.Context, q *dbsqlc.Queries, blockID pgtype.UUID, by actor.Actor) error {
-	return insertVersion(ctx, q, blockID, by, true)
+func addRemovedVersion(ctx context.Context, q *dbsqlc.Queries, blockID pgtype.UUID, by actor.Actor, positionBeforeSave int32) error {
+	return insertVersion(ctx, q, blockID, by, pgtype.Int4{Int32: positionBeforeSave, Valid: true})
 }
 
-func insertVersion(ctx context.Context, q *dbsqlc.Queries, blockID pgtype.UUID, by actor.Actor, removed bool) error {
+func insertVersion(ctx context.Context, q *dbsqlc.Queries, blockID pgtype.UUID, by actor.Actor, removedFrom pgtype.Int4) error {
 	cols, err := by.Columns()
 	if err != nil {
 		return err
 	}
 	err = q.AddBlockVersion(ctx, dbsqlc.AddBlockVersionParams{
-		BlockID: blockID, Removed: removed,
+		BlockID: blockID, RemovedFrom: removedFrom,
 		AuthorKind: cols.Kind, AuthorID: cols.ID, AuthorName: cols.Name, Origin: cols.Origin, OriginClient: cols.Client, EditedByRun: cols.RunID,
 	})
 	if err != nil {
@@ -187,7 +186,7 @@ func (s *Service) RestoreBlock(ctx context.Context, by auth.Principal, blockID p
 		current, err := q.BlockByID(ctx, blockID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			restored, err = s.returnRemovedAt(ctx, q, parent, target, in.Version)
+			restored, err = s.returnRemovedAt(ctx, q, parent, target, in.Version, by)
 		case err != nil:
 			err = fmt.Errorf("lock observation block: %w", err)
 		default:
@@ -244,7 +243,7 @@ func refuseSkippingKeep(target dbsqlc.ObservationBlockVersion, state string) err
 	return nil
 }
 
-func (s *Service) returnRemovedAt(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, target dbsqlc.ObservationBlockVersion, version int) (dbsqlc.ObservationBlock, error) {
+func (s *Service) returnRemovedAt(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, target dbsqlc.ObservationBlockVersion, version int, by actor.Actor) (dbsqlc.ObservationBlock, error) {
 	removal, err := latestVersion(ctx, q, target.BlockID)
 	if err != nil {
 		return dbsqlc.ObservationBlock{}, err
@@ -252,17 +251,34 @@ func (s *Service) returnRemovedAt(ctx context.Context, q *dbsqlc.Queries, parent
 	if int(removal.Version) != version {
 		return dbsqlc.ObservationBlock{}, ErrHistoryChanged
 	}
+	if err := refuseReturningRequestOfAnother(ctx, q, removal, by); err != nil {
+		return dbsqlc.ObservationBlock{}, err
+	}
 	if err := refuseSkippingKeep(target, removal.State); err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
-	return s.returnRemoved(ctx, q, parent, target, removal)
+	return s.returnRemoved(ctx, q, parent, target, new(int(removal.Position)))
 }
 
-func (s *Service) returnRemoved(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, target, removal dbsqlc.ObservationBlockVersion) (dbsqlc.ObservationBlock, error) {
+func refuseReturningRequestOfAnother(ctx context.Context, q *dbsqlc.Queries, removal dbsqlc.ObservationBlockVersion, by actor.Actor) error {
+	if BlockState(removal.State) != BlockRequested {
+		return nil
+	}
+	first, err := q.FirstBlockVersion(ctx, removal.BlockID)
+	if err != nil {
+		return fmt.Errorf("read the first block version: %w", err)
+	}
+	if first.AuthorKind != string(by.Kind) || first.AuthorID.String() != by.ID {
+		return folders.ErrForbidden
+	}
+	return nil
+}
+
+func (s *Service) returnRemoved(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, target dbsqlc.ObservationBlockVersion, at *int) (dbsqlc.ObservationBlock, error) {
 	if err := s.placeVersion(ctx, q, parent, target); err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
-	position, err := makeRoom(ctx, q, parent.ID, Kind(target.Kind), new(int(removal.Position)))
+	position, err := makeRoom(ctx, q, parent.ID, Kind(target.Kind), at)
 	if err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
@@ -373,7 +389,11 @@ func (s *Service) RestorePage(ctx context.Context, by auth.Principal, id pgtype.
 		if changes.none() {
 			return ErrNothingToUpdate
 		}
-		if err := s.applyPageChanges(ctx, q, parent, changes, who); err != nil {
+		places, err := q.BlockPlacesChangedSince(ctx, dbsqlc.BlockPlacesChangedSinceParams{ObservationID: id, At: timestamptz(&in.At)})
+		if err != nil {
+			return fmt.Errorf("read the places of the blocks since a point in time: %w", err)
+		}
+		if err := s.applyPageChanges(ctx, q, parent, changes, orderBefore(places, now), who); err != nil {
 			return err
 		}
 		if err := q.TouchObservation(ctx, id); err != nil {
@@ -390,9 +410,9 @@ func (s *Service) RestorePage(ctx context.Context, by auth.Principal, id pgtype.
 	return s.Get(ctx, by, id)
 }
 
-func (s *Service) applyPageChanges(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changes pageChanges, who actor.Actor) error {
+func (s *Service) applyPageChanges(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changes pageChanges, order []pgtype.UUID, who actor.Actor) error {
 	for _, block := range slices.Backward(changes.drop) {
-		if err := takeOffPage(ctx, q, block, BlockMachine.From(BlockRemove), who); err != nil {
+		if err := takeOffPage(ctx, q, block, block.Position, BlockMachine.From(BlockRemove), who); err != nil {
 			return err
 		}
 	}
@@ -404,31 +424,57 @@ func (s *Service) applyPageChanges(ctx context.Context, q *dbsqlc.Queries, paren
 			return err
 		}
 	}
-	return s.returnAllRemoved(ctx, q, parent, changes.restore, who)
+	return s.returnAllRemoved(ctx, q, parent, changes.restore, order, who)
 }
 
-func (s *Service) returnAllRemoved(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, targets []dbsqlc.ObservationBlockVersion, who actor.Actor) error {
-	type removedBlock struct {
-		target, removal dbsqlc.ObservationBlockVersion
+func (s *Service) returnAllRemoved(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, targets []dbsqlc.ObservationBlockVersion, order []pgtype.UUID, who actor.Actor) error {
+	if len(targets) == 0 {
+		return nil
 	}
-	removed := make([]removedBlock, len(targets))
-	for i, target := range targets {
-		removal, err := latestVersion(ctx, q, target.BlockID)
-		if err != nil {
+	for _, target := range targets {
+		if _, err := s.returnRemoved(ctx, q, parent, target, nil); err != nil {
 			return err
 		}
-		removed[i] = removedBlock{target, removal}
 	}
-	slices.SortFunc(removed, func(a, b removedBlock) int {
-		return cmp.Or(b.removal.CreatedAt.Time.Compare(a.removal.CreatedAt.Time), cmp.Compare(a.removal.Position, b.removal.Position))
-	})
-	for _, block := range removed {
-		if _, err := s.returnRemoved(ctx, q, parent, block.target, block.removal); err != nil {
+	if err := putInOrder(ctx, q, parent.ID, order); err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if err := addVersion(ctx, q, target.BlockID, who); err != nil {
 			return err
 		}
-		if err := addVersion(ctx, q, block.target.BlockID, who); err != nil {
-			return err
+	}
+	return nil
+}
+
+func orderBefore(newestFirst []dbsqlc.BlockPlacesChangedSinceRow, now []dbsqlc.ObservationBlock) []pgtype.UUID {
+	order := make([]pgtype.UUID, len(now))
+	for i, block := range now {
+		order[i] = block.ID
+	}
+	for _, change := range newestFirst {
+		if change.Removed {
+			order = slices.Insert(order, min(int(change.Position), len(order)), change.BlockID)
+		} else {
+			order = slices.DeleteFunc(order, func(id pgtype.UUID) bool { return id == change.BlockID })
 		}
+	}
+	return order
+}
+
+func putInOrder(ctx context.Context, q *dbsqlc.Queries, observationID pgtype.UUID, order []pgtype.UUID) error {
+	rows, err := q.BlocksOfObservation(ctx, observationID)
+	if err != nil {
+		return fmt.Errorf("list observation blocks: %w", err)
+	}
+	items := make([]BlockLayout, len(order))
+	for i, id := range order {
+		items[i] = BlockLayout{ID: id}
+	}
+	params := layoutArrays(arrangedBlocks(rows, items))
+	params.ObservationID = observationID
+	if err := q.ArrangeBlocks(ctx, params); err != nil {
+		return fmt.Errorf("put the restored blocks in order: %w", err)
 	}
 	return nil
 }

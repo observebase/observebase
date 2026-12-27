@@ -131,6 +131,8 @@ type pageWriter struct {
 	who       actor.Actor
 	ids       map[string]pgtype.UUID
 	moves     textMoves
+
+	positionsBefore map[pgtype.UUID]int32
 }
 
 type changedRow struct {
@@ -144,6 +146,10 @@ func (w *pageWriter) write(ctx context.Context, changes []PageChange, layout []P
 		return EditedPage{}, err
 	}
 	w.moves = possibleTextMoves(before, changes)
+	w.positionsBefore = make(map[pgtype.UUID]int32, len(before))
+	for _, block := range before {
+		w.positionsBefore[block.ID] = block.Position
+	}
 	changed := make([]changedRow, len(changes))
 	for i, change := range changes {
 		block, err := w.apply(ctx, change)
@@ -246,7 +252,7 @@ func (w *pageWriter) apply(ctx context.Context, change PageChange) (dbsqlc.Obser
 		return dbsqlc.ObservationBlock{}, err
 	}
 	if change.Action == BlockRemove {
-		return current, dropRow(ctx, w.q, w.sight, current, BlockRemove, &change.Update.Version, w.abilities, w.who)
+		return current, dropRow(ctx, w.q, w.sight, current, w.positionsBefore[current.ID], BlockRemove, &change.Update.Version, w.abilities, w.who)
 	}
 	if err := placement.RunWrite(ctx, w.q, w.who, w.parent.FolderID); err != nil {
 		return dbsqlc.ObservationBlock{}, err

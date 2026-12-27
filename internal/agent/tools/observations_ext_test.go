@@ -118,6 +118,24 @@ func TestObservationToolsKeepAnInvestigationAndPublishItsRCA(t *testing.T) {
 	wantIn(t, made, `"version":1`, `"id":"evidence-1"`)
 }
 
+func TestTheObservationsOfCustomAgentsAreListedOnRequest(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	w.ok(w.editor, "create_observation", map[string]any{"title": "Checkout"})
+	notes := w.customAgent(map[string]any{"name": "Watcher"}).str("observation_id")
+	left := w.ok(w.editor, "list_observations", map[string]any{})
+	if len(left.list("observations")) != 1 || strings.Contains(left.raw, notes) {
+		t.Errorf("list_observations = %s", left.raw)
+	}
+	wantTotalCount(t, left, 1)
+	all := w.ok(w.editor, "list_observations", map[string]any{"include_agents": true})
+	if len(all.list("observations")) != 2 {
+		t.Errorf("list_observations with agents = %s", all.raw)
+	}
+	wantIn(t, all, notes)
+	wantTotalCount(t, all, 2)
+}
+
 func TestAHiddenObservationAnswersLikeAnUnknownOne(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, nil)

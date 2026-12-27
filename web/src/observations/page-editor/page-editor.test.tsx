@@ -350,6 +350,16 @@ describe("the page editor", () => {
     unmount()
   })
 
+  it("shows one hint on an empty page", async () => {
+    server([])
+    const { field, unmount } = await open()
+    expect(
+      screen.getByText("Write what you see, or add a panel below")
+    ).toBeVisible()
+    expect(field.querySelector("[data-hint]")).toBeNull()
+    unmount()
+  })
+
   it("asks before it removes what an agent wrote", async () => {
     const { edits } = server([run("r"), text("a", "Below")])
     const { user, editor, unmount } = await open()

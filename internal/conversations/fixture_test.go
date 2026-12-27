@@ -175,7 +175,7 @@ func newWorld(t testing.TB, builtin bool) *world {
 		opts = append(opts, revisions.WithBuiltInAgentWhen(func(context.Context) bool { return true }), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
 	}
 	w.queue = revisions.NewService(d.DB, quiet, opts...)
-	w.queue.ObjectsWith(objects.New(slices.Concat(w.dash.Objects(), w.obs.Objects(), registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects())...))
+	w.queue.ObjectsWith(objects.New(slices.Concat(w.dash.Objects(), w.obs.Objects(), registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), w.queue.Objects())...))
 	w.queue.ReadThreadsWith(w.svc.ReadableMessages)
 	w.queue.ReadSharedChatsWith(w.svc.SharedChatAgent)
 	w.svc.ReadAnswersWith(w.queue, threadAnswers{findings: w.answers})

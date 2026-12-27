@@ -31,6 +31,7 @@ const (
 	ContextUser        = "user"
 	ContextAgent       = "agent"
 	ContextQuery       = "query"
+	ContextRun         = "run"
 
 	MaxContextQueryLength = 1000
 )
@@ -220,7 +221,7 @@ func (s *Service) checkRef(ctx context.Context, by auth.Principal, ref ContextRe
 
 func objectRefOf(ref ContextRef) (objects.Ref, error) {
 	switch ref.Kind {
-	case ContextDashboard, ContextObservation, ContextSavedSearch:
+	case ContextDashboard, ContextObservation, ContextSavedSearch, ContextRun:
 		id, err := contextUUID(ref, ref.ID)
 		return objects.Ref{Kind: ref.Kind, ID: id.String()}, err
 	case ContextPanel:
@@ -233,7 +234,7 @@ func objectRefOf(ref ContextRef) (objects.Ref, error) {
 		uid, err := contextDatasource(ref.ID)
 		return objects.Ref{Kind: ref.Kind, ID: uid}, err
 	}
-	return objects.Ref{}, refused("context: kind must be dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent or query")
+	return objects.Ref{}, refused("context: kind must be dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query or run")
 }
 
 func contextDatasource(raw string) (string, error) {

@@ -8460,7 +8460,7 @@ components:
     RunQuestion:
       type: object
       additionalProperties: false
-      required: [id, run_id, state, questions, answers, reply, answered_by, asked_at, expires_at, settled_at, can_answer]
+      required: [id, run_id, thread, state, questions, answers, reply, answered_by, asked_at, expires_at, settled_at, can_answer]
       description: What an agent asked the user who started its run. The run waits until it is answered.
       properties:
         id:
@@ -8469,6 +8469,18 @@ components:
         run_id:
           type: string
           format: uuid
+        thread:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, title]
+          description: The thread that asks, when a run in the main chat started it. Null for every other question.
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
         state:
           type: string
           enum: [open, answered, withdrawn, expired]

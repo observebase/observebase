@@ -73,6 +73,12 @@ type Asked struct {
 	AnsweredByID   pgtype.UUID
 	AnsweredByName string
 	Requester      auth.Principal
+	Thread         *AskingThread
+}
+
+type AskingThread struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
 }
 
 type InvalidQuestionError struct{ Message string }
@@ -251,6 +257,9 @@ func askedOf(row dbsqlc.ListRunQuestionsRow) (Asked, error) {
 		ID: row.ID, RunID: row.RunID, MessageID: row.MessageID, State: QuestionState(row.State), Reply: row.Reply.String,
 		AskedAt: row.AskedAt.Time.UTC(), ExpiresAt: row.ExpiresAt.Time.UTC(), AnsweredByID: row.AnsweredByID, AnsweredByName: row.AnsweredByName.String,
 		Requester: auth.Principal{Kind: auth.PrincipalKind(row.RequestedByKind), ID: row.RequestedByID.String()},
+	}
+	if row.StartedThreadID.Valid {
+		out.Thread = &AskingThread{ID: row.StartedThreadID.String(), Title: row.StartedThreadTitle}
 	}
 	if row.SettledAt.Valid {
 		out.SettledAt = row.SettledAt.Time.UTC()

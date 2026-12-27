@@ -109,8 +109,9 @@ func (q *Queries) ExpireRunQuestions(ctx context.Context, runIds []pgtype.UUID) 
 
 const listRunQuestions = `-- name: ListRunQuestions :many
 SELECT q.id, q.run_id, q.message_id, q.state, q.questions, q.answers, q.reply, q.asked_at, q.expires_at, q.settled_at, q.answered_by_id, q.answered_by_name,
-  r.requested_by_kind, r.requested_by_id
+  r.requested_by_kind, r.requested_by_id, t.id AS started_thread_id, COALESCE(t.refs #>> '{started,title}', '')::text AS started_thread_title
 FROM run_questions q JOIN runs r ON r.id = q.run_id
+LEFT JOIN messages t ON t.id = r.thread_id AND t.refs ? 'started'
 WHERE q.run_id = ANY($1::uuid[]) OR q.message_id = ANY($2::uuid[])
 ORDER BY q.asked_at, q.id
 `
@@ -121,20 +122,22 @@ type ListRunQuestionsParams struct {
 }
 
 type ListRunQuestionsRow struct {
-	ID              pgtype.UUID
-	RunID           pgtype.UUID
-	MessageID       pgtype.UUID
-	State           string
-	Questions       []byte
-	Answers         []byte
-	Reply           pgtype.Text
-	AskedAt         pgtype.Timestamptz
-	ExpiresAt       pgtype.Timestamptz
-	SettledAt       pgtype.Timestamptz
-	AnsweredByID    pgtype.UUID
-	AnsweredByName  pgtype.Text
-	RequestedByKind string
-	RequestedByID   pgtype.UUID
+	ID                 pgtype.UUID
+	RunID              pgtype.UUID
+	MessageID          pgtype.UUID
+	State              string
+	Questions          []byte
+	Answers            []byte
+	Reply              pgtype.Text
+	AskedAt            pgtype.Timestamptz
+	ExpiresAt          pgtype.Timestamptz
+	SettledAt          pgtype.Timestamptz
+	AnsweredByID       pgtype.UUID
+	AnsweredByName     pgtype.Text
+	RequestedByKind    string
+	RequestedByID      pgtype.UUID
+	StartedThreadID    pgtype.UUID
+	StartedThreadTitle string
 }
 
 func (q *Queries) ListRunQuestions(ctx context.Context, arg ListRunQuestionsParams) ([]ListRunQuestionsRow, error) {
@@ -161,6 +164,8 @@ func (q *Queries) ListRunQuestions(ctx context.Context, arg ListRunQuestionsPara
 			&i.AnsweredByName,
 			&i.RequestedByKind,
 			&i.RequestedByID,
+			&i.StartedThreadID,
+			&i.StartedThreadTitle,
 		); err != nil {
 			return nil, err
 		}

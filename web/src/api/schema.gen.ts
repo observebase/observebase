@@ -8109,6 +8109,10 @@ export interface components {
         RunQuestion: {
             id: string;
             run_id: string;
+            thread: {
+                id: string;
+                title: string;
+            } | null;
             state: "open" | "answered" | "withdrawn" | "expired";
             questions: {
                 label: string;

@@ -226,9 +226,8 @@ func TestAReplyToAnAutomatedRunIsRefusedAndTheRunCanBeAskedAboutAsContext(t *tes
 	a := w.watched(t, ada, w.restricted(t, "Secret", "sre"))
 	message, run := a.scheduled(t, 1)
 	reply := `{"body":"why?","thread_id":"` + message.String() + `"}`
-	for _, p := range []auth.Principal{ada, bob} {
-		wantCode(t, w, p.Name, messagesOf(a.chatOf(t, p)), reply, http.StatusUnprocessableEntity, "chat_not_postable")
-	}
+	wantCode(t, w, "Ada", messagesOf(a.chatOf(t, ada)), reply, http.StatusUnprocessableEntity, "chat_not_postable")
+	wantCode(t, w, "Bob", messagesOf(a.chatOf(t, bob)), reply, http.StatusNotFound, "not_found")
 	wantCode(t, w, "Ada", messagesOf(a.feed.String()), reply, http.StatusUnprocessableEntity, "chat_not_postable")
 	if n := w.count(t, `SELECT count(*) FROM messages WHERE body = 'why?'`); n != 0 {
 		t.Errorf("the refused replies wrote %d messages", n)

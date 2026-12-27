@@ -58,11 +58,11 @@ func (a *Asks) answerSharedRun(ctx context.Context, by auth.Principal, chat dbsq
 		return Posted{}, false, ErrNotFound
 	}
 	agent, err := a.agentRow(ctx, by, chat.AgentID)
-	if errors.Is(err, ErrNotFound) || err == nil && agent.Kind != AgentKindA2A {
-		return Posted{}, false, errRunTakesNoReply
-	}
 	if err != nil {
 		return Posted{}, false, err
+	}
+	if agent.Kind != AgentKindA2A {
+		return Posted{}, false, errRunTakesNoReply
 	}
 	posted, err := a.answerAgent(ctx, by, shared, agent, in)
 	return posted, err == nil, err

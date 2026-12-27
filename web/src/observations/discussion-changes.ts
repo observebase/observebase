@@ -192,13 +192,15 @@ function eventChanges(
     }
     const verb = blockVerb(event)
     if (verb !== null) {
+      const editsPage = event.data.state !== "requested"
       const block = blocks.find((entry) => entry.id === eventBlockId(event))
       if (block === undefined) {
-        changes.push({ ...base, ...goneBlock(event, verb) })
+        changes.push({ ...base, ...goneBlock(event, verb), editsPage })
       } else if (event.type !== "observation.block_added") {
         changes.push({
           ...base,
           verb,
+          editsPage,
           subject: { id: block.id, title: blockSubject(block, snapshotTitles) },
         })
       }
@@ -208,6 +210,7 @@ function eventChanges(
       changes.push({
         ...base,
         verb: "restored an earlier version of this observation",
+        editsPage: true,
       })
       continue
     }
@@ -264,6 +267,7 @@ export function observationChanges(
     verb: block.state === "requested" ? "suggested a block" : "added a block",
     subject: { id: block.id, title: blockSubject(block, snapshotTitles) },
     detail: panelLine(block, datasources),
+    editsPage: block.state !== "requested",
   }))
   return [
     started,

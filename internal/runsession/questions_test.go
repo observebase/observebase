@@ -14,6 +14,8 @@ import (
 	"github.com/observebase/observebase/internal/agent/brief"
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/db"
+	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/revisions"
 )
@@ -199,6 +201,63 @@ func TestStopEndsAWaitingRunAndDropsItsConversation(t *testing.T) {
 	}
 	if state, kept := w.row(run).State, w.savedConversations(run); state != "canceled" || kept != 0 || w.questionState(run) != "withdrawn" {
 		t.Errorf("after Stop the run is %s with %d conversations and a question that is %s", state, kept, w.questionState(run))
+	}
+}
+
+func TestARunThatEndsBeforeItGoesOnKeepsNoConversation(t *testing.T) {
+	t.Parallel()
+	stop := func(w *world, run revisions.Request, ada auth.Principal) error {
+		_, err := w.runs.Cancel(w.t.Context(), w.id(run), ada)
+		return err
+	}
+	turnOff := func(w *world, _ revisions.Request, _ auth.Principal) error {
+		return w.d.InTxWithSavepoints(w.t.Context(), func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
+			return w.runs.RefuseUnheldBuiltIn(w.t.Context(), q, savepoint)
+		})
+	}
+	expire := func(w *world, run revisions.Request, _ auth.Principal) error {
+		w.d.Exec(w.t, `UPDATE run_questions SET expires_at = now() - interval '1 second' WHERE run_id = $1`, run.ID)
+		_, _, err := w.runs.Claim(w.t.Context(), revisions.Claimant{Kind: revisions.AssignBuiltin})
+		return err
+	}
+	failAtOnce := func(w *world, _ revisions.Request, _ auth.Principal) error {
+		w.finish(w.claim(), tools.RunFinish{Outcome: outcomeFailed})
+		return nil
+	}
+	for name, way := range map[string]struct {
+		answered bool
+		end      func(*world, revisions.Request, auth.Principal) error
+		run      revisions.State
+		question revisions.QuestionState
+	}{
+		"stopped while it waits":                  {false, stop, revisions.StateCanceled, revisions.QuestionWithdrawn},
+		"agent turned off while it waits":         {false, turnOff, revisions.StateFailed, revisions.QuestionWithdrawn},
+		"nobody answered":                         {false, expire, revisions.StateFailed, revisions.QuestionExpired},
+		"stopped after its answer":                {true, stop, revisions.StateCanceled, revisions.QuestionAnswered},
+		"agent turned off after its answer":       {true, turnOff, revisions.StateFailed, revisions.QuestionAnswered},
+		"failed before the model used the answer": {true, failAtOnce, revisions.StateFailed, revisions.QuestionAnswered},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, nil)
+			ada := w.user("Ada")
+			run := w.claimed(ada, open("Why is checkout slow?"))
+			w.waits(run, "saved words", environment("Environment"))
+			if way.answered {
+				if _, err := w.runs.AnswerQuestions(t.Context(), w.id(run), ada, []revisions.QuestionAnswer{{DecideForMe: true}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if kept := w.savedConversations(run); kept != 1 {
+				t.Fatalf("%d conversations are kept before the run ends", kept)
+			}
+			if err := way.end(w, run, ada); err != nil {
+				t.Fatal(err)
+			}
+			if state, question, kept := w.row(run).State, w.questionState(run), w.savedConversations(run); state != string(way.run) || question != string(way.question) || kept != 0 {
+				t.Errorf("the run is %s, its question %s, with %d conversations", state, question, kept)
+			}
+		})
 	}
 }
 

@@ -19,6 +19,7 @@ var describedEvents = []described{
 	{"alert.opened", `{"title":"A"}`, `reported the alert "A"`},
 	{"alert.resolved", `{"title":"A"}`, `resolved the alert "A"`},
 	{"alert.verdict_given", `{"title":"A"}`, `gave a verdict on the alert "A"`},
+	{"alert.recovery_checked", `{"title":"A"}`, `checked the recovery from the alert "A"`},
 	{"knowledge.created", `{"version":1}`, `added a knowledge entry`},
 	{"knowledge.updated", `{"version":2,"changed":["body"]}`, `changed a knowledge entry`},
 	{"knowledge.deleted", `{"version":2}`, `deleted a knowledge entry`},

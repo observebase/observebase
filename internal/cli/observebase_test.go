@@ -215,6 +215,13 @@ func TestPrompt(t *testing.T) {
 			err:   "observebase canceled: the agent gave no reason\nSave it in the browser, or continue it: observebase continue " + id1 + "\n",
 		},
 		{
+			name:  "a canceled run that kept nothing can only be continued",
+			args:  []string{"a b"},
+			calls: []call{{req: "POST runs", body: `{"prompt":"a b"}`, status: 202, reply: queued}, {req: getRun, reply: request(`,"state":"canceled","allowed_actions":["continue"]`)}},
+			code:  1,
+			err:   "observebase canceled: the agent gave no reason\nContinue it: observebase continue " + id1 + "\n",
+		},
+		{
 			name:  "a poll that is refused stops the wait",
 			args:  []string{"a b"},
 			calls: []call{{req: "POST runs", body: `{"prompt":"a b"}`, status: 202, reply: queued}, {req: getRun, status: 404, reply: notFound}},

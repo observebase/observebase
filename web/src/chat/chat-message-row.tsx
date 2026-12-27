@@ -54,7 +54,10 @@ import { shownVersionId, versionIds, type VersionPick } from "./answer-versions"
 import { CopyMessage, CopyMessageLink } from "./copy-message"
 import { MessageThreadLine } from "./message-thread-line"
 import { MessageThreadLink, type ThreadOpensIn } from "./message-thread-link"
+import { ThreadResult, UsedThreads } from "./message-threads"
 import { OwnMessage } from "./own-message"
+import { StartedThreadLines } from "./started-thread-lines"
+import type { StartedThread } from "./started-threads"
 import { wakeTrigger, wakeValue } from "./wake-text"
 import { messageActionClass, messageActionsClass } from "./message-action-class"
 
@@ -223,6 +226,8 @@ type ChatMessageRowProps = {
   highlighted: boolean
   threadId?: string | undefined
   threadOpen?: boolean
+  openThreadId?: string | undefined
+  startedThreads?: readonly StartedThread[] | undefined
   opensIn?: ThreadOpensIn | undefined
   onOpenRun?: ((runId: string) => void) | undefined
   onReuse?: ((text: string) => void) | undefined
@@ -330,6 +335,8 @@ function MessageRow({
   highlighted,
   threadId,
   threadOpen = false,
+  openThreadId,
+  startedThreads,
   opensIn = opensInChat,
   onOpenRun,
   onReuse,
@@ -339,7 +346,8 @@ function MessageRow({
   const { principal } = useRouteContext({ from: "/_authed" })
   const [picking, setPicking] = useState(false)
   const hold = useHold(() => setPicking(true))
-  const answer = messageKind(message) === "answer"
+  const { result } = message
+  const answer = result === null && messageKind(message) === "answer"
   const own = !answer && isOwnMessage(message.actor, principal.id)
   const named = !isObserverActor(message.actor)
   const run = message.run
@@ -381,7 +389,7 @@ function MessageRow({
       {threadId !== undefined ? null : (
         <MessageThreadLink
           chatId={chatId}
-          messageId={message.id}
+          messageId={result?.thread_id ?? message.id}
           opensIn={opensIn}
           aria-label="Reply in thread"
           title="Reply in thread"
@@ -411,6 +419,16 @@ function MessageRow({
         opensIn={opensIn}
       />
     )
+  const started =
+    startedThreads === undefined ? null : (
+      <StartedThreadLines
+        chatId={chatId}
+        threads={startedThreads}
+        openThreadId={openThreadId}
+        opensIn={opensIn}
+      />
+    )
+  const usedThreads = newest?.finding?.threads ?? []
   const reactions =
     message.reactions.length === 0 ? null : (
       <div className="mt-1.5">
@@ -437,6 +455,7 @@ function MessageRow({
           <>
             {run === null ? null : <WaitingForAgent runId={run.id} />}
             {digest}
+            {started}
             {reactions}
           </>
         }
@@ -471,7 +490,22 @@ function MessageRow({
             />
           </div>
         ) : null}
-        {answer && run !== null && shownRunId !== null ? (
+        {usedThreads.length === 0 ? null : (
+          <UsedThreads
+            chatId={chatId}
+            threadIds={usedThreads}
+            opensIn={opensIn}
+          />
+        )}
+        {result !== null ? (
+          <ThreadResult
+            chatId={chatId}
+            message={message}
+            result={result}
+            open={result.thread_id === openThreadId}
+            opensIn={opensIn}
+          />
+        ) : answer && run !== null && shownRunId !== null ? (
           <InlineAnswer
             key={shownRunId}
             runId={shownRunId}
@@ -499,6 +533,7 @@ function MessageRow({
           <WaitingForAgent runId={message.run.id} />
         ) : null}
         {digest}
+        {started}
         {reactions}
         <div
           role="toolbar"

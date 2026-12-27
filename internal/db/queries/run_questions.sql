@@ -5,8 +5,9 @@ RETURNING id;
 
 -- name: ListRunQuestions :many
 SELECT q.id, q.run_id, q.message_id, q.state, q.questions, q.answers, q.reply, q.asked_at, q.expires_at, q.settled_at, q.answered_by_id, q.answered_by_name,
-  r.requested_by_kind, r.requested_by_id
+  r.requested_by_kind, r.requested_by_id, t.id AS started_thread_id, COALESCE(t.refs #>> '{started,title}', '')::text AS started_thread_title
 FROM run_questions q JOIN runs r ON r.id = q.run_id
+LEFT JOIN messages t ON t.id = r.thread_id AND t.refs ? 'started'
 WHERE q.run_id = ANY(@run_ids::uuid[]) OR q.message_id = ANY(@message_ids::uuid[])
 ORDER BY q.asked_at, q.id;
 

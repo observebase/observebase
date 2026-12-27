@@ -45,6 +45,7 @@ import {
   type ThreadControls,
 } from "./thread-controls"
 import { ThreadEvidence } from "./thread-evidence"
+import { closeThreadList } from "./thread-list-store"
 import {
   isPaused,
   runAtText,
@@ -73,6 +74,7 @@ type ViewProps = {
   placement: Placement
   place: ThreadPlace
   parentLabel: string
+  backLabel?: string | undefined
   onClose?: () => void
   back?: { label: string; onBack: () => void } | undefined
   headingId?: string
@@ -342,6 +344,7 @@ function CentreHeader({
   state,
   place,
   parentLabel,
+  backLabel,
   controls,
   panel,
   split,
@@ -349,6 +352,7 @@ function CentreHeader({
   state: ThreadState
   place: ThreadPlace
   parentLabel: string
+  backLabel: string
   controls: ThreadControls
   panel: PanelToggle | undefined
   split: boolean | undefined
@@ -361,7 +365,7 @@ function CentreHeader({
         <PlaceLink
           place={place}
           to="back"
-          aria-label={`Back to ${parentLabel}`}
+          aria-label={backLabel}
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon-xs" }),
             "mr-1 -ml-1.5"
@@ -374,6 +378,7 @@ function CentreHeader({
         <PlaceLink
           place={place}
           to="parent"
+          onClick={closeThreadList}
           className={cn(
             topRowCrumbClass,
             "rounded-control text-13 text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -414,10 +419,12 @@ function CentreHeader({
 function PhoneBar({
   place,
   parentLabel,
+  backLabel,
   controls,
 }: {
   place: ThreadPlace
   parentLabel: string
+  backLabel: string
   controls: ThreadControls
 }) {
   const { actions } = controls
@@ -427,7 +434,7 @@ function PhoneBar({
         <PlaceLink
           place={place}
           to="back"
-          aria-label={`Back to ${parentLabel}`}
+          aria-label={backLabel}
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon-touch" })
           )}
@@ -475,6 +482,7 @@ export function ThreadView({
   placement,
   place,
   parentLabel,
+  backLabel = `Back to ${parentLabel}`,
   onClose,
   back,
   headingId,
@@ -531,12 +539,18 @@ export function ThreadView({
           state={state}
           place={place}
           parentLabel={parentLabel}
+          backLabel={backLabel}
           controls={controls}
           panel={panel}
           split={split}
         />
       ) : (
-        <PhoneBar place={place} parentLabel={parentLabel} controls={controls} />
+        <PhoneBar
+          place={place}
+          parentLabel={parentLabel}
+          backLabel={backLabel}
+          controls={controls}
+        />
       )}
       {!centre || root === undefined ? null : (
         <div className="py-1 pb-2">

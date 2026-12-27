@@ -340,6 +340,31 @@ describe("the layer renderers", () => {
     expect(chatText({ root: null, digests: [], messages: [] }, 0)).toBe("")
   })
 
+  test("a thread of a private chat shows its result or its latest step", () => {
+    const thread = {
+      thread_id: "t1",
+      text: "Look at checkout",
+      result_kind: "",
+      title: "Checkout errors",
+      leading_cause: "",
+      run_id: "r1",
+    }
+    expect(
+      siblingsText(
+        [
+          { ...thread, state: "running", step: "Measured p99" },
+          { ...thread, state: "succeeded", first_line: "The cache was cold." },
+        ],
+        0
+      )
+    ).toContain(
+      [
+        "- Look at checkout [running] - Checkout errors - latest step: Measured p99 (thread t1, run r1)",
+        "- Look at checkout [succeeded] - Checkout errors - result: The cache was cold. (thread t1, run r1)",
+      ].join("\n")
+    )
+  })
+
   test("siblings, references and changes are empty when there are none", () => {
     expect(siblingsText([], 0)).toBe("")
     expect(referencesText([], 0)).toBe("")
@@ -471,6 +496,9 @@ describe("text the server did not write", () => {
           result_kind: hostile,
           title: hostile,
           leading_cause: hostile,
+          first_line: hostile,
+          run_id: hostile,
+          step: hostile,
         },
       ],
       messages: [{ ...layers.cause.message, id: "c1", body: hostile }],
@@ -568,7 +596,7 @@ describe("rendered text against the layer budgets", () => {
     subject: 2000,
     cause: 1500,
     thread: 6000,
-    chat: 4000,
+    chat: 8000,
     siblings: 1500,
     references: 2500,
     notes: 4500,

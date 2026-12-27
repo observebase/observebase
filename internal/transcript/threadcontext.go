@@ -105,7 +105,17 @@ func digestLine(d Digest) string {
 	if d.LeadingCause != "" {
 		line += " - leading cause: " + d.LeadingCause
 	}
-	return line + " (thread " + d.ThreadID + ")"
+	if d.FirstLine != "" {
+		line += " - result: " + d.FirstLine
+	}
+	if d.Step != "" {
+		line += " - latest step: " + d.Step
+	}
+	line += " (thread " + d.ThreadID
+	if d.RunID != "" {
+		line += ", run " + d.RunID
+	}
+	return line + ")"
 }
 
 func ThreadContextOf(in *RunInput) *string {

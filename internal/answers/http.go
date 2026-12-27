@@ -235,6 +235,7 @@ type AnswerJSON struct {
 	FolderID       *string              `json:"folder_id"`
 	AskOn          *AnswerAskOnJSON     `json:"ask_on"`
 	Existing       []ExistingJSON       `json:"existing"`
+	Threads        []string             `json:"threads"`
 	Title          string               `json:"title"`
 	Markdown       string               `json:"markdown"`
 	Evidence       []spec.Panel         `json:"evidence"`
@@ -296,6 +297,7 @@ func JSONOf(f Answer, url string) AnswerJSON {
 		FolderID:       httpapi.OptionalString(f.FolderID),
 		AskOn:          askOn,
 		Existing:       ExistingJSONOf(f.Existing),
+		Threads:        append([]string{}, f.Threads...),
 		Title:          f.Title,
 		Markdown:       f.Markdown,
 		Evidence:       evidence,

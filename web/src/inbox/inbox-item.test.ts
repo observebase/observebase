@@ -321,6 +321,16 @@ describe("itemLink", () => {
     ],
     [{ target: { kind: "run", id: "r1" }, chat_id: "c1" }, { to: "/chats/c1" }],
     [
+      {
+        type: "run.input_requested",
+        reason: "question",
+        target: { kind: "run", id: "r8" },
+        chat_id: "c1",
+        thread_id: "t1",
+      },
+      { to: "/chats/c1/t/t1" },
+    ],
+    [
       { target: { kind: "run", id: "r1" }, chat_id: "c1", thread_id: "t1" },
       { to: "/chats/c1/t/t1" },
     ],

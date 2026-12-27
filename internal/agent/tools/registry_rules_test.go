@@ -48,7 +48,7 @@ func toolByName(t *testing.T, r *Registry, name string) Tool {
 }
 
 func runShapes() []Run {
-	runs := []Run{{Mode: ModeCreate, ChatID: "c", KindChanges: []string{revisions.KindInvestigate}, MayAsk: true}}
+	runs := []Run{{Mode: ModeCreate, ChatID: "c", KindChanges: []string{revisions.KindInvestigate}, StartsThreads: true, MayAsk: true}}
 	for _, mode := range []Mode{ModeCreate, ModeRevise, ModeSuggest, ModeInvestigate} {
 		runs = append(runs,
 			Run{Mode: mode},
@@ -441,7 +441,7 @@ func TestEveryToolThatWritesSaysHowItsWriteIsRecorded(t *testing.T) {
 		"request_comment_access": "access_request.open", "rerun_run": "run.queue", "resolve_observation": "observation.resolve", "resolve_thread": "thread.resolve",
 		"restore_dashboard_version": "dashboard.restore", "resume_custom_agent": "custom_agent.resume", "retry_run": "run.queue", "run_custom_agent": "custom_agent.run",
 		"run_dashboard_health": "job.run", "save_answer": "finding.create", "save_result": itsCall, "save_run_answer": "finding.create", "save_search": "saved_search.create", "save_service": "service.update", "set_agent_run_wait": "agent.update",
-		"set_chat_scope": "chat.scope", "set_chat_state": itsCall, "set_home_dashboard": "home_dashboard.set", "set_inbox_item_done": itsCall, "start_run": "run.queue", "suggest_block_change": "observation.change_suggest", "suggest_knowledge": "proposal.open",
+		"set_chat_scope": "chat.scope", "set_chat_state": itsCall, "set_home_dashboard": "home_dashboard.set", "set_inbox_item_done": itsCall, "start_run": "run.queue", "start_threads": "run.queue", "suggest_block_change": "observation.change_suggest", "suggest_knowledge": "proposal.open",
 		"unarchive_run": "run.unarchive", "unpin_dashboard": itsCall, "unpin_run": "run.update", "unreact": itsCall, "update_agent_trigger": "custom_agent.trigger_update",
 		"update_annotation": "annotation.update", "update_block": "observation.block_update", "update_custom_agent": "custom_agent.update", "update_dashboard": "dashboard.update",
 		"update_observation": "observation.update", "update_panels": "dashboard.update", "update_saved_search": "saved_search.update",

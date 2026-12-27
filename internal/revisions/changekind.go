@@ -23,6 +23,7 @@ var (
 
 var changedKindSteps = map[string]string{
 	KindInvestigate: "Changed to an investigation",
+	KindBuild:       "Changed to a new dashboard",
 	KindRevise:      "Changed to a change of the dashboard",
 }
 
@@ -39,10 +40,14 @@ func kindOpen(ctx context.Context) bool {
 
 func (r Request) KindChanges() []string {
 	switch {
-	case !r.KindOpen || r.BuildNew || r.ChatID == "" || r.CustomAgent != nil || r.Intent != IntentAsk || r.Investigation || r.Search:
+	case !r.KindOpen || r.BuildNew || r.ChatID == "" || r.Intent != IntentAsk || r.Investigation || r.Search:
 		return nil
+	case r.CustomAgent != nil:
+		return []string{KindInvestigate}
 	case r.DashboardID != "" && r.AsOf == nil:
 		return []string{KindInvestigate, KindRevise}
+	case r.Source == SourceObservebase && !r.InThread:
+		return []string{KindInvestigate, KindBuild}
 	}
 	return []string{KindInvestigate}
 }
@@ -55,7 +60,7 @@ func (s *Service) ChangeKind(ctx context.Context, by auth.Principal, id pgtype.U
 	changed := dbsqlc.ChangeRunKindParams{ID: id, ClaimEpoch: httpapi.Int32(claimEpoch), FromStates: RunMachine.From(ActionRelease), Kind: kind, Intent: string(IntentAsk), BaseVersion: row.Input.BaseVersion}
 	target := RunTarget{Intent: IntentAsk, DashboardID: row.DashboardID, ObservationID: row.Input.SubjectObservationID, Private: true}
 	switch kind {
-	case KindInvestigate:
+	case KindInvestigate, KindBuild:
 	case KindRevise:
 		latest, _, err := s.baseVersionFor(ctx, row.DashboardID, nil)
 		if err != nil {
@@ -80,6 +85,11 @@ func (s *Service) ChangeKind(ctx context.Context, by auth.Principal, id pgtype.U
 		case err != nil:
 			return fmt.Errorf("change the kind of a run: %w", err)
 		}
+		if !row.ThreadID.Valid {
+			if err := s.freeChat(ctx, q, row); err != nil {
+				return err
+			}
+		}
 		if err := q.DeleteRunTokens(ctx, id); err != nil {
 			return fmt.Errorf("delete the tokens of a run that changed its kind: %w", err)
 		}
@@ -97,9 +107,19 @@ func (s *Service) ChangeKind(ctx context.Context, by auth.Principal, id pgtype.U
 	})
 }
 
+func (s *Service) freeChat(ctx context.Context, q *dbsqlc.Queries, row Run) error {
+	if err := notifyPlaced(ctx, q, runPlace{conversation: row.ChatID, message: row.MessageID, thread: row.MessageID}); err != nil {
+		return err
+	}
+	return s.startQueuedOf(ctx, q, row.ChatID, pgtype.UUID{})
+}
+
 func checkRoomFor(ctx context.Context, q *dbsqlc.Queries, kind string, row Run) error {
 	if kind == KindInvestigate {
-		return checkInvestigateCaps(ctx, q, row.RequestedByID)
+		return checkInvestigateCaps(ctx, q, row.RequestedByID, row.ParentID.Valid)
+	}
+	if kind == KindBuild {
+		return nil
 	}
 	if err := q.LockRunsForDashboard(ctx, row.DashboardID); err != nil {
 		return fmt.Errorf("lock agent requests: %w", err)

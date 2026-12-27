@@ -144,6 +144,9 @@ type Digest struct {
 	ResultKind   string `json:"result_kind"`
 	Title        string `json:"title"`
 	LeadingCause string `json:"leading_cause"`
+	FirstLine    string `json:"first_line,omitempty"`
+	RunID        string `json:"run_id,omitempty"`
+	Step         string `json:"step,omitempty"`
 }
 
 type Chat struct {

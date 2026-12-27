@@ -342,7 +342,7 @@ func briefTask(req revisions.Request, mode tools.Mode) brief.Task {
 		From: req.From, To: req.To, ContinueNote: req.ContinueNote, Continues: req.Continues, Attempt: req.Attempt,
 		Investigation: req.Investigation, TimeZone: req.TimeZone, AsOf: req.AsOf,
 		Pointer:     brief.Pointer{Anchor: req.Anchor, BlockID: req.BlockID, ObservationID: observationOf(req), ThreadAsk: req.ThreadAsk},
-		Datasources: req.DatasourceUIDs, Services: req.Services, BuildNew: req.BuildNew, KindChanges: req.KindChanges(), Context: req.Context, MayAsk: req.MayAsk,
+		Datasources: req.DatasourceUIDs, Services: req.Services, BuildNew: req.BuildNew, KindChanges: req.KindChanges(), StartsThreads: req.MayStartThreads(), Context: req.Context, MayAsk: req.MayAsk,
 	}
 }
 

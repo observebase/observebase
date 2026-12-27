@@ -310,6 +310,94 @@ describe("Custom agent page", () => {
     expect(screen.queryByRole("complementary", { name: wakeTitle })).toBeNull()
   })
 
+  it.each(["split", "same"] as const)(
+    "keeps the person's private chat when a run opens from it in a %s pane",
+    async (layout) => {
+      vi.stubGlobal("innerWidth", 1440)
+      useThreadLayout.setState({ layout })
+      const [woke] = runMessages()
+      if (woke === undefined) throw new Error("no run")
+      const mine = chatMessage({
+        id: "mine",
+        chat_id: ownChatId,
+        body: "What did you find last night?",
+        created_at: "2026-12-04T11:00:00Z",
+      })
+      const { user, router } = app(
+        `/agents/custom/${agentId}`,
+        pageRoutes(
+          ownChatRoutes([
+            mine,
+            {
+              ...woke,
+              chat_id: chatId,
+              automated: {
+                trigger: "event",
+                state: "succeeded",
+                result_hidden: false,
+              },
+            },
+          ])
+        )
+      )
+      await user.click(
+        await screen.findByRole("link", { name: `Open thread: ${wakeTitle}` })
+      )
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({
+          thread: wakeId,
+          chat: chatId,
+        })
+      )
+      const own = "What did you find last night?"
+      if (layout === "split") {
+        expect(
+          await screen.findByRole("complementary", { name: wakeTitle })
+        ).toBeVisible()
+        expect(screen.getByText(own)).toBeVisible()
+        return
+      }
+      const back = await screen.findByRole("link", {
+        name: "Back to Checkout watcher",
+      })
+      expect(screen.queryByText(own)).toBeNull()
+      await user.click(back)
+      expect(await screen.findByText(own)).toBeVisible()
+    }
+  )
+
+  it("lists the threads of the person's chat beside it", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const own = fixture(componentSchemas.Chat, {
+      id: ownChatId,
+      visibility: "private",
+      read_only: false,
+      queued_turn: null,
+      threads: { total: 2, running: 0, open: 2, resolved: 0 },
+    })
+    const { user, router } = app(
+      `/agents/custom/${agentId}`,
+      pageRoutes({ [`GET /chats/${ownChatId}`]: { chat: own, turns: [] } })
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Threads, 2 not resolved" })
+    )
+    const list = await screen.findByRole("complementary", { name: "Threads" })
+    expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
+    await user.click(
+      await within(list).findByRole("link", { name: new RegExp(wakeTitle) })
+    )
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ thread: wakeId })
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Back to threads" })
+    )
+    expect(
+      await screen.findByRole("complementary", { name: "Threads" })
+    ).toBeVisible()
+  })
+
   it("puts the thread in the place of the agent's chat when the person chooses it", async () => {
     vi.stubGlobal("innerWidth", 1440)
     const { user, router } = app(

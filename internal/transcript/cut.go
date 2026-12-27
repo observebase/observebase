@@ -290,7 +290,7 @@ func noteSize(n Note) int {
 }
 
 func digestSize(d Digest) int {
-	return len(d.ThreadID) + len(d.Text) + len(d.State) + len(d.ResultKind) + len(d.Title) + len(d.LeadingCause) + digestFraming
+	return len(d.ThreadID) + len(d.Text) + len(d.State) + len(d.ResultKind) + len(d.Title) + len(d.LeadingCause) + len(d.FirstLine) + len(d.RunID) + len(d.Step) + digestFraming
 }
 
 func chatSize(c Chat) int {

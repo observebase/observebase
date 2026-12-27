@@ -12,6 +12,7 @@ import (
 	"github.com/observebase/observebase/internal/conversations/digest"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/revisions"
+	"github.com/observebase/observebase/internal/usertext"
 )
 
 func placedInThread(run revisions.Run) bool {
@@ -88,21 +89,23 @@ func writeDigest(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, hidd
 	if err != nil {
 		return err
 	}
-	encoded, err := json.Marshal(digest.Build(facts))
+	built := digest.Build(facts)
+	encoded, err := json.Marshal(built)
 	if err != nil {
 		return fmt.Errorf("encode digest: %w", err)
 	}
 	if err := q.SetMessageDigest(ctx, dbsqlc.SetMessageDigestParams{ID: run.ThreadID, Digest: encoded}); err != nil {
 		return fmt.Errorf("write digest: %w", err)
 	}
-	return nil
+	return postResult(ctx, q, run, built, hidden)
 }
 
 func digestFacts(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, root dbsqlc.GetDigestRootRow, hidden bool) (digest.Facts, error) {
 	facts := digest.Facts{
-		Root: root.Body,
-		Run:  &digest.Run{ID: run.ID.String(), State: run.State, ResultKind: run.ResultKind},
-		Refs: refsOfRoot(root.Refs),
+		Title: startedOf(root.Refs).Title,
+		Root:  root.Body,
+		Run:   &digest.Run{ID: run.ID.String(), State: run.State, ResultKind: run.ResultKind},
+		Refs:  refsOfRoot(root.Refs),
 	}
 	if err := addResult(ctx, q, run, hidden, &facts); err != nil {
 		return digest.Facts{}, err
@@ -117,6 +120,9 @@ func addResult(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, hidden
 	finding, err := q.GetFindingByAgentRequest(ctx, run.ID)
 	if err == nil {
 		facts.Answer = &digest.AnswerFacts{Title: finding.Answer.Title, LeadingCause: finding.Answer.RootCauseSummary.String, Restricted: hidden}
+		if run.ChatID.Valid {
+			facts.Answer.FirstLine = usertext.FirstLine(finding.Answer.Markdown)
+		}
 		if !hidden {
 			facts.Links = append(facts.Links, digest.Ref{Kind: "answer", ID: finding.Answer.ID.String()})
 		}

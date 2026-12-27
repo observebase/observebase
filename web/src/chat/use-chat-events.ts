@@ -58,6 +58,7 @@ function connect(
         const frame = parsePayload(digestFrame, data, null)
         if (frame === null) return
         read({ queryKey: chatKeys.thread(chatId, frame.thread_id) })
+        read({ queryKey: chatKeys.messages(chatId) })
       },
     },
   })

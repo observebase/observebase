@@ -6,6 +6,7 @@ const scripts = {
   "assets/index.js": "app",
   "assets/grid.js": "AG Grid: ",
   "assets/editor.js": "Unrecognized extension value in extension set",
+  "assets/page-editor.js": "Inconsistent open depths",
 }
 
 const input = {
@@ -36,7 +37,7 @@ describe("firstLoadFiles", () => {
 })
 
 describe("sizeProblems", () => {
-  it("accepts growth of up to 3% with both libraries loaded on demand", () => {
+  it("accepts growth of up to 3% with each library loaded on demand", () => {
     expect(sizeProblems(input)).toEqual([])
   })
 
@@ -49,6 +50,7 @@ describe("sizeProblems", () => {
   it.each([
     ["assets/grid.js", "AG Grid"],
     ["assets/editor.js", "CodeMirror"],
+    ["assets/page-editor.js", "ProseMirror"],
   ])("rejects %s on first load", (file, library) => {
     expect(
       sizeProblems({ ...input, firstLoad: [...input.firstLoad, file] })

@@ -372,7 +372,7 @@ func (a *app) chatsArchiveCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "archive <chat-id> --yes",
 		Short: "Archive one of your chats and its turns so they leave your lists",
-		Long:  "archive removes one of your chats, and every run in it, from chats list and runs list.\nThe runs stay readable with observebase status, and the dashboards and observations they made are kept.\nOnly the owner of a chat can archive it; a Superuser who can read it gets chat_read_only.\nIt needs --yes, because nothing brings an archived chat back to the lists.",
+		Long:  "archive removes one of your chats, and every run in it, from chats list and runs list.\nThe runs stay readable with observebase status, and the dashboards and observations they made are kept.\nOnly the owner of a chat can archive it; a Superuser who can read it gets chat_read_only.\nA private chat with an agent comes back to the lists when you write in it. Nothing brings any other archived chat back, so archive needs --yes.",
 		Args:  exactArgs(1, "one chat id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseID(args[0])
@@ -380,7 +380,7 @@ func (a *app) chatsArchiveCommand() *cobra.Command {
 				return err
 			}
 			if !yes {
-				return usagef("archiving chat %s removes it and every run in it from your lists and cannot be undone; rerun with --yes", id)
+				return usagef("archiving chat %s removes it and every run in it from your lists, and only a private chat with an agent comes back, when you write in it; rerun with --yes", id)
 			}
 			c, err := a.newClient()
 			if err != nil {

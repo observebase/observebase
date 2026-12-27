@@ -84,8 +84,21 @@ describe("versionRows", () => {
       { mark: "~", text: "Name: Watcher to Guardian" },
       { mark: "~", text: "Instructions changed" },
       { mark: "~", text: "Model: Server default to Sonnet · High" },
-      { mark: "~", text: "Budget: $1.50 to $2.00 a run" },
-      { mark: "~", text: "Budget: $30.00 to $40.00 a month" },
+      { mark: "~", text: "Budget per run: $1.50 to $2.00" },
+      { mark: "~", text: "Budget per month: $30.00 to $40.00" },
+    ])
+  })
+
+  it("names an amount that is turned off or set again", () => {
+    expect(
+      versionRows(
+        definition({ monthly_cap_usd: null }),
+        definition({ cost_cap_usd: null }),
+        names
+      )
+    ).toEqual([
+      { mark: "~", text: "Budget per run: $1.50 to no limit" },
+      { mark: "~", text: "Budget per month: no limit to $30.00" },
     ])
   })
 

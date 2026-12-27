@@ -813,6 +813,9 @@ SELECT coalesce(session -> 'live', 'null'::jsonb)::jsonb AS live
 FROM runs
 WHERE id = @id AND (session ->> 'attempt')::integer = @attempt::integer AND claim_epoch = @claim_epoch;
 
+-- name: RunKeptASession :one
+SELECT (session IS NOT NULL)::boolean FROM runs WHERE id = @id;
+
 -- name: GetPriorRunSession :one
 SELECT (session - 'attempt')::jsonb AS state FROM runs
 WHERE id = @id AND session IS NOT NULL AND coalesce((session ->> 'attempt')::integer, 0) < @attempt::integer;

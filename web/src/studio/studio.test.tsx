@@ -856,7 +856,7 @@ describe("Custom agent setup", () => {
     const items = list.getAllByRole("listitem")
     expect(items.map((item) => item.textContent)).toEqual([
       expect.stringMatching(
-        /Version 3Current.*Grace Hopper · asked ObserverOpen run~Budget: \$1\.50 to \$2\.00 a run$/
+        /Version 3Current.*Grace Hopper · asked ObserverOpen run~Budget per run: \$1\.50 to \$2\.00$/
       ),
       expect.stringMatching(
         /Version 2.*Ada Lovelace · edited by handRestore~Name: Checkout to Checkout watcher$/
@@ -1058,7 +1058,7 @@ describe("Custom agent setup top bar", () => {
     const list = within(await screen.findByRole("list", { name: "Versions" }))
     expect(await list.findByText("Tools: search_logs")).toBeInTheDocument()
     expect(
-      list.getByText("Budget: $30.00 to $40.00 a month")
+      list.getByText("Budget per month: $30.00 to $40.00")
     ).toBeInTheDocument()
   })
 })

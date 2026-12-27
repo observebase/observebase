@@ -178,34 +178,27 @@ SELECT a.id AS agent_id,
       ELSE 0 END
     WHEN r.state IN ('queued', 'running', 'canceling') THEN coalesce((s.state->'live'->>'cost_usd')::float8,
       CASE WHEN coalesce((s.state->'live'->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, 0)
-    ELSE 0 END), 0)::float8 AS cost_usd,
-  coalesce(sum(CASE
-    WHEN r.usage IS NULL AND r.state IN ('queued', 'running', 'canceling')
-      AND (s.state->'live'->>'cost_usd') IS NULL AND coalesce((s.state->'live'->>'model_calls')::int, 0) = 0
-    THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd)
-    ELSE 0 END), 0)::float8 AS held_usd
+    ELSE 0 END), 0)::float8 AS cost_usd
 FROM agents a
-LEFT JOIN runs r ON r.agent_id = a.id AND r.created_at >= $2
+LEFT JOIN runs r ON r.agent_id = a.id AND (r.finished_at IS NULL OR r.finished_at >= $1)
 LEFT JOIN LATERAL (SELECT q.session AS state FROM runs q
   WHERE q.id = r.id AND (q.session ->> 'attempt')::integer = q.attempt AND q.usage IS NULL AND q.state IN ('running', 'canceling')) s ON true
-WHERE a.id = ANY($3::uuid[])
+WHERE a.id = ANY($2::uuid[])
 GROUP BY a.id
 `
 
 type CustomAgentSpendSinceParams struct {
-	Since        pgtype.Timestamptz
-	CreatedSince pgtype.Timestamptz
-	AgentIds     []pgtype.UUID
+	Since    pgtype.Timestamptz
+	AgentIds []pgtype.UUID
 }
 
 type CustomAgentSpendSinceRow struct {
 	AgentID pgtype.UUID
 	CostUsd float64
-	HeldUsd float64
 }
 
 func (q *Queries) CustomAgentSpendSince(ctx context.Context, arg CustomAgentSpendSinceParams) ([]CustomAgentSpendSinceRow, error) {
-	rows, err := q.db.Query(ctx, customAgentSpendSince, arg.Since, arg.CreatedSince, arg.AgentIds)
+	rows, err := q.db.Query(ctx, customAgentSpendSince, arg.Since, arg.AgentIds)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +206,7 @@ func (q *Queries) CustomAgentSpendSince(ctx context.Context, arg CustomAgentSpen
 	var items []CustomAgentSpendSinceRow
 	for rows.Next() {
 		var i CustomAgentSpendSinceRow
-		if err := rows.Scan(&i.AgentID, &i.CostUsd, &i.HeldUsd); err != nil {
+		if err := rows.Scan(&i.AgentID, &i.CostUsd); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -476,7 +469,7 @@ INSERT INTO agents (id, name, owner_kind, owner_id, datasource_uids, folder_ids,
   cost_cap_usd, monthly_cap_usd, observation_id, protocol, builtin, role, write_mode, allow_private, private_granted,
   card_url, card, card_fetched_at, skills, binding, endpoint_url, auth_kind, secret, kind)
 VALUES ($1, $2, $3, $4, $5::text[], $6::uuid[], $7::uuid[], $8::uuid[],
-  $9, $10, $11::uuid, 'a2a', false, $12, $13, $14, $15,
+  $9::float8, $10::float8, $11::uuid, 'a2a', false, $12, $13, $14, $15,
   $16, $17, clock_timestamp(), $18, $19, $20, $21::text, $22::bytea, 'a2a')
 RETURNING id, workspace_id, name, owner_kind, owner_id, instructions, datasource_uids, folder_ids, tools, tell_user_ids, tell_team_ids, model, effort, activation, cost_cap_usd, state, observation_id, created_at, updated_at, monthly_cap_usd, state_changed_at, version, seen_xid, seen_seq, protocol, builtin, grant_id, service_account_id, role, write_mode, allow_private, card_url, card, card_fetched_at, skills, binding, endpoint_url, auth_kind, secret, kind, deleted_at, run_wait_hours, private_granted
 `
@@ -490,8 +483,8 @@ type InsertA2AAgentParams struct {
 	FolderIds      []pgtype.UUID
 	TellUserIds    []pgtype.UUID
 	TellTeamIds    []pgtype.UUID
-	CostCapUsd     float64
-	MonthlyCapUsd  float64
+	CostCapUsd     pgtype.Float8
+	MonthlyCapUsd  pgtype.Float8
 	ObservationID  pgtype.UUID
 	Role           pgtype.Text
 	WriteMode      pgtype.Text
@@ -584,7 +577,7 @@ const insertCustomAgent = `-- name: InsertCustomAgent :one
 INSERT INTO agents (name, owner_kind, owner_id, instructions, datasource_uids, folder_ids, tools, tell_user_ids, tell_team_ids,
   model, effort, cost_cap_usd, monthly_cap_usd, observation_id, builtin, kind)
 VALUES ($1, $2, $3, $4, $5::text[], $6::uuid[], $7::text[],
-  $8::uuid[], $9::uuid[], $10::text, $11::text, $12, $13,
+  $8::uuid[], $9::uuid[], $10::text, $11::text, $12::float8, $13::float8,
   $14::uuid, true, 'custom')
 RETURNING id, workspace_id, name, owner_kind, owner_id, instructions, datasource_uids, folder_ids, tools, tell_user_ids, tell_team_ids, model, effort, activation, cost_cap_usd, state, observation_id, created_at, updated_at, monthly_cap_usd, state_changed_at, version, seen_xid, seen_seq, protocol, builtin, grant_id, service_account_id, role, write_mode, allow_private, card_url, card, card_fetched_at, skills, binding, endpoint_url, auth_kind, secret, kind, deleted_at, run_wait_hours, private_granted
 `
@@ -601,8 +594,8 @@ type InsertCustomAgentParams struct {
 	TellTeamIds    []pgtype.UUID
 	Model          pgtype.Text
 	Effort         pgtype.Text
-	CostCapUsd     float64
-	MonthlyCapUsd  float64
+	CostCapUsd     pgtype.Float8
+	MonthlyCapUsd  pgtype.Float8
 	ObservationID  pgtype.UUID
 }
 
@@ -1427,7 +1420,7 @@ const updateCustomAgent = `-- name: UpdateCustomAgent :one
 UPDATE agents
 SET name = $1, instructions = $2, datasource_uids = $3::text[], folder_ids = $4::uuid[],
     tools = $5::text[], tell_user_ids = $6::uuid[], tell_team_ids = $7::uuid[],
-    model = $8::text, effort = $9::text, cost_cap_usd = $10, monthly_cap_usd = $11,
+    model = $8::text, effort = $9::text, cost_cap_usd = $10::float8, monthly_cap_usd = $11::float8,
     version = version + 1, updated_at = clock_timestamp()
 WHERE id = $12 AND owner_id IS NOT NULL AND deleted_at IS NULL
 RETURNING id, workspace_id, name, owner_kind, owner_id, instructions, datasource_uids, folder_ids, tools, tell_user_ids, tell_team_ids, model, effort, activation, cost_cap_usd, state, observation_id, created_at, updated_at, monthly_cap_usd, state_changed_at, version, seen_xid, seen_seq, protocol, builtin, grant_id, service_account_id, role, write_mode, allow_private, card_url, card, card_fetched_at, skills, binding, endpoint_url, auth_kind, secret, kind, deleted_at, run_wait_hours, private_granted
@@ -1443,8 +1436,8 @@ type UpdateCustomAgentParams struct {
 	TellTeamIds    []pgtype.UUID
 	Model          pgtype.Text
 	Effort         pgtype.Text
-	CostCapUsd     float64
-	MonthlyCapUsd  float64
+	CostCapUsd     pgtype.Float8
+	MonthlyCapUsd  pgtype.Float8
 	ID             pgtype.UUID
 }
 

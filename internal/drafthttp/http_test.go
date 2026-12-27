@@ -320,7 +320,7 @@ func TestEditingADraftPassesTheFieldsAndAnswersTheDraft(t *testing.T) {
 		t.Errorf("got %d %s", w.Code, w.Body)
 	}
 	instructions, tell, model, cost := "Watch the cart.", []string{"u2"}, "", 0.3
-	want := []tools.AgentDraftEdit{{Instructions: &instructions, TellUserIDs: &tell, Model: &model, CostCapUSD: &cost}}
+	want := []tools.AgentDraftEdit{{Instructions: &instructions, TellUserIDs: &tell, Model: &model, CostCapUSD: studio.LimitOf(&cost)}}
 	if !reflect.DeepEqual(d.editRuns, []string{"00000000-0000-0000-0000-0000000000d1"}) || !reflect.DeepEqual(d.edits, want) {
 		t.Errorf("drafter got %v %+v", d.editRuns, d.edits)
 	}

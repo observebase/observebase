@@ -110,12 +110,12 @@ type Agent struct {
 	Model            pgtype.Text
 	Effort           pgtype.Text
 	Activation       string
-	CostCapUsd       float64
+	CostCapUsd       pgtype.Float8
 	State            string
 	ObservationID    pgtype.UUID
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
-	MonthlyCapUsd    float64
+	MonthlyCapUsd    pgtype.Float8
 	StateChangedAt   pgtype.Timestamptz
 	Version          int32
 	SeenXid          pgtype.Uint64

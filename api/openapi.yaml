@@ -2040,7 +2040,7 @@ components:
         monthly_cap_usd:
           type: number
           nullable: true
-          description: The monthly budget of a custom or A2A agent.
+          description: The monthly budget of a custom or A2A agent. Null when it has none.
         triggers:
           type: array
           maxItems: 3
@@ -11040,18 +11040,21 @@ components:
           description: Always `manual`.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
-          description: The most one run can cost. The server's own limit still applies.
+          description: The most one run can cost. Null for no limit. The server's own limit still applies.
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
           description: >-
-            The most the runs can cost in a UTC month.
-            At the cap the agent is `paused_budget` until the month turns or the cap is raised.
+            What the runs can cost in a UTC month. Null for no budget.
+            Once it is spent the agent is `paused_budget` and starts no run until the month turns or the budget is raised or turned off.
+            A run that has started finishes, so the month can cost more than this.
             The workspace's daily limit still applies.
         spent_this_month_usd:
           type: number
@@ -11267,8 +11270,10 @@ components:
           nullable: true
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
         a2a:
           $ref: "#/components/schemas/CustomAgentA2A"
         triggers:
@@ -11439,16 +11444,18 @@ components:
           description: An effort that model takes.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
-          description: Default 1. It may not exceed `monthly_cap_usd`.
+          description: Null, the default, for no limit. It may not exceed `monthly_cap_usd`.
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
-          description: Default 50.
+          description: 50 when left out. Null for no budget.
         triggers:
           type: array
           maxItems: 20
@@ -11510,15 +11517,17 @@ components:
           description: An empty string clears the effort.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
-          description: Raising it above the month's spend lets a `paused_budget` agent run again at once.
+          description: Null turns the budget off. That, or raising it above the month's spend, lets a `paused_budget` agent run again at once.
         card_url:
           type: string
           maxLength: 2048
@@ -11927,6 +11936,7 @@ components:
             type: string
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
@@ -11995,6 +12005,7 @@ components:
           nullable: true
         upper_bound_spend_usd:
           type: number
+          nullable: true
     ServiceOwner:
       type: object
       additionalProperties: false
@@ -15128,8 +15139,10 @@ components:
             $ref: "#/components/schemas/CreateCustomAgentTriggerRequest"
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
     CustomAgentChangeRow:
       type: object
       additionalProperties: false
@@ -15281,8 +15294,10 @@ components:
             $ref: "#/components/schemas/CreateCustomAgentTriggerRequest"
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
         acts_as:
           type: object
           additionalProperties: false

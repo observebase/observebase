@@ -161,7 +161,9 @@ func (h *Handler) countParams(ctx context.Context, caller auth.Principal, f Filt
 
 func describeKind(out *AgentJSON, row dbsqlc.ListAgentsRow, seesAll bool) error {
 	if row.Kind == KindCustom || row.Kind == KindA2A {
-		out.MonthlyCapUSD = &row.MonthlyCapUsd
+		if row.MonthlyCapUsd.Valid {
+			out.MonthlyCapUSD = &row.MonthlyCapUsd.Float64
+		}
 		triggers, err := triggersOf(row.Triggers)
 		if err != nil {
 			return fmt.Errorf("triggers of agent %s: %w", out.ID, err)

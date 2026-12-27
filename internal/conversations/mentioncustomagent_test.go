@@ -2,6 +2,7 @@ package conversations_test
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -17,8 +18,8 @@ func savedToken(name string, agent pgtype.UUID) string {
 
 func (w *world) wantQuestionsOnlyInTheSpend(t *testing.T, agent pgtype.UUID, questions int) {
 	t.Helper()
-	if held := w.heldByCustomAgent(t, agent); held != float64(questions) {
-		t.Errorf("the custom agent's budget holds %v for %d questions with a cap of 1 each", held, questions)
+	if billed := w.runsBilledTo(t, agent); billed != strconv.Itoa(questions) {
+		t.Errorf("%s runs are billed to the custom agent for %d questions", billed, questions)
 	}
 	listed, err := w.db.Queries().ListCustomAgentRuns(t.Context(), dbsqlc.ListCustomAgentRunsParams{AgentID: agent, RowLimit: 10})
 	if err != nil {

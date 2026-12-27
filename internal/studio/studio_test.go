@@ -200,8 +200,8 @@ func TestCreateMakesOneObservationNamedAfterTheAgent(t *testing.T) {
 	e := newEnv(t)
 	got := e.create("Ed", basic("Checkout watcher"))
 
-	if got.State != StateActive || got.Activation != ActivationManual || got.CostCapUSD != DefaultCostCapUSD {
-		t.Errorf("created agent %+v: want active, manual, default cap", got)
+	if got.State != StateActive || got.Activation != ActivationManual || got.CostCapUSD != nil || got.MonthlyCapUSD == nil || *got.MonthlyCapUSD != DefaultMonthlyCapUSD {
+		t.Errorf("created agent %+v: want active, manual, no limit a run, the default budget", got)
 	}
 	if got.Owner.Kind != auth.KindUser || got.Owner.ID != e.users["Ed"].ID || got.Owner.Name != "Ed" {
 		t.Errorf("owner %+v, want Ed", got.Owner)
@@ -232,8 +232,8 @@ func TestCreateRefusesWhatCannotBeSaved(t *testing.T) {
 		"no name":         {Instructions: "x"},
 		"long name":       {Name: long, Instructions: "x"},
 		"no instructions": {Name: "a"},
-		"cap of zero":     {Name: "a", Instructions: "x", CostCapUSD: &costCap},
-		"cap too large":   {Name: "a", Instructions: "x", CostCapUSD: &tooBig},
+		"cap of zero":     {Name: "a", Instructions: "x", CostCapUSD: LimitOf(&costCap)},
+		"cap too large":   {Name: "a", Instructions: "x", CostCapUSD: LimitOf(&tooBig)},
 		"too many tools":  {Name: "a", Instructions: "x", Tools: manyNames(MaxTools + 1)},
 		"empty folder id": {Name: "a", Instructions: "x", FolderIDs: []pgtype.UUID{{}}},
 	} {
@@ -408,11 +408,11 @@ func TestUpdateChangesFieldsAndRenamesTheObservation(t *testing.T) {
 	id := e.id(a)
 	name, instructions := "After", "Now watch payments."
 	costCap := 2.5
-	got, err := e.service.Update(t.Context(), e.users["Ed"], id, Patch{Name: &name, Instructions: &instructions, CostCapUSD: &costCap})
+	got, err := e.service.Update(t.Context(), e.users["Ed"], id, Patch{Name: &name, Instructions: &instructions, CostCapUSD: LimitOf(&costCap)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "After" || got.Instructions != instructions || got.CostCapUSD != 2.5 {
+	if got.Name != "After" || got.Instructions != instructions || got.CostCapUSD == nil || *got.CostCapUSD != 2.5 {
 		t.Errorf("updated %+v", got)
 	}
 	var obs pgtype.UUID
@@ -626,7 +626,7 @@ func TestAnUpdateCountsOnlyFieldsWhoseValueDiffers(t *testing.T) {
 	model, cost := "fast", 3.0
 	a := e.create("Ed", Input{
 		Name: "Checkout", Instructions: "Watch checkout.", DatasourceUIDs: []string{"loki"}, Tools: []string{"query_range"},
-		Model: &model, CostCapUSD: &cost,
+		Model: &model, CostCapUSD: LimitOf(&cost),
 	})
 	id := e.id(a)
 	e.hidden["loki"] = true
@@ -635,7 +635,7 @@ func TestAnUpdateCountsOnlyFieldsWhoseValueDiffers(t *testing.T) {
 
 	same := Patch{
 		Name: &a.Name, Instructions: &a.Instructions, DatasourceUIDs: &a.DatasourceUIDs, Tools: &a.Tools,
-		Model: &model, CostCapUSD: &cost,
+		Model: &model, CostCapUSD: LimitOf(&cost),
 	}
 	got, err := e.service.Update(t.Context(), e.users["Ed"], id, same)
 	if err != nil || got.Name != "Checkout" {

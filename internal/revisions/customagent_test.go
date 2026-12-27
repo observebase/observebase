@@ -75,6 +75,35 @@ func TestACustomAgentRunCarriesItsLimitsFromTheQueueToTheClaimAndTheRunView(t *t
 	}
 }
 
+func TestTheGuardIsToldWhenAClaimedRunHasAlreadyWorked(t *testing.T) {
+	t.Parallel()
+	var started []bool
+	fake := &observationsFake{open: func(in RunObservationOpen) (pgtype.UUID, error) { return in.ObservationID, nil }}
+	w := newWorld(t, WithObservations(fake))
+	w.svc.CustomAgentsWith(guardFunc(func(_ context.Context, agent AgentScope, _ auth.Principal) error {
+		started = append(started, agent.Started)
+		return nil
+	}))
+	ed := w.user("Ed", auth.RoleEditor)
+	w.startAgentRun(ed, w.observation(pgtype.UUID{}, ed), AgentScope{ID: w.customAgent(ed, "a"), Name: "a"})
+
+	first := w.claim(builtin).Row
+	if err := w.svc.Release(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	second := w.claim(builtin).Row
+	if n, err := w.d.Queries().StoreRunSession(t.Context(), dbsqlc.StoreRunSessionParams{ID: second.ID, State: []byte(`{"live":{"model_calls":1}}`), Attempt: second.Attempts, ClaimEpoch: second.ClaimEpoch}); err != nil || n != 1 {
+		t.Fatalf("store the session: %d %v", n, err)
+	}
+	if err := w.svc.Release(t.Context(), second); err != nil {
+		t.Fatal(err)
+	}
+	w.claim(builtin)
+	if want := []bool{false, false, true}; !reflect.DeepEqual(started, want) {
+		t.Errorf("the guard was told %v, want %v: a run has started once it kept a session", started, want)
+	}
+}
+
 func TestAClaimEndsTheRunOfACustomAgentThatMayNoLongerRun(t *testing.T) {
 	t.Parallel()
 	verdict := &CustomAgentRefusal{Message: "its owner can no longer read datasource loki"}

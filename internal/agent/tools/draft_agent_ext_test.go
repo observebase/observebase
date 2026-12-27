@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/observebase/observebase/internal/agent/tools"
+	"github.com/observebase/observebase/internal/studio"
 )
 
 var onNewObservations = map[string]any{"kind": "event", "event": map[string]any{"types": []string{"observation.created"}}}
@@ -117,7 +118,7 @@ func TestDraftAgentRevisesTheLargestDraftItCanReturn(t *testing.T) {
 	}
 }
 
-func TestDraftAgentLeavesOutWhatTheOwnerCannotUseAndAlwaysSetsABudget(t *testing.T) {
+func TestDraftAgentLeavesOutWhatTheOwnerCannotUseAndSetsOnlyAMonthlyBudget(t *testing.T) {
 	t.Parallel()
 	model := &scriptedModel{}
 	w := newWorld(t, nil, model.option)
@@ -140,10 +141,8 @@ func TestDraftAgentLeavesOutWhatTheOwnerCannotUseAndAlwaysSetsABudget(t *testing
 		t.Errorf("folders = %v, want none", got)
 	}
 	wantIn(t, o, "datasource secret", "folder 00000000", "tool create_dashboard", "tool run_dashboard_health")
-	cost, _ := draft["cost_cap_usd"].(float64)
-	monthly, _ := draft["monthly_cap_usd"].(float64)
-	if cost <= 0 || monthly <= 0 || cost > monthly {
-		t.Errorf("budget = %v per run, %v per month, want both set", cost, monthly)
+	if draft["cost_cap_usd"] != nil || draft["monthly_cap_usd"] != studio.DefaultMonthlyCapUSD {
+		t.Errorf("budget = %v per run, %v per month, want no limit a run and the default month", draft["cost_cap_usd"], draft["monthly_cap_usd"])
 	}
 	huge := draftOf(t, w.agentDraft(model, map[string]any{"request": "r"}, called("submit_agent", agentSubmission(map[string]any{"cost_cap_usd": 1e9, "monthly_cap_usd": 1e12}))))
 	if huge["monthly_cap_usd"].(float64) >= 1e12 || huge["cost_cap_usd"].(float64) >= 1e9 {

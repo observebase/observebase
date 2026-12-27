@@ -62,6 +62,7 @@ type AgentScope struct {
 	AlertID        string   `json:"alert_id,omitempty"`
 	A2A            bool     `json:"a2a,omitempty"`
 	Asked          bool     `json:"asked,omitempty"`
+	Started        bool     `json:"-"`
 	Model          *string  `json:"-"`
 	Effort         *string  `json:"-"`
 }

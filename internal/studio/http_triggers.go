@@ -100,7 +100,7 @@ type BacktestJSON struct {
 	Series        []pointJSON `json:"series"`
 	Threshold     *float64    `json:"threshold"`
 	EstimatedUSD  *float64    `json:"estimated_spend_usd"`
-	UpperBoundUSD float64     `json:"upper_bound_spend_usd"`
+	UpperBoundUSD *float64    `json:"upper_bound_spend_usd"`
 }
 
 type TriggerRequest struct {

@@ -893,6 +893,28 @@ describe("Editing the draft in place", () => {
     })
   })
 
+  it("turns both amounts off when they are emptied", async () => {
+    const { user, calls, panel } = await open({
+      [patchRoute]: edited({
+        cost_cap_usd: null,
+        monthly_cap_usd: null,
+        changed: ["budget"],
+      }),
+    })
+    await user.click(within(panel).getByRole("button", { name: "Edit budget" }))
+    for (const name of ["Budget per run", "Budget per month"]) {
+      await user.clear(within(panel).getByRole("textbox", { name }))
+    }
+    await user.click(within(panel).getByRole("button", { name: "Done" }))
+    expect(
+      await within(panel).findByText("No limit per run, no limit per month")
+    ).toBeInTheDocument()
+    expect(must(calls("PATCH", patchPath)[0]).body).toEqual({
+      cost_cap_usd: null,
+      monthly_cap_usd: null,
+    })
+  })
+
   it("edits a trigger and backtests the edited one", async () => {
     const changedRule = { ...rule, rule: { ...rule.rule, threshold: 3 } }
     const { user, calls, panel } = await open({

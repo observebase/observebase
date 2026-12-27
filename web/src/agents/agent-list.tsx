@@ -426,7 +426,14 @@ function MonthCell({ row }: { row: AgentListItem }) {
     case "unknown":
       return <span className="text-muted-foreground">Unknown</span>
     case "spent":
-      if (spend.cap === null) return <span>{usdText(spend.spent)}</span>
+      if (spend.cap === null) {
+        return (
+          <span className="text-xs whitespace-nowrap">
+            <span className="font-medium">{usdText(spend.spent)}</span>
+            <span className="text-muted-foreground">, no limit</span>
+          </span>
+        )
+      }
       return (
         <span className="flex w-full max-w-[140px] flex-col gap-1">
           <span className="text-xs whitespace-nowrap">

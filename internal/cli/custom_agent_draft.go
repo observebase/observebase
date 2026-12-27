@@ -37,8 +37,8 @@ type draftBody struct {
 		DatasourceUIDs []string          `json:"datasource_uids"`
 		Tools          []string          `json:"tools"`
 		Triggers       []draftTriggerRow `json:"triggers"`
-		CostCapUSD     float64           `json:"cost_cap_usd"`
-		MonthlyCapUSD  float64           `json:"monthly_cap_usd"`
+		CostCapUSD     *float64          `json:"cost_cap_usd"`
+		MonthlyCapUSD  *float64          `json:"monthly_cap_usd"`
 		Changed        []string          `json:"changed"`
 		LeftOut        []string          `json:"left_out"`
 	} `json:"draft"`
@@ -106,7 +106,7 @@ func (a *app) runAgentsDraft(cmd *cobra.Command, args []string) error {
 		for _, t := range d.Triggers {
 			out.line("wakes on: %s", text(describeDraftTrigger(t)))
 		}
-		out.line("budget: $%.2f a run, $%.2f a month", d.CostCapUSD, d.MonthlyCapUSD)
+		out.line("budget per run: %s  budget per month: %s", limitText(d.CostCapUSD), limitText(d.MonthlyCapUSD))
 		if len(d.Changed) > 0 {
 			out.line("changed: %s", strings.Join(d.Changed, ", "))
 		}

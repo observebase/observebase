@@ -77,6 +77,7 @@ func TestTheCustomAgentQueriesByIDNeverReachTheObserverOrAConnectedAgent(t *test
 	raw, owner, _ := customAgentFixture(t)
 	ctx := workspace.With(context.Background(), workspace.Default())
 	q := raw.Queries()
+	oneDollar := pgtype.Float8{Float64: 1, Valid: true}
 	for name, id := range map[string]pgtype.UUID{
 		"the Observer":      pgUUID(t, rawScalar[string](t, raw, `SELECT id::text FROM agents WHERE builtin AND owner_id IS NULL AND workspace_id = $1`, workspace.DefaultID)),
 		"a connected agent": pgUUID(t, rawScalar[string](t, raw, `SELECT id::text FROM agents WHERE grant_id IS NOT NULL LIMIT 1`)),
@@ -90,7 +91,7 @@ func TestTheCustomAgentQueriesByIDNeverReachTheObserverOrAConnectedAgent(t *test
 		}); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("LockCustomAgent of %s = %v, want no rows", name, err)
 		}
-		if _, err := q.UpdateCustomAgent(ctx, dbsqlc.UpdateCustomAgentParams{ID: id, Name: "renamed", Instructions: pgtype.Text{String: "x", Valid: true}, CostCapUsd: 1, MonthlyCapUsd: 1}); !errors.Is(err, pgx.ErrNoRows) {
+		if _, err := q.UpdateCustomAgent(ctx, dbsqlc.UpdateCustomAgentParams{ID: id, Name: "renamed", Instructions: pgtype.Text{String: "x", Valid: true}, CostCapUsd: oneDollar, MonthlyCapUsd: oneDollar}); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("UpdateCustomAgent of %s = %v, want no rows", name, err)
 		}
 		if _, err := q.SetCustomAgentState(ctx, dbsqlc.SetCustomAgentStateParams{ID: id, State: "paused_admin"}); !errors.Is(err, pgx.ErrNoRows) {
@@ -103,7 +104,7 @@ func TestTheCustomAgentQueriesByIDNeverReachTheObserverOrAConnectedAgent(t *test
 	if got := rawScalar[int](t, raw, `SELECT count(*)::int FROM agents WHERE name = 'renamed' OR state <> 'active'`); got != 0 {
 		t.Errorf("%d ownerless agents changed", got)
 	}
-	saved, err := q.InsertCustomAgent(ctx, dbsqlc.InsertCustomAgentParams{Name: "New saved", OwnerKind: "user", OwnerID: pgUUID(t, owner), Instructions: pgtype.Text{String: "x", Valid: true}, DatasourceUids: []string{}, FolderIds: []pgtype.UUID{}, Tools: []string{}, TellUserIds: []pgtype.UUID{}, TellTeamIds: []pgtype.UUID{}, CostCapUsd: 1, MonthlyCapUsd: 1})
+	saved, err := q.InsertCustomAgent(ctx, dbsqlc.InsertCustomAgentParams{Name: "New saved", OwnerKind: "user", OwnerID: pgUUID(t, owner), Instructions: pgtype.Text{String: "x", Valid: true}, DatasourceUids: []string{}, FolderIds: []pgtype.UUID{}, Tools: []string{}, TellUserIds: []pgtype.UUID{}, TellTeamIds: []pgtype.UUID{}, CostCapUsd: oneDollar, MonthlyCapUsd: oneDollar})
 	if err != nil {
 		t.Fatal(err)
 	}

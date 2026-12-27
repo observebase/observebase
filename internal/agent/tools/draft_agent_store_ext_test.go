@@ -87,12 +87,12 @@ func TestEditAgentDraftChangesTheStoredDraftAndChecksItLikeADrafted(t *testing.T
 
 	edited, err := w.reg.EditAgentDraft(ctx, runID, tools.AgentDraftEdit{
 		Instructions: pointerTo(" Watch checkout and the cart. "), TellUserIDs: pointerTo([]string{w.admin.ID}),
-		Model: pointerTo("haiku"), Effort: pointerTo("low"), CostCapUSD: pointerTo(0.3),
+		Model: pointerTo("haiku"), Effort: pointerTo("low"), CostCapUSD: studio.LimitOf(pointerTo(0.3)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if edited.RunID != runID || edited.Number != 2 || edited.Instructions != "Watch checkout and the cart." || edited.CostCapUSD != 0.3 ||
+	if edited.RunID != runID || edited.Number != 2 || edited.Instructions != "Watch checkout and the cart." || !studio.SameLimit(edited.CostCapUSD.USD, pointerTo(0.3)) ||
 		edited.EditedBy == nil || edited.EditedBy.ID != w.editor.ID || !slices.Equal(edited.TellUserIDs, []string{w.admin.ID}) ||
 		edited.Model == nil || *edited.Model != "haiku" || edited.Effort == nil || *edited.Effort != "low" {
 		t.Errorf("edited = %+v", edited)
@@ -126,7 +126,7 @@ func TestEditAgentDraftRefusesWhatADraftWouldRefuseAndLeavesTheDraft(t *testing.
 		"a tell id that is not one":   {TellTeamIDs: pointerTo([]string{"nope"})},
 		"a datasource that is gone":   {DatasourceUIDs: pointerTo([]string{"nope"})},
 		"a name left empty":           {Name: pointerTo("  ")},
-		"a budget of zero":            {CostCapUSD: pointerTo(0.0)},
+		"a budget of zero":            {CostCapUSD: studio.LimitOf(pointerTo(0.0))},
 		"nothing to change":           {},
 	} {
 		if _, err := w.reg.EditAgentDraft(ctx, runID, edit); err == nil {
@@ -157,7 +157,7 @@ func TestMergeAgentDraftByRunIdAppliesTheEditedDraftOnce(t *testing.T) {
 	draft := draftOf(t, w.agentDraft(model, map[string]any{"request": "stop the hourly run, spend less", "agent_id": id}, called("submit_agent", agentSubmission(map[string]any{"cost_cap_usd": 0.25, "triggers": []any{onNewObservations}}))))
 	runID := runIDOf(t, draft)
 
-	if _, err := w.reg.EditAgentDraft(as(t.Context(), w.editor), runID, tools.AgentDraftEdit{CostCapUSD: pointerTo(0.2), TellUserIDs: pointerTo([]string{w.admin.ID}), Model: pointerTo("haiku")}); err != nil {
+	if _, err := w.reg.EditAgentDraft(as(t.Context(), w.editor), runID, tools.AgentDraftEdit{CostCapUSD: studio.LimitOf(pointerTo(0.2)), TellUserIDs: pointerTo([]string{w.admin.ID}), Model: pointerTo("haiku")}); err != nil {
 		t.Fatal(err)
 	}
 

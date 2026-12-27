@@ -62,8 +62,8 @@ func TestEachDefinitionChangeRaisesTheVersionOnce(t *testing.T) {
 		"tell_user_ids":   {TellUserIDs: &[]pgtype.UUID{e.userID("Ada")}},
 		"model":           {Model: str("small")},
 		"effort":          {Effort: str("high")},
-		"cost_cap_usd":    {CostCapUSD: num(2)},
-		"monthly_cap_usd": {MonthlyCapUSD: num(60)},
+		"cost_cap_usd":    {CostCapUSD: LimitOf(num(2))},
+		"monthly_cap_usd": {MonthlyCapUSD: LimitOf(num(60))},
 	} {
 		before := e.version(agent)
 		events := len(e.d.AuditEvents(t, "custom_agent.update"))
@@ -223,7 +223,7 @@ func TestTheAuditRowHoldsTheWholeDefinitionBeforeAndAfter(t *testing.T) {
 		t.Errorf("instructions before %q, after %q", before["instructions"], after["instructions"])
 	}
 	for _, side := range []map[string]any{before, after} {
-		if side["name"] != "Checkout" || len(side["datasource_uids"].([]any)) != 1 || len(side["triggers"].([]any)) != 1 || side["cost_cap_usd"] != DefaultCostCapUSD {
+		if side["name"] != "Checkout" || len(side["datasource_uids"].([]any)) != 1 || len(side["triggers"].([]any)) != 1 || side["cost_cap_usd"] != nil || side["monthly_cap_usd"] != DefaultMonthlyCapUSD {
 			t.Errorf("definition %v is not whole", side)
 		}
 	}

@@ -524,7 +524,7 @@ type ListAgentsRow struct {
 	LastRunCommittedKind        pgtype.Text
 	LastRunCommittedVersion     pgtype.Int4
 	LastRunCommittedDashboardID pgtype.UUID
-	MonthlyCapUsd               float64
+	MonthlyCapUsd               pgtype.Float8
 	WriteMode                   pgtype.Text
 	RunWaitHours                int32
 	EndpointUrl                 pgtype.Text

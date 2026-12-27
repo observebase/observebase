@@ -38,6 +38,7 @@ export class KeptPage {
   title: string
   openIt: () => void = () => undefined
   viewers = 0
+  isAboutToShow = false
   hasCursor = false
   readonly mentions = new MentionMenu()
   private removal: Removal | null = null
@@ -79,6 +80,10 @@ export class KeptPage {
       observation.blocks ?? [],
       (text) => toast.info(text)
     )
+  }
+
+  get isInUse(): boolean {
+    return this.viewers > 0 || this.isAboutToShow
   }
 
   get isMine(): boolean {
@@ -230,7 +235,10 @@ export function openPage(
 ): KeptPage {
   const { id } = observation
   const known = pages.get(keyOf(id, personId))
-  if (known !== undefined) return known
+  if (known !== undefined) {
+    known.isAboutToShow = true
+    return known
+  }
   const page = new KeptPage(
     observation,
     personId,
@@ -244,6 +252,7 @@ export function openPage(
 
 export function viewPage(page: KeptPage, openIt: () => void) {
   page.viewers += 1
+  page.isAboutToShow = false
   page.openIt = openIt
   remind(page)
   if (!page.session.isSettled) void page.session.flush()
@@ -251,14 +260,14 @@ export function viewPage(page: KeptPage, openIt: () => void) {
   return () => {
     page.viewers -= 1
     void page.session.flush().then(() => {
-      if (page.viewers > 0) return
+      if (page.isInUse) return
       if (page.session.isSettled) {
         letGo(page)
         return
       }
       remind(page)
       const stop = page.session.subscribe(() => {
-        if (page.viewers > 0) stop()
+        if (page.isInUse) stop()
         else if (page.session.isSettled) {
           stop()
           remind(page)

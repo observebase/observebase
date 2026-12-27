@@ -37,6 +37,8 @@ type ChatGate interface {
 	AgentFeed(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (revisions.AgentFeed, error)
 	ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error)
 	RecordSharedChatView(ctx context.Context, id pgtype.UUID)
+	LockAskingInMessages(ctx context.Context, q *dbsqlc.Queries, message pgtype.UUID) ([]pgtype.UUID, error)
+	CancelLocked(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint, by auth.Principal, runs []pgtype.UUID) error
 }
 
 func (s *Service) ReadChatsWith(gate ChatGate) {

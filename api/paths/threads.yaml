@@ -651,7 +651,7 @@ messages-id:
       For the author while they can still comment, and for anyone who manages the target's folder.
       Deleting a thread's first message deletes the whole thread, which its author can do only while nobody else has written in it.
       An agent's reply can be deleted only by a folder manager.
-      A run the message started still finishes.
+      A run the message started still finishes, but a run that waits for an answer to a question in a deleted message is stopped.
     responses:
       "204":
         description: The message is deleted, or the whole thread when it was the first one.
@@ -667,6 +667,12 @@ messages-id:
               $ref: "../openapi.yaml#/components/schemas/Error"
       "404":
         $ref: "../openapi.yaml#/components/responses/NotFound"
+      "422":
+        description: The run that waits for an answer here is being changed, so nothing is deleted (`chat_not_postable`). Try again.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
       "500":
         $ref: "../openapi.yaml#/components/responses/Internal"
 messages-id-reactions-emoji:

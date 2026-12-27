@@ -231,6 +231,39 @@ func (q *Queries) LockRunAskingInPlace(ctx context.Context, arg LockRunAskingInP
 	return id, err
 }
 
+const lockRunsAskingInMessages = `-- name: LockRunsAskingInMessages :many
+SELECT r.id FROM run_questions q JOIN runs r ON r.id = q.run_id JOIN messages m ON m.id = q.message_id
+WHERE q.state = 'open' AND r.state = ANY($1::text[])
+  AND (m.id = $2::uuid OR m.thread_id = $2::uuid)
+ORDER BY r.id
+FOR UPDATE OF r NOWAIT
+`
+
+type LockRunsAskingInMessagesParams struct {
+	FromStates []string
+	MessageID  pgtype.UUID
+}
+
+func (q *Queries) LockRunsAskingInMessages(ctx context.Context, arg LockRunsAskingInMessagesParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockRunsAskingInMessages, arg.FromStates, arg.MessageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockRunsNobodyAnswered = `-- name: LockRunsNobodyAnswered :many
 SELECT r.id FROM run_questions q JOIN runs r ON r.id = q.run_id
 WHERE q.state = 'open' AND q.expires_at < clock_timestamp() AND r.state = 'input_required' AND r.state = ANY($1::text[])

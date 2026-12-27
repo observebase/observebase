@@ -167,11 +167,13 @@ func allowedInSomeState(a Action, allowed func(lifecycle.Who) bool) bool {
 	})
 }
 
+const didNotStart = "so this run did not start"
+
 var noRunReasons = map[State]string{
-	StatePaused:            "is paused, so this run did not start",
-	StatePausedBudget:      "has used its monthly budget, so this run did not start; it runs again when the month turns (UTC) or its budget is raised or turned off",
-	StateStoppedLostAccess: "is stopped because its owner lost access to part of its scope, so this run did not start",
-	StateUnreachable:       "did not answer at its endpoint, so this run did not start; it runs again once it answers or an Admin resumes it",
+	StatePaused:            "is paused, " + didNotStart,
+	StatePausedBudget:      "has used its monthly budget, " + didNotStart + "; it runs again when the month turns (UTC) or its budget is raised or turned off",
+	StateStoppedLostAccess: "is stopped because its owner lost access to part of its scope, " + didNotStart,
+	StateUnreachable:       "did not answer at its endpoint, " + didNotStart + "; it runs again once it answers or an Admin resumes it",
 }
 
 func needEditor() error {

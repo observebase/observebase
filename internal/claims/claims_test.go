@@ -1013,3 +1013,32 @@ func TestARunTokenOfAnA2AAgentActsWithTheLowerOfItsRoleAndTheRequesters(t *testi
 		}
 	}
 }
+
+func TestTheTimeARunWaitsForAnAnswerDoesNotCountTowardsItsTimeLimit(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, func(c *Config) { c.Settings = fixedSettings{AgentRunTimeout: time.Hour} })
+	ada := w.user("Ada")
+	row := w.ask(ada, prompt("Why is checkout slow?"))
+	me := w.svc.BuiltIn()
+	w.offer(me)
+	questions := []revisions.Question{{Label: "Region", Question: "Which region?", Options: []revisions.QuestionOption{
+		{Label: "eu-west", Description: "Ireland", Recommended: true}, {Label: "us-east", Description: "Virginia"},
+	}}}
+	if err := w.runs.AskPerson(t.Context(), row.ID, 1, questions, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.d.Exec(t, `UPDATE runs SET created_at = now() - interval '3 days', started_at = now() - interval '3 days' WHERE id = $1`, row.ID)
+	if _, err := w.runs.AnswerQuestions(t.Context(), row.ID, ada, []revisions.QuestionAnswer{{Choices: []string{"eu-west"}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	offer := w.offer(me)
+	expires, err := time.Parse(time.RFC3339, offer.Session.ExpiresAt)
+	if err != nil || offer.Run.ID != row.ID.String() || expires.Before(time.Now().Add(59*time.Minute)) {
+		t.Errorf("run %s may go on until %s, %v; want the whole hour after the answer", offer.Run.ID, offer.Session.ExpiresAt, err)
+	}
+	in := ReportInput{RunID: row.ID.String(), Attempt: offer.Run.Attempt, ClaimEpoch: offer.Run.ClaimEpoch}
+	if answer, err := w.svc.Report(t.Context(), me, in); err != nil || answer.State != "running" {
+		t.Errorf("report after the wait = %+v, %v", answer, err)
+	}
+}

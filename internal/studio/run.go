@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -306,6 +307,9 @@ func (s *Service) Admit(ctx context.Context, agent revisions.AgentScope, by auth
 		why = noWakeReason(State(row.State))
 	}
 	finishing := agent.Started && State(row.State) == StatePausedBudget
+	if agent.Started {
+		why = strings.Replace(why, didNotStart, "so this run ended", 1)
+	}
 	if why != "" && !finishing {
 		return &revisions.CustomAgentRefusal{Message: row.Name + " " + why}
 	}
@@ -330,7 +334,7 @@ func (s *Service) admitSpend(ctx context.Context, row dbsqlc.Agent, started bool
 		case err != nil:
 			return err
 		case !within:
-			return &revisions.CustomAgentRefusal{Message: budgetSpentMessage(row) + ", so this run did not start"}
+			return &revisions.CustomAgentRefusal{Message: budgetSpentMessage(row) + ", " + didNotStart}
 		}
 	}
 	switch priced, err := s.Priced(ctx, textPtr(row.Model)); {

@@ -221,6 +221,8 @@ const schemaThreadPage = z.strictObject({ threads: z.array(schemaThread), messag
 const schemaMentionableUsers = z.strictObject({ more: z.boolean(), users: z.array(z.strictObject({ id: z.string(), name: z.string(), email: z.string() })) })
 const schemaDashboardViewers = z.strictObject({ viewers: z.array(z.strictObject({ id: z.string(), name: z.string() })) })
 const schemaThreadEnvelope = z.strictObject({ thread: schemaThread })
+const schemaOwnChatThreadEnvelope = z.strictObject({ thread: z.strictObject({ id: z.string(), chat_id: z.string(), status: z.enum(["open","resolved"]), allowed_actions: z.array(z.enum(["reply","resolve","reopen"])), resolved_at: z.nullable(z.string()), resolved_actor: z.nullable(schemaActor) }) })
+const schemaThreadStatusEnvelope = z.union([schemaThreadEnvelope, schemaOwnChatThreadEnvelope])
 const schemaMessageReactions = z.strictObject({ message_id: z.string(), reactions: z.array(schemaReaction) })
 const schemaThreadMessageEnvelope = z.strictObject({ thread: schemaThread, message: schemaMessage })
 const schemaThreadSent = z.strictObject({ thread: schemaThread, message: schemaMessage, to: z.enum(["agent","everyone"]), replayed: z.boolean(), context_dropped: z.exactOptional(z.number()) })
@@ -796,6 +798,8 @@ export const componentSchemas = {
   MentionableUsers: schemaMentionableUsers,
   DashboardViewers: schemaDashboardViewers,
   ThreadEnvelope: schemaThreadEnvelope,
+  OwnChatThreadEnvelope: schemaOwnChatThreadEnvelope,
+  ThreadStatusEnvelope: schemaThreadStatusEnvelope,
   MessageReactions: schemaMessageReactions,
   ThreadMessageEnvelope: schemaThreadMessageEnvelope,
   ThreadSent: schemaThreadSent,
@@ -1250,8 +1254,8 @@ export const responseSchemas = {
   "/threads": { get: { 200: schemaThreadPage, 400: schemaError, 401: schemaError, 404: schemaError, 422: schemaError, 500: schemaError }, post: { 200: schemaThreadSent, 201: schemaThreadSent, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
   "/threads/mentionable": { get: { 200: schemaMentionableUsers, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 422: schemaError, 500: schemaError } },
   "/threads/{id}/messages": { get: { 200: schemaThreadPage, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError }, post: { 200: schemaThreadSent, 201: schemaThreadSent, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
-  "/threads/{id}/resolve": { post: { 200: schemaThreadEnvelope, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
-  "/threads/{id}/reopen": { post: { 200: schemaThreadEnvelope, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
+  "/threads/{id}/resolve": { post: { 200: schemaThreadStatusEnvelope, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },
+  "/threads/{id}/reopen": { post: { 200: schemaThreadStatusEnvelope, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/threads/{id}/read": { post: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError } },
   "/threads/{id}/apply": { post: { 200: schemaThreadSent, 201: schemaThreadSent, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 413: schemaError, 422: schemaError, 429: schemaError, 500: schemaError, 503: schemaError } },
   "/messages/{id}": { delete: { 204: null, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 500: schemaError }, patch: { 200: schemaThreadMessageEnvelope, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 413: schemaError, 422: schemaError, 500: schemaError } },

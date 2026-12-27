@@ -7571,6 +7571,17 @@ export interface components {
                 name: string;
             }[];
         };
+        ThreadStatusEnvelope: components["schemas"]["ThreadEnvelope"] | components["schemas"]["OwnChatThreadEnvelope"];
+        OwnChatThreadEnvelope: {
+            thread: {
+                id: string;
+                chat_id: string;
+                status: "open" | "resolved";
+                allowed_actions: ("reply" | "resolve" | "reopen")[];
+                resolved_at: string | null;
+                resolved_actor: components["schemas"]["Actor"] | null;
+            };
+        };
         ThreadEnvelope: {
             thread: components["schemas"]["Thread"];
         };
@@ -15904,7 +15915,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ThreadEnvelope"];
+                    "application/json": components["schemas"]["ThreadStatusEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -15940,7 +15951,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ThreadEnvelope"];
+                    "application/json": components["schemas"]["ThreadStatusEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];

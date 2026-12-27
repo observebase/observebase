@@ -20,6 +20,8 @@ const (
 	foreignKeyViolationCode     = "23503"
 )
 
+var errVersionNeedsDashboard = &InvalidInputError{Code: CodeInvalidVersion, Message: "resolved_by_version applies only to a dashboard thread"}
+
 func (s *Service) resolveParams(ctx context.Context, by auth.Principal, row threadRoot, sc scope) (dbsqlc.SetThreadRootStatusParams, error) {
 	params := dbsqlc.SetThreadRootStatusParams{ID: row.ID, Status: StatusResolved}
 	if isTopLevel(row) {
@@ -32,6 +34,11 @@ func (s *Service) resolveParams(ctx context.Context, by auth.Principal, row thre
 	if !slices.Contains(allowedActions(StatusOpen, sc.rights(started), false), string(ActionResolve)) {
 		return params, ErrNotStarter
 	}
+	return resolvedBy(ctx, by, row.ID)
+}
+
+func resolvedBy(ctx context.Context, by auth.Principal, thread pgtype.UUID) (dbsqlc.SetThreadRootStatusParams, error) {
+	params := dbsqlc.SetThreadRootStatusParams{ID: thread, Status: StatusResolved}
 	resolver, err := actorOf(ctx, by).Columns()
 	if err != nil {
 		return params, err
@@ -96,7 +103,7 @@ func (s *Service) SetStatus(ctx context.Context, by auth.Principal, id pgtype.UU
 
 func (s *Service) checkResolvedByVersion(ctx context.Context, row threadRoot, version int) error {
 	if !row.DashboardID.Valid {
-		return &InvalidInputError{Code: CodeInvalidVersion, Message: "resolved_by_version applies only to a dashboard thread"}
+		return errVersionNeedsDashboard
 	}
 	latest, err := s.dashboards.LatestVersion(ctx, row.DashboardID)
 	if err != nil {

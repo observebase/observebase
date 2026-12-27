@@ -714,7 +714,7 @@ SET resolved_at = CASE WHEN $1::text = 'resolved' THEN now() END,
     THEN m.refs || jsonb_build_object('resolution', jsonb_strip_nulls(jsonb_build_object('origin', $6::text, 'client', $7::text)))
     ELSE m.refs - 'resolution' END,
   digest = CASE WHEN m.digest IS NULL THEN NULL WHEN $1::text = 'resolved' THEN m.digest || '{"resolved": true}'::jsonb ELSE m.digest - 'resolved' END
-WHERE m.id = $8::uuid AND m.thread_id IS NULL AND m.kind = 'message'
+WHERE m.id = $8::uuid AND m.thread_id IS NULL AND m.kind IN ('message', 'run')
   AND (m.resolved_at IS NOT NULL) <> ($1::text = 'resolved')
 RETURNING m.id
 `

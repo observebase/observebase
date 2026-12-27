@@ -3,11 +3,13 @@ package conversations_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/folders/foldertest"
 )
 
 type mayRun func(auth.Principal) bool
@@ -96,5 +98,35 @@ func TestAReplyInAnA2AAgentsRunThreadIsRefusedWhenNothingWasAsked(t *testing.T) 
 	wantCode(t, w, "Ada", messagesOf(w.ownAgentChat(t, "Ada", p.agent)), `{"body":"hi","thread_id":"`+p.thread.String()+`"}`, http.StatusUnprocessableEntity, "chat_not_postable")
 	if state := w.text(t, `SELECT state FROM runs WHERE id = $1`, p.run); state != "running" {
 		t.Errorf("run %s, want it left running", state)
+	}
+}
+
+func TestAReplyToARunThreadTheChatCannotReachAnswersLikeAnUnknownThread(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ada := w.user(t, "Ada", auth.RoleEditor)
+	w.user(t, "Grace", auth.RoleEditor)
+	w.queue.A2ARunnersWith(mayRun(func(auth.Principal) bool { return true }))
+	p := w.parkedRun(t, ada)
+	observation := w.observation(t, ada, w.general, "Remote")
+	w.exec(t, `UPDATE agents SET observation_id = $1 WHERE id = $2`, observation, p.agent)
+	watcher := w.agentOfKind(t, ada, bylineCase{kind: "custom", agent: "Watcher"})
+	other := messagesOf(w.ownAgentChat(t, "Ada", watcher))
+	graces := messagesOf(w.ownAgentChat(t, "Grace", p.agent))
+	w.exec(t, `UPDATE observations SET folder_id = $1 WHERE id = $2`, foldertest.Restricted(t, w.db, "Payroll", "finance"), observation)
+	replyTo := func(thread string) string { return `{"body":"eu-west","thread_id":"` + thread + `"}` }
+
+	unknown := w.api.do(t, "Ada", http.MethodPost, other, replyTo("0190a5c0-0000-7000-8000-0000000000ff"))
+	wantStatus(t, unknown, http.StatusNotFound)
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"a thread of another agent":             w.api.do(t, "Ada", http.MethodPost, other, replyTo(p.thread.String())),
+		"a thread whose observation was closed": w.api.do(t, "Grace", http.MethodPost, graces, replyTo(p.thread.String())),
+	} {
+		if rec.Code != unknown.Code || rec.Body.String() != unknown.Body.String() {
+			t.Errorf("%s answers %d %s, want %d %s", name, rec.Code, rec.Body, unknown.Code, unknown.Body)
+		}
+	}
+	if state, n := w.text(t, `SELECT state FROM runs WHERE id = $1`, p.run), w.count(t, `SELECT count(*) FROM messages WHERE body = 'eu-west'`); state != "input_required" || n != 0 {
+		t.Errorf("run %s with %d replies written, want it still waiting with none", state, n)
 	}
 }

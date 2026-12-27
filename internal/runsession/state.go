@@ -66,6 +66,8 @@ type State struct {
 	Live *revisions.Usage `json:"live,omitempty"`
 
 	Before *revisions.Usage `json:"before,omitempty"`
+
+	Resumes bool `json:"resumes,omitempty"`
 }
 
 type Counts struct {

@@ -36,6 +36,7 @@ export type ToolCallRecord = {
   turn: TurnMeta | undefined
   hints: CallHints | undefined
   codeRun: string | undefined
+  conversation: string | undefined
   started: number
 }
 
@@ -96,7 +97,8 @@ export class FakeTools implements RunTools {
     _timeoutMs?: number,
     _signal?: AbortSignal,
     hints?: CallHints,
-    codeRun?: string
+    codeRun?: string,
+    conversation?: string
   ): Promise<ToolReply> {
     const record = {
       name,
@@ -104,6 +106,7 @@ export class FakeTools implements RunTools {
       turn,
       hints,
       codeRun,
+      conversation,
       started: performance.now(),
     }
     this.calls.push(record)

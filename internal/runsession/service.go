@@ -238,7 +238,7 @@ func (s *Service) open(ctx context.Context, q *dbsqlc.Queries, req revisions.Req
 	if err != nil {
 		return nil, err
 	}
-	if int(stored.ClaimEpoch) != req.ClaimEpoch {
+	if stored.Waits || int(stored.ClaimEpoch) != req.ClaimEpoch {
 		return nil, errRunNotRunning
 	}
 	sess := &session{s: s, q: q, req: req, id: id}
@@ -276,6 +276,7 @@ func (s *Service) create(ctx context.Context, q *dbsqlc.Queries, req revisions.R
 	initial.Agent = before.carried()
 	initial.Reactions = before.Reactions
 	initial.Before = before.Before
+	initial.Resumes = before.Resumes
 	initial.Wrote = before.Wrote || before.Writing > 0
 	initial.Created = before.Created
 	initial.Calls, initial.Earlier = before.Calls, before.Earlier

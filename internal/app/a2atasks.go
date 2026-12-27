@@ -178,6 +178,21 @@ func (a a2aRuns) Cancel(ctx context.Context, id string) (inbound.Run, error) {
 	return run, err
 }
 
+func (a a2aRuns) Reply(ctx context.Context, id, text string) (inbound.Run, error) {
+	by, row, err := a.task(ctx, id)
+	if err != nil {
+		return inbound.Run{}, err
+	}
+	resumed, err := a.runs.AnswerInWords(ctx, row.ID, by, text)
+	if err != nil {
+		if reply, ok := revisions.ReplyFor(err); ok {
+			return inbound.Run{}, a2aserve.Invalid(reply.Message)
+		}
+		return inbound.Run{}, err
+	}
+	return a.runOf(ctx, by, resumed, false)
+}
+
 func (a a2aRuns) Changes(ctx context.Context) (<-chan struct{}, func(), error) {
 	if a.broker == nil {
 		return nil, func() {}, nil
@@ -196,6 +211,12 @@ func (a a2aRuns) runOf(ctx context.Context, by auth.Principal, row revisions.Run
 	}
 	if row.Error.Valid {
 		run.Error = row.Error.String
+	}
+	if row.State == inbound.RunWaiting {
+		var err error
+		if run.Question, err = a.runs.OpenQuestionText(ctx, row.ID); err != nil {
+			return inbound.Run{}, err
+		}
 	}
 	if !results {
 		return run, nil

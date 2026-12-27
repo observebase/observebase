@@ -65,6 +65,7 @@ type ChatMessage struct {
 	Run       *ChatMessageRun
 	Thread    *ChatMessageThread
 	Reactions []Reaction
+	Question  *revisions.QuestionView
 }
 
 type ChatMessageWake struct {
@@ -150,7 +151,7 @@ func (s *Service) readChatMessages(ctx context.Context, by auth.Principal, chatI
 }
 
 func (s *Service) describeChatMessages(ctx context.Context, by auth.Principal, listed listedChat, messages []ChatMessage) error {
-	if err := s.addReactions(ctx, by, messages); err != nil {
+	if err := s.addReactionsAndQuestions(ctx, by, messages); err != nil {
 		return err
 	}
 	if listed.private {
@@ -213,6 +214,16 @@ func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) er
 	return nil
 }
 
+func (s *Service) mayAnswerWaiting(ctx context.Context, by auth.Principal, row dbsqlc.ReadWaitingQuestionsRow, sharedRun bool) (bool, error) {
+	switch {
+	case row.AgentKind != AgentKindA2A:
+		return row.RequestedByKind == string(by.Kind) && row.RequestedByID.String() == by.ID, nil
+	case sharedRun:
+		return s.mayRunA2A(ctx, by, row.AgentID)
+	}
+	return true, nil
+}
+
 func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, agentChat pgtype.UUID, messages []ChatMessage) error {
 	if len(messages) == 0 {
 		return nil
@@ -231,16 +242,14 @@ func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, ag
 	}
 	asked := make(map[pgtype.UUID]*WaitingQuestion, len(rows))
 	for _, row := range rows {
-		if agentChat.Valid || automated[row.ThreadID] {
-			may, err := s.mayRunA2A(ctx, by, row.AgentID)
-			if err != nil {
-				return err
-			}
-			if !may {
-				continue
-			}
+		may, err := s.mayAnswerWaiting(ctx, by, row, agentChat.Valid || automated[row.ThreadID])
+		if err != nil {
+			return err
 		}
-		asked[row.ThreadID] = &WaitingQuestion{Agent: Responder{Kind: AgentKindA2A, ID: row.AgentID.String(), Name: row.AgentName}, Text: row.Text}
+		if !may {
+			continue
+		}
+		asked[row.ThreadID] = &WaitingQuestion{Agent: Responder{Kind: row.AgentKind, ID: row.AgentID.String(), Name: row.AgentName}, Text: row.Text}
 	}
 	for i, id := range ids {
 		if messages[i].Thread != nil {
@@ -250,7 +259,7 @@ func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, ag
 	return nil
 }
 
-func (s *Service) addReactions(ctx context.Context, by auth.Principal, messages []ChatMessage) error {
+func (s *Service) addReactionsAndQuestions(ctx context.Context, by auth.Principal, messages []ChatMessage) error {
 	ids, err := messageIDs(messages)
 	if err != nil {
 		return err
@@ -259,11 +268,17 @@ func (s *Service) addReactions(ctx context.Context, by auth.Principal, messages 
 	if err != nil {
 		return err
 	}
+	questions, err := s.questionsIn(ctx, by, ids)
+	if err != nil {
+		return err
+	}
 	for i, id := range ids {
 		if messages[i].hidesResult() {
 			delete(reactions, id)
+			delete(questions, id)
 		}
 		messages[i].Reactions = nonNilReactions(reactions[id])
+		messages[i].Question = questions[id]
 	}
 	return nil
 }

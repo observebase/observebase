@@ -30,6 +30,7 @@ import {
   briefInput,
   callMetaKey,
   codeRunMetaKey,
+  conversationMetaKey,
   claimAnswer,
   claimDraftAnswer,
   claimModelListAnswer,
@@ -76,7 +77,8 @@ export interface RunTools {
     timeoutMs: number,
     signal?: AbortSignal,
     hints?: CallHints,
-    codeRun?: string
+    codeRun?: string,
+    conversation?: string
   ): Promise<ToolReply>
   close(): Promise<void>
 }
@@ -263,7 +265,8 @@ export class McpClient implements RunTools {
     timeoutMs: number,
     signal?: AbortSignal,
     hints?: CallHints,
-    codeRun?: string
+    codeRun?: string,
+    conversation?: string
   ): Promise<ToolReply> {
     const sent: Record<string, unknown> = {}
     if (turn !== undefined) {
@@ -274,6 +277,9 @@ export class McpClient implements RunTools {
     }
     if (codeRun !== undefined) {
       sent[codeRunMetaKey] = codeRun
+    }
+    if (conversation !== undefined) {
+      sent[conversationMetaKey] = conversation
     }
     const result = await this.use(
       (session) =>

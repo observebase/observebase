@@ -36,7 +36,8 @@ type BriefAnswer struct {
 	Build  *BuildProgress `json:"build"`
 	Brief  *RunBrief      `json:"brief"`
 
-	AgentState *AgentState `json:"agent_state"`
+	AgentState *AgentState  `json:"agent_state"`
+	Resume     *BriefResume `json:"resume"`
 }
 
 const (
@@ -139,6 +140,7 @@ func RunFor(req revisions.Request) (Run, error) {
 	run.Datasources, run.Services = req.DatasourceUIDs, req.Services
 	run.BuildNew = req.BuildNew
 	run.KindChanges = req.KindChanges()
+	run.MayAsk = req.MayAsk
 	if err := run.withCustomAgent(req.CustomAgent); err != nil {
 		return Run{}, err
 	}

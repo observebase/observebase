@@ -1,8 +1,10 @@
 add_block
 aggregate_audit_events
+answer_question
 apply_suggested_change
 archive_run
 arrange_blocks
+ask_person
 backtest_agent_trigger
 call_mcp_tool
 cancel_run

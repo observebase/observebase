@@ -86,6 +86,7 @@ type newMessage struct {
 	createdAt pgtype.Timestamptz
 	refs      messageRefs
 	clientID  pgtype.UUID
+	runID     pgtype.UUID
 	opening   *openedThread
 }
 
@@ -146,7 +147,7 @@ func (m newMessage) insertParams(cols actor.Columns, email string, home threadHo
 		ID: m.id, ConversationID: home.conversation, ThreadID: home.root, ReplyToID: m.refs.replyTo,
 		AuthorKind: cols.Kind, AuthorID: cols.ID, AuthorName: cols.Name, AuthorEmail: pgtype.Text{String: email, Valid: email != ""},
 		Origin: cols.Origin, OriginClient: cols.Client, Body: m.body, Refs: refs,
-		ClientID: pgtype.Text{String: m.clientID.String(), Valid: m.clientID.Valid}, CreatedAt: m.createdAt,
+		ClientID: pgtype.Text{String: m.clientID.String(), Valid: m.clientID.Valid}, CreatedAt: m.createdAt, RunID: m.runID,
 	}
 	if m.opening != nil {
 		in.ThreadID = pgtype.UUID{}

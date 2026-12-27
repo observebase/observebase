@@ -147,6 +147,8 @@ function scripted(steps: Step[]) {
         seen.compactions.push(c)
         return Promise.resolve()
       },
+      save: () => undefined,
+      restore: () => undefined,
       next: async (results, io) => {
         seen.results.push(results)
         seen.tools.push(io.tools.map((t) => t.name))
@@ -546,6 +548,8 @@ describe("the run's claim", () => {
       return {
         next: (results, io) => session.next(results, io),
         compact: () => Promise.reject(new SessionError("broken history")),
+        save: () => session.save(),
+        restore: (state) => session.restore(state),
       }
     }
     const claim = await play(new FakeClaim(), "p", {}, failing)

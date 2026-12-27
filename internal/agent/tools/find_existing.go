@@ -34,6 +34,17 @@ var schemaFindExisting = `{"type":"object","properties":{` +
 	`"kinds":{"type":"array","maxItems":2,"items":{"type":"string","enum":["dashboard","observation"]},"description":"Only these kinds. Default both."}},` +
 	`"required":["ask"],"additionalProperties":false}`
 
+type ExistingCheck struct {
+	Matches []ExistingMatch
+}
+
+type ExistingMatch struct {
+	Kind  string       `json:"kind"`
+	ID    string       `json:"id"`
+	Grade string       `json:"grade"`
+	Why   []search.Why `json:"why,omitempty"`
+}
+
 func init() { registerEntries((*Registry).findExistingEntries) }
 
 func (r *Registry) findExistingEntries() []entry {

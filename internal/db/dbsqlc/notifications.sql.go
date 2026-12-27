@@ -24,7 +24,7 @@ WHERE id = (
   FOR UPDATE SKIP LOCKED
   LIMIT 1
 )
-RETURNING id, user_id, channel, kind, state, attempts, next_attempt_at, lease_id, lease_until, error_code, status_code, created_at, finished_at, workspace_id, alert_ids, (created_at < clock_timestamp() - make_interval(secs => $2::double precision))::boolean AS expired
+RETURNING id, user_id, channel, kind, state, attempts, next_attempt_at, lease_id, lease_until, error_code, status_code, created_at, finished_at, workspace_id, alert_ids, question_id, (created_at < clock_timestamp() - make_interval(secs => $2::double precision))::boolean AS expired
 `
 
 type ClaimNotificationParams struct {
@@ -48,6 +48,7 @@ type ClaimNotificationRow struct {
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
 	AlertIds      []pgtype.UUID
+	QuestionID    pgtype.UUID
 	Expired       bool
 }
 
@@ -70,6 +71,7 @@ func (q *Queries) ClaimNotification(ctx context.Context, arg ClaimNotificationPa
 		&i.FinishedAt,
 		&i.WorkspaceID,
 		&i.AlertIds,
+		&i.QuestionID,
 		&i.Expired,
 	)
 	return i, err
@@ -194,6 +196,25 @@ func (q *Queries) GetMailServerForUpdate(ctx context.Context) (MailServer, error
 	return i, err
 }
 
+const getNotifiedQuestion = `-- name: GetNotifiedQuestion :one
+SELECT q.run_id, q.expires_at, coalesce(r.agent_name, 'Observer')::text AS agent_name
+FROM run_questions q JOIN runs r ON r.id = q.run_id
+WHERE q.id = $1
+`
+
+type GetNotifiedQuestionRow struct {
+	RunID     pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+	AgentName string
+}
+
+func (q *Queries) GetNotifiedQuestion(ctx context.Context, id pgtype.UUID) (GetNotifiedQuestionRow, error) {
+	row := q.db.QueryRow(ctx, getNotifiedQuestion, id)
+	var i GetNotifiedQuestionRow
+	err := row.Scan(&i.RunID, &i.ExpiresAt, &i.AgentName)
+	return i, err
+}
+
 const insertMailServer = `-- name: InsertMailServer :one
 INSERT INTO mail_servers (host, port, security, username, password_ciphertext, from_address, allow_private, private_granted, updated_by_name, id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -245,7 +266,7 @@ func (q *Queries) InsertMailServer(ctx context.Context, arg InsertMailServerPara
 }
 
 const listNotifications = `-- name: ListNotifications :many
-SELECT n.id, n.user_id, n.channel, n.kind, n.state, n.attempts, n.next_attempt_at, n.lease_id, n.lease_until, n.error_code, n.status_code, n.created_at, n.finished_at, n.workspace_id, n.alert_ids, u.name AS user_name, u.email AS user_email
+SELECT n.id, n.user_id, n.channel, n.kind, n.state, n.attempts, n.next_attempt_at, n.lease_id, n.lease_until, n.error_code, n.status_code, n.created_at, n.finished_at, n.workspace_id, n.alert_ids, n.question_id, u.name AS user_name, u.email AS user_email
 FROM notifications n JOIN users u ON u.id = n.user_id
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT $2::int OFFSET $1::int
@@ -272,6 +293,7 @@ type ListNotificationsRow struct {
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
 	AlertIds      []pgtype.UUID
+	QuestionID    pgtype.UUID
 	UserName      string
 	UserEmail     string
 }
@@ -301,6 +323,7 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 			&i.FinishedAt,
 			&i.WorkspaceID,
 			&i.AlertIds,
+			&i.QuestionID,
 			&i.UserName,
 			&i.UserEmail,
 		); err != nil {
@@ -395,6 +418,27 @@ func (q *Queries) NotificationRecipient(ctx context.Context, arg NotificationRec
 	var i NotificationRecipientRow
 	err := row.Scan(&i.Email, &i.Name)
 	return i, err
+}
+
+const notifyAskedPerson = `-- name: NotifyAskedPerson :exec
+INSERT INTO notifications (user_id, channel, kind, question_id, next_attempt_at)
+SELECT u.id, 'email', 'question', q.id, clock_timestamp() + make_interval(secs => $1::double precision)
+FROM run_questions q
+JOIN runs r ON r.id = q.run_id
+JOIN users u ON u.id = r.requested_by_id AND r.requested_by_kind = 'user' AND u.deactivated_at IS NULL
+JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = q.workspace_id
+WHERE q.id = $2::uuid AND q.workspace_id = current_setting('observebase.workspace_id')::uuid
+  AND EXISTS (SELECT 1 FROM mail_servers ms WHERE ms.workspace_id = q.workspace_id)
+`
+
+type NotifyAskedPersonParams struct {
+	WaitSeconds float64
+	QuestionID  pgtype.UUID
+}
+
+func (q *Queries) NotifyAskedPerson(ctx context.Context, arg NotifyAskedPersonParams) error {
+	_, err := q.db.Exec(ctx, notifyAskedPerson, arg.WaitSeconds, arg.QuestionID)
+	return err
 }
 
 const notifyServiceOwners = `-- name: NotifyServiceOwners :execrows

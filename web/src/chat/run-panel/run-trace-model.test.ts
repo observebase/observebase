@@ -61,6 +61,10 @@ describe("runStateWord", () => {
     })
     expect(runStateWord({ state: "running" }).word).toBe("Working")
     expect(runStateWord({ state: "queued" }).word).toBe("Working")
+    expect(runStateWord({ state: "input_required" })).toEqual({
+      word: "Waiting for an answer",
+      tone: "warning",
+    })
     expect(runStateWord({ state: "failed" }).word).toBe("Failed")
     expect(runStateWord({ state: "canceled" }).word).toBe("Stopped")
   })

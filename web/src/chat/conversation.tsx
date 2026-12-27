@@ -64,6 +64,7 @@ import {
 } from "./panel-target"
 
 const stepsLoadedTurns = 3
+const answerPlaceholder = "Choose above, or type your answer"
 export const dashboardAsk = "Ask about this dashboard"
 
 function isActiveStatus(status: TurnSummary["status"]): boolean {
@@ -163,6 +164,7 @@ export function ConversationComposer({
   dashboardTitle,
   panel,
   run = null,
+  askedBy,
   state,
   runningRequestId,
   size = "full",
@@ -175,6 +177,7 @@ export function ConversationComposer({
   dashboardTitle: string | undefined
   panel: ChatPanel | null
   run?: AskedRun | null
+  askedBy?: string | undefined
   state: ComposerState
   runningRequestId?: string | undefined
   size?: "full" | "line"
@@ -199,7 +202,11 @@ export function ConversationComposer({
   ]
   const model = useComposer({
     subject,
-    place: { kind: "chat", chatId },
+    place: {
+      kind: "chat",
+      chatId,
+      ...(askedBy === undefined ? {} : { asking: { name: askedBy } }),
+    },
     target: panelTarget(panel),
     contextChips,
     gate: ungated,
@@ -233,23 +240,25 @@ export function ConversationComposer({
       size={size}
       rows={2}
       autoFocus={autoFocus}
-      queues={state.active}
+      queues={state.active && !model.answering}
       contextChips={contextChips}
       things={things}
       placeholder={
-        size === "line"
-          ? dashboardAsk
-          : followUpPlaceholder({
-              active: state.active,
-              command: model.command,
-              about,
-              dashboardTitle,
-              replaying: state.replaying,
-              afterFinding: state.afterFinding,
-              scoped: state.scoped,
-              narrow,
-              queued: state.queued,
-            })
+        model.answering
+          ? answerPlaceholder
+          : size === "line"
+            ? dashboardAsk
+            : followUpPlaceholder({
+                active: state.active,
+                command: model.command,
+                about,
+                dashboardTitle,
+                replaying: state.replaying,
+                afterFinding: state.afterFinding,
+                scoped: state.scoped,
+                narrow,
+                queued: state.queued,
+              })
       }
     />
   )

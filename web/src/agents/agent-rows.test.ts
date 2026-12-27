@@ -122,7 +122,7 @@ describe("lastRunText", () => {
     [lastRun({ state: "running" }), "Running"],
     [lastRun({ state: "running", investigation: true }), "Investigating"],
     [lastRun({ state: "canceling" }), "Stopping"],
-    [lastRun({ state: "input_required" }), "Waiting for input"],
+    [lastRun({ state: "input_required" }), "Waiting for an answer"],
     [lastRun({ state: "failed" }), "Failed"],
     [lastRun({ state: "canceled" }), "Canceled"],
     [lastRun({ result_kind: "none" }), "Took a run"],

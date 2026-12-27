@@ -20,6 +20,7 @@ import { OwnEntry } from "@/activity/own-entry"
 import { threadKeys } from "@/api/keys"
 import { isOwnMessage } from "@/chat/message-model"
 import { MessageText } from "@/comments/message-text"
+import { QuestionSlot } from "@/question/question-slot"
 import { threadParticipants, type MentionUser } from "@/comments/mentions"
 import {
   useMarkThreadRead,
@@ -69,15 +70,18 @@ function MessageRow({
     pending === null ? null : (
       <RunLine run={pending} agentName={askedAgentName(message, pending)} />
     )
-  const text = (
-    <MessageText
-      message={message}
-      users={users}
-      target={target}
-      queryKey={threadKeys.list(target)}
-      bodyHidden={answerCoversBody(message, answer)}
-    />
-  )
+  const text =
+    message.question != null ? (
+      <QuestionSlot question={message.question} agent={message.actor.label} />
+    ) : (
+      <MessageText
+        message={message}
+        users={users}
+        target={target}
+        queryKey={threadKeys.list(target)}
+        bodyHidden={answerCoversBody(message, answer)}
+      />
+    )
   if (isOwnMessage(message.actor, principal.id)) {
     return (
       <OwnEntry

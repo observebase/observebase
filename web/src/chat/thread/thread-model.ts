@@ -1,6 +1,7 @@
 import type { Thread } from "@/comments/thread-queries"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import type { ModelEntry } from "@/conversation/model-choice"
+import { waitingWords, type RunQuestion } from "@/question/question-model"
 
 import { isWorking, type ChatMessage } from "../chat-messages"
 import {
@@ -10,6 +11,7 @@ import {
   digestTitle,
   durationText,
   outcomeWord,
+  resumesAfter,
   runKindWord,
   stepLine,
 } from "../message-model"
@@ -22,6 +24,12 @@ export function threadWorking(
   request: Pick<ObservebaseRequest, "state"> | undefined
 ): boolean {
   return request !== undefined && isWorking(request.state)
+}
+
+export function isPaused(
+  request: Pick<ObservebaseRequest, "state"> | undefined
+): boolean {
+  return request?.state === "input_required"
 }
 
 export function runAtText(
@@ -40,11 +48,13 @@ export function threadStatusLine(
   const digest = root.thread?.digest
   const kind = runKindWord(root.run?.kind ?? request?.kind)
   const progress =
-    request !== undefined && threadWorking(request)
-      ? stepLine(request.steps.length, request.usage?.call_limit)
-      : digestMood(digest) === "working"
-        ? null
-        : outcomeWord(digest)
+    request !== undefined && isPaused(request)
+      ? waitingWords(request.question)
+      : request !== undefined && threadWorking(request)
+        ? stepLine(request.steps.length, request.usage?.call_limit)
+        : digestMood(digest) === "working"
+          ? null
+          : outcomeWord(digest)
   return [runAtText(root, request), kind, progress]
     .filter((part) => part !== null)
     .join(" · ")
@@ -75,10 +85,14 @@ export function repliesBesideRunCard(
 }
 
 export function sharedRepliesBesideRunCard<
-  Reply extends { actor: { run_id: string | null } },
+  Reply extends {
+    actor: { run_id: string | null }
+    question?: RunQuestion | null
+  },
 >(replies: readonly Reply[], runId: string | null): Reply[] {
   return replies.filter(
-    (reply) => runId === null || reply.actor.run_id !== runId
+    (reply) =>
+      runId === null || reply.actor.run_id !== runId || reply.question != null
   )
 }
 
@@ -100,11 +114,21 @@ export function answeringAgent(reply: AnsweringReply): string | null {
 }
 
 export function runCardAfter(
-  replies: readonly { id: string; run?: { id: string } | null }[],
+  replies: readonly {
+    id: string
+    actor: { run_id: string | null }
+    run?: { id: string } | null
+    question?: RunQuestion | null
+  }[],
   runId: string | null
 ): string | null {
   if (runId === null) return null
-  return replies.find((reply) => reply.run?.id === runId)?.id ?? null
+  return (
+    resumesAfter(replies, runId) ??
+    replies.find((reply) => reply.question == null && reply.run?.id === runId)
+      ?.id ??
+    null
+  )
 }
 
 export function runCardId(
@@ -220,7 +244,17 @@ export function answerLineText(
   return `${outcomeText(shown, request)} · ${workText(shown, request.steps)}`
 }
 
+function pausedText(request: ObservebaseRequest): string {
+  const worked = durationText(
+    request.started_at,
+    request.question?.asked_at ?? null
+  )
+  const paused = worked === null ? "Paused" : `Paused after ${worked}`
+  return `${paused} · ${counted(request.steps.length, "step", "steps")}`
+}
+
 export function liveLineText(request: ObservebaseRequest): string {
+  if (isPaused(request)) return pausedText(request)
   if (request.state === "canceling") return "Stopping"
   const step = request.steps
     .findLast((each) => each.status === "ok")

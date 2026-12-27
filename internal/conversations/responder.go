@@ -83,6 +83,9 @@ func (s *Service) SetChatResponder(ctx context.Context, by auth.Principal, chatI
 	if chat.readOnly {
 		return ChatResponder{}, revisions.ErrChatReadOnly
 	}
+	if chat.row.AgentID.Valid && (ref == nil || ref.ID != chat.row.AgentID) {
+		return ChatResponder{}, errOnlyTheChatsAgent
+	}
 	var agent dbsqlc.GetResponderAgentRow
 	if ref != nil {
 		if agent, err = s.chosenAgent(ctx, by, *ref, agentsview.PurposePrivateResponder); err != nil {

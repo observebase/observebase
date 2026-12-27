@@ -159,6 +159,9 @@ function ThreadTabsBody({
   onTab: (tab: ThreadTab) => void
 }) {
   const { request } = state
+  const takesReply =
+    !state.readOnly &&
+    (place.kind !== "agent" || state.root?.thread?.question != null)
   const counts = tabCounts(
     state.root?.thread?.replies ?? state.posted.length + state.chatPostedTotal,
     request
@@ -236,7 +239,7 @@ function ThreadTabsBody({
           <ThreadEvidence request={request} answered={state.answered} />
         </TabsContent>
       </Tabs>
-      {state.readOnly ? null : (
+      {!takesReply ? null : (
         <Dock placement={placement}>
           <ThreadComposer
             chatId={chatId}

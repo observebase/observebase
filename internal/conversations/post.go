@@ -143,6 +143,9 @@ func (a *Asks) postPrivate(ctx context.Context, by auth.Principal, chat dbsqlc.G
 	if posted, answered, err := a.answerPrivate(ctx, by, chat, pick, in); err != nil || answered {
 		return posted.delivered(nil), err
 	}
+	if posted, answered, err := a.answerSharedRun(ctx, by, chat, in); err != nil || answered {
+		return posted.delivered(nil), err
+	}
 	agent, err := a.privateResponder(ctx, by, chat, pick)
 	if err != nil {
 		return Posted{}, err
@@ -203,7 +206,7 @@ func (a *Asks) responderAssignee(ctx context.Context, by auth.Principal, agent *
 
 func (a *Asks) postShared(ctx context.Context, by auth.Principal, chat dbsqlc.GetPostConversationRow, pick *dbsqlc.GetResponderAgentRow, in PostInput) (Posted, error) {
 	if chat.AgentID.Valid {
-		return a.postAgentChat(ctx, by, chat, in)
+		return Posted{}, a.refuseAgentPost(ctx, by, chat.AgentID)
 	}
 	target, ok := sharedTargetOf(chat)
 	if !ok {
@@ -273,6 +276,9 @@ func mentionNameOf(name string) string {
 }
 
 func (a *Asks) privateResponder(ctx context.Context, by auth.Principal, chat dbsqlc.GetPostConversationRow, pick *dbsqlc.GetResponderAgentRow) (*dbsqlc.GetResponderAgentRow, error) {
+	if pick != nil && chat.AgentID.Valid && pick.ID != chat.AgentID {
+		return nil, errOnlyTheChatsAgent
+	}
 	agent := pick
 	if agent == nil && chat.ResponderID.Valid {
 		row, err := a.service.responderAgent(ctx, chat.ResponderID)

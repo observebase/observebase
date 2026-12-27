@@ -170,9 +170,10 @@ SELECT * FROM observation_blocks WHERE snapshot_id = @snapshot_id;
 
 -- name: AddBlockVersion :exec
 INSERT INTO observation_block_versions (observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed,
-  author_kind, author_id, author_name, origin, origin_client, edited_by_run)
+  author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at)
 SELECT b.observation_id, b.id, b.version + (CASE WHEN @removed::boolean THEN 1 ELSE 0 END), b.kind, b.state, b.body, b.position, b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, @removed::boolean,
-  @author_kind::text, @author_id::uuid, @author_name::text, sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, sqlc.narg('edited_by_run')::uuid
+  @author_kind::text, @author_id::uuid, @author_name::text, sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, sqlc.narg('edited_by_run')::uuid,
+  coalesce(nullif(current_setting('observebase.versions_saved_at', true), ''), set_config('observebase.versions_saved_at', clock_timestamp()::text, true))::timestamptz
 FROM observation_blocks b
 WHERE b.id = @block_id;
 

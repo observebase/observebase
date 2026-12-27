@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -383,6 +384,42 @@ func TestThePageReturnsToAPointInTime(t *testing.T) {
 	wantStatus(t, w.api.do(t, "ed", http.MethodPost, path, restore(latest.Versions[0].CreatedAt, again.UpdatedAt)), http.StatusOK)
 	if got := kinds(w.blocks(t, "ed", o.ID)); got != changed {
 		t.Errorf("the undone restore = %s, want %s", got, changed)
+	}
+}
+
+func TestASaveThatWaitedForAnotherIsLaterInTheHistory(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	o := w.create(t, ed, w.general, "Times", textBlock("a"), textBlock("b"), textBlock("c"))
+	blocks := w.blocks(t, "ed", o.ID)
+	other, err := w.db.SQLDB(t).BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Rollback() }()
+	if _, err := other.ExecContext(t.Context(), `SELECT 1 FROM observations WHERE id = $1 FOR UPDATE`, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	saved := make(chan int, 1)
+	go func() {
+		saved <- w.sendEdits(t, "ed", o.ID, "", updating(blocks[0], "a, changed"), removing(blocks[1]), addingText("n", blocks[2].ID, "new")).Code
+	}()
+	for w.count(t, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	released := w.text(t, `SELECT clock_timestamp()::text`)
+	if err := other.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if code := <-saved; code != http.StatusOK {
+		t.Fatalf("the save answers %d", code)
+	}
+	if n := w.count(t, `SELECT count(*) FROM observation_block_versions WHERE observation_id = $1 AND created_at > $2::timestamptz`, o.ID, released); n != 3 {
+		t.Errorf("%d versions are later than the save they waited for, want 3", n)
+	}
+	if n := w.count(t, `SELECT count(DISTINCT created_at) FROM observation_block_versions WHERE observation_id = $1`, o.ID); n != 2 {
+		t.Errorf("two saves have %d times, want 2", n)
 	}
 }
 

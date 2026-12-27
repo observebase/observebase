@@ -13,9 +13,10 @@ import (
 
 const addBlockVersion = `-- name: AddBlockVersion :exec
 INSERT INTO observation_block_versions (observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed,
-  author_kind, author_id, author_name, origin, origin_client, edited_by_run)
+  author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at)
 SELECT b.observation_id, b.id, b.version + (CASE WHEN $1::boolean THEN 1 ELSE 0 END), b.kind, b.state, b.body, b.position, b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, $1::boolean,
-  $2::text, $3::uuid, $4::text, $5::text, $6::text, $7::uuid
+  $2::text, $3::uuid, $4::text, $5::text, $6::text, $7::uuid,
+  coalesce(nullif(current_setting('observebase.versions_saved_at', true), ''), set_config('observebase.versions_saved_at', clock_timestamp()::text, true))::timestamptz
 FROM observation_blocks b
 WHERE b.id = $8
 `

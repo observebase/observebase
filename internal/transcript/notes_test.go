@@ -8,6 +8,7 @@ import (
 
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
+	"github.com/observebase/observebase/internal/folders"
 )
 
 func (e *buildEnv) notebook(t *testing.T, folder pgtype.UUID) string {
@@ -133,5 +134,42 @@ func TestNotesOnlyAdminsReadStayInTheirOwnFolder(t *testing.T) {
 	}
 	if len(in.Layers.Notes) != 1 {
 		t.Errorf("a run that writes to the observation's own folder got no notes")
+	}
+}
+
+func TestAQuestionInAnAgentChatSeesTheAgentsRunsOnlyWhereTheAskerReadsItsObservation(t *testing.T) {
+	e := newBuildEnv(t)
+	e.wake(t, "p99 is 912 ms", `{"v":1,"root":"p99 is 912 ms"}`, 5, "")
+	e.post(t, chatMessage{kind: "system", body: "Run now by Ada", digest: `{"v":1,"root":"Run now by Ada"}`, at: at(6)})
+	e.notebook(t, e.folder)
+	var chat string
+	mustScan(t, e.d, &chat, `INSERT INTO conversations (workspace_id, subject_kind, agent_id, visibility, owner_kind, owner_id) VALUES ($1, 'agent', $2, 'private', 'user', $3) RETURNING id::text`, workspaceID, e.agent, e.ada.ID)
+	access := folders.NewAccess(e.d.DB)
+	siblings := func(write ...pgtype.UUID) string {
+		levels, err := access.Levels(t.Context(), e.ada)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := ReadSiblings(t.Context(), e.d.Queries(), SiblingRequest{Place: PlaceRequest{ConversationID: parse(t, chat), Before: at(20)}, Levels: levels, WriteFolders: write})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(texts(got))
+	}
+	if got := siblings(); got != "[p99 is 912 ms Run now by Ada]" {
+		t.Errorf("a reader of the observation sees %s", got)
+	}
+
+	var hidden string
+	mustScan(t, e.d, &hidden, `UPDATE folders SET admins_only = true WHERE id = $1 RETURNING id::text`, e.folder.String())
+	if got := siblings(); got != "[]" {
+		t.Errorf("someone who cannot read the observation sees %s", got)
+	}
+	e.ada.Role = auth.RoleAdmin
+	if got := siblings(); got != "[]" {
+		t.Errorf("an answer outside the Admins' folder carries %s", got)
+	}
+	if got := siblings(e.folder); got != "[p99 is 912 ms Run now by Ada]" {
+		t.Errorf("an answer inside the Admins' folder carries %s", got)
 	}
 }

@@ -134,6 +134,7 @@ const kindWords: Record<components["schemas"]["ContextRef"]["kind"], string> = {
   user: "User",
   agent: "Agent",
   query: "Query",
+  run: "Run",
   alert: "Alert",
 }
 

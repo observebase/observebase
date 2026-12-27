@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router"
 import { BookmarkCheckIcon, BookmarkPlusIcon } from "lucide-react"
@@ -17,6 +18,10 @@ import { maySaveAnswer } from "@/observebase/save-answer-access"
 
 import { rerunWindow } from "./run-panel/run-trace-model"
 import { messageActionClass } from "./message-action-class"
+
+const ProposeAnswer = lazy(() =>
+  import("@/studio/propose-answer").catch(() => ({ default: () => null }))
+)
 
 function SaveAnswer({ requestId }: { requestId: string }) {
   const navigate = useNavigate()
@@ -91,6 +96,11 @@ function Actions({
             })
           }}
         />
+      )}
+      {finding === null || !request.scope?.custom_agent ? null : (
+        <Suspense>
+          <ProposeAnswer chatId={chatId} request={request} />
+        </Suspense>
       )}
     </>
   )

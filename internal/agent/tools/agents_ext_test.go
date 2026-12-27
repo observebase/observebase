@@ -28,7 +28,11 @@ func TestListAgentsListsEveryKindTheKeyCanSeeAndFilters(t *testing.T) {
 	if got := saved.list("agents")[0].(map[string]any); got["name"] != "Checkout watcher" || got["owner"] == nil {
 		t.Errorf("list_agents kind=custom = %s", saved.raw)
 	}
-	wantTotalCount(t, w.ok(w.viewer, "list_agents", map[string]any{"kind": "custom"}), 0)
+	summary := w.ok(w.viewer, "list_agents", map[string]any{"kind": "custom"})
+	wantTotalCount(t, summary, 1)
+	if _, sent := summary.list("agents")[0].(map[string]any)["monthly_cap_usd"]; sent {
+		t.Errorf("a key that cannot view the observation reads the budget: %s", summary.raw)
+	}
 	named := w.ok(w.editor, "list_agents", map[string]any{"q": " WATCHER "})
 	if wantTotalCount(t, named, 1); named.list("agents")[0].(map[string]any)["name"] != "Checkout watcher" {
 		t.Errorf("list_agents q=watcher = %s", named.raw)

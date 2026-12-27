@@ -91,6 +91,11 @@ func TestTheOwnerResolvesAThreadUnderAnAnswerAndInAPrivateAgentChat(t *testing.T
 	if got := w.setThread(t, "ed", reply, "resolve", http.StatusOK); got.ID != answer.String() || got.Status != "resolved" {
 		t.Errorf("resolving by a reply's id = %+v", got)
 	}
+
+	w.exec(t, `INSERT INTO user_bookmarks (workspace_id, user_id, kind, conversation_id) VALUES (`+workspaceLiteral+`, $1, 'archive', $2)`, ed.ID, chat)
+	if got := w.setThread(t, "ed", answer, "reopen", http.StatusOK); got.Status != "open" {
+		t.Errorf("reopening in an archived chat with an agent = %+v", got)
+	}
 }
 
 func TestOnlyTheOwnerOfAPrivateChatResolvesItsThreads(t *testing.T) {

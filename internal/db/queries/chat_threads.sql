@@ -20,6 +20,6 @@ WHERE m.id = @id AND m.kind IN ('message', 'run') AND m.state = 'sent'
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
 FOR NO KEY UPDATE OF t;

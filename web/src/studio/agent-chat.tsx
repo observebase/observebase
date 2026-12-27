@@ -3,11 +3,13 @@ import { toast } from "sonner"
 
 import { loadProblemText, problemText } from "@/api/errors"
 import { ConversationBody, type AskedAbout } from "@/chat/conversation-body"
+import { ChatThreadsButton } from "@/chat/thread/threads-button"
 import { LoadProblem } from "@/components/load-problem"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import type { FeedKeeper } from "@/lib/feed-place"
+import { TopRowActions } from "@/shell/top-row-actions"
 
 import {
   customAgentProblems,
@@ -90,27 +92,32 @@ export function AgentChat({
   if (chatId == null) return null
   const resting = restingText[agent.state]
   return (
-    <ConversationBody
-      key={chatId}
-      chatId={chatId}
-      size="page"
-      asks={agent.may_ask === true}
-      insteadOfBox={
-        deleted || resting === undefined ? undefined : (
-          <RestingNote agent={agent} text={resting} />
-        )
-      }
-      opensIn={{ kind: "agent", customAgentId: agent.id }}
-      highlight={openThreadId ?? message}
-      bring={message}
-      about={about}
-      openThreadId={openThreadId}
-      place={place}
-      emptyText={
-        whole
-          ? "It has not run yet."
-          : "Its runs and setup are open only to people who can view its observation."
-      }
-    />
+    <>
+      <TopRowActions>
+        <ChatThreadsButton chatId={chatId} className="-order-1" />
+      </TopRowActions>
+      <ConversationBody
+        key={chatId}
+        chatId={chatId}
+        size="page"
+        asks={agent.may_ask === true}
+        insteadOfBox={
+          deleted || resting === undefined ? undefined : (
+            <RestingNote agent={agent} text={resting} />
+          )
+        }
+        opensIn={{ kind: "agent", customAgentId: agent.id }}
+        highlight={openThreadId ?? message}
+        bring={message}
+        about={about}
+        openThreadId={openThreadId}
+        place={place}
+        emptyText={
+          whole
+            ? "It has not run yet."
+            : "Its runs and setup are open only to people who can view its observation."
+        }
+      />
+    </>
   )
 }

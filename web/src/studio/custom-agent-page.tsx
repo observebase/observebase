@@ -11,6 +11,11 @@ import { toast } from "sonner"
 import { problemText } from "@/api/errors"
 import type { AskedAbout } from "@/chat/conversation-body"
 import { OpenThread } from "@/chat/thread/open-thread"
+import { OpenThreadList } from "@/chat/thread/open-thread-list"
+import {
+  useThreadList,
+  useThreadListEndsWith,
+} from "@/chat/thread/thread-list-store"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { PanelToggle } from "@/chat/thread/thread-view"
 import { WakeCard } from "@/chat/thread/wake-card"
@@ -193,13 +198,17 @@ export function CustomAgentPage({
     otherPanels: panel === null ? [] : [rightPanelMin],
   })
   const feedPlace = useFeedKeeper(id)
+  useThreadListEndsWith(id)
+  const listedChatId = useThreadList((state) => state.chatId)
   const page = (agent: CustomAgent | CustomAgentSummary) => {
     const whole = isWholeAgent(agent) ? agent : null
     const runsChatId = whole?.chat_id ?? null
     const chatId = threadChatId ?? runsChatId
     const thread =
       threadId === undefined || chatId === null ? null : { chatId, threadId }
-    const chatShown = thread === null || placement.at === "beside"
+    const listed = thread === null ? listedChatId : null
+    const chatShown =
+      (thread === null && listed === null) || placement.at === "beside"
     return (
       <>
         {chatShown ? <AgentTopBar agent={agent} panel={toggle} /> : null}
@@ -259,6 +268,21 @@ export function CustomAgentPage({
                   )
             }
             onClose={onCloseThread}
+          />
+        )}
+        {listed === null ? null : (
+          <OpenThreadList
+            source={{
+              kind: "chat",
+              chatId: listed,
+              opensIn: { kind: "agent", customAgentId: id },
+            }}
+            look={
+              placement.at === "beside"
+                ? { at: "beside", foldsSidebar: placement.foldsSidebar }
+                : { at: "page" }
+            }
+            backLabel={`Back to ${agent.name}`}
           />
         )}
         {panel}

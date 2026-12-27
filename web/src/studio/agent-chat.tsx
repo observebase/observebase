@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { withDayBreaks, withoutLoneToday } from "@/activity/day-label"
@@ -27,13 +27,16 @@ import {
   deliveryGate,
   ungated,
   type Delivery,
+  type Place,
 } from "@/conversation/delivery"
 import { ResponderPicker } from "@/conversation/responder-menu"
 import type { ResponderState } from "@/conversation/use-responder"
-import { agentFailedText } from "@/conversation/use-composer"
+import { holdUnsentText, unsentText } from "@/conversation/unsent-text"
+import { agentFailedText, placeKey } from "@/conversation/use-composer"
 import { agentZone } from "@/lib/preferences"
 import { useCoarsePointer } from "@/lib/coarse-pointer"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { keysOf } from "@/lib/parse"
 import { sendsOnEnter } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
@@ -77,10 +80,12 @@ function AgentMessages({
   agent,
   chatId,
   openThreadId,
+  place,
 }: {
   agent: CustomAgent
   chatId: string
   openThreadId: string | undefined
+  place: FeedKeeper | undefined
 }) {
   const { query, messages } = useChatMessages(chatId)
   const list = useRef<HTMLDivElement>(null)
@@ -89,7 +94,7 @@ function AgentMessages({
   if (query.data !== undefined && target === null) {
     setTarget(openThreadId ?? "")
   }
-  useChatScroll(list, target)
+  useChatScroll(list, target, { place })
   if (query.isError && query.data === undefined) {
     return (
       <LoadProblem
@@ -161,6 +166,10 @@ function AgentMessages({
   )
 }
 
+function agentChatPlace(chatId: string): Place {
+  return { kind: "chat", chatId }
+}
+
 function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
   const errorId = useId()
   const field = useRef<HTMLTextAreaElement | null>(null)
@@ -168,7 +177,14 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
   const coarse = useCoarsePointer()
   const queryClient = useQueryClient()
   const info = useAgentInfo()
-  const [text, setText] = useState("")
+  const [text, setText] = useState(() => {
+    const place = agentChatPlace(chatId)
+    return unsentText(place, placeKey(place)) ?? ""
+  })
+  useEffect(() => {
+    const place = agentChatPlace(chatId)
+    holdUnsentText(place, placeKey(place), text)
+  }, [chatId, text])
   const history = useRecall("prompts", text, setText)
   const [unreachable, setUnreachable] = useState(false)
   const ask = useAskInAgentChat(chatId)
@@ -294,9 +310,11 @@ function AskBox({ agent, chatId }: { agent: CustomAgent; chatId: string }) {
 export function AgentChat({
   agent,
   openThreadId,
+  place,
 }: {
   agent: CustomAgent
   openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
 }) {
   if (agent.chat_id === null) return null
   return (
@@ -305,6 +323,7 @@ export function AgentChat({
         agent={agent}
         chatId={agent.chat_id}
         openThreadId={openThreadId}
+        place={place}
       />
       <AgentAskDock agent={agent} />
     </div>

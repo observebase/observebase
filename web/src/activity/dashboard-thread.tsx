@@ -2,7 +2,7 @@ import type { Ref } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeftIcon } from "lucide-react"
 
-import { ThreadView } from "@/chat/thread/thread-view"
+import { ThreadSlot } from "@/chat/thread/open-thread"
 import { cardQuery } from "@/comments/thread-link-card"
 import { Button } from "@/components/ui/button"
 
@@ -29,34 +29,18 @@ export function useDashboardThread(
 
 export function ThreadInCard({
   thread: { chatId, missing },
-  threadId,
-  dashboardTitle,
+  home,
   back,
   headingId,
   headingRef,
 }: {
   thread: DashboardThread
-  threadId: string
-  dashboardTitle: string
+  home: HTMLElement
   back: { label: string; onBack: () => void }
   headingId: string
   headingRef: Ref<HTMLHeadingElement>
 }) {
-  if (chatId !== undefined) {
-    return (
-      <ThreadView
-        key={threadId}
-        chatId={chatId}
-        threadId={threadId}
-        placement="pane"
-        place={{ kind: "chat", chatId, threadId }}
-        parentLabel={dashboardTitle}
-        back={back}
-        headingId={headingId}
-        headingRef={headingRef}
-      />
-    )
-  }
+  if (chatId !== undefined) return <ThreadSlot home={home} />
   return (
     <>
       <header className="flex min-h-[50px] flex-none items-center gap-2 border-b px-3">

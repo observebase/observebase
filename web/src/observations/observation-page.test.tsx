@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { useThreadLayout } from "@/chat/thread/thread-layout"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { must } from "@/panels/must"
 import {
@@ -129,7 +130,10 @@ const agentBlock = block({
   },
 })
 
-afterEach(() => localStorage.clear())
+afterEach(() => {
+  localStorage.clear()
+  useThreadLayout.setState(useThreadLayout.getInitialState())
+})
 
 describe("ObservationPage", () => {
   it("says a comment in a personal folder is for its owner only", async () => {
@@ -1073,6 +1077,28 @@ describe("block threads on the observation page", () => {
       await screen.findByRole("button", { name: "Close thread" })
     )
     expect(onThreadChange).toHaveBeenCalledWith(null)
+  })
+
+  it("puts the thread in the place of the discussion when the person chooses it", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    fakeApi(heldThread)
+    const { user } = await renderSignedIn(
+      threadPage({ focusedThreadId: "m1" }),
+      { url: "/o/o1?thread=m1" }
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Open in same pane" })
+    )
+    const split = screen.getByRole("button", { name: "Open in split pane" })
+    expect(split).toHaveFocus()
+    expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
+    expect(
+      screen.getByRole("complementary", { name: "Observation" })
+    ).toBeVisible()
+    await user.click(split)
+    expect(
+      await screen.findByRole("list", { name: "Discussion" })
+    ).toBeVisible()
   })
 
   it("highlights a block while its digest card is hovered", async () => {

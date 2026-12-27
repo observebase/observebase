@@ -33,6 +33,7 @@ import {
   topRowTitleClass,
 } from "@/shell/top-row-title"
 
+import { LayoutSwitch } from "./layout-switch"
 import { PlaceLink, type ThreadPlace } from "./thread-place"
 import { QueuedTurnRow } from "../queued-row"
 import { ThreadFeed } from "./thread-feed"
@@ -75,6 +76,7 @@ type ViewProps = {
   headingId?: string
   headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
+  split?: boolean | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
   tab?: ThreadTab | undefined
@@ -122,20 +124,6 @@ function ThreadMissing({
     <p data-thread={threadId} className="pt-4 text-sm">
       Thread not found
     </p>
-  )
-}
-
-function Dock({
-  placement,
-  children,
-}: {
-  placement: Placement
-  children: ReactNode
-}) {
-  return placement === "pane" ? (
-    <div className="flex-none px-4 pb-4">{children}</div>
-  ) : (
-    <ComposerDock>{children}</ComposerDock>
   )
 }
 
@@ -209,6 +197,7 @@ function ThreadTabsBody({
           <ThreadFeed
             chatId={chatId}
             threadId={threadId}
+            layout={placement}
             state={state}
             queued={waiting}
             onCite={cite}
@@ -239,7 +228,7 @@ function ThreadTabsBody({
         </TabsContent>
       </Tabs>
       {state.readOnly ? null : (
-        <Dock placement={placement}>
+        <ComposerDock inPane={placement === "pane"}>
           <ThreadComposer
             chatId={chatId}
             threadId={threadId}
@@ -254,7 +243,7 @@ function ThreadTabsBody({
                 : "Reply in this thread"
             }
           />
-        </Dock>
+        </ComposerDock>
       )}
     </>
   )
@@ -267,12 +256,14 @@ function PaneHeader({
   controls,
   place,
   back,
+  split,
   onClose,
 }: {
   headingId: string | undefined
   headingRef: Ref<HTMLHeadingElement> | undefined
   title: string
   back: ViewProps["back"]
+  split: boolean | undefined
   controls: ThreadControls
   place: ThreadPlace
   onClose: (() => void) | undefined
@@ -306,6 +297,7 @@ function PaneHeader({
         {title}
       </h2>
       <ResolveButton controls={controls} size="sm" />
+      {split === undefined ? null : <LayoutSwitch split={split} />}
       <PlaceLink
         place={place}
         to="expand"
@@ -337,12 +329,14 @@ function CentreHeader({
   parentLabel,
   controls,
   panel,
+  split,
 }: {
   state: ThreadState
   place: ThreadPlace
   parentLabel: string
   controls: ThreadControls
   panel: PanelToggle | undefined
+  split: boolean | undefined
 }) {
   const { root, request } = state
   const at = root === undefined ? "" : runAtText(root, request)
@@ -381,6 +375,7 @@ function CentreHeader({
       </TopRowTitle>
       <TopRowActions>
         <ThreadActionButtons request={request} controls={controls} />
+        {split === undefined ? null : <LayoutSwitch split={split} />}
         {panel === undefined ? null : (
           <Button
             type="button"
@@ -452,6 +447,12 @@ function PhoneBar({
   )
 }
 
+const frameClass: Record<Placement, string> = {
+  pane: "contents",
+  centre: "mx-auto flex min-h-full w-full max-w-[820px] flex-col",
+  phone: "flex min-h-full flex-col",
+}
+
 export function ThreadView({
   chatId,
   threadId,
@@ -463,6 +464,7 @@ export function ThreadView({
   headingId,
   headingRef,
   panel,
+  split,
   quote,
   wake,
   tab: shownTab,
@@ -471,7 +473,8 @@ export function ThreadView({
   const state = useThread(chatId, threadId)
   const controls = useThreadControls(chatId, threadId, state)
   const [ownTab, setOwnTab] = useState<ThreadTab>("thread")
-  const tab = shownTab ?? ownTab
+  const wantedTab = shownTab ?? ownTab
+  const tab = tabsOf(placement).includes(wantedTab) ? wantedTab : "thread"
   const setTab = onTab ?? setOwnTab
   const { root, request } = state
   const body: ReactNode =
@@ -490,47 +493,34 @@ export function ThreadView({
         wake={placement === "centre" ? wake?.(request) : null}
       />
     )
-  if (placement === "pane") {
-    return (
-      <>
+  const centre = placement === "centre"
+  const title = root === undefined ? "" : threadTitle(root, state.rootRequest)
+  return (
+    <div className={frameClass[placement]}>
+      {placement === "pane" ? (
         <PaneHeader
           headingId={headingId}
           headingRef={headingRef}
-          title={
-            root === undefined
-              ? "Thread"
-              : threadTitle(root, state.rootRequest) || "Thread"
-          }
+          title={title || "Thread"}
           back={back}
+          split={split}
           controls={controls}
           place={place}
           onClose={onClose}
         />
-        {quote === undefined || quote === null ? null : (
-          <div className="flex-none px-5">{quote}</div>
-        )}
-        {body}
-      </>
-    )
-  }
-  if (placement === "phone") {
-    return (
-      <>
+      ) : centre ? (
+        <CentreHeader
+          state={state}
+          place={place}
+          parentLabel={parentLabel}
+          controls={controls}
+          panel={panel}
+          split={split}
+        />
+      ) : (
         <PhoneBar place={place} parentLabel={parentLabel} controls={controls} />
-        <div className="flex min-h-full flex-col">{body}</div>
-      </>
-    )
-  }
-  return (
-    <div className="mx-auto flex min-h-full w-full max-w-[820px] flex-col">
-      <CentreHeader
-        state={state}
-        place={place}
-        parentLabel={parentLabel}
-        controls={controls}
-        panel={panel}
-      />
-      {root === undefined ? null : (
+      )}
+      {!centre || root === undefined ? null : (
         <div className="py-1 pb-2">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             {threadWorking(request) ? (
@@ -542,11 +532,15 @@ export function ThreadView({
             {threadStatusLine(root, request)}
           </p>
           <h1 className="mt-1 mb-3 text-xl leading-[1.3] font-semibold">
-            {threadTitle(root, state.rootRequest)}
+            {title}
           </h1>
         </div>
       )}
-      {quote}
+      {quote === undefined || quote === null ? null : (
+        <div className={cn("flex-none", placement === "pane" && "px-5")}>
+          {quote}
+        </div>
+      )}
       {body}
     </div>
   )

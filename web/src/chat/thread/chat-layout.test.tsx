@@ -1,10 +1,12 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { useSidebarStore } from "@/shell/sidebar-store"
 import { screenWidth } from "@/test/screen-width"
 import { routes, request } from "@/test/thread-fixtures"
 import { problem, renderApp } from "@/test/web-app"
+
+import { useThreadLayout } from "./thread-layout"
 
 function card(kind: string, id: string, title: string, links: string[][] = []) {
   return {
@@ -32,6 +34,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   useSidebarStore.setState(useSidebarStore.getInitialState())
+  useThreadLayout.setState(useThreadLayout.getInitialState())
+  localStorage.clear()
 })
 
 describe("chat with a thread beside it", () => {
@@ -81,6 +85,95 @@ describe("chat with a thread beside it", () => {
       await screen.findByRole("link", { name: /^Open thread:/ })
     ).toBeVisible()
     expect(router.state.location.pathname).toBe("/chats/c1")
+  })
+
+  it("moves an open thread between a split pane and the chat's place, with the reply and the focus", async () => {
+    vi.stubGlobal("innerWidth", 1220)
+    screenWidth(1220)
+    useSidebarStore.setState({ width: 320 })
+    const { user, router } = renderApp("/chats/c1/t/m1", {
+      routes: routes(request()),
+    })
+    const pane = await screen.findByRole("complementary", { name: title })
+    const reply = await within(pane).findByRole("textbox", { name: "Message" })
+    await user.type(reply, "Check the pool size")
+    expect(sidebarWidth()).toBe("52px")
+
+    await user.click(
+      within(pane).getByRole("button", { name: "Open in same pane" })
+    )
+    const split = screen.getByRole("button", { name: "Open in split pane" })
+    expect(split).toHaveFocus()
+    expect(screen.queryByRole("complementary", { name: title })).toBeNull()
+    expect(screen.queryByRole("link", { name: /^Open thread:/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Close thread" })).toBeNull()
+    expect(
+      screen.getByRole("link", { name: "Back to Checkout incident" })
+    ).toBeVisible()
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(
+      "Check the pool size"
+    )
+    expect(sidebarWidth()).toBe("320px")
+    expect(router.state.location.href).toBe("/chats/c1/t/m1")
+
+    await user.click(split)
+    const again = screen.getByRole("complementary", { name: title })
+    expect(
+      within(again).getByRole("button", { name: "Open in same pane" })
+    ).toHaveFocus()
+    expect(within(again).getByRole("textbox", { name: "Message" })).toHaveValue(
+      "Check the pool size"
+    )
+    expect(
+      await screen.findByRole("link", { name: /^Open thread:/ })
+    ).toBeVisible()
+    expect(router.state.location.href).toBe("/chats/c1/t/m1")
+  })
+
+  it("opens the next thread the way the person chose", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    screenWidth(1440)
+    const { user } = renderApp("/chats/c1/t/m1", { routes: routes(request()) })
+    await user.click(
+      await screen.findByRole("button", { name: "Open in same pane" })
+    )
+    await user.click(
+      screen.getByRole("link", { name: "Back to Checkout incident" })
+    )
+    await user.click(await screen.findByRole("link", { name: /^Open thread:/ }))
+    expect(
+      await screen.findByRole("heading", { level: 1, name: title })
+    ).toBeVisible()
+    expect(screen.queryByRole("complementary", { name: title })).toBeNull()
+  })
+
+  it.each(["split", "same"] as const)(
+    "hides the switch in a narrow window and keeps the choice of %s",
+    async (layout) => {
+      vi.stubGlobal("innerWidth", 940)
+      useThreadLayout.getState().setLayout(layout)
+      const saved = localStorage.getItem("observebase-thread-layout")
+      renderApp("/chats/c1/t/m1", { routes: routes(request()) })
+      expect(
+        await screen.findByRole("heading", { level: 1, name: title })
+      ).toBeVisible()
+      expect(
+        screen.queryByRole("button", { name: /^Open in (same|split) pane$/ })
+      ).toBeNull()
+      expect(useThreadLayout.getState().layout).toBe(layout)
+      expect(localStorage.getItem("observebase-thread-layout")).toBe(saved)
+    }
+  )
+
+  it("has no switch on a thread opened as a page", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    renderApp("/chats/c1/t/m1?view=page", { routes: routes(request()) })
+    expect(
+      await screen.findByRole("heading", { level: 1, name: title })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole("button", { name: /^Open in (same|split) pane$/ })
+    ).toBeNull()
   })
 
   it("fills the page with the thread on a phone", async () => {

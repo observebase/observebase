@@ -61,6 +61,7 @@ import { askedAgentName, unansweredRun } from "@/conversation/thread-state"
 import { useComposer } from "@/conversation/use-composer"
 import { actingLine, actorText, markOf } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { liveRegionText } from "@/lib/live-region"
 import { cn } from "@/lib/utils"
 
@@ -106,6 +107,7 @@ type DiscussionFeedProps = {
   readOnlyAction?: ReactNode
   focusedThreadId?: string | undefined
   openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
   onOpenThread?: ((threadId: string) => void) | undefined
   zone?: string | undefined
   composerRef?: Ref<HTMLTextAreaElement | null>
@@ -203,6 +205,7 @@ export function DiscussionFeed({
   readOnlyAction,
   focusedThreadId,
   openThreadId,
+  place,
   onOpenThread,
   zone,
   composerRef,
@@ -345,8 +348,11 @@ export function DiscussionFeed({
   )
   const anchor =
     blocks?.items.find((block) => block.id === blocks.anchor)?.id ?? null
+  const list = useRef<HTMLOListElement>(null)
   const stickRef = useStickToBottom(
-    `${shown.length}:${shown.at(-1)?.key ?? ""}`
+    `${shown.length}:${shown.at(-1)?.key ?? ""}`,
+    list,
+    place
   )
   const stickPageRef = useCallback(
     (node: HTMLElement | null) =>
@@ -455,7 +461,11 @@ export function DiscussionFeed({
             Every thread here is resolved.
           </p>
         ) : null}
-        <ol aria-label="Discussion" className="flex flex-col px-4 pt-1 pb-4">
+        <ol
+          ref={list}
+          aria-label="Discussion"
+          className="flex flex-col px-4 pt-1 pb-4"
+        >
           {withDayBreaks(shown, today).map((row) => {
             if (row.kind === "day") {
               return <DayBreakRow key={row.key} label={row.label} />

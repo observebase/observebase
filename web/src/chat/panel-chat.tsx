@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { loadProblemText } from "@/api/errors"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { holdsChat, runningOwnTurnId } from "@/observebase/conversation"
 import { SendQueuedNowButton } from "@/observebase/request-actions"
 
@@ -48,6 +49,7 @@ export function PanelChat({
   justStarted = false,
   inDashboard = false,
   openThreadId,
+  place,
 }: {
   chatId: string
   chat: OpenChatData
@@ -56,6 +58,7 @@ export function PanelChat({
   justStarted?: boolean
   inDashboard?: boolean
   openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
 }) {
   const queryClient = useQueryClient()
   const { query, messages, readOnly } = useChatMessages(
@@ -66,7 +69,7 @@ export function PanelChat({
   const target = query.data === undefined ? null : ""
   const { principal } = useRouteContext({ from: "/_authed" })
   const reuse = useRef<ReuseText | null>(null)
-  const { pinToEnd, away } = useChatScroll(list, target)
+  const { pinToEnd, away } = useChatScroll(list, target, { place })
   const writes = !readOnly && asks
   const running = runningOwnTurnId(chat.turns, principal.id)
   const waiting = chat.chat.queued_turn

@@ -9,6 +9,7 @@ import { observationKeys } from "@/api/keys"
 import { useDatasources } from "@/datasources/queries"
 import { foldersQuery } from "@/folders/queries"
 import { DiscussionFeed } from "@/discussion/discussion"
+import type { FeedKeeper } from "@/lib/feed-place"
 
 import { snapshotIdOf, snapshotQuery } from "./blocks/block-data"
 import {
@@ -34,6 +35,8 @@ type Props = {
   onAdded: (blockId: string) => void
   onOpenThread: (threadId: string) => void
   onHoverThread: (threadId: string | null) => void
+  place: FeedKeeper
+  draft: { value: string; onChange: (text: string) => void }
 }
 
 type FrozenPanel = { id: string; panel: { [key: string]: unknown } }
@@ -111,6 +114,8 @@ export function ObservationDiscussion({
   onAdded,
   onOpenThread,
   onHoverThread,
+  place,
+  draft,
 }: Props) {
   const datasources = useDatasources()
   const events = useChangeEvents(observation)
@@ -161,6 +166,8 @@ export function ObservationDiscussion({
         }}
         focusedThreadId={focusedThreadId}
         openThreadId={focusedThreadId}
+        place={place}
+        draft={draft}
         readOnlyAction={
           <RequestCommentAccess
             object={{ kind: "observation", id: observation.id }}

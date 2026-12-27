@@ -3,9 +3,8 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
 import { loadProblemText } from "@/api/errors"
-import { ThreadPane } from "@/chat/thread/thread-pane"
+import { OpenThread } from "@/chat/thread/open-thread"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
-import { ThreadView } from "@/chat/thread/thread-view"
 import { useThreads, type ThreadWithMessages } from "@/comments/thread-queries"
 import { editWidth, opensByDefault } from "@/components/dock/card-width"
 import { rightPanelMin } from "@/components/dock/panel-width"
@@ -14,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
+import { useFeedKeeper } from "@/lib/feed-place"
 import { observationsLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { RcaPanel } from "@/rca/rca-panel"
@@ -267,7 +267,9 @@ function LoadedObservation({
       : panelShown || inspecting || rca.open || moving
         ? [rightPanelMin]
         : []
-  const { at, foldsSidebar } = useThreadPlacement({ otherPanels })
+  const placement = useThreadPlacement({ otherPanels })
+  const feedPlace = useFeedKeeper(observation.id)
+  const [comment, setComment] = useState("")
   const thread =
     chatId === null || focusedThreadId === undefined
       ? null
@@ -287,7 +289,7 @@ function LoadedObservation({
 
   return (
     <>
-      {thread === null || at === "beside" ? (
+      {thread === null || placement.at === "beside" ? (
         <>
           <ObservationHeader
             panel={{ shown: panelShown, onToggle, toggleRef }}
@@ -303,21 +305,17 @@ function LoadedObservation({
             onAdded={addedFromDiscussion}
             onOpenThread={openThread}
             onHoverThread={setHoveredThread}
+            place={feedPlace}
+            draft={{ value: comment, onChange: setComment }}
           />
-          {thread === null ? null : (
-            <ThreadPane
-              {...thread}
-              foldsSidebar={foldsSidebar}
-              onClose={() => onThreadChange(null)}
-            />
-          )}
         </>
-      ) : (
-        <ThreadView
-          key={thread.threadId}
+      ) : null}
+      {thread === null ? null : (
+        <OpenThread
           {...thread}
-          placement="centre"
+          placement={placement}
           panel={{ label: "Observation", shown: panelShown, onToggle }}
+          onClose={() => onThreadChange(null)}
         />
       )}
       {panelShown ? (

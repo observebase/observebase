@@ -12,7 +12,7 @@ import { withoutKeys } from "@/lib/without-keys"
 import type { Selections } from "@/api/keys"
 import { DashboardChat, type OpenChat } from "@/chat/dashboard-chat"
 import { threadLineOf } from "@/chat/thread/thread-line-element"
-import { ThreadPane } from "@/chat/thread/thread-pane"
+import { OpenThread, useThreadHome } from "@/chat/thread/open-thread"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import { openThreadCount, useThreads } from "@/comments/thread-queries"
 import { editWidth } from "@/components/dock/card-width"
@@ -29,6 +29,7 @@ import {
 } from "@/dashboards/search"
 import type { EditorView } from "@/panel-editor/panel-editor"
 import { fixPrompt } from "@/import/record-summary"
+import { useFeedKeeper } from "@/lib/feed-place"
 import { displayZone } from "@/lib/time"
 import { SharePane } from "@/share/share-pane"
 import { findPanel, type Dashboard } from "@/spec"
@@ -117,7 +118,10 @@ export function ActivityCard({
     threadId,
     cardView === "chat" ? chatId : undefined
   )
-  const { at, foldsSidebar } = useThreadPlacement(besideConversation)
+  const placement = useThreadPlacement(besideConversation)
+  const { at } = placement
+  const home = useThreadHome()
+  const feedPlace = useFeedKeeper(`${tab}|${chatId}`)
   const threadInCard = at === "beside" && !thread.missing ? undefined : threadId
   const openThreads = openThreadCount(
     useThreads(`dashboard:${dashboardId}`).threads
@@ -154,6 +158,11 @@ export function ActivityCard({
     () => setSearch((state) => withoutKeys(state, ["open"])),
     [setSearch]
   )
+
+  const backToConversation = {
+    label: tab === "chat" ? "Back to chat" : "Back to discussion",
+    onBack: closeThread,
+  }
 
   const onScopeChange = useCallback(
     (next: string | null) =>
@@ -300,12 +309,8 @@ export function ActivityCard({
       ) : threadInCard !== undefined ? (
         <ThreadInCard
           thread={thread}
-          threadId={threadInCard}
-          dashboardTitle={spec.title}
-          back={{
-            label: tab === "chat" ? "Back to chat" : "Back to discussion",
-            onBack: closeThread,
-          }}
+          home={home}
+          back={backToConversation}
           headingId={headingId}
           headingRef={heading}
         />
@@ -326,6 +331,7 @@ export function ActivityCard({
               onOpenChat={onOpenChat}
               panel={chatPanel}
               openThreadId={threadId}
+              place={feedPlace}
             />
           ) : tab === "discussion" ? (
             <DashboardDiscussion
@@ -344,6 +350,7 @@ export function ActivityCard({
                 onOpen: (open) =>
                   setSearch((state) => ({ ...state, tab: "discussion", open })),
               }}
+              place={feedPlace}
               zone={zone}
             />
           ) : (
@@ -367,15 +374,19 @@ export function ActivityCard({
   return (
     <>
       {card}
-      {threadId === undefined ||
-      threadInCard !== undefined ||
-      thread.chatId === undefined ? null : (
-        <ThreadPane
+      {threadId === undefined || thread.chatId === undefined ? null : (
+        <OpenThread
           chatId={thread.chatId}
           threadId={threadId}
           place={{ kind: "chat", chatId: thread.chatId, threadId }}
+          placement={placement}
           parentLabel={spec.title}
-          foldsSidebar={foldsSidebar}
+          card={{
+            home,
+            back: backToConversation,
+            headingId,
+            headingRef: heading,
+          }}
           onClose={closeThread}
         />
       )}

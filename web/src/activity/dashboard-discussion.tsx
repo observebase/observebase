@@ -16,6 +16,7 @@ import {
 } from "@/dashboards/permissions"
 import { deliveryGate } from "@/conversation/delivery"
 import { DiscussionFeed } from "@/discussion/discussion"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { actorText } from "@/lib/author"
 import { useAgentInfo, useMyRequests } from "@/observebase/queries"
 import { isActive, useRevisions } from "@/revisions/queries"
@@ -45,6 +46,7 @@ type Props = {
     id: string | undefined
     onOpen: (threadId: string) => void
   }
+  place?: FeedKeeper | undefined
   zone: string | undefined
 }
 
@@ -60,6 +62,7 @@ export function DashboardDiscussion({
   composerRef,
   focusedThreadId,
   openThread,
+  place,
   zone,
 }: Props) {
   const { principal } = useRouteContext({ from: "/_authed" })
@@ -118,6 +121,7 @@ export function DashboardDiscussion({
       emptyText="No messages yet"
       focusedThreadId={focusedThreadId}
       openThreadId={openThread.id}
+      place={place}
       onOpenThread={openThread.onOpen}
       zone={zone}
       composerRef={composerRef}

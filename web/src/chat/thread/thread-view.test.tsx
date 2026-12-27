@@ -26,7 +26,7 @@ import {
   renderSignedIn,
 } from "@/test/signed-in"
 
-import { ThreadPane } from "./thread-pane"
+import { OpenThread } from "./open-thread"
 import { ThreadView } from "./thread-view"
 
 afterEach(() => vi.restoreAllMocks())
@@ -78,14 +78,14 @@ function Hosts({ children }: { children: ReactNode }) {
 
 const place = { kind: "chat", chatId: "c1", threadId: "m1" } as const
 
-function pane(props: Partial<ComponentProps<typeof ThreadPane>> = {}) {
+function pane(props: Partial<ComponentProps<typeof OpenThread>> = {}) {
   return (
-    <ThreadPane
+    <OpenThread
       chatId="c1"
       threadId="m1"
       place={place}
       parentLabel="Checkout incident"
-      foldsSidebar={false}
+      placement={{ at: "beside", foldsSidebar: false, canSwitch: true }}
       onClose={() => undefined}
       {...props}
     />

@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { useThreadLayout } from "@/chat/thread/thread-layout"
 import type { EditorView, PanelsSave } from "@/panel-editor/panel-editor"
 import { RendererLoadError } from "@/panels/renderer-load"
 import type { Dashboard } from "@/spec"
@@ -205,6 +206,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   toast.success.mockReset()
+  useThreadLayout.setState(useThreadLayout.getInitialState())
+  localStorage.clear()
   useActivityStore.setState({
     open: false,
     drafts: {},
@@ -388,6 +391,41 @@ describe("ActivityCard", () => {
       await waitFor(async () =>
         expect(await screen.findByRole("button", line)).toHaveFocus()
       )
+    })
+
+    it("moves into the card and back out with an unsent reply", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      serveThread()
+      const { user, router } = renderCard(open, { view: "discussion" })
+      const pane = await screen.findByRole("complementary", { name: title })
+      const reply = await within(pane).findByRole("textbox", {
+        name: "Message",
+      })
+      await user.type(reply, "Hold the release")
+      const { href } = router.state.location
+      await user.click(
+        within(pane).getByRole("button", { name: "Open in same pane" })
+      )
+      const split = screen.getByRole("button", { name: "Open in split pane" })
+      expect(split).toHaveFocus()
+      expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
+      expect(screen.queryByRole("button", { name: "Close thread" })).toBeNull()
+      expect(
+        screen.getByRole("button", { name: "Back to discussion" })
+      ).toBeVisible()
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(
+        "Hold the release"
+      )
+      await user.click(split)
+      expect(
+        screen.getByRole("button", { name: "Open in same pane" })
+      ).toHaveFocus()
+      expect(
+        await screen.findByRole("list", { name: "Discussion" })
+      ).toBeVisible()
+      expect(reply).toHaveValue("Hold the release")
+      expect(reply).toBeVisible()
+      expect(router.state.location.href).toBe(href)
     })
 
     it("opens beside the dashboard's chat too", async () => {

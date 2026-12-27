@@ -7,9 +7,12 @@ import { useSidebarStore } from "@/shell/sidebar-store"
 import { sidebarCollapsedWidth } from "@/shell/sidebar-width"
 import { useFoldedByWidth } from "@/shell/use-folded"
 
+import { useThreadLayout, type ThreadLayout } from "./thread-layout"
+
 export type ThreadPlacement = {
   at: "beside" | "instead" | "phone"
   foldsSidebar: boolean
+  canSwitch: boolean
 }
 
 export function threadPlacement({
@@ -17,20 +20,22 @@ export function threadPlacement({
   viewport,
   sidebar,
   otherPanels,
+  layout,
 }: {
   phone: boolean
   viewport: number
   sidebar: number
   otherPanels: readonly number[]
+  layout: ThreadLayout
 }): ThreadPlacement {
-  if (phone) return { at: "phone", foldsSidebar: false }
+  if (phone) return { at: "phone", foldsSidebar: false, canSwitch: false }
   const panels = [...otherPanels, rightPanelMin]
-  if (pageAndPanelsFit(viewport - sidebar, panels)) {
-    return { at: "beside", foldsSidebar: false }
-  }
-  return pageAndPanelsFit(viewport - sidebarCollapsedWidth, panels)
-    ? { at: "beside", foldsSidebar: true }
-    : { at: "instead", foldsSidebar: false }
+  const fits = pageAndPanelsFit(viewport - sidebar, panels)
+  const canSwitch =
+    fits || pageAndPanelsFit(viewport - sidebarCollapsedWidth, panels)
+  return canSwitch && layout === "split"
+    ? { at: "beside", foldsSidebar: !fits, canSwitch }
+    : { at: "instead", foldsSidebar: false, canSwitch }
 }
 
 export function useThreadPlacement({
@@ -41,6 +46,7 @@ export function useThreadPlacement({
   const viewport = useViewportWidth()
   const foldedByWidth = useFoldedByWidth()
   const width = useSidebarStore((state) => state.width)
+  const layout = useThreadLayout((state) => state.layout)
   const collapsed = useSidebarStore((state) => state.collapsed)
   return threadPlacement({
     phone,
@@ -51,5 +57,6 @@ export function useThreadPlacement({
       folded: rail || foldedByWidth,
     }),
     otherPanels,
+    layout,
   })
 }

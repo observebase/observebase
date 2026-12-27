@@ -111,19 +111,20 @@ var narrowing = map[string]string{
 const datasourceSilent = "the datasource did not answer"
 
 type Tool struct {
-	Name        string
-	Description string
-	InputSchema json.RawMessage
-	ReadOnly    bool
-	MCPOnly     bool
-	AgentOnly   bool
-	OnlyIn      Mode
-	AlsoInChats bool
-	ChangesKind bool
-	Claim       bool
-	MinRole     auth.Role
-	UserOnly    bool
-	Destructive bool
+	Name          string
+	Description   string
+	InputSchema   json.RawMessage
+	ReadOnly      bool
+	MCPOnly       bool
+	AgentOnly     bool
+	OnlyIn        Mode
+	AlsoInChats   bool
+	ChangesKind   bool
+	StartsThreads bool
+	Claim         bool
+	MinRole       auth.Role
+	UserOnly      bool
+	Destructive   bool
 
 	OutputSchema json.RawMessage
 
@@ -215,6 +216,7 @@ type Deps struct {
 	Claims         ClaimService
 	RunSessions    RunSessions
 	RunKinds       RunKinds
+	RunThreads     RunThreads
 	LiveText       LiveText
 	Search         *search.Service
 	Stars          *stars.Service
@@ -254,7 +256,7 @@ func (t Tool) OfferedIn(mode Mode) bool {
 	switch {
 	case t.MCPOnly:
 		return false
-	case t.ChangesKind:
+	case t.ChangesKind, t.StartsThreads:
 		return mode == ModeCreate || mode == ModeInvestigate
 	case t.OnlyIn != "":
 		return mode == t.OnlyIn
@@ -281,6 +283,9 @@ func (t Tool) OfferedInRun(run Run) bool {
 func (t Tool) OfferedInMode(run Run) bool {
 	if t.ChangesKind {
 		return len(run.KindChanges) > 0
+	}
+	if t.StartsThreads {
+		return run.StartsThreads
 	}
 	return t.OfferedIn(run.Mode) || t.AlsoInChats && run.Chat()
 }
@@ -316,6 +321,7 @@ type Run struct {
 	Folders       []pgtype.UUID
 
 	KindChanges     []string
+	StartsThreads   bool
 	BuildNew        bool
 	ExistingChecked bool
 	Existing        []ExistingMatch
@@ -677,6 +683,7 @@ var runEnding = []error{
 	errAlertRulesNotConfigured,
 	errClaimsNotConfigured,
 	errRunKindsNotConfigured,
+	errRunThreadsNotConfigured,
 	errMCPSourcesNotConfigured,
 	errActionsNotConfigured,
 }
@@ -982,48 +989,6 @@ func fieldList(names []string) string {
 		return names[0]
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
-}
-
-func jsonTypeName(t reflect.Type) string {
-	if t == nil {
-		return ""
-	}
-	for t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	switch t.Kind() {
-	case reflect.Slice, reflect.Array:
-		return "an array"
-	case reflect.Map, reflect.Struct:
-		return "an object"
-	case reflect.String:
-		return "a string"
-	case reflect.Bool:
-		return "a boolean"
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return "an integer"
-	case reflect.Float32, reflect.Float64:
-		return "a number"
-	}
-	return ""
-}
-
-func jsonValueName(v string) string {
-	word, _, _ := strings.Cut(v, " ")
-	switch word {
-	case "object":
-		return "an object"
-	case "array":
-		return "an array"
-	case "string":
-		return "a string"
-	case "number":
-		return "a number"
-	case "bool":
-		return "a boolean"
-	}
-	return ""
 }
 
 type truncation struct {

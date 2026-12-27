@@ -48,6 +48,7 @@ type Run struct {
 	CanceledByID           pgtype.UUID
 	CanceledByName         pgtype.Text
 	ConcludeRequestedAt    pgtype.Timestamptz
+	ParentID               pgtype.UUID
 	ContinuesID            pgtype.UUID
 	DraftCarriedTo         pgtype.UUID
 	RetriesID              pgtype.UUID
@@ -108,6 +109,7 @@ func runOf(row dbsqlc.GetRunsRow) (Run, error) {
 		RunUsage: r.Usage, Draft: row.Draft, Suggestion: row.Suggestion,
 		CancelRequestedAt: r.CancelRequestedAt, CanceledByKind: r.CanceledByKind, CanceledByID: r.CanceledByID, CanceledByName: r.CanceledByName,
 		ConcludeRequestedAt: r.ConcludeRequestedAt,
+		ParentID:            r.ParentID,
 		ContinuesID:         r.ContinuesID, DraftCarriedTo: r.DraftCarriedTo, RetriesID: retries, RerunOf: row.RerunRoot,
 		AppliesFindingID: row.AppliesFindingID, AppliesRunID: r.AppliesRunID,
 		Title: r.Title, PinnedAt: row.PinnedAt, ArchivedAt: row.ArchivedAt, Trigger: row.Trigger,

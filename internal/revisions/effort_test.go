@@ -350,7 +350,7 @@ func TestACostLimitRefusesEveryStartOnAModelWithoutAPrice(t *testing.T) {
 	ada := w.user("Ada", auth.RoleEditor)
 	first := w.start(ada, map[string]any{"prompt": "Why is checkout slow?", "kind": "investigate"})
 	id, chat := first["id"].(string), first["chat_id"].(string)
-	w.want(ada, http.MethodPut, "/chats/"+chat+"/queued-turn", map[string]any{"prompt": "Then compare"}, http.StatusOK)
+	w.want(ada, http.MethodPut, "/chats/"+chat+"/queued-turn", map[string]any{"prompt": "Then compare", "thread_id": id}, http.StatusOK)
 	w.failWith(id, FailureProviderError)
 
 	w.svc.catalogue = costLimited("house-model", "claude-sonnet-5-5")

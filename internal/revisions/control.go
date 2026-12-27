@@ -312,37 +312,11 @@ func (s *Service) Cancel(ctx context.Context, id pgtype.UUID, by auth.Principal)
 	var out Run
 	var endedWithNoWorker bool
 	err = s.db.InTxWithSavepoints(ctx, func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
-		locked, err := q.LockRunToCancel(ctx, dbsqlc.LockRunToCancelParams{ID: row.ID, FromStates: RunMachine.From(ActionCancel)})
-		if errors.Is(err, pgx.ErrNoRows) {
-			current, err := LoadRun(ctx, q, row.ID)
-			if err != nil {
-				return fmt.Errorf("get agent request: %w", err)
-			}
-			out, err = canceledOrFinished(current)
+		var err error
+		if out, endedWithNoWorker, err = s.cancelIn(ctx, q, savepoint, row.ID, by, requesterID); err != nil {
 			return err
 		}
-		if err != nil {
-			return fmt.Errorf("cancel agent request: %w", err)
-		}
-		if err := q.RequestRunCancel(ctx, dbsqlc.RequestRunCancelParams{
-			ID: row.ID, ByKind: string(by.Kind), ByID: requesterID, ByName: by.Name, FirstRequest: locked.FirstRequest, Finishes: locked.Finishes,
-		}); err != nil {
-			return fmt.Errorf("cancel agent request: %w", err)
-		}
-		if !locked.Finishes {
-			out, err = askedToStop(ctx, q, row.ID)
-			return err
-		}
-		ended, err := endRuns(ctx, q, []pgtype.UUID{row.ID}, StateCanceled, CanceledMessage, FailureCanceled, nil)
-		if err != nil {
-			return err
-		}
-		out = ended[0]
-		if out.State == locked.PriorState {
-			return nil
-		}
-		endedWithNoWorker = endedHeldByNoWorker(locked.PriorState, out)
-		return s.recordEnded(ctx, q, savepoint, out, ActionCancel)
+		return s.cancelStartedThreads(ctx, q, savepoint, row.ID, by, requesterID)
 	})
 	if errors.Is(err, ErrRequestFinished) {
 		return Run{}, s.refusalNow(ctx, row.ID, by, ActionCancel, "")
@@ -354,6 +328,38 @@ func (s *Service) Cancel(ctx context.Context, id pgtype.UUID, by auth.Principal)
 		s.heldTasks.CancelHeldTask(ctx, out)
 	}
 	return out, nil
+}
+
+func (s *Service) cancelIn(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint, id pgtype.UUID, by auth.Principal, requesterID pgtype.UUID) (stopped Run, endedWithNoWorker bool, err error) {
+	locked, err := q.LockRunToCancel(ctx, dbsqlc.LockRunToCancelParams{ID: id, FromStates: RunMachine.From(ActionCancel)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		current, err := LoadRun(ctx, q, id)
+		if err != nil {
+			return Run{}, false, fmt.Errorf("get agent request: %w", err)
+		}
+		stopped, err = canceledOrFinished(current)
+		return stopped, false, err
+	}
+	if err != nil {
+		return Run{}, false, fmt.Errorf("cancel agent request: %w", err)
+	}
+	if err := q.RequestRunCancel(ctx, dbsqlc.RequestRunCancelParams{
+		ID: id, ByKind: string(by.Kind), ByID: requesterID, ByName: by.Name, FirstRequest: locked.FirstRequest, Finishes: locked.Finishes,
+	}); err != nil {
+		return Run{}, false, fmt.Errorf("cancel agent request: %w", err)
+	}
+	if !locked.Finishes {
+		stopped, err = askedToStop(ctx, q, id)
+		return stopped, false, err
+	}
+	ended, err := endRuns(ctx, q, []pgtype.UUID{id}, StateCanceled, CanceledMessage, FailureCanceled, nil)
+	if err != nil {
+		return Run{}, false, err
+	}
+	if ended[0].State == locked.PriorState {
+		return ended[0], false, nil
+	}
+	return ended[0], endedHeldByNoWorker(locked.PriorState, ended[0]), s.recordEnded(ctx, q, savepoint, ended[0], ActionCancel)
 }
 
 func askedToStop(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID) (Run, error) {

@@ -9568,7 +9568,7 @@ components:
     ChatMessage:
       type: object
       additionalProperties: false
-      required: [id, kind, body, actor, created_at, edited_at, context, wake, run_now, run, thread, reactions]
+      required: [id, kind, body, actor, created_at, edited_at, context, wake, run_now, run, thread, threads, result, reactions]
       properties:
         id:
           type: string
@@ -9613,11 +9613,72 @@ components:
             - $ref: "#/components/schemas/ChatMessageThread"
           nullable: true
           description: The thread under the message, when it has one.
+        threads:
+          type: array
+          description: >-
+            In a private chat, the threads whose work this message started, oldest first: its own when its run went there, and those its run opened.
+            The messages that open such threads are not in the chat's list.
+          items:
+            $ref: "#/components/schemas/ChatThreadRun"
+        result:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [thread_id, title]
+          description: Set on the `run` message a private chat gets when a thread ends. The body is the one-line result, and `run` holds the thread's state.
+          properties:
+            thread_id:
+              type: string
+              format: uuid
+            title:
+              type: string
         reactions:
           type: array
           description: One entry for each emoji, in the order of first use.
           items:
             $ref: "#/components/schemas/Reaction"
+    ChatThreadRun:
+      type: object
+      additionalProperties: false
+      required: [thread_id, title, request, run_id, kind, state, step, started_at, finished_at, cost_usd, result]
+      properties:
+        thread_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+        request:
+          type: string
+          description: The message that opens the thread.
+        run_id:
+          type: string
+          format: uuid
+          description: The latest run in the thread. `POST /runs/{id}/cancel` stops it, and stopping the run that opened the threads stops them all.
+        kind:
+          type: string
+        state:
+          type: string
+        step:
+          type: string
+          nullable: true
+          description: The latest step, while the run is active.
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        cost_usd:
+          type: number
+          nullable: true
+          description: What all runs in the thread have cost so far. Null when nothing priced it.
+        result:
+          type: string
+          nullable: true
+          description: The one-line result, once the thread has ended.
     ChatMessageWake:
       type: object
       additionalProperties: false
@@ -9692,6 +9753,9 @@ components:
       properties:
         v:
           type: integer
+        title:
+          type: string
+          description: The title the thread was started with.
         root:
           type: string
         run:
@@ -9710,6 +9774,8 @@ components:
           additionalProperties: false
           properties:
             title:
+              type: string
+            first_line:
               type: string
             leading_cause:
               type: string
@@ -10727,6 +10793,7 @@ components:
         - dashboard_id
         - folder_id
         - ask_on
+        - threads
         - title
         - markdown
         - evidence
@@ -10832,6 +10899,12 @@ components:
           minimum: 0
           maximum: 1000
           description: Reads refused at the run's limit of model calls. Above 0, counts may be partial.
+        threads:
+          type: array
+          description: The threads of the chat whose results the answer used.
+          items:
+            type: string
+            format: uuid
         suggested_change:
           type: string
           nullable: true

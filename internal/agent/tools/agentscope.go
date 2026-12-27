@@ -17,14 +17,18 @@ const (
 	maxNamedTools = 20
 )
 
-var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreTools, nameReact, nameUnreact, nameWhatsChanged, nameGetKnowledge}
+var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreTools, nameReact, nameUnreact, nameWhatsChanged, nameGetKnowledge, nameChangeKind, nameStartThreads}
 
 var mcpSourceTools = map[string]bool{nameListMCPSources: true, nameFindMCPTools: true, nameCallMCPTool: true, nameProposeAction: true, nameGetActionRequest: true}
 
 func (run Run) forCustomAgent() bool { return run.CustomAgent != "" }
 
 func (t Tool) OnAllowlist(run Run) bool {
-	return !run.forCustomAgent() || slices.Contains(alwaysAllowed, t.Name) || slices.Contains(run.Tools, t.Name)
+	return !run.forCustomAgent() || slices.Contains(alwaysAllowed, t.Name) || slices.Contains(run.Tools, t.Name) || t.readsItsChat(run)
+}
+
+func (t Tool) readsItsChat(run Run) bool {
+	return t.Name == nameGetRun && run.ChatID != ""
 }
 
 func (r *Registry) notOnAllowlist(t Tool, run Run) Result {
@@ -58,7 +62,7 @@ type AllowableTool struct {
 
 func (r *Registry) refusalFor(ctx context.Context, owner auth.Principal, t Tool) string {
 	switch {
-	case !t.OfferedIn(ModeInvestigate), t.ChangesKind:
+	case !t.OfferedIn(ModeInvestigate), t.ChangesKind, t.StartsThreads:
 		return t.Name + " is not a tool an investigation can use"
 	case !owner.Role.AtLeast(t.MinRole):
 		return fmt.Sprintf("%s needs the role %s and its owner's role is %s", t.Name, t.MinRole, owner.Role)

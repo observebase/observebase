@@ -142,8 +142,10 @@ func atBudget() RunInput {
 	for i := range 40 {
 		in.Layers.Thread = append(in.Layers.Thread, msg(i, 300))
 	}
-	for i := range 12 {
+	for i := range 24 {
 		in.Layers.Chat.Digests = append(in.Layers.Chat.Digests, digest(i))
+	}
+	for i := range 12 {
 		in.Layers.Siblings = append(in.Layers.Siblings, digest(100+i))
 	}
 	for i := range 8 {

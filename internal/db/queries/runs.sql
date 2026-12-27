@@ -51,12 +51,12 @@ WITH chosen AS (
 )
 INSERT INTO runs (
   id, conversation_id, message_id, thread_id, kind, intent, agent_id, agent_kind, agent_name, requested_by_kind, requested_by_id, requested_by_name, origin,
-  dashboard_id, applies_run_id, continues_id, rerun_of, model, effort, input, conclude_requested_at, base_version, subject_observation_id
+  dashboard_id, applies_run_id, continues_id, parent_id, rerun_of, model, effort, input, conclude_requested_at, base_version, subject_observation_id
 )
 SELECT
   coalesce(sqlc.narg('id')::uuid, gen_random_uuid()), sqlc.narg('conversation_id')::uuid, sqlc.narg('message_id')::uuid, sqlc.narg('thread_id')::uuid, @kind::text, @intent::text,
   chosen.id, a.kind, a.name, @requested_by_kind::text, @requested_by_id::uuid, @requested_by_name::text, @origin::text,
-  sqlc.narg('dashboard_id')::uuid, sqlc.narg('applies_run_id')::uuid, sqlc.narg('continues_id')::uuid, sqlc.narg('rerun_of')::uuid,
+  sqlc.narg('dashboard_id')::uuid, sqlc.narg('applies_run_id')::uuid, sqlc.narg('continues_id')::uuid, sqlc.narg('parent_id')::uuid, sqlc.narg('rerun_of')::uuid,
   sqlc.narg('model')::text, sqlc.narg('effort')::text, @input::jsonb, CASE WHEN @conclude::boolean THEN clock_timestamp() END,
   sqlc.narg('base_version')::integer, sqlc.narg('subject_observation_id')::uuid
 FROM chosen
@@ -128,9 +128,15 @@ WITH running AS (
       OR NOT EXISTS (
         SELECT 1 FROM runs e
         WHERE e.conversation_id = r.conversation_id AND e.state IN ('queued', 'running', 'canceling') AND (e.created_at, e.id) < (r.created_at, r.id)
+          AND (e.thread_id IS NOT DISTINCT FROM r.thread_id OR e.id = r.thread_id)
           AND NOT (e.state = 'queued' AND e.cancel_requested_at IS NOT NULL) AND NOT run_waits(e)
       ))
-  ORDER BY coalesce(running.runs, 0), r.created_at, r.id
+    AND (@assigned_kind::text <> 'builtin' OR NOT run_in_private_thread(r) OR (
+      SELECT count(*) FROM runs o
+      WHERE o.state IN ('running', 'canceling') AND o.lease_until >= clock_timestamp() AND o.id <> r.id AND run_in_private_thread(o)
+        AND (o.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = o.agent_id AND a.kind IN ('builtin', 'custom')))
+    ) < @thread_places::integer)
+  ORDER BY run_in_private_thread(r), coalesce(running.runs, 0), r.created_at, r.id
   FOR UPDATE OF r SKIP LOCKED
   LIMIT 1
 ), claimed AS (
@@ -315,6 +321,7 @@ RETURNING id;
 UPDATE runs r
 SET state = 'queued', attempt = r.attempt - 1, lease_until = NULL,
   kind = @kind::text, intent = @intent::text, base_version = sqlc.narg('base_version')::integer,
+  thread_id = coalesce(r.thread_id, r.message_id),
   input = r.input - 'kind_open' - CASE WHEN @intent::text = 'apply' THEN ARRAY['window', 'as_of'] ELSE '{}'::text[] END,
   session = jsonb_strip_nulls(jsonb_build_object('attempt', 0, 'before', r.session -> 'live', 'reactions', r.session -> 'reactions',
     'calls', r.session -> 'calls', 'earlier', r.session -> 'earlier'))
@@ -377,6 +384,7 @@ ORDER BY r.input ->> 'comment_id', r.created_at DESC, r.id DESC;
 -- name: CountActiveObservebaseRequestsBy :one
 SELECT count(*) FROM runs r
 WHERE r.kind = 'build' AND r.intent = 'ask' AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = @requested_by_id AND NOT run_waits(r)
+  AND r.parent_id IS NULL AND (@in_thread::boolean OR r.thread_id IS NULL)
   AND NOT EXISTS (SELECT 1 FROM conversations c WHERE c.id = r.conversation_id AND c.visibility = 'private' AND c.observation_id IS NOT NULL);
 
 -- name: CountActiveObservebaseRequests :one
@@ -604,7 +612,34 @@ SELECT id FROM runs WHERE id = @id AND dashboard_id = @dashboard_id AND intent =
 
 -- name: CountActiveInvestigationsBy :one
 SELECT count(*) FROM runs r
-WHERE r.kind = 'investigate' AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = @requested_by_id AND NOT run_waits(r);
+WHERE r.kind = 'investigate' AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = @requested_by_id AND r.parent_id IS NULL AND NOT run_waits(r);
+
+-- name: CountActiveStartedRunsBy :one
+SELECT count(*) FROM runs r
+WHERE r.parent_id IS NOT NULL AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = @requested_by_id;
+
+-- name: LockRunToStartThreads :one
+SELECT r.id FROM runs r
+WHERE r.id = @id AND r.state = 'running' AND r.claim_epoch = @claim_epoch AND r.cancel_requested_at IS NULL
+FOR NO KEY UPDATE OF r;
+
+-- name: ListStartedThreads :many
+SELECT r.id AS run_id, m.id AS thread_id, m.body AS request, COALESCE(m.refs #>> '{started,title}', '')::text AS title
+FROM runs r
+JOIN messages m ON m.id = r.thread_id AND m.id = r.message_id
+WHERE r.parent_id = @parent_id::uuid
+ORDER BY r.created_at, r.id;
+
+-- name: GetChatRunKept :one
+SELECT run_answer_kept_with_admins(r.id, '{}')::boolean AS kept_with_admins FROM runs r
+JOIN conversations c ON c.id = r.conversation_id AND c.visibility = 'private'
+WHERE r.id = @run_id::uuid AND r.conversation_id = @chat_id::uuid;
+
+-- name: LockRunsStartedBy :many
+SELECT r.id FROM runs r
+WHERE r.parent_id = @parent_id::uuid AND r.state = ANY(@from_states::text[])
+ORDER BY r.id
+FOR UPDATE OF r;
 
 -- name: CountActiveInvestigations :one
 SELECT count(*) FROM runs r WHERE r.kind = 'investigate' AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r);

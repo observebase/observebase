@@ -76,8 +76,6 @@ func For(r Request) (Place, error) {
 		return rootedAt(r.MessageID)
 	case r.Origin == OriginMention && r.Visibility == Shared:
 		return rootedAt(r.MessageID)
-	case r.Visibility == Private && (r.Origin == OriginUser || r.Origin == OriginMention):
-		return byRequest(r)
 	case r.Origin == OriginUser || r.Origin == OriginMention:
 		return byKind(r)
 	}
@@ -89,14 +87,6 @@ func byKind(r Request) (Place, error) {
 	case r.Kind == KindInvestigate, r.Kind == KindBuild, r.Kind == KindRevise, r.Intent == IntentApply:
 		return rootedAt(r.MessageID)
 	case r.Kind == KindAsk, r.Kind == KindSearch:
-		return Place{}, nil
-	}
-	return Place{}, ErrNoRule
-}
-
-func byRequest(r Request) (Place, error) {
-	switch r.Kind {
-	case KindAsk, KindSearch, KindInvestigate, KindBuild, KindRevise:
 		return Place{}, nil
 	}
 	return Place{}, ErrNoRule

@@ -1,5 +1,5 @@
 import type { RunBrief } from "../protocol"
-import { buildSystem, investigateFor } from "../prompts/run"
+import { buildSystem, investigateFor, startsThreadsText } from "../prompts/run"
 import type { Task } from "../route/route"
 import { anchorNote } from "./anchor"
 import { attentionOf, dashboardOf, pointerOf, unverifiedOf } from "./shape"
@@ -251,6 +251,10 @@ export function render(
   const hypotheses = state.loop ? hypothesesText(state.ledger) : ""
   if (hypotheses !== "" && r.mode !== "suggest") {
     context += "\n\n" + hypotheses
+  }
+  const threads = startsThreadsText(r.starts_threads)
+  if (threads !== "") {
+    system += "\n" + threads
   }
   const systemNote = input ? runInputSystem(input) : ""
   if (systemNote !== "") {

@@ -153,7 +153,9 @@ export function usePollNewestPage(
 }
 
 export function oldestFirst(pages: readonly ChatMessagesPage[]): ChatMessage[] {
-  return uniqueById(pages, (page) => page.messages).reverse()
+  return uniqueById(pages, (page) => page.messages)
+    .filter((message) => message.result == null)
+    .reverse()
 }
 
 export function useChatMessages(chatId: string, chatLive = false) {

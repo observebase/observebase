@@ -35,7 +35,23 @@ type chatMessageJSON struct {
 	RunNow    bool                   `json:"run_now"`
 	Run       *chatMessageRunJSON    `json:"run"`
 	Thread    *chatMessageThreadJSON `json:"thread"`
+	Threads   []chatThreadRunJSON    `json:"threads"`
+	Result    *threadResultRef       `json:"result"`
 	Reactions []reactionJSON         `json:"reactions"`
+}
+
+type chatThreadRunJSON struct {
+	ThreadID   string   `json:"thread_id"`
+	Title      *string  `json:"title"`
+	Request    string   `json:"request"`
+	RunID      string   `json:"run_id"`
+	Kind       string   `json:"kind"`
+	State      string   `json:"state"`
+	Step       *string  `json:"step"`
+	StartedAt  *string  `json:"started_at"`
+	FinishedAt *string  `json:"finished_at"`
+	CostUSD    *float64 `json:"cost_usd"`
+	Result     *string  `json:"result"`
 }
 
 type chatMessageRunJSON struct {
@@ -105,7 +121,7 @@ func NewChatMessagesJSON(p ChatMessagesPage) any {
 	for _, m := range p.Messages {
 		j := chatMessageJSON{
 			ID: m.ID, Kind: m.Kind, Body: m.Body, Actor: m.Author.JSON(), CreatedAt: httpapi.FormatTime(m.CreatedAt),
-			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Reactions: newReactionsJSON(m.Reactions),
+			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Reactions: newReactionsJSON(m.Reactions),
 		}
 		if m.Run != nil {
 			j.Run = &chatMessageRunJSON{ID: m.Run.ID, Kind: m.Run.Kind, State: m.Run.State}
@@ -122,6 +138,17 @@ func NewChatMessagesJSON(p ChatMessagesPage) any {
 			}
 		}
 		out.Messages = append(out.Messages, j)
+	}
+	return out
+}
+
+func threadRunsJSON(threads []ChatThreadRun) []chatThreadRunJSON {
+	out := make([]chatThreadRunJSON, len(threads))
+	for i, t := range threads {
+		out[i] = chatThreadRunJSON{
+			ThreadID: t.ThreadID, Title: httpapi.OptionalString(t.Title), Request: t.Request, RunID: t.RunID, Kind: t.Kind, State: t.State, Step: httpapi.OptionalString(t.Step),
+			StartedAt: formatOptional(t.StartedAt), FinishedAt: formatOptional(t.FinishedAt), CostUSD: t.CostUSD, Result: httpapi.OptionalString(t.Result),
+		}
 	}
 	return out
 }

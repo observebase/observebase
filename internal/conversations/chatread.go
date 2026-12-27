@@ -60,6 +60,8 @@ type ChatMessage struct {
 	RunNow    bool
 	Run       *ChatMessageRun
 	Thread    *ChatMessageThread
+	Threads   []ChatThreadRun
+	Result    *threadResultRef
 	Reactions []Reaction
 }
 
@@ -68,6 +70,20 @@ type ChatMessageWake struct {
 	TriggerKind string `json:"trigger_kind"`
 	TriggerText string `json:"trigger_text"`
 	Value       string `json:"value"`
+}
+
+type ChatThreadRun struct {
+	ThreadID   string
+	Title      string
+	Request    string
+	RunID      string
+	Kind       string
+	State      string
+	Step       string
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+	CostUSD    *float64
+	Result     string
 }
 
 type ChatMessageRun struct {
@@ -149,6 +165,9 @@ func (s *Service) describeChatMessages(ctx context.Context, by auth.Principal, c
 		if err := s.addQueuedTurns(ctx, messages); err != nil {
 			return err
 		}
+		if err := s.addThreadRuns(ctx, chatID, messages); err != nil {
+			return err
+		}
 	}
 	if listed.private || listed.agent.Valid {
 		if err := s.addWaitingQuestions(ctx, by, listed.agent, messages); err != nil {
@@ -201,6 +220,35 @@ func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) er
 		if messages[i].Thread != nil {
 			messages[i].Thread.QueuedTurn = queued[id]
 		}
+	}
+	return nil
+}
+
+func (s *Service) addThreadRuns(ctx context.Context, chatID pgtype.UUID, messages []ChatMessage) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	ids, err := messageIDs(messages)
+	if err != nil {
+		return err
+	}
+	rows, err := s.db.Queries().ListThreadsOfMessages(ctx, dbsqlc.ListThreadsOfMessagesParams{ConversationID: chatID, MessageIds: ids})
+	if err != nil {
+		return fmt.Errorf("list the threads of messages: %w", err)
+	}
+	of := map[pgtype.UUID][]ChatThreadRun{}
+	for _, row := range rows {
+		thread := ChatThreadRun{
+			ThreadID: row.ThreadID.String(), Title: row.Title, Request: row.Request, RunID: row.RunID.String(), Kind: row.Kind, State: row.State, Step: row.Step,
+			StartedAt: timeOf(row.StartedAt), FinishedAt: timeOf(row.FinishedAt), Result: row.Result,
+		}
+		if row.CostUsd > 0 {
+			thread.CostUSD = &row.CostUsd
+		}
+		of[row.MessageID] = append(of[row.MessageID], thread)
+	}
+	for i, id := range ids {
+		messages[i].Threads = of[id]
 	}
 	return nil
 }
@@ -354,6 +402,7 @@ func chatMessageOf(row dbsqlc.ListChatMessagesRow) ChatMessage {
 		Context:   contextOf(row.Refs),
 		Wake:      wakeOf(row.Kind, row.Refs),
 		RunNow:    runNowOf(row.Kind, row.Refs),
+		Result:    resultOf(row.Refs),
 	}
 	if row.RunID.Valid {
 		m.Run = &ChatMessageRun{ID: row.RunID.String(), Kind: row.RunKind, State: row.RunState}

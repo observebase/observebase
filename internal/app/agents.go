@@ -173,6 +173,7 @@ func revisionOptions(s *contentServices) []revisions.Option {
 		revisions.WithConversations(conversations.NewRuns()),
 		revisions.WithMetrics(s.metrics.AgentRequests()),
 		revisions.WithSettings(s.settings),
+		revisions.WithWorkers(s.cfg.Agent.Workers),
 		revisions.WithDatasourceCheck(func(ctx context.Context, by auth.Principal, uid string) bool {
 			_, err := s.registry.Describe(datasource.WithAccess(ctx, datasource.Access{By: by}), uid)
 			return err == nil
@@ -214,6 +215,7 @@ func toolDeps(a *agentServices) tools.Deps {
 		Claims:         a.claims,
 		RunSessions:    a.runSessions,
 		RunKinds:       a.revisions,
+		RunThreads:     a.revisions,
 		LiveText:       a.liveText,
 		Search:         a.search,
 		Stars:          stars.New(a.database, a.folders),

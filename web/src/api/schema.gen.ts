@@ -8371,7 +8371,25 @@ export interface components {
             run_now: boolean;
             run: components["schemas"]["ChatMessageRun"] | null;
             thread: components["schemas"]["ChatMessageThread"] | null;
+            threads: components["schemas"]["ChatThreadRun"][];
+            result: {
+                thread_id: string;
+                title: string;
+            } | null;
             reactions: components["schemas"]["Reaction"][];
+        };
+        ChatThreadRun: {
+            thread_id: string;
+            title: string | null;
+            request: string;
+            run_id: string;
+            kind: string;
+            state: string;
+            step: string | null;
+            started_at: string | null;
+            finished_at: string | null;
+            cost_usd: number | null;
+            result: string | null;
         };
         ChatMessageWake: {
             trigger_id: string;
@@ -8397,6 +8415,7 @@ export interface components {
         };
         ThreadDigest: {
             v: number;
+            title?: string;
             root: string;
             run?: {
                 id: string;
@@ -8405,6 +8424,7 @@ export interface components {
             };
             answer?: {
                 title?: string;
+                first_line?: string;
                 leading_cause?: string;
             };
             proposal?: {
@@ -8697,6 +8717,7 @@ export interface components {
             checked_datasources?: components["schemas"]["FindingCheckedDatasource"][];
             not_checked?: components["schemas"]["FindingNotChecked"][];
             reads_refused?: number;
+            threads: string[];
             suggested_change: string | null;
             observe_worthy: boolean;
             restricted: boolean;

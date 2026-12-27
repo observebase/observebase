@@ -50,6 +50,8 @@ type BriefRequest struct {
 	BuildNew bool                   `json:"build_new"`
 
 	KindChanges []string `json:"kind_changes"`
+
+	StartsThreads bool `json:"starts_threads"`
 }
 
 type BriefZone struct {

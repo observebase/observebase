@@ -15,7 +15,7 @@ func TestAQueuedTurnLeftToTheAgentIsStillOpenWhenItStarts(t *testing.T) {
 	for _, tc := range []struct {
 		kind string
 		want []string
-	}{{KindAuto, []string{KindInvestigate}}, {KindAsk, nil}} {
+	}{{KindAuto, []string{KindInvestigate, KindBuild}}, {KindAsk, nil}} {
 		first := w.start(ada, map[string]any{"prompt": "Why is checkout slow?"})
 		queued := w.want(ada, http.MethodPut, "/chats/"+first["chat_id"].(string)+"/queued-turn", map[string]any{"prompt": "And what broke?", "kind": tc.kind}, http.StatusOK)["queued_turn"].(map[string]any)
 		if queued["kind"] != tc.kind {
@@ -54,7 +54,7 @@ func TestAQuestionInAChatsThreadIsLeftToTheAgentToo(t *testing.T) {
 	}
 }
 
-func TestAQuestionToAPickedAgentKeepsItsKind(t *testing.T) {
+func TestAQuestionToAPickedAgentMayBecomeAnInvestigation(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	ada := w.user("Ada", auth.RoleEditor)
@@ -65,7 +65,43 @@ func TestAQuestionToAPickedAgentKeepsItsKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	row, err := LoadRun(t.Context(), w.d.Queries(), started.ID)
-	if err != nil || !row.Input.AgentID.Valid || row.Input.KindOpen {
+	if err != nil || !row.Input.AgentID.Valid || !row.Input.KindOpen {
 		t.Errorf("the run's input = %+v, %v", row.Input, err)
+	}
+	request := Request{KindOpen: true, ChatID: "c", Intent: IntentAsk, CustomAgent: &AgentScope{}, DashboardID: "d"}
+	if got := request.KindChanges(); !slices.Equal(got, []string{KindInvestigate}) {
+		t.Errorf("a question to a custom agent may change to %v", got)
+	}
+}
+
+func TestAQuestionThatBecomesLongWorkMovesToAThreadAndFreesTheChat(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{KindInvestigate, KindBuild} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			ada := w.user("Ada", auth.RoleEditor)
+			first := w.start(ada, map[string]any{"prompt": "Checkout health, last hour", "kind": KindAuto})
+			chat := first["chat_id"].(string)
+			held := w.claim(builtin)
+			w.want(ada, http.MethodPut, "/chats/"+chat+"/queued-turn", map[string]any{"prompt": "What is an SLO?"}, http.StatusOK)
+
+			if err := w.svc.ChangeKind(t.Context(), ada, held.Row.ID, held.Request.ClaimEpoch, kind); err != nil {
+				t.Fatal(err)
+			}
+			moved := w.row(held.Request.ID)
+			if moved.ThreadID != moved.MessageID || moved.RunKind != kind || moved.Input.BuildNew || moved.Input.KindOpen || moved.Input.Prompt != "Checkout health, last hour" {
+				t.Errorf("the changed run = %+v", moved)
+			}
+			if n, err := w.svc.StartDueQueuedTurns(t.Context()); err != nil || n != 1 {
+				t.Errorf("the queued question waited for the thread: started %d, %v", n, err)
+			}
+			if next := w.claim(builtin).Request.Prompt; next != "What is an SLO?" {
+				t.Errorf("claimed %q first, want the question in the main chat before the thread", next)
+			}
+			if next := w.claim(builtin); next.Request.ID != held.Request.ID || !next.Request.InThread || len(next.Request.KindChanges()) != 0 {
+				t.Errorf("then claimed %+v", next.Request)
+			}
+		})
 	}
 }

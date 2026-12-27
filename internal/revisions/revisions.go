@@ -232,6 +232,10 @@ func WithBuiltInAgentWhen(capability func(context.Context) bool) Option {
 	return func(s *Service) { s.builtIn = capability }
 }
 
+func WithWorkers(workers int) Option {
+	return func(s *Service) { s.threadPlaces = max(workers-placesKeptForChats, 1) }
+}
+
 type Metrics interface {
 	AgentRun(kind, outcome string)
 	RequestClaimed(source string, waited time.Duration)
@@ -274,6 +278,8 @@ type Request struct {
 	ExtraCalls   int
 
 	ThreadAsk bool
+	InThread  bool
+	ParentID  string
 
 	Anchor  *anchor.Anchor
 	BlockID string

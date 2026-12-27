@@ -40,6 +40,8 @@ type Task struct {
 	BuildNew bool
 
 	KindChanges []string
+
+	StartsThreads bool
 }
 
 type Pointer struct {

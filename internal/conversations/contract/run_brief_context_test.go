@@ -34,9 +34,10 @@ func TestAFollowUpInAChatSeesTheAnswerOfTheTurnBefore(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		ask  map[string]any
+		top  bool
 	}{
-		{"an investigation answered inline", map[string]any{"kind": "investigate", "prompt": "Why is checkout slow?"}},
-		{"an ask answered inline", map[string]any{"prompt": "Why is checkout slow?"}},
+		{"an investigation answered in its thread", map[string]any{"kind": "investigate", "prompt": "Why is checkout slow?"}, false},
+		{"an ask answered inline", map[string]any{"prompt": "Why is checkout slow?"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := boot(t, dbtest.New(t))
@@ -45,8 +46,8 @@ func TestAFollowUpInAChatSeesTheAnswerOfTheTurnBefore(t *testing.T) {
 			c := s.claimBuiltIn(first["id"].(string))
 			s.answer(s.harness, c, map[string]any{"title": "Checkout waits on payments", "markdown": "The payment call is slow."})
 			s.waitForRunMessage(first["id"].(string))
-			if top := s.one(`SELECT bool_and(thread_id IS NULL) FROM messages WHERE run_id = $1 AND kind = 'run'`, first["id"]); top != true {
-				t.Errorf("the inline answer's message is in a thread")
+			if top := s.one(`SELECT bool_and(thread_id IS NULL) FROM messages WHERE run_id = $1 AND kind = 'run'`, first["id"]); top != tc.top {
+				t.Errorf("the answer's message is in the main chat: %v, want %v", top, tc.top)
 			}
 
 			next := runOf(s.want(ada, "POST", "/runs", map[string]any{"kind": tc.ask["kind"], "prompt": "and the cart?", "chat_id": first["chat_id"]}, 202))

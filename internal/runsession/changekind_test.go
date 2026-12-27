@@ -36,7 +36,7 @@ func TestAQuestionThatBecomesAnInvestigationStartsAgainAsOneAndKeepsWhatItSpent(
 	t.Parallel()
 	w := newWorld(t, nil)
 	first := w.claimed(w.user("Ada"), open("Why did checkout errors rise?"))
-	if got := first.KindChanges(); !slices.Equal(got, []string{revisions.KindInvestigate}) {
+	if got := first.KindChanges(); !slices.Equal(got, []string{revisions.KindInvestigate, revisions.KindBuild}) {
 		t.Fatalf("a question from Home may change to %v", got)
 	}
 	if _, err := w.svc.NoteUsage(t.Context(), first, revisions.Usage{Provider: "anthropic", Model: "haiku", InputTokens: 100, OutputTokens: 10, ModelCalls: 1}); err != nil {
@@ -48,7 +48,7 @@ func TestAQuestionThatBecomesAnInvestigationStartsAgainAsOneAndKeepsWhatItSpent(
 	if err != nil || answer.Meta.Settled == nil || *answer.Meta.Settled != settledEnded {
 		t.Fatalf("the call that changed the kind = %+v, %v; want the attempt told that it ended", answer, err)
 	}
-	if row := w.row(first); row.State != "queued" || row.RunKind != "investigate" || row.Input.KindOpen {
+	if row := w.row(first); row.State != "queued" || row.RunKind != "investigate" || row.Input.KindOpen || row.ThreadID != row.MessageID {
 		t.Fatalf("the changed run is %s, kind %s, open %v", row.State, row.RunKind, row.Input.KindOpen)
 	}
 

@@ -67,7 +67,7 @@ export function EditorBar({
   panels: PanelSources
   onAsk: () => void
 }) {
-  const { observation, page, arrange, canComment, showBlock } = usePageScreen()
+  const { observation, page, arrange, canComment, onAdded } = usePageScreen()
   const freeze = useAddBlock(observation.id, () => makeRoom(page))
   const { editor } = page.session
 
@@ -93,7 +93,7 @@ export function EditorBar({
         freeze.mutate(
           { kind: "snapshot", from_block_id: block.id },
           {
-            onSuccess: (added) => showBlock(added.block.id, true),
+            onSuccess: (added) => onAdded(added.block.id),
             onError: (error) => toast.error(addProblemText(error)),
           }
         )

@@ -19,7 +19,10 @@ import {
   type SentRequest,
 } from "@/test/signed-in"
 
+import showPanelResult from "@/mcp-panel/fixtures/show-panel-result.json"
+
 import type { AgentEdit } from "../margin/agent-edits"
+import type { Reveal } from "../block-list"
 import { observationQuery, type Block } from "../queries"
 import { findQuotes } from "../text-quote"
 import { findRow } from "./page-commands"
@@ -57,6 +60,14 @@ function run(id: string): Block {
     kind: "run",
     body: { request_id: "r1", cites: [] },
     created_by: { ...actor, run_id: "r1" },
+  })
+}
+
+function panel(id: string, patch: Partially<Block> = {}): Block {
+  return text(id, "", {
+    kind: "panel",
+    body: { panel: showPanelResult.structuredContent.panel },
+    ...patch,
   })
 }
 
@@ -110,6 +121,16 @@ function server(
       )
       return { blocks }
     },
+    "POST /observations/o1/blocks": (request: SentRequest) => {
+      const { position = blocks.length } = request.body as {
+        position?: number
+      }
+      const added = panel("frozen", { kind: "snapshot" })
+      blocks = blocks
+        .toSpliced(position, 0, { ...added, position })
+        .map((block, index) => ({ ...block, position: index }))
+      return respond(201, { block: { ...added, position } })
+    },
     "POST /observations/o1/edits": (request: SentRequest) => {
       const refusal = edit?.(request)
       if (refusal !== undefined) return refusal
@@ -158,6 +179,7 @@ const noEdits: readonly AgentEdit[] = []
 
 function Page() {
   const { data } = useQuery(observationQuery("o1"))
+  const [reveal, setReveal] = useState<Reveal | null>(null)
   const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   return (
@@ -174,8 +196,9 @@ function Page() {
           threads={new Map()}
           highlightedBlockId={null}
           onOpenThread={vi.fn()}
-          reveal={null}
-          onRevealed={vi.fn()}
+          reveal={reveal}
+          onRevealed={() => setReveal(null)}
+          onAdded={(id) => setReveal({ id, focus: true })}
           panels={{ onNewQuery: null, onFromDashboard: vi.fn() }}
           onAsk={onAsk}
           saveSlot={saveSlot}
@@ -568,6 +591,64 @@ describe("leaving the selected text", () => {
     expect(screen.queryByRole("toolbar", { name: "Selected text" })).toBeNull()
     unmount()
   })
+})
+
+describe("freezing a panel", () => {
+  async function freezeFrom(
+    start: (user: Awaited<ReturnType<typeof open>>["user"]) => Promise<void>
+  ) {
+    let answerRead = () => {}
+    let read = Promise.resolve()
+    const { api } = server(
+      [panel("p"), text("a", "Below")],
+      undefined,
+      () => read
+    )
+    const scrolled: string[] = []
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element
+    ) {
+      const block = this.querySelector("[data-block-id]")
+      scrolled.push(block?.getAttribute("data-block-id") ?? "")
+    })
+    const { user, unmount } = await open()
+    read = new Promise((resolve) => {
+      answerRead = resolve
+    })
+    await start(user)
+    await waitFor(() =>
+      expect(api.sent("POST", "/observations/o1/blocks")).toHaveLength(1)
+    )
+    expect(scrolled).toEqual([])
+    answerRead()
+    const frozen = await screen.findByRole("region", { name: "Snapshot" })
+    await waitFor(() => expect(scrolled).toEqual(["frozen"]))
+    expect(frozen).toHaveFocus()
+    unmount()
+  }
+
+  it("scrolls to the new block from the menu of the panel", () =>
+    freezeFrom(async (user) => {
+      await user.click(
+        await screen.findByRole("button", { name: /^Panel menu/ })
+      )
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Freeze as snapshot" })
+      )
+    }))
+
+  it("scrolls to the new block from the bar at the bottom", () =>
+    freezeFrom(async (user) => {
+      await user.click(await screen.findByRole("button", { name: "Panel" }))
+      await user.click(
+        await screen.findByRole("menuitem", { name: /^Snapshot/ })
+      )
+      fireEvent.click(
+        await screen.findByRole("menuitem", {
+          name: showPanelResult.structuredContent.title,
+        })
+      )
+    }))
 })
 
 describe("the bar at the bottom", () => {

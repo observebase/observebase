@@ -163,7 +163,7 @@ function server({
   return { api, held }
 }
 
-function open() {
+function open(principal = editor) {
   return renderSignedIn(
     <ActionsHost>
       <ObservationPage
@@ -173,7 +173,7 @@ function open() {
       />
       <Toaster />
     </ActionsHost>,
-    { url: "/o/o1" }
+    { url: "/o/o1", principal }
   )
 }
 
@@ -333,6 +333,27 @@ describe("a suggested change", () => {
     expect(screen.getByRole("button", { name: "Reject" })).toBeVisible()
   })
 
+  it("is rejected by an editor, and the page stays as it is", async () => {
+    const { api, held } = server({
+      suggestions: [suggestion()],
+      routes: {
+        "POST /suggestions/s1/reject": () => {
+          held.suggestions = []
+          return { suggestion: suggestion({ state: "rejected" }) }
+        },
+      },
+    })
+    const { user } = await open()
+    const page = await screen.findByRole("textbox", { name: "Page" })
+    await waitFor(() => expect(page.querySelector("ins")).not.toBeNull())
+    const card = screen.getByRole("article", { name: /Suggested change/ })
+    await user.click(within(card).getByRole("button", { name: "Reject" }))
+    await waitFor(() => expect(card).not.toBeInTheDocument())
+    expect(api.sent("POST", "/suggestions/s1/reject")).toHaveLength(1)
+    expect(page).toHaveTextContent(latency)
+    await waitFor(() => expect(page.querySelector("ins, del")).toBeNull())
+  })
+
   it("is withdrawn by its author, who may only comment", async () => {
     const { api } = server({
       permissions: comments,
@@ -372,7 +393,7 @@ describe("writing a suggestion", () => {
     const draft = useUnsent.getState()
     const [key = ""] = Object.keys(draft.drafts)
     expect(field).toBeVisible()
-    draft.write(key, { text, version: 2 })
+    draft.write(key, { text, startedFrom: latency, version: 2 })
   }
 
   it("keeps the draft while the person reads, and sends it", async () => {
@@ -408,6 +429,26 @@ describe("writing a suggestion", () => {
         body: { markdown: "Checkout latency tripled." },
       })
     )
+  })
+
+  it("shows a draft only to the person who wrote it", async () => {
+    server({
+      permissions: comments,
+      blocks: [block({ allowed_actions: [] })],
+    })
+    const first = await open()
+    type(await writeOne(first.user), "Checkout latency tripled.")
+    first.unmount()
+    const second = await open({ ...editor, id: "u2", name: "Dev Patel" })
+    expect(await screen.findByText(latency)).toBeVisible()
+    expect(
+      screen.queryByRole("textbox", { name: /Your change to/ })
+    ).not.toBeInTheDocument()
+    second.unmount()
+    await open()
+    expect(
+      await screen.findByRole("textbox", { name: /Your change to/ })
+    ).toHaveTextContent("Checkout latency tripled.")
   })
 
   it("keeps the draft and shows the current text after a conflict", async () => {

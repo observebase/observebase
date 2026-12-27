@@ -57,7 +57,7 @@ import { sectionId } from "./section-id"
 import { startSuggestion, useSuggesting } from "./suggesting"
 import { useSuggestChange } from "./suggestion-queries"
 import { TextBlock } from "./text-block"
-import { changeDraftKey, useUnsent } from "./unsent-text"
+import { changeDraftKey, usePersonId, useUnsent } from "./unsent-text"
 import { WholeBlockCanvas } from "./whole-block-canvas"
 
 const SuggestionDraft = lazy(
@@ -137,6 +137,7 @@ function useBlockActions({
   onAdded: (blockId: string) => void
 }): MenuItem[] {
   const { canSuggest } = useSuggesting()
+  const personId = usePersonId()
   const suggest = useSuggestChange(observation.id)
   const freeze = useAddBlock(observation.id)
   const make = useMakeDashboard({
@@ -152,7 +153,7 @@ function useBlockActions({
         id: "suggest-change",
         label: "Suggest a change",
         icon: <PencilIcon aria-hidden="true" />,
-        onSelect: () => startSuggestion(block),
+        onSelect: () => startSuggestion(block, personId),
       })
     }
     actions.push({
@@ -342,8 +343,9 @@ function BlockSection({
     onAdded,
   })
   const { canSuggest, shown } = useSuggesting()
+  const personId = usePersonId()
   const hasDraft = useUnsent(
-    (state) => state.drafts[changeDraftKey(block.id)] !== undefined
+    (state) => state.drafts[changeDraftKey(personId, block.id)] !== undefined
   )
   const takesDraft =
     canSuggest && block.kind === "text" && block.state === "live"
@@ -377,7 +379,7 @@ function BlockSection({
         if (!takesDraft || event.key !== "Enter") return
         if (event.target !== event.currentTarget) return
         event.preventDefault()
-        startSuggestion(block)
+        startSuggestion(block, personId)
       }}
     >
       <BlockThreadMarker

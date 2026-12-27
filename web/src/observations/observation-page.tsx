@@ -82,6 +82,7 @@ import {
 import { SuggestBar } from "./suggest-bar"
 import { startSuggestion, SuggestingProvider } from "./suggesting"
 import { noSuggestions, suggestionsQuery } from "./suggestion-queries"
+import { usePersonId } from "./unsent-text"
 
 const PageEditor = lazy(guardLoad(() => import("./page-editor/page-editor")))
 const PageHistory = lazy(guardLoad(() => import("./page-editor/page-history")))
@@ -398,12 +399,13 @@ function LoadedObservation({
     })
   }
 
+  const personId = usePersonId()
   const suggestOn = useCallback(
     (block: Block) => {
-      startSuggestion(block)
+      startSuggestion(block, personId)
       setWantedMode("suggesting")
     },
-    [setWantedMode]
+    [setWantedMode, personId]
   )
 
   function closeDiscussion() {

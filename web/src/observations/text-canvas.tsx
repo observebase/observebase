@@ -30,6 +30,7 @@ import { BlockWords } from "./block-words"
 import { isClickOnWords } from "./margin/word-highlights"
 import { startSuggestion, useSuggesting } from "./suggesting"
 import { useSize } from "./use-size"
+import { usePersonId } from "./unsent-text"
 import type { Block } from "./queries"
 import {
   quoteOf,
@@ -122,6 +123,7 @@ function TextSurface({
   })
   const title = blockTitle(block)
   const { canSuggest, shown } = useSuggesting()
+  const personId = usePersonId()
 
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -195,7 +197,7 @@ function TextSurface({
     if (target instanceof Element && target.closest("a, button") !== null) {
       return
     }
-    startSuggestion(block)
+    startSuggestion(block, personId)
   }
 
   return (
@@ -218,7 +220,9 @@ function TextSurface({
             offer={offer}
             mayAsk={mayAsk}
             onOpen={(chosen) => open(chosen, offer)}
-            onSuggest={canSuggest ? () => startSuggestion(block) : null}
+            onSuggest={
+              canSuggest ? () => startSuggestion(block, personId) : null
+            }
           />
         )}
         <AskPins

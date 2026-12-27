@@ -14,7 +14,7 @@ import { useMarginStore } from "../margin/margin-store"
 import type { Block } from "../queries"
 import { sectionId } from "../section-id"
 import { useSuggestChange } from "../suggestion-queries"
-import { changeDraftKey, useUnsent } from "../unsent-text"
+import { changeDraftKey, usePersonId, useUnsent } from "../unsent-text"
 import { createPageEditor } from "./create-editor"
 import { isBlank, isTextRow, PageText } from "./page-rows"
 import { ObjectRow, RawMarkdown, TextRow } from "./page-schema"
@@ -37,6 +37,7 @@ const askNothing = { isNeeded: () => false, ask: () => undefined }
 function openDraft(
   host: HTMLElement,
   block: Block,
+  key: string,
   label: string,
   hintId: string
 ): { editor: Editor; read: () => string } {
@@ -52,7 +53,7 @@ function openDraft(
     },
   })
   const text = new PageText(editor.schema)
-  const draft = useUnsent.getState().drafts[changeDraftKey(block.id)]
+  const draft = useUnsent.getState().drafts[key]
   const row = text.rowFor(
     {
       ...block,
@@ -80,7 +81,7 @@ function openDraft(
 }
 
 export default function SuggestionDraft({ block }: { block: Block }) {
-  const key = changeDraftKey(block.id)
+  const key = changeDraftKey(usePersonId(), block.id)
   const draft = useUnsent((state) => state.drafts[key])
   const suggest = useSuggestChange(block.observation_id)
   const [opened] = useState(block)
@@ -93,6 +94,7 @@ export default function SuggestionDraft({ block }: { block: Block }) {
       const { editor, read } = openDraft(
         host,
         opened,
+        key,
         `Your change to ${blockTitle(opened)}`,
         hintId
       )

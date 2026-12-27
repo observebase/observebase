@@ -16,7 +16,7 @@ func (w *world) parkedInCustomAgentChat(t *testing.T, owner auth.Principal) park
 	w.exec(t, `INSERT INTO messages (workspace_id, conversation_id, thread_id, author_kind, author_id, author_name, body) VALUES (`+workspaceLiteral+`, $1, $2, 'agent', $3, 'Triage', 'Which region?')`, chat, wake, agent)
 	run := w.uuid(t, `INSERT INTO runs (workspace_id, conversation_id, message_id, thread_id, kind, intent, requested_by_kind, requested_by_id, requested_by_name, origin, state, agent_id, attempt, claim_epoch)
 		VALUES (`+workspaceLiteral+`, $1, $2, $2, 'ask', 'ask', 'user', $3, 'Ada', 'user', 'input_required', $4, 1, 1) RETURNING id`, chat, wake, owner.ID, agent)
-	return parked{chat: chat, thread: wake, run: run, path: "/api/v1/chats/" + chat.String() + "/messages"}
+	return parked{chat: chat, thread: wake, run: run, agent: agent, path: messagesOf(chat.String())}
 }
 
 func TestACustomAgentsChatCarriesTheQuestionItsA2AAgentWaitsOnOnlyForWhoMayAnswerItAndOnlyWhileItWaits(t *testing.T) {
@@ -52,7 +52,7 @@ func TestACustomAgentsChatCarriesTheQuestionItsA2AAgentWaitsOnOnlyForWhoMayAnswe
 		}
 	}
 
-	w.postTo(t, "Ada", waiting.chat.String(), `{"body":"eu-west","thread_id":"`+waiting.thread.String()+`"}`, http.StatusCreated)
+	w.postTo(t, "Ada", w.ownAgentChat(t, "Ada", waiting.agent), `{"body":"eu-west","thread_id":"`+waiting.thread.String()+`"}`, http.StatusCreated)
 	if got := questionOf("Ada"); got != "-" {
 		t.Errorf("the question after the answer = %q, want none", got)
 	}

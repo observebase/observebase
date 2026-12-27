@@ -18,6 +18,12 @@ export type CreateTrigger =
 export type UpdateTrigger =
   components["schemas"]["UpdateCustomAgentTriggerRequest"]
 
+function isWholeTrigger(
+  trigger: components["schemas"]["CustomAgentTriggerView"]
+): trigger is CustomAgentTrigger {
+  return "event" in trigger
+}
+
 export function customAgentTriggersQuery(id: string) {
   return queryOptions({
     queryKey: customAgentKeys.triggers(id),
@@ -28,7 +34,7 @@ export function customAgentTriggersQuery(id: string) {
           signal,
         })
         .then(unwrap)
-        .then((body) => body.triggers),
+        .then((body) => body.triggers.filter(isWholeTrigger)),
     staleTime: 5_000,
   })
 }

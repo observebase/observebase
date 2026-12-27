@@ -479,7 +479,7 @@ func (s *Service) queuedStartRequest(ctx context.Context, turn queuedTurnRow, ch
 }
 
 var (
-	queuedForbidden = []error{ErrForbidden, ErrChatReadOnly, folders.ErrProvisioned, folders.ErrRestrictedAnswer}
+	queuedForbidden = []error{ErrForbidden, ErrAssigneeUnavailable, ErrChatReadOnly, folders.ErrProvisioned, folders.ErrRestrictedAnswer}
 	queuedCapped    = []error{ErrTooManyRequests, ErrAgentBusy, ErrTooManyRevisions}
 	queuedInvalid   = []error{ErrClientIDReused, ErrUnknownPanel, ErrFindingApplied}
 )
@@ -487,7 +487,10 @@ var (
 func queuedRefusalOf(err error) (queuedRefusal, bool) {
 	is := func(target error) bool { return errors.Is(err, target) }
 	var invalid *StartError
+	var refused *AgentRefusal
 	switch {
+	case errors.As(err, &refused):
+		return queuedRefusal{failure: FailureInvalidTask, message: "the queued question could not start: " + refused.Message}, true
 	case is(ErrUnavailable):
 		return queuedRefusal{failure: FailureAgentUnavailable, message: ErrUnavailable.Error()}, true
 	case is(ErrModelUnpriced):

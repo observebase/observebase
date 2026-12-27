@@ -25,6 +25,7 @@ import {
   useApplyCustomAgentDraft,
   useEditCustomAgentDraft,
   type EditCustomAgentDraft,
+  isWholeAgent,
   type CustomAgent,
   type CustomAgentDraft,
 } from "./queries"
@@ -116,7 +117,10 @@ export function ModifyBody({
       })
       setApplyProblem(null)
       const outcome = await session.redraft(
-        { agentId: current.id, baseVersion: current.version },
+        {
+          agentId: agent.id,
+          baseVersion: isWholeAgent(current) ? current.version : agent.version,
+        },
         extra
       )
       if (outcome === "drafted") setComposerFocus((count) => count + 1)
@@ -295,7 +299,7 @@ export function ModifyCustomAgentPage({ id }: { id: string }) {
     }
     return <Skeleton aria-busy="true" className="h-40 rounded-card" />
   }
-  if (agent.a2a !== null || !mayDo(agent, "update")) {
+  if (!isWholeAgent(agent) || agent.a2a !== null || !mayDo(agent, "update")) {
     return (
       <>
         <PageHeader title={agent.name} />

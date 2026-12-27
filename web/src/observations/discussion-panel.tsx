@@ -1,19 +1,15 @@
 import {
   useContext,
-  useId,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react"
 import { createPortal } from "react-dom"
 
-import { ThreadView } from "@/chat/thread/thread-view"
-import { plainTitle } from "@/comments/plain-title"
+import { ThreadSlot } from "@/chat/thread/open-thread"
 import { DockHeader } from "@/components/dock/dock-header"
 import { DockPanel } from "@/components/dock/dock-panel"
 import { PanelHostContext } from "@/shell/side-panel"
-
-import type { Observation } from "./queries"
 
 const discussionWidth = 440
 
@@ -28,18 +24,21 @@ function closeOnEscape(onClose: () => void) {
 export function DiscussionPanel({
   isPrivate,
   hidden,
+  headingId,
   headingRef,
+  thread,
   onClose,
   children,
 }: {
   isPrivate: boolean
   hidden: boolean
+  headingId: string
   headingRef: RefObject<HTMLHeadingElement | null>
+  thread: { home: HTMLElement; fillsScreen: boolean; onBack: () => void } | null
   onClose: () => void
   children: ReactNode
 }) {
   const host = useContext(PanelHostContext)
-  const headingId = useId()
   if (host === null) return null
   return createPortal(
     <DockPanel
@@ -50,65 +49,25 @@ export function DiscussionPanel({
         name: "the discussion",
         initial: discussionWidth,
       }}
-      stacked="container"
+      stacked={thread?.fillsScreen === true ? "screen" : "container"}
       hidden={hidden}
-      onKeyDown={closeOnEscape(onClose)}
+      onKeyDown={closeOnEscape(thread?.onBack ?? onClose)}
     >
-      <DockHeader
-        headingId={headingId}
-        headingRef={headingRef}
-        title="Discussion"
-        description={isPrivate ? "Only you" : "Everyone with access"}
-        onClose={onClose}
-        closeLabel="Close the discussion"
-      />
-      {children}
-    </DockPanel>,
-    host
-  )
-}
-
-export function ThreadPanel({
-  chatId,
-  threadId,
-  observation,
-  hidden,
-  quote,
-  onClose,
-}: {
-  chatId: string
-  threadId: string
-  observation: Observation
-  hidden: boolean
-  quote: ReactNode
-  onClose: () => void
-}) {
-  const host = useContext(PanelHostContext)
-  const headingId = useId()
-  if (host === null) return null
-  return createPortal(
-    <DockPanel
-      panelKey="observation-thread"
-      labelledBy={headingId}
-      size={{
-        kind: "observation-discussion",
-        name: "the thread",
-        initial: discussionWidth,
-      }}
-      stacked="container"
-      hidden={hidden}
-      onKeyDown={closeOnEscape(onClose)}
-    >
-      <ThreadView
-        chatId={chatId}
-        threadId={threadId}
-        placement="pane"
-        place={{ kind: "observation", observationId: observation.id }}
-        parentLabel={plainTitle(observation.title)}
-        headingId={headingId}
-        quote={quote}
-        onClose={onClose}
-      />
+      {thread === null ? (
+        <>
+          <DockHeader
+            headingId={headingId}
+            headingRef={headingRef}
+            title="Discussion"
+            description={isPrivate ? "Only you" : "Everyone with access"}
+            onClose={onClose}
+            closeLabel="Close the discussion"
+          />
+          {children}
+        </>
+      ) : (
+        <ThreadSlot home={thread.home} />
+      )}
     </DockPanel>,
     host
   )

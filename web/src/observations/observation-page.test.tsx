@@ -1,7 +1,9 @@
+import { useState } from "react"
 import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { useThreadLayout } from "@/chat/thread/thread-layout"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { must } from "@/panels/must"
 import {
@@ -140,7 +142,11 @@ async function blockOnPage(id: string) {
   return must(document.querySelector(`[data-block-id="${id}"]`))
 }
 
-afterEach(() => localStorage.clear())
+afterEach(() => {
+  localStorage.clear()
+  vi.unstubAllGlobals()
+  useThreadLayout.setState(useThreadLayout.getInitialState())
+})
 
 describe("ObservationPage", () => {
   it("says a comment in a personal folder is for its owner only", async () => {
@@ -844,6 +850,14 @@ describe("the page header", () => {
   })
 })
 
+function HeldThreadPage({ opened }: { opened?: string }) {
+  const [threadId, setThreadId] = useState(opened)
+  return threadPage({
+    ...(threadId === undefined ? {} : { focusedThreadId: threadId }),
+    onThreadChange: (next) => setThreadId(next ?? undefined),
+  })
+}
+
 describe("block threads on the observation page", () => {
   const title = blockTitle(block())
 
@@ -866,18 +880,68 @@ describe("block threads on the observation page", () => {
     expect(onThreadChange).toHaveBeenCalledWith("m1")
   })
 
-  it("shows the focused thread beside the page and closes it", async () => {
+  it("shows a linked thread in the discussion's place, with a way back", async () => {
     fakeApi(heldThread)
-    const onThreadChange = vi.fn()
-    const { user } = await renderSignedIn(
-      threadPage({ focusedThreadId: "m1", onThreadChange }),
-      { url: "/o/o1?thread=m1" }
-    )
+    const { user } = await renderSignedIn(<HeldThreadPage opened="m1" />, {
+      url: "/o/o1?thread=m1",
+    })
     expect(await screen.findByText("Rolled payment back")).toBeVisible()
     expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
     expect(await blockOnPage("b1")).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Back to discussion" }))
+    const feed = await screen.findByRole("list", { name: "Discussion" })
+    expect(screen.queryByText("Rolled payment back")).toBeNull()
+    expect(
+      within(feed).getByRole("button", { name: `Open the thread on ${title}` })
+    ).toHaveFocus()
+  })
+
+  it("shows a thread beside the discussion and the page when all three fit", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    fakeApi(heldThread)
+    const { user } = await renderSignedIn(<HeldThreadPage />, { url: "/o/o1" })
+    await openDiscussion(user)
+    const line = await screen.findByRole("button", {
+      name: `Open the thread on ${title}`,
+    })
+    await user.click(line)
+    expect(await screen.findByText("Rolled payment back")).toBeVisible()
+    expect(line).toHaveAttribute("aria-current", "true")
+    expect(await blockOnPage("b1")).toBeVisible()
+
+    await user.click(screen.getByRole("button", { name: "Open in same pane" }))
+    const split = screen.getByRole("button", { name: "Open in split pane" })
+    expect(split).toHaveFocus()
+    expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
+    expect(await blockOnPage("b1")).toBeVisible()
+
+    await user.click(split)
+    expect(
+      await screen.findByRole("list", { name: "Discussion" })
+    ).toBeVisible()
     await user.click(screen.getByRole("button", { name: "Close thread" }))
-    expect(onThreadChange).toHaveBeenCalledWith(null)
+    expect(screen.queryByText("Rolled payment back")).toBeNull()
+    expect(screen.getByRole("list", { name: "Discussion" })).toBeVisible()
+  })
+
+  it("keeps an unsent comment while a thread is in the discussion's place", async () => {
+    fakeApi(heldThread)
+    const { user } = await renderSignedIn(<HeldThreadPage />, { url: "/o/o1" })
+    const panel = await openDiscussion(user)
+    await user.type(
+      await within(panel).findByPlaceholderText("Write a comment"),
+      "Half a thought"
+    )
+    useThreadLayout.setState({ layout: "same" })
+    await user.click(
+      screen.getByRole("button", { name: `Open the thread on ${title}` })
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Back to discussion" })
+    )
+    expect(await screen.findByPlaceholderText("Write a comment")).toHaveValue(
+      "Half a thought"
+    )
   })
 
   it("quotes the block's text above the thread", async () => {

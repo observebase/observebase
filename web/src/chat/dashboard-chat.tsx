@@ -12,6 +12,7 @@ import { Composer } from "@/conversation/composer"
 import { ungated } from "@/conversation/delivery"
 import { latestDashboardQuery } from "@/dashboards/queries"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { chatLink } from "@/lib/links"
 import type { Place } from "@/conversation/delivery"
 import { holdUnsentText } from "@/conversation/unsent-text"
@@ -52,6 +53,8 @@ type Props = {
   chatId: string | undefined
   onOpenChat: OpenChat
   panel?: ChatPanel | null
+  openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
 }
 
 function useDashboardChats(dashboardId: string) {
@@ -74,6 +77,8 @@ export function DashboardChat({
   chatId,
   onOpenChat,
   panel = null,
+  openThreadId,
+  place,
 }: Props) {
   const fresh = chatId === newChatId
   const mayAsk = useMayAsk(dashboardId)
@@ -177,6 +182,9 @@ export function DashboardChat({
                 asks={!elsewhere && mayAsk}
                 panel={elsewhere ? null : panel}
                 justStarted={openId === startedId}
+                inDashboard
+                openThreadId={openThreadId}
+                place={place}
               />
             )}
             {open.data !== undefined && elsewhere ? (

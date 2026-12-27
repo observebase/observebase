@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -12,15 +13,20 @@ import { Link } from "@tanstack/react-router"
 
 import { EditorBoundary } from "@/activity/editor-boundary"
 import { loadProblemText } from "@/api/errors"
+import { OpenThread, useThreadHome } from "@/chat/thread/open-thread"
+import { threadLineOf } from "@/chat/thread/thread-line-element"
+import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import { plainTitle } from "@/comments/plain-title"
 import { useThreads, type ThreadWithMessages } from "@/comments/thread-queries"
-import { isNarrow } from "@/components/dock/card-width"
+import { editWidth, isNarrow } from "@/components/dock/card-width"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { LoadProblem } from "@/components/load-problem"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDatasources } from "@/datasources/queries"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
+import { useFeedKeeper } from "@/lib/feed-place"
 import { observationsLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { guardLoad } from "@/panels/renderer-load"
@@ -43,7 +49,7 @@ import {
   useBlockInspectState,
 } from "./blocks/block-inspect"
 import { PageRangeContext } from "./blocks/block-data"
-import { DiscussionPanel, ThreadPanel } from "./discussion-panel"
+import { DiscussionPanel } from "./discussion-panel"
 import { observationIsMissing } from "./errors"
 import { FollowUps } from "./follow-ups"
 import { MovePanel } from "./move-panel"
@@ -110,7 +116,8 @@ function ObservationNotFound() {
 
 type RcaControl = { open: boolean; onOpenChange: (open: boolean) => void }
 
-type FocusTarget = "discussion" | "discussion-button" | "history-button"
+type FocusTarget =
+  "discussion" | "discussion-button" | "history-button" | { lineOf: string }
 
 function LoadedObservation({
   envelope,
@@ -159,7 +166,10 @@ function LoadedObservation({
   const page = useRef<PageHandle>(null)
   const discussionButton = useRef<HTMLButtonElement>(null)
   const historyButton = useRef<HTMLButtonElement>(null)
+  const discussionHeadingId = useId()
   const discussionHeading = useRef<HTMLHeadingElement>(null)
+  const threadHome = useThreadHome()
+  const feedPlace = useFeedKeeper(observation.id)
   const moreButton = useRef<HTMLButtonElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
   useObservationLive(observation)
@@ -194,6 +204,15 @@ function LoadedObservation({
   )
   const inspecting = inspect.block !== undefined
   const discussionShown = discussionOpen || focusedThreadId !== undefined
+  const placement = useThreadPlacement({
+    otherPanels: [editing === null ? rightPanelMin : editWidth.min],
+  })
+  const thread =
+    chatId === null || focusedThreadId === undefined || historyOpen
+      ? null
+      : { chatId, threadId: focusedThreadId }
+  const threadBeside = discussionOpen && placement.at === "beside"
+  const threadInPanel = threadBeside ? undefined : thread?.threadId
   const sideHidden =
     rca.open || moving || picking || inspecting || editing !== null
   const replaceEditor = useCallback((replace: () => void) => {
@@ -247,7 +266,11 @@ function LoadedObservation({
     if (target === "discussion") discussionHeading.current?.focus()
     if (target === "discussion-button") discussionButton.current?.focus()
     if (target === "history-button") historyButton.current?.focus()
-  }, [discussionShown, historyOpen])
+    if (target !== null && typeof target === "object") {
+      const line = threadLineOf(target.lineOf) ?? discussionHeading.current
+      line?.focus()
+    }
+  }, [discussionShown, historyOpen, threadInPanel])
 
   const revealed = useCallback(() => setReveal(null), [])
   const showBlock = useCallback(
@@ -277,28 +300,33 @@ function LoadedObservation({
       const blockId = threads.find((entry) => entry.thread.id === threadId)
         ?.thread.block_id
       setHoveredThread(null)
+      if (!threadBeside) focusNext.current = "discussion"
       if (blockId !== null && blockId !== undefined) {
         setReveal({ id: blockId, focus: false })
       }
       onThreadChange(threadId)
     },
-    [threads, onThreadChange]
+    [threads, threadBeside, onThreadChange]
   )
 
   function closeDiscussion() {
-    focusNext.current = "discussion-button"
+    focusNext.current = thread === null ? "discussion-button" : "discussion"
     setDiscussionOpen(false)
-    if (focusedThreadId !== undefined) onThreadChange(null)
+    if (thread === null && focusedThreadId !== undefined) onThreadChange(null)
   }
 
-  function closeThread() {
-    focusNext.current = discussionOpen ? "discussion" : "discussion-button"
+  function backToDiscussion() {
+    if (focusedThreadId === undefined) return
+    focusNext.current = { lineOf: focusedThreadId }
+    setDiscussionOpen(true)
     onThreadChange(null)
   }
 
   function toggleDiscussion() {
     if (discussionShown) {
-      closeDiscussion()
+      focusNext.current = "discussion-button"
+      setDiscussionOpen(false)
+      if (focusedThreadId !== undefined) onThreadChange(null)
       return
     }
     focusNext.current = "discussion"
@@ -360,55 +388,9 @@ function LoadedObservation({
       onAdded={added}
       threads={threadsByBlock}
       highlightedBlockId={highlightedBlockId}
-      onOpenThread={onThreadChange}
+      onOpenThread={openThread}
     />
   )
-
-  let side = null
-  if (!historyOpen && focusedThreadId !== undefined && chatId !== null) {
-    side = (
-      <ThreadPanel
-        key={focusedThreadId}
-        chatId={chatId}
-        threadId={focusedThreadId}
-        observation={observation}
-        hidden={sideHidden}
-        quote={
-          openBlock === undefined ? null : <BlockQuote block={openBlock} />
-        }
-        onClose={closeThread}
-      />
-    )
-  } else if (!historyOpen && discussionShown) {
-    side = (
-      <DiscussionPanel
-        isPrivate={isPrivate}
-        hidden={sideHidden}
-        headingRef={discussionHeading}
-        onClose={closeDiscussion}
-      >
-        <ObservationDiscussion
-          observation={observation}
-          folderTitle={envelope.folder.title}
-          personal={isPrivate}
-          canAdd={canAdd}
-          canEdit={permissions.edit}
-          focusedThreadId={focusedThreadId}
-          draft={{ value: draft, onChange: setDraft }}
-          composerFocus={{
-            wanted: composerWanted,
-            onFocused: () => setComposerWanted(false),
-          }}
-          about={about}
-          onAboutRemoved={() => setAbout(null)}
-          onShowBlock={onShowBlock}
-          onAdded={addedFromDiscussion}
-          onOpenThread={openThread}
-          onHoverThread={setHoveredThread}
-        />
-      </DiscussionPanel>
-    )
-  }
 
   return (
     <>
@@ -462,7 +444,7 @@ function LoadedObservation({
                         canComment={permissions.comment}
                         threads={threadsByBlock}
                         highlightedBlockId={highlightedBlockId}
-                        onOpenThread={onThreadChange}
+                        onOpenThread={openThread}
                         reveal={reveal}
                         onRevealed={revealed}
                         panels={panels}
@@ -494,7 +476,75 @@ function LoadedObservation({
           ) : null}
         </div>
       </PageRangeContext>
-      {side}
+      {discussionShown && !historyOpen ? (
+        <DiscussionPanel
+          isPrivate={isPrivate}
+          hidden={sideHidden}
+          headingId={discussionHeadingId}
+          headingRef={discussionHeading}
+          thread={
+            threadInPanel === undefined
+              ? null
+              : {
+                  home: threadHome,
+                  fillsScreen: placement.at === "phone",
+                  onBack: backToDiscussion,
+                }
+          }
+          onClose={closeDiscussion}
+        >
+          <ObservationDiscussion
+            observation={observation}
+            folderTitle={envelope.folder.title}
+            personal={isPrivate}
+            canAdd={canAdd}
+            canEdit={permissions.edit}
+            focusedThreadId={focusedThreadId}
+            place={feedPlace}
+            draft={{ value: draft, onChange: setDraft }}
+            composerFocus={{
+              wanted: composerWanted,
+              onFocused: () => setComposerWanted(false),
+            }}
+            about={about}
+            onAboutRemoved={() => setAbout(null)}
+            onShowBlock={onShowBlock}
+            onAdded={addedFromDiscussion}
+            onOpenThread={openThread}
+            onHoverThread={setHoveredThread}
+          />
+        </DiscussionPanel>
+      ) : null}
+      {thread === null ? null : (
+        <OpenThread
+          {...thread}
+          place={{
+            kind: "observation",
+            observationId: observation.id,
+            ...thread,
+          }}
+          placement={
+            discussionOpen
+              ? placement
+              : {
+                  at: placement.at === "phone" ? "phone" : "instead",
+                  foldsSidebar: false,
+                  canSwitch: false,
+                }
+          }
+          parentLabel={plainTitle(observation.title)}
+          quote={
+            openBlock === undefined ? null : <BlockQuote block={openBlock} />
+          }
+          card={{
+            home: threadHome,
+            back: { label: "Back to discussion", onBack: backToDiscussion },
+            headingId: discussionHeadingId,
+            headingRef: discussionHeading,
+          }}
+          onClose={() => onThreadChange(null)}
+        />
+      )}
       {picking ? (
         <PanelPicker
           observation={observation}

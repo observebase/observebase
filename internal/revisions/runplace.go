@@ -29,7 +29,7 @@ func placeRun(ctx context.Context, q *dbsqlc.Queries, p newRun, id, requesterID 
 		thread, err := placeChatTurn(ctx, q, p, origin, message)
 		return runPlace{conversation: p.chat, message: message, thread: thread}, err
 	case posted:
-		message, thread, err := insertPost(ctx, q, post, p, origin, requesterID)
+		message, thread, err := insertPost(ctx, q, post, p, origin)
 		return runPlace{conversation: post.ConversationID, message: message, thread: thread}, err
 	case p.thread.conversation.Valid:
 		return runPlace{conversation: p.thread.conversation, message: p.thread.message, thread: p.thread.id}, nil

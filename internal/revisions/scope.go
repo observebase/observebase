@@ -328,27 +328,30 @@ func (s *Service) SetChatScope(ctx context.Context, by auth.Principal, id pgtype
 	})
 }
 
-func (s *Service) inheritChatScope(ctx context.Context, by auth.Principal, req *StartRequest) error {
+func (s *Service) inheritChat(ctx context.Context, by auth.Principal, req *StartRequest) (context.Context, error) {
 	if req.ChatID == nil || req.newChat() {
-		return nil
+		return ctx, nil
 	}
 	chatID, err := db.ParseUUID(*req.ChatID)
 	if err != nil {
-		return nil
+		return ctx, nil
 	}
 	ownerID, err := db.ParseUUID(by.ID)
 	if err != nil {
-		return fmt.Errorf("chat owner id: %w", err)
+		return ctx, fmt.Errorf("chat owner id: %w", err)
 	}
-	raw, err := s.db.Queries().GetOwnChatScope(ctx, dbsqlc.GetOwnChatScopeParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID})
+	chat, err := s.db.Queries().GetOwnChatScope(ctx, dbsqlc.GetOwnChatScopeParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return nil
+		return ctx, nil
 	case err != nil:
-		return fmt.Errorf("read the chat scope: %w", err)
+		return ctx, fmt.Errorf("read the chat scope: %w", err)
 	}
-	req.inherit(decodeScope(raw))
-	return nil
+	req.inherit(decodeScope(chat.Scope))
+	if !chat.AgentID.Valid {
+		return ctx, nil
+	}
+	return s.askTheChatsAgent(ctx, by, req, AgentPick{Kind: chat.AgentKind.String, ID: chat.AgentID.String()})
 }
 
 func (r *StartRequest) inherit(scope Scope) {

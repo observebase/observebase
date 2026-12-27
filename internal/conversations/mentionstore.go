@@ -17,7 +17,7 @@ import (
 	"github.com/observebase/observebase/internal/revisions"
 )
 
-func (s *Service) recordMentions(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, on Target, messageID pgtype.UUID, parsed, already []Mention) ([]Mention, error) {
+func (s *Service) recordMentions(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, on Target, messageID pgtype.UUID, parsed, already []Mention, runnable runnableAgents) ([]Mention, error) {
 	agents, err := s.agentRowsOf(ctx, q, parsed)
 	if err != nil {
 		return nil, err
@@ -35,7 +35,7 @@ func (s *Service) recordMentions(ctx context.Context, q *dbsqlc.Queries, by auth
 		case mentionAgent:
 			params.Agent = pgtype.Text{String: m.Agent, Valid: true}
 		case mentionMCP, mentionServiceAccount, mentionA2A, mentionCustom:
-			agent, err := s.agentMentionParams(ctx, q, by, m, &params)
+			agent, err := agentMentionParams(ctx, q, by, m, &params, runnable)
 			if err != nil {
 				return nil, err
 			}
@@ -75,7 +75,7 @@ type mentionRow struct {
 	Name             string      `json:"name"`
 }
 
-func (s *Service) agentMentionParams(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, m Mention, params *mentionRow) (Mention, error) {
+func agentMentionParams(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, m Mention, params *mentionRow, runnable runnableAgents) (Mention, error) {
 	switch m.Kind() {
 	case mentionMCP:
 		name, err := mentionableGrant(ctx, q, by, m)
@@ -96,8 +96,12 @@ func (s *Service) agentMentionParams(ctx context.Context, q *dbsqlc.Queries, by 
 		m.Name = capName(name)
 		params.ServiceAccountID, params.Name = m.ServiceAccountID, m.Name
 		return m, mentionedAgent(ctx, q, revisions.AssignServiceAccount, m.ServiceAccountID)
-	case mentionCustom:
-		name, err := s.mentionableSaved(ctx, q, by, m, true)
+	}
+	if !runnable[assigneeOf(m)] {
+		return m, errInvalidMention
+	}
+	if m.Kind() == mentionCustom {
+		name, err := mentionableSaved(ctx, q, m)
 		if err != nil {
 			return m, err
 		}
@@ -105,7 +109,7 @@ func (s *Service) agentMentionParams(ctx context.Context, q *dbsqlc.Queries, by 
 		params.CustomAgentID, params.Name = m.CustomAgentID, m.Name
 		return m, nil
 	}
-	name, err := s.mentionableA2A(ctx, q, by, m, true)
+	name, err := mentionableA2A(ctx, q, m, true)
 	if err != nil {
 		return m, err
 	}

@@ -9,6 +9,7 @@ import { observationKeys } from "@/api/keys"
 import { useDatasources } from "@/datasources/queries"
 import { foldersQuery } from "@/folders/queries"
 import { DiscussionFeed } from "@/discussion/discussion"
+import type { FeedKeeper } from "@/lib/feed-place"
 
 import { snapshotIdOf, snapshotQuery } from "./blocks/block-data"
 import {
@@ -39,6 +40,7 @@ type Props = {
   onAdded: (blockId: string) => void
   onOpenThread: (threadId: string) => void
   onHoverThread: (threadId: string | null) => void
+  place: FeedKeeper
 }
 
 type FrozenPanel = { id: string; panel: { [key: string]: unknown } }
@@ -120,6 +122,7 @@ export function ObservationDiscussion({
   onAdded,
   onOpenThread,
   onHoverThread,
+  place,
 }: Props) {
   const datasources = useDatasources()
   const events = useChangeEvents(observation)
@@ -168,7 +171,9 @@ export function ObservationDiscussion({
         onShow: onShowBlock,
         thread: { onOpen: onOpenThread, onHover: onHoverThread },
       }}
-      {...(focusedThreadId === undefined ? {} : { focusedThreadId })}
+      focusedThreadId={focusedThreadId}
+      openThreadId={focusedThreadId}
+      place={place}
       {...(about === null
         ? {}
         : {

@@ -30,7 +30,7 @@ const (
 
 	descReadChat = "Read one of your chats, or as a Superuser anyone's read only, as messages, newest first, 50 per page by default. A thread's replies are left out; each message's thread gives how many there are, when the last came, whether it was resolved and its digest. run is the run that wrote the message, else the latest run it started. Page back with next_cursor; total_count counts every top-level message, on the first page only, and is null on later ones. Another user's private chat for anyone but a Superuser, an archived chat or an unknown id answers not_found."
 
-	descOpenChat = "Open a new private chat with the built-in agent about a subject: home, a dashboard, an observation, a proposal or a custom agent, with the id of the dashboard, observation, proposal or custom agent. The chat has no turns yet; ask in it with post_message and this chat's id as chat_id. A subject you cannot see answers not_found. Returns the chat as get_chat does."
+	descOpenChat = "Open a private chat about a subject: home, a dashboard, an observation, a proposal or a custom agent, with the id of the dashboard, observation, proposal or custom agent. The built-in agent answers in it, and each call opens a new chat. You have one chat with each custom agent: a call returns that chat, or opens it, and the custom agent answers in it. Ask in it with post_message and this chat's id as chat_id. A subject you cannot see answers not_found. Returns the chat as get_chat does."
 
 	descSetChatState = "Pin, archive, mark read or mute one of your chats for yourself; send at least one of pinned, archived, read and muted, each true or false, and a field left out stays as it is. Pinned keeps it at the top of list_chats, archived takes it out of your lists (for a private chat every request in it too, and archived false brings it back), read marks it read now or unread, and muted dims it in the web app without changing the inbox. You may change a private chat you own, and a shared chat you took part in. A Superuser who can read someone else's private chat gets chat_read_only, anyone else and an unknown id not_found. A service-account key may only pin or archive a private chat it owns; read, muted and a shared chat answer user_session_required. Returns the chat id with pinned_at, archived_at, read_at and muted as they are for you."
 
@@ -354,9 +354,12 @@ func (r *Registry) openChat(ctx context.Context, input json.RawMessage) (Result,
 		return res, nil
 	}
 	principal, _ := auth.FromContext(ctx)
-	raw, err := r.deps.Runs.OpenChat(ctx, principal, opening)
+	raw, created, err := r.deps.Runs.OpenChat(ctx, principal, opening)
 	if err != nil {
 		return runFailure(ctx, err)
+	}
+	if !created {
+		return success("Returned your chat with the agent", raw), nil
 	}
 	return success("Opened a chat", raw), nil
 }

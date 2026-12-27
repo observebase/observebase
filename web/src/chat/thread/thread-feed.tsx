@@ -22,6 +22,8 @@ import {
   type ObservebaseRequest,
 } from "@/observebase/queries"
 
+import { useFeedKeeper } from "@/lib/feed-place"
+
 import { useChatScroll } from "../chat-scroll"
 import { SendQueuedNowButton } from "@/observebase/request-actions"
 import { ChatMessageRow } from "../chat-message-row"
@@ -242,6 +244,7 @@ function PostedReply({
 export function ThreadFeed({
   chatId,
   threadId,
+  layout,
   state,
   queued,
   onCite,
@@ -249,6 +252,7 @@ export function ThreadFeed({
 }: {
   chatId: string
   threadId: string
+  layout: string
   state: ThreadState
   queued: QueuedTurn | null
   onCite: CiteEvidence
@@ -276,7 +280,8 @@ export function ThreadFeed({
   if (root !== undefined && replies.isLoaded && target === null) {
     setTarget(count === 0 ? root.id : "")
   }
-  const { pinToEnd } = useChatScroll(list, target)
+  const place = useFeedKeeper(threadId)
+  const { pinToEnd } = useChatScroll(list, target, { place, layout })
   const ownReply = [...chatPosted, ...posted].findLast((message) =>
     isOwnMessage(message.actor, principal.id)
   )?.id

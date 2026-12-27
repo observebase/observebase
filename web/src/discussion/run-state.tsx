@@ -75,13 +75,12 @@ export function FailedRun({ runId }: { runId: string }) {
             retry.mutate(undefined, {
               onError: (cause) =>
                 toast.error(describeSubmitError(cause).message),
-              onSettled: () =>
-                Promise.all([
-                  queryClient.invalidateQueries({ queryKey: threadKeys.all }),
-                  queryClient.invalidateQueries({
-                    queryKey: observebaseKeys.request(runId),
-                  }),
-                ]),
+              onSettled: () => {
+                void queryClient.invalidateQueries({ queryKey: threadKeys.all })
+                void queryClient.invalidateQueries({
+                  queryKey: observebaseKeys.request(runId),
+                })
+              },
             })
           }
         >

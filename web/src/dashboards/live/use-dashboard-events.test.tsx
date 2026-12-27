@@ -3,6 +3,7 @@ import { Toaster } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dashboardKeys } from "@/api/keys"
+import { refreshSession } from "@/lib/auth"
 import { must } from "@/panels/must"
 import { FakeEventSource } from "@/test/fake-event-source"
 import {
@@ -230,6 +231,20 @@ describe("the dashboard event stream", () => {
     expect(stream()).not.toBe(first)
     emit("ready", { dashboard_id: "dash1", latest_version: 3 })
     expect(screen.getByText("status: live")).toBeInTheDocument()
+  })
+
+  it("drops the last person's data when it reconnects as another person", async () => {
+    let signedIn = session("editor")
+    const { queryClient } = await live({ "GET /auth/session": () => signedIn })
+    await refreshSession()
+    queryClient.setQueryData(["observation"], "read by Ada")
+    const dev = { ...signedIn.principal, id: "u2", name: "Dev" }
+    signedIn = { ...signedIn, principal: dev }
+    const dropped = stream()
+    dropped.readyState = FakeEventSource.CLOSED
+    act(() => dropped.onerror?.())
+    await settle()
+    expect(queryClient.getQueryData(["observation"])).toBeUndefined()
   })
 
   it("stops retrying when the session has ended", async () => {

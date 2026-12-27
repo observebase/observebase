@@ -823,6 +823,7 @@ type Notification struct {
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
 	AlertIds      []pgtype.UUID
+	QuestionID    pgtype.UUID
 }
 
 type OauthClient struct {
@@ -1238,6 +1239,23 @@ type RunOutput struct {
 	PlacedByID  pgtype.UUID
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type RunQuestion struct {
+	WorkspaceID    pgtype.UUID
+	ID             pgtype.UUID
+	RunID          pgtype.UUID
+	MessageID      pgtype.UUID
+	State          string
+	Questions      []byte
+	Answers        []byte
+	Reply          pgtype.Text
+	Conversation   []byte
+	AskedAt        pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	SettledAt      pgtype.Timestamptz
+	AnsweredByID   pgtype.UUID
+	AnsweredByName pgtype.Text
 }
 
 type RunText struct {

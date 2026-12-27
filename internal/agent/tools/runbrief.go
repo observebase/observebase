@@ -52,6 +52,22 @@ type BriefRequest struct {
 	KindChanges []string `json:"kind_changes"`
 
 	StartsThreads bool `json:"starts_threads"`
+
+	MayAsk    bool            `json:"may_ask"`
+	Questions []BriefQuestion `json:"questions"`
+}
+
+type BriefQuestion struct {
+	State         revisions.QuestionState    `json:"state"`
+	Questions     []revisions.Question       `json:"questions"`
+	Answers       []revisions.QuestionAnswer `json:"answers"`
+	Reply         *string                    `json:"reply"`
+	AnsweredBy    *string                    `json:"answered_by"`
+	WaitedSeconds int                        `json:"waited_seconds"`
+}
+
+type BriefResume struct {
+	Conversation []byte `json:"conversation"`
 }
 
 type BriefZone struct {

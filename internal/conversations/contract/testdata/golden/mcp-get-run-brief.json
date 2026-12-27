@@ -49,6 +49,7 @@
       "from": null,
       "investigation": false,
       "kind_changes": [],
+      "may_ask": false,
       "mode": "investigate",
       "panel_id": null,
       "pointer": {
@@ -58,6 +59,7 @@
         "thread_ask": true
       },
       "prompt": "check the payment errors",
+      "questions": [],
       "services": [],
       "source": "investigate",
       "starts_threads": false,
@@ -183,5 +185,6 @@
     "withheld": false
   },
   "build": null,
-  "reason": ""
+  "reason": "",
+  "resume": null
 }

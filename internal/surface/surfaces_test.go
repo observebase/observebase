@@ -270,7 +270,7 @@ func leafCommands(root *cobra.Command) map[string]bool {
 	return leaves
 }
 
-var notTools = map[string]string{"run_refusal": "a field of open_thread's result", "check_existing_first": "the code of a create that find_existing must come before"}
+var notTools = map[string]string{"ask_on": "a field of an answer", "run_refusal": "a field of open_thread's result", "check_existing_first": "the code of a create that find_existing must come before"}
 
 func TestTheObservebaseGuideNamesOnlyToolsAndCommandsThatExist(t *testing.T) {
 	t.Parallel()

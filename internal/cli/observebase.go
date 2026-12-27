@@ -59,6 +59,8 @@ type agentRequest struct {
 	BlockID       *string         `json:"block_id"`
 
 	AllowedActions []string `json:"allowed_actions"`
+
+	Question *runQuestion `json:"question"`
 }
 
 type runAssignee struct {
@@ -549,7 +551,7 @@ func poll(ctx context.Context, c *client, progress *requestProgress, id string, 
 				return nil, agentRequest{}, err
 			}
 			progress.update(pollCtx, envelope.Request)
-			if !runInFlight(envelope.Request.State) {
+			if !runInFlight(envelope.Request.State) || envelope.Request.asks() {
 				return data, envelope.Request, nil
 			}
 		}

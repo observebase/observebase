@@ -204,6 +204,32 @@ describe("catchUpWithSession", () => {
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
     expect(router.invalidate).toHaveBeenCalledOnce()
   })
+
+  async function whatIsLeftFor(next: object) {
+    const { catchUpWithSession } = await import("./session-sync")
+    const router = { invalidate: vi.fn(() => Promise.resolve()) }
+    const queryClient = testQueryClient()
+    answer(Response.json(signedIn), Response.json(next))
+    await auth.getSession()
+    queryClient.setQueryData(["observation"], "read by Ada")
+    catchUpWithSession(router, queryClient)
+    await vi.waitFor(() => expect(router.invalidate).toHaveBeenCalledOnce())
+    return queryClient.getQueryData(["observation"])
+  }
+
+  it("drops what the last person loaded when another person is signed in", async () => {
+    const dev = { ...ada, id: "u2", name: "Dev" }
+    expect(
+      await whatIsLeftFor({ authenticated: true, principal: dev })
+    ).toBeUndefined()
+  })
+
+  it("keeps loaded data on screen when only the person's role changed", async () => {
+    const viewer = { ...ada, role: "viewer" }
+    expect(
+      await whatIsLeftFor({ authenticated: true, principal: viewer })
+    ).toBe("read by Ada")
+  })
 })
 
 describe("reduceSession", () => {

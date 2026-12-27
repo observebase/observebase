@@ -45,10 +45,14 @@ func (s *Service) sweep(ctx context.Context, q *dbsqlc.Queries, savepoint db.Sav
 	if err != nil {
 		return fmt.Errorf("fail the runs of deleted dashboards: %w", err)
 	}
+	unanswered, err := endUnanswered(ctx, q)
+	if err != nil {
+		return err
+	}
 	for _, group := range []struct {
 		rows   []Run
 		action Action
-	}{{exhausted, ActionExhaust}, {settled, ActionSettle}, {expired, ActionExpire}, {orphaned, ActionExpire}} {
+	}{{exhausted, ActionExhaust}, {settled, ActionSettle}, {expired, ActionExpire}, {orphaned, ActionExpire}, {unanswered, ActionExpire}} {
 		for _, row := range group.rows {
 			if err := s.recordEnded(ctx, q, savepoint, row, group.action); err != nil {
 				return err

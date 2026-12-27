@@ -26,6 +26,7 @@ const (
 	RunQueued    = "queued"
 	RunRunning   = "running"
 	RunCanceling = "canceling"
+	RunWaiting   = "input_required"
 	RunSucceeded = "succeeded"
 	RunFailed    = "failed"
 	RunCanceled  = "canceled"
@@ -66,6 +67,7 @@ type Run struct {
 	State    string
 	At       time.Time
 	Error    string
+	Question string
 	Answer   *Answer
 	Links    []Link
 }
@@ -90,6 +92,7 @@ type Runs interface {
 	Get(ctx context.Context, id string, results bool) (Run, error)
 	List(ctx context.Context, q Query) (Page, error)
 	Cancel(ctx context.Context, id string) (Run, error)
+	Reply(ctx context.Context, id, text string) (Run, error)
 	Changes(ctx context.Context) (<-chan struct{}, func(), error)
 	SetPush(ctx context.Context, cfg serve.PushConfig) error
 	Push(ctx context.Context, taskID string) (serve.PushConfig, bool, error)
@@ -195,8 +198,22 @@ func (t *Tasks) Continue(ctx context.Context, m serve.Message) (serve.Task, erro
 	if m.ContextID != "" && m.ContextID != prior.ThreadID {
 		return serve.Task{}, serve.Invalid("contextId is not the context of taskId")
 	}
+	if prior.State == RunWaiting {
+		return t.reply(ctx, m)
+	}
 	m.ContextID = prior.ThreadID
 	return t.Start(ctx, m)
+}
+
+func (t *Tasks) reply(ctx context.Context, m serve.Message) (serve.Task, error) {
+	if m.Text == "" || len(m.Data) > 0 {
+		return serve.Task{}, serve.Invalid("the task waits for an answer: send it as a text part alone")
+	}
+	run, err := t.runs.Reply(ctx, m.TaskID, m.Text)
+	if err != nil {
+		return serve.Task{}, err
+	}
+	return taskOf(run), nil
 }
 
 func (t *Tasks) Get(ctx context.Context, taskID string) (serve.Task, error) {
@@ -390,11 +407,12 @@ func pushOf(cfg serve.PushConfig) (serve.PushConfig, error) {
 }
 
 var runStates = map[a2a.State][]string{
-	a2a.StateSubmitted: {RunQueued},
-	a2a.StateWorking:   {RunRunning, RunCanceling},
-	a2a.StateCompleted: {RunSucceeded},
-	a2a.StateFailed:    {RunFailed},
-	a2a.StateCanceled:  {RunCanceled},
+	a2a.StateSubmitted:     {RunQueued},
+	a2a.StateWorking:       {RunRunning, RunCanceling},
+	a2a.StateInputRequired: {RunWaiting},
+	a2a.StateCompleted:     {RunSucceeded},
+	a2a.StateFailed:        {RunFailed},
+	a2a.StateCanceled:      {RunCanceled},
 }
 
 func stateOf(run string) a2a.State {
@@ -403,6 +421,8 @@ func stateOf(run string) a2a.State {
 		return a2a.StateSubmitted
 	case RunRunning, RunCanceling:
 		return a2a.StateWorking
+	case RunWaiting:
+		return a2a.StateInputRequired
 	case RunSucceeded:
 		return a2a.StateCompleted
 	case RunCanceled:
@@ -420,6 +440,8 @@ func taskOf(run Run) serve.Task {
 	switch {
 	case run.State == RunFailed:
 		task.Message = run.Error
+	case run.State == RunWaiting:
+		task.Message = run.Question
 	case run.Answer != nil:
 		task.Message = run.Answer.Title
 	}

@@ -564,15 +564,19 @@ func (q *Queries) ThreadRoots(ctx context.Context, ids []pgtype.UUID) ([]ThreadR
 }
 
 const threadsWithAWaitingRun = `-- name: ThreadsWithAWaitingRun :many
-SELECT t.id AS thread_id, t.agent_id AS agent_id
+SELECT t.id AS thread_id, r.agent_id, r.requested_by_kind, r.requested_by_id, w.asks_requester
 FROM messages t
-JOIN runs r ON r.conversation_id = t.conversation_id AND r.thread_id = t.id AND r.agent_id = t.agent_id
-WHERE t.id = ANY($1::uuid[]) AND t.thread_id IS NULL AND t.kind = 'message' AND t.agent_id IS NOT NULL AND r.state = 'input_required'
+JOIN runs r ON r.conversation_id = t.conversation_id AND r.thread_id = t.id
+CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM run_questions q WHERE q.run_id = r.id AND q.state = 'open') AS asks_requester) w
+WHERE t.id = ANY($1::uuid[]) AND t.thread_id IS NULL AND t.kind = 'message' AND r.state = 'input_required' AND (w.asks_requester OR r.agent_id = t.agent_id)
 `
 
 type ThreadsWithAWaitingRunRow struct {
-	ThreadID pgtype.UUID
-	AgentID  pgtype.UUID
+	ThreadID        pgtype.UUID
+	AgentID         pgtype.UUID
+	RequestedByKind string
+	RequestedByID   pgtype.UUID
+	AsksRequester   bool
 }
 
 func (q *Queries) ThreadsWithAWaitingRun(ctx context.Context, threadIds []pgtype.UUID) ([]ThreadsWithAWaitingRunRow, error) {
@@ -584,7 +588,13 @@ func (q *Queries) ThreadsWithAWaitingRun(ctx context.Context, threadIds []pgtype
 	var items []ThreadsWithAWaitingRunRow
 	for rows.Next() {
 		var i ThreadsWithAWaitingRunRow
-		if err := rows.Scan(&i.ThreadID, &i.AgentID); err != nil {
+		if err := rows.Scan(
+			&i.ThreadID,
+			&i.AgentID,
+			&i.RequestedByKind,
+			&i.RequestedByID,
+			&i.AsksRequester,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

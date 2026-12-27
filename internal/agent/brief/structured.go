@@ -51,6 +51,7 @@ func structuredRequest(t Task) tools.BriefRequest {
 		DatasourceUIDs: names(t.Datasources), Services: names(t.Services),
 		Context:  contextOf(t.Context),
 		BuildNew: t.BuildNew, KindChanges: names(t.KindChanges), StartsThreads: t.StartsThreads,
+		MayAsk: t.MayAsk, Questions: append([]tools.BriefQuestion{}, t.Questions...),
 	}
 }
 

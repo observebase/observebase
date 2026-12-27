@@ -15,7 +15,7 @@ SELECT f.trigger_kind, f.fired_at, f.summary, f.hop
 FROM agent_trigger_firings f WHERE f.id = @id;
 
 -- name: ListThreadLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions,
        CASE WHEN m.kind = 'run' AND m.run_id IS NOT NULL AND NOT run_answer_kept_with_admins(m.run_id, '{}')
@@ -64,7 +64,7 @@ ORDER BY m.created_at DESC, m.id DESC
 LIMIT 1;
 
 -- name: ListChatLayerMessages :many
-SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
+SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
 FROM messages m

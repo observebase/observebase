@@ -55,6 +55,16 @@ func alertMessage(alerts []dbsqlc.Alert, total int, base *url.URL) message {
 	return message{subject: subject, text: text.String()}
 }
 
+func questionMessage(asked dbsqlc.GetNotifiedQuestionRow, base *url.URL) message {
+	subject := asked.AgentName + " asked you a question"
+	text := subject + " and waits for your answer.\n" +
+		"If nobody answers by " + asked.ExpiresAt.Time.UTC().Format("2006-01-02 15:04 UTC") + ", the run ends without a result.\n"
+	if base != nil {
+		text += "\nRead the question and answer it: " + links.Chat(base, asked.RunID.String()) + "\n"
+	}
+	return message{subject: subject, text: text + "\nYou get this email because you started the run.\n"}
+}
+
 func (m message) encode(from, to *mail.Address, id string, at time.Time) ([]byte, error) {
 	_, domain, found := strings.Cut(from.Address, "@")
 	if !found {

@@ -150,12 +150,14 @@ FROM messages
 WHERE conversation_id = @conversation_id AND author_kind = @author_kind AND author_id = @author_id AND client_id = @client_id::text;
 
 -- name: ReadWaitingQuestions :many
-SELECT r.thread_id::uuid AS thread_id, a.id AS agent_id, a.name AS agent_name, q.body AS text
+SELECT r.thread_id::uuid AS thread_id, a.id AS agent_id, a.name AS agent_name, a.kind AS agent_kind, r.requested_by_kind, r.requested_by_id, q.body AS text
 FROM runs r
-JOIN agents a ON a.workspace_id = r.workspace_id AND a.id = r.agent_id AND a.protocol = 'a2a'
+JOIN agents a ON a.workspace_id = r.workspace_id AND a.id = r.agent_id
 JOIN LATERAL (
   SELECT m.body FROM messages m
-  WHERE m.conversation_id = r.conversation_id AND m.thread_id = r.thread_id AND m.author_kind = 'agent' AND m.author_id = a.id AND m.state = 'sent'
+  WHERE m.conversation_id = r.conversation_id AND m.thread_id = r.thread_id AND m.state = 'sent'
+    AND CASE WHEN a.protocol = 'a2a' THEN m.author_kind = 'agent' AND m.author_id = a.id
+      ELSE m.id = (SELECT w.message_id FROM run_questions w WHERE w.run_id = r.id AND w.state = 'open') END
   ORDER BY m.created_at DESC, m.id DESC
   LIMIT 1
 ) q ON true

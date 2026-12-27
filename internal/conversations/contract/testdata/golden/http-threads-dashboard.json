@@ -23,6 +23,7 @@
       "id": "e2f57687-b3be-443d-a5b6-a0caea87ca4b",
       "is_root": true,
       "mentions": [],
+      "question": null,
       "reactions": [],
       "reply_to": null,
       "run": null,
@@ -52,6 +53,7 @@
       "id": "d81d9f69-dc4f-4fc5-a25e-6849e6c714df",
       "is_root": false,
       "mentions": [],
+      "question": null,
       "reactions": [],
       "reply_to": null,
       "run": null,
@@ -87,6 +89,7 @@
           "name": "observer"
         }
       ],
+      "question": null,
       "reactions": [],
       "reply_to": null,
       "run": {
@@ -202,6 +205,7 @@
       "id": "380a2a6d-c388-4566-a7ad-ea0395dddc0d",
       "is_root": false,
       "mentions": [],
+      "question": null,
       "reactions": [],
       "reply_to": null,
       "run": null,
@@ -237,6 +241,7 @@
           "name": "Cursor"
         }
       ],
+      "question": null,
       "reactions": [],
       "reply_to": null,
       "run": {

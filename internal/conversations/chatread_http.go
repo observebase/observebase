@@ -24,22 +24,23 @@ type chatMessagesJSON struct {
 }
 
 type chatMessageJSON struct {
-	ID        string                 `json:"id"`
-	ChatID    string                 `json:"chat_id"`
-	Kind      string                 `json:"kind"`
-	Body      string                 `json:"body"`
-	Actor     actor.JSON             `json:"actor"`
-	CreatedAt string                 `json:"created_at"`
-	EditedAt  *string                `json:"edited_at"`
-	Context   any                    `json:"context"`
-	Wake      *ChatMessageWake       `json:"wake"`
-	RunNow    bool                   `json:"run_now"`
-	Automated *automatedRunJSON      `json:"automated"`
-	Run       *chatMessageRunJSON    `json:"run"`
-	Thread    *chatMessageThreadJSON `json:"thread"`
-	Threads   []chatThreadRunJSON    `json:"threads"`
-	Result    *threadResultRef       `json:"result"`
-	Reactions []reactionJSON         `json:"reactions"`
+	ID        string                  `json:"id"`
+	ChatID    string                  `json:"chat_id"`
+	Kind      string                  `json:"kind"`
+	Body      string                  `json:"body"`
+	Actor     actor.JSON              `json:"actor"`
+	CreatedAt string                  `json:"created_at"`
+	EditedAt  *string                 `json:"edited_at"`
+	Context   any                     `json:"context"`
+	Wake      *ChatMessageWake        `json:"wake"`
+	RunNow    bool                    `json:"run_now"`
+	Automated *automatedRunJSON       `json:"automated"`
+	Run       *chatMessageRunJSON     `json:"run"`
+	Thread    *chatMessageThreadJSON  `json:"thread"`
+	Threads   []chatThreadRunJSON     `json:"threads"`
+	Result    *threadResultRef        `json:"result"`
+	Reactions []reactionJSON          `json:"reactions"`
+	Question  *revisions.QuestionView `json:"question"`
 }
 
 type chatThreadRunJSON struct {
@@ -129,7 +130,7 @@ func NewChatMessagesJSON(p ChatMessagesPage) any {
 	for _, m := range p.Messages {
 		j := chatMessageJSON{
 			ID: m.ID, ChatID: m.ChatID, Kind: m.Kind, Body: m.Body, Actor: m.Author.JSON(), CreatedAt: httpapi.FormatTime(m.CreatedAt),
-			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Reactions: newReactionsJSON(m.Reactions),
+			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
 		}
 		if a := m.Automated; a != nil {
 			j.Automated = &automatedRunJSON{Trigger: a.Trigger, State: httpapi.OptionalString(a.State), ResultHidden: a.ResultHidden}

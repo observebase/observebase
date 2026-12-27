@@ -439,6 +439,7 @@ func RequestOf(row Run) Request {
 
 		BuildNew: row.Input.BuildNew,
 		KindOpen: row.Input.KindOpen && !row.ContinuesID.Valid,
+		MayAsk:   row.mayAsk(scope.Agent),
 	}
 }
 

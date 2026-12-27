@@ -40,6 +40,61 @@ func (q *Queries) InboxAccessRequestNotes(ctx context.Context, ids []pgtype.UUID
 	return items, nil
 }
 
+const inboxAgentQuestions = `-- name: InboxAgentQuestions :many
+SELECT q.run_id, m.body
+FROM run_questions q
+JOIN messages m ON m.id = q.message_id AND m.state = 'sent'
+JOIN conversations c ON c.id = m.conversation_id
+LEFT JOIN messages root ON root.id = coalesce(m.thread_id, m.id)
+WHERE q.run_id = ANY($1::uuid[]) AND q.state = 'open'
+  AND ((c.visibility = 'private' AND c.owner_kind = 'user' AND c.owner_id = $2::uuid)
+    OR (c.visibility = 'shared' AND ($3::boolean OR (
+      coalesce(root.refs #>> '{anchor,kind}', '') <> 'answer' AND root.refs #> '{anchor,finding_id}' IS NULL
+      AND coalesce(
+        (SELECT d.folder_id FROM live_dashboards d WHERE d.id = c.dashboard_id),
+        (SELECT o.folder_id FROM live_observations o WHERE o.id = c.observation_id),
+        (SELECT d.folder_id FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id WHERE p.id = c.proposal_id),
+        (SELECT f.id FROM folders f WHERE f.general AND c.subject_kind = 'home')
+      ) = ANY($4::uuid[])))))
+`
+
+type InboxAgentQuestionsParams struct {
+	RunIds       []pgtype.UUID
+	ReaderID     pgtype.UUID
+	ReadsPrivate bool
+	Folders      []pgtype.UUID
+}
+
+type InboxAgentQuestionsRow struct {
+	RunID pgtype.UUID
+	Body  string
+}
+
+func (q *Queries) InboxAgentQuestions(ctx context.Context, arg InboxAgentQuestionsParams) ([]InboxAgentQuestionsRow, error) {
+	rows, err := q.db.Query(ctx, inboxAgentQuestions,
+		arg.RunIds,
+		arg.ReaderID,
+		arg.ReadsPrivate,
+		arg.Folders,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InboxAgentQuestionsRow
+	for rows.Next() {
+		var i InboxAgentQuestionsRow
+		if err := rows.Scan(&i.RunID, &i.Body); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const inboxObjectTitles = `-- name: InboxObjectTitles :many
 SELECT 'dashboard'::text AS kind, d.id AS id, d.title AS title FROM live_dashboards d
 WHERE d.id = ANY($1::uuid[]) AND ($2::boolean OR d.folder_id = ANY($3::uuid[]))
@@ -285,7 +340,7 @@ FROM (
     AND a.created_at >= now() - interval '30 days'
     AND (a.folder_id = ANY($4::uuid[])
       OR (a.folder_id IS NULL AND ($5::boolean OR (a.actor_kind = $6::text AND a.actor_id = $1::uuid))))
-    AND a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found')
+    AND a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found', 'run.input_requested')
     AND n.reason IS NOT NULL
     AND NOT coalesce(st.done, false)
     AND coalesce(st.unread, ic.user_id IS NULL OR (a.xid, a.seq) > (ic.read_xid, ic.read_seq))
@@ -332,7 +387,7 @@ WHERE NOT inbox_superseded(a, $1::uuid)
   AND a.created_at >= now() - interval '30 days'
   AND (a.folder_id = ANY($4::uuid[])
     OR (a.folder_id IS NULL AND ($5::boolean OR (a.actor_kind = $6::text AND a.actor_id = $1::uuid))))
-  AND ($7::boolean OR a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found'))
+  AND ($7::boolean OR a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found', 'run.input_requested'))
   AND (CASE WHEN $7::boolean
          THEN n.reason IS NOT NULL OR NOT (a.actor_kind = $6::text AND a.actor_id = $1::uuid)
          ELSE n.reason = ANY($8::text[])

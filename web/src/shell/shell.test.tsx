@@ -794,6 +794,17 @@ describe("account menu", () => {
     })
   })
 
+  it("drops loaded data when the person signs out", async () => {
+    const { user, router, queryClient } = app("/agents", signingOut())
+    const menu = await openMenu(user)
+    queryClient.setQueryData(["observation"], "read by Ada")
+    await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login")
+    })
+    expect(queryClient.getQueryData(["observation"])).toBeUndefined()
+  })
+
   it("says when signing out fails", async () => {
     const { user, router } = app(
       "/agents",

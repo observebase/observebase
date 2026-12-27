@@ -48,7 +48,7 @@ func toolByName(t *testing.T, r *Registry, name string) Tool {
 }
 
 func runShapes() []Run {
-	runs := []Run{{Mode: ModeCreate, ChatID: "c", KindChanges: []string{revisions.KindInvestigate}, StartsThreads: true}}
+	runs := []Run{{Mode: ModeCreate, ChatID: "c", KindChanges: []string{revisions.KindInvestigate}, StartsThreads: true, MayAsk: true}}
 	for _, mode := range []Mode{ModeCreate, ModeRevise, ModeSuggest, ModeInvestigate} {
 		runs = append(runs,
 			Run{Mode: mode},
@@ -132,7 +132,7 @@ func TestSurfacesDifferOnlyByNamedVariants(t *testing.T) {
 func TestToolsLeftOutOfRuns(t *testing.T) {
 	t.Parallel()
 	want := []string{
-		"apply_suggested_change", "backtest_agent_trigger", "cancel_run", "check_change", "claim_draft", "claim_model_list", "claim_run", "conclude_run", "continue_run",
+		"answer_question", "apply_suggested_change", "backtest_agent_trigger", "cancel_run", "check_change", "claim_draft", "claim_model_list", "claim_run", "conclude_run", "continue_run",
 		"create_agent_trigger", "create_custom_agent", "create_public_link", "draft_agent", "draft_query", "duplicate_dashboard", "edit_comment",
 		"finish_draft", "finish_model_list", "finish_run", "get_custom_agent", "get_run_brief", "list_agent_triggers", "list_agent_versions",
 		"list_agent_wakes", "list_agents", "list_custom_agents", "list_models", "list_public_links", "make_dashboard", "merge_agent_draft",
@@ -228,8 +228,8 @@ func registerProbe(change func(*Tool)) (panicked any) {
 
 func TestEveryToolHintFollowsWhatItDoes(t *testing.T) {
 	t.Parallel()
-	reads := []string{"aggregate", "backtest", "call", "change", "check", "compare", "describe", "diff", "draft", "find", "get", "lint", "list", "log", "logs", "measure", "note", "preview", "query", "read", "recheck", "sample", "search", "show", "trace", "whats"}
-	writes := []string{"add", "apply", "archive", "claim", "conclude", "continue", "create", "duplicate", "finish", "import", "keep", "make", "move", "open", "pause", "pin", "post", "propose", "publish", "react", "release", "reopen", "reply", "report", "request", "rerun", "resolve", "resume", "retry", "run", "save", "share", "start", "suggest", "unarchive", "unpin", "unreact"}
+	reads := []string{"aggregate", "ask", "backtest", "call", "change", "check", "compare", "describe", "diff", "draft", "find", "get", "lint", "list", "log", "logs", "measure", "note", "preview", "query", "read", "recheck", "sample", "search", "show", "trace", "whats"}
+	writes := []string{"add", "answer", "apply", "archive", "claim", "conclude", "continue", "create", "duplicate", "finish", "import", "keep", "make", "move", "open", "pause", "pin", "post", "propose", "publish", "react", "release", "reopen", "reply", "report", "request", "rerun", "resolve", "resume", "retry", "run", "save", "share", "start", "suggest", "unarchive", "unpin", "unreact"}
 	overwrites := []string{"arrange", "cancel", "clear", "discard", "edit", "merge", "rename", "restore", "set", "update"}
 	deletes := regexp.MustCompile(`(^|_)(delete|remove|drop|purge|destroy|revoke|erase)(_|$)`)
 
@@ -429,7 +429,7 @@ func TestEveryToolThatWritesSaysHowItsWriteIsRecorded(t *testing.T) {
 	const itsCall = "agent.tool_call"
 	recorded := map[string]string{
 		"add_block": "observation.block_add", "apply_suggested_change": "finding.apply", "archive_run": "run.archive", "arrange_blocks": "observation.update",
-		"cancel_run": "run.cancel", "claim_run": "run.start", "clear_home_dashboard": "home_dashboard.clear", "conclude_run": "run.conclude", "continue_run": "run.queue",
+		"answer_question": "run.answer", "cancel_run": "run.cancel", "claim_run": "run.start", "clear_home_dashboard": "home_dashboard.clear", "conclude_run": "run.conclude", "continue_run": "run.queue",
 		"create_agent_trigger": "custom_agent.trigger_create", "create_annotation": "annotation.create", "create_custom_agent": "custom_agent.create",
 		"create_dashboard": "dashboard.create", "create_folder": "folder.create", "create_observation": "observation.create", "create_public_link": "public_link.create",
 		"discard_block": "observation.block_discard", "discard_proposal": "proposal.discard", "duplicate_dashboard": "dashboard.create", "edit_comment": "thread.message_edit",

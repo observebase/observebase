@@ -237,10 +237,10 @@ func (q *Queries) InsertSharedConversation(ctx context.Context, arg InsertShared
 
 const insertThreadMessage = `-- name: InsertThreadMessage :one
 INSERT INTO messages (id, conversation_id, thread_id, reply_to_id, kind, state, author_kind, author_id, author_name, author_email, origin, origin_client,
-  body, refs, dashboard_id, dashboard_version, client_id, created_at)
+  body, refs, dashboard_id, dashboard_version, client_id, created_at, run_id)
 VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'message', 'sent', $5::text, $6::uuid,
   $7::text, $8::text, $9::text, $10::text, $11::text, $12::jsonb,
-  $13::uuid, $14::integer, $15::text, $16::timestamptz)
+  $13::uuid, $14::integer, $15::text, $16::timestamptz, $17::uuid)
 ON CONFLICT ON CONSTRAINT messages_client_key DO NOTHING
 RETURNING created_at
 `
@@ -262,6 +262,7 @@ type InsertThreadMessageParams struct {
 	DashboardVersion pgtype.Int4
 	ClientID         pgtype.Text
 	CreatedAt        pgtype.Timestamptz
+	RunID            pgtype.UUID
 }
 
 func (q *Queries) InsertThreadMessage(ctx context.Context, arg InsertThreadMessageParams) (pgtype.Timestamptz, error) {
@@ -282,6 +283,7 @@ func (q *Queries) InsertThreadMessage(ctx context.Context, arg InsertThreadMessa
 		arg.DashboardVersion,
 		arg.ClientID,
 		arg.CreatedAt,
+		arg.RunID,
 	)
 	var created_at pgtype.Timestamptz
 	err := row.Scan(&created_at)

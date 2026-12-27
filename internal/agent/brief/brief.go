@@ -42,6 +42,9 @@ type Task struct {
 	KindChanges []string
 
 	StartsThreads bool
+
+	MayAsk    bool
+	Questions []tools.BriefQuestion
 }
 
 type Pointer struct {

@@ -178,7 +178,8 @@ type ChatOpening struct {
 type Conversations interface {
 	OpenChat(ctx context.Context, q *dbsqlc.Queries, chat ChatOpening) error
 	RunEnded(ctx context.Context, q *dbsqlc.Queries, run Run) error
-	AgentAsked(ctx context.Context, q *dbsqlc.Queries, run Run, question string) error
+	AgentAsked(ctx context.Context, q *dbsqlc.Queries, run Run, question string) (pgtype.UUID, error)
+	QuestionAnswered(ctx context.Context, q *dbsqlc.Queries, message pgtype.UUID, answer string) error
 	RetryReplies(ctx context.Context, q *dbsqlc.Queries) ([]Run, error)
 	AbandonReplies(ctx context.Context, q *dbsqlc.Queries) (int64, error)
 }
@@ -296,6 +297,7 @@ type Request struct {
 	CustomAgent *AgentScope
 	BuildNew    bool
 	KindOpen    bool
+	MayAsk      bool
 
 	Context []ContextRef
 

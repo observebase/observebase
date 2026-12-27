@@ -45,7 +45,7 @@ function RecentChatRow({ chat }: { chat: Chat }) {
           <span className="font-mono text-11">{window}</span>
         )}
         {state === null ? null : (
-          <span className="w-[86px] narrow:w-auto">
+          <span className="w-[112px] narrow:w-auto">
             <StatusLabel tone={state.tone}>{state.word}</StatusLabel>
           </span>
         )}

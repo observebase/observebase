@@ -34,6 +34,9 @@ export type EvidenceRow = {
 export function runStateWord(
   request: Pick<ObservebaseRequest, "state">
 ): RunStateWord {
+  if (request.state === "input_required") {
+    return { word: "Waiting for an answer", tone: "warning" }
+  }
   if (isWorking(request.state)) return { word: "Working", tone: "running" }
   switch (request.state) {
     case "failed":

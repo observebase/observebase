@@ -245,15 +245,17 @@ export function chatStatus(
   state: RunState,
   kind: ChatKind
 ): {
-  word: "Answered" | "Done" | "Running" | "Stopped" | "Failed"
+  word:
+    "Answered" | "Done" | "Running" | "Waiting on you" | "Stopped" | "Failed"
   tone: "ok" | "running" | "warning" | "critical"
 } {
   switch (state) {
     case "queued":
     case "running":
     case "canceling":
-    case "input_required":
       return { word: "Running", tone: "running" }
+    case "input_required":
+      return { word: "Waiting on you", tone: "warning" }
     case "succeeded":
       return { word: kind === "dashboard" ? "Done" : "Answered", tone: "ok" }
     case "failed":

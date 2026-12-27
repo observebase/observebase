@@ -21,7 +21,7 @@ function thread(state?: string, result = "answer", patch = {}) {
 describe("the state of a thread line", () => {
   it.each([
     ["running", "none", "working", null],
-    ["input_required", "none", "waiting", "Waiting on you"],
+    ["input_required", "none", "waiting", "Waiting for an answer"],
     ["succeeded", "answer", "done", null],
     ["succeeded", "none", "done", null],
     ["succeeded", "draft", "done", "Changed, not saved"],
@@ -39,9 +39,9 @@ describe("the state of a thread line", () => {
       agent: { kind: "a2a" as const, id: "a1", name: "Triage" },
       text: "Which region?",
     }
-    expect(threadLineState({ ...thread("succeeded"), question })).toBe(
-      "waiting"
-    )
+    const shown = { ...thread("succeeded"), question }
+    expect(threadLineState(shown)).toBe("waiting")
+    expect(threadLineWords("waiting", shown, now)).toBe("Waiting on you")
   })
 
   it("counts the replies of a thread without a run, and names a resolved one", () => {

@@ -34,6 +34,7 @@ import type { components } from "@/api/schema.gen"
 import { chatKeys } from "@/api/keys"
 
 import { queryText } from "@/conversation/context-refs"
+import { QuestionSlot } from "@/question/question-slot"
 
 import { isWorking, type ChatMessage } from "./chat-messages"
 import { AutomatedRunRow } from "./automated-run-row"
@@ -42,7 +43,6 @@ import { InlineAnswer } from "./inline-answer"
 import { LiveRun } from "./run-line"
 import { RunMessageActions } from "./run-message-actions"
 import {
-  awaitsAnswer,
   bodyParts,
   clockTime,
   isOwnMessage,
@@ -159,6 +159,11 @@ function WakeBody({ wake }: { wake: NonNullable<ChatMessage["wake"]> }) {
 }
 
 function MessageBody({ message }: { message: ChatMessage }) {
+  if (message.question != null) {
+    return (
+      <QuestionSlot question={message.question} agent={message.actor.label} />
+    )
+  }
   if (message.wake !== null) {
     return <WakeBody wake={message.wake} />
   }
@@ -223,6 +228,7 @@ type ChatMessageRowProps = {
   onReuse?: ((text: string) => void) | undefined
   onAskAboutRun?: ((runId: string) => void) | undefined
   latest?: boolean
+  liveRunId: string | undefined
   stoppedByComposer?: string | undefined
 }
 
@@ -281,7 +287,7 @@ function PendingAnswer({
 }
 
 export function ChatMessageRow(props: ChatMessageRowProps) {
-  const { message } = props
+  const { message, liveRunId } = props
   if (message.automated?.result_hidden === true) {
     return (
       <HiddenRunRow
@@ -304,14 +310,14 @@ export function ChatMessageRow(props: ChatMessageRowProps) {
         onAsk={props.onAskAboutRun}
       />
     )
-  if (message.run === null || !awaitsAnswer(message)) return row
+  if (liveRunId === undefined) return row
   return (
     <>
       {row}
       <PendingAnswer
         chatId={props.chatId}
-        runId={message.run.id}
-        stoppable={props.stoppedByComposer !== message.run.id}
+        runId={liveRunId}
+        stoppable={props.stoppedByComposer !== liveRunId}
         onOpenRun={props.onOpenRun}
       />
     </>

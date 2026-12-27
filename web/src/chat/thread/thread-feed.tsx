@@ -29,8 +29,14 @@ import { SendQueuedNowButton } from "@/observebase/request-actions"
 import { ChatMessageRow } from "../chat-message-row"
 import { QueuedTurnRow } from "../queued-row"
 import type { QueuedTurn } from "../queued-turn"
-import { clockTime, isOwnMessage, runKindWord } from "../message-model"
+import {
+  clockTime,
+  isOwnMessage,
+  liveRuns,
+  runKindWord,
+} from "../message-model"
 import { OwnMessage } from "../own-message"
+import { QuestionSlot } from "@/question/question-slot"
 import type { ExplorerOrigin } from "@/signals/result-model"
 
 import { RunCard } from "./run-card"
@@ -131,13 +137,16 @@ function RunRow({
 
 function Reply({
   message,
+  paused,
   queryKey,
 }: {
   message: ThreadReply
+  paused: boolean
   queryKey: readonly unknown[]
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
-  const status = replyRunStatus(message)
+  const question = message.question ?? null
+  const status = paused || question !== null ? null : replyRunStatus(message)
   const reactions =
     message.reactions.length === 0 ? null : (
       <div className="mt-1.5">
@@ -196,12 +205,16 @@ function Reply({
             {clockTime(message.created_at)}
           </time>
         </div>
-        <MessageText
-          message={message}
-          users={[]}
-          target={null}
-          queryKey={queryKey}
-        />
+        {question === null ? (
+          <MessageText
+            message={message}
+            users={[]}
+            target={null}
+            queryKey={queryKey}
+          />
+        ) : (
+          <QuestionSlot question={question} agent={message.actor.label} />
+        )}
         {reactions}
         {statusLine}
       </div>
@@ -211,12 +224,14 @@ function Reply({
 
 function PostedReply({
   message,
+  paused,
   queryKey,
   origin,
   onCite,
   onRerun,
 }: {
   message: ThreadReply
+  paused: boolean
   queryKey: readonly unknown[]
   origin: ExplorerOrigin
   onCite: CiteEvidence
@@ -229,7 +244,7 @@ function PostedReply({
     retry: false,
   }).data
   if (runId === null || request === undefined)
-    return <Reply message={message} queryKey={queryKey} />
+    return <Reply message={message} paused={paused} queryKey={queryKey} />
   return (
     <RunRow
       runId={runId}
@@ -296,6 +311,12 @@ export function ThreadFeed({
   if (root === undefined) return null
   const queryKey = chatKeys.thread(chatId, threadId)
   const cardAfter = runCardAfter([...chatPosted, ...posted], cardId)
+  const live = liveRuns(chatPosted, cardId)
+  const paused = new Set(
+    posted.flatMap(({ question }) =>
+      question?.state === "open" ? [question.run_id] : []
+    )
+  )
   const origin = { chat: chatId, message: root.id }
   const runCard =
     cardId === null ? null : (
@@ -314,6 +335,7 @@ export function ThreadFeed({
         chatId={chatId}
         message={root}
         highlighted={false}
+        liveRunId={undefined}
         threadId={threadId}
       />
       {cardAfter === null ? runCard : null}
@@ -336,6 +358,7 @@ export function ThreadFeed({
             highlighted={false}
             threadId={threadId}
             latest={message === chatPosted.at(-1)}
+            liveRunId={live.get(message.id)}
             stoppedByComposer={running}
           />
           {message.id === cardAfter ? runCard : null}
@@ -345,6 +368,7 @@ export function ThreadFeed({
         <Fragment key={message.id}>
           <PostedReply
             message={message}
+            paused={message.run != null && paused.has(message.run.id)}
             queryKey={queryKey}
             origin={origin}
             onCite={onCite}

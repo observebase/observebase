@@ -28,6 +28,7 @@ import type { ThreadLineState } from "./thread-line-state"
 import {
   answerLineText,
   costText,
+  isPaused,
   liveLineText,
   threadWorking,
 } from "./thread-model"
@@ -109,7 +110,8 @@ function RunDetails({ runId }: { runId: string }) {
     retry: false,
   }).data
   const working = threadWorking(request)
-  const now = useSecondClock(working)
+  const paused = isPaused(request)
+  const now = useSecondClock(working && !paused)
   if (request === undefined) return null
   const cost = costText(request)
   if (!working) {
@@ -122,7 +124,9 @@ function RunDetails({ runId }: { runId: string }) {
     )
   }
   const spent = [
-    durationText(request.started_at, new Date(now).toISOString()),
+    paused
+      ? null
+      : durationText(request.started_at, new Date(now).toISOString()),
     cost === null ? null : `${cost} so far`,
   ].filter((part) => part !== null)
   return (

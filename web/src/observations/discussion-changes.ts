@@ -29,6 +29,7 @@ export const changeEventTypes = [
   "observation.block_added",
   "observation.block_updated",
   "observation.block_removed",
+  "observation.version_restored",
 ] as const
 
 export function blockSubject(
@@ -160,6 +161,10 @@ function blockVerb(event: ActivityEvent): string | null {
       return "changed a block"
     case "observation.block_removed":
       return "removed a block"
+    case "observation.version_restored":
+      return eventBlockId(event) === null
+        ? null
+        : "restored an earlier version of a block"
     default:
       return null
   }
@@ -197,6 +202,13 @@ function eventChanges(
           subject: { id: block.id, title: blockSubject(block, snapshotTitles) },
         })
       }
+      continue
+    }
+    if (event.type === "observation.version_restored") {
+      changes.push({
+        ...base,
+        verb: "restored an earlier version of this observation",
+      })
       continue
     }
     const next = eventTitle(event)

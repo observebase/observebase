@@ -846,6 +846,27 @@ describe("discussion changes", () => {
     ])
   })
 
+  it("says when a block or the whole page went back to an earlier version", () => {
+    const restored = (data: ActivityEvent["data"]) =>
+      observationChanges(observation, {
+        folderTitle: "F",
+        datasources: [],
+        events: [event(1, "observation.version_restored", data)],
+      }).at(-1)
+    expect(restored({ title: "Now" })).toMatchObject({
+      verb: "restored an earlier version of this observation",
+      subject: null,
+    })
+    expect(restored({ block_id: "p1", block_kind: "panel" })).toMatchObject({
+      verb: "restored an earlier version of a block",
+      subject: { id: "p1", title: "Panel: Latency" },
+    })
+    expect(restored({ block_id: "gone", block_kind: "text" })).toMatchObject({
+      verb: "restored an earlier version of a text block",
+      subject: null,
+    })
+  })
+
   it("falls back to the first earlier title, then the current one", () => {
     const ctx = { folderTitle: "F", datasources: [] }
     expect(

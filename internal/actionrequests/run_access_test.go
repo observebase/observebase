@@ -1,55 +1,82 @@
 package actionrequests
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/revisions"
 )
 
 const workspaceID = "00000000-0000-0000-0000-000000000001"
 
-func (e *env) privateChatRun(owner, kind string, observation any) string {
+type chatRun struct {
+	dashboard, thread, proposed bool
+}
+
+func (e *env) sharedThread(observation string, by auth.Principal) string {
 	e.t.Helper()
-	by := e.users[owner]
+	chat := e.scalar(`INSERT INTO conversations (workspace_id, subject_kind, observation_id, visibility) VALUES ($1, 'observation', $2, 'shared') RETURNING id::text`, workspaceID, observation)
+	return e.scalar(`INSERT INTO messages (workspace_id, conversation_id, author_kind, author_id, author_name, body) VALUES ($1, $2, 'user', $3, $4, 'why?') RETURNING id::text`, workspaceID, chat, by.ID, by.Name)
+}
+
+func (e *env) privateChatRun(by auth.Principal, r chatRun) string {
+	e.t.Helper()
+	observation := e.scalar(`INSERT INTO observations (workspace_id, folder_id, title, created_by_kind, created_by_id, created_by_name) VALUES ($1, general_folder_id(), 'Checkout', 'user', $2, $3) RETURNING id::text`, workspaceID, by.ID, by.Name)
+	kind, input := "ask", `{"prompt":"why?"}`
+	var dashboard any
+	if r.dashboard {
+		kind = "revise"
+		dashboard = e.scalar(`INSERT INTO dashboards (workspace_id, folder_id, title, latest_version, created_by_kind, created_by_id, created_by_name, created_via) VALUES ($1, general_folder_id(), 'Checkout', 1, 'user', $2, $3, 'direct') RETURNING id::text`, workspaceID, by.ID, by.Name)
+	}
+	if r.thread {
+		input = `{"prompt":"why?","thread_message_id":"` + e.sharedThread(observation, by) + `"}`
+	}
 	chat := e.scalar(`INSERT INTO conversations (workspace_id, subject_kind, visibility, owner_kind, owner_id) VALUES ($1, 'home', 'private', 'user', $2) RETURNING id::text`, workspaceID, by.ID)
-	run := e.scalar(`INSERT INTO runs (workspace_id, conversation_id, kind, intent, input, requested_by_kind, requested_by_id, requested_by_name, origin, state, observation_id)
-		VALUES ($1, $2, $3, 'ask', '{"prompt":"why?"}', 'user', $4, $5, 'user', 'succeeded', $6) RETURNING id::text`, workspaceID, chat, kind, by.ID, by.Name, observation)
-	e.exec(`UPDATE action_requests SET run_id = $1::uuid`, run)
+	run := e.scalar(`INSERT INTO runs (workspace_id, conversation_id, kind, intent, input, requested_by_kind, requested_by_id, requested_by_name, origin, state, dashboard_id)
+		VALUES ($1, $2, $3, CASE WHEN $3 = 'ask' THEN 'ask' ELSE 'apply' END, $4, 'user', $5, $6, 'user', 'succeeded', $7) RETURNING id::text`, workspaceID, chat, kind, input, by.ID, by.Name, dashboard)
+	if r.proposed {
+		e.exec(`INSERT INTO observation_blocks (workspace_id, observation_id, run_id, kind, state, position, body, created_by_kind, created_by_id, created_by_name) VALUES ($1, $2, $3, 'run', 'requested', 0, '{}', 'user', $4, $5)`, workspaceID, observation, run, by.ID, by.Name)
+	}
 	return run
 }
 
-func TestAnEditorSeesTheActionsOfARunOnlyWithFullAccessToIt(t *testing.T) {
+func everyThreadReadable(_ context.Context, _ auth.Principal, messages []pgtype.UUID) (map[pgtype.UUID]bool, error) {
+	readable := map[pgtype.UUID]bool{}
+	for _, id := range messages {
+		readable[id] = true
+	}
+	return readable, nil
+}
+
+func TestAProposedAnswerAloneShowsNoActionsOfItsRun(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		kind     string
-		proposed bool
-		seen     bool
+		run  chatRun
+		seen bool
 	}{
-		"a private run whose answer is proposed to a shared observation": {"ask", true, false},
-		"an investigation of a shared observation":                       {"investigate", false, true},
+		"only its proposed answer":               {chatRun{proposed: true}, false},
+		"a shared dashboard":                     {chatRun{dashboard: true}, true},
+		"a shared dashboard and proposed answer": {chatRun{dashboard: true, proposed: true}, true},
+		"a shared thread":                        {chatRun{thread: true}, true},
+		"a shared thread and proposed answer":    {chatRun{thread: true, proposed: true}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
 			logger := slog.New(slog.DiscardHandler)
 			runs := revisions.NewService(e.d.DB, logger, revisions.WithAccess(folders.NewAccess(e.d.DB)))
+			runs.ReadThreadsWith(everyThreadReadable)
 			e.svc = New(e.d.DB, e.sources, runs, logger)
 			ctx, eve, vic := e.as("Eve"), e.users["Eve"], e.users["Vic"]
 			r := e.propose("Vic", `{}`)
-			observation := e.scalar(`INSERT INTO observations (workspace_id, folder_id, title, created_by_kind, created_by_id, created_by_name) VALUES ($1, general_folder_id(), 'Checkout', 'user', $2, 'Vic') RETURNING id::text`, workspaceID, vic.ID)
-			var investigated any
-			if !tc.proposed {
-				investigated = observation
-			}
-			run := e.privateChatRun("Vic", tc.kind, investigated)
-			if tc.proposed {
-				e.exec(`INSERT INTO observation_blocks (workspace_id, observation_id, run_id, kind, state, position, body, created_by_kind, created_by_id, created_by_name) VALUES ($1, $2, $3, 'run', 'requested', 0, '{}', 'user', $4, 'Vic')`, workspaceID, observation, run, vic.ID)
-			}
+			run := e.privateChatRun(vic, tc.run)
+			e.exec(`UPDATE action_requests SET run_id = $1::uuid`, run)
 			var id, unknown pgtype.UUID
 			if err := errors.Join(id.Scan(run), unknown.Scan(hiddenRun)); err != nil {
 				t.Fatal(err)

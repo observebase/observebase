@@ -51,7 +51,7 @@ func (s *server) Call(_ context.Context, _ inboundmcp.Target, name string, _ jso
 
 type runs map[string]bool
 
-func (r runs) MayReadWholeRun(_ context.Context, _ auth.Principal, id pgtype.UUID) (bool, error) {
+func (r runs) MayReadRun(_ context.Context, _ auth.Principal, id pgtype.UUID) (bool, error) {
 	if id.String() == brokenRun {
 		return false, errBroken
 	}

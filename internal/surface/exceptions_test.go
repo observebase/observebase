@@ -186,7 +186,7 @@ var exceptions = map[string]missing{
 	"POST /observations/{id}/edits":                                   {mcp: notBuilt, cli: notBuilt},
 	"POST /blocks/{id}/restore":                                       {mcp: notBuilt, cli: notBuilt},
 	"GET /observations/{id}/suggestions":                              {mcp: notBuilt, cli: notBuilt},
-	"POST /blocks/{id}/suggestions":                                   {mcp: notBuilt, cli: notBuilt},
+	"POST /blocks/{id}/suggestions":                                   {cli: notBuilt},
 	"POST /suggestions/{id}/accept":                                   {mcp: notBuilt, cli: notBuilt},
 	"POST /suggestions/{id}/reject":                                   {mcp: notBuilt, cli: notBuilt},
 	"POST /suggestions/{id}/withdraw":                                 {mcp: notBuilt, cli: notBuilt},

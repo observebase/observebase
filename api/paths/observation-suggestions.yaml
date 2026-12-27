@@ -41,6 +41,8 @@ blocks-id-suggestions:
   post:
     operationId: suggestObservationChange
     x-audit: { action: observation.change_suggest, target: { kind: block, id: path.id } }
+    x-surfaces:
+      mcp: [suggest_block_change]
     summary: Suggest new content for a block, or its removal.
     description: >-
       Needs Comment on the folder and the block's current `version`.

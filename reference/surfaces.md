@@ -207,7 +207,7 @@ Every path is under `/api/v1`.
 | `POST /blocks/{id}/discard` | `discard_block` | `observebase o discard` |
 | `POST /blocks/{id}/keep` | `keep_block` | `observebase o keep` |
 | `POST /blocks/{id}/restore` | Planned | Planned |
-| `POST /blocks/{id}/suggestions` | Planned | Planned |
+| `POST /blocks/{id}/suggestions` | `suggest_block_change` | Planned |
 | `GET /chats` | `list_chats` | `observebase chats list` |
 | `POST /chats` | `open_chat` | `observebase chats new` |
 | `GET /chats/{id}` | `get_chat` | `observebase chats show` |

@@ -20782,6 +20782,7 @@ export interface operations {
                 state?: components["schemas"]["ObservationState"];
                 q?: string;
                 created_by?: "me";
+                include_agents?: boolean;
                 sort?: "updated" | "created" | "title";
                 order?: "asc" | "desc";
                 limit?: components["parameters"]["PageLimit"];

@@ -18,6 +18,7 @@ WHERE observations.deleted_at IS NULL AND folder_id = ANY(@folders::uuid[])
   AND (sqlc.narg('title_query')::text IS NULL OR title ILIKE '%' || sqlc.narg('title_query')::text || '%')
   AND (sqlc.narg('created_by_id')::uuid IS NULL
     OR (created_by_kind = sqlc.narg('created_by_kind')::text AND created_by_id = sqlc.narg('created_by_id')::uuid))
+  AND (@include_agents::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL))
   AND (sqlc.narg('cursor_updated_at')::timestamptz IS NULL
     OR (updated_at, id) < (sqlc.narg('cursor_updated_at')::timestamptz, sqlc.narg('cursor_id')::uuid))
 ORDER BY
@@ -38,7 +39,8 @@ WHERE folder_id = ANY(@folders::uuid[])
   AND (sqlc.narg('state')::text IS NULL OR state = sqlc.narg('state')::text)
   AND (sqlc.narg('title_query')::text IS NULL OR title ILIKE '%' || sqlc.narg('title_query')::text || '%')
   AND (sqlc.narg('created_by_id')::uuid IS NULL
-    OR (created_by_kind = sqlc.narg('created_by_kind')::text AND created_by_id = sqlc.narg('created_by_id')::uuid));
+    OR (created_by_kind = sqlc.narg('created_by_kind')::text AND created_by_id = sqlc.narg('created_by_id')::uuid))
+  AND (@include_agents::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL));
 
 -- name: TrashObservation :execrows
 UPDATE observations

@@ -121,8 +121,13 @@ VALUES ($1, $2, $3, 'rule', $4, 'woke', $5, 0, $6)`, workspaceID, e.agent, trigg
 
 type failingSiblingReads struct {
 	NoteReads
-	kind string
-	fail string
+	kind    string
+	fail    string
+	private bool
+}
+
+func (f failingSiblingReads) GetAgentNotebook(context.Context, pgtype.UUID) (dbsqlc.GetAgentNotebookRow, error) {
+	return dbsqlc.GetAgentNotebookRow{}, errRead
 }
 
 func (f failingSiblingReads) GetSiblingChat(context.Context, pgtype.UUID) (dbsqlc.GetSiblingChatRow, error) {
@@ -132,7 +137,7 @@ func (f failingSiblingReads) GetSiblingChat(context.Context, pgtype.UUID) (dbsql
 	case "gone":
 		return dbsqlc.GetSiblingChatRow{}, pgx.ErrNoRows
 	}
-	return dbsqlc.GetSiblingChatRow{SubjectKind: f.kind, SharedID: pgtype.UUID{Bytes: [16]byte{9}, Valid: true}}, nil
+	return dbsqlc.GetSiblingChatRow{SubjectKind: f.kind, Private: f.private, SharedID: pgtype.UUID{Bytes: [16]byte{9}, Valid: true}}, nil
 }
 
 func (f failingSiblingReads) ListOpenThreadDigests(context.Context, dbsqlc.ListOpenThreadDigestsParams) ([]dbsqlc.ListOpenThreadDigestsRow, error) {
@@ -154,7 +159,7 @@ func TestAFailedReadOfTheSiblingsIsAnError(t *testing.T) {
 	t.Parallel()
 	place := PlaceRequest{ConversationID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, Before: t0}
 	trigger := pgtype.UUID{Bytes: [16]byte{3}, Valid: true}
-	for _, f := range []failingSiblingReads{{fail: "chat"}, {kind: "dashboard"}, {kind: "agent", fail: "wakes"}, {kind: "agent"}} {
+	for _, f := range []failingSiblingReads{{fail: "chat"}, {kind: "dashboard"}, {kind: "agent", fail: "wakes"}, {kind: "agent"}, {kind: "agent", private: true}} {
 		if _, err := ReadSiblings(t.Context(), f, SiblingRequest{Place: place, TriggerID: trigger}); !errors.Is(err, errRead) {
 			t.Errorf("%+v: error = %v", f, err)
 		}

@@ -2,6 +2,7 @@ package transcript
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -55,6 +56,31 @@ func TestARunReadsTheLiveBlocksOfItsAgentsObservationLastChangedFirst(t *testing
 	}
 	if in.Layers.Definition.Instructions == "the cart was fixed" || in.LeftOut.Notes != 0 {
 		t.Errorf("definition = %+v, left out %d", in.Layers.Definition, in.LeftOut.Notes)
+	}
+}
+
+func TestAPanelNoteReadsAsItsTitleAndDescription(t *testing.T) {
+	e := newBuildEnv(t)
+	own := e.wake(t, "rule fired", "", 20, "")
+	observation := e.notebook(t, e.folder)
+	var snapshot, block string
+	mustScan(t, e.d, &snapshot, `INSERT INTO snapshots (workspace_id, observation_id, panel, query, frames, time_from, time_to, created_by_kind, created_by_id, created_by_name)
+VALUES ($1, $2, '{"title":"Checkout p99","description":"Kept from the outage"}', '[]', '{}', now() - interval '1 hour', now(), 'user', $3, 'Ada') RETURNING id::text`, workspaceID, observation, e.ada.ID)
+	mustScan(t, e.d, &block, `INSERT INTO observation_blocks (workspace_id, observation_id, kind, position, body, snapshot_id, created_by_kind, created_by_id, created_by_name, updated_at)
+VALUES ($1, $2, 'snapshot', 0, '{}', $3, 'user', $4, 'Ada', $5) RETURNING id::text`, workspaceID, observation, snapshot, e.ada.ID, at(1))
+	mustScan(t, e.d, &block, `INSERT INTO observation_blocks (workspace_id, observation_id, kind, position, body, created_by_kind, created_by_id, created_by_name, updated_at)
+VALUES ($1, $2, 'panel', 1, '{"panel":{"title":"Cart errors","description":"Live error rate"}}', 'user', $3, 'Ada', $4) RETURNING id::text`, workspaceID, observation, e.ada.ID, at(2))
+
+	in, err := e.builder.Build(t.Context(), e.d.Queries(), e.source(t, own))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, n := range in.Layers.Notes {
+		got = append(got, n.Kind+": "+n.Title+": "+n.Text)
+	}
+	if want := []string{"panel: Cart errors: Live error rate", "snapshot: Checkout p99: Kept from the outage"}; !slices.Equal(got, want) {
+		t.Errorf("notes = %q, want %q", got, want)
 	}
 }
 

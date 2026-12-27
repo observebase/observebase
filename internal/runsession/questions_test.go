@@ -129,6 +129,48 @@ func TestAnAnsweredRunContinuesWithItsConversationAfterTheServerRestarts(t *test
 	}
 }
 
+func TestAnAnswerTypedAsAReplyReachesTheBriefInThePersonsWords(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	ada := w.user("Ada")
+	run := w.claimed(ada, open("Why is checkout slow?"))
+	w.waits(run, "", environment("Environment"), environment("Cluster"))
+	if _, err := w.runs.AnswerInWords(t.Context(), w.id(run), ada, "  Staging, on the blue one "); err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.svc.Brief(t.Context(), w.claim(), "")
+	if err != nil || got.Reason != string(brief.Answered) {
+		t.Fatalf("the brief = %+v, %v", got, err)
+	}
+	if got.Resume != nil {
+		t.Errorf("a run that saved no conversation resumes %+v", got.Resume)
+	}
+	asked := got.Brief.Request.Questions
+	if len(asked) != 1 || asked[0].Reply == nil || *asked[0].Reply != "Staging, on the blue one" || asked[0].Answers == nil || len(asked[0].Answers) != 0 || len(asked[0].Questions) != 2 {
+		t.Errorf("the brief tells of %+v", asked)
+	}
+}
+
+func TestAnAnsweredRunWhoseConversationCannotBeReadIsNotStartedAfresh(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	ada := w.user("Ada")
+	run := w.claimed(ada, open("Why is checkout slow?"))
+	w.waits(run, "saved words", environment("Environment"))
+	if _, err := w.runs.AnswerQuestions(t.Context(), w.id(run), ada, []revisions.QuestionAnswer{{DecideForMe: true}}); err != nil {
+		t.Fatal(err)
+	}
+	run = w.claim()
+	w.d.Exec(t, `ALTER TABLE run_questions RENAME COLUMN conversation TO gone_conversation`)
+	if got, err := w.svc.Brief(t.Context(), run, ""); err == nil || !strings.Contains(err.Error(), "read the saved conversation of a run") {
+		t.Errorf("the brief = %+v, %v", got, err)
+	}
+	w.d.Exec(t, `ALTER TABLE run_questions RENAME COLUMN gone_conversation TO conversation`)
+	if got, err := w.svc.Brief(t.Context(), run, ""); err != nil || got.Resume == nil || string(got.Resume.Conversation) != "saved words" {
+		t.Errorf("the brief once it can be read = %+v, %v", got, err)
+	}
+}
+
 func TestACallThatAsksEndsTheWorkersTurn(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, nil)

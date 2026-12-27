@@ -47,6 +47,12 @@ func TestFoldersCommands(t *testing.T) {
 			calls: []call{getPerms, {req: "PUT folders/" + id1 + "/permissions", body: `{"entries":[{"user_id":"` + id2 + `","level":"view"},` + opsEntry + `]}`, reply: putReply}},
 			out:   "{reply:1}\n",
 		},
+		{
+			name:  "grant changes the level of a user group and keeps its id",
+			args:  []string{"folders", "permissions", "grant", id1, "--group", "SRE", "--level", "edit"},
+			calls: []call{{req: "GET folders/" + id1 + "/permissions", reply: `{"restricted":true,"entries":[{"kind":"group","group":"SRE","team_id":"` + id3 + `","member_count":2,"level":"view"}]}`}, {req: "PUT folders/" + id1 + "/permissions", body: `{"entries":[{"team_id":"` + id3 + `","level":"edit"}]}`, reply: putReply}},
+			out:   "Granted edit on folder " + id1 + " to SRE\n",
+		},
 		{name: "grant needs exactly one target", args: []string{"folders", "permissions", "grant", id1, "--user", id2, "--group", "g", "--level", "view"}, code: 2, err: "name exactly one of --user <id>, --email <address> and --group <name>\n"},
 		{name: "grant refuses a bad user id", args: []string{"folders", "permissions", "grant", id1, "--user", "u", "--level", "view"}, code: 2, err: "\"u\" is not a valid id\n"},
 		{name: "grant refuses an unknown level", args: []string{"folders", "permissions", "grant", id1, "--group", "g", "--level", "owner"}, code: 2, err: "--level must be one of view, comment, edit, admin\n"},

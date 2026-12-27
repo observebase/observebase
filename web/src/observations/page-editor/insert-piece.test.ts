@@ -1,5 +1,5 @@
 import { NodeSelection, TextSelection } from "@tiptap/pm/state"
-import { expect, it } from "vitest"
+import { afterAll, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
@@ -12,6 +12,8 @@ const editor = createPageEditor({
   question: { isNeeded: () => false, ask: () => undefined },
 })
 const text = new PageText(editor.schema)
+
+afterAll(() => editor.destroy())
 
 function show(...markdown: (string | null)[]) {
   const rows = markdown.map((each, index) => {

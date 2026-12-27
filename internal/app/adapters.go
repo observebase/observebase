@@ -264,8 +264,11 @@ func agentChatPlace(agents *studio.Service, places *observations.Service) conver
 			return unplaced()
 		}
 		placement, err := places.Access(ctx, by, observation)
-		if err != nil || !placement.Abilities.View {
+		switch {
+		case errors.Is(err, observations.ErrNotFound), err == nil && !placement.Abilities.View:
 			return unplaced()
+		case err != nil:
+			return conversations.Place{}, err
 		}
 		return conversations.Place{Folder: placement.Folder.String(), AdminsOnly: placement.AdminsOnly, ReadOnly: found.DeletedAt != nil}, nil
 	}

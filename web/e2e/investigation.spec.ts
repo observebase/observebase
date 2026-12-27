@@ -1,7 +1,16 @@
+import type { Page } from "@playwright/test"
+
 import { agentSpec, fixturePrompt } from "./activity"
 import { createDashboard, uniqueTitle } from "./api"
 import { askFromHome } from "./builds"
 import { expect, test } from "./fixtures"
+
+async function openThread(page: Page, title: string) {
+  await page
+    .getByRole("article", { name: /^Observer,/ })
+    .getByRole("link", { name: `Open thread: ${title}` })
+    .click()
+}
 
 test("an investigation about a dashboard ends in a finding kept as an observation", async ({
   page,
@@ -28,6 +37,7 @@ test("an investigation about a dashboard ends in a finding kept as an observatio
       )
   ).toBeVisible({ timeout: 60_000 })
 
+  await openThread(page, "No p99 latency panel yet")
   await page.getByRole("button", { name: "Save as observation" }).click()
   await expect(page).toHaveURL(/\/o\/[0-9a-f-]{36}$/)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -42,6 +52,7 @@ test("a question that needs an investigation becomes one", async ({ page }) => {
       .getByRole("article", { name: /^Observer,/ })
       .getByText("The shop has no data from last week")
   ).toBeVisible({ timeout: 60_000 })
-  await page.getByRole("button", { name: /^Investigated/ }).click()
+  await openThread(page, "Checkout traffic cannot be compared yet")
+  await page.getByRole("button", { name: /^\d+ steps?\b/ }).click()
   await expect(page.getByText("Changed to an investigation")).toBeVisible()
 })

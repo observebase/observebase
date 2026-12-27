@@ -12,6 +12,7 @@ import (
 
 	threaddigest "github.com/observebase/observebase/internal/conversations/digest"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/objects"
 )
 
@@ -24,6 +25,7 @@ const (
 var lastUUID = [16]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
 
 type SiblingReads interface {
+	NoteReads
 	GetSiblingChat(ctx context.Context, id pgtype.UUID) (dbsqlc.GetSiblingChatRow, error)
 	ListOpenThreadDigests(ctx context.Context, arg dbsqlc.ListOpenThreadDigestsParams) ([]dbsqlc.ListOpenThreadDigestsRow, error)
 	ListWakeDigests(ctx context.Context, arg dbsqlc.ListWakeDigestsParams) ([]dbsqlc.ListWakeDigestsRow, error)
@@ -31,8 +33,10 @@ type SiblingReads interface {
 }
 
 type SiblingRequest struct {
-	Place     PlaceRequest
-	TriggerID pgtype.UUID
+	Place        PlaceRequest
+	TriggerID    pgtype.UUID
+	Levels       folders.Levels
+	WriteFolders []pgtype.UUID
 }
 
 type rootRow struct {
@@ -59,7 +63,7 @@ func ReadSiblings(ctx context.Context, q SiblingReads, in SiblingRequest) ([]Dig
 		return []Digest{}, nil
 	}
 	if chat.SubjectKind == "agent" {
-		return readWakeSiblings(ctx, q, chat.SharedID, in)
+		return readRunSiblings(ctx, q, chat, in)
 	}
 	rows, err := q.ListOpenThreadDigests(ctx, dbsqlc.ListOpenThreadDigestsParams{
 		ConversationID: chat.SharedID, ThreadID: in.Place.ThreadID, Before: timestamp(in.Place.Before), Most: openThreads,
@@ -74,9 +78,19 @@ func ReadSiblings(ctx context.Context, q SiblingReads, in SiblingRequest) ([]Dig
 	return siblingDigests(roots), nil
 }
 
-func readWakeSiblings(ctx context.Context, q SiblingReads, conversation pgtype.UUID, in SiblingRequest) ([]Digest, error) {
+func readRunSiblings(ctx context.Context, q SiblingReads, chat dbsqlc.GetSiblingChatRow, in SiblingRequest) ([]Digest, error) {
+	if chat.Private {
+		notebook, readable, err := openNotebook(ctx, q, NotesRequest{AgentID: chat.AgentID, Asked: true, WriteFolders: in.WriteFolders}, in.Levels)
+		if err != nil {
+			return nil, err
+		}
+		if !readable || notebook.keptWithAdmins {
+			return []Digest{}, nil
+		}
+	}
+	conversation := chat.SharedID
 	recent, err := q.ListWakeDigests(ctx, dbsqlc.ListWakeDigestsParams{
-		ConversationID: conversation, ThreadID: in.Place.ThreadID, Before: timestamp(in.Place.Before), Most: recentWakes,
+		RunNow: chat.Private, ConversationID: conversation, ThreadID: in.Place.ThreadID, Before: timestamp(in.Place.Before), Most: recentWakes,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the agent's last wakes: %w", err)

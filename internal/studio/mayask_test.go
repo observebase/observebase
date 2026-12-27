@@ -30,7 +30,7 @@ func TestACustomAgentSaysWhoMayAskItByTheResponderRule(t *testing.T) {
 	if created.MayAsk == nil || !*created.MayAsk {
 		t.Errorf("a created agent is not askable by its owner")
 	}
-	for _, who := range []string{"Ed", "Ada"} {
+	for _, who := range []string{"Ed", "Ada", "Eve", "Vic"} {
 		got, err := e.service.Get(t.Context(), e.users[who], id)
 		if err != nil {
 			t.Fatal(err)

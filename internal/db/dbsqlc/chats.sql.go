@@ -96,7 +96,7 @@ SELECT CASE $1::text
   WHEN 'dashboard' THEN EXISTS (SELECT 1 FROM live_dashboards d WHERE d.id = $2::uuid AND d.folder_id = ANY($3::uuid[]))
   WHEN 'observation' THEN EXISTS (SELECT 1 FROM live_observations o WHERE o.id = $2::uuid AND o.folder_id = ANY($3::uuid[]))
   WHEN 'proposal' THEN EXISTS (SELECT 1 FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id WHERE p.id = $2::uuid AND d.folder_id = ANY($3::uuid[]))
-  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = $2::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND ($4::boolean OR (a.owner_kind = $5::text AND a.owner_id = $6::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY($3::uuid[]))))
+  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = $2::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND (a.kind = 'custom' OR $4::boolean OR (a.owner_kind = $5::text AND a.owner_id = $6::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY($3::uuid[]))))
   ELSE false
 END::boolean AS viewable
 `
@@ -294,7 +294,8 @@ func (q *Queries) GetChat(ctx context.Context, arg GetChatParams) (GetChatRow, e
 }
 
 const getOwnChatScope = `-- name: GetOwnChatScope :one
-SELECT v.scope FROM conversations v
+SELECT v.scope, a.id AS agent_id, a.kind AS agent_kind FROM conversations v
+LEFT JOIN agents a ON a.id = v.agent_id
 WHERE v.id = $1 AND v.visibility = 'private' AND CASE $2::text
       WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = $3
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $3 AND NOT oa.builtin)
@@ -310,11 +311,39 @@ type GetOwnChatScopeParams struct {
 	OwnerID   pgtype.UUID
 }
 
-func (q *Queries) GetOwnChatScope(ctx context.Context, arg GetOwnChatScopeParams) ([]byte, error) {
+type GetOwnChatScopeRow struct {
+	Scope     []byte
+	AgentID   pgtype.UUID
+	AgentKind pgtype.Text
+}
+
+func (q *Queries) GetOwnChatScope(ctx context.Context, arg GetOwnChatScopeParams) (GetOwnChatScopeRow, error) {
 	row := q.db.QueryRow(ctx, getOwnChatScope, arg.ID, arg.OwnerKind, arg.OwnerID)
-	var scope []byte
-	err := row.Scan(&scope)
-	return scope, err
+	var i GetOwnChatScopeRow
+	err := row.Scan(&i.Scope, &i.AgentID, &i.AgentKind)
+	return i, err
+}
+
+const getPrivateAgentChat = `-- name: GetPrivateAgentChat :one
+SELECT v.id FROM conversations v
+WHERE v.agent_id = $1::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private' AND CASE $2::text
+      WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = $3
+      WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $3 AND NOT oa.builtin)
+      ELSE false
+    END
+`
+
+type GetPrivateAgentChatParams struct {
+	AgentID   pgtype.UUID
+	OwnerKind string
+	OwnerID   pgtype.UUID
+}
+
+func (q *Queries) GetPrivateAgentChat(ctx context.Context, arg GetPrivateAgentChatParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getPrivateAgentChat, arg.AgentID, arg.OwnerKind, arg.OwnerID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertChatConversation = `-- name: InsertChatConversation :exec
@@ -326,7 +355,7 @@ VALUES ($1,
   CASE WHEN $6::text = 'user' THEN 'user' ELSE 'agent' END,
   CASE WHEN $6::text = 'user' THEN $7::uuid ELSE (SELECT a.id FROM agents a WHERE a.service_account_id = $7::uuid) END,
   $8::text,
-  (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL),
+  coalesce($5::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)),
   $9::jsonb)
 ON CONFLICT DO NOTHING
 `
@@ -558,7 +587,7 @@ LEFT JOIN LATERAL (
   WHERE p.id = c.proposal_id AND pd.folder_id = ANY($1::uuid[])
 ) pr ON true
 LEFT JOIN agents sa ON sa.id = c.agent_id AND sa.owner_id IS NOT NULL
-  AND ($2::boolean OR (sa.owner_kind = $3::text AND sa.owner_id = $4::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY($1::uuid[])))
+  AND ((sa.kind = 'custom' AND sa.deleted_at IS NULL) OR $2::boolean OR (sa.owner_kind = $3::text AND sa.owner_id = $4::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY($1::uuid[])))
 CROSS JOIN LATERAL (SELECT count(*) AS count FROM runs t WHERE t.conversation_id = c.id) turns
 LEFT JOIN LATERAL (
   SELECT run_prompt(t.input, t.message_id)::text AS prompt, t.requested_by_name FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at, t.id LIMIT 1

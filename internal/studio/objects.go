@@ -27,6 +27,9 @@ func (k customAgentObjects) Card(ctx context.Context, p auth.Principal, ref obje
 	}
 	var text strings.Builder
 	fmt.Fprintf(&text, "Custom agent, %s, owned by %s.\n", a.State, a.Owner.Name)
+	if a.Summary {
+		return objects.Card{Ref: objects.Ref{Kind: "custom_agent", ID: a.ID}, Title: a.Name, Text: text.String()}, nil
+	}
 	if len(a.Tools) > 0 {
 		fmt.Fprintf(&text, "Tools: %s\n", strings.Join(a.Tools, ", "))
 	}

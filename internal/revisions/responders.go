@@ -60,6 +60,26 @@ func (s *Service) pickAgain(ctx context.Context, by auth.Principal, agent pgtype
 	return ctx, err
 }
 
+const codeResponderNotAllowed = "responder_not_allowed"
+
+var ErrOnlyTheChatsAgent = &AgentRefusal{Code: codeResponderNotAllowed, Message: "only its own agent answers in a chat with a custom agent; open another chat to ask another agent"}
+
+func (s *Service) askTheChatsAgent(ctx context.Context, by auth.Principal, req *StartRequest, agent AgentPick) (context.Context, error) {
+	picked := pickedAgentOf(ctx)
+	if chosen, ok := ctx.Value(responderKey{}).(ChosenAgent); ok {
+		picked = chosen.ID
+	}
+	switch {
+	case picked.Valid && picked.String() != agent.ID:
+		return ctx, ErrOnlyTheChatsAgent
+	case picked.Valid || !req.Assignee.builtin():
+		return ctx, nil
+	}
+	ctx, chosen, err := s.chooseResponder(ctx, by, agent)
+	req.Assignee = chosen.Assignee
+	return ctx, err
+}
+
 type responderKey struct{}
 
 type pickedAgentKey struct{}

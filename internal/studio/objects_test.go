@@ -11,7 +11,7 @@ import (
 	"github.com/observebase/observebase/internal/objects"
 )
 
-func TestACustomAgentIsDescribedOnlyToThoseWhoSeeIt(t *testing.T) {
+func TestACustomAgentsInstructionsAreDescribedOnlyToThoseWhoCanViewItsObservation(t *testing.T) {
 	e := newEnv(t)
 	mine := e.create("Ed", Input{Name: "Checkout watch", Instructions: strings.Repeat("Watch checkout for errors and report a spike. ", 20), DatasourceUIDs: []string{"prom"}})
 	r := objects.New(e.service.Objects()...)
@@ -31,7 +31,14 @@ func TestACustomAgentIsDescribedOnlyToThoseWhoSeeIt(t *testing.T) {
 		t.Errorf("cut card = %d bytes %+v, %v", cut.Size(), cut, err)
 	}
 
-	for name, id := range map[string]string{"hidden": mine.ID, "unknown": "0190a5c0-0000-7000-8000-00000000abcd", "not a uuid": "nope"} {
+	summary, err := r.Card(t.Context(), e.users["Vic"], ref, 0)
+	if err != nil || summary.Title != "Checkout watch" || summary.Text != "Custom agent, active, owned by Ed.\n" || len(summary.Links) != 0 || summary.Folder != "" {
+		t.Errorf("the card of a member who cannot view the observation = %+v, %v", summary, err)
+	}
+	if view, err := r.State(t.Context(), e.users["Vic"], ref); err != nil || view.State != "active" || len(view.Actions) != 0 {
+		t.Errorf("the state such a member reads = %+v, %v", view, err)
+	}
+	for name, id := range map[string]string{"unknown": "0190a5c0-0000-7000-8000-00000000abcd", "not a uuid": "nope"} {
 		if _, err := r.Card(t.Context(), e.users["Vic"], objects.Ref{Kind: "custom_agent", ID: id}, 0); !errors.Is(err, objects.ErrNotFound) {
 			t.Errorf("%s card = %v", name, err)
 		}

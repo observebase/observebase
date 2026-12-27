@@ -41,7 +41,7 @@ func (k knownUsers) Principal(_ context.Context, _ auth.PrincipalKind, id string
 	return k[id], nil
 }
 
-func TestAnAgentsChatIsReadByWhoCanSeeTheAgentAndTheFolderItsObservationIsIn(t *testing.T) {
+func TestAnAgentsSharedChatIsReadByWhoCanReadAllOfTheAgent(t *testing.T) {
 	t.Parallel()
 	d := dbtest.New(t)
 	access := folders.NewAccess(d.DB)
@@ -81,7 +81,7 @@ func TestAnAgentsChatIsReadByWhoCanSeeTheAgentAndTheFolderItsObservationIsIn(t *
 		}
 	}
 	if _, err := read(t.Context(), viewer, agent); !errors.Is(err, conversations.ErrNotFound) {
-		t.Errorf("someone who cannot see the agent reads its chat: %v", err)
+		t.Errorf("someone who cannot view the observation reads the agent's chat: %v", err)
 	}
 
 	var observation pgtype.UUID

@@ -91,7 +91,8 @@ function RunRow({
     retry: false,
   }).data
   if (request === undefined) return null
-  const name = runAuthorName(request.assigned_to?.name, wokenAgent)
+  const customAgent = request.scope?.custom_agent?.name ?? wokenAgent
+  const name = runAuthorName(request.assigned_to?.name, customAgent)
   const at = clockTime(request.started_at ?? request.created_at)
   const word = runKindWord(kind ?? request.kind)
   return (
@@ -104,7 +105,7 @@ function RunRow({
           mark={
             request.assigned_to !== null
               ? keyAgentMark(name)
-              : wokenAgent === null
+              : customAgent === null
                 ? observebaseAgentMark
                 : customAgentMark(name)
           }

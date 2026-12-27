@@ -368,7 +368,7 @@ func (s *Service) readableChat(ctx context.Context, by auth.Principal, id pgtype
 		return dbsqlc.GetChatRow{}, chatReader{}, ErrChatNotFound
 	case err != nil:
 		return dbsqlc.GetChatRow{}, chatReader{}, fmt.Errorf("get chat: %w", err)
-	case row.ArchivedAt.Valid:
+	case row.ArchivedAt.Valid && (!row.AgentID.Valid || !reader.owns(row.OwnerKind, row.OwnerID)):
 		return dbsqlc.GetChatRow{}, chatReader{}, ErrChatNotFound
 	}
 	return row, reader, nil

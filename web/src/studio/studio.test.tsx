@@ -199,7 +199,7 @@ function runMessages() {
 function ownChatRoutes(messages: ReturnType<typeof chatMessage>[]): Routes {
   const own = fixture(componentSchemas.Chat, {
     id: ownChatId,
-    title: "Checkout watcher",
+    title: "",
     visibility: "private",
     subject: { kind: "agent", id: agentId },
     read_only: false,
@@ -208,6 +208,14 @@ function ownChatRoutes(messages: ReturnType<typeof chatMessage>[]): Routes {
   return {
     "POST /chats": own,
     [`GET /chats/${ownChatId}`]: { chat: own, turns: [] },
+    [`GET /chats/${ownChatId}/responder`]: fixture(
+      componentSchemas.ChatResponder,
+      {
+        chat_id: ownChatId,
+        read_only: false,
+        responder: { kind: "custom", id: agentId, name: "Checkout watcher" },
+      }
+    ),
     [`GET /chats/${ownChatId}/messages`]: chatMessages(messages, {
       chat_id: ownChatId,
     }),
@@ -396,6 +404,39 @@ describe("Custom agent page", () => {
     expect(
       await screen.findByRole("complementary", { name: "Threads" })
     ).toBeVisible()
+  })
+
+  it("signs a Run now answer with the agent that ran it", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    app(
+      `/agents/custom/${agentId}?thread=${runNowId}`,
+      pageRoutes({
+        [`GET /runs/${runNowRunId}`]: {
+          request: fixture(componentSchemas.AgentRequest, {
+            id: runNowRunId,
+            kind: "investigate",
+            state: "succeeded",
+            status: "succeeded",
+            result_kind: "none",
+            redacted: false,
+            created_at: "2026-12-04T09:02:00Z",
+            started_at: "2026-12-04T09:02:00Z",
+            finished_at: "2026-12-04T09:04:00Z",
+            scope: { custom_agent: { id: agentId, name: "Checkout watcher" } },
+            steps: [],
+          }),
+        },
+      })
+    )
+    const pane = await screen.findByRole("complementary", {
+      name: "Error rate unchanged",
+    })
+    expect(
+      await within(pane).findByRole("article", {
+        name: "Checkout watcher, 09:02",
+      })
+    ).toBeVisible()
+    expect(within(pane).queryByText("Observer")).toBeNull()
   })
 
   it("puts the thread in the place of the agent's chat when the person chooses it", async () => {
@@ -637,8 +678,7 @@ describe("Custom agent page", () => {
         { status: 202 }
       ),
     })
-    const box = await screen.findByRole("textbox")
-    expect(box).toHaveAttribute("placeholder", "Message Checkout watcher")
+    const box = await screen.findByPlaceholderText("Message Checkout watcher")
     const form = box.closest("form") as HTMLElement
     expect(form).toHaveTextContent("Checkout watcher")
     expect(form).toHaveTextContent("Only you")
@@ -708,10 +748,9 @@ describe("Custom agent page", () => {
       },
       asRole("viewer")
     )
-    expect(await screen.findByRole("textbox")).toHaveAttribute(
-      "placeholder",
-      "Message Checkout watcher"
-    )
+    expect(
+      await screen.findByPlaceholderText("Message Checkout watcher")
+    ).toBeVisible()
     expect(
       await screen.findByText(
         "Its runs and setup are open only to people who can view its observation."

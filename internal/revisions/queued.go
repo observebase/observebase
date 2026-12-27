@@ -211,6 +211,11 @@ func (s *Service) QueueTurn(ctx context.Context, by auth.Principal, id pgtype.UU
 		case err != nil:
 			return fmt.Errorf("queue chat turn: %w", err)
 		}
+		if chat.Archived {
+			if err := bringBackChat(ctx, q, dbsqlc.UnarchiveChatParams{ID: id, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
+				return err
+			}
+		}
 		target := audit.Target{Kind: "chat", ID: id.String(), DashboardID: nullUUID(chat.DashboardID), ObservationID: nullUUID(chat.ObservationID)}
 		return audit.Record(ctx, q, audit.Event{Action: actionChatQueueTurn, Target: target, Chat: uuid.NullUUID{UUID: id.Bytes, Valid: true}, By: columns.AuditBy(), Data: audit.MessageData(prompt, "")})
 	})

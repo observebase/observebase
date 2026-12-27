@@ -1,14 +1,16 @@
 -- name: GetOwnChatForQueue :one
 SELECT c.id, c.dashboard_id, c.observation_id,
-  EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = c.id AND (r.thread_id IS NOT DISTINCT FROM sqlc.narg('thread_id')::uuid OR r.id = sqlc.narg('thread_id')::uuid) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r)) AS active
+  EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = c.id AND (r.thread_id IS NOT DISTINCT FROM sqlc.narg('thread_id')::uuid OR r.id = sqlc.narg('thread_id')::uuid) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r)) AS active,
+  (c.archived_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'))::boolean AS archived
 FROM conversations c
 WHERE c.id = @id AND c.visibility = 'private' AND CASE @owner_kind::text
     WHEN 'user' THEN c.owner_kind = 'user' AND c.owner_id = @owner_id
     WHEN 'service_account' THEN c.owner_kind = 'agent' AND c.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
     ELSE false
   END
-  AND c.archived_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive');
+  AND (c.agent_id IS NOT NULL OR c.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'));
 
 -- name: UpsertChatQueuedTurn :one
 INSERT INTO messages (conversation_id, thread_id, kind, state, author_kind, author_id, author_name, origin, body, refs, model, effort, client_id)

@@ -147,9 +147,9 @@ export function threadTitle(
 
 export function runAuthorName(
   assignedTo: string | null | undefined,
-  wokenAgent: string | null
+  customAgent: string | null | undefined
 ): string {
-  return assignedTo ?? wokenAgent ?? "Observer"
+  return assignedTo ?? customAgent ?? "Observer"
 }
 
 export function costText(request: ObservebaseRequest): string | null {

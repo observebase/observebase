@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react"
 import { createPortal } from "react-dom"
 import { useNavigate } from "@tanstack/react-router"
@@ -19,7 +18,12 @@ import { toast } from "sonner"
 import type { MenuItem } from "@/dashboards/panel-menu"
 import { dashboardLink } from "@/lib/links"
 
-import { BlockBody, showsPanelMenu } from "../block-list"
+import {
+  BlockBody,
+  commentAction,
+  showsPanelMenu,
+  takesMenuComment,
+} from "../block-list"
 import {
   addProblemText,
   blockTitle,
@@ -33,6 +37,7 @@ import { RequestedBlock } from "../requested-block"
 import { sectionId } from "../section-id"
 import { heightOf, isTextRow, rowIdOf, widthOf } from "./page-rows"
 import { usePageScreen } from "./page-screen"
+import { useEditorValue } from "./use-editor-value"
 import { RowChrome, useRowActions, type RowShape } from "./row-chrome"
 
 type HostOf = (rowId: string) => HTMLElement
@@ -73,16 +78,7 @@ function objectsIn(doc: Node): readonly Node[] {
 
 function useObjects(editor: Editor): readonly Node[] {
   const [objects, setObjects] = useState(() => objectsIn(editor.state.doc))
-  const subscribe = useCallback(
-    (changed: () => void) => {
-      editor.on("transaction", changed)
-      return () => {
-        editor.off("transaction", changed)
-      }
-    },
-    [editor]
-  )
-  const doc = useSyncExternalStore(subscribe, () => editor.state.doc)
+  const doc = useEditorValue(editor, (state) => state.doc)
   const now = objectsIn(doc)
   const isSame =
     now.length === objects.length &&
@@ -118,13 +114,16 @@ export function ObjectRows({
 }
 
 function useObjectActions(rowId: string, block: Block): MenuItem[] {
-  const { observation, page, showBlock } = usePageScreen()
+  const { observation, page, canComment, showBlock } = usePageScreen()
   const add = useAddBlock(observation.id)
   const make = useMakeDashboard({
     observationId: observation.id,
     blockId: block.id,
   })
   const navigate = useNavigate()
+  if (takesMenuComment(block, takesBlockComments(block, canComment))) {
+    return [commentAction(block)]
+  }
   if (block.kind !== "panel" || block.state !== "live") return []
 
   async function freeze() {

@@ -1,5 +1,5 @@
-import { useCallback, useId, useSyncExternalStore, type ReactNode } from "react"
-import type { Editor } from "@tiptap/core"
+import { useId, type ReactNode } from "react"
+import type { Node } from "@tiptap/pm/model"
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -26,6 +26,7 @@ import { BlockThreadMarker } from "../block-thread-marker"
 import { findRow, removeRow } from "./page-commands"
 import { isBlank } from "./page-rows"
 import { usePageScreen } from "./page-screen"
+import { useEditorValue } from "./use-editor-value"
 import { handleId, type ArrangedRow } from "./use-row-arrange"
 
 export type RowShape = ArrangedRow & {
@@ -48,26 +49,12 @@ const toolbarClass =
 
 type Place = "only" | "first" | "last" | "between"
 
-function placeOf(editor: Editor, id: string): Place {
-  const { doc } = editor.state
+function placeOf(doc: Node, id: string): Place {
   const last = doc.lastChild
   const count = doc.childCount - (last !== null && isBlank(last) ? 1 : 0)
   const index = findRow(doc, id)?.index ?? 0
   if (index === 0) return count <= 1 ? "only" : "first"
   return index >= count - 1 ? "last" : "between"
-}
-
-function usePlace(editor: Editor, id: string): Place {
-  const subscribe = useCallback(
-    (changed: () => void) => {
-      editor.on("transaction", changed)
-      return () => {
-        editor.off("transaction", changed)
-      }
-    },
-    [editor]
-  )
-  return useSyncExternalStore(subscribe, () => placeOf(editor, id))
 }
 
 export function useRowActions(
@@ -76,7 +63,7 @@ export function useRowActions(
 ): MenuItem[] {
   const { page, arrange } = usePageScreen()
   const { editor } = page.session
-  const place = usePlace(editor, row.id)
+  const place = useEditorValue(editor, ({ doc }) => placeOf(doc, row.id))
   const actions: MenuItem[] = []
   if (place === "last" || place === "between") {
     actions.push({

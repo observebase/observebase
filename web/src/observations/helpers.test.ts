@@ -8,26 +8,17 @@ import { must } from "@/panels/must"
 import type { Dashboard, DataPanel, Variable } from "@/spec"
 import { fixture, type Partially } from "@/test/api-fixtures"
 
-import { idle, placements, settle, want } from "./arrange-queue"
 import {
   addProblemText,
-  applyDraft,
-  arrangeBody,
   blockHeight,
   blockRows,
   blockTitle,
   citeLabel,
-  dropTarget,
   hasHeight,
   holdsAgentOutput,
-  moveBlock,
   newPanelBody,
-  nextBlockId,
-  orderOf,
-  placeBeside,
   snapHeight,
   snapWidth,
-  stepBlock,
   stepHeight,
   stepWidth,
 } from "./block-rows"
@@ -349,75 +340,6 @@ describe("block rows", () => {
     ]).toEqual([false, true, true])
   })
 
-  it("reorders blocks by moves, steps and drops", () => {
-    const order = ["a", "b", "c"]
-    expect(moveBlock(order, "a", 9)).toEqual(["b", "c", "a"])
-    expect(moveBlock(order, "x", 0)).toEqual(order)
-    expect(stepBlock(order, "b", -1)).toEqual(["b", "a", "c"])
-    expect(stepBlock(order, "x", 1)).toEqual(order)
-    expect(placeBeside(order, "a", { id: "c", after: true })).toEqual([
-      "b",
-      "c",
-      "a",
-    ])
-    expect(placeBeside(order, "c", { id: "a", after: false })).toEqual([
-      "c",
-      "a",
-      "b",
-    ])
-    expect(placeBeside(order, "a", { id: "a", after: true })).toEqual(order)
-    expect(placeBeside(order, "a", { id: "x", after: true })).toEqual(order)
-  })
-
-  it("finds where a dragged block would land", () => {
-    const rects = [
-      { id: "a", left: 0, top: 0, width: 1000, height: 100 },
-      { id: "b", left: 0, top: 100, width: 500, height: 100 },
-    ]
-    expect(dropTarget(rects, { x: 10, y: 80 }, "b", 1000)).toEqual({
-      id: "a",
-      after: true,
-      sideBySide: false,
-    })
-    expect(dropTarget(rects, { x: 400, y: 150 }, "a", 1000)).toEqual({
-      id: "b",
-      after: true,
-      sideBySide: true,
-    })
-    expect(dropTarget(rects, { x: 10, y: 150 }, "b", 1000)).toBeNull()
-    expect(dropTarget(rects, { x: 10, y: 500 }, "b", 1000)).toBeNull()
-  })
-
-  it("applies a draft arrangement and sends only what changed", () => {
-    const blocks = [
-      block({ id: "a", position: 0 }),
-      block({ id: "b", position: 1, height: 300 }),
-      block({ id: "c", position: 2 }),
-    ]
-    const draft = {
-      order: ["c", "gone", "a"],
-      changes: { a: { width: "half" as const }, b: { height: null } },
-    }
-    expect(
-      applyDraft(blocks, draft).map(({ id, position, width, height }) => ({
-        id,
-        position,
-        width,
-        height,
-      }))
-    ).toEqual([
-      { id: "c", position: 0, width: "full", height: null },
-      { id: "a", position: 1, width: "half", height: null },
-      { id: "b", position: 2, width: "full", height: null },
-    ])
-    expect(orderOf(blocks)).toEqual(["a", "b", "c"])
-    expect(
-      arrangeBody({ order: ["a", "b"], changes: { a: { width: "third" } } })
-    ).toEqual({
-      blocks: [{ id: "a", width: "third" }, { id: "b" }],
-    })
-  })
-
   it.each([
     ["# Checkout latency", "Checkout latency"],
     ["---\n\n- \n**Bold** words here", "Bold words here"],
@@ -455,7 +377,7 @@ describe("block rows", () => {
     expect(citeLabel(blocks, "missing", 0)).toBe("Conclusion")
   })
 
-  it("knows which blocks hold agent output and what follows a removal", () => {
+  it("knows which blocks hold agent output", () => {
     const actor = {
       kind: "user" as const,
       id: "u1",
@@ -471,17 +393,6 @@ describe("block rows", () => {
       holdsAgentOutput(block({ created_by: { ...actor, origin: "mcp" } }))
     ).toBe(true)
     expect(holdsAgentOutput(block({ created_by: actor }))).toBe(false)
-
-    const blocks = [
-      panelBlock({ id: "a", position: 0 }),
-      block({ id: "b", position: 1 }),
-      block({ id: "c", position: 2 }),
-    ]
-    expect([
-      nextBlockId(blocks, "a"),
-      nextBlockId(blocks, "c"),
-      nextBlockId(blocks, "x"),
-    ]).toEqual(["b", null, null])
   })
 
   it("copies a panel into a block body without its place on the dashboard", () => {
@@ -526,42 +437,6 @@ describe("block rows", () => {
     [new ApiError(422, "invalid", "bad panel"), "Bad panel."],
   ])("explains a failed add: %o", (error, text) => {
     expect(addProblemText(error)).toMatch(text)
-  })
-})
-
-describe("the arrange queue", () => {
-  const blocks = [
-    block({ id: "a", position: 1 }),
-    block({ id: "b", position: 0, height: 300 }),
-  ]
-  const current = placements(blocks)
-  const moved = [...current].reverse()
-
-  it("reads placements in position order", () => {
-    expect(current).toEqual([
-      { id: "b", width: "full", height: 300 },
-      { id: "a", width: "full", height: null },
-    ])
-  })
-
-  it("sends nothing for the layout already saved", () => {
-    expect(want(idle(), { layout: current, body: 1 }, current).send).toBeNull()
-  })
-
-  it("sends one layout at a time and keeps only the latest wanted", () => {
-    const first = want(idle<number>(), { layout: moved, body: 1 }, current)
-    expect(first.send?.body).toBe(1)
-    const same = want(first.queue, { layout: moved, body: 2 }, current)
-    expect(same).toEqual({ queue: first.queue, send: null })
-    const later = want(first.queue, { layout: current, body: 3 }, current)
-    expect(later.send).toBeNull()
-    expect(later.queue.wanted?.body).toBe(3)
-    expect(settle(later.queue, true)).toEqual({
-      queue: { inFlight: later.queue.wanted, wanted: null },
-      send: later.queue.wanted,
-    })
-    expect(settle(later.queue, false)).toEqual({ queue: idle(), send: null })
-    expect(settle(first.queue, true)).toEqual({ queue: idle(), send: null })
   })
 })
 

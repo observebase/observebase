@@ -1,14 +1,17 @@
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type Ref,
 } from "react"
 import { createPortal } from "react-dom"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import type { Editor } from "@tiptap/core"
 import {
   EditorContent,
   ReactNodeViewRenderer,
@@ -17,17 +20,20 @@ import {
 
 import { CanvasHostProvider } from "@/comments/canvas-host"
 import type { ThreadWithMessages } from "@/comments/thread-queries"
-import { CanvasTools } from "@/dashboards/canvas-tools"
 import { liveRegionText } from "@/lib/live-region"
 import { observationLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 
+import type { AskedAbout } from "../asked-about"
 import type { Reveal } from "../block-list"
 import { blockTitle, rowGridClass, spanClass } from "../block-rows"
 import { headerBlocks } from "../finding-header"
 import { useObservationCanvas } from "../observation-canvas"
+import type { PanelSources } from "../page-bar"
 import type { Observation } from "../queries"
 import { RemoveBlockDialog } from "../remove-block-dialog"
+import { EditorBar } from "./editor-bar"
+import { makeRoom } from "./insert-piece"
 import { openPage, viewPage, type KeptPage } from "./kept-pages"
 import { MentionList } from "./mention-list"
 import {
@@ -37,11 +43,15 @@ import {
   useObjectHosts,
 } from "./object-row"
 import { caretNear, findRow } from "./page-commands"
-import { isTextRow, rowIdOf, widthOf } from "./page-rows"
+import { isBlank, isTextRow, rowIdOf, widthOf } from "./page-rows"
 import { ObjectRow, RawMarkdown, TextRow } from "./page-schema"
 import { PageScreenContext, type PageScreen } from "./page-screen"
 import { textRowTitle } from "./row-title"
+import { SaveStatus } from "./save-status"
+import { askedAboutOf } from "./selected-words"
+import { SelectionBar } from "./selection-bar"
 import { RawMarkdownView, TextRowView } from "./text-row-view"
+import { useEditorValue } from "./use-editor-value"
 import { useRowArrange } from "./use-row-arrange"
 
 const spanOf: ReactNodeViewRendererOptions["attrs"] = ({ node }) => ({
@@ -74,10 +84,13 @@ const rowViews = [
   }),
 ]
 
+const hintId = "page-editor-hint"
+
 const pageAttributes = {
   role: "textbox",
   "aria-multiline": "true",
   "aria-label": "Page",
+  "aria-describedby": hintId,
   class: cn(
     rowGridClass,
     "gap-y-6 outline-none [&>.ProseMirror-selectednode]:rounded-card [&>.ProseMirror-selectednode]:outline-2 [&>.ProseMirror-selectednode]:outline-ring"
@@ -130,6 +143,21 @@ function goToRow({ session }: KeptPage, blockId: string, focus: boolean) {
   }
 }
 
+function EmptyHint({ editor }: { editor: Editor }) {
+  const isEmpty = useEditorValue(
+    editor,
+    ({ doc }) => doc.childCount === 1 && isBlank(doc.child(0))
+  )
+  return isEmpty ? (
+    <p
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 left-0 text-muted-foreground"
+    >
+      Write what you see, or add a panel below
+    </p>
+  ) : null
+}
+
 function RemovalQuestion({ page }: { page: KeptPage }) {
   const removal = useSyncExternalStore(page.subscribe, page.currentRemoval)
   const [first] = removal?.rows ?? []
@@ -154,7 +182,13 @@ function RemovalQuestion({ page }: { page: KeptPage }) {
   )
 }
 
+export type PageHandle = {
+  makeRoom: () => Promise<number>
+  flush: () => Promise<void>
+}
+
 export type PageEditorProps = {
+  ref?: Ref<PageHandle>
   observation: Observation
   canComment: boolean
   threads: ReadonlyMap<string, readonly ThreadWithMessages[]>
@@ -162,10 +196,14 @@ export type PageEditorProps = {
   onOpenThread: (threadId: string) => void
   reveal: Reveal | null
   onRevealed: () => void
-  footerSlot: HTMLElement | null
+  panels: PanelSources
+  onAsk: (about: AskedAbout | null) => void
+  saveSlot: HTMLElement | null
+  barSlot: HTMLElement | null
 }
 
 export default function PageEditor({
+  ref,
   observation,
   canComment,
   threads,
@@ -173,11 +211,19 @@ export default function PageEditor({
   onOpenThread,
   reveal,
   onRevealed,
-  footerSlot,
+  panels,
+  onAsk,
+  saveSlot,
+  barSlot,
 }: PageEditorProps): ReactNode {
   const page = useKeptPage(observation)
   const { session, mentions } = page
   const { editor } = session
+  useImperativeHandle(
+    ref,
+    () => ({ makeRoom: () => makeRoom(page), flush: () => session.flush() }),
+    [page, session]
+  )
   const view = useSyncExternalStore(session.subscribe, session.current)
   const arrange = useRowArrange(editor)
   const hostOf = useObjectHosts()
@@ -236,9 +282,16 @@ export default function PageEditor({
     <CanvasHostProvider value={canvasHost}>
       <PageScreenContext value={screen}>
         <ObjectHostContext value={hostOf}>
-          <EditorContent editor={editor} className="@container" />
+          <p id={hintId} className="sr-only">
+            Select text and press Alt and F10 to format it or comment on it
+          </p>
+          <div className="relative">
+            <EmptyHint editor={editor} />
+            <EditorContent editor={editor} className="@container" />
+          </div>
           <ObjectRows editor={editor} hostOf={hostOf} />
         </ObjectHostContext>
+        <SelectionBar />
         <RemovalQuestion page={page} />
         <MentionList
           menu={mentions}
@@ -258,15 +311,15 @@ export default function PageEditor({
             arrange.announcement.count
           )}
         </div>
-        {footerSlot === null
+        {saveSlot === null ? null : createPortal(<SaveStatus />, saveSlot)}
+        {barSlot === null
           ? null
           : createPortal(
-              <CanvasTools
-                permissions={{ comment: canComment, edit: false }}
-                idle={!arrange.arranging}
-                pageFooter
+              <EditorBar
+                panels={panels}
+                onAsk={() => void askedAboutOf(page).then(onAsk)}
               />,
-              footerSlot
+              barSlot
             )}
       </PageScreenContext>
     </CanvasHostProvider>

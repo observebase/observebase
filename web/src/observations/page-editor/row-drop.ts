@@ -4,7 +4,7 @@ import { isTextRow, rowIdOf } from "./page-rows"
 
 type Rect = Pick<DOMRect, "left" | "top" | "width" | "height">
 
-export type Cut = { pos: number; y: number }
+type Cut = { pos: number; y: number }
 
 export type DropRow = {
   id: string

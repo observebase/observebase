@@ -42,7 +42,7 @@ function pageBehaviour(question: RemovalQuestion) {
   })
 }
 
-export const plainRows: Extensions = [TextRow, ObjectRow, RawMarkdown]
+const plainRows: Extensions = [TextRow, ObjectRow, RawMarkdown]
 
 export function createPageEditor({
   rows = plainRows,

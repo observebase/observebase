@@ -13,7 +13,7 @@ function editable(target: EventTarget | null): boolean {
   )
 }
 
-export function scrollParent(element: HTMLElement): HTMLElement | null {
+function scrollParent(element: HTMLElement): HTMLElement | null {
   for (
     let parent = element.parentElement;
     parent !== null;

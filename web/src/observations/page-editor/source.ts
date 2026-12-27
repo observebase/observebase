@@ -71,7 +71,7 @@ function withSpacing(node: JSONContent, spacings: boolean[]): JSONContent {
   }
 }
 
-export type Piece = {
+type Piece = {
   source: string
   gap: string
   node: JSONContent | null

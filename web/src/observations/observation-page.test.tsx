@@ -18,7 +18,6 @@ import {
   respond,
 } from "@/test/signed-in"
 
-import { blockSubject } from "./discussion-changes"
 import { blockTitle } from "./block-rows"
 import { ObservationPage } from "./observation-page"
 import type { Block, Observation } from "./queries"
@@ -129,6 +128,18 @@ const agentBlock = block({
   },
 })
 
+type Clicks = { click: (element: Element) => Promise<void> }
+
+async function openDiscussion(user: Clicks) {
+  await user.click(await screen.findByRole("button", { name: /^Discussion/ }))
+  return screen.findByRole("complementary", { name: "Discussion" })
+}
+
+async function blockOnPage(id: string) {
+  await screen.findByRole("textbox", { name: "Page" })
+  return must(document.querySelector(`[data-block-id="${id}"]`))
+}
+
 afterEach(() => localStorage.clear())
 
 describe("ObservationPage", () => {
@@ -142,27 +153,55 @@ describe("ObservationPage", () => {
         },
       })
     )
-    await renderSignedIn(page(), { url: "/o/o1" })
-    expect(await screen.findByPlaceholderText("Write a comment")).toBeVisible()
-    expect(screen.getByText("Only you")).toBeVisible()
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
+    const panel = await openDiscussion(user)
+    expect(within(panel).getAllByText("Only you")).not.toHaveLength(0)
     expect(screen.queryByText("Everyone with access")).toBeNull()
   })
 
-  it("holds the discussion in the centre and the observation in a right panel", async () => {
+  it("opens as a page with the discussion closed, and a button opens it", async () => {
     fakeApi(routes())
-    await renderSignedIn(page(), { url: "/o/o1" })
-    const panel = await screen.findByRole("complementary", {
-      name: "Observation",
-    })
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
     expect(
-      within(panel).getByRole("button", { name: "Checkout slowed down" })
-    ).toBeVisible()
-    expect(within(panel).getByText("doubled")).toBeVisible()
-    const feed = await screen.findByRole("list", { name: "Discussion" })
-    expect(panel).not.toContainElement(feed)
-    expect(screen.getByPlaceholderText("Write a comment")).toBeVisible()
-    expect(screen.getByText("Everyone with access")).toBeVisible()
-    expect(within(panel).queryByPlaceholderText("Write a comment")).toBeNull()
+      await screen.findByRole("textbox", { name: "Page" })
+    ).toHaveTextContent("Checkout latency doubled after the deploy.")
+    const button = screen.getByRole("button", { name: "Discussion" })
+    expect(button).toHaveAttribute("aria-pressed", "false")
+    expect(
+      screen.queryByRole("complementary", { name: "Discussion" })
+    ).toBeNull()
+
+    const panel = await openDiscussion(user)
+    expect(
+      within(panel).getByRole("heading", { name: "Discussion" })
+    ).toHaveFocus()
+    expect(within(panel).getByPlaceholderText("Write a comment")).toBeVisible()
+    expect(within(panel).getAllByText("Everyone with access")).not.toHaveLength(
+      0
+    )
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Close the discussion" })
+    )
+    expect(
+      screen.queryByRole("complementary", { name: "Discussion" })
+    ).toBeNull()
+    expect(button).toHaveFocus()
+  })
+
+  it("asks Observer about the page without sending anything", async () => {
+    const api = fakeApi(routes())
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
+    await user.click(
+      await screen.findByRole("button", { name: "Ask Observer" })
+    )
+    const panel = await screen.findByRole("complementary", {
+      name: "Discussion",
+    })
+    const field = within(panel).getByPlaceholderText("Write a comment")
+    await waitFor(() => expect(field).toHaveFocus())
+    expect(field).toHaveValue("@observer ")
+    expect(api.requests.filter(({ method }) => method !== "GET")).toEqual([])
   })
 
   it("keeps the focused thread out of the resolved fold", async () => {
@@ -223,93 +262,20 @@ describe("ObservationPage", () => {
     ).toBeVisible()
   })
 
-  it("hides the observation panel and brings it back from the top row", async () => {
-    fakeApi(routes())
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    const toggle = await screen.findByRole("button", { name: "Observation" })
-    expect(toggle).toHaveAttribute("aria-pressed", "true")
-    await user.click(
-      screen.getByRole("button", { name: "Hide the observation" })
-    )
-    expect(
-      screen.queryByRole("complementary", { name: "Observation" })
-    ).toBeNull()
-    expect(screen.queryByText("doubled")).toBeNull()
-    expect(toggle).toHaveAttribute("aria-pressed", "false")
-    expect(toggle).toHaveFocus()
-    expect(screen.getByPlaceholderText("Write a comment")).toBeVisible()
-    await user.click(toggle)
-    expect(
-      await screen.findByRole("complementary", { name: "Observation" })
-    ).toBeVisible()
-    expect(screen.getByText("doubled")).toBeVisible()
-    expect(screen.getByRole("heading", { name: "Observation" })).toHaveFocus()
-  })
-
-  it("keeps the observation panel hidden on the next visit", async () => {
-    fakeApi(routes())
-    const first = await renderSignedIn(page(), { url: "/o/o1" })
-    await first.user.click(
-      await screen.findByRole("button", { name: "Hide the observation" })
-    )
-    first.unmount()
-    const second = await renderSignedIn(page(), { url: "/o/o1" })
-    const toggle = await screen.findByRole("button", { name: "Observation" })
-    expect(toggle).toHaveAttribute("aria-pressed", "false")
-    await second.user.click(toggle)
-    second.unmount()
-    await renderSignedIn(page(), { url: "/o/o1" })
-    expect(
-      await screen.findByRole("button", { name: "Observation" })
-    ).toHaveAttribute("aria-pressed", "true")
-  })
-
-  it("opens the observation panel when the discussion shows a block", async () => {
-    fakeApi(routes())
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    await user.click(
-      await screen.findByRole("button", { name: "Hide the observation" })
-    )
-    const feed = await screen.findByRole("list", { name: "Discussion" })
-    await user.click(
-      within(feed).getByRole("button", { name: blockSubject(block()) })
-    )
-    expect(
-      await screen.findByRole("complementary", { name: "Observation" })
-    ).toBeVisible()
-    expect(screen.getByText("doubled")).toBeVisible()
-  })
-
-  it("closes the RCA panel when the discussion shows a block", async () => {
-    fakeApi(routes())
-    const onOpenChange = vi.fn()
-    const { user } = await renderSignedIn(
-      <ActionsHost>
-        <ObservationPage
-          observationId="o1"
-          onThreadChange={vi.fn()}
-          rca={{ open: true, onOpenChange }}
-        />
-      </ActionsHost>,
-      { url: "/o/o1" }
-    )
-    const feed = await screen.findByRole("list", { name: "Discussion" })
-    await user.click(
-      within(feed).getByRole("button", { name: blockSubject(block()) })
-    )
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
   it("renders an observation from its own record", async () => {
     const api = fakeApi(
       routes({
-        "GET /observations/o1": envelope({ blocks: [block(), agentBlock] }),
+        "GET /observations/o1": envelope(
+          { blocks: [block(), agentBlock], allowed_actions: [] },
+          reader
+        ),
       })
     )
     await renderSignedIn(page(), { url: "/o/o1" })
     expect(
-      await screen.findByRole("button", { name: "Checkout slowed down" })
+      await screen.findByRole("heading", { name: "Checkout slowed down" })
     ).toBeVisible()
+    expect(screen.queryByRole("textbox", { name: "Page" })).toBeNull()
     expect(screen.getByText("Open")).toBeVisible()
     expect(screen.getByRole("link", { name: "Payments" })).toHaveAttribute(
       "href",
@@ -506,128 +472,6 @@ describe("ObservationPage", () => {
     expect(await screen.findByText("Open")).toBeVisible()
   })
 
-  it("edits a text block, keeping an empty or stale edit from saving", async () => {
-    const theirs = block({ version: 2, body: { markdown: "Their words" } })
-    let calls = 0
-    const api = fakeApi(
-      routes({
-        "PATCH /blocks/b1": () =>
-          ++calls === 1
-            ? respond(409, {
-                error: "stale",
-                code: "version_conflict",
-                current: theirs,
-              })
-            : {
-                block: block({
-                  version: 3,
-                  body: { markdown: "Their words, and mine" },
-                }),
-              },
-      })
-    )
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    await user.click(await screen.findByRole("button", { name: "Edit" }))
-    const field = screen.getByRole("textbox", { name: "Text block" })
-    await user.clear(field)
-    await user.click(screen.getByRole("button", { name: "Save" }))
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Write something, or delete the block"
-    )
-
-    await user.type(field, "Mine")
-    await user.keyboard("{Control>}{Enter}{/Control}")
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Someone changed this block while you were editing"
-    )
-    await user.click(screen.getByRole("button", { name: "Use their version" }))
-    expect(field).toHaveValue("Their words")
-    await user.type(field, ", and mine")
-    await user.click(screen.getByRole("button", { name: "Save" }))
-    await waitFor(() =>
-      expect(screen.queryByRole("textbox", { name: "Text block" })).toBeNull()
-    )
-    expect(api.sent("PATCH", "/blocks/b1").at(-1)?.body).toEqual({
-      version: 2,
-      body: { markdown: "Their words, and mine" },
-    })
-  })
-
-  it("cancels a text edit with Escape", async () => {
-    fakeApi(routes())
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    await user.click(await screen.findByRole("button", { name: "Edit" }))
-    await user.type(
-      screen.getByRole("textbox", { name: "Text block" }),
-      " more{Escape}"
-    )
-    expect(screen.queryByRole("textbox", { name: "Text block" })).toBeNull()
-    expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus()
-  })
-
-  it("deletes a user's block at once and asks before deleting an agent's", async () => {
-    const api = fakeApi(
-      routes({
-        "GET /observations/o1": envelope({ blocks: [block(), agentBlock] }),
-        "DELETE /blocks/b1": undefined,
-        "DELETE /blocks/b2": undefined,
-      })
-    )
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    const [first, second] = await screen.findAllByRole("button", {
-      name: "Block actions",
-    })
-    await user.click(must(first))
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Delete block" })
-    )
-    await waitFor(() =>
-      expect(api.sent("DELETE", "/blocks/b1")).toHaveLength(1)
-    )
-    expect(api.sent("DELETE", "/blocks/b1")[0]?.search.get("version")).toBe("1")
-
-    await user.click(must(second))
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Delete block" })
-    )
-    const dialog = await screen.findByRole("alertdialog", {
-      name: "Delete this block?",
-    })
-    expect(dialog).toHaveTextContent("was written by an agent")
-    await user.click(
-      within(dialog).getByRole("button", { name: "Delete block" })
-    )
-    await waitFor(() =>
-      expect(api.sent("DELETE", "/blocks/b2")).toHaveLength(1)
-    )
-  })
-
-  it("arranges blocks from a block's menu", async () => {
-    const two = [
-      block({ id: "a", position: 0 }),
-      block({ id: "b", position: 1, body: { markdown: "Second" } }),
-    ]
-    const api = fakeApi(
-      routes({
-        "GET /observations/o1": envelope({ blocks: two }),
-        "PUT /observations/o1/layout": { blocks: two },
-      })
-    )
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    const [first] = await screen.findAllByRole("button", {
-      name: "Block actions",
-    })
-    await user.click(must(first))
-    expect(screen.queryByRole("menuitem", { name: "Move up" })).toBeNull()
-    await user.click(await screen.findByRole("menuitem", { name: "Move down" }))
-    await waitFor(() =>
-      expect(api.sent("PUT", "/observations/o1/layout")).toHaveLength(1)
-    )
-    expect(api.sent("PUT", "/observations/o1/layout")[0]?.body).toEqual({
-      blocks: [{ id: "b" }, { id: "a" }],
-    })
-  })
-
   it("keeps and discards suggested blocks", async () => {
     const suggested = block({
       id: "s1",
@@ -814,7 +658,25 @@ describe("ObservationPage", () => {
   it("invites a first block on an empty page", async () => {
     fakeApi(routes({ "GET /observations/o1": envelope({ blocks: [] }) }))
     await renderSignedIn(page(), { url: "/o/o1" })
+    expect(
+      await screen.findByText("Write what you see, or add a panel below")
+    ).toBeVisible()
+  })
+
+  it("tells a reader that the page is empty", async () => {
+    fakeApi(
+      routes({
+        "GET /observations/o1": envelope(
+          { blocks: [], allowed_actions: [] },
+          reader
+        ),
+      })
+    )
+    await renderSignedIn(page(), { url: "/o/o1" })
     expect(await screen.findByText("No blocks yet")).toBeVisible()
+    expect(
+      screen.queryByRole("toolbar", { name: "Add to the page" })
+    ).toBeNull()
   })
 
   it("folds a long agent answer", async () => {
@@ -826,6 +688,7 @@ describe("ObservationPage", () => {
       routes({
         "GET /observations/o1": envelope(
           {
+            allowed_actions: [],
             blocks: [
               block({
                 run_id: "r1",
@@ -927,27 +790,22 @@ const heldThread = {
   "GET /observations/o1": envelope({}, undefined, "c1"),
 }
 
-describe("the observation panel header", () => {
-  it("holds the status, Resolve, Share, More and Hide, and the top row only the toggle", async () => {
+describe("the page header", () => {
+  it("holds the discussion, the history, Resolve, Share and More", async () => {
     fakeApi(routes())
     await renderSignedIn(page(), { url: "/o/o1" })
-    const panel = await screen.findByRole("complementary", {
-      name: "Observation",
-    })
-    expect(within(panel).getByText("Open")).toBeVisible()
+    const toolbar = await screen.findByRole("toolbar", { name: "Page actions" })
     for (const name of [
+      "Discussion",
+      "Version history",
       "Resolve",
       "Share",
       "More actions",
-      "Hide the observation",
     ]) {
-      expect(within(panel).getByRole("button", { name })).toBeVisible()
+      expect(await within(toolbar).findByRole("button", { name })).toBeVisible()
     }
-    const toolbar = screen.getByRole("toolbar", { name: "Page actions" })
-    expect(within(toolbar).getAllByRole("button")).toHaveLength(1)
-    expect(
-      within(toolbar).getByRole("button", { name: "Observation" })
-    ).toHaveAttribute("aria-pressed", "true")
+    expect(await within(toolbar).findByText("Saved")).toBeVisible()
+    expect(screen.getByText("Open")).toBeVisible()
   })
 
   it("moves the RCA entry into the More menu", async () => {
@@ -978,8 +836,8 @@ describe("the observation panel header", () => {
 
   it("draws the discussion without a Show or Block filter", async () => {
     fakeApi(routes())
-    await renderSignedIn(page(), { url: "/o/o1" })
-    await screen.findByPlaceholderText("Write a comment")
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
+    await openDiscussion(user)
     expect(screen.queryByRole("combobox", { name: "Show" })).toBeNull()
     expect(screen.queryByRole("combobox", { name: "Block" })).toBeNull()
     expect(screen.queryByRole("combobox", { name: "Write on" })).toBeNull()
@@ -989,13 +847,14 @@ describe("the observation panel header", () => {
 describe("block threads on the observation page", () => {
   const title = blockTitle(block())
 
-  it("opens a thread in the centre from its digest card", async () => {
+  it("opens a thread from its digest card", async () => {
     fakeApi(heldThread)
     const onThreadChange = vi.fn()
     const { user } = await renderSignedIn(threadPage({ onThreadChange }), {
       url: "/o/o1",
     })
-    const feed = await screen.findByRole("list", { name: "Discussion" })
+    const panel = await openDiscussion(user)
+    const feed = await within(panel).findByRole("list", { name: "Discussion" })
     expect(within(feed).getByText("2 s may be too tight")).toBeVisible()
     const card = within(feed).getByRole("button", {
       name: `Open the thread on ${title}`,
@@ -1007,20 +866,18 @@ describe("block threads on the observation page", () => {
     expect(onThreadChange).toHaveBeenCalledWith("m1")
   })
 
-  it("shows the focused thread in place of the discussion and goes back", async () => {
+  it("shows the focused thread beside the page and closes it", async () => {
     fakeApi(heldThread)
-    await renderSignedIn(threadPage({ focusedThreadId: "m1" }), {
-      url: "/o/o1?thread=m1",
-    })
+    const onThreadChange = vi.fn()
+    const { user } = await renderSignedIn(
+      threadPage({ focusedThreadId: "m1", onThreadChange }),
+      { url: "/o/o1?thread=m1" }
+    )
     expect(await screen.findByText("Rolled payment back")).toBeVisible()
     expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
-    expect(
-      screen.getByRole("complementary", { name: "Observation" })
-    ).toBeVisible()
-    const back = screen.getByRole("link", {
-      name: "Back to Checkout slowed down",
-    })
-    expect(back).toHaveAttribute("href", "/o/o1")
+    expect(await blockOnPage("b1")).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Close thread" }))
+    expect(onThreadChange).toHaveBeenCalledWith(null)
   })
 
   it("quotes the block's text above the thread", async () => {
@@ -1028,34 +885,18 @@ describe("block threads on the observation page", () => {
     await renderSignedIn(threadPage({ focusedThreadId: "m1" }), {
       url: "/o/o1?thread=m1",
     })
-    const text = await screen.findByText(
-      "Checkout latency doubled after the deploy."
-    )
-    expect(text.closest("blockquote")).not.toBeNull()
-  })
-
-  it("hides and shows the panel from the thread's top row", async () => {
-    fakeApi(heldThread)
-    const { user } = await renderSignedIn(
-      threadPage({ focusedThreadId: "m1" }),
-      { url: "/o/o1?thread=m1" }
-    )
-    const toggle = await screen.findByRole("button", {
-      name: "Observation panel, shown",
-    })
-    await user.click(toggle)
-    expect(
-      screen.queryByRole("complementary", { name: "Observation" })
-    ).toBeNull()
-    expect(
-      await screen.findByRole("button", { name: "Observation panel, hidden" })
-    ).toBeVisible()
+    await screen.findByText("Rolled payment back")
+    const quotes = screen
+      .getAllByText("Checkout latency doubled after the deploy.")
+      .map((text) => text.closest("blockquote"))
+    expect(quotes).not.toEqual([null])
   })
 
   it("highlights a block while its digest card is hovered", async () => {
     fakeApi(heldThread)
     const { user } = await renderSignedIn(threadPage({}), { url: "/o/o1" })
-    const section = await screen.findByRole("region", { name: title })
+    await openDiscussion(user)
+    const section = await blockOnPage("b1")
     expect(section).not.toHaveAttribute("data-highlighted")
     const card = await screen.findByRole("button", {
       name: `Open the thread on ${title}`,
@@ -1071,7 +912,7 @@ describe("block threads on the observation page", () => {
     await renderSignedIn(threadPage({ focusedThreadId: "m1" }), {
       url: "/o/o1?thread=m1",
     })
-    const section = await screen.findByRole("region", { name: title })
+    const section = await blockOnPage("b1")
     await waitFor(() => expect(section).toHaveAttribute("data-highlighted"))
   })
 

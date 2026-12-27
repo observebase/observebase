@@ -17,12 +17,12 @@ export type SavedRow = {
   height: number | null
 }
 
-export type SavedPage = {
+type SavedPage = {
   rows: ReadonlyMap<string, SavedRow>
   order: readonly string[]
 }
 
-export type RowText = { rowId: string; markdown: string }
+type RowText = { rowId: string; markdown: string }
 
 export type PageEdits = {
   changes: Change[]

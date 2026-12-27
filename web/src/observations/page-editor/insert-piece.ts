@@ -63,8 +63,7 @@ function insertBesideText(
   if ($to.depth < 2) return null
   const { schema } = tr.doc.type
   const line = $to.node(2)
-  const isEmptyLine =
-    line.type.name === "paragraph" && line.content.size === 0
+  const isEmptyLine = line.type.name === "paragraph" && line.content.size === 0
   const from = isEmptyLine ? $to.before(2) : $to.after(2)
   const piece = schema.nodeFromJSON(pieces[kind])
   const endsRow = $to.after(2) === $to.end(1)
@@ -96,10 +95,7 @@ export async function makeRoom({
 }: Pick<KeptPage, "session" | "hasCursor">): Promise<number> {
   const { editor } = session
   const tr = editor.state.tr
-  const at = openRowAt(
-    tr,
-    hasCursor ? tr.selection.to : tr.doc.content.size
-  )
+  const at = openRowAt(tr, hasCursor ? tr.selection.to : tr.doc.content.size)
   if (tr.docChanged) editor.view.dispatch(tr)
   const above = editor.state.doc.resolve(at).nodeBefore
   return session.positionAfter(above === null ? null : rowIdOf(above))

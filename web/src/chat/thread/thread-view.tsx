@@ -479,6 +479,9 @@ export function ThreadView({
           place={place}
           onClose={onClose}
         />
+        {quote === undefined || quote === null ? null : (
+          <div className="flex-none px-5">{quote}</div>
+        )}
         {body}
       </>
     )

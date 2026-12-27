@@ -44,7 +44,7 @@ export type RowProblem =
   | { kind: "conflict"; theirs: Block | null }
   | { kind: "refused"; text: string; markdown: string }
 
-export type SaveState =
+type SaveState =
   | { kind: "saved" }
   | { kind: "unsaved" }
   | { kind: "saving" }

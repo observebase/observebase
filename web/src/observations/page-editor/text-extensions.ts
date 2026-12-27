@@ -16,7 +16,7 @@ import { safeUrl } from "@/panels/text/safe-url"
 const mentionToken =
   /^@\[([^\]\n]*)\]\((user|mcp|service_account|agent):([0-9a-fA-F-]{36})\)/
 
-export const Mention = Node.create({
+const Mention = Node.create({
   name: "mention",
   group: "inline",
   inline: true,

@@ -1,17 +1,21 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import type { Editor } from "@tiptap/core"
 import { NodeSelection, TextSelection } from "@tiptap/pm/state"
-import { describe, expect, it, vi } from "vitest"
+import { EditorView } from "@tiptap/pm/view"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { Toaster } from "@/components/ui/sonner"
+import { useCanvasTool } from "@/dashboards/canvas-tools"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import {
   editor as editorPrincipal,
   fakeApi,
   problem,
   renderSignedIn,
+  respond,
   type SentRequest,
 } from "@/test/signed-in"
 
@@ -134,19 +138,32 @@ function server(
   }
 }
 
+const onAsk = vi.fn()
+
 function Page() {
   const { data } = useQuery(observationQuery("o1"))
-  return data === undefined ? null : (
-    <PageEditor
-      observation={data.observation}
-      canComment
-      threads={new Map()}
-      highlightedBlockId={null}
-      onOpenThread={vi.fn()}
-      reveal={null}
-      onRevealed={vi.fn()}
-      footerSlot={null}
-    />
+  const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      <div ref={setSaveSlot} />
+      {data === undefined ? null : (
+        <PageEditor
+          observation={data.observation}
+          canComment
+          threads={new Map()}
+          highlightedBlockId={null}
+          onOpenThread={vi.fn()}
+          reveal={null}
+          onRevealed={vi.fn()}
+          panels={{ onNewQuery: null, onFromDashboard: vi.fn() }}
+          onAsk={onAsk}
+          saveSlot={saveSlot}
+          barSlot={barSlot}
+        />
+      )}
+      <div ref={setBarSlot} />
+    </>
   )
 }
 
@@ -171,6 +188,34 @@ function type(editor: Editor, row: string, words: string) {
     editor.view.dispatch(editor.state.tr.insertText(words, end))
   })
 }
+
+function select(editor: Editor, words: string) {
+  act(() => {
+    editor.view.dom.focus()
+    const { doc } = editor.state
+    let from = 0
+    doc.descendants((node, pos) => {
+      const at = node.text?.indexOf(words) ?? -1
+      if (at >= 0) from = pos + at
+    })
+    editor.view.dispatch(
+      editor.state.tr.setSelection(
+        TextSelection.create(doc, from, from + words.length)
+      )
+    )
+  })
+}
+
+beforeEach(() => {
+  onAsk.mockClear()
+  useCanvasTool.getState().close()
+  vi.spyOn(EditorView.prototype, "coordsAtPos").mockReturnValue({
+    left: 40,
+    right: 40,
+    top: 100,
+    bottom: 120,
+  })
+})
 
 describe("the page editor", () => {
   it("saves what a person types without a button", async () => {
@@ -332,6 +377,171 @@ describe("the page editor", () => {
         expect(edits().at(-1)?.body?.markdown).toContain(
           "@[Priya Shah](user:0b7a7a52-7d43-4c5c-9d6b-0f1f5b5f0001)"
         ),
+      { timeout: 3000 }
+    )
+    unmount()
+  })
+})
+
+describe("the bar over selected text", () => {
+  it("formats the words that are selected", async () => {
+    const { edits } = server([text("a", "Errors rose")])
+    const { user, editor, unmount } = await open()
+    select(editor, "rose")
+    const bar = await screen.findByRole("toolbar", { name: "Selected text" })
+    await user.click(within(bar).getByRole("button", { name: "Bold" }))
+    expect(within(bar).getByRole("button", { name: "Bold" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+    await waitFor(
+      () => expect(edits().at(-1)?.body?.markdown).toBe("Errors **rose**"),
+      { timeout: 3000 }
+    )
+    unmount()
+  })
+
+  it("makes a link, and refuses an address that is not safe", async () => {
+    const { edits } = server([text("a", "Errors rose")])
+    const { user, editor, unmount } = await open()
+    select(editor, "rose")
+    await user.click(await screen.findByRole("button", { name: "Link" }))
+    const address = screen.getByRole("textbox", { name: "Link address" })
+    await user.type(address, "javascript:alert(1){Enter}")
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Use a web address"
+    )
+    await user.clear(address)
+    await user.type(address, "example.com/run{Enter}")
+    await waitFor(
+      () =>
+        expect(edits().at(-1)?.body?.markdown).toBe(
+          "Errors [rose](https://example.com/run)"
+        ),
+      { timeout: 3000 }
+    )
+    unmount()
+  })
+
+  it("starts a comment on the selected words", async () => {
+    server([text("a", "Errors rose")])
+    const { user, editor, unmount } = await open()
+    select(editor, "rose")
+    await user.click(await screen.findByRole("button", { name: "Comment" }))
+    await waitFor(() =>
+      expect(useCanvasTool.getState().draft).toMatchObject({
+        ownerId: "a",
+        tool: "comment",
+        anchor: { quote: "rose" },
+      })
+    )
+    unmount()
+  })
+
+  it("closes with Escape until the selection changes", async () => {
+    server([text("a", "Errors rose")])
+    const { user, editor, unmount } = await open()
+    select(editor, "rose")
+    await screen.findByRole("toolbar", { name: "Selected text" })
+    await user.keyboard("{Escape}")
+    expect(screen.queryByRole("toolbar", { name: "Selected text" })).toBeNull()
+    select(editor, "Errors")
+    expect(
+      await screen.findByRole("toolbar", { name: "Selected text" })
+    ).toBeVisible()
+    unmount()
+  })
+})
+
+describe("the bar at the bottom", () => {
+  it("adds a list where the cursor is", async () => {
+    const { edits } = server([text("a", "Errors rose")])
+    const { user, unmount } = await open()
+    await user.click(await screen.findByRole("button", { name: "Lists" }))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Bulleted list" })
+    )
+    expect(await screen.findByRole("listitem")).toBeInTheDocument()
+    expect(edits()).toEqual([])
+    unmount()
+  })
+
+  it("asks Observer about the selected words", async () => {
+    server([text("a", "Errors rose")])
+    const { user, editor, unmount } = await open()
+    select(editor, "rose")
+    await user.click(
+      await screen.findByRole("button", { name: "Ask Observer" })
+    )
+    await waitFor(() =>
+      expect(onAsk).toHaveBeenCalledWith(
+        expect.objectContaining({ blockId: "a", label: '"rose"' })
+      )
+    )
+    unmount()
+  })
+
+  it("asks Observer about the block with the cursor", async () => {
+    server([text("a", "Errors rose")])
+    const { user, editor, unmount } = await open()
+    act(() => {
+      editor.view.dom.focus()
+    })
+    await user.click(
+      await screen.findByRole("button", { name: "Ask Observer" })
+    )
+    await waitFor(() =>
+      expect(onAsk).toHaveBeenCalledWith({ blockId: "a", label: "Errors rose" })
+    )
+    unmount()
+  })
+})
+
+describe("text that is not saved", () => {
+  it("says so and saves again when asked", async () => {
+    const answers = [problem(422, "invalid", "not now")]
+    const { edits } = server([text("a", "Errors rose")], () => answers.pop())
+    const { user, editor, unmount } = await open()
+    expect(await screen.findByText("Saved")).toBeVisible()
+    type(editor, "a", " again")
+    expect(
+      await screen.findByText("Not saved", {}, { timeout: 3000 })
+    ).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("Saved")).toBeVisible()
+    expect(edits()).toHaveLength(2)
+    unmount()
+  })
+
+  it("shows both texts after a conflict and lets the person choose", async () => {
+    let refused = false
+    const { edits } = server([text("a", "Errors rose")], () => {
+      if (refused) return undefined
+      refused = true
+      return respond(409, {
+        error: "stale",
+        code: "version_conflict",
+        change: 0,
+        current: text("a", "Their words", { version: 2 }),
+      })
+    })
+    const { user, editor, unmount } = await open()
+    type(editor, "a", " again")
+    const notice = await screen.findByRole(
+      "group",
+      { name: "This text is not saved" },
+      { timeout: 3000 }
+    )
+    expect(within(notice).getByText("Their words")).toBeVisible()
+    expect(editor.state.doc.textContent).toContain("Errors rose again")
+    await user.click(within(notice).getByRole("button", { name: "Keep mine" }))
+    await waitFor(
+      () =>
+        expect(edits().at(-1)).toMatchObject({
+          id: "a",
+          version: 2,
+          body: { markdown: "Errors rose again" },
+        }),
       { timeout: 3000 }
     )
     unmount()

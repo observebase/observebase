@@ -477,10 +477,18 @@ function postBlock(id: string, input: AddBlockInput) {
     .then(unwrap)
 }
 
-export function useAddBlock(id: string) {
+export type FindPlace = () => Promise<number | undefined>
+
+export function useAddBlock(id: string, findPlace?: FindPlace) {
   return useBlockMutation(
     id,
-    (input: AddBlockInput) => postBlock(id, input),
+    async (input: AddBlockInput) => {
+      const position = input.position ?? (await findPlace?.())
+      return postBlock(id, {
+        ...input,
+        ...(position === undefined ? {} : { position }),
+      })
+    },
     () => {}
   )
 }
@@ -525,36 +533,6 @@ export function useUpdateBlock(id: string) {
         .PATCH("/blocks/{id}", { params: { path: { id: blockId } }, body })
         .then(unwrapBlockWrite),
     (queryClient, { block }) => writeBlock(queryClient, id, block)
-  )
-}
-
-export type ArrangeBody = components["schemas"]["ObservationLayoutRequest"]
-
-export function useArrangeBlocks(id: string) {
-  return useBlockMutation(
-    id,
-    (body: ArrangeBody) =>
-      api
-        .PUT("/observations/{id}/layout", {
-          params: { path: { id } },
-          body,
-        })
-        .then(unwrap),
-    (queryClient, { blocks }) => writeLayout(queryClient, id, blocks)
-  )
-}
-
-export function useRemoveBlock(id: string) {
-  return useBlockMutation(
-    id,
-    ({ blockId, version }: { blockId: string; version: number }) =>
-      api
-        .DELETE("/blocks/{id}", {
-          params: { path: { id: blockId }, query: { version } },
-        })
-        .then(unwrapBlockWrite),
-    (queryClient, _, { blockId }) =>
-      removeBlockFromCache(queryClient, id, blockId)
   )
 }
 

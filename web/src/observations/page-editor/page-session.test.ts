@@ -68,13 +68,24 @@ class Server {
     this.blocks = numbered(blocks)
   }
 
-  private arranged(layout: { id: string }[]) {
-    const place = new Map(layout.map(({ id }, index) => [id, index]))
-    this.blocks = numbered(
-      this.blocks.toSorted(
-        (a, b) => (place.get(a.id) ?? 99) - (place.get(b.id) ?? 99)
-      )
-    )
+  private arranged(blocks: readonly Block[], layout: { id: string }[]) {
+    const order = layout.map(({ id }) => {
+      const named = blocks.find((each) => each.id === id)
+      if (named === undefined) {
+        throw new ApiError(
+          422,
+          "invalid_block",
+          `block ${id} is not on this observation`
+        )
+      }
+      return named
+    })
+    blocks.forEach((each, index) => {
+      if (order.includes(each)) return
+      const above = blocks[index - 1]
+      order.splice(above === undefined ? 0 : order.indexOf(above) + 1, 0, each)
+    })
+    return numbered(order)
   }
 
   readonly transport: PageTransport = {
@@ -86,15 +97,24 @@ class Server {
       this.requests.push(body)
       const ids: Record<string, string> = {}
       const touched: string[] = []
+      let blocks = [...this.blocks]
+      const gone: Block[] = []
       body.changes.forEach((change, index) => {
         if (change.action === "add") {
           this.added += 1
           const id = `s${this.added}`
-          const after = this.blocks.findIndex(
+          const after = blocks.findIndex(
             (each) => each.id === (ids[change.after ?? ""] ?? change.after)
           )
+          if (change.after !== undefined && after < 0) {
+            throw new PageEditRefused(
+              new ApiError(404, "not_found", "observation block not found"),
+              index,
+              undefined
+            )
+          }
           ids[change.temp_id] = id
-          this.blocks.splice(
+          blocks.splice(
             after + 1,
             0,
             block(id, { body: change.body, width: change.width ?? "full" })
@@ -102,8 +122,8 @@ class Server {
           touched.push(id)
           return
         }
-        const at = this.blocks.findIndex((each) => each.id === change.id)
-        const now = this.blocks[at]
+        const at = blocks.findIndex((each) => each.id === change.id)
+        const now = blocks[at]
         if (now === undefined) {
           throw new PageEditRefused(
             new ApiError(404, "not_found", "not found"),
@@ -119,21 +139,23 @@ class Server {
           )
         }
         if (change.action === "remove") {
-          this.gone.set(now.id, now)
-          this.blocks.splice(at, 1)
+          gone.push(now)
+          blocks.splice(at, 1)
           return
         }
-        this.blocks[at] = {
+        blocks[at] = {
           ...now,
           body: change.body,
           version: now.version + 1,
         }
         touched.push(now.id)
       })
-      this.blocks = numbered(this.blocks)
       if (body.layout !== undefined) {
-        this.arranged(body.layout.map(({ id }) => ({ id: ids[id] ?? id })))
+        const layout = body.layout.map(({ id }) => ({ id: ids[id] ?? id }))
+        blocks = this.arranged(blocks, layout)
       }
+      this.blocks = numbered(blocks)
+      for (const each of gone) this.gone.set(each.id, each)
       if (this.loseAnswer) {
         this.loseAnswer = false
         throw new NetworkError("gone")
@@ -147,7 +169,7 @@ class Server {
     arrange: async ({ blocks }) => {
       await Promise.resolve()
       this.layouts.push(blocks.map(({ id }) => id))
-      this.arranged(blocks)
+      this.blocks = this.arranged(this.blocks, blocks)
     },
     bringBack: async (blockId) => {
       await Promise.resolve()
@@ -162,6 +184,10 @@ class Server {
       this.calls.push("reload")
       return Promise.resolve(this.blocks)
     },
+  }
+
+  remove(id: string) {
+    this.blocks = numbered(this.blocks.filter((each) => each.id !== id))
   }
 
   change(id: string, patch: Partially<Block>) {
@@ -504,6 +530,34 @@ describe("a save that fails", () => {
     expect(page.session.isSettled).toBe(true)
   })
 
+  it("waits longer after each failure", async () => {
+    const page = open([text("a", "One.")])
+    page.server.failWith = Array.from(
+      { length: 9 },
+      () => new NetworkError("offline")
+    )
+    select(page, find(page, "One"))
+    type(page, "x")
+    const sentAt: number[] = []
+    for (let second = 1; second <= 90; second += 1) {
+      const before = page.server.calls.filter((call) => call === "edit").length
+      await vi.advanceTimersByTimeAsync(1_000)
+      const now = page.server.calls.filter((call) => call === "edit").length
+      if (now > before) sentAt.push(second)
+    }
+    expect(sentAt).toEqual([1, 3, 8, 23, 53, 83])
+  })
+
+  it("saves at least every five seconds while the person keeps typing", async () => {
+    const page = open([text("a", "One.")])
+    select(page, find(page, "One"))
+    for (let count = 0; count < 12; count += 1) {
+      type(page, "x")
+      await vi.advanceTimersByTimeAsync(500)
+    }
+    expect(page.server.requests).toHaveLength(1)
+  })
+
   it("does not add a block twice when only the answer was lost", async () => {
     const page = open([])
     page.server.loseAnswer = true
@@ -645,6 +699,101 @@ describe("two people on one page", () => {
     page.session.keepMine("a")
     await pause()
     expect(page.server.texts).toEqual(["xOne.", "Two."])
+  })
+
+  it("saves new text where it now stands when the block above it was removed", async () => {
+    const page = open([text("a", "One."), panel("p"), text("b", "Two.")])
+    const { state, view } = page.editor
+    const row = state.schema.node("textRow", { id: "new-1" }, [
+      state.schema.node("paragraph", null, [state.schema.text("Mine")]),
+    ])
+    view.dispatch(state.tr.insert(find(page, "Two.") - 2, row))
+    page.server.remove("p")
+    await pause()
+    expect(page.server.texts).toEqual(["One.", "Mine", "Two."])
+    expect(page.editor.state.doc.childCount).toBe(3)
+    expect(page.session.isSettled).toBe(true)
+  })
+
+  it("keeps an edit of the removed block apart from new text below it", async () => {
+    const page = open([
+      text("a", "One."),
+      text("r", "Answer.", { run_id: "run1" }),
+    ])
+    select(page, find(page, "Answer"))
+    type(page, "x")
+    select(page, page.editor.state.doc.content.size - 2)
+    type(page, "Mine")
+    page.server.remove("r")
+    await pause()
+    expect(page.server.texts).toEqual(["One.", "Mine"])
+    expect(page.session.current().problems.get("r")).toEqual({
+      kind: "conflict",
+      theirs: null,
+    })
+  })
+
+  it("shows a refusal of new text that the page cannot repair", async () => {
+    const page = open([panel("p")])
+    page.server.failWith = Array.from(
+      { length: 9 },
+      () =>
+        new PageEditRefused(
+          new ApiError(404, "not_found", "observation block not found"),
+          0,
+          undefined
+        )
+    )
+    select(page, page.editor.state.doc.content.size - 2)
+    type(page, "Below")
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect([...page.session.current().problems.values()]).toMatchObject([
+      { kind: "refused", text: "Observation block not found." },
+    ])
+    expect(page.server.calls).toEqual(["edit", "reload"])
+  })
+
+  function moveToTop(page: Page, id: string) {
+    const tr = moveRow(page.editor.state, id, 0)
+    if (tr !== null) page.editor.view.dispatch(tr)
+  }
+
+  it("saves a move again without a block that someone else removed", async () => {
+    const page = open([panel("p"), text("b", "Two."), text("c", "Three.")])
+    moveToTop(page, "c")
+    page.server.remove("b")
+    await pause()
+    expect(page.server.layouts).toEqual([
+      ["c", "p", "b"],
+      ["c", "p"],
+    ])
+    expect(page.server.texts).toEqual(["Three.", "panel"])
+    expect(page.session.isSettled).toBe(true)
+  })
+
+  it("saves a move and a change of text again without a removed block", async () => {
+    const page = open([panel("p"), text("b", "Two."), text("c", "Three.")])
+    moveToTop(page, "c")
+    select(page, find(page, "Three"))
+    type(page, "x")
+    page.server.remove("b")
+    await pause()
+    expect(page.server.texts).toEqual(["xThree.", "panel"])
+    expect(page.session.isSettled).toBe(true)
+  })
+
+  it("stops when the server keeps refusing a move", async () => {
+    const page = open([panel("p"), text("c", "Three.")])
+    const arrange = vi
+      .spyOn(page.server.transport, "arrange")
+      .mockRejectedValue(new ApiError(422, "invalid_block", "not this order"))
+    moveToTop(page, "c")
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(arrange).toHaveBeenCalledTimes(1)
+    expect(page.session.current().save).toMatchObject({
+      kind: "failed",
+      triesAgain: false,
+    })
   })
 
   it("follows blocks that others add, move, resize and remove", () => {

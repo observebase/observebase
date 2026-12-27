@@ -21,6 +21,7 @@ export type PageScreen = {
   suggestions: ReadonlyMap<string, Suggestion>
   onSuggest: (block: Block) => void
   onOpenThread: (threadId: string) => void
+  onAdded: (blockId: string) => void
   showBlock: (blockId: string, focus: boolean) => void
 }
 

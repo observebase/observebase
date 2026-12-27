@@ -1,3 +1,4 @@
+import { getTextBetween, getTextSerializersFromSchema } from "@tiptap/core"
 import type { EditorState } from "@tiptap/pm/state"
 
 import type { Anchor, Point } from "@/panels/anchors"
@@ -24,7 +25,16 @@ export function selectedWords(state: EditorState): SelectedWords | null {
   const row = $from.node(1)
   if (!isTextRow(row)) return null
   const end = Math.min(to, $from.end(1))
-  const quote = quoteOf(state.doc.textBetween(from, end, " ", " "))
+  const quote = quoteOf(
+    getTextBetween(
+      state.doc,
+      { from, to: end },
+      {
+        blockSeparator: " ",
+        textSerializers: getTextSerializersFromSchema(state.schema),
+      }
+    )
+  )
   return quote === ""
     ? null
     : { rowId: String(row.attrs.id), quote, from, to: end }

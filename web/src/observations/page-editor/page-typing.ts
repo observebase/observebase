@@ -7,15 +7,11 @@ import {
   type EditorState,
   type Transaction,
 } from "@tiptap/pm/state"
-import { Decoration, DecorationSet } from "@tiptap/pm/view"
 
 import { newRowId } from "./page-commands"
-import { isBlank, isTextRow } from "./page-rows"
+import { isTextRow } from "./page-rows"
 
-const emptyPageHint = "Write here, or add a block from the bar below"
 const aboveEditorKeys = 1000
-const hintClass =
-  "before:pointer-events-none before:float-left before:h-0 before:text-muted-foreground before:content-[attr(data-hint)]"
 
 export function textBesideObject(
   state: EditorState,
@@ -50,24 +46,12 @@ export function piecesOnly(slice: Slice): Slice {
   )
 }
 
-function emptyPageHintIn({ doc }: EditorState): DecorationSet | null {
-  const first = doc.firstChild
-  if (first === null || doc.childCount > 1 || !isBlank(first)) return null
-  return DecorationSet.create(doc, [
-    Decoration.node(1, 1 + first.child(0).nodeSize, {
-      class: hintClass,
-      "data-hint": emptyPageHint,
-    }),
-  ])
-}
-
 export const PageTyping = Extension.create({
   name: "pageTyping",
   priority: aboveEditorKeys,
   addProseMirrorPlugins: () => [
     new Plugin({
       props: {
-        decorations: emptyPageHintIn,
         transformPasted: piecesOnly,
         handleTextInput: (view, _from, _to, text) => {
           const tr = textBesideObject(view.state, text)

@@ -116,7 +116,7 @@ export function ObjectRows({
 }
 
 function useObjectActions(rowId: string, block: Block): MenuItem[] {
-  const { observation, page, canComment, showBlock } = usePageScreen()
+  const { observation, page, canComment, onAdded } = usePageScreen()
   const add = useAddBlock(observation.id)
   const make = useMakeDashboard({
     observationId: observation.id,
@@ -133,7 +133,7 @@ function useObjectActions(rowId: string, block: Block): MenuItem[] {
     add.mutate(
       { kind: "snapshot", from_block_id: block.id, position },
       {
-        onSuccess: (added) => showBlock(added.block.id, true),
+        onSuccess: (added) => onAdded(added.block.id),
         onError: (error) => toast.error(addProblemText(error)),
       }
     )

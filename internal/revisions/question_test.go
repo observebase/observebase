@@ -3,6 +3,7 @@ package revisions
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -102,5 +103,15 @@ func TestARunMayAskOnlyWhenAPersonStartedItFromAConversation(t *testing.T) {
 		if got := tc.run.mayAsk(tc.agent); got != tc.want {
 			t.Errorf("%s may ask = %v", name, got)
 		}
+	}
+}
+
+func TestEveryLineOfAnAnswerIsQuotedUnderTheNameOfWhoGaveItAndWhen(t *testing.T) {
+	questions := []Question{{Label: "Region"}, {Label: "Window"}}
+	words := answersText(questions, []QuestionAnswer{{Choices: []string{"eu-west"}, Text: "and\n\nus-east"}, {DecideForMe: true}})
+	got := saidBy("Ada", time.Date(2026, 12, 27, 15, 50, 0, 0, time.FixedZone("IST", 19800)), words)
+	want := "\n\nAda answered on 27 December 2026 at 10:20 UTC:\n> - Region: eu-west, and\n> \n> us-east\n> - Window: Decide for me"
+	if got != want {
+		t.Errorf("the answer reads %q, want %q", got, want)
 	}
 }

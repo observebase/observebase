@@ -211,15 +211,19 @@ func (a QuestionAnswer) words() string {
 	return strings.Join(parts, ", ")
 }
 
-func answersText(questions []Question, answers []QuestionAnswer, by string) string {
+func answersText(questions []Question, answers []QuestionAnswer) string {
 	if len(answers) == 1 {
-		return "\n\n" + by + " answered: " + answers[0].words()
+		return answers[0].words()
 	}
 	lines := make([]string, len(answers))
 	for i, a := range answers {
 		lines[i] = "- " + questions[i].Label + ": " + a.words()
 	}
-	return "\n\n" + by + " answered:\n" + strings.Join(lines, "\n")
+	return strings.Join(lines, "\n")
+}
+
+func saidBy(name string, at time.Time, words string) string {
+	return "\n\n" + name + " answered on " + at.UTC().Format("2 January 2006 at 15:04 UTC") + ":\n> " + strings.ReplaceAll(words, "\n", "\n> ")
 }
 
 func (a Asked) answerTo(question string) (string, bool) {

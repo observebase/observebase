@@ -19,10 +19,11 @@ SELECT id, message_id, questions FROM run_questions
 WHERE run_id = @run_id::uuid AND state = 'open'
 FOR NO KEY UPDATE;
 
--- name: AnswerRunQuestion :exec
+-- name: AnswerRunQuestion :one
 UPDATE run_questions SET state = 'answered', answers = sqlc.narg('answers')::jsonb, reply = sqlc.narg('reply')::text,
   answered_by_id = @answered_by_id::uuid, answered_by_name = @answered_by_name::text, settled_at = clock_timestamp()
-WHERE id = @id;
+WHERE id = @id
+RETURNING settled_at;
 
 -- name: WithdrawRunQuestion :exec
 UPDATE run_questions SET state = 'withdrawn', settled_at = clock_timestamp()

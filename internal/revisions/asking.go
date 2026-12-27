@@ -192,7 +192,7 @@ func (s *Service) AnswerQuestions(ctx context.Context, id pgtype.UUID, by auth.P
 		if err != nil {
 			return dbsqlc.AnswerRunQuestionParams{}, "", fmt.Errorf("encode the answers of a run: %w", err)
 		}
-		return dbsqlc.AnswerRunQuestionParams{Answers: encoded}, answersText(questions, cleaned, by.Name), nil
+		return dbsqlc.AnswerRunQuestionParams{Answers: encoded}, answersText(questions, cleaned), nil
 	})
 }
 
@@ -202,7 +202,7 @@ func (s *Service) AnswerInWords(ctx context.Context, id pgtype.UUID, by auth.Pri
 		return Run{}, &InvalidQuestionError{Message: err.Error()}
 	}
 	return s.answerOpen(ctx, id, by, func([]Question) (dbsqlc.AnswerRunQuestionParams, string, error) {
-		return dbsqlc.AnswerRunQuestionParams{Reply: pgtype.Text{String: reply, Valid: true}}, answersText(nil, []QuestionAnswer{{Text: reply}}, by.Name), nil
+		return dbsqlc.AnswerRunQuestionParams{Reply: pgtype.Text{String: reply, Valid: true}}, answersText(nil, []QuestionAnswer{{Text: reply}}), nil
 	})
 }
 
@@ -232,10 +232,11 @@ func (s *Service) answerOpen(ctx context.Context, id pgtype.UUID, by auth.Princi
 			return err
 		}
 		params.ID, params.AnsweredByID, params.AnsweredByName = open.ID, row.RequestedByID, by.Name
-		if err := q.AnswerRunQuestion(ctx, params); err != nil {
+		answeredAt, err := q.AnswerRunQuestion(ctx, params)
+		if err != nil {
 			return fmt.Errorf("answer the questions of a run: %w", err)
 		}
-		if err := s.showAnswer(ctx, q, open.MessageID, shown); err != nil {
+		if err := s.showAnswer(ctx, q, open.MessageID, saidBy(by.Name, answeredAt.Time, shown)); err != nil {
 			return err
 		}
 		if err := recordRunChange(ctx, q, id, "run.answer"); err != nil {
@@ -340,7 +341,7 @@ func (s *Service) AnswerWithMessage(ctx context.Context, q *dbsqlc.Queries, by a
 		return Run{}, err
 	}
 	reply := pgtype.Text{String: text, Valid: true}
-	if err := q.AnswerRunQuestion(ctx, dbsqlc.AnswerRunQuestionParams{ID: open.ID, Reply: reply, AnsweredByID: run.RequestedByID, AnsweredByName: by.Name}); err != nil {
+	if _, err := q.AnswerRunQuestion(ctx, dbsqlc.AnswerRunQuestionParams{ID: open.ID, Reply: reply, AnsweredByID: run.RequestedByID, AnsweredByName: by.Name}); err != nil {
 		return Run{}, fmt.Errorf("answer the questions of a run: %w", err)
 	}
 	return resumeAsked(ctx, q, run.ID)

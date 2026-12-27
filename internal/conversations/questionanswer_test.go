@@ -3,6 +3,7 @@ package conversations_test
 import (
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/revisions"
 )
+
+var answeredAloud = regexp.MustCompile(`\n\nada answered on \d{1,2} \w+ \d{4} at \d{2}:\d{2} UTC:\n> eu-west$`)
 
 type askedMessage struct {
 	Body  string `json:"body"`
@@ -138,7 +141,7 @@ func TestInAGroupDiscussionOnlyTheAskerAnswersAndEveryoneSeesTheAnswer(t *testin
 	}](t, rec).Messages {
 		if m.Question != nil {
 			shown = m.Question
-			if !strings.HasSuffix(m.Body, "ada answered: eu-west") {
+			if !answeredAloud.MatchString(m.Body) {
 				t.Errorf("the question reads %q", m.Body)
 			}
 		}

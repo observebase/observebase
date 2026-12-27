@@ -38,10 +38,11 @@ func (q *Queries) AddRunQuestion(ctx context.Context, arg AddRunQuestionParams) 
 	return id, err
 }
 
-const answerRunQuestion = `-- name: AnswerRunQuestion :exec
+const answerRunQuestion = `-- name: AnswerRunQuestion :one
 UPDATE run_questions SET state = 'answered', answers = $1::jsonb, reply = $2::text,
   answered_by_id = $3::uuid, answered_by_name = $4::text, settled_at = clock_timestamp()
 WHERE id = $5
+RETURNING settled_at
 `
 
 type AnswerRunQuestionParams struct {
@@ -52,15 +53,17 @@ type AnswerRunQuestionParams struct {
 	ID             pgtype.UUID
 }
 
-func (q *Queries) AnswerRunQuestion(ctx context.Context, arg AnswerRunQuestionParams) error {
-	_, err := q.db.Exec(ctx, answerRunQuestion,
+func (q *Queries) AnswerRunQuestion(ctx context.Context, arg AnswerRunQuestionParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, answerRunQuestion,
 		arg.Answers,
 		arg.Reply,
 		arg.AnsweredByID,
 		arg.AnsweredByName,
 		arg.ID,
 	)
-	return err
+	var settled_at pgtype.Timestamptz
+	err := row.Scan(&settled_at)
+	return settled_at, err
 }
 
 const appendToMessageBody = `-- name: AppendToMessageBody :one

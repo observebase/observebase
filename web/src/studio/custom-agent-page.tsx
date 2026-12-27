@@ -215,7 +215,9 @@ export function CustomAgentPage({
         {whole?.deleted_at !== undefined ? (
           <AgentDeleted kept />
         ) : chatShown ? (
-          <h1 className="sr-only">{agent.name}</h1>
+          <h1 className="sr-only narrow:not-sr-only narrow:px-4 narrow:text-xl/8 narrow:font-semibold">
+            {agent.name}
+          </h1>
         ) : null}
         {chatShown ? (
           <AgentChat

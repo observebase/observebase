@@ -707,7 +707,7 @@ describe("thread in the centre", () => {
       const { user } = await renderSignedIn(centre())
       expect(
         await within(screen.getByTestId("title-host")).findByText(
-          "Run at 14:10"
+          "payment timed out after its 13:40 deploy"
         )
       ).toBeVisible()
       expect(await screen.findByText("Comparing the two deploys")).toBeVisible()

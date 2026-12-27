@@ -48,7 +48,6 @@ import { ThreadEvidence } from "./thread-evidence"
 import { closeThreadList } from "./thread-list-store"
 import {
   isPaused,
-  runAtText,
   tabAriaLabel,
   tabCounts,
   threadStatusLine,
@@ -256,7 +255,7 @@ function ThreadTabsBody({
               centre
                 ? threadWorking(request)
                   ? "Reply, or add something for the agent to check"
-                  : "Reply in this run"
+                  : "Reply in this thread"
                 : "Reply in this thread"
             }
           />
@@ -357,8 +356,8 @@ function CentreHeader({
   panel: PanelToggle | undefined
   split: boolean | undefined
 }) {
-  const { root, request } = state
-  const at = root === undefined ? "" : runAtText(root, request)
+  const { root, request, rootRequest } = state
+  const title = root === undefined ? "" : threadTitle(root, rootRequest)
   return (
     <>
       <TopRowLead>
@@ -390,7 +389,7 @@ function CentreHeader({
           /
         </span>
         <span aria-current="page" className={topRowTitleClass}>
-          {at}
+          {title}
         </span>
       </TopRowTitle>
       <TopRowActions>

@@ -74,6 +74,21 @@ SELECT t.user_id, 'email', 'alert', t.alert_ids, clock_timestamp() + make_interv
 FROM targets t
 WHERE t.user_id NOT IN (SELECT user_id FROM joined);
 
+-- name: NotifyAskedPerson :exec
+INSERT INTO notifications (user_id, channel, kind, question_id, next_attempt_at)
+SELECT u.id, 'email', 'question', q.id, clock_timestamp() + make_interval(secs => @wait_seconds::double precision)
+FROM run_questions q
+JOIN runs r ON r.id = q.run_id
+JOIN users u ON u.id = r.requested_by_id AND r.requested_by_kind = 'user' AND u.deactivated_at IS NULL
+JOIN workspace_members m ON m.user_id = u.id AND m.state = 'active' AND m.workspace_id = q.workspace_id
+WHERE q.id = @question_id::uuid AND q.workspace_id = current_setting('observebase.workspace_id')::uuid
+  AND EXISTS (SELECT 1 FROM mail_servers ms WHERE ms.workspace_id = q.workspace_id);
+
+-- name: GetNotifiedQuestion :one
+SELECT q.run_id, q.expires_at, coalesce(r.agent_name, 'Observer')::text AS agent_name
+FROM run_questions q JOIN runs r ON r.id = q.run_id
+WHERE q.id = @id;
+
 -- name: ListNotifiedAlerts :many
 SELECT * FROM alerts WHERE id = ANY(@ids::uuid[]) ORDER BY started_at DESC, id LIMIT @row_limit;
 

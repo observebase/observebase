@@ -25,6 +25,9 @@ UPDATE run_questions SET state = 'answered', answers = sqlc.narg('answers')::jso
 WHERE id = @id
 RETURNING settled_at;
 
+-- name: OpenRunQuestionID :one
+SELECT id FROM run_questions WHERE run_id = @run_id::uuid AND state = 'open';
+
 -- name: WithdrawRunQuestion :exec
 UPDATE run_questions SET state = 'withdrawn', settled_at = clock_timestamp()
 WHERE run_id = @run_id::uuid AND state = 'open';

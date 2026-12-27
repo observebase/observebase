@@ -30,6 +30,7 @@ export function needsYouAction(item: InboxItem): NeedsYouAction | null {
       return linkAction(item, "Review")
     case "mention":
     case "reply":
+    case "question":
       return linkAction(item, "Reply")
     case "repaired":
     case "proposal_closed":

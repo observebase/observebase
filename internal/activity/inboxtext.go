@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -66,7 +67,7 @@ func uuidsOf(ids map[string]bool) []pgtype.UUID {
 }
 
 func quotesRun(item InboxItem) bool {
-	return item.Type == TypeRunFailed && item.Reason == ReasonRunFailed
+	return item.Reason == ReasonRunFailed || item.Reason == ReasonQuestion
 }
 
 type inboxTexts struct {
@@ -80,6 +81,7 @@ type inboxTexts struct {
 	closes    map[string]string
 	notes     map[string]string
 	sources   map[string]string
+	waiting   map[string]string
 }
 
 func (t inboxTexts) subjectOf(item InboxItem) objectRef {
@@ -104,6 +106,9 @@ func (t inboxTexts) excerptOf(item InboxItem) string {
 	switch {
 	case item.Type == TypeThreadMentioned || item.Type == TypeThreadReplied:
 		return Excerpt(t.bodies[dataOf(item.Event).MessageID], inboxExcerptRunes)
+	case item.Reason == ReasonQuestion:
+		first, _, _ := strings.Cut(t.waiting[item.TargetID], "\n")
+		return Excerpt(first, inboxExcerptRunes)
 	case quotesRun(item):
 		return Excerpt(t.failures[item.TargetID], inboxExcerptRunes)
 	case item.Reason == ReasonProposalClosed:
@@ -127,7 +132,7 @@ func (s *Store) inboxPlaces(ctx context.Context, a folders.Audience, items []Inb
 		switch item.Type {
 		case TypeThreadMentioned, TypeThreadReplied:
 			threads[item.TargetID] = true
-		case TypeRunFailed, TypeRunSucceeded:
+		case TypeRunFailed, TypeRunSucceeded, TypeRunInputRequested:
 			runs[item.TargetID] = true
 		}
 	}
@@ -180,6 +185,7 @@ type inboxRefs struct {
 	closed   map[string]bool
 	requests map[string]bool
 	reads    map[string]bool
+	waiting  map[string]bool
 }
 
 func inboxRefsOf(items []InboxItem) inboxRefs {
@@ -190,6 +196,7 @@ func inboxRefsOf(items []InboxItem) inboxRefs {
 		closed:   map[string]bool{},
 		requests: map[string]bool{},
 		reads:    map[string]bool{},
+		waiting:  map[string]bool{},
 	}
 	for _, item := range items {
 		if ref := subjectOf(item.Event); refs.byKind[ref.kind] != nil {
@@ -200,6 +207,9 @@ func inboxRefsOf(items []InboxItem) inboxRefs {
 		}
 		if quotesRun(item) {
 			refs.runs[item.TargetID] = true
+		}
+		if item.Reason == ReasonQuestion {
+			refs.waiting[item.TargetID] = true
 		}
 		if item.Reason == ReasonProposalClosed {
 			refs.closed[item.TargetID] = true
@@ -244,7 +254,7 @@ func (s *Store) loadInboxTexts(ctx context.Context, a folders.Audience, items []
 	q := s.db.Queries()
 	refs := inboxRefsOf(items)
 	byKind, messages, runs, closed := refs.byKind, refs.messages, refs.runs, refs.closed
-	texts := inboxTexts{titles: map[objectRef]string{}, bodies: map[string]string{}, questions: map[string]string{}, prompts: map[string]string{}, asked: map[string]string{}, subjects: map[string]objectRef{}, failures: map[string]string{}, closes: map[string]string{}, notes: map[string]string{}, sources: map[string]string{}}
+	texts := inboxTexts{titles: map[objectRef]string{}, bodies: map[string]string{}, questions: map[string]string{}, prompts: map[string]string{}, asked: map[string]string{}, subjects: map[string]objectRef{}, failures: map[string]string{}, closes: map[string]string{}, notes: map[string]string{}, sources: map[string]string{}, waiting: map[string]string{}}
 	runRows, err := q.InboxRunTexts(ctx, uuidsOf(runs))
 	if err != nil {
 		return inboxTexts{}, fmt.Errorf("list inbox runs: %w", err)
@@ -272,6 +282,13 @@ func (s *Store) loadInboxTexts(ctx context.Context, a folders.Audience, items []
 		if r.Question.Valid {
 			texts.questions[r.ID.String()] = r.Question.String
 		}
+	}
+	questionRows, err := q.InboxAgentQuestions(ctx, dbsqlc.InboxAgentQuestionsParams{RunIds: uuidsOf(refs.waiting), ReaderID: a.ReaderID, ReadsPrivate: a.ReadsPrivate, Folders: visibleFolders(a)})
+	if err != nil {
+		return inboxTexts{}, fmt.Errorf("list inbox questions: %w", err)
+	}
+	for _, r := range questionRows {
+		texts.waiting[r.RunID.String()] = r.Body
 	}
 	closeRows, err := q.InboxProposalCloseReasons(ctx, uuidsOf(closed))
 	if err != nil {

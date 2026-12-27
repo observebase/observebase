@@ -7051,7 +7051,7 @@ export interface components {
             actor: components["schemas"]["Actor"];
             data: Record<string, unknown>;
             created_at: string;
-            reason: "proposal" | "requested_block" | "suggested_change" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | null;
+            reason: "proposal" | "requested_block" | "suggested_change" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | "question" | null;
             unread: boolean;
             state: "done" | "unread" | "read";
             target_title: string | null;
@@ -9598,7 +9598,7 @@ export interface components {
                 email: string;
             };
             channel: "email";
-            kind: "test" | "alert";
+            kind: "test" | "alert" | "question";
             state: "waiting" | "sent" | "failed";
             attempts: number;
             next_attempt_at: string | null;

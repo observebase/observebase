@@ -274,6 +274,15 @@ describe("home helpers", () => {
     [{ reason: "run_failed", target: { kind: "dashboard", id: "d" } }, null],
     [
       {
+        reason: "question",
+        target: { kind: "run", id: "r" },
+        chat_id: "c",
+        thread_id: "t",
+      },
+      { kind: "link", label: "Reply", to: { to: "/chats/c/t/t" } },
+    ],
+    [
+      {
         reason: "custom_agent_wake",
         target: { kind: "custom_agent", id: "a" },
       },

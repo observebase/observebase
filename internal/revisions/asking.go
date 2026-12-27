@@ -18,6 +18,7 @@ import (
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/notifications"
 	"github.com/observebase/observebase/internal/placement"
 )
 
@@ -91,10 +92,14 @@ func (s *Service) AskPerson(ctx context.Context, id pgtype.UUID, claimEpoch int,
 		if err != nil {
 			return err
 		}
-		if _, err := q.AddRunQuestion(ctx, dbsqlc.AddRunQuestionParams{RunID: id, MessageID: message, Questions: encoded, Conversation: conversation, WaitDays: QuestionWaitDays}); err != nil {
+		asked, err := q.AddRunQuestion(ctx, dbsqlc.AddRunQuestionParams{RunID: id, MessageID: message, Questions: encoded, Conversation: conversation, WaitDays: QuestionWaitDays})
+		if err != nil {
 			return fmt.Errorf("store the questions of a run: %w", err)
 		}
-		return nil
+		if err := recordRun(ctx, q, parked, ActionAwaitInput); err != nil {
+			return err
+		}
+		return notifications.EnqueueQuestion(ctx, q, asked)
 	})
 }
 
@@ -116,9 +121,6 @@ func parkToAsk(ctx context.Context, q *dbsqlc.Queries, row Run, epoch int32) (Ru
 	}
 	if err := q.DeleteRunTokens(ctx, row.ID); err != nil {
 		return Run{}, fmt.Errorf("delete the tokens of a run that asks: %w", err)
-	}
-	if err := recordRun(ctx, q, parked, ActionAwaitInput); err != nil {
-		return Run{}, err
 	}
 	return parked, nil
 }

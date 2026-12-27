@@ -253,6 +253,17 @@ func (q *Queries) LockRunsNobodyAnswered(ctx context.Context, fromStates []strin
 	return items, nil
 }
 
+const openRunQuestionID = `-- name: OpenRunQuestionID :one
+SELECT id FROM run_questions WHERE run_id = $1::uuid AND state = 'open'
+`
+
+func (q *Queries) OpenRunQuestionID(ctx context.Context, runID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, openRunQuestionID, runID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const resumeAskedRun = `-- name: ResumeAskedRun :one
 UPDATE runs r
 SET state = 'queued', attempt = r.attempt - 1,

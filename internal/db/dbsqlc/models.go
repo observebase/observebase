@@ -822,6 +822,7 @@ type Notification struct {
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
 	AlertIds      []pgtype.UUID
+	QuestionID    pgtype.UUID
 }
 
 type OauthClient struct {

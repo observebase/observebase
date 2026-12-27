@@ -4776,7 +4776,7 @@ components:
         reason:
           type: string
           nullable: true
-          enum: [proposal, requested_block, suggested_change, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding]
+          enum: [proposal, requested_block, suggested_change, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding, question]
           description: Why the event is in the inbox. Null in the `everything` view for an event without a reason.
         unread:
           type: boolean
@@ -13735,8 +13735,8 @@ components:
           enum: [email]
         kind:
           type: string
-          enum: [test, alert]
-          description: "What the notification is about. `alert` goes to the user or user group that owns the service of an alert that opened."
+          enum: [test, alert, question]
+          description: "What the notification is about. `alert` goes to the user or user group that owns the service of an alert that opened. `question` goes to the person whose run waits for their answer to its agent."
         state:
           type: string
           enum: [waiting, sent, failed]

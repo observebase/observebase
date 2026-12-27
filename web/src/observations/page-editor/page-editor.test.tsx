@@ -383,6 +383,19 @@ describe("the page editor", () => {
   })
 })
 
+describe("the name of a block", () => {
+  it("lists the headings of a table", async () => {
+    server([text("a", "| Service | Errors |\n| --- | --- |\n| cart | 3 |")])
+    const { unmount } = await open()
+    expect(
+      await screen.findByRole("button", {
+        name: "Actions for Service, Errors",
+      })
+    ).toBeInTheDocument()
+    unmount()
+  })
+})
+
 describe("the bar over selected text", () => {
   it("formats the words that are selected", async () => {
     const { edits } = server([text("a", "Errors rose")])

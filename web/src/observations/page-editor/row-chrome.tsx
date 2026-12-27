@@ -45,7 +45,7 @@ const widthLabels: Record<BlockWidth, string> = {
 }
 
 const toolbarClass =
-  "pointer-events-none absolute z-10 flex items-center gap-0.5 rounded-control border border-border bg-background p-0.5 opacity-0 select-none group-focus-within/block:pointer-events-auto group-focus-within/block:opacity-100 group-hover/block:pointer-events-auto group-hover/block:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
+  "pointer-events-none absolute z-10 flex items-center gap-0.5 rounded-control border border-border bg-background p-0.5 opacity-0 select-none group-focus-within/block:pointer-events-auto group-focus-within/block:opacity-100 group-hover/block:pointer-events-auto group-hover/block:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100 not-focus-within:group-has-data-selection-bar/page:pointer-events-none! not-focus-within:group-has-data-selection-bar/page:opacity-0!"
 
 type Place = "only" | "first" | "last" | "between"
 

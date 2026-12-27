@@ -166,6 +166,7 @@ function OpenBar({
       ref={bar}
       role="toolbar"
       aria-label="Selected text"
+      data-selection-bar
       aria-keyshortcuts="Alt+F10"
       className="fixed z-30 flex items-center gap-0.5 rounded-control border border-border bg-popover p-0.5 text-popover-foreground shadow-md"
       onMouseDown={(event) => {

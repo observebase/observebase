@@ -346,6 +346,8 @@ describe("block rows", () => {
     ["one two three four five six seven", "one two three four five six…"],
     ["a".repeat(60), `${"a".repeat(48)}…`],
     ["#\n>", "Text"],
+    ["| Service | Errors |\n| --- | --- |\n| cart | 3 |", "Service, Errors"],
+    ["Written <u>by hand</u>", "Written by hand"],
   ])("titles a text block %j", (markdown, title) => {
     expect(blockTitle(block({ body: { markdown } }))).toBe(title)
   })

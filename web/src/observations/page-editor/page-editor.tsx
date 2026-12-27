@@ -285,13 +285,13 @@ export default function PageEditor({
           <p id={hintId} className="sr-only">
             Select text and press Alt and F10 to format it or comment on it
           </p>
-          <div className="relative">
+          <div className="group/page relative">
             <EmptyHint editor={editor} />
             <EditorContent editor={editor} className="@container" />
+            <SelectionBar />
           </div>
           <ObjectRows editor={editor} hostOf={hostOf} />
         </ObjectHostContext>
-        <SelectionBar />
         <RemovalQuestion page={page} />
         <MentionList
           menu={mentions}

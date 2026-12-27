@@ -7,6 +7,12 @@ export type ThreadPlace =
   | { kind: "chat"; chatId: string; threadId: string }
   | { kind: "agent"; customAgentId: string; threadId: string }
   | {
+      kind: "agent-chat"
+      customAgentId: string
+      chatId: string
+      threadId: string
+    }
+  | {
       kind: "observation"
       observationId: string
       chatId: string
@@ -23,16 +29,22 @@ type PlaceLinkProps = {
 }
 
 export function PlaceLink({ place, to, children, ...rest }: PlaceLinkProps) {
-  if (place.kind === "agent") {
-    return to === "expand" ? (
+  if (place.kind === "agent" && to === "expand") {
+    return (
       <Link {...agentRunLink(place.customAgentId, place.threadId)} {...rest}>
         {children}
       </Link>
-    ) : (
+    )
+  }
+  if (
+    place.kind === "agent" ||
+    (place.kind === "agent-chat" && to !== "expand")
+  ) {
+    return (
       <Link
         to="/agents/custom/$customAgentId"
         params={{ customAgentId: place.customAgentId }}
-        search={{ thread: undefined }}
+        search={{}}
         {...rest}
       >
         {children}

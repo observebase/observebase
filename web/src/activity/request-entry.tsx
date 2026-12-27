@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router"
+import { Link, useRouteContext } from "@tanstack/react-router"
 
+import { isOwnMessage } from "@/chat/message-model"
 import { tookText } from "@/chat/turn-model"
 import { versionChangesSearch } from "@/history/search"
 import { markOfAuthor } from "@/lib/author"
@@ -14,6 +15,7 @@ import {
   ResolvedState,
   SentToAgent,
 } from "./entry-frame"
+import { OwnEntry } from "./own-entry"
 import { RunProposalState } from "./proposal-state"
 import type { TimelineEntry } from "./timeline-model"
 
@@ -49,6 +51,7 @@ export function RequestEntry({
   panelTitle,
   onSelectPanel,
 }: Props) {
+  const { principal } = useRouteContext({ from: "/_authed" })
   const { request, panelId } = entry
   const panel =
     panelId !== null && panelTitle !== null
@@ -89,7 +92,27 @@ export function RequestEntry({
   }
 
   const took = tookText(request.started_at, request.finished_at)
+  const progress = (
+    <EntryMeta>
+      {state}
+      {took !== undefined ? <MetaState>Took {took}</MetaState> : null}
+    </EntryMeta>
+  )
+  const body = <EntryBody>{runWords(request) ?? privateChatText}</EntryBody>
+  const requester = { ...request.requested_by, run_id: null, agent: null }
 
+  if (request.origin !== "mcp" && isOwnMessage(requester, principal.id)) {
+    return (
+      <OwnEntry
+        verb={verb}
+        panel={panel}
+        at={request.created_at}
+        after={progress}
+      >
+        {body}
+      </OwnEntry>
+    )
+  }
   return (
     <EntryFrame
       avatar={markOfAuthor(request.requested_by)}
@@ -98,11 +121,8 @@ export function RequestEntry({
       panel={panel}
       at={request.created_at}
     >
-      <EntryBody>{runWords(request) ?? privateChatText}</EntryBody>
-      <EntryMeta>
-        {state}
-        {took !== undefined ? <MetaState>Took {took}</MetaState> : null}
-      </EntryMeta>
+      {body}
+      {progress}
     </EntryFrame>
   )
 }

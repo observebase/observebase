@@ -11,6 +11,7 @@ import { api } from "@/api/client"
 import { ApiError, problemText, unwrap } from "@/api/errors"
 import { useServerOffers } from "@/api/me"
 import { agentKeys, chatKeys } from "@/api/keys"
+import { chatQuery } from "@/chat/chats-queries"
 import type { components } from "@/api/schema.gen"
 
 import {
@@ -136,6 +137,15 @@ function storedResponder(
     : responderOf(listed)
 }
 
+function agentOfChat({
+  subject,
+  title,
+}: components["schemas"]["Chat"]): Responder | null {
+  return subject.kind === "agent" && subject.id !== null
+    ? { kind: "custom", id: subject.id, name: title, ownerId: null }
+    : null
+}
+
 export function useResponder(
   place: Place,
   subject: Subject | null,
@@ -145,13 +155,16 @@ export function useResponder(
   const chatId = chatIdOf(place)
   const builtinOn = useServerOffers().builtin_agent
   const queryClient = useQueryClient()
+  const chat = useQuery({ ...chatQuery(chatId ?? ""), enabled: false }).data
+    ?.chat
+  const ownAgent = chat === undefined ? null : agentOfChat(chat)
   const listed = useQuery({
     ...responderOptionsQuery(subjectParam(subject)),
-    enabled: active,
+    enabled: active && ownAgent === null,
   }).data
   const storedQuery = useQuery({
     ...chatResponderQuery(chatId ?? ""),
-    enabled: active && chatId !== null,
+    enabled: active && chatId !== null && ownAgent === null,
   })
   const stored = storedQuery.data
   const [local, setLocal] = useState<{
@@ -181,8 +194,9 @@ export function useResponder(
     storedQuery.isError &&
     stored === undefined &&
     !(storedQuery.error instanceof ApiError && storedQuery.error.status === 404)
-  const locked = stored?.read_only === true
-  const current = resolving || failed ? null : (chosen ?? fallback)
+  const locked = stored?.read_only === true || ownAgent !== null
+  const current =
+    ownAgent ?? (resolving || failed ? null : (chosen ?? fallback))
   function choose(agent: AgentListItem) {
     if (locked) return
     const responder = responderOf(agent)

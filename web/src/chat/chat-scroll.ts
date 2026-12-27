@@ -64,6 +64,7 @@ export function useChatScroll(
   const pinned = useRef(false)
   const aimed = useRef<HTMLElement | undefined>(undefined)
   const scroller = useRef<HTMLElement | null>(null)
+  const lastTarget = useRef<string | null>(null)
   const [away, setAway] = useState(false)
 
   useEffect(() => {
@@ -98,7 +99,10 @@ export function useChatScroll(
       lastTop = top
       keepPlace()
     }
-    const kept = place?.kept()
+    const aimsElsewhere =
+      lastTarget.current !== null && lastTarget.current !== target
+    lastTarget.current = target
+    const kept = aimsElsewhere ? undefined : place?.kept()
     const section =
       target === "" || kept !== undefined
         ? undefined

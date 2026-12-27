@@ -51,8 +51,22 @@ export function panelTarget(panel: ChatPanel | null): SpotTarget | undefined {
   return panel === null ? undefined : { panelId: panel.id }
 }
 
+export type AskedRun = { id: string; title: string; onRemove: () => void }
+
+export function runChips(run: AskedRun | null): ContextChip[] {
+  if (run === null) return []
+  return [
+    {
+      id: "run",
+      label: run.title,
+      onRemove: run.onRemove,
+      ref: { kind: "run", id: run.id },
+    },
+  ]
+}
+
 export function useFocusOnPanel(
-  panel: ChatPanel | null,
+  panel: Pick<ChatPanel, "id"> | null,
   field: RefObject<HTMLTextAreaElement | null>
 ) {
   const panelId = panel?.id

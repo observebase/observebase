@@ -263,12 +263,10 @@ func TestAConnectedAgentIsNamedByItsKindWhateverTheOrigin(t *testing.T) {
 	}
 }
 
-func TestAReaderSeesASavedOrA2AAgentOnlyWhenItsOwnerAnAdminOrInAVisibleFolder(t *testing.T) {
+func TestAReaderSeesAnA2AAgentOnlyWhenItsOwnerAnAdminOrInAVisibleFolder(t *testing.T) {
 	t.Parallel()
 	owner, other, folder := mustUUID(t, userID), mustUUID(t, runID), mustUUID(t, "33333333-3333-3333-3333-333333333333")
-	saved := func(kind string) Actor {
-		return Actor{Name: "Ada", RunID: runID, Agent: Agent{Kind: kind, Name: "Checkout watcher", ownerKind: "user", owner: owner, folder: folder}}
-	}
+	bot := Actor{Name: "Ada", RunID: runID, Agent: Agent{Kind: AgentA2A, Name: "Incident bot", ownerKind: "user", owner: owner, folder: folder}}
 	cases := []struct {
 		name   string
 		reader Reader
@@ -281,27 +279,24 @@ func TestAReaderSeesASavedOrA2AAgentOnlyWhenItsOwnerAnAdminOrInAVisibleFolder(t 
 		{"a key with the owner's id", Reader{Kind: "service_account", ID: owner}, false},
 		{"someone with other folders", Reader{Kind: "user", ID: other, Folders: []pgtype.UUID{other}}, false},
 	}
-	for _, kind := range []string{AgentCustom, AgentA2A} {
-		generic := map[string]string{AgentCustom: "Custom agent", AgentA2A: "A2A agent"}[kind]
-		for _, c := range cases {
-			want := generic
-			if c.seen {
-				want = "Checkout watcher"
-			}
-			got := saved(kind).Redacted(c.reader)
-			if got.Label() != want || got.JSON().Agent.Name != want || got.JSON().Agent.Kind != kind {
-				t.Errorf("%s agent, %s: label %q, agent %+v, want %q", kind, c.name, got.Label(), got.JSON().Agent, want)
-			}
+	for _, c := range cases {
+		want := "A2A agent"
+		if c.seen {
+			want = "Incident bot"
+		}
+		got := bot.Redacted(c.reader)
+		if got.Label() != want || got.JSON().Agent.Name != want || got.JSON().Agent.Kind != AgentA2A {
+			t.Errorf("%s: label %q, agent %+v, want %q", c.name, got.Label(), got.JSON().Agent, want)
 		}
 	}
-	deleted := Actor{RunID: runID, Agent: Agent{Kind: AgentCustom, Name: "Gone"}}
-	if got := deleted.Redacted(Reader{Kind: "user", ID: owner}); got.Agent.Name != "Custom agent" {
+	deleted := Actor{RunID: runID, Agent: Agent{Kind: AgentA2A, Name: "Gone"}}
+	if got := deleted.Redacted(Reader{Kind: "user", ID: owner}); got.Agent.Name != "A2A agent" {
 		t.Errorf("the owner of a deleted agent reads %q", got.Agent.Name)
 	}
 	if got := deleted.Redacted(Reader{Admin: true}); got.Agent.Name != "Gone" {
 		t.Errorf("an admin reads %q", got.Agent.Name)
 	}
-	for _, kind := range []string{AgentBuiltin, AgentServiceAccount, AgentMCP} {
+	for _, kind := range []string{AgentBuiltin, AgentCustom, AgentServiceAccount, AgentMCP} {
 		a := Actor{RunID: runID, Agent: Agent{Kind: kind, Name: "pager"}}
 		if got := a.Redacted(Reader{}); got.Agent.Name != "pager" {
 			t.Errorf("a %s agent was renamed to %q", kind, got.Agent.Name)
@@ -320,18 +315,18 @@ func TestASightLoadsTheReaderOnceAndOnlyForAPrivateAgent(t *testing.T) {
 	if got, err := sight.Of(t.Context(), user); err != nil || got != user || loads != 0 {
 		t.Fatalf("a user = %+v, %v, loads %d", got, err, loads)
 	}
-	saved := Actor{RunID: runID, Agent: Agent{Kind: AgentCustom, Name: "Checkout watcher"}}
+	bot := Actor{RunID: runID, Agent: Agent{Kind: AgentA2A, Name: "Incident bot"}}
 	for range 2 {
-		got, err := sight.Of(t.Context(), saved)
-		if err != nil || got.Agent.Name != "Custom agent" {
-			t.Fatalf("a custom agent = %+v, %v", got, err)
+		got, err := sight.Of(t.Context(), bot)
+		if err != nil || got.Agent.Name != "A2A agent" {
+			t.Fatalf("an A2A agent = %+v, %v", got, err)
 		}
 	}
 	if loads != 1 {
 		t.Errorf("the reader was loaded %d times", loads)
 	}
 	broken := NewSight(func(context.Context) (Reader, error) { return Reader{}, context.Canceled })
-	if _, err := broken.Of(t.Context(), saved); !errors.Is(err, context.Canceled) {
+	if _, err := broken.Of(t.Context(), bot); !errors.Is(err, context.Canceled) {
 		t.Errorf("a reader that cannot load = %v", err)
 	}
 }

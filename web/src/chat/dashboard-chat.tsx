@@ -30,7 +30,7 @@ import {
 } from "./chat-rows"
 import { useChat, useChats, type Chat } from "./chats-queries"
 import { dashboardAsk } from "./conversation"
-import { PanelChat } from "./panel-chat"
+import { ConversationBody } from "./conversation-body"
 import { RequestNotFound } from "./request-not-found"
 import {
   panelChips,
@@ -41,6 +41,7 @@ import {
 } from "./panel-target"
 
 const listedChats = 50
+const dashboardThreads = { kind: "dashboard" } as const
 const newChatId = "new"
 const readOnlyText =
   "You can read your chats about this dashboard. Users who can comment ask here."
@@ -175,14 +176,14 @@ export function DashboardChat({
                 <Skeleton className="h-24 rounded-card" />
               )
             ) : (
-              <PanelChat
+              <ConversationBody
                 key={openId}
                 chatId={openId}
-                chat={open.data}
+                size="panel"
                 asks={!elsewhere && mayAsk}
                 panel={elsewhere ? null : panel}
                 justStarted={openId === startedId}
-                inDashboard
+                opensIn={dashboardThreads}
                 openThreadId={openThreadId}
                 place={place}
               />

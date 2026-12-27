@@ -225,6 +225,9 @@ describe("ChatPage", () => {
     await renderSignedIn(<ChatPage chatId="c1" />)
     const row = await screen.findByRole("article", { name: /^Watcher, / })
     expect(row).toHaveTextContent("Started on a schedule · Failed")
+    expect(row).toHaveTextContent(
+      "You can't see the result, because it is in an observation you can't open."
+    )
     expect(row.querySelector("time")).toHaveAttribute(
       "datetime",
       "2026-11-25T14:00:00Z"

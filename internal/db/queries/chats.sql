@@ -19,6 +19,13 @@ WHERE v.agent_id = @agent_id::uuid AND v.subject_kind = 'agent' AND v.visibility
       ELSE false
     END;
 
+-- name: GetAgentFeed :one
+SELECT feed.id, a.id AS agent_id, a.name AS agent_name, a.observation_id
+FROM conversations v
+JOIN agents a ON a.id = v.agent_id
+JOIN conversations feed ON feed.subject_kind = 'agent' AND feed.agent_id = v.agent_id AND feed.visibility = 'shared'
+WHERE v.id = @chat_id::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private';
+
 -- name: ChatSubjectViewable :one
 SELECT CASE @kind::text
   WHEN 'dashboard' THEN EXISTS (SELECT 1 FROM live_dashboards d WHERE d.id = @id::uuid AND d.folder_id = ANY(sqlc.arg('folders')::uuid[]))

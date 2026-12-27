@@ -214,6 +214,33 @@ func (q *Queries) CountChats(ctx context.Context, arg CountChatsParams) (int64, 
 	return count, err
 }
 
+const getAgentFeed = `-- name: GetAgentFeed :one
+SELECT feed.id, a.id AS agent_id, a.name AS agent_name, a.observation_id
+FROM conversations v
+JOIN agents a ON a.id = v.agent_id
+JOIN conversations feed ON feed.subject_kind = 'agent' AND feed.agent_id = v.agent_id AND feed.visibility = 'shared'
+WHERE v.id = $1::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private'
+`
+
+type GetAgentFeedRow struct {
+	ID            pgtype.UUID
+	AgentID       pgtype.UUID
+	AgentName     string
+	ObservationID pgtype.UUID
+}
+
+func (q *Queries) GetAgentFeed(ctx context.Context, chatID pgtype.UUID) (GetAgentFeedRow, error) {
+	row := q.db.QueryRow(ctx, getAgentFeed, chatID)
+	var i GetAgentFeedRow
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.AgentName,
+		&i.ObservationID,
+	)
+	return i, err
+}
+
 const getChat = `-- name: GetChat :one
 SELECT v.id, (CASE WHEN oa.id IS NULL THEN 'user' ELSE 'service_account' END)::text AS owner_kind, coalesce(oa.service_account_id, v.owner_id)::uuid AS owner_id,
   v.title, v.dashboard_id, v.observation_id,

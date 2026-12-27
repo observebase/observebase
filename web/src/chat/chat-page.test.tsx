@@ -179,6 +179,27 @@ describe("ChatPage", () => {
     expect(row).toHaveTextContent("3 replies · last 2 min ago")
   })
 
+  it("opens the thread of an automated run in the chat that holds it", async () => {
+    serve([
+      chatMessage({
+        id: "m1",
+        chat_id: "feed1",
+        automated: {
+          trigger: "schedule",
+          state: "succeeded",
+          result_hidden: false,
+        },
+        thread: thread(),
+      }),
+    ])
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    expect(
+      await screen.findByRole("link", {
+        name: "Open thread: Deploy raised latency",
+      })
+    ).toHaveAttribute("href", "/chats/feed1/t/m1")
+  })
+
   it("offers the dashboard a build saved from its digest", async () => {
     serve([chatMessage({ id: "m1", thread: thread() })], {
       "GET /runs/r2": {

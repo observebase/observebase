@@ -308,6 +308,7 @@ function MessageRow({
   const named = agent !== undefined || !isObserverActor(message.actor)
   const run = message.run
   const queryKey = chatKeys.messages(chatId)
+  const threadChatId = message.automated === null ? chatId : message.chat_id
   const [pick, setPick] = useState<VersionPick | null>(null)
   const newest = useQuery({
     ...observebaseRequestQuery(run?.id ?? ""),
@@ -344,7 +345,7 @@ function MessageRow({
       />
       {threadId !== undefined ? null : (
         <MessageThreadLink
-          chatId={chatId}
+          chatId={threadChatId}
           messageId={message.id}
           customAgentId={agent?.customAgentId}
           aria-label="Reply in thread"
@@ -369,7 +370,7 @@ function MessageRow({
   const digest =
     message.thread === null || threadId !== undefined ? null : (
       <ThreadDigestCard
-        chatId={chatId}
+        chatId={threadChatId}
         message={message}
         active={highlighted}
         customAgentId={agent?.customAgentId}

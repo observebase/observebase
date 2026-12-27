@@ -15,6 +15,8 @@ import (
 
 var errAgentChatIsReadOnly = &InvalidInputError{Code: CodeChatNotPostable, Message: "a custom agent's shared chat is read only: open your own chat with the agent and ask it there"}
 
+var errRunTakesNoReply = &InvalidInputError{Code: CodeChatNotPostable, Message: "an automated run takes no replies: post in this chat without thread_id, with the run as a context reference"}
+
 var errOnlyTheChatsAgent = &InvalidInputError{Code: revisions.ErrOnlyTheChatsAgent.Code, Message: revisions.ErrOnlyTheChatsAgent.Message}
 
 var errAgentDeleted = &InvalidInputError{Code: CodeChatNotPostable, Message: "this custom agent was deleted, so its chat is read only and nothing can ask it again"}
@@ -58,6 +60,9 @@ func (a *Asks) answerSharedRun(ctx context.Context, by auth.Principal, chat dbsq
 	agent, err := a.agentRow(ctx, by, chat.AgentID)
 	if err != nil {
 		return Posted{}, false, err
+	}
+	if agent.Kind != AgentKindA2A {
+		return Posted{}, false, errRunTakesNoReply
 	}
 	posted, err := a.answerAgent(ctx, by, shared, agent, in)
 	return posted, err == nil, err

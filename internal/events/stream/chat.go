@@ -20,6 +20,7 @@ import (
 
 type ChatAccess interface {
 	CanReadChat(ctx context.Context, by auth.Principal, id pgtype.UUID) error
+	AgentFeed(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (revisions.AgentFeed, error)
 }
 
 type ChatHandler struct {
@@ -69,7 +70,9 @@ func (h *ChatHandler) serve(c *gin.Context) {
 	}
 	defer sub.Close()
 
-	if !h.readable(c, principal, id) {
+	feed := &feedStream{broker: h.broker}
+	defer feed.close()
+	if !h.readable(c, principal, id, feed) {
 		return
 	}
 
@@ -82,14 +85,27 @@ func (h *ChatHandler) serve(c *gin.Context) {
 	if !write(c, fmt.Sprintf("retry: %d\n\n", retryMilliseconds)) || !writeEvent(c, "ready", chatReadyData{ChatID: chatID}) {
 		return
 	}
-	sayClosed(c, h.follow(c, sub, id))
+	sayClosed(c, h.follow(c, sub, feed, id))
 }
 
-func (h *ChatHandler) readable(c *gin.Context, principal auth.Principal, id pgtype.UUID) bool {
-	err := h.access.CanReadChat(c.Request.Context(), principal, id)
+func (h *ChatHandler) check(ctx context.Context, principal auth.Principal, id pgtype.UUID, feed *feedStream) (feedChanged bool, err error) {
+	if err := h.access.CanReadChat(ctx, principal, id); err != nil {
+		return false, err
+	}
+	now, err := h.access.AgentFeed(ctx, principal, id)
+	if err != nil {
+		return false, err
+	}
+	return feed.follow(ctx, now)
+}
+
+func (h *ChatHandler) readable(c *gin.Context, principal auth.Principal, id pgtype.UUID, feed *feedStream) bool {
+	_, err := h.check(c.Request.Context(), principal, id, feed)
 	switch {
 	case err == nil:
 		return true
+	case errors.Is(err, events.ErrClosed):
+		abort(c, http.StatusServiceUnavailable, "shutting_down", "server is shutting down")
 	case clientgone.Is(c.Request.Context(), err):
 		clientgone.Abort(c, h.logger, "read chat for event stream")
 	case errors.Is(err, revisions.ErrChatNotFound):
@@ -101,7 +117,7 @@ func (h *ChatHandler) readable(c *gin.Context, principal auth.Principal, id pgty
 	return false
 }
 
-func (h *ChatHandler) follow(c *gin.Context, sub *events.Subscription, id pgtype.UUID) closeReason {
+func (h *ChatHandler) follow(c *gin.Context, sub *events.Subscription, feed *feedStream, id pgtype.UUID) closeReason {
 	ping := time.NewTicker(h.pingInterval)
 	defer ping.Stop()
 	lifetime := time.NewTimer(h.lifetime)
@@ -113,30 +129,47 @@ func (h *ChatHandler) follow(c *gin.Context, sub *events.Subscription, id pgtype
 			if !writeEvent(c, ev.Type, chatFrame(ev)) {
 				return unannounced
 			}
-		case <-ping.C:
-			valid, failed := h.stillAllowed(c, id)
-			if failed {
-				failedChecks++
-			} else {
-				failedChecks = 0
-			}
-			if end := endAfterCheck(valid, failed, maxFailedChecks-failedChecks); end != stillOpen {
-				return end
-			}
-			if !write(c, ": ping\n\n") {
+		case ev := <-feed.events():
+			if shown, ok := feed.frame(ev); ok && !writeEvent(c, shown.Type, shown) {
 				return unannounced
+			}
+		case <-ping.C:
+			if end := h.ping(c, id, feed, &failedChecks); end != stillOpen {
+				return end
 			}
 		case <-lifetime.C:
 			return closedLifetime
 		case <-sub.Done():
-			if sub.Dropped() {
-				return closedSlowSubscriber
-			}
-			return closedStopping
+			return endOf(sub)
+		case <-feed.done():
+			return endOf(feed.sub)
 		case <-c.Request.Context().Done():
 			return unannounced
 		}
 	}
+}
+
+func (h *ChatHandler) ping(c *gin.Context, id pgtype.UUID, feed *feedStream, failedChecks *int) closeReason {
+	feedChanged, valid, failed := h.stillAllowed(c, id, feed)
+	if failed {
+		*failedChecks++
+	} else {
+		*failedChecks = 0
+	}
+	if end := endAfterCheck(valid, failed, maxFailedChecks-*failedChecks); end != stillOpen {
+		return end
+	}
+	if feedChanged && !writeEvent(c, events.TypeResync, resyncChatData{ChatID: id.String()}) || !write(c, ": ping\n\n") {
+		return unannounced
+	}
+	return stillOpen
+}
+
+func endOf(sub *events.Subscription) closeReason {
+	if sub.Dropped() {
+		return closedSlowSubscriber
+	}
+	return closedStopping
 }
 
 func chatFrame(ev events.Event) any {
@@ -150,23 +183,25 @@ type resyncChatData struct {
 	ChatID string `json:"chat_id"`
 }
 
-func (h *ChatHandler) stillAllowed(c *gin.Context, id pgtype.UUID) (valid, failed bool) {
+func (h *ChatHandler) stillAllowed(c *gin.Context, id pgtype.UUID, feed *feedStream) (feedChanged, valid, failed bool) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), sessionCheckTimeout)
 	defer cancel()
 	principal, ok, err := h.principals.RequestPrincipal(c.Request.WithContext(ctx))
 	if err != nil {
-		return h.checkFailed(c, "re-check event stream credentials", "stream_auth_check_failed", err)
+		valid, failed = h.checkFailed(c, "re-check event stream credentials", "stream_auth_check_failed", err)
+		return false, valid, failed
 	}
 	if !ok {
-		return false, false
+		return false, false, false
 	}
-	switch err := h.access.CanReadChat(ctx, principal, id); {
+	switch feedChanged, err = h.check(ctx, principal, id, feed); {
 	case err == nil:
-		return true, false
+		return feedChanged, true, false
 	case errors.Is(err, revisions.ErrChatNotFound):
-		return false, false
+		return false, false, false
 	default:
-		return h.checkFailed(c, "re-check event stream chat access", "stream_access_check_failed", err, slog.String("chat_id", id.String()))
+		valid, failed = h.checkFailed(c, "re-check event stream chat access", "stream_access_check_failed", err, slog.String("chat_id", id.String()))
+		return false, valid, failed
 	}
 }
 

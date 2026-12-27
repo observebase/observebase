@@ -109,6 +109,9 @@ func TestAnAnsweredRunContinuesWithItsConversationAfterTheServerRestarts(t *test
 	if err := restarted.NoteAgent(t.Context(), second, tools.AgentReport{State: &tools.AgentState{Session: json.RawMessage(`{"a":1}`)}}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := restarted.NoteUsage(t.Context(), second, revisions.Usage{InputTokens: 10, ModelCalls: 1}); err != nil {
+		t.Fatal(err)
+	}
 	if n := w.savedConversations(first); n != 0 {
 		t.Errorf("%d saved conversations are left once the run goes on", n)
 	}
@@ -121,7 +124,7 @@ func TestAnAnsweredRunContinuesWithItsConversationAfterTheServerRestarts(t *test
 	}
 	w.finish(second, tools.RunFinish{Outcome: "failed", FailureCode: string(revisions.FailureProviderError)})
 	var usage revisions.Usage
-	if err := json.Unmarshal(w.row(second).RunUsage, &usage); err != nil || usage.InputTokens != 100 || usage.ModelCalls != 1 {
+	if err := json.Unmarshal(w.row(second).RunUsage, &usage); err != nil || usage.InputTokens != 110 || usage.ModelCalls != 2 {
 		t.Errorf("the run's usage = %+v, %v", usage, err)
 	}
 }
@@ -201,6 +204,69 @@ func TestStopEndsAWaitingRunAndDropsItsConversation(t *testing.T) {
 	}
 	if state, kept := w.row(run).State, w.savedConversations(run); state != "canceled" || kept != 0 || w.questionState(run) != "withdrawn" {
 		t.Errorf("after Stop the run is %s with %d conversations and a question that is %s", state, kept, w.questionState(run))
+	}
+}
+
+func TestAnAnsweredRunKeepsItsConversationUntilTheModelUsedTheAnswer(t *testing.T) {
+	t.Parallel()
+	usage := func(calls, failed int) *revisions.Usage {
+		return &revisions.Usage{InputTokens: 10, ModelCalls: calls, FailedCalls: failed}
+	}
+	for name, use := range map[string]func(*world, revisions.Request) error{
+		"told by a report": func(w *world, run revisions.Request) error {
+			_, err := w.svc.NoteUsage(w.t.Context(), run, *usage(1, 0))
+			return err
+		},
+		"told by a tool call": func(w *world, run revisions.Request) error {
+			_, err := w.svc.Call(w.t.Context(), run, Call{Name: "query_datasource", Turn: &Turn{ID: "t1", Calls: 1, Usage: usage(1, 0)}}, func(context.Context) (tools.Result, error) {
+				return tools.Result{Content: "rows"}, nil
+			})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, nil)
+			ada := w.user("Ada")
+			run := w.claimed(ada, open("Why is checkout slow?"))
+			if _, err := w.svc.NoteUsage(t.Context(), run, *usage(3, 0)); err != nil {
+				t.Fatal(err)
+			}
+			w.waits(run, "saved words", environment("Environment"))
+			if _, err := w.runs.AnswerQuestions(t.Context(), w.id(run), ada, []revisions.QuestionAnswer{{Choices: []string{"Staging"}}}); err != nil {
+				t.Fatal(err)
+			}
+			resumes := func(run revisions.Request) {
+				t.Helper()
+				got, err := w.svc.Brief(t.Context(), run, "")
+				if err != nil || got.Reason != string(brief.Answered) || got.Resume == nil || string(got.Resume.Conversation) != "saved words" {
+					t.Fatalf("the brief of attempt %d = %+v, %v", run.Attempt, got, err)
+				}
+				if asked := got.Brief.Request.Questions; len(asked) != 1 || len(asked[0].Answers) != 1 {
+					t.Fatalf("the brief of attempt %d tells of %+v", run.Attempt, asked)
+				}
+			}
+			run = w.claim()
+			resumes(run)
+			if err := w.svc.NoteAgent(t.Context(), run, tools.AgentReport{State: &tools.AgentState{Session: json.RawMessage(`{"a":1}`)}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.svc.NoteUsage(t.Context(), run, *usage(0, 1)); err != nil {
+				t.Fatal(err)
+			}
+			run = w.lost(run)
+			resumes(run)
+			if err := use(w, run); err != nil {
+				t.Fatal(err)
+			}
+			if kept := w.savedConversations(run); kept != 0 {
+				t.Errorf("%d conversations are kept after the model used the answer", kept)
+			}
+			got, err := w.svc.Brief(t.Context(), run, "")
+			if err != nil || got.Reason == string(brief.Answered) || got.Resume != nil {
+				t.Errorf("the brief after the answer was used = %+v, %v", got, err)
+			}
+		})
 	}
 }
 

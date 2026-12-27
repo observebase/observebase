@@ -542,9 +542,6 @@ func (s *Service) NoteAgent(ctx context.Context, req revisions.Request, in tools
 	err := s.with(ctx, req, func(ctx context.Context, sess *session) error {
 		if in.State != nil {
 			sess.state.Agent = keptAgentState(*in.State)
-			if err := sess.noteResumed(ctx); err != nil {
-				return err
-			}
 		}
 		if in.Task != nil && sess.state.Mode == tools.ModeInvestigate && sess.state.Task == route.Full {
 			sess.state.Task = *in.Task

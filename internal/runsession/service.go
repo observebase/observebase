@@ -361,6 +361,9 @@ func buildProgress(b dashboards.Build) *tools.BuildProgress {
 }
 
 func (sess *session) store(ctx context.Context) error {
+	if err := sess.dropUsedConversation(ctx); err != nil {
+		return err
+	}
 	sess.state.Live = sess.state.storedUsage(sess.s.prices)
 	raw, err := json.Marshal(sess.state)
 	if err != nil {

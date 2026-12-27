@@ -772,7 +772,7 @@ func (q *Queries) GetRunA2A(ctx context.Context, arg GetRunA2AParams) ([]byte, e
 const getRunApplyingFinding = `-- name: GetRunApplyingFinding :one
 SELECT id FROM runs
 WHERE applies_run_id = (SELECT f.run_id FROM answers f WHERE f.id = $1)
-  AND state IN ('queued', 'running', 'canceling', 'succeeded')
+  AND state IN ('queued', 'running', 'canceling', 'input_required', 'succeeded')
 `
 
 func (q *Queries) GetRunApplyingFinding(ctx context.Context, findingID pgtype.UUID) (pgtype.UUID, error) {

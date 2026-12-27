@@ -92,7 +92,7 @@ SELECT id FROM agents WHERE builtin AND owner_id IS NULL;
 -- name: GetRunApplyingFinding :one
 SELECT id FROM runs
 WHERE applies_run_id = (SELECT f.run_id FROM answers f WHERE f.id = @finding_id)
-  AND state IN ('queued', 'running', 'canceling', 'succeeded');
+  AND state IN ('queued', 'running', 'canceling', 'input_required', 'succeeded');
 
 -- name: RunOfFinding :one
 SELECT f.run_id::uuid AS run_id FROM answers f WHERE f.id = @finding_id;

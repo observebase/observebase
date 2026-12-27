@@ -37,7 +37,8 @@ export function isWorking(state: string | undefined): boolean {
 function messageIsLive(message: ChatMessage): boolean {
   return (
     isWorking(message.run?.state) ||
-    isWorking(message.thread?.digest?.run?.state)
+    isWorking(message.thread?.digest?.run?.state) ||
+    message.threads.some((thread) => isWorking(thread.state))
   )
 }
 
@@ -60,7 +61,7 @@ function chatMessagesPage(
     .then(unwrap)
 }
 
-function chatMessagesQuery(chatId: string) {
+export function chatMessagesQuery(chatId: string) {
   return infiniteQueryOptions({
     queryKey: chatKeys.messages(chatId),
     queryFn: ({ pageParam, signal }) =>
@@ -153,9 +154,7 @@ export function usePollNewestPage(
 }
 
 export function oldestFirst(pages: readonly ChatMessagesPage[]): ChatMessage[] {
-  return uniqueById(pages, (page) => page.messages)
-    .filter((message) => message.result == null)
-    .reverse()
+  return uniqueById(pages, (page) => page.messages).reverse()
 }
 
 export function useChatMessages(chatId: string, chatLive = false) {

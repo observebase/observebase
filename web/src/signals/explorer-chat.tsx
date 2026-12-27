@@ -12,6 +12,7 @@ import { ChatMessageRow } from "@/chat/chat-message-row"
 import { useChatMessages } from "@/chat/chat-messages"
 import { liveRuns } from "@/chat/message-model"
 import { useChat } from "@/chat/chats-queries"
+import { threadsByMessage } from "@/chat/started-threads"
 import type { ContextChip } from "@/chat/context-chips"
 import { Composer } from "@/conversation/composer"
 import { ungated } from "@/conversation/delivery"
@@ -90,6 +91,7 @@ function Messages({
     end.current?.scrollIntoView({ block: "end" })
   }, [count])
   const live = liveRuns(messages)
+  const started = threadsByMessage(messages)
   return (
     <div role="region" aria-label="Conversation" className="flex flex-col">
       {messages.map((entry) => (
@@ -99,6 +101,7 @@ function Messages({
           message={entry}
           highlighted={entry.id === message}
           liveRunId={live.get(entry.id)}
+          startedThreads={started.get(entry.id)}
         />
       ))}
       <div ref={end} />

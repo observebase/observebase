@@ -142,6 +142,11 @@ describe("thread model", () => {
     expect(threadActions(root(), done, undefined).resolve).toBe(true)
   })
 
+  it("does not offer Resolve on a message with no reply and no run", () => {
+    const quiet = chatMessage({ id: "m1", thread: null })
+    expect(threadActions(quiet, undefined, undefined).resolve).toBe(false)
+  })
+
   it("offers Resolve and Reopen in a shared thread only when the thread allows them", () => {
     const done = request()
     expect(

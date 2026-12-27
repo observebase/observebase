@@ -308,7 +308,11 @@ export function threadActions(
   const working = threadWorking(request)
   const resolved = root.thread?.resolved_at != null
   const may = (action: Thread["allowed_actions"][number]) =>
-    shared === undefined || shared.allowed_actions.includes(action)
+    shared === undefined
+      ? root.thread?.digest?.run !== undefined ||
+        request !== undefined ||
+        (root.thread?.replies ?? 0) > 0
+      : shared.allowed_actions.includes(action)
   return {
     stop: working && request?.can_cancel === true,
     resolve: !working && !resolved && may("resolve"),

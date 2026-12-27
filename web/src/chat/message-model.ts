@@ -271,6 +271,7 @@ export function liveRuns(
       runId === undefined ||
       runId === shownElsewhere ||
       !awaitsAnswer(message) ||
+      message.threads.some((thread) => thread.thread_id === message.id) ||
       places.has(runId)
     ) {
       continue

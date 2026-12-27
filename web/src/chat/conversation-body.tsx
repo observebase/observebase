@@ -33,6 +33,7 @@ import type { ThreadOpensIn } from "./message-thread-link"
 import { useOpenSent } from "./open-sent"
 import type { ChatPanel } from "./panel-target"
 import { QueuedTurnRow } from "./queued-row"
+import { threadsByMessage } from "./started-threads"
 import { SharedChatComposer } from "./thread/thread-composer"
 
 type Size = "page" | "panel"
@@ -206,6 +207,7 @@ export function ConversationBody({
       row.entry.message.automated?.trigger !== "run_now"
   )
   const live = liveRuns(messages)
+  const started = threadsByMessage(messages)
   const asking = messages.findLast(
     ({ question }) => question?.state === "open" && question.can_answer
   )
@@ -216,6 +218,8 @@ export function ConversationBody({
       message={message}
       highlighted={message.id === highlight}
       threadOpen={message.id === openThreadId}
+      openThreadId={openThreadId}
+      startedThreads={started.get(message.id)}
       opensIn={
         message.automated === null || agentId === null
           ? opensIn

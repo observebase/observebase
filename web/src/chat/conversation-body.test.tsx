@@ -10,6 +10,7 @@ import { envelopeFixture } from "@/test/fake-server"
 import { must } from "@/test/must"
 import { pageOf } from "@/test/paged"
 import { observerActor, runQuestion } from "@/test/run-question"
+import { answeredWith, startedThread } from "@/test/started-threads"
 import { editor, fakeApi, renderSignedIn } from "@/test/signed-in"
 import type { ObservebaseRequest } from "@/observebase/queries"
 
@@ -310,6 +311,157 @@ describe.each(places)("The conversation on $name", (place) => {
     )
     await waitFor(() => expect(api.sent("POST", "/runs")).toHaveLength(1))
     expect(api.sent("POST", "/chats/c1/messages")).toHaveLength(0)
+  })
+
+  function withThreads(
+    messages: ChatMessage[],
+    routes: Record<string, unknown> = {}
+  ) {
+    return serve(
+      place,
+      null,
+      {},
+      {
+        "GET /chats/c1/messages": chatMessages(messages.toReversed()),
+        "GET /runs/r8": {
+          request: runOf(place, { id: "r8", state: "running" }),
+        },
+        "GET /runs/r9": {
+          request: runOf(place, { id: "r9", state: "running" }),
+        },
+        ...routes,
+      }
+    )
+  }
+  const twoThreads = [
+    startedThread(),
+    startedThread({
+      thread_id: "t2",
+      run_id: "r9",
+      title: "Slowest queries on orders",
+    }),
+  ]
+
+  it("draws the threads an answer started, and stops one or all", async () => {
+    const api = withThreads(answeredWith(twoThreads), {
+      "POST /runs/r1/cancel": { request: runOf(place, { state: "canceled" }) },
+      "POST /runs/r8/cancel": { request: runOf(place, { id: "r8" }) },
+    })
+    const { user } = await renderSignedIn(place.ui)
+    const lines = within(await screen.findByRole("group", { name: "Threads" }))
+    const line = lines.getByRole("link", {
+      name: "Open thread: Compare p95 across 5 deploys",
+    })
+    expect(line).toHaveAccessibleDescription("Working")
+    expect(must(line.getAttribute("href"))).toContain(
+      place.replyHref.replace("m1", "t1")
+    )
+    expect(
+      lines.getByRole("link", {
+        name: "Open thread: Slowest queries on orders",
+      })
+    ).toBeVisible()
+
+    line.focus()
+    const about = within(
+      await screen.findByRole("group", {
+        name: "About Compare p95 across 5 deploys",
+      })
+    )
+    await user.click(await about.findByRole("button", { name: /^Stop$/ }))
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs/r8/cancel")).toHaveLength(1)
+    )
+    await user.click(about.getByRole("button", { name: "Stop all 2" }))
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs/r1/cancel")).toHaveLength(1)
+    )
+  })
+
+  it("asks the question of a started thread under its line", async () => {
+    withThreads(answeredWith([startedThread({ state: "input_required" })]), {
+      "GET /runs/r8": {
+        request: runOf(place, {
+          id: "r8",
+          state: "input_required",
+          question: runQuestion({ run_id: "r8" }),
+        }),
+      },
+    })
+    await renderSignedIn(place.ui)
+    expect(
+      await screen.findByRole("group", {
+        name: "Compare p95 across 5 deploys Waiting on you",
+      })
+    ).toBeVisible()
+    expect(
+      screen.getByRole("link", { name: /^Open thread: Compare/ })
+    ).toHaveAccessibleDescription("Waiting on you")
+  })
+
+  it("posts a thread's result under its title, and says when it failed", async () => {
+    withThreads(
+      answeredWith(
+        [startedThread({ state: "failed" })],
+        [
+          chatMessage({
+            id: "m3",
+            kind: "run",
+            body: "The traces were gone.",
+            actor: observerActor,
+            created_at: "2026-11-25T14:03:00Z",
+            run: { id: "r8", kind: "investigate", state: "failed" },
+            result: { thread_id: "t1", title: "Compare p95 across 5 deploys" },
+          }),
+        ]
+      )
+    )
+    await renderSignedIn(place.ui)
+    const result = must(
+      (await screen.findByText("The traces were gone.")).closest("article") ??
+        undefined
+    )
+    const title = within(result).getByRole("link", {
+      name: "Open thread: Compare p95 across 5 deploys",
+    })
+    expect(must(title.getAttribute("href"))).toContain(
+      place.replyHref.replace("m1", "t1")
+    )
+    expect(within(result).getByText("Failed")).toBeVisible()
+  })
+
+  it("links an answer to the threads it used", async () => {
+    const ended = twoThreads.map((thread) => ({
+      ...thread,
+      state: "succeeded",
+    }))
+    withThreads(answeredWith(ended), {
+      "GET /runs/r1": {
+        request: runOf(place, {
+          state: "succeeded",
+          status: "succeeded",
+          result_kind: "answer",
+          can_cancel: false,
+          finding: fixture(componentSchemas.Finding, {
+            title: "Checkout is slow",
+            markdown: "Both point at the client timeout.",
+            threads: ["t1", "t2"],
+          }),
+        }),
+      },
+    })
+    const { user } = await renderSignedIn(place.ui)
+    await user.click(await screen.findByRole("button", { name: "2 threads" }))
+    const used = within(
+      await screen.findByRole("dialog", { name: "Threads the answer used" })
+    )
+    expect(
+      must(
+        used
+          .getByRole("link", { name: "Slowest queries on orders" })
+          .getAttribute("href")
+      )
+    ).toContain(place.replyHref.replace("m1", "t2"))
   })
 
   it("shows a second message that waits for the run", async () => {

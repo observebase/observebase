@@ -135,6 +135,9 @@ web/package.json:
   "@codemirror/view":
     used_for: The editor view in both editors.
     kept_because: Part of CodeMirror.
+  "@floating-ui/dom":
+    used_for: A peer dependency of @tiptap/suggestion, which places the mention list.
+    kept_because: Listed because @tiptap/suggestion declares it as a peer.
   "@fontsource-variable/geist":
     used_for: The UI typeface, bundled so no font is fetched from a third party.
     kept_because: Font files only; self-hosting keeps the strict CSP.
@@ -156,6 +159,39 @@ web/package.json:
   "@tanstack/react-router":
     used_for: Typed, file-based routes for every page.
     kept_because: Typed routes and search params with code splitting; owning a router is a large risk for no gain.
+  "@tiptap/core":
+    used_for: The editor of an observation page, with its rows, commands and extensions (src/observations/page-editor).
+    kept_because: Typing, selection, undo and paste across browsers is a product of its own; it loads only for a person who can edit.
+  "@tiptap/extension-code":
+    used_for: Inline code in the page editor.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/extension-code-block":
+    used_for: Code blocks in the page editor, written back with a fence that fits their text.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/extension-document":
+    used_for: The document type for reading and writing Markdown (src/observations/page-editor/source.ts).
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/extension-list":
+    used_for: Bullet, numbered and task lists in the page editor.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/extension-table":
+    used_for: Tables in the page editor.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/markdown":
+    used_for: Turns a block's Markdown into editor content and back.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/pm":
+    used_for: The ProseMirror state, model and view under the page editor.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/react":
+    used_for: The page editor's React binding and row views.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/starter-kit":
+    used_for: Paragraphs, headings, marks, links and undo in the page editor.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
+  "@tiptap/suggestion":
+    used_for: The list of people and agents that opens on @ in the page editor.
+    kept_because: Part of Tiptap, the editor that observation pages are built on.
   ag-grid-community:
     used_for: The data grid under every table in the app, imported only in src/components/data-grid.
     kept_because: Virtualized, resizable, keyboard-navigable grids are a product of their own; the community edition is MIT.
@@ -200,6 +236,9 @@ web/package.json:
     kept_because: Sanitization is security code; this is the reviewed sanitizer of the unified ecosystem.
   remark-gfm:
     used_for: GitHub-flavored Markdown tables, task lists and links wherever Markdown renders.
+    kept_because: Part of the unified Markdown pipeline.
+  remark-parse:
+    used_for: Splits a block's Markdown into pieces and checks that an edit keeps the meaning of the rest (src/observations/page-editor/source.ts).
     kept_because: Part of the unified Markdown pipeline.
   sonner:
     used_for: Every toast, called directly.

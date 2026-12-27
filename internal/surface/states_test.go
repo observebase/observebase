@@ -62,6 +62,9 @@ func stateDocs(t *testing.T) []lifecycle.Doc {
 			"An observation is a page of blocks in a folder, started by POST /observations or by an investigation.")),
 		machine(observations.BlockMachine, observations.BlockMachine.Doc("Observation block",
 			"A block is one item on an observation's page: Markdown, a live panel, a frozen snapshot or an agent run.")),
+		machine(observations.SuggestionMachine, observations.SuggestionMachine.Doc("Observation suggestion",
+			"A suggestion is a change to one block of an observation, or its removal, that waits for an editor, returned by `GET /observations/{id}/suggestions` while it is open.\n"+
+				"Accepting a removal is recorded as `observation.block_removed`.")),
 		machine(observations.RCAMachine, observations.RCAMachine.Doc("RCA revision",
 			"An RCA revision is one published copy of an observation, returned by `GET /observations/{id}/rcas`; its state is computed on read from the newer revisions and the live public links, never stored.")),
 		machine(studio.Machine, studio.Machine.Doc("Custom agent",

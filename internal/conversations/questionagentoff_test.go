@@ -20,7 +20,7 @@ func (w *world) endedByTheSwitch(t *testing.T, run pgtype.UUID) {
 	if got := w.replyOf(t, run.String()); got != "failed|withdrawn|" {
 		t.Errorf("the run is %s, want failed with its question withdrawn", got)
 	}
-	if got := w.text(t, `SELECT coalesce(failure_code, '') || '|' || coalesce(error, '') FROM runs WHERE id = $1`, run); got != string(revisions.FailureAgentOff)+"|"+revisions.AgentOffMessage {
+	if got := w.text(t, `SELECT coalesce(failure_code, '') || '|' || coalesce(error, '') FROM runs WHERE id = $1`, run); got != string(revisions.FailureAgentOff)+"|the built-in agent was turned off before the run finished" {
 		t.Errorf("the run failed with %s", got)
 	}
 }

@@ -261,6 +261,56 @@ describe("the page at a moment", () => {
   })
 })
 
+function restoredAt(versions: readonly BlockVersion[], at: string): string[] {
+  const latest = new Map<string, number>()
+  for (const { block_id: id, version, created_at: saved } of versions) {
+    if (Date.parse(saved) <= Date.parse(at) && !latest.has(id)) {
+      latest.set(id, version)
+    }
+  }
+  return [...latest].map(([id, version]) => `${id} ${version}`).toSorted()
+}
+
+describe("a save of two blocks before another save of one of them", () => {
+  const first = [saved("a", 1, 0), saved("b", 1, 0)]
+  const both = [saved("a", 2, 10), saved("b", 2, 10)]
+  const again = saved("b", 3, 12)
+  const blocks = [onPage("a", 0), onPage("b", 1)]
+
+  it.each([
+    { listed: "the other block first", save: both },
+    { listed: "the same block first", save: both.toReversed() },
+  ])("is one entry that shows what a restore gives, $listed", ({ save }) => {
+    const versions = [again, ...save, ...first]
+    const moments = momentsOf(versions)
+    expect(moments.map((each) => each.versions.length)).toEqual([1, 2, 2])
+    for (const moment of moments) {
+      const shown = pageAt(versions, blocks, moment).map(
+        ({ id, after }) => `${id} ${after?.version}`
+      )
+      expect(shown).toEqual(restoredAt(versions, moment.at))
+    }
+  })
+
+  it("is whole once the page of history that cuts it is followed by the next", () => {
+    const versions = [again, ...both, ...first]
+    const cut = versions.slice(0, 2)
+    expect(needsOlder(cut, blocks, momentAt(cut, 0))).toBe(true)
+    expect(needsOlder(versions, blocks, momentAt(versions, 0))).toBe(false)
+    expect(momentAt(versions, 0).key).toBe(momentAt(cut, 0).key)
+    expect(drawn(versions, blocks, 0)).toEqual(["a: 2 to 2", "b: 2 to 3"])
+    expect(drawn(versions, blocks, 1)).toEqual(["a: 1 to 2", "b: 1 to 2"])
+  })
+})
+
+it("keeps two versions of one block from one save in one entry", () => {
+  const versions = [saved("a", 3, 10), saved("a", 2, 10), saved("a", 1, 0)]
+  expect(momentsOf(versions).map((each) => each.versions.length)).toEqual([
+    2, 1,
+  ])
+  expect(drawn(versions, [onPage("a", 0)], 0)).toEqual(["a: 1 to 3"])
+})
+
 describe("needsOlder", () => {
   it("is true while the moment may go on in an entry that is not loaded", () => {
     const versions = [saved("a", 2, 30), saved("a", 1, 20)]

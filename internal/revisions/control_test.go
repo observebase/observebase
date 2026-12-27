@@ -144,6 +144,24 @@ func TestAnInvestigationConcludesContinuesAndResumesOnlyAfterTheRightFailure(t *
 	w.want(ada, http.MethodPost, "/runs/"+provider+"/resume", nil, http.StatusConflict)
 }
 
+func TestAnInvestigationThatFoundNothingNewContinuesOrConcludesWithItsEvidence(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	for _, action := range []string{"continue", "conclude"} {
+		id := w.start(ada, map[string]any{"prompt": "Why is p99 up?", "kind": "investigate"})["id"].(string)
+		w.failWith(id, FailureNothingNew)
+		if got := fmt.Sprint(strs(w.get(ada, id)["allowed_actions"])); got != "[conclude continue retry rerun pin archive]" {
+			t.Errorf("a run that found nothing new offers %s", got)
+		}
+		next := w.want(ada, http.MethodPost, "/runs/"+id+"/"+action, nil, http.StatusCreated)["request"].(map[string]any)
+		if next["continues_id"] != id || (next["conclude_requested_at"] != nil) != (action == "conclude") {
+			t.Errorf("%s = %v", action, next)
+		}
+		w.want(ada, http.MethodPost, "/runs/"+next["id"].(string)+"/cancel", nil, http.StatusOK)
+	}
+}
+
 func TestAChatQuestionResumesOnlyAfterItMadeCalls(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

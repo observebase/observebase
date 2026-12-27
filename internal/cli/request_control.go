@@ -134,7 +134,7 @@ func (a *app) continueCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "continue <run-id>",
 		Short: "Continue a stopped agent run",
-		Long:  "continue starts a new run that takes over the build of a stopped one, waits like a prompt does and prints the dashboard address.\nAn investigation that stopped at a limit continues into the same observation.\nOnly the user who started the run can continue it, or a Superuser when the run is not private.",
+		Long:  "continue starts a new run that takes over the build of a stopped one, waits like a prompt does and prints the dashboard address.\nAn investigation that stopped at a limit or found nothing new continues into the same observation.\nOnly the user who started the run can continue it, or a Superuser when the run is not private.",
 		Args:  exactArgs(1, "one run id"),
 		RunE:  a.runContinue,
 	}

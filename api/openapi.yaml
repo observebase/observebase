@@ -10318,7 +10318,7 @@ components:
             - `no_build`: the run left no build.
             - `kept`: the build was saved as a version.
             - `continued`, `retried`: another run already did it.
-            - `investigation`: it continues only after it stopped at a limit.
+            - `investigation`: it continues only after it stopped at a limit or found nothing new.
             - `not_investigation`: only an investigation can conclude, and only an investigation or a chat question without a build can resume.
             - `failure_code`: this failure can't be resumed.
             - `no_calls`: nothing to resume, so retry.

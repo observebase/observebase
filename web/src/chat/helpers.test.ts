@@ -856,6 +856,14 @@ describe("failure texts", () => {
       },
     ],
     [
+      { code: "nothing_new", steps: 14, keepsEvidence: true },
+      {
+        where:
+          "The run ended because its last reads found nothing new after step 14.",
+        next: "Evidence so far is kept.",
+      },
+    ],
+    [
       { code: "nothing_new", steps: 14 },
       {
         where:

@@ -294,7 +294,7 @@ func (a *app) concludeCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "conclude <run-id>",
 		Short: "Ask an investigation to save its answer now",
-		Long:  "conclude asks a running investigation of yours to stop exploring and save its answer now, with the evidence it already read.\nThe run keeps running and ends as any run does, usually within seconds; nothing is canceled and nothing it read is lost.\nAn investigation that stopped at a limit (call_ceiling, model_call_limit or budget_exhausted) concludes in a new run that keeps what it read and only saves the answer; conclude prints that run.\nobservebase status --wait follows it to its answer.",
+		Long:  "conclude asks a running investigation of yours to stop exploring and save its answer now, with the evidence it already read.\nThe run keeps running and ends as any run does, usually within seconds; nothing is canceled and nothing it read is lost.\nAn investigation that stopped at a limit (call_ceiling, model_call_limit or budget_exhausted) or found nothing new (nothing_new) concludes in a new run that keeps what it read and only saves the answer; conclude prints that run.\nobservebase status --wait follows it to its answer.",
 		Args:  exactArgs(1, "one run id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseID(args[0])

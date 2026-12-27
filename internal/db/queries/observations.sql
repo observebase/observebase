@@ -7,6 +7,9 @@ RETURNING *;
 -- name: ObservationByID :one
 SELECT * FROM observations WHERE id = @id AND observations.deleted_at IS NULL;
 
+-- name: ObservationIsAdminsOnly :one
+SELECT f.admins_only FROM observations o JOIN folders f ON f.id = o.folder_id WHERE o.id = @id;
+
 -- name: LockObservation :one
 SELECT * FROM observations WHERE id = @id AND observations.deleted_at IS NULL FOR UPDATE;
 

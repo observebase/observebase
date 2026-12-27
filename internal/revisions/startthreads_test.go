@@ -218,6 +218,32 @@ func TestThreadsLeaveTwoWorkersToTheMainChat(t *testing.T) {
 	}
 }
 
+func TestAThreadOnOneServerTakesNoPlaceOfAnother(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, WithWorkers(3))
+	one, two := Claimant{Kind: AssignBuiltin, ID: "one"}, Claimant{Kind: AssignBuiltin, ID: "two"}
+	ada := w.user("Ada", auth.RoleEditor)
+	started := w.mustStartThreads(ada, w.mainRun(ada, "Look at checkout"), "One", "Two", "Three")
+	held := func(c Claimant, thread int) Claimed {
+		t.Helper()
+		got := w.claim(c)
+		if got.Row.ID != started[thread].RunID {
+			t.Fatalf("server %s claimed %s, want thread %q", c.ID, got.Row.ID, started[thread].Title)
+		}
+		return got
+	}
+	held(one, 0)
+	w.noClaim(one)
+	second := held(two, 1)
+	w.noClaim(two)
+
+	w.end(second.Row)
+	w.expireLease(started[0].RunID)
+	held(two, 0)
+	w.noClaim(two)
+	held(one, 2)
+}
+
 func TestAServerWithFewWorkersStillRunsOneThread(t *testing.T) {
 	t.Parallel()
 	for workers, want := range map[int]int{1: 1, 2: 1, 3: 1, 4: 2, 8: 6} {

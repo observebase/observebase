@@ -1050,6 +1050,17 @@ func (q *Queries) ObservationChat(ctx context.Context, observationID pgtype.UUID
 	return id, err
 }
 
+const observationIsAdminsOnly = `-- name: ObservationIsAdminsOnly :one
+SELECT f.admins_only FROM observations o JOIN folders f ON f.id = o.folder_id WHERE o.id = $1
+`
+
+func (q *Queries) ObservationIsAdminsOnly(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, observationIsAdminsOnly, id)
+	var admins_only bool
+	err := row.Scan(&admins_only)
+	return admins_only, err
+}
+
 const observationThread = `-- name: ObservationThread :one
 SELECT m.id FROM conversations c
 JOIN messages m ON m.workspace_id = c.workspace_id AND m.conversation_id = c.id AND m.kind = 'page'

@@ -52,11 +52,12 @@ func (s *Service) pageOf(ctx context.Context, by auth.Principal, ids ...pgtype.U
 }
 
 func (s *Service) MayReadRun(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error) {
-	_, _, err := s.pageOf(ctx, by, id).resolve(id)
+	row, _, err := s.pageOf(ctx, by, id).resolve(id)
 	if errors.Is(err, ErrRequestNotFound) {
 		return false, nil
 	}
-	return err == nil, err
+	onlyItsProposedAnswer := row.proposed
+	return err == nil && !onlyItsProposedAnswer, err
 }
 
 func (s *Service) ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error) {

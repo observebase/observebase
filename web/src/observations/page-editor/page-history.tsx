@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import { withDayBreaks } from "@/activity/day-label"
+import { dayLabel, withDayBreaks } from "@/activity/day-label"
 import { useToday } from "@/activity/timeline-list"
 import { loadProblemText } from "@/api/errors"
 import { AuthorMark } from "@/components/author-mark"
@@ -331,7 +331,9 @@ function RestoreButtons({
           onClick={() =>
             restorePage.mutate(
               { at: moment.at, updated_at: updatedAt },
-              answers(`The page is back to ${clockTime(moment.at)}`)
+              answers(
+                `Page restored: ${dayLabel(moment.at, Date.now())}, ${clockTime(moment.at)}`
+              )
             )
           }
         >

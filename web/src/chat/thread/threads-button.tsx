@@ -60,13 +60,13 @@ export function ChatThreadsButton({
   className?: string
   touch?: boolean
 }) {
-  const threads = useChat(chatId).data?.chat.threads
-  if (threads === undefined) return null
+  const chat = useChat(chatId).data?.chat
+  if (chat === undefined || chat.visibility === "shared") return null
   return (
     <ThreadsButton
       chatId={chatId}
-      total={threads.total}
-      unresolved={threads.open}
+      total={chat.threads.total}
+      unresolved={chat.threads.open}
       {...rest}
     />
   )

@@ -15,12 +15,15 @@ import { useThreadList } from "./thread-list-store"
 
 const title = "Compare p95 across 5 deploys"
 
-function chatWith(threads: Chat["threads"]) {
+function chatWith(
+  threads: Chat["threads"],
+  visibility: Chat["visibility"] = "private"
+) {
   return fixture(componentSchemas.ChatDetail, {
     chat: fixture(componentSchemas.Chat, {
       id: "c1",
       title: "Checkout incident",
-      visibility: "private",
+      visibility,
       dashboard_id: null,
       observation_id: null,
       read_only: false,
@@ -100,6 +103,20 @@ describe("the list of threads in a chat", () => {
       within(list).getByRole("button", { name: "Close threads" })
     )
     expect(screen.queryByRole("complementary")).toBeNull()
+  })
+
+  it("is not offered in a shared chat, where every message counts as a thread", async () => {
+    renderApp("/chats/c1", {
+      routes: {
+        ...chatRoutes(),
+        "GET /chats/c1": chatWith(
+          { total: 2, running: 0, open: 1, resolved: 1 },
+          "shared"
+        ),
+      },
+    })
+    await screen.findByRole("link", { name: `Open thread: ${title}` })
+    expect(screen.queryByRole("button", threadsButton)).toBeNull()
   })
 
   it("goes back to the chat from a thread that was opened there", async () => {

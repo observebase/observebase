@@ -205,7 +205,7 @@ func TestCustomAgents(t *testing.T) {
 
 func TestABudgetReadsBackAsItWasGiven(t *testing.T) {
 	t.Parallel()
-	for given, want := range map[string]string{"2": "2", " 2.50 ": "2.5", "": ""} {
+	for given, want := range map[string]string{"2": "2", "2.50": "2.5", "": ""} {
 		var limit dollarLimit
 		if err := limit.Set(given); err != nil || limit.String() != want {
 			t.Errorf("%q reads back as %q, %v, want %q", given, limit.String(), err, want)

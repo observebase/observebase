@@ -352,7 +352,7 @@ export const customAgentProblems: ProblemTexts = {
     custom_agent_stopped:
       "The owner can no longer read everything this agent is scoped to.",
     custom_agent_budget_spent:
-      "This agent has used its monthly budget. It runs again when the month turns or its budget is raised.",
+      "This agent has used its monthly budget. It runs again when the month turns or its budget is raised or turned off.",
     model_unpriced:
       "This model has no price, so the agent's budget cannot be enforced.",
     scope_not_readable: "The owner cannot read part of this scope.",

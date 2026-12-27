@@ -530,9 +530,6 @@ func TestAWakeFollowsTheBrakesInOrder(t *testing.T) {
 		"an agent over its monthly budget": {0, []step{{key: "a", reason: ReasonBudgetSpent, before: func(e *triggerEnv, a Agent) {
 			e.spend(a, "succeeded", `{"cost_usd":1000,"model_calls":3}`, "", e.base.Add(-time.Minute))
 		}}}},
-		"an agent whose month is held by queued runs": {0, []step{{key: "a", reason: ReasonBudgetSpent, before: func(e *triggerEnv, a Agent) {
-			e.run(a, runSpec{status: "queued", created: e.base.Add(-time.Minute), cap: DefaultMonthlyCapUSD})
-		}}}},
 		"an agent whose model has no price": {0, []step{{key: "a", reason: ReasonModelUnpriced, before: func(e *triggerEnv, _ Agent) { e.unpriced = true }}}},
 		"an agent whose owner lost access":  {0, []step{{key: "a", reason: string(StateStoppedLostAccess), before: func(e *triggerEnv, _ Agent) { e.hidden["loki"] = true }}}},
 	} {
@@ -1065,8 +1062,8 @@ func TestBacktestsAreReadOnlyAndCountWhatWouldHaveWoken(t *testing.T) {
 	if err != nil || got.Kind != KindSchedule || got.WouldWake != 168 || got.To.Sub(got.From) != DefaultBacktestWindow {
 		t.Fatalf("schedule backtest %+v %v, want 168 wakes over 7 days", got, err)
 	}
-	if got.EstimatedUSD == nil || *got.EstimatedUSD < 0.4*168-1e-6 || got.UpperBoundUSD != DefaultCostCapUSD*168 {
-		t.Errorf("schedule cost %+v, want the estimate from past runs and the cap as the upper bound", got)
+	if got.EstimatedUSD == nil || *got.EstimatedUSD < 0.4*168-1e-6 || got.UpperBoundUSD != nil {
+		t.Errorf("schedule cost %+v, want the estimate from past runs and no upper bound for an agent without a cost limit", got)
 	}
 
 	for range 3 {
@@ -1166,13 +1163,13 @@ func TestADraftBacktestReplaysATriggerOfAnAgentThatIsNotSaved(t *testing.T) {
 	if err != nil || got.Threshold == nil || len(got.Series) == 0 || got.WouldWake < 3 || got.WouldWake > 4 {
 		t.Fatalf("draft rule backtest %+v %v, want the series and a few episodes", got, err)
 	}
-	if got.EstimatedUSD != nil || got.UpperBoundUSD != budget*float64(got.WouldWake) {
+	if got.EstimatedUSD != nil || !SameLimit(got.UpperBoundUSD, ptr(budget*float64(got.WouldWake))) {
 		t.Errorf("draft cost %+v, want no estimate and the draft's budget as the upper bound", got)
 	}
 
 	draft.CostCapUSD = nil
-	if got, err := e.service.BacktestDraft(t.Context(), e.users["Ed"], draft); err != nil || got.UpperBoundUSD != DefaultCostCapUSD*float64(got.WouldWake) {
-		t.Errorf("draft without a budget %+v %v, want the default budget as the upper bound", got, err)
+	if got, err := e.service.BacktestDraft(t.Context(), e.users["Ed"], draft); err != nil || got.UpperBoundUSD != nil {
+		t.Errorf("draft without a budget %+v %v, want no upper bound", got, err)
 	}
 
 	hour := 3600
@@ -1218,7 +1215,7 @@ func TestTheTriggerAPISavesListsBacktestsAndDeletes(t *testing.T) {
 		t.Errorf("patched %v", patched)
 	}
 	back := decodeBody(t, e.do("Ed", http.MethodPost, base+"/triggers/backtest", `{"kind":"schedule","schedule":{"interval_seconds":3600},"cooldown_seconds":0}`), http.StatusOK)
-	if back["would_wake"] != 168.0 || back["upper_bound_spend_usd"] == nil {
+	if back["would_wake"] != 168.0 || back["upper_bound_spend_usd"] != nil {
 		t.Errorf("backtest %v", back)
 	}
 	wakes := decodeBody(t, e.do("Ed", http.MethodGet, base+"/wakes", ""), http.StatusOK)

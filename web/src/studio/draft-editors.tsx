@@ -341,8 +341,8 @@ export function BudgetEditor({
   onDone,
   onCancel,
 }: EditorProps) {
-  const [perRun, setPerRun] = useState(String(draft.cost_cap_usd))
-  const [perMonth, setPerMonth] = useState(String(draft.monthly_cap_usd))
+  const [perRun, setPerRun] = useState(String(draft.cost_cap_usd ?? ""))
+  const [perMonth, setPerMonth] = useState(String(draft.monthly_cap_usd ?? ""))
   const [invalid, setInvalid] = useState<string | null>(null)
   return (
     <EditorFrame
@@ -370,6 +370,7 @@ export function BudgetEditor({
           aria-label="Budget per run"
           inputMode="decimal"
           autoComplete="off"
+          placeholder="No limit"
           prefix="$"
           suffix="a run"
           groupClassName="w-40 bg-background"
@@ -380,6 +381,7 @@ export function BudgetEditor({
           aria-label="Budget per month"
           inputMode="decimal"
           autoComplete="off"
+          placeholder="No limit"
           prefix="$"
           suffix="a month"
           groupClassName="w-44 bg-background"

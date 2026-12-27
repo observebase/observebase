@@ -47,7 +47,7 @@ custom-agents:
 
       - `datasource_uids` and `folder_ids` limit what its runs read. Both empty means everything the owner can read.
       - `tools` lists the investigation tools its runs can call besides the built-in ones.
-      - `model` must have a price, so that the budget holds. `cost_cap_usd` caps one run, 1 by default, within the server's own limit.
+      - `cost_cap_usd` caps one run and is off by default. `monthly_cap_usd` is what its runs can cost in a month, 50 by default. Null turns either off. While one is set, `model` must have a price. The server's own limits apply too.
       - `tell_user_ids` and `tell_team_ids` name who is told in their inbox when a run that a trigger started reports a finding. A run started by hand tells no one.
       - `draft_run_id` creates the agent from a draft of the caller's. Only `observation_folder_id` can go with it.
       - `observation_folder_id` is the folder for the agent's observation, where the caller needs Edit. Without it the observation goes to the caller's My Dashboards, then General.
@@ -376,7 +376,7 @@ custom-agents-id-resume:
     summary: Resume a paused or stopped custom agent.
     description: >-
       For the owner while they are an Editor, and Admins.
-      `paused_budget` and `paused_admin` agents answer 409 `invalid_transition`: raise `monthly_cap_usd` or wait for the next month, or use `POST /custom-agents/resume-all`.
+      `paused_budget` and `paused_admin` agents answer 409 `invalid_transition`: raise or turn off `monthly_cap_usd`, wait for the next month, or use `POST /custom-agents/resume-all`.
       The owner must still be able to read the agent's scope.
     responses:
       "200":
@@ -427,7 +427,7 @@ custom-agents-id-run:
     description: >-
       For the owner while they are an Editor, and Admins.
       Starts an investigation as the owner; its finding lands in the agent's observation.
-      The run costs at most `cost_cap_usd` or what is left of `monthly_cap_usd`.
+      The run costs at most `cost_cap_usd`, when one is set. An agent that has spent its `monthly_cap_usd` starts no run.
       Follow it with `GET /runs/{id}`.
       The refusals of `POST /runs` apply too.
       An A2A agent gets the prompt `Run now`, with no model price or budget check.

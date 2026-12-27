@@ -64,12 +64,23 @@ describe("budgetEdit", () => {
     })
   })
 
-  it("refuses an amount the server would, with the form's words", () => {
+  it("reads an empty amount as no limit", () => {
     expect(budgetEdit("", "60")).toEqual({
-      problem: "The budget per run is more than $0 and at most $10000.",
+      edit: { cost_cap_usd: null, monthly_cap_usd: 60 },
+    })
+    expect(budgetEdit("90", " ")).toEqual({
+      edit: { cost_cap_usd: 90, monthly_cap_usd: null },
+    })
+  })
+
+  it("refuses an amount the server would, with the form's words", () => {
+    expect(budgetEdit("0", "60")).toEqual({
+      problem:
+        "The budget per run is more than $0 and at most $10000. Leave it empty for no limit.",
     })
     expect(budgetEdit("1", "0")).toEqual({
-      problem: "The budget per month is more than $0 and at most $100000.",
+      problem:
+        "The budget per month is more than $0 and at most $100000. Leave it empty for no limit.",
     })
     expect(budgetEdit("90", "60")).toEqual({
       problem: "The budget per run cannot be more than the budget per month.",

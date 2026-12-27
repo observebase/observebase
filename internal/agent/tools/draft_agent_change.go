@@ -69,7 +69,7 @@ func draftOf(base studio.Base) AgentDraft {
 		Name: a.Name, Instructions: a.Instructions,
 		DatasourceUIDs: nonNilStrings(a.DatasourceUIDs), FolderIDs: nonNilStrings(a.FolderIDs), Tools: nonNilStrings(a.Tools),
 		TellUserIDs: userIDs(a.Tell.Users), TellTeamIDs: userIDs(a.Tell.Teams), Model: a.Model, Effort: a.Effort,
-		Triggers: triggers, CostCapUSD: a.CostCapUSD, MonthlyCapUSD: a.MonthlyCapUSD,
+		Triggers: triggers, CostCapUSD: studio.LimitOf(a.CostCapUSD), MonthlyCapUSD: studio.LimitOf(a.MonthlyCapUSD),
 		ActsAs:   AgentActsAs{Kind: string(a.Owner.Kind), ID: a.Owner.ID, Name: a.Owner.Name},
 		WritesTo: AgentWritesTo{ObservationTitle: a.Name},
 		Changed:  []string{}, LeftOut: []string{},

@@ -1,6 +1,6 @@
 import {
   isStoredRecord,
-  packRecord,
+  packWithin,
   type StoredRecord,
   unpackRecord,
 } from "./grounding/stored"
@@ -24,9 +24,7 @@ import {
   type Call,
   Guard,
   type GuardState,
-  growthStep,
   type Mode,
-  stepContinued,
   stepResumed,
   toolPhase,
 } from "./guard"
@@ -70,6 +68,7 @@ export function stepRouted(task: Task): string {
 
 const saveFinding = "save_answer"
 const noteHypotheses = "note_hypotheses"
+const factIDs = /\bf\d+\b/g
 const maxStoredDigestBytes = 8 << 10
 const sweepReadTimeoutMs = defaultLimits.time
 
@@ -226,7 +225,7 @@ export class RunState implements Watch {
       this.dataReads = stored.dataReads
       this.transientAt = stored.transientAt
       if (input.answer.agent_state?.continued === true) {
-        this.continued(brief?.request.extra_calls ?? 0)
+        this.continued()
       }
       return
     }
@@ -381,15 +380,6 @@ export class RunState implements Watch {
       one_panel_refusals: g.one_panel_refusals,
       repair_rounds: g.repair_rounds,
     }
-    if (g.call_limit !== undefined) {
-      out.call_limit = g.call_limit
-    }
-    if (g.call_ceiling !== undefined) {
-      out.call_ceiling = g.call_ceiling
-    }
-    if (g.calls_used !== undefined) {
-      out.calls_used = g.calls_used
-    }
     if (g.stage !== undefined) {
       out.stage = g.stage
     }
@@ -448,25 +438,34 @@ export class RunState implements Watch {
   }
 
   private agentState(): string {
-    const stored: z.input<typeof storedShape> = {
-      version: 1,
-      task: this.task,
-      guard: this.guard.snapshot(),
-      grounding: this.grounding ? packRecord(this.grounding) : null,
-      triage: this.triage,
-      digest: this.digest,
-      dataReads: this.dataReads,
-      transientAt: this.transientAt,
-    }
     const carry: Carried = { triage: this.triage }
-    let text = JSON.stringify({ session: stored, carry })
-    if (byteLength(text) > maxAgentStateBytes) {
-      log("warn", "agent state too large, grounding record left out", {
-        bytes: byteLength(text),
-      })
-      text = JSON.stringify({ session: { ...stored, grounding: null }, carry })
+    const withGrounding = (grounding: StoredRecord | null): string => {
+      const session: z.input<typeof storedShape> = {
+        version: 1,
+        task: this.task,
+        guard: this.guard.snapshot(),
+        grounding,
+        triage: this.triage,
+        digest: this.digest,
+        dataReads: this.dataReads,
+        transientAt: this.transientAt,
+      }
+      return JSON.stringify({ session, carry })
     }
-    return text
+    const rest = withGrounding(null)
+    if (this.grounding === undefined) {
+      return rest
+    }
+    const grounding = packWithin(
+      this.grounding,
+      maxAgentStateBytes - byteLength(rest),
+      new Set(rest.match(factIDs))
+    )
+    const dropped = this.grounding.facts.length - (grounding?.facts.length ?? 0)
+    if (dropped > 0) {
+      log("warn", "agent state too large, oldest figures left out", { dropped })
+    }
+    return withGrounding(grounding)
   }
 
   beginTurn(saves: number): void {
@@ -533,19 +532,10 @@ export class RunState implements Watch {
     return { refused: false, args: sent, hints }
   }
 
-  private continued(extra: number): void {
+  private continued(): void {
     this.reportTask = this.task
-    const grown = this.guard.continueWith(extra)
-    if (grown === null) {
-      this.steps.push({ phase: "stage", status: "ok", message: stepResumed })
-      return
-    }
-    this.steps.push({
-      phase: "stage",
-      status: "ok",
-      message: stepContinued(extra, grown.from, grown.to),
-      budget: { from: grown.from, to: grown.to, ceiling: grown.ceiling },
-    })
+    this.guard.continueRun()
+    this.steps.push({ phase: "stage", status: "ok", message: stepResumed })
   }
 
   concludeNow(): void {
@@ -597,15 +587,6 @@ export class RunState implements Watch {
     const notes = [state.admission.note, settled.note].filter(
       (note): note is string => note !== undefined && note !== ""
     )
-    if (settled.growth !== undefined) {
-      const { from, to, ceiling, hypotheses } = settled.growth
-      this.steps.push({
-        phase: "stage",
-        status: "ok",
-        message: growthStep(settled.growth),
-        budget: { from, to, ceiling, hypotheses },
-      })
-    }
     if (settled.stop !== undefined) {
       this.noteStop(settled.stop)
     }

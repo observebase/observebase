@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -87,8 +88,10 @@ func (s *Service) prepareRun(ctx context.Context, by auth.Principal, row dbsqlc.
 	if isA2A(row) {
 		return owner, nil
 	}
-	if err := s.checkPriced(ctx, textPtr(row.Model)); err != nil {
-		return auth.Principal{}, err
+	if limited(row) {
+		if err := s.checkPriced(ctx, textPtr(row.Model)); err != nil {
+			return auth.Principal{}, err
+		}
 	}
 	switch within, err := s.withinBudget(ctx, row); {
 	case err != nil:
@@ -113,18 +116,16 @@ func (s *Service) queueRun(ctx context.Context, owner auth.Principal, row dbsqlc
 		if err := via.still(current); err != nil {
 			return err
 		}
-		remaining := current.CostCapUsd
 		if !isA2A(current) {
-			left, err := s.remainingOf(ctx, current)
+			spent, err := s.spentBy(ctx, current)
 			if err != nil {
 				return err
 			}
-			remaining = left
+			if budgetSpent(spent, current.MonthlyCapUsd) {
+				return errOverBudget
+			}
 		}
-		if remaining <= 0 {
-			return errOverBudget
-		}
-		scope := agentRunScope(current, remaining)
+		scope := agentRunScope(current)
 		scope.TriggerID, scope.Hop = via.triggerID, via.hop
 		if via.about != nil && via.triggerText != activity.TypeAlertVerdictGiven {
 			scope.AlertID = via.about.ID
@@ -144,20 +145,16 @@ func (s *Service) queueRun(ctx context.Context, owner auth.Principal, row dbsqlc
 	if !errors.Is(err, errOverBudget) {
 		return run, err
 	}
-	within, err := s.withinBudget(ctx, row)
-	switch {
-	case err != nil:
+	if _, err := s.withinBudget(ctx, row); err != nil {
 		return run, err
-	case within:
-		return run, &InvalidInputError{Code: CodeBudgetSpent, Message: budgetHeldMessage(row)}
 	}
 	return run, &InvalidInputError{Code: CodeBudgetSpent, Message: budgetSpentMessage(row)}
 }
 
-func agentRunScope(row dbsqlc.Agent, remaining float64) revisions.AgentScope {
+func agentRunScope(row dbsqlc.Agent) revisions.AgentScope {
 	return revisions.AgentScope{
 		ID: row.ID.String(), Name: row.Name, Tools: row.Tools, DatasourceUIDs: row.DatasourceUids, FolderIDs: uuidStrings(row.FolderIds),
-		CostCapUSD: min(row.CostCapUsd, remaining), A2A: isA2A(row), Model: textPtr(row.Model), Effort: textPtr(row.Effort),
+		CostCapUSD: row.CostCapUsd.Float64, A2A: isA2A(row), Model: textPtr(row.Model), Effort: textPtr(row.Effort),
 	}
 }
 
@@ -309,16 +306,36 @@ func (s *Service) Admit(ctx context.Context, agent revisions.AgentScope, by auth
 	if agent.Asked {
 		why = noWakeReason(State(row.State))
 	}
-	if why != "" {
+	finishing := agent.Started && State(row.State) == StatePausedBudget
+	if agent.Started {
+		why = strings.Replace(why, didNotStart, "so this run ended", 1)
+	}
+	if why != "" && !finishing {
 		return &revisions.CustomAgentRefusal{Message: row.Name + " " + why}
 	}
 	if isA2A(row) {
 		return s.admitOwner(ctx, row)
 	}
-	if within, err := s.withinBudget(ctx, row); err != nil {
+	if err := s.admitSpend(ctx, row, agent.Started); err != nil {
 		return err
-	} else if !within {
-		return &revisions.CustomAgentRefusal{Message: budgetSpentMessage(row) + ", so this run did not start"}
+	}
+	if agent.Asked {
+		return s.admitAsker(ctx, agent, by)
+	}
+	return s.admitOwner(ctx, row)
+}
+
+func (s *Service) admitSpend(ctx context.Context, row dbsqlc.Agent, started bool) error {
+	if !limited(row) {
+		return nil
+	}
+	if !started {
+		switch within, err := s.withinBudget(ctx, row); {
+		case err != nil:
+			return err
+		case !within:
+			return &revisions.CustomAgentRefusal{Message: budgetSpentMessage(row) + ", " + didNotStart}
+		}
 	}
 	switch priced, err := s.Priced(ctx, textPtr(row.Model)); {
 	case err != nil:
@@ -326,10 +343,7 @@ func (s *Service) Admit(ctx context.Context, agent revisions.AgentScope, by auth
 	case !priced:
 		return &revisions.CustomAgentRefusal{Message: row.Name + ": " + unpricedMessage}
 	}
-	if agent.Asked {
-		return s.admitAsker(ctx, agent, by)
-	}
-	return s.admitOwner(ctx, row)
+	return nil
 }
 
 func (s *Service) admitAsker(ctx context.Context, agent revisions.AgentScope, by auth.Principal) error {

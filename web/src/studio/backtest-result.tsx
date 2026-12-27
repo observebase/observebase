@@ -23,9 +23,12 @@ function windowText(result: Pick<TriggerBacktest, "from" | "to">): string {
 export function backtestSummary(result: TriggerBacktest): string {
   const wakes = `${result.would_wake} ${result.would_wake === 1 ? "wake" : "wakes"} in ${spanText(result)}`
   if (result.would_wake === 0) return wakes
-  return result.estimated_spend_usd === null
-    ? `${wakes} · up to ${usdText(result.upper_bound_spend_usd)}`
-    : `${wakes} · about ${usdText(result.estimated_spend_usd)}`
+  if (result.estimated_spend_usd !== null) {
+    return `${wakes} · about ${usdText(result.estimated_spend_usd)}`
+  }
+  return result.upper_bound_spend_usd === null
+    ? wakes
+    : `${wakes} · up to ${usdText(result.upper_bound_spend_usd)}`
 }
 
 export function BacktestChart({

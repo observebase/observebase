@@ -4,7 +4,7 @@
     {
       "name": "a write is admitted after the read window closed",
       "source": "TestWriteIsAdmittedAfterTheReadWindowClosed",
-      "start": {"mode":"create","building":true,"window_calls":5},
+      "start": {"mode":"investigate","task":"search","window_calls":3},
       "steps": [
         {"turn":{"saves":0}},
         {"call":{"name":"get_panels","input":{}},"expect":{"verdict":"refuse"}},

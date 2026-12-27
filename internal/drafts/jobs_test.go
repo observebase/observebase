@@ -752,7 +752,7 @@ func TestDatabaseTroubleIsReportedAndNeverLeavesAHalfWrittenDraft(t *testing.T) 
 		"a run that cannot be made for a free agent": {&writer{agent: func(context.Context, tools.AgentDraftInput, tools.DraftCharge) (tools.AgentDraftResult, error) {
 			return tools.AgentDraftResult{Draft: &tools.AgentDraft{Number: 1}}, nil
 		}}, `ALTER TABLE runs ADD CONSTRAINT no_drafts CHECK (kind <> 'draft') NOT VALID`},
-		"an agent that cannot be stored as JSON": {agentDraft(func(a *tools.AgentDraft) { a.CostCapUSD = math.NaN() }), `SELECT 1`},
+		"an agent that cannot be stored as JSON": {agentDraft(func(a *tools.AgentDraft) { notANumber := math.NaN(); a.CostCapUSD = studio.LimitOf(&notANumber) }), `SELECT 1`},
 		"a question that is not one":             {answering("up"), `UPDATE draft_jobs SET request = '[]'`},
 		"a request for an agent that is not one": {agentDraft(nil), `UPDATE draft_jobs SET request = '[]'`},
 		"an agent to change that is no more":     {agentDraft(func(a *tools.AgentDraft) { a.Change = &tools.AgentChange{AgentID: uuid.NewString()} }), `ALTER TABLE agents RENAME COLUMN card_url TO gone`},

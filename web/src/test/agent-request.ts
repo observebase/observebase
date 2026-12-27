@@ -38,7 +38,6 @@ export function redactedRun(
     check_failures_max: 3,
     cancel_requested_at: null,
     conclude_requested_at: null,
-    extra_calls: 0,
     canceled_by: null,
     can_cancel: false,
     read_only: false,

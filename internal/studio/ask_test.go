@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -41,7 +42,7 @@ func TestAQuestionGetsTheAgentsLimitsNarrowedToWhatTheAskerCanRead(t *testing.T)
 	open, closed := foldertest.Open(t, e.d, "Shared"), foldertest.Restricted(t, e.d, "Payroll", "finance")
 	agent := e.createShared("Ada", Input{
 		Name: "Watcher", Instructions: "x", DatasourceUIDs: []string{"loki", "secret"}, FolderIDs: []pgtype.UUID{open, closed},
-		Tools: []string{"query_range"}, Model: ptr("fast"), Effort: ptr("low"), CostCapUSD: ptr(2.5),
+		Tools: []string{"query_range"}, Model: ptr("fast"), Effort: ptr("low"), CostCapUSD: LimitOf(ptr(2.5)),
 	})
 	e.unreadable["Eve"] = []string{"secret"}
 
@@ -172,16 +173,44 @@ func TestAnAgentThatMayNotRunRefusesQuestions(t *testing.T) {
 	wantRefusal(t, ask(), CodeModelUnpriced)
 }
 
-func TestAQuestionGetsWhatIsLeftOfTheMonthlyBudgetAndNoneIsLeftOnceItIsSpent(t *testing.T) {
+func TestAQuestionIsLimitedByTheAgentsCostLimitAndRefusedOnceTheMonthIsSpent(t *testing.T) {
 	e := newEnv(t)
 	e.at(june)
-	agent := e.createShared("Ed", Input{Name: "Watcher", Instructions: "x", CostCapUSD: ptr(2.0), MonthlyCapUSD: ptr(3.0)})
+	agent := e.createShared("Ed", Input{Name: "Watcher", Instructions: "x", CostCapUSD: LimitOf(ptr(2.0)), MonthlyCapUSD: LimitOf(ptr(3.0))})
 	e.spend(agent, "succeeded", `{"cost_usd":2.5,"model_calls":3}`, "", june.Add(-time.Hour))
 	got, err := e.service.AskRunScope(t.Context(), e.users["Eve"], e.id(agent))
-	if err != nil || got.CostCapUSD != 0.5 {
-		t.Fatalf("scope %+v, %v; want the 0.5 that is left", got, err)
+	if err != nil || got.CostCapUSD != 2 {
+		t.Fatalf("scope %+v, %v; want the agent's own limit of $2", got, err)
 	}
 	e.spend(agent, "succeeded", `{"cost_usd":0.5,"model_calls":3}`, "", june.Add(-time.Hour))
 	_, err = e.service.AskRunScope(t.Context(), e.users["Eve"], e.id(agent))
 	wantRefusal(t, err, CodeBudgetSpent)
+}
+
+func TestTwoQuestionsAtOnceNearTheBudgetBothStartAndTheNextIsRefused(t *testing.T) {
+	e := newEnv(t)
+	e.at(june)
+	agent := e.createShared("Ed", Input{Name: "Watcher", Instructions: "x", MonthlyCapUSD: LimitOf(ptr(3.0))})
+	e.spend(agent, "succeeded", `{"cost_usd":2.9,"model_calls":3}`, "", june.Add(-time.Hour))
+
+	scopes, errs := make([]revisions.AgentScope, 2), make([]error, 2)
+	var asked sync.WaitGroup
+	for i := range scopes {
+		asked.Go(func() { scopes[i], errs[i] = e.service.AskRunScope(t.Context(), e.users["Eve"], e.id(agent)) })
+	}
+	asked.Wait()
+	for i := range scopes {
+		if errs[i] != nil || scopes[i].CostCapUSD != 0 {
+			t.Errorf("question %d gets the limit %v, %v; want it to start without what is left of the month as its limit", i+1, scopes[i].CostCapUSD, errs[i])
+		}
+	}
+
+	for range scopes {
+		e.spend(agent, "running", "", `{"live":{"cost_usd":0.75,"model_calls":2}}`, june.Add(-time.Minute))
+	}
+	_, err := e.service.AskRunScope(t.Context(), e.users["Eve"], e.id(agent))
+	wantRefusal(t, err, CodeBudgetSpent)
+	if got := e.spent(agent); got < 4.4-1e-9 || got > 4.4+1e-9 {
+		t.Errorf("spent %v of a budget of 3, want 4.4: both questions finish", got)
+	}
 }

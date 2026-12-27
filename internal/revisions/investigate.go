@@ -13,7 +13,6 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/folders"
-	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/workspace"
 )
 
@@ -29,7 +28,6 @@ type InvestigateParams struct {
 	RetriesID        pgtype.UUID
 	ContinuesID      pgtype.UUID
 	ContinueNote     string
-	ExtraCalls       int
 	Conclude         bool
 
 	Assignee        Assignee
@@ -108,7 +106,6 @@ func (s *Service) enqueueInvestigate(ctx context.Context, q *dbsqlc.Queries, p I
 	input.Anchor, input.BlockID = p.Point.Anchor, p.Point.BlockID
 	input.SubjectObservationID = p.subject()
 	input.ContinueNote = pgtype.Text{String: p.ContinueNote, Valid: p.ContinueNote != ""}
-	input.ExtraCalls = httpapi.Int32(p.ExtraCalls)
 	row, err := insertRun(ctx, q, newRun{
 		id:        slot.turn,
 		chat:      slot.chat,

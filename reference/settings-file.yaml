@@ -71,8 +71,6 @@ agent:
   # runMaxCostUsd: 2.5
   # dailyMaxCostUsd: 100
   # runMaxModelCalls: 200
-  # investigationCalls: 24
-  # investigationCallsMax: 40
   # investigationLoop: on
   # investigationBrief: on
   # findingGrounding: enforce

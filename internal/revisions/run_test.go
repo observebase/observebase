@@ -182,7 +182,7 @@ func TestTheInputReadsEveryKeyTheBackfillsWrote(t *testing.T) {
 	switch {
 	case in.Prompt != "why is checkout slow", in.Origin.String != "mcp", in.OriginClient.String != "claude-code",
 		in.TimeZone.String != "Asia/Kolkata", in.PanelID.String != "latency", in.ContinueNote.String != "look at the cache",
-		in.ExtraCalls != 3, !in.BuildNew, !in.Retry,
+		!in.BuildNew, !in.Retry,
 		in.CommentID.String() != "21212121-3434-4565-8787-909090909090", in.ThreadMessageID.String() != "31313131-4545-4676-8989-a0a0a0a0a0a0":
 		t.Errorf("scalars = %+v", in)
 	case !in.ContextFrom.Time.Equal(stamp("2026-12-01T10:00:00Z")) || !in.ContextTo.Time.Equal(stamp("2026-12-01T11:30:00.123456Z")) || !in.AsOf.Time.Equal(stamp("2026-12-01T10:30:00.5Z")):
@@ -206,7 +206,7 @@ func TestTheInputReadsEveryKeyTheBackfillsWrote(t *testing.T) {
 		t.Errorf("round trip changed the input:\n%s\n%s", encoded, reencoded)
 	}
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(encoded, &keys); err != nil || len(keys) != 18 {
+	if err := json.Unmarshal(encoded, &keys); err != nil || len(keys) != 17 {
 		t.Errorf("an input with every key writes %d keys, %v", len(keys), err)
 	}
 }
@@ -250,8 +250,8 @@ func TestAnInputWritesOnlyTheKeysItHas(t *testing.T) {
 	if err != nil || string(encoded) != "{}" {
 		t.Errorf("an empty input = %s, %v", encoded, err)
 	}
-	in := decodeInput(t, `{"window": {"from": "2026-12-01T10:00:00+00:00", "to": null}, "extra_calls": 0, "build_new": false}`)
-	if !in.ContextFrom.Valid || in.ContextTo.Valid || in.ExtraCalls != 0 || in.BuildNew {
+	in := decodeInput(t, `{"window": {"from": "2026-12-01T10:00:00+00:00", "to": null}, "build_new": false}`)
+	if !in.ContextFrom.Valid || in.ContextTo.Valid || in.BuildNew {
 		t.Errorf("an open window = %+v", in)
 	}
 	encoded, err = json.Marshal(in)
@@ -267,7 +267,7 @@ func TestTheInputRefusesWhatItDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	for name, raw := range map[string]string{
 		"an unknown key":          `{"colour": "red"}`,
-		"a key of the wrong type": `{"extra_calls": "many"}`,
+		"a key of the wrong type": `{"build_new": "many"}`,
 		"a bad id":                `{"block_id": "not-a-uuid"}`,
 		"trailing data":           `{} {}`,
 		"an array":                `[]`,
@@ -292,8 +292,6 @@ func TestTheInputRefusesWhatIsTooLargeOrMalformed(t *testing.T) {
 		"a prompt that is not text":     {Prompt: "a\xffb"},
 		"a panel id over the limit":     {PanelID: pgtype.Text{String: strings.Repeat("p", MaxPanelIDRunes+1), Valid: true}},
 		"a time zone over the limit":    {TimeZone: pgtype.Text{String: strings.Repeat("z", maxTimeZoneBytes+1), Valid: true}},
-		"too many extra calls":          {ExtraCalls: MaxExtraCalls + 1},
-		"negative extra calls":          {ExtraCalls: -1},
 		"too many context references":   {Context: []byte("[" + refs + "]")},
 		"a context that is not a list":  {Context: []byte(`{}`)},
 		"a scope that is not an object": {Scope: []byte(`[]`)},
@@ -311,7 +309,7 @@ func TestTheInputRefusesWhatIsTooLargeOrMalformed(t *testing.T) {
 			t.Errorf("%s: Encode = %v", name, err)
 		}
 	}
-	full := Input{Prompt: strings.Repeat("a", MaxPromptRunes), ExtraCalls: MaxExtraCalls, Context: []byte("[" + strings.TrimSuffix(strings.Repeat(`{"kind":"dashboard"},`, MaxContextRefs), ",") + "]")}
+	full := Input{Prompt: strings.Repeat("a", MaxPromptRunes), Context: []byte("[" + strings.TrimSuffix(strings.Repeat(`{"kind":"dashboard"},`, MaxContextRefs), ",") + "]")}
 	if _, err := full.Encode(); err != nil {
 		t.Errorf("an input at every limit is refused: %v", err)
 	}

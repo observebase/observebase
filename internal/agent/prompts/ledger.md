@@ -7,4 +7,4 @@ When the conversation is shortened, the ledger comes back in `<hypotheses>`: con
 Unlike your other text, the ledger is kept with the run and shown to the user who asked, so put only what you read in it.
 Each `<triage>` candidate starts in the ledger as an open hypothesis under its id; close every one with its evidence and a `closing`: `cause`, `knock_on` with `knock_on_of`, `background` (at a similar level before the window), `transient` (gone on a later read, citing both reads) or `unrelated`, because a finding with a candidate left open is sent back once.
 Update the ledger before `save_answer`, because a finding that names a cause or ruled-out items over a ledger that is all open is sent back once.
-Call `save_answer` when one hypothesis is supported and the rest are ruled out, or when the call limit is near, and say in the finding what is still open.
+Call `save_answer` when one hypothesis is supported and the rest are ruled out, or when no read you can still make would settle the rest, and say in the finding what is still open.

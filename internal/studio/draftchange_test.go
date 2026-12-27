@@ -31,7 +31,7 @@ func TestAProposalAppliesAsTheDefinitionItWasDraftedFrom(t *testing.T) {
 	cheaper := 0.1
 	wanted := withTriggers(start, ruleInput("checkout", 9), schedule(300), schedule(900))
 	wanted.Instructions = "Watch checkout and cart."
-	wanted.CostCapUSD = &cheaper
+	wanted.CostCapUSD = LimitOf(&cheaper)
 	p := base.Propose(wanted)
 	if !slices.Equal(p.Fields, []string{"instructions", "budget", "triggers"}) || !slices.Equal(p.Added, []int{0, 2}) || len(p.Change.RemoveTriggers) != 2 || p.Change.BaseVersion != 1 {
 		t.Fatalf("proposal %+v", p)
@@ -40,7 +40,7 @@ func TestAProposalAppliesAsTheDefinitionItWasDraftedFrom(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != 2 || got.Instructions != wanted.Instructions || got.CostCapUSD != cheaper || got.MonthlyCapUSD != agent.MonthlyCapUSD {
+	if got.Version != 2 || got.Instructions != wanted.Instructions || !SameLimit(got.CostCapUSD, &cheaper) || !SameLimit(got.MonthlyCapUSD, agent.MonthlyCapUSD) {
 		t.Errorf("applied %+v", got)
 	}
 	after, err := e.service.ChangeBase(t.Context(), e.users["Ed"], e.id(agent))
@@ -148,6 +148,11 @@ func rowOf(rows []ChangeRow, field, state string) *ChangeRow {
 	return nil
 }
 
+func sameBudget(value any, perRun, perMonth float64) bool {
+	budget, ok := value.(BudgetValue)
+	return ok && SameLimit(budget.CostCapUSD, &perRun) && SameLimit(budget.MonthlyCapUSD, &perMonth)
+}
+
 func TestAProposalListsOneRowForEachFieldAndTriggerThatMoves(t *testing.T) {
 	folder := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
 	user := pgtype.UUID{Bytes: [16]byte{2}, Valid: true}
@@ -155,7 +160,7 @@ func TestAProposalListsOneRowForEachFieldAndTriggerThatMoves(t *testing.T) {
 	base := Base{
 		Agent: Agent{
 			Name: "Checkout", Instructions: "Watch checkout.", DatasourceUIDs: []string{"prom"}, Tools: []string{"query"},
-			Tell: Tell{Teams: []User{{ID: "team-1", Name: "Checkout team"}}}, Model: ptr("sonnet"), CostCapUSD: 1, MonthlyCapUSD: 10, Version: 3,
+			Tell: Tell{Teams: []User{{ID: "team-1", Name: "Checkout team"}}}, Model: ptr("sonnet"), CostCapUSD: ptr(1.0), MonthlyCapUSD: ptr(10.0), Version: 3,
 		},
 		Triggers: []Trigger{
 			{ID: "11111111-1111-1111-1111-111111111111", Kind: KindEvent, Event: kept.Event},
@@ -165,7 +170,7 @@ func TestAProposalListsOneRowForEachFieldAndTriggerThatMoves(t *testing.T) {
 	cheaper, monthly := 0.5, 10.0
 	in := Input{
 		Name: "Cart", Instructions: "Watch the cart.", DatasourceUIDs: []string{"prom", "loki"}, FolderIDs: []pgtype.UUID{folder}, Tools: []string{},
-		TellUserIDs: []pgtype.UUID{user}, Model: ptr(""), Effort: ptr("high"), CostCapUSD: &cheaper, MonthlyCapUSD: &monthly,
+		TellUserIDs: []pgtype.UUID{user}, Model: ptr(""), Effort: ptr("high"), CostCapUSD: LimitOf(&cheaper), MonthlyCapUSD: LimitOf(&monthly),
 		Triggers: []TriggerInput{kept, ruleInput("cart", 5)},
 	}
 	p := base.Propose(in)
@@ -193,7 +198,7 @@ func TestAProposalListsOneRowForEachFieldAndTriggerThatMoves(t *testing.T) {
 	if model == nil || *model.Before.(ModelValue).Model != "sonnet" || model.After.(ModelValue).Model != nil || *model.After.(ModelValue).Effort != "high" {
 		t.Errorf("model row %+v", model)
 	}
-	if row := rowOf(p.Rows, RowBudget, RowChanged); row == nil || row.Before.(BudgetValue) != (BudgetValue{CostCapUSD: 1, MonthlyCapUSD: 10}) || row.After.(BudgetValue) != (BudgetValue{CostCapUSD: 0.5, MonthlyCapUSD: 10}) {
+	if row := rowOf(p.Rows, RowBudget, RowChanged); row == nil || !sameBudget(row.Before, 1, 10) || !sameBudget(row.After, 0.5, 10) {
 		t.Errorf("budget row %+v", row)
 	}
 	removed := rowOf(p.Rows, RowTrigger, RowRemoved)
@@ -228,7 +233,7 @@ func TestAListRowIsAddedWhenItOnlyGainsItemsRemovedWhenItOnlyLosesThemAndChanged
 }
 
 func TestAnAddedValueIsAddedAndAClearedOneRemoved(t *testing.T) {
-	bare := Base{Agent: Agent{Name: "Checkout", Instructions: "Watch checkout.", CostCapUSD: 1, MonthlyCapUSD: 10, Version: 1}}
+	bare := Base{Agent: Agent{Name: "Checkout", Instructions: "Watch checkout.", CostCapUSD: ptr(1.0), MonthlyCapUSD: ptr(10.0), Version: 1}}
 	p := bare.Propose(Input{Name: "Checkout", Instructions: "Watch checkout.", DatasourceUIDs: []string{"prom"}, Tools: []string{"query"}, Model: ptr("sonnet")})
 	for _, field := range []string{RowReads, RowTools, RowModel} {
 		if rowOf(p.Rows, field, RowAdded) == nil {
@@ -237,5 +242,10 @@ func TestAnAddedValueIsAddedAndAClearedOneRemoved(t *testing.T) {
 	}
 	if p := bare.Propose(Input{Name: "Checkout", Instructions: "Watch checkout."}); len(p.Rows) != 0 {
 		t.Errorf("no change listed rows %+v", p.Rows)
+	}
+	p = bare.Propose(Input{Name: "Checkout", Instructions: "Watch checkout.", CostCapUSD: LimitOf(nil)})
+	row := rowOf(p.Rows, RowBudget, RowChanged)
+	if row == nil || row.After.(BudgetValue).CostCapUSD != nil || !SameLimit(row.After.(BudgetValue).MonthlyCapUSD, ptr(10.0)) {
+		t.Errorf("turning off the cost limit proposed %+v, want only that limit gone", row)
 	}
 }

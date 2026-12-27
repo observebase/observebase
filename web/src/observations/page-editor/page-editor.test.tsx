@@ -70,7 +70,8 @@ type EditBody = {
 
 function server(
   initial: Block[],
-  edit?: (request: SentRequest) => Response | undefined
+  edit?: (request: SentRequest) => Response | undefined,
+  beforeRead?: () => Promise<void>
 ) {
   let blocks = initial.map((block, position) => ({ ...block, position }))
   const envelope = () =>
@@ -85,7 +86,10 @@ function server(
     })
   const api = fakeApi({
     "GET /auth/session": { authenticated: true, principal: editorPrincipal },
-    "GET /observations/o1": envelope,
+    "GET /observations/o1": async () => {
+      await beforeRead?.()
+      return envelope()
+    },
     "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
     "GET /threads/mentionable": {
       users: [
@@ -109,6 +113,7 @@ function server(
       const refusal = edit?.(request)
       if (refusal !== undefined) return refusal
       const ids: Record<string, string> = {}
+      const changed = new Set<string | undefined>()
       for (const change of (request.body as EditBody).changes) {
         const { markdown = "" } = change.body ?? {}
         if (change.action === "remove") {
@@ -116,11 +121,13 @@ function server(
         } else if (change.temp_id !== undefined) {
           const id = `made-${blocks.length}`
           ids[change.temp_id] = id
+          changed.add(id)
           blocks = [
             ...blocks,
             { ...text(id, markdown), position: blocks.length },
           ]
         } else {
+          changed.add(change.id)
           blocks = blocks.map((block) =>
             block.id === change.id
               ? { ...block, version: block.version + 1, body: { markdown } }
@@ -128,7 +135,11 @@ function server(
           )
         }
       }
-      return { blocks, ids, updated_at: "2026-12-04T12:00:00Z" }
+      return {
+        blocks: blocks.filter(({ id }) => changed.has(id)),
+        ids,
+        updated_at: "2026-12-04T12:00:00Z",
+      }
     },
   })
   return {
@@ -226,6 +237,38 @@ beforeEach(() => {
 })
 
 describe("the page editor", () => {
+  it("keeps the other blocks while it saves one of them", async () => {
+    let answerRead = () => {}
+    let read = Promise.resolve()
+    const { edits } = server(
+      [text("a", "Errors rose"), text("b", "Second"), text("c", "Third")],
+      undefined,
+      () => read
+    )
+    const { editor, unmount } = await open()
+    const rows = () => editor.state.doc.children.map((row) => row.textContent)
+    let fewest = rows().length
+    editor.on("transaction", () => {
+      fewest = Math.min(fewest, rows().length)
+    })
+    read = new Promise((resolve) => {
+      answerRead = resolve
+    })
+    type(editor, "a", " at noon")
+    await waitFor(() => expect(edits()).toHaveLength(1), { timeout: 3000 })
+    type(editor, "b", " line")
+    await waitFor(() => expect(edits()).toHaveLength(2), { timeout: 3000 })
+    answerRead()
+    await screen.findByText("Saved")
+
+    expect(rows()).toEqual(["Errors rose at noon", "Second line", "Third"])
+    expect(fewest).toBe(3)
+    expect(
+      screen.queryByRole("group", { name: "This text is not saved" })
+    ).toBeNull()
+    unmount()
+  })
+
   it("saves what a person types without a button", async () => {
     const { edits } = server([text("a", "Errors rose")])
     const { editor, unmount } = await open()

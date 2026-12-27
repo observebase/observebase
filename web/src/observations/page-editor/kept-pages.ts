@@ -140,7 +140,6 @@ function transportFor(
         queryKey: observationKeys.one(id),
         exact: true,
       })
-      writeLayout(queryClient, id, edited.blocks)
       void refetchObservation(queryClient, id)
       void refreshLists(queryClient)
       return edited

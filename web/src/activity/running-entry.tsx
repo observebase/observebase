@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { RunningFor } from "@/chat/run-duration"
 import { phaseLabels, StepTimeline } from "@/chat/step-timeline"
 import { announcePaneOpening } from "@/components/dock/dock-focus"
-import { observebaseAgentMark } from "@/lib/author"
+import { namedAgentMark } from "@/lib/author"
 import { buildStatusText } from "@/observebase/build"
 import { isTerminal, observebaseRequestQuery } from "@/observebase/queries"
 import { CancelRequestButton } from "@/observebase/request-actions"
@@ -54,6 +54,7 @@ export function RunningEntry({ entry }: Props) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const { data } = useQuery(observebaseRequestQuery(request.id))
   useRunEvents(data)
+  const agent = data?.scope?.custom_agent?.name ?? "Observer"
   const steps = data?.steps ?? []
   const last = steps.at(-1)
   const status = data?.status ?? request.status
@@ -83,8 +84,8 @@ export function RunningEntry({ entry }: Props) {
 
   return (
     <EntryFrame
-      avatar={observebaseAgentMark}
-      who="Observer"
+      avatar={namedAgentMark(agent)}
+      who={agent}
       acting={data === undefined ? null : `Asked by ${data.requested_by.name}`}
       verb="is working on it"
       at={entry.at}

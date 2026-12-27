@@ -12,6 +12,7 @@ import type { Revision } from "@/revisions/queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { problem, serveApi, type Routes } from "@/test/api-routes"
 import { me, renderAuthed } from "@/test/authed-render"
+import { must } from "@/test/must"
 
 import { ActivityFeed } from "./activity-feed"
 
@@ -753,6 +754,28 @@ describe("running requests", () => {
     expect(
       screen.getByRole("link", { name: /of the running agent request/ })
     ).toHaveAttribute("href", "/c/i1")
+  })
+
+  it("names the custom agent that is working and shows its mark", async () => {
+    serveApi(
+      routes({
+        "GET /runs": {
+          requests: [request({})],
+          next_cursor: null,
+          summary: null,
+        },
+        "GET /runs/i1": detail({
+          scope: { custom_agent: { id: "ca1", name: "Checkout watcher" } },
+        }),
+      })
+    )
+    renderFeed()
+    const entry = must(
+      (await screen.findByText("Checkout watcher")).closest("li")
+    ) as HTMLElement
+    expect(entry).toHaveTextContent("is working on it")
+    expect(entry.querySelector(".lucide-bot")).not.toBeNull()
+    expect(within(entry).queryByText("Observer")).toBeNull()
   })
 
   it("opens the chat of the requester's own build", async () => {

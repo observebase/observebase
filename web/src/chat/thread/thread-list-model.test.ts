@@ -8,6 +8,7 @@ import { root } from "@/test/thread-fixtures"
 
 import { discussionCounts } from "./discussion-counts"
 import {
+  threadsOfChat,
   chatThreads,
   discussionThreads,
   groupThreads,
@@ -65,6 +66,7 @@ describe("the threads of a private chat", () => {
       { id: "m1", otherChatId: "feed" },
     ])
     expect(chatThreads([run(true)], false)).toEqual([])
+    expect(threadsOfChat(chatThreads([...messages, run(false)], false))).toBe(5)
   })
 
   it("do not wait on a reader who cannot answer", () => {

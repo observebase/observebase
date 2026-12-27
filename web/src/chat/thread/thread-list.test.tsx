@@ -3,33 +3,43 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
-import { chatMessages } from "@/test/chat-messages"
+import { chatMessage, chatMessages } from "@/test/chat-messages"
 import { must } from "@/test/must"
 import { screenWidth } from "@/test/screen-width"
 import { answeredWith, startedThread } from "@/test/started-threads"
 import { request, routes } from "@/test/thread-fixtures"
 import { renderApp, type Sent } from "@/test/web-app"
 
+import type { Chat } from "../chats-queries"
 import { useThreadList } from "./thread-list-store"
 
 const title = "Compare p95 across 5 deploys"
+
+function chatWith(threads: Chat["threads"]) {
+  return fixture(componentSchemas.ChatDetail, {
+    chat: fixture(componentSchemas.Chat, {
+      id: "c1",
+      title: "Checkout incident",
+      visibility: "private",
+      dashboard_id: null,
+      observation_id: null,
+      read_only: false,
+      queued_turn: null,
+      threads,
+    }),
+    turns: [],
+  })
+}
 
 function chatRoutes() {
   const thread = startedThread({ state: "succeeded", result: "p95 doubled" })
   return {
     ...routes(request()),
-    "GET /chats/c1": fixture(componentSchemas.ChatDetail, {
-      chat: fixture(componentSchemas.Chat, {
-        id: "c1",
-        title: "Checkout incident",
-        visibility: "private",
-        dashboard_id: null,
-        observation_id: null,
-        read_only: false,
-        queued_turn: null,
-        threads: { total: 2, running: 0, open: 1, resolved: 1 },
-      }),
-      turns: [],
+    "GET /chats/c1": chatWith({
+      total: 2,
+      running: 0,
+      open: 1,
+      resolved: 1,
     }),
     "GET /chats/c1/messages": ({ search }: Sent) =>
       search.get("thread_id") === null
@@ -123,6 +133,60 @@ describe("the list of threads in a chat", () => {
       must((await screen.findAllByRole("link", { name: "Back to threads" }))[0])
     )
     expect(await screen.findByRole("region", { name: "Threads" })).toBeVisible()
+  })
+
+  it.each([
+    ["asks for no more messages once every thread is listed", 1, 0],
+    ["asks for more messages while a thread is missing", 2, 1],
+  ])("%s", async (_, total, pagesAsked) => {
+    vi.stubGlobal("innerWidth", 1440)
+    screenWidth(1440)
+    const older = startedThread({
+      thread_id: "t2",
+      title: "Kafka lag",
+      state: "succeeded",
+    })
+    const { user, calls } = renderApp("/chats/c1", {
+      routes: {
+        ...chatRoutes(),
+        "GET /chats/c1": chatWith({
+          total,
+          running: 0,
+          open: total,
+          resolved: 0,
+        }),
+        "GET /chats/c1/messages": ({ search }: Sent) =>
+          search.get("cursor") === null
+            ? chatMessages(
+                answeredWith([
+                  startedThread({ state: "succeeded" }),
+                ]).toReversed(),
+                { next_cursor: "older" }
+              )
+            : chatMessages(
+                [
+                  chatMessage({ id: "m0", threads: [older] }),
+                  chatMessage({ id: "m-1" }),
+                ],
+                { next_cursor: "oldest" }
+              ),
+      },
+    })
+    const olderPages = () =>
+      calls("GET", "/chats/c1/messages").filter(
+        ({ search }) => search.get("cursor") !== null
+      )
+    await user.click(
+      await screen.findByRole("button", {
+        name: `Threads, ${total} not resolved`,
+      })
+    )
+    const pane = await screen.findByRole("complementary", { name: "Threads" })
+    expect(
+      await within(pane).findByRole("heading", { name: `Done ${total}` })
+    ).toBeVisible()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(olderPages()).toHaveLength(pagesAsked)
   })
 
   it("resolves a started thread", async () => {

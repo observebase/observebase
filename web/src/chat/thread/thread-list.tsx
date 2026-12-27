@@ -28,6 +28,7 @@ import { TopRowLead } from "@/shell/top-row-lead"
 import { TopRowTitle, topRowTitleClass } from "@/shell/top-row-title"
 
 import { useChatMessages } from "../chat-messages"
+import { useChat } from "../chats-queries"
 import { MessageThreadLink, type ThreadOpensIn } from "../message-thread-link"
 import { StopThreadsButton } from "../stop-threads"
 import type { StartedThread } from "../started-threads"
@@ -37,6 +38,7 @@ import {
   chatThreads,
   discussionThreads,
   groupThreads,
+  threadsOfChat,
   type ListedThread,
 } from "./thread-list-model"
 import { closeThreadList } from "./thread-list-store"
@@ -176,17 +178,20 @@ function ChatThreadList({
   opensIn: ThreadOpensIn
 }) {
   const { query, messages, readOnly } = useChatMessages(chatId, false)
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError } = query
+  const total = useChat(chatId).data?.chat.threads.total
+  const threads = chatThreads(messages, readOnly)
+  const { hasNextPage, isFetching, isFetchNextPageError } = query
   const { fetchNextPage } = query
+  const incomplete =
+    hasNextPage && (total === undefined || threadsOfChat(threads) < total)
+  const loadsMore =
+    incomplete && total !== undefined && !isFetching && !isFetchNextPageError
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
-      void fetchNextPage({ cancelRefetch: false })
-    }
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
+    if (loadsMore) void fetchNextPage({ cancelRefetch: false })
+  }, [loadsMore, fetchNextPage])
   if (query.data === undefined && query.isError)
     return <Problem query={query} />
-  const threads = chatThreads(messages, readOnly)
-  if (threads.length === 0 && (query.isPending || hasNextPage)) {
+  if (threads.length === 0 && (query.isPending || incomplete)) {
     return <Skeleton aria-busy="true" className="h-24 rounded-card" />
   }
   return (

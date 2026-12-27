@@ -146,6 +146,10 @@ export function chatThreads(
   return [...listed.values()]
 }
 
+export function threadsOfChat(threads: readonly ListedThread[]): number {
+  return threads.filter(({ otherChatId }) => otherChatId === null).length
+}
+
 export function discussionThreads(
   threads: readonly ThreadWithMessages[]
 ): ListedThread[] {

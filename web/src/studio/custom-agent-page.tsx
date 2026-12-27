@@ -59,7 +59,7 @@ const dotClass = {
 } as const
 
 const panelLabelWhenRoomy = "@max-[40rem]/top:sr-only"
-const panelIconWhenTight = "@max-[40rem]/top:w-7 @max-[40rem]/top:px-0"
+const panelIconWhenTight = "@max-[40rem]/top:min-w-7 @max-[40rem]/top:px-1.5"
 
 function StateDot({ state }: { state: CustomAgent["state"] }) {
   const text = customAgentStateText[state]

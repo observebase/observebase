@@ -7,9 +7,17 @@ VALUES (@id,
   CASE WHEN @owner_kind::text = 'user' THEN 'user' ELSE 'agent' END,
   CASE WHEN @owner_kind::text = 'user' THEN @owner_id::uuid ELSE (SELECT a.id FROM agents a WHERE a.service_account_id = @owner_id::uuid) END,
   sqlc.narg('title')::text,
-  (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL),
+  coalesce(sqlc.narg('agent_id')::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)),
   sqlc.narg('scope')::jsonb)
 ON CONFLICT DO NOTHING;
+
+-- name: GetPrivateAgentChat :one
+SELECT v.id FROM conversations v
+WHERE v.agent_id = @agent_id::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private' AND CASE @owner_kind::text
+      WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = @owner_id
+      WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
+      ELSE false
+    END;
 
 -- name: ChatSubjectViewable :one
 SELECT CASE @kind::text
@@ -308,7 +316,8 @@ CROSS JOIN LATERAL (
 SELECT id FROM runs WHERE conversation_id = @chat_id ORDER BY created_at, id;
 
 -- name: GetOwnChatScope :one
-SELECT v.scope FROM conversations v
+SELECT v.scope, a.id AS agent_id, a.kind AS agent_kind FROM conversations v
+LEFT JOIN agents a ON a.id = v.agent_id
 WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = @owner_id
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)

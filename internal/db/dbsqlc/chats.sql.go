@@ -294,7 +294,8 @@ func (q *Queries) GetChat(ctx context.Context, arg GetChatParams) (GetChatRow, e
 }
 
 const getOwnChatScope = `-- name: GetOwnChatScope :one
-SELECT v.scope FROM conversations v
+SELECT v.scope, a.id AS agent_id, a.kind AS agent_kind FROM conversations v
+LEFT JOIN agents a ON a.id = v.agent_id
 WHERE v.id = $1 AND v.visibility = 'private' AND CASE $2::text
       WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = $3
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $3 AND NOT oa.builtin)
@@ -310,11 +311,39 @@ type GetOwnChatScopeParams struct {
 	OwnerID   pgtype.UUID
 }
 
-func (q *Queries) GetOwnChatScope(ctx context.Context, arg GetOwnChatScopeParams) ([]byte, error) {
+type GetOwnChatScopeRow struct {
+	Scope     []byte
+	AgentID   pgtype.UUID
+	AgentKind pgtype.Text
+}
+
+func (q *Queries) GetOwnChatScope(ctx context.Context, arg GetOwnChatScopeParams) (GetOwnChatScopeRow, error) {
 	row := q.db.QueryRow(ctx, getOwnChatScope, arg.ID, arg.OwnerKind, arg.OwnerID)
-	var scope []byte
-	err := row.Scan(&scope)
-	return scope, err
+	var i GetOwnChatScopeRow
+	err := row.Scan(&i.Scope, &i.AgentID, &i.AgentKind)
+	return i, err
+}
+
+const getPrivateAgentChat = `-- name: GetPrivateAgentChat :one
+SELECT v.id FROM conversations v
+WHERE v.agent_id = $1::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private' AND CASE $2::text
+      WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = $3
+      WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $3 AND NOT oa.builtin)
+      ELSE false
+    END
+`
+
+type GetPrivateAgentChatParams struct {
+	AgentID   pgtype.UUID
+	OwnerKind string
+	OwnerID   pgtype.UUID
+}
+
+func (q *Queries) GetPrivateAgentChat(ctx context.Context, arg GetPrivateAgentChatParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getPrivateAgentChat, arg.AgentID, arg.OwnerKind, arg.OwnerID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertChatConversation = `-- name: InsertChatConversation :exec
@@ -326,7 +355,7 @@ VALUES ($1,
   CASE WHEN $6::text = 'user' THEN 'user' ELSE 'agent' END,
   CASE WHEN $6::text = 'user' THEN $7::uuid ELSE (SELECT a.id FROM agents a WHERE a.service_account_id = $7::uuid) END,
   $8::text,
-  (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL),
+  coalesce($5::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)),
   $9::jsonb)
 ON CONFLICT DO NOTHING
 `

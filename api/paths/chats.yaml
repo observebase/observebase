@@ -92,10 +92,13 @@ chats:
     x-surfaces:
       mcp: [open_chat]
       cli: [observebase chats new]
-    summary: Open an empty private chat.
+    summary: Open a private chat.
     description: >-
       The chat belongs to the caller and is about `subject`:
       `home`, or a dashboard, observation, proposal or custom agent they can read.
+      The caller has one chat with each custom agent, and that agent answers in it:
+      a repeated request returns the same chat, and takes it out of the archive.
+      Every other request opens a new, empty chat.
       Add a turn with `POST /chats/{id}/messages`.
     requestBody:
       required: true
@@ -121,6 +124,12 @@ chats:
                 type: string
                 enum: [private]
     responses:
+      "200":
+        description: The chat the caller already has with the custom agent.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Chat"
       "201":
         description: The new chat, as `GET /chats` returns it.
         content:

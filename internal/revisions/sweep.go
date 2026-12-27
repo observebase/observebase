@@ -107,13 +107,13 @@ const DashboardDeletedMessage = "the dashboard was deleted before the run finish
 
 const AgentOffMessage = "the built-in agent was turned off before the run started"
 
-func (s *Service) RefuseQueuedBuiltIn(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint) error {
+func (s *Service) RefuseUnheldBuiltIn(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint) error {
 	if err := q.LockRunQueue(ctx, workspace.LockKey(ctx, "agent_requests:claim")); err != nil {
 		return fmt.Errorf("lock agent request claims: %w", err)
 	}
-	rows, err := q.LockQueuedBuiltInRuns(ctx)
+	rows, err := q.LockUnheldBuiltInRuns(ctx)
 	if err != nil {
-		return fmt.Errorf("lock queued built-in runs: %w", err)
+		return fmt.Errorf("lock built-in runs no worker holds: %w", err)
 	}
 	var canceling, refusing []pgtype.UUID
 	for _, row := range rows {
@@ -125,20 +125,24 @@ func (s *Service) RefuseQueuedBuiltIn(ctx context.Context, q *dbsqlc.Queries, sa
 	}
 	settled, err := endRuns(ctx, q, canceling, StateCanceled, CanceledMessage, FailureCanceled, nil)
 	if err != nil {
-		return fmt.Errorf("settle canceled queued built-in runs: %w", err)
+		return fmt.Errorf("settle canceled built-in runs no worker holds: %w", err)
 	}
-	refused, err := endRuns(ctx, q, refusing, StateFailed, AgentOffMessage, FailureAgentOff, nil)
+	for _, row := range settled {
+		if err := s.recordEnded(ctx, q, savepoint, row, ActionSettle); err != nil {
+			return err
+		}
+	}
+	return s.endWhileOff(ctx, q, savepoint, refusing...)
+}
+
+func (s *Service) endWhileOff(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint, ids ...pgtype.UUID) error {
+	ended, err := endRuns(ctx, q, ids, StateFailed, AgentOffMessage, FailureAgentOff, nil)
 	if err != nil {
-		return fmt.Errorf("refuse queued built-in runs: %w", err)
+		return fmt.Errorf("refuse built-in runs no worker holds: %w", err)
 	}
-	for _, group := range []struct {
-		rows   []Run
-		action Action
-	}{{settled, ActionSettle}, {refused, ActionExpire}} {
-		for _, row := range group.rows {
-			if err := s.recordEnded(ctx, q, savepoint, row, group.action); err != nil {
-				return err
-			}
+	for _, row := range ended {
+		if err := s.recordEnded(ctx, q, savepoint, row, ActionExpire); err != nil {
+			return err
 		}
 	}
 	return nil

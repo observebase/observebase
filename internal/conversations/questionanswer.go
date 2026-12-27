@@ -31,6 +31,9 @@ func (a *Asks) answerQuestion(ctx context.Context, by auth.Principal, chatID pgt
 	if err != nil || !found || (pick != nil && pick.ID != asking.AgentID) {
 		return Posted{}, false, err
 	}
+	if !a.queue.BuiltIn(ctx) {
+		return Posted{}, false, a.endAskingWhileOff(ctx, by, chatID, in.ThreadID)
+	}
 	var posted Posted
 	err = a.service.db.InTx(ctx, func(q *dbsqlc.Queries) error {
 		var err error
@@ -47,6 +50,14 @@ func (a *Asks) answerQuestion(ctx context.Context, by auth.Principal, chatID pgt
 	}
 	posted.Agent = &Responder{Kind: asking.AgentKind, ID: asking.AgentID.String(), Name: asking.AgentName}
 	return posted, true, nil
+}
+
+func (a *Asks) endAskingWhileOff(ctx context.Context, by auth.Principal, chat, thread pgtype.UUID) error {
+	err := a.queue.EndAskingWhileOff(ctx, by, chat, thread)
+	if errors.Is(err, revisions.ErrAskedBusy) {
+		return errAskingRunIsStopping
+	}
+	return err
 }
 
 func (a *Asks) resumeAsking(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, chatID pgtype.UUID, in PostInput) (Posted, error) {

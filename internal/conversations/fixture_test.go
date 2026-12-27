@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -137,6 +138,7 @@ type world struct {
 	api         *client
 	observebase *client
 	general     pgtype.UUID
+	agentOff    atomic.Bool
 }
 
 func newWorld(t testing.TB, builtin bool) *world {
@@ -175,7 +177,7 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.answers.ReadThreadsWith(w.svc.ReadableMessages)
 	opts := []revisions.Option{revisions.WithPrincipals(w.people), revisions.WithAccess(access), revisions.WithConversations(conversations.NewRuns()), revisions.WithMentionables(contextMentionables{w.svc})}
 	if builtin {
-		opts = append(opts, revisions.WithBuiltInAgentWhen(func(context.Context) bool { return true }), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
+		opts = append(opts, revisions.WithBuiltInAgentWhen(func(context.Context) bool { return !w.agentOff.Load() }), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
 	}
 	w.queue = revisions.NewService(d.DB, quiet, opts...)
 	w.queue.ObjectsWith(objects.New(slices.Concat(w.dash.Objects(), w.obs.Objects(), registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), w.queue.Objects())...))

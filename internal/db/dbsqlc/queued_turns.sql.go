@@ -38,7 +38,7 @@ const claimDueChatQueuedTurns = `-- name: ClaimDueChatQueuedTurns :many
 WITH due AS (
   SELECT d.id FROM messages d
   WHERE d.state = 'queued'
-    AND (d.due_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = d.conversation_id AND (r.thread_id IS NOT DISTINCT FROM d.thread_id OR r.id = d.thread_id) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r)))
+    AND (d.due_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = d.conversation_id AND (r.thread_id IS NOT DISTINCT FROM d.thread_id OR r.id = d.thread_id) AND r.state IN ('queued', 'running', 'canceling', 'input_required') AND NOT run_waits(r)))
     AND (d.starting_until IS NULL OR d.starting_until < clock_timestamp())
   ORDER BY d.created_at, d.conversation_id
   LIMIT $2
@@ -253,7 +253,7 @@ func (q *Queries) InsertRefusedChatTurn(ctx context.Context, arg InsertRefusedCh
 const markChatQueuedTurnDue = `-- name: MarkChatQueuedTurnDue :execrows
 UPDATE messages m SET due_at = clock_timestamp()
 WHERE m.conversation_id = $1 AND m.state = 'queued' AND m.thread_id IS NOT DISTINCT FROM $2::uuid AND m.due_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = m.conversation_id AND (r.thread_id IS NOT DISTINCT FROM m.thread_id OR r.id = m.thread_id) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r))
+  AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = m.conversation_id AND (r.thread_id IS NOT DISTINCT FROM m.thread_id OR r.id = m.thread_id) AND r.state IN ('queued', 'running', 'canceling', 'input_required') AND NOT run_waits(r))
 `
 
 type MarkChatQueuedTurnDueParams struct {

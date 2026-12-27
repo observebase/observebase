@@ -304,6 +304,11 @@ func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principa
 	if !slices.Contains(allowedActions(factsOf(row, buildState{}, by, false, true)), ActionConclude) {
 		return Run{}, s.refusalNow(ctx, row.ID, by, ActionConclude, "")
 	}
+	if State(row.State) == StateInputRequired {
+		if err := s.refuseWhileOff(ctx, row.ID); err != nil {
+			return Run{}, err
+		}
+	}
 	var concluding Run
 	err = s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
 		asked, err := q.RequestRunConclude(ctx, dbsqlc.RequestRunConcludeParams{ID: row.ID, FromStates: RunMachine.From(ActionConclude)})

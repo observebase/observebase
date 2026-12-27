@@ -446,7 +446,7 @@ func (q *Queries) ListThreadStarters(ctx context.Context, threadIds []pgtype.UUI
 
 const listThreadsOfMessages = `-- name: ListThreadsOfMessages :many
 SELECT COALESCE((m.refs #>> '{started,message_id}')::uuid, m.id)::uuid AS message_id, m.id AS thread_id,
-  COALESCE(m.refs #>> '{started,title}', m.digest #>> '{answer,title}', m.digest #>> '{proposal,title}', '')::text AS title, m.body AS request,
+  COALESCE(m.refs #>> '{started,title}', m.digest #>> '{answer,title}', m.digest #>> '{proposal,title}', '')::text AS title, m.body AS request, m.resolved_at,
   latest.id AS run_id, latest.parent_id, latest.kind, latest.state, latest.started_at, latest.finished_at, latest.step,
   COALESCE((SELECT sum(COALESCE(r.usage ->> 'cost_usd', r.session #>> '{live,cost_usd}', r.session #>> '{before,cost_usd}')::float8) FROM runs r WHERE r.thread_id = m.id), 0)::float8 AS cost_usd,
   COALESCE((SELECT x.body FROM messages x
@@ -477,6 +477,7 @@ type ListThreadsOfMessagesRow struct {
 	ThreadID   pgtype.UUID
 	Title      string
 	Request    string
+	ResolvedAt pgtype.Timestamptz
 	RunID      pgtype.UUID
 	ParentID   pgtype.UUID
 	Kind       string
@@ -502,6 +503,7 @@ func (q *Queries) ListThreadsOfMessages(ctx context.Context, arg ListThreadsOfMe
 			&i.ThreadID,
 			&i.Title,
 			&i.Request,
+			&i.ResolvedAt,
 			&i.RunID,
 			&i.ParentID,
 			&i.Kind,

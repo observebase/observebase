@@ -1052,7 +1052,9 @@ export function useComposer(input: ComposerInput): ComposerModel {
     ask: input.ask ?? null,
     landing: landingLabel(place),
     messagePlaceholder: responder.active
-      ? placeholderFor(responder.current)
+      ? place.kind === "chat" && place.threadId === undefined
+        ? placeholderFor(responder.current, responder.locked)
+        : placeholderFor(responder.current)
       : null,
     takesModel: responder.active ? takesModel(responder.current) : true,
     outcome,

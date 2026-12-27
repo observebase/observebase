@@ -4,7 +4,7 @@ import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
 import { Button } from "@/components/ui/button"
-import { agentRunLink } from "@/lib/links"
+import { agentMessageLink } from "@/lib/links"
 
 import {
   customAgentProblems,
@@ -30,7 +30,7 @@ export function RunNowButton({ agent, iconOnly = false }: Props) {
       onClick={() =>
         run.mutate(agent.id, {
           onSuccess: (started) =>
-            void navigate(agentRunLink(agent.id, started.thread_id)),
+            void navigate(agentMessageLink(agent.id, started.thread_id)),
           onError: (error) =>
             toast.error(problemText(error, customAgentProblems)),
         })

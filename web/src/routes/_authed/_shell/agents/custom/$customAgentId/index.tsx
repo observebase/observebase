@@ -5,7 +5,11 @@ import { useDocumentTitle } from "@/lib/document-title"
 import { requireStudio } from "@/studio/require-studio"
 import { CustomAgentPage } from "@/studio/custom-agent-page"
 
-type CustomAgentSearch = { thread?: string | undefined }
+type CustomAgentSearch = {
+  thread?: string | undefined
+  chat?: string | undefined
+  message?: string | undefined
+}
 
 export const Route = createFileRoute(
   "/_authed/_shell/agents/custom/$customAgentId/"
@@ -15,6 +19,8 @@ export const Route = createFileRoute(
   },
   validateSearch: (search: Record<string, unknown>): CustomAgentSearch => ({
     thread: threadParam(search.thread),
+    chat: threadParam(search.chat),
+    message: threadParam(search.message),
   }),
   beforeLoad: requireStudio,
   component: CustomAgentRoute,
@@ -23,14 +29,16 @@ export const Route = createFileRoute(
 function CustomAgentRoute() {
   useDocumentTitle("Custom agent - Observebase")
   const { customAgentId } = Route.useParams()
-  const { thread } = Route.useSearch()
+  const { thread, chat, message } = Route.useSearch()
   const navigate = Route.useNavigate()
   return (
     <CustomAgentPage
       key={customAgentId}
       id={customAgentId}
       threadId={thread}
-      onCloseThread={() => void navigate({ search: { thread: undefined } })}
+      threadChatId={chat}
+      message={message}
+      onCloseThread={() => void navigate({ search: {} })}
     />
   )
 }

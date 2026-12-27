@@ -14,15 +14,15 @@ import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { PanelToggle } from "@/chat/thread/thread-view"
 import { WakeCard } from "@/chat/thread/wake-card"
 import { rightPanelMin } from "@/components/dock/panel-width"
-import { EmptyState } from "@/components/empty-state"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Count } from "@/components/ui/count"
 import { useFeedKeeper } from "@/lib/feed-place"
 import { cn } from "@/lib/utils"
 import { TopRowActions } from "@/shell/top-row-actions"
 import { TopRowLead } from "@/shell/top-row-lead"
 import { TopRowTitle, topRowTitleClass } from "@/shell/top-row-title"
 
-import { AgentAskDock, AgentChat } from "./agent-chat"
+import { AgentChat } from "./agent-chat"
 import { AgentDeleted } from "./agent-deleted"
 import { useAgentObservation } from "./agent-observation-panel"
 import {
@@ -155,6 +155,7 @@ function AgentTopBar({
           >
             <PanelRightIcon aria-hidden="true" />
             <span className={panelLabelWhenRoomy}>{panel.label}</span>
+            {panel.count ? <Count value={panel.count} /> : null}
           </Button>
         )}
         {mayDo(agent, "delete") ? (
@@ -165,86 +166,83 @@ function AgentTopBar({
   )
 }
 
-function AgentSummaryBody({ agent }: { agent: CustomAgentSummary }) {
-  return (
-    <>
-      <AgentTopBar agent={agent} panel={undefined} />
-      <h1 className="sr-only">{agent.name}</h1>
-      <div className="mx-auto flex min-h-full w-full max-w-[820px] flex-col">
-        <div className="flex-1">
-          <EmptyState title="Its runs and setup are open only to people who can view its observation." />
-        </div>
-        <AgentAskDock agent={agent} />
-      </div>
-    </>
-  )
-}
-
 export function CustomAgentPage({
   id,
   threadId,
+  threadChatId,
+  message,
   onCloseThread,
 }: {
   id: string
   threadId: string | undefined
+  threadChatId: string | undefined
+  message: string | undefined
   onCloseThread: () => void
 }) {
-  const { toggle, panel } = useAgentObservation(id, threadId)
+  const { toggle, panel } = useAgentObservation(id)
   const placement = useThreadPlacement({
     otherPanels: panel === null ? [] : [rightPanelMin],
   })
   const feedPlace = useFeedKeeper(id)
+  const page = (agent: CustomAgent | CustomAgentSummary) => {
+    const whole = isWholeAgent(agent) ? agent : null
+    const runsChatId = whole?.chat_id ?? null
+    const chatId = threadChatId ?? runsChatId
+    const thread =
+      threadId === undefined || chatId === null ? null : { chatId, threadId }
+    const chatShown = thread === null || placement.at === "beside"
+    return (
+      <>
+        {chatShown ? <AgentTopBar agent={agent} panel={toggle} /> : null}
+        {whole?.deleted_at !== undefined ? (
+          <AgentDeleted kept />
+        ) : chatShown ? (
+          <h1 className="sr-only">{agent.name}</h1>
+        ) : null}
+        {chatShown ? (
+          <AgentChat
+            agent={agent}
+            message={message}
+            openThreadId={threadId}
+            place={feedPlace}
+          />
+        ) : null}
+        {thread === null ? null : (
+          <OpenThread
+            {...thread}
+            place={
+              thread.chatId === runsChatId
+                ? {
+                    kind: "agent",
+                    customAgentId: id,
+                    threadId: thread.threadId,
+                  }
+                : { kind: "agent-chat", customAgentId: id, ...thread }
+            }
+            placement={placement}
+            parentLabel={agent.name}
+            panel={toggle}
+            wake={
+              whole === null || thread.chatId !== runsChatId
+                ? undefined
+                : (request) => (
+                    <WakeCard
+                      agent={whole}
+                      threadId={thread.threadId}
+                      request={request}
+                    />
+                  )
+            }
+            onClose={onCloseThread}
+          />
+        )}
+        {panel}
+      </>
+    )
+  }
   return (
-    <CustomAgentGate
-      id={id}
-      summary={(agent) => <AgentSummaryBody agent={agent} />}
-    >
-      {(agent) => {
-        const thread =
-          threadId === undefined || agent.chat_id === null
-            ? null
-            : { chatId: agent.chat_id, threadId }
-        const chatShown = thread === null || placement.at === "beside"
-        return (
-          <>
-            {chatShown ? <AgentTopBar agent={agent} panel={toggle} /> : null}
-            {agent.deleted_at !== undefined ? (
-              <AgentDeleted kept />
-            ) : chatShown ? (
-              <h1 className="sr-only">{agent.name}</h1>
-            ) : null}
-            {chatShown ? (
-              <AgentChat
-                agent={agent}
-                openThreadId={threadId}
-                place={feedPlace}
-              />
-            ) : null}
-            {thread === null ? null : (
-              <OpenThread
-                {...thread}
-                place={{
-                  kind: "agent",
-                  customAgentId: id,
-                  threadId: thread.threadId,
-                }}
-                placement={placement}
-                parentLabel={agent.name}
-                panel={toggle}
-                wake={(request) => (
-                  <WakeCard
-                    agent={agent}
-                    threadId={thread.threadId}
-                    request={request}
-                  />
-                )}
-                onClose={onCloseThread}
-              />
-            )}
-            {panel}
-          </>
-        )
-      }}
+    <CustomAgentGate id={id} summary={page}>
+      {page}
     </CustomAgentGate>
   )
 }

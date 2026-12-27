@@ -9,12 +9,13 @@ import { api } from "@/api/client"
 import { unwrap, type ProblemTexts } from "@/api/errors"
 import {
   agentKeys,
+  chatKeys,
   customAgentKeys,
   observationKeys,
-  observebaseKeys,
 } from "@/api/keys"
 import type { components, operations } from "@/api/schema.gen"
 import { isWorking } from "@/chat/chat-messages"
+import { chatQuery } from "@/chat/chats-queries"
 import { followCursor } from "@/lib/follow-cursor"
 import { noCursor } from "@/lib/paging"
 
@@ -133,30 +134,41 @@ export function customAgentRunThreadsQuery(id: string, show: RunThreadShow) {
   })
 }
 
-export function useAskAgent(agentId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (input: {
-      body: string
-      clientId: string
-      timeZone: string
-    }) => {
+export function ownAgentChatQuery(agentId: string) {
+  return queryOptions({
+    queryKey: customAgentKeys.ownChat(agentId),
+    queryFn: async ({ client, signal }): Promise<string | null> => {
       const chat = await api
-        .POST("/chats", { body: { subject: { kind: "agent", id: agentId } } })
-        .then(unwrap)
-      return api
-        .POST("/chats/{id}/messages", {
-          params: { path: { id: chat.id } },
-          body: {
-            body: input.body,
-            client_id: input.clientId,
-            time_zone: input.timeZone,
-          },
+        .POST("/chats", {
+          body: { subject: { kind: "agent", id: agentId } },
+          signal,
         })
         .then(unwrap)
+      await client.query({ ...chatQuery(chat.id), staleTime: "static" })
+      return chat.id
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: observebaseKeys.mineAll() }),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+}
+
+export function keptAgentChatQuery(agentId: string) {
+  return queryOptions({
+    queryKey: customAgentKeys.ownChat(agentId, "kept"),
+    queryFn: ({ signal }) =>
+      api
+        .GET("/chats", {
+          params: {
+            query: {
+              subject: `agent:${agentId}`,
+              visibility: "private",
+              limit: 1,
+            },
+          },
+          signal,
+        })
+        .then(unwrap)
+        .then((page) => page.chats[0]?.id ?? null),
   })
 }
 
@@ -325,13 +337,18 @@ export function useResumeAllCustomAgents() {
 }
 
 export function useRunCustomAgent() {
+  const queryClient = useQueryClient()
   const refresh = useRefresh()
   return useMutation({
     mutationFn: (id: string) =>
       api
         .POST("/custom-agents/{id}/run", { params: { path: { id } } })
         .then(unwrap),
-    onSettled: refresh,
+    onSettled: () =>
+      Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: chatKeys.details() }),
+      ]),
   })
 }
 

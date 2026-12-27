@@ -6,7 +6,7 @@ import { componentSchemas } from "@/api/schema.zod.gen"
 import { EmptyStudio } from "@/agents/empty-studio"
 import { ChatHome } from "@/chat/chat-home"
 import { ChatPage } from "@/chat/chat-page"
-import { AgentAskDock } from "@/studio/agent-chat"
+import { AgentChat } from "@/studio/agent-chat"
 import { fixture } from "@/test/api-fixtures"
 import { fakeApi, renderSignedIn } from "@/test/signed-in"
 
@@ -31,6 +31,7 @@ const customAgent = fixture(componentSchemas.CustomAgent, {
   id: "a1",
   name: "Checkout watcher",
   chat_id: "c1",
+  state: "active",
   protocol: "mcp",
   a2a: null,
   may_ask: true,
@@ -48,6 +49,7 @@ function dockClass(): Promise<string> {
 async function dockOf(ui: ReactNode, url: string): Promise<string> {
   fakeApi({
     "GET /agent": agent,
+    "POST /chats": fixture(componentSchemas.Chat, { id: "r9" }),
     "GET /runs/r9": { request: answered },
     "GET /chats/r9": fixture(componentSchemas.ChatDetail, { turns: [] }),
     "GET /chats/r9/messages": fixture(componentSchemas.ChatMessages, {
@@ -69,7 +71,7 @@ describe("the docked composer", () => {
     const home = await dockOf(<ChatHome />, "/")
     const chat = await dockOf(<ChatPage chatId="r9" />, "/chats/r9")
     const agentPage = await dockOf(
-      <AgentAskDock agent={customAgent} />,
+      <AgentChat agent={customAgent} />,
       "/agents/a1"
     )
     const studio = await dockOf(<EmptyStudio agents={[]} />, "/agents")

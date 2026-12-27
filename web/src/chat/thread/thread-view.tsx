@@ -62,6 +62,7 @@ type Placement = "pane" | "centre" | "phone"
 export type PanelToggle = {
   label: string
   shown: boolean
+  count?: number
   onToggle: () => void
 }
 
@@ -391,6 +392,7 @@ function CentreHeader({
           >
             <PanelRightIcon aria-hidden="true" />
             {panel.label}
+            {panel.count ? <Count value={panel.count} /> : null}
           </Button>
         )}
       </TopRowActions>

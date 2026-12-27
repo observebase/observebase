@@ -122,15 +122,11 @@ func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in Open
 	if !sc.abilities.Comment {
 		return written{}, folders.ErrForbidden
 	}
-	first, err := s.firstMessageOf(ctx, in)
+	first, err := s.firstMessageOf(ctx, by, in)
 	if err != nil {
 		return written{}, err
 	}
 	body, mentions, at, refs := first.body, first.mentions, first.at, first.refs
-	runnable, err := s.runnableAmong(ctx, by, mentions)
-	if err != nil {
-		return written{}, err
-	}
 	author := actorOf(ctx, by)
 	var thread Thread
 	var message Message
@@ -152,7 +148,7 @@ func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in Open
 		if err != nil {
 			return err
 		}
-		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil, runnable)
+		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil, first.runnable)
 		if err != nil {
 			return err
 		}
@@ -194,9 +190,10 @@ type firstMessage struct {
 	mentions []Mention
 	at       placement
 	refs     messageRefs
+	runnable runnableAgents
 }
 
-func (s *Service) firstMessageOf(ctx context.Context, in OpenInput) (firstMessage, error) {
+func (s *Service) firstMessageOf(ctx context.Context, by auth.Principal, in OpenInput) (firstMessage, error) {
 	body, mentions, err := checkBody(in.Body)
 	if err != nil {
 		return firstMessage{}, err
@@ -212,7 +209,11 @@ func (s *Service) firstMessageOf(ctx context.Context, in OpenInput) (firstMessag
 	if at.point, err = pointOf(in, refs); err != nil {
 		return firstMessage{}, err
 	}
-	return firstMessage{body: body, mentions: mentions, at: at, refs: refs}, nil
+	runnable, err := s.runnableAmong(ctx, by, mentions)
+	if err != nil {
+		return firstMessage{}, err
+	}
+	return firstMessage{body: body, mentions: mentions, at: at, refs: refs, runnable: runnable}, nil
 }
 
 func pointOf(in OpenInput, refs messageRefs) (threadPoint, error) {

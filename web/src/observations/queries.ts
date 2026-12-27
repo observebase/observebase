@@ -162,6 +162,7 @@ export function folderObservationsQuery(
               limit: pageSize,
               offset: (page - 1) * pageSize,
               folder_id: folderId,
+              include_agents: true,
             },
           },
           signal,

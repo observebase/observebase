@@ -73,6 +73,12 @@ func TestCustomAgents(t *testing.T) {
 			calls: []call{{req: "GET custom-agents/" + id1, reply: agent(`,"state_reason":"builtin_agent_off"`)}},
 			out:   id1 + "  Checkout  active (builtin_agent_off)\nowner: bot\ninstructions: Watch it\ndatasources: loki\nfolders: everything the owner can read\ntools: query_range\nmodel: -  effort: -  budget per run: $1.50  budget per month: $40.00  spent this month: $12.40\nobservation: " + id2 + "\n",
 		},
+		{
+			name:  "get prints only the summary to someone who may not read the agent's detail",
+			args:  []string{"agents", "get", id1},
+			calls: []call{{req: "GET custom-agents/" + id1, reply: `{"id":"` + id1 + `","name":"Checkout","state":"active","state_reason":null,"owner":{"kind":"user","id":"` + id2 + `","name":"bot"},"allowed_actions":[],"may_ask":true,"updated_at":"` + at1 + `"}`, loose: true}},
+			out:   id1 + "  Checkout  active\nowner: bot\n",
+		},
 		{name: "get refuses a bad id", args: []string{"agents", "get", "x"}, code: 2, err: "\"x\" is not a valid id\n"},
 		{name: "get reports a missing agent", args: []string{"agents", "get", id1}, calls: []call{{req: "GET custom-agents/" + id1, status: 404, reply: notFound}}, code: 1, err: "not found (not_found)\n"},
 		{

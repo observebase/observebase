@@ -36,7 +36,10 @@ export const RawMarkdown = Node.create({
   name: "rawMarkdown",
   group: "block",
   atom: true,
-  addAttributes: () => ({ source: { default: "" } }),
+  addAttributes: () => ({
+    source: { default: "" },
+    agent: { default: true },
+  }),
   parseHTML: () => [{ tag: "div[data-raw-markdown]" }],
   renderHTML: () => ["div", { "data-raw-markdown": "" }],
   renderMarkdown: (node) => String(node.attrs?.source),

@@ -42,7 +42,7 @@ export type SaveState =
   | { kind: "saved" }
   | { kind: "unsaved" }
   | { kind: "saving" }
-  | { kind: "failed"; text: string }
+  | { kind: "failed"; text: string; triesAgain: boolean }
 
 export type PageView = {
   save: SaveState
@@ -163,6 +163,17 @@ export class PageSession {
     return this.view.save.kind === "saved" && this.view.problems.size === 0
   }
 
+  unsavedText(): string {
+    return this.editor.state.doc.children
+      .filter(isTextRow)
+      .flatMap((row) => {
+        const markdown = this.text.markdownOf(row)
+        const saved = this.saved.get(rowIdOf(row))?.markdown ?? ""
+        return markdown.trim() === "" || markdown === saved ? [] : [markdown]
+      })
+      .join("\n\n")
+  }
+
   blockOf(rowId: string): Block | undefined {
     return this.view.blocks.get(rowId)
   }
@@ -223,7 +234,13 @@ export class PageSession {
     const { state, view } = this.editor
     const node = state.doc.nodeAt(pos)
     if (node === null) return
-    const nodes = this.text.piecesFor(rowId, markdown)
+    const pieces = this.text.piecesFor(
+      rowId,
+      markdown,
+      node.attrs.agent !== false
+    )
+    const nodes =
+      pieces.length === 0 ? [state.schema.node("paragraph")] : pieces
     view.dispatch(state.tr.replaceWith(pos, pos + node.nodeSize, nodes))
   }
 
@@ -311,8 +328,11 @@ export class PageSession {
       this.failures = 0
       this.show({ save: { kind: this.timer === null ? "saved" : "unsaved" } })
     } catch (error) {
-      this.show({ save: { kind: "failed", text: problemText(error) } })
-      if (!mayPassLater(error)) return
+      const triesAgain = mayPassLater(error)
+      this.show({
+        save: { kind: "failed", text: problemText(error), triesAgain },
+      })
+      if (!triesAgain) return
       this.unsure = true
       const wait = retryMs[Math.min(this.failures, retryMs.length - 1)]
       this.failures += 1

@@ -205,6 +205,10 @@ export function moveRowBy(
   return moveRow(state, id, target)
 }
 
+export function caretNear(state: EditorState, pos: number): Transaction {
+  return state.tr.setSelection(TextSelection.near(state.doc.resolve(pos)))
+}
+
 export function removeRow(state: EditorState, id: string): Transaction | null {
   const found = findRow(state.doc, id)
   return found === null ? null : withoutRow(state.tr, found.pos, found.row)

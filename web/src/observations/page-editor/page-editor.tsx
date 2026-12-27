@@ -1,0 +1,274 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react"
+import { createPortal } from "react-dom"
+import { useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
+import {
+  EditorContent,
+  ReactNodeViewRenderer,
+  type ReactNodeViewRendererOptions,
+} from "@tiptap/react"
+
+import { CanvasHostProvider } from "@/comments/canvas-host"
+import type { ThreadWithMessages } from "@/comments/thread-queries"
+import { CanvasTools } from "@/dashboards/canvas-tools"
+import { liveRegionText } from "@/lib/live-region"
+import { observationLink } from "@/lib/links"
+import { cn } from "@/lib/utils"
+
+import type { Reveal } from "../block-list"
+import { blockTitle, rowGridClass, spanClass } from "../block-rows"
+import { headerBlocks } from "../finding-header"
+import { useObservationCanvas } from "../observation-canvas"
+import type { Observation } from "../queries"
+import { RemoveBlockDialog } from "../remove-block-dialog"
+import { openPage, viewPage, type KeptPage } from "./kept-pages"
+import { MentionList } from "./mention-list"
+import {
+  ObjectHostContext,
+  ObjectRows,
+  ObjectSlot,
+  useObjectHosts,
+} from "./object-row"
+import { caretNear, findRow } from "./page-commands"
+import { isTextRow, rowIdOf, widthOf } from "./page-rows"
+import { ObjectRow, RawMarkdown, TextRow } from "./page-schema"
+import { PageScreenContext, type PageScreen } from "./page-screen"
+import { textRowTitle } from "./row-title"
+import { RawMarkdownView, TextRowView } from "./text-row-view"
+import { useRowArrange } from "./use-row-arrange"
+
+const spanOf: ReactNodeViewRendererOptions["attrs"] = ({ node }) => ({
+  class: `react-renderer min-w-0 ${spanClass[widthOf(node)]}`,
+})
+
+function isInChrome(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element && target.closest("[data-row-chrome]") !== null
+  )
+}
+
+const rowViews = [
+  TextRow.extend({
+    addNodeView: () =>
+      ReactNodeViewRenderer(TextRowView, {
+        attrs: spanOf,
+        stopEvent: ({ event }) => isInChrome(event.target),
+      }),
+  }),
+  ObjectRow.extend({
+    addNodeView: () =>
+      ReactNodeViewRenderer(ObjectSlot, {
+        attrs: spanOf,
+        stopEvent: () => true,
+      }),
+  }),
+  RawMarkdown.extend({
+    addNodeView: () => ReactNodeViewRenderer(RawMarkdownView),
+  }),
+]
+
+const pageAttributes = {
+  role: "textbox",
+  "aria-multiline": "true",
+  "aria-label": "Page",
+  class: cn(
+    rowGridClass,
+    "gap-y-6 outline-none [&>.ProseMirror-selectednode]:rounded-card [&>.ProseMirror-selectednode]:outline-2 [&>.ProseMirror-selectednode]:outline-ring"
+  ),
+}
+
+function useKeptPage(observation: Observation): KeptPage {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const { id } = observation
+  const [page] = useState(() =>
+    openPage(observation, queryClient, {
+      rows: rowViews,
+      attributes: pageAttributes,
+    })
+  )
+  useEffect(
+    () => viewPage(id, page, () => void navigate(observationLink(id))),
+    [id, page, navigate]
+  )
+  useEffect(() => {
+    if (observation.blocks !== undefined) {
+      page.session.receive(observation.blocks)
+    }
+  }, [page, observation.blocks])
+  return page
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+}
+
+function goToRow({ session }: KeptPage, blockId: string, focus: boolean) {
+  const { editor } = session
+  const found = findRow(editor.state.doc, session.rowIdFor(blockId))
+  const element = found === null ? null : editor.view.nodeDOM(found.pos)
+  if (found === null || !(element instanceof HTMLElement)) return
+  element.scrollIntoView({
+    block: "start",
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+  })
+  if (!focus) return
+  if (isTextRow(found.row)) {
+    editor.view.dispatch(caretNear(editor.state, found.pos + 1))
+    editor.view.focus()
+  } else {
+    element
+      .querySelector<HTMLElement>("[data-block-id]")
+      ?.focus({ preventScroll: true })
+  }
+}
+
+function RemovalQuestion({ page }: { page: KeptPage }) {
+  const removal = useSyncExternalStore(page.subscribe, page.currentRemoval)
+  const [first] = removal?.rows ?? []
+  const block =
+    first === undefined ? undefined : page.session.blockOf(rowIdOf(first))
+  const title =
+    block !== undefined
+      ? blockTitle(block)
+      : first === undefined
+        ? ""
+        : textRowTitle(first)
+  return (
+    <RemoveBlockDialog
+      title={title}
+      count={removal?.rows.length ?? 1}
+      open={removal !== null}
+      onOpenChange={(open) => {
+        if (!open) page.setRemoval(null)
+      }}
+      onConfirm={() => removal?.confirm()}
+    />
+  )
+}
+
+export type PageEditorProps = {
+  observation: Observation
+  canComment: boolean
+  threads: ReadonlyMap<string, readonly ThreadWithMessages[]>
+  highlightedBlockId: string | null
+  onOpenThread: (threadId: string) => void
+  reveal: Reveal | null
+  onRevealed: () => void
+  footerSlot: HTMLElement | null
+}
+
+export default function PageEditor({
+  observation,
+  canComment,
+  threads,
+  highlightedBlockId,
+  onOpenThread,
+  reveal,
+  onRevealed,
+  footerSlot,
+}: PageEditorProps): ReactNode {
+  const page = useKeptPage(observation)
+  const { session, mentions } = page
+  const { editor } = session
+  const view = useSyncExternalStore(session.subscribe, session.current)
+  const arrange = useRowArrange(editor)
+  const hostOf = useObjectHosts()
+  const blocks = useMemo(() => observation.blocks ?? [], [observation.blocks])
+  const headers = useMemo(
+    () => headerBlocks(blocks, observation.findings),
+    [blocks, observation.findings]
+  )
+  const showBlock = useCallback(
+    (blockId: string, focus: boolean) => goToRow(page, blockId, focus),
+    [page]
+  )
+  const canvasHost = useObservationCanvas({
+    observationId: observation.id,
+    blocks,
+    canComment,
+    arranging: arrange.arranging,
+    onOpenThread,
+  })
+  const screen = useMemo<PageScreen>(
+    () => ({
+      observation,
+      page,
+      view,
+      arrange,
+      headers,
+      threads,
+      highlightedBlockId,
+      canComment,
+      onOpenThread,
+      showBlock,
+    }),
+    [
+      observation,
+      page,
+      view,
+      arrange,
+      headers,
+      threads,
+      highlightedBlockId,
+      canComment,
+      onOpenThread,
+      showBlock,
+    ]
+  )
+
+  useEffect(() => {
+    if (reveal === null) return
+    if (findRow(editor.state.doc, session.rowIdFor(reveal.id)) === null) return
+    showBlock(reveal.id, reveal.focus)
+    onRevealed()
+  }, [reveal, blocks, editor, session, showBlock, onRevealed])
+
+  const line = arrange.dragging?.drop?.line
+  return (
+    <CanvasHostProvider value={canvasHost}>
+      <PageScreenContext value={screen}>
+        <ObjectHostContext value={hostOf}>
+          <EditorContent editor={editor} className="@container" />
+          <ObjectRows editor={editor} hostOf={hostOf} />
+        </ObjectHostContext>
+        <RemovalQuestion page={page} />
+        <MentionList
+          menu={mentions}
+          editor={editor}
+          observationId={observation.id}
+        />
+        {line === undefined ? null : (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none fixed z-20 bg-primary"
+            style={line}
+          />
+        )}
+        <div aria-live="polite" className="sr-only">
+          {liveRegionText(
+            arrange.announcement.message,
+            arrange.announcement.count
+          )}
+        </div>
+        {footerSlot === null
+          ? null
+          : createPortal(
+              <CanvasTools
+                permissions={{ comment: canComment, edit: false }}
+                idle={!arrange.arranging}
+                pageFooter
+              />,
+              footerSlot
+            )}
+      </PageScreenContext>
+    </CanvasHostProvider>
+  )
+}

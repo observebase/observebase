@@ -237,7 +237,10 @@ function textBlockTitle(markdown: unknown): string {
     .filter((entry) => !thematicBreak.test(entry))
     .map((entry) => plainText(entry).trim())
     .find((entry) => entry !== "" && !markersOnly.test(entry))
-  if (line === undefined) return "Text"
+  return line === undefined ? "Text" : clippedTitle(line)
+}
+
+export function clippedTitle(line: string): string {
   const words = line.split(/\s+/)
   const clipped = Array.from(words.slice(0, textTitleWords).join(" "))
   if (clipped.length > textTitleLength) {

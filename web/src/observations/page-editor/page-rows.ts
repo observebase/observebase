@@ -74,7 +74,7 @@ export class PageText {
     return this.schema.node(
       "textRow",
       { ...attrs, staysAlone: block.run_id !== null },
-      this.nodesFor(id, markdownOf(block))
+      this.nodesFor(id, markdownOf(block), block.agent_text)
     )
   }
 
@@ -82,24 +82,24 @@ export class PageText {
     return this.schema.node("textRow", { id }, [this.schema.node("paragraph")])
   }
 
-  piecesFor(id: string, markdown: string): Node[] {
-    return this.load(`${id}/source`, markdown).nodes
+  piecesFor(id: string, markdown: string, agent: boolean): Node[] {
+    return this.load(`${id}/source`, markdown, agent).nodes
   }
 
-  private nodesFor(id: string, markdown: string): Node[] {
-    const loaded = this.load(id, markdown)
+  private nodesFor(id: string, markdown: string, agent: boolean): Node[] {
+    const loaded = this.load(id, markdown, agent)
     this.loaded.set(id, loaded)
     return loaded.nodes.length === 0
       ? [this.schema.node("paragraph")]
       : loaded.nodes
   }
 
-  private load(id: string, markdown: string): LoadedText {
+  private load(id: string, markdown: string, agent: boolean): LoadedText {
     const { lead, pieces, tail } = splitText(markdown)
     const nodes = pieces.map(({ source, gap, node }, index) => {
       const loaded =
         node === null
-          ? this.schema.node("rawMarkdown", { source })
+          ? this.schema.node("rawMarkdown", { source, agent })
           : this.schema.nodeFromJSON(node)
       loaded.check()
       this.origins.set(loaded, { row: id, index, gap, source })

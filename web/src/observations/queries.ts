@@ -216,7 +216,7 @@ function writeBlock(queryClient: QueryClient, id: string, block: Block) {
   )
 }
 
-function writeLayout(
+export function writeLayout(
   queryClient: QueryClient,
   id: string,
   blocks: readonly Block[]
@@ -240,11 +240,11 @@ function removeBlockFromCache(
   )
 }
 
-function refreshLists(queryClient: QueryClient) {
+export function refreshLists(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: observationKeys.lists() })
 }
 
-function refetchObservation(queryClient: QueryClient, id: string) {
+export function refetchObservation(queryClient: QueryClient, id: string) {
   return queryClient.invalidateQueries({
     queryKey: observationKeys.one(id),
     exact: true,

@@ -65,6 +65,7 @@ import { takesBlockComments, useObservationCanvas } from "./observation-canvas"
 import { makeDashboardProblem } from "./make-dashboard-problem"
 import { RemoveBlockDialog } from "./remove-block-dialog"
 import { RequestedBlock } from "./requested-block"
+import { sectionId } from "./section-id"
 import { TextBlock } from "./text-block"
 import { useArrange, type Arrange } from "./use-arrange"
 import { WholeBlockCanvas } from "./whole-block-canvas"
@@ -98,10 +99,6 @@ const widthLabels: Record<BlockWidth, string> = {
   full: "Make full width",
 }
 
-function sectionId(blockId: string): string {
-  return `block-${blockId}`
-}
-
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
@@ -124,7 +121,7 @@ function focusAfterRemoval(nextId: string | null) {
   target?.focus()
 }
 
-function showsPanelMenu(block: Block): boolean {
+export function showsPanelMenu(block: Block): boolean {
   if (block.kind !== "panel") return false
   const body = panelBlockBody(block)
   return body !== null && !isRowPanel(body.panel)
@@ -279,18 +276,20 @@ function BlockMenu({ actions }: { actions: readonly MenuItem[] }) {
   )
 }
 
-function BlockBody({
+export function BlockBody({
   block,
   blocks,
   headers,
   onCanvas,
   panelActions = noActions,
+  onCite = (id) => focusBlock(id, true),
 }: {
   block: Block
   blocks: readonly Block[]
   headers: ReturnType<typeof headerBlocks>
   onCanvas: boolean
   panelActions?: readonly MenuItem[]
+  onCite?: (blockId: string) => void
 }): ReactNode {
   const height = blockHeight(block)
   switch (block.kind) {
@@ -321,11 +320,7 @@ function BlockBody({
     case "run":
       return (
         <WholeBlockCanvas block={block} onCanvas={onCanvas}>
-          <RunBlock
-            block={block}
-            blocks={blocks}
-            onCite={(id) => focusBlock(id, true)}
-          />
+          <RunBlock block={block} blocks={blocks} onCite={onCite} />
         </WholeBlockCanvas>
       )
   }

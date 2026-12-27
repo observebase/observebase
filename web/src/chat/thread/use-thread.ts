@@ -24,7 +24,7 @@ import {
   usePollNewestPage,
 } from "../chat-messages"
 import { isMissing, useChat } from "../chats-queries"
-import { openerOf, withThreadState } from "../started-threads"
+import { openerOf, threadOfLastRun, withThreadState } from "../started-threads"
 import { useChatPollMs } from "../use-chat-events"
 import {
   answeredRun,
@@ -131,7 +131,10 @@ export function useThread(chatId: string, threadId: string) {
   const listed = messages.messages.find((message) => message.id === threadId)
   const opener =
     listed === undefined ? openerOf(messages.messages, threadId) : undefined
-  const root = listed ?? opener
+  const root =
+    listed === undefined
+      ? opener
+      : { ...listed, thread: threadOfLastRun(listed) }
   useLoadUntil(messages.query, root !== undefined)
   const runId = root?.thread?.digest?.run?.id ?? root?.run?.id ?? null
   const request = useQuery({

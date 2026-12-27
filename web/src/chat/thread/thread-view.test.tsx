@@ -11,6 +11,7 @@ import { must } from "@/test/must"
 import { pageOf } from "@/test/paged"
 import { observerActor, runQuestion } from "@/test/run-question"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
+import { startedThread } from "@/test/started-threads"
 import {
   chatReply,
   messagesRoute,
@@ -644,6 +645,90 @@ describe("thread in the centre", () => {
       screen.getAllByRole("button", { name: "Save as observation" })
     ).toHaveLength(1)
     expect(screen.getByRole("separator", { name: "1 reply" })).toBeVisible()
+  })
+
+  describe("a second run that works after the first one answered", () => {
+    const second = request({
+      id: "r2",
+      state: "running",
+      status: "running",
+      started_at: "2026-12-09T14:10:00Z",
+      finished_at: null,
+      can_cancel: true,
+      finding: null,
+      allowed_actions: ["cancel"],
+      steps: [
+        fixture(componentSchemas.AgentStep, {
+          message: "Comparing the two deploys",
+          status: "ok",
+        }),
+      ],
+    })
+    const firstAnswer = chatMessage({
+      id: "m3",
+      kind: "run",
+      body: "payment timed out",
+      actor: observerActor,
+      created_at: "2026-12-09T13:43:10Z",
+      run: { id: "r1", kind: "investigate", state: "succeeded" },
+    })
+    const question = chatMessage({
+      id: "m4",
+      body: "Is the new deploy better?",
+      created_at: "2026-12-09T14:10:00Z",
+      run: { id: "r2", kind: "investigate", state: "running" },
+    })
+
+    function served(rootPatch: Parameters<typeof chatMessage>[0] = {}) {
+      const opened = {
+        ...root(),
+        threads: [
+          startedThread({ thread_id: "m1", run_id: "r2", state: "running" }),
+        ],
+        ...rootPatch,
+      }
+      return routes(request(), {
+        "GET /chats/c1/messages": ({ search }: { search: URLSearchParams }) =>
+          search.get("thread_id") === null
+            ? chatMessages([chatMessage(opened)])
+            : chatMessages([question, firstAnswer]),
+        "GET /runs/r2": { request: second },
+        "POST /runs/r2/cancel": {
+          request: { ...second, state: "canceling" },
+        },
+      })
+    }
+
+    it.each([
+      ["a person's question", {}],
+      ["a message that names no run", { run: null }],
+    ])("is the run of a thread under %s", async (_, rootPatch) => {
+      const api = fakeApi(served(rootPatch))
+      const { user } = await renderSignedIn(centre())
+      expect(
+        await within(screen.getByTestId("title-host")).findByText(
+          "Run at 14:10"
+        )
+      ).toBeVisible()
+      expect(await screen.findByText("Comparing the two deploys")).toBeVisible()
+      const firstAnswered = await screen.findByRole("article", {
+        name: "Observer, 13:43",
+      })
+      await waitFor(() =>
+        expect(firstAnswered).toHaveTextContent(
+          "payment started timing out at 13:42"
+        )
+      )
+      const actions = within(
+        screen.getByRole("toolbar", { name: "Page actions" })
+      )
+      expect(actions.queryByRole("button", { name: "Resolve" })).toBeNull()
+      await user.click(actions.getByRole("button", { name: "Stop" }))
+      await waitFor(() =>
+        expect(api.sent("POST", "/runs/r2/cancel")).toHaveLength(1)
+      )
+      expect(api.sent("POST", "/runs/r1/cancel")).toHaveLength(0)
+    })
   })
 
   it("loads every page of a private chat's thread and counts them all", async () => {

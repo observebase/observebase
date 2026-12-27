@@ -145,6 +145,54 @@ describe("text that a person typed", () => {
   })
 })
 
+describe("an address with an underscore in its host", () => {
+  const item = (type: string, text: string) => ({
+    type,
+    content: [paragraph(typed(text))],
+  })
+  const places: [string, (text: string) => JSONContent][] = [
+    ["a sentence", (text) => paragraph(typed(text))],
+    [
+      "a list item",
+      (text) => ({ type: "bulletList", content: [item("listItem", text)] }),
+    ],
+    [
+      "a table cell",
+      (text) => ({
+        type: "table",
+        content: [
+          { type: "tableRow", content: [item("tableHeader", "")] },
+          { type: "tableRow", content: [item("tableCell", text)] },
+        ],
+      }),
+    ],
+  ]
+  const hosts = [
+    "http://node_exporter:9100",
+    "https://my_host/path",
+    "postgres_db:5432",
+  ]
+
+  it.each(
+    places.flatMap(([place, make]) =>
+      hosts.map((host) => ({ place, make, host }))
+    )
+  )("stays editable text without a link in $place: $host", ({ make, host }) => {
+    const text = `Read ${host} first, then ${host}`
+    const node = make(text)
+    const markdown = writeNodes([node])
+    const page = onPage(markdown)
+    expect(markdown).toContain(text)
+    expect(markdown).not.toContain("\\")
+    expect(page.textContent.trim()).toBe(text)
+    expect(page.querySelector("a")).toBeNull()
+    expect(inEditor(markdown)).toEqual([`${node.type}: ${text}`])
+    const [piece] = splitText(markdown).pieces
+    expect(JSON.stringify(piece?.node)).not.toContain('"link"')
+    expect(writeNodes([piece?.node ?? {}])).toBe(markdown)
+  })
+})
+
 describe("a link", () => {
   const link = (text: string, href: string): JSONContent => ({
     ...typed(text),

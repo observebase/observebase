@@ -32,7 +32,8 @@ var (
 )
 
 type ChatGate interface {
-	Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (revisions.Chat, []revisions.Run, error)
+	Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (revisions.Chat, error)
+	ReadPrivateChat(ctx context.Context, by auth.Principal, id pgtype.UUID) (readOnly bool, err error)
 	AgentFeed(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (revisions.AgentFeed, error)
 	ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error)
 	RecordSharedChatView(ctx context.Context, id pgtype.UUID)
@@ -389,9 +390,9 @@ func (s *Service) readableChatMessages(ctx context.Context, by auth.Principal, c
 }
 
 func (s *Service) accessToChat(ctx context.Context, by auth.Principal, chatID pgtype.UUID) (chatAccess, error) {
-	chat, _, err := s.chats.Chat(ctx, by, chatID)
+	readOnly, err := s.chats.ReadPrivateChat(ctx, by, chatID)
 	if !errors.Is(err, revisions.ErrChatNotFound) {
-		return chatAccess{readOnly: chat.ReadOnly, private: err == nil}, err
+		return chatAccess{readOnly: readOnly, private: err == nil}, err
 	}
 	return s.accessToSharedChat(ctx, by, chatID)
 }

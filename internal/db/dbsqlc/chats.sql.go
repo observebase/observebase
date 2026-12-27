@@ -124,6 +124,26 @@ func (q *Queries) ChatSubjectViewable(ctx context.Context, arg ChatSubjectViewab
 	return viewable, err
 }
 
+const countChatTurns = `-- name: CountChatTurns :one
+SELECT count(*)::integer AS turns, coalesce((
+    SELECT coalesce(f.input ->> 'prompt', t.body) FROM runs f LEFT JOIN messages t ON t.id = f.message_id
+    WHERE f.conversation_id = $1::uuid ORDER BY f.created_at, f.id LIMIT 1
+  ), '')::text AS first_prompt
+FROM runs WHERE conversation_id = $1::uuid
+`
+
+type CountChatTurnsRow struct {
+	Turns       int32
+	FirstPrompt string
+}
+
+func (q *Queries) CountChatTurns(ctx context.Context, chatID pgtype.UUID) (CountChatTurnsRow, error) {
+	row := q.db.QueryRow(ctx, countChatTurns, chatID)
+	var i CountChatTurnsRow
+	err := row.Scan(&i.Turns, &i.FirstPrompt)
+	return i, err
+}
+
 const countChats = `-- name: CountChats :one
 WITH c AS (
   SELECT v.id, (CASE WHEN oa.id IS NULL THEN 'user' ELSE 'service_account' END)::text AS owner_kind, coalesce(oa.service_account_id, v.owner_id)::uuid AS owner_id,
@@ -543,11 +563,20 @@ func (q *Queries) ListChatActivity(ctx context.Context, arg ListChatActivityPara
 }
 
 const listChatRequests = `-- name: ListChatRequests :many
-SELECT id FROM runs WHERE conversation_id = $1 ORDER BY created_at, id
+SELECT r.id FROM runs r
+WHERE r.conversation_id = $1::uuid AND ($2::integer IS NULL OR r.state <> ALL($3::text[])
+  OR r.id IN (SELECT n.id FROM runs n WHERE n.conversation_id = $1::uuid ORDER BY n.created_at DESC, n.id DESC LIMIT $2::integer))
+ORDER BY r.created_at, r.id
 `
 
-func (q *Queries) ListChatRequests(ctx context.Context, chatID pgtype.UUID) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, listChatRequests, chatID)
+type ListChatRequestsParams struct {
+	ChatID      pgtype.UUID
+	Newest      pgtype.Int4
+	EndedStates []string
+}
+
+func (q *Queries) ListChatRequests(ctx context.Context, arg ListChatRequestsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listChatRequests, arg.ChatID, arg.Newest, arg.EndedStates)
 	if err != nil {
 		return nil, err
 	}

@@ -423,10 +423,10 @@ WITH next AS (
 INSERT INTO run_events (workspace_id, run_id, seq, kind, tool, status, data)
 SELECT n.workspace_id, n.id, n.last_event_seq, 'step', sqlc.narg('tool')::text, sqlc.narg('status')::text, @data::jsonb FROM next n;
 
--- name: ListRunEvents :many
-SELECT seq, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
-FROM run_events WHERE run_id = @run_id
-ORDER BY seq;
+-- name: ListEventsOfRuns :many
+SELECT run_id, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
+FROM run_events WHERE run_id = ANY(@run_ids::uuid[])
+ORDER BY run_id, seq;
 
 -- name: ListRunSummaryTools :many
 SELECT r.id::uuid AS run_id, t.tool::text AS tool, t.source::text AS source

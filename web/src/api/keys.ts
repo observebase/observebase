@@ -140,6 +140,8 @@ export const chatKeys = {
   feed: (filters: ChatsFilters) =>
     [...observebaseKeys.mineAll(), "chats", filters, "feed"] as const,
   detail: (id: string) => [...observebaseKeys.mineAll(), "chat", id] as const,
+  allTurns: (id: string) =>
+    [...observebaseKeys.mineAll(), "chat", id, "all-turns"] as const,
   messages: (id: string) =>
     [...observebaseKeys.mineAll(), "chat", id, "messages"] as const,
   thread: (chatId: string, threadId: string) =>

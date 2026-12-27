@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import {
   infiniteQueryOptions,
   queryOptions,
@@ -134,9 +135,25 @@ export function useChats(filters: ChatsFilters, pageSize = 20, page = 1) {
   return { chats: query.data?.chats ?? noChats, query }
 }
 
+const recentTurns = 50
+
 export function chatQuery(id: string) {
   return queryOptions({
     queryKey: chatKeys.detail(id),
+    queryFn: ({ signal }) =>
+      api
+        .GET("/chats/{id}", {
+          params: { path: { id }, query: { limit: recentTurns } },
+          signal,
+        })
+        .then(unwrap),
+    staleTime: 2_000,
+  })
+}
+
+function allTurnsQuery(id: string) {
+  return queryOptions({
+    queryKey: chatKeys.allTurns(id),
     queryFn: ({ signal }) =>
       api.GET("/chats/{id}", { params: { path: { id } }, signal }).then(unwrap),
     staleTime: 2_000,
@@ -158,6 +175,33 @@ export function useChat(id: string | undefined) {
     refetchInterval: (query) =>
       chatWorks(query.state.data?.chat) ? pollMs : false,
   })
+}
+
+export function useAllChatTurns(id: string | undefined) {
+  const pollMs = useChatPollMs(id ?? "")
+  const chat = useChat(id)
+  const recent = chat.data
+  const missesOlder =
+    recent !== undefined && recent.turns.length < recent.chat.turns
+  const all = useQuery({
+    ...allTurnsQuery(id ?? ""),
+    enabled: missesOlder,
+    refetchInterval: (query) =>
+      chatWorks(query.state.data?.chat) ? pollMs : false,
+  })
+  const older = missesOlder ? all.data?.turns : undefined
+  const turns = useMemo(() => {
+    const byId = new Map(older?.map((turn) => [turn.id, turn]))
+    for (const turn of recent?.turns ?? []) byId.set(turn.id, turn)
+    return [...byId.values()]
+  }, [older, recent])
+  return {
+    chat,
+    turns,
+    ready: recent !== undefined && (!missesOlder || !all.isPending),
+    olderFailed: missesOlder && all.isError && all.data === undefined,
+    older: all,
+  }
 }
 
 const cardStaleMs = 60_000

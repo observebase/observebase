@@ -1398,14 +1398,14 @@ func (q *Queries) ListDashboardRuns(ctx context.Context, arg ListDashboardRunsPa
 	return items, nil
 }
 
-const listRunEvents = `-- name: ListRunEvents :many
-SELECT seq, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
-FROM run_events WHERE run_id = $1
-ORDER BY seq
+const listEventsOfRuns = `-- name: ListEventsOfRuns :many
+SELECT run_id, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
+FROM run_events WHERE run_id = ANY($1::uuid[])
+ORDER BY run_id, seq
 `
 
-type ListRunEventsRow struct {
-	Seq    int64
+type ListEventsOfRunsRow struct {
+	RunID  pgtype.UUID
 	Kind   string
 	Tool   string
 	Status string
@@ -1413,17 +1413,17 @@ type ListRunEventsRow struct {
 	At     pgtype.Timestamptz
 }
 
-func (q *Queries) ListRunEvents(ctx context.Context, runID pgtype.UUID) ([]ListRunEventsRow, error) {
-	rows, err := q.db.Query(ctx, listRunEvents, runID)
+func (q *Queries) ListEventsOfRuns(ctx context.Context, runIds []pgtype.UUID) ([]ListEventsOfRunsRow, error) {
+	rows, err := q.db.Query(ctx, listEventsOfRuns, runIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListRunEventsRow
+	var items []ListEventsOfRunsRow
 	for rows.Next() {
-		var i ListRunEventsRow
+		var i ListEventsOfRunsRow
 		if err := rows.Scan(
-			&i.Seq,
+			&i.RunID,
 			&i.Kind,
 			&i.Tool,
 			&i.Status,

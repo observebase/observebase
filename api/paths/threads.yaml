@@ -343,6 +343,8 @@ threads-id-resolve:
       A caller without Edit can resolve only a thread they started, or gets 403 `not_starter`.
       `version` optionally names the dashboard version that fixed it.
       An observation's page thread can't be resolved.
+      In a private chat only its owner can resolve a thread, and everyone else gets 404.
+      Resolving a thread does not stop a run in it.
     requestBody:
       required: false
       content:
@@ -361,7 +363,7 @@ threads-id-resolve:
         content:
           application/json:
             schema:
-              $ref: "../openapi.yaml#/components/schemas/ThreadEnvelope"
+              $ref: "../openapi.yaml#/components/schemas/ThreadStatusEnvelope"
       "400":
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":
@@ -398,14 +400,17 @@ threads-id-reopen:
       mcp: [reopen_thread]
       cli: [observebase threads reopen]
     summary: Reopen a resolved thread.
-    description: Needs Comment on the target. Clears who resolved the thread and the version that fixed it.
+    description: >-
+      Needs Comment on the target.
+      In a private chat only its owner can reopen a thread, and everyone else gets 404.
+      Clears who resolved the thread and the version that fixed it.
     responses:
       "200":
         description: The thread with its current status.
         content:
           application/json:
             schema:
-              $ref: "../openapi.yaml#/components/schemas/ThreadEnvelope"
+              $ref: "../openapi.yaml#/components/schemas/ThreadStatusEnvelope"
       "400":
         $ref: "../openapi.yaml#/components/responses/BadRequest"
       "401":

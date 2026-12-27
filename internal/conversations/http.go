@@ -601,6 +601,10 @@ func (th *Threads) reopen(c *gin.Context) {
 
 func (th *Threads) setStatus(c *gin.Context, id pgtype.UUID, status string, resolvedByVersion *int) {
 	thread, _, err := th.service.SetStatus(c.Request.Context(), httpapi.Caller(c), id, status, resolvedByVersion)
+	if errors.Is(err, ErrNotFound) {
+		th.setOwnChatThreadStatus(c, id, status, resolvedByVersion)
+		return
+	}
 	if err != nil {
 		th.fail(c, "set thread status", err)
 		return

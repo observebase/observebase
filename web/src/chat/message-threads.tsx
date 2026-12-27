@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
+import { useRouteContext } from "@tanstack/react-router"
 import { CircleAlertIcon, MessageCircleIcon } from "lucide-react"
 
 import { AgentAnswerText } from "@/answers/agent-answer-text"
@@ -10,6 +11,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { draftOutcome } from "@/observebase/draft"
 import { observebaseRequestQuery } from "@/observebase/queries"
 
 import { ApplyProposal } from "./apply-proposal"
@@ -18,6 +20,7 @@ import {
   oldestFirst,
   type ChatMessage,
 } from "./chat-messages"
+import { DraftOutcomeView } from "./draft-outcome"
 import { clockTime, outcomeWord } from "./message-model"
 import { MessageThreadLink, type ThreadOpensIn } from "./message-thread-link"
 import { OpenSavedDashboard } from "./open-saved-dashboard"
@@ -51,6 +54,7 @@ export function ThreadResult({
   result: NonNullable<ChatMessage["result"]>
   open: boolean
 }) {
+  const { principal } = useRouteContext({ from: "/_authed" })
   const run = message.run
   const request = useQuery({
     ...observebaseRequestQuery(run?.id ?? ""),
@@ -67,6 +71,10 @@ export function ThreadResult({
       : null
   const proposalId =
     request?.result_kind === "proposal" ? request.proposal_id : null
+  const draft =
+    request === undefined || request.finding != null
+      ? null
+      : draftOutcome(request)
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <AboveMessage>
@@ -95,7 +103,17 @@ export function ThreadResult({
           {ended}
         </p>
       )}
-      <AgentAnswerText markdown={message.body} />
+      {draft !== null && draft.kind !== "kept" ? null : (
+        <AgentAnswerText markdown={message.body} />
+      )}
+      {request === undefined || draft === null ? null : (
+        <DraftOutcomeView
+          run={request}
+          mayAct={
+            request.requested_by.id === principal.id && !request.read_only
+          }
+        />
+      )}
       {request === undefined ? null : (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
           {proposalId == null ? null : (

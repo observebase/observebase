@@ -439,6 +439,48 @@ describe.each(places)("The conversation on $name", (place) => {
     expect(within(result).getByText("Failed")).toBeVisible()
   })
 
+  it("shows in a thread's result what became of the changes it left unsaved", async () => {
+    withThreads(
+      answeredWith(
+        [startedThread({ state: "succeeded" })],
+        [
+          chatMessage({
+            id: "m3",
+            kind: "run",
+            body: "Changed, not saved: Added p99.",
+            actor: observerActor,
+            created_at: "2026-11-25T14:03:00Z",
+            run: { id: "r8", kind: "investigate", state: "succeeded" },
+            result: { thread_id: "t1", title: "Compare p95 across 5 deploys" },
+          }),
+        ]
+      ),
+      {
+        "GET /runs/r8": {
+          request: runOf(place, {
+            id: "r8",
+            state: "succeeded",
+            status: "succeeded",
+            result_kind: "draft",
+            can_cancel: false,
+            draft: {
+              state: "carried",
+              summary: "Added p99.",
+              carried_to: "r9",
+              version: null,
+              proposal_id: null,
+            },
+          }),
+        },
+      }
+    )
+    await renderSignedIn(place.ui)
+    expect(
+      await screen.findByText("Changed, continued in a later step")
+    ).toBeVisible()
+    expect(screen.queryByText(/Added p99/)).toBeNull()
+  })
+
   it("links an answer to the threads it used", async () => {
     const ended = twoThreads.map((thread) => ({
       ...thread,

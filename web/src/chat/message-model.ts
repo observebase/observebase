@@ -70,7 +70,7 @@ export function outcomeWord(digest: Digest | null | undefined): string | null {
     case "proposal":
       return "Proposal ready"
     case "draft":
-      return "Changed, not saved"
+      return "Changed"
     case "version":
     case "partial_version":
       return "Saved"

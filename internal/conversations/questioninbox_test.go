@@ -15,9 +15,10 @@ import (
 
 func (w *world) waitUntilReadersSeeTheNewestEvent(t *testing.T) {
 	t.Helper()
+	deadline := time.After(30 * time.Second)
 	for w.count(t, `SELECT count(*) FROM activity WHERE xid >= log_position(pg_snapshot_xmin(pg_current_snapshot()))`) != 0 {
 		select {
-		case <-t.Context().Done():
+		case <-deadline:
 			t.Fatal("the newest event stays hidden")
 		case <-time.After(10 * time.Millisecond):
 		}
@@ -178,5 +179,20 @@ func TestAMemberWhoCannotViewTheAgentsObservationIsAskedAndAnswers(t *testing.T)
 	}
 	if items := w.inbox(t, vic); len(items) != 0 {
 		t.Errorf("after the answer Vic's inbox = %+v", items)
+	}
+}
+
+func TestTheQuestionOfARunAPersonCannotReadIsNotInTheirChat(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, false)
+	root, vic := w.user(t, "Root", auth.RoleAdmin), w.user(t, "Vic", auth.RoleViewer)
+	a := w.watched(t, root, w.restricted(t, "Platform", "sre"))
+	message, run := a.scheduled(t, 1)
+	w.exec(t, `INSERT INTO run_questions (workspace_id, run_id, message_id, questions, expires_at) VALUES (`+workspaceLiteral+`, $1, $2, '[{"label":"Region","question":"Which region?","options":[],"multiple":false}]', now() + interval '7 days')`, run, message)
+	for who, by := range map[string]auth.Principal{"Root": root, "Vic": vic} {
+		shown := w.chatMessages(t, who, a.chatOf(t, by), "")
+		if len(shown) != 1 || (shown[0].Question != nil) != (who == "Root") {
+			t.Errorf("%s sees %+v", who, shown)
+		}
 	}
 }

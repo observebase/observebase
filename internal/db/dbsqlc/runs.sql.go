@@ -772,7 +772,7 @@ func (q *Queries) GetRunA2A(ctx context.Context, arg GetRunA2AParams) ([]byte, e
 const getRunApplyingFinding = `-- name: GetRunApplyingFinding :one
 SELECT id FROM runs
 WHERE applies_run_id = (SELECT f.run_id FROM answers f WHERE f.id = $1)
-  AND state IN ('queued', 'running', 'canceling', 'succeeded')
+  AND state IN ('queued', 'running', 'canceling', 'input_required', 'succeeded')
 `
 
 func (q *Queries) GetRunApplyingFinding(ctx context.Context, findingID pgtype.UUID) (pgtype.UUID, error) {
@@ -2193,6 +2193,18 @@ func (q *Queries) LockRun(ctx context.Context, id pgtype.UUID) (pgtype.UUID, err
 	var id_2 pgtype.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockRunAndItsThreads = `-- name: LockRunAndItsThreads :exec
+SELECT r.id FROM runs r
+WHERE r.id = $1 OR r.parent_id = $1
+ORDER BY r.id
+FOR UPDATE OF r
+`
+
+func (q *Queries) LockRunAndItsThreads(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockRunAndItsThreads, id)
+	return err
 }
 
 const lockRunQueue = `-- name: LockRunQueue :exec

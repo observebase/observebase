@@ -219,7 +219,7 @@ func (s *Service) answerOpen(ctx context.Context, id pgtype.UUID, by auth.Princi
 		}
 		return Run{}, ErrNotAskedOfYou
 	}
-	if err := s.refuseWhileOff(ctx, id); err != nil {
+	if err := s.refuseWhileUnavailable(ctx, id); err != nil {
 		return Run{}, err
 	}
 	var resumed Run
@@ -289,9 +289,12 @@ func lockOpenQuestion(ctx context.Context, q *dbsqlc.Queries, run pgtype.UUID) (
 	return open, nil
 }
 
-func (s *Service) refuseWhileOff(ctx context.Context, id pgtype.UUID) error {
+func (s *Service) refuseWhileUnavailable(ctx context.Context, id pgtype.UUID) error {
 	if s.BuiltIn(ctx) {
 		return nil
+	}
+	if !s.turnedOff(ctx) {
+		return ErrUnavailable
 	}
 	err := s.db.InTxWithSavepoints(ctx, func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
 		if _, err := lockOpenQuestion(ctx, q, id); err != nil {
@@ -306,8 +309,8 @@ func (s *Service) refuseWhileOff(ctx context.Context, id pgtype.UUID) error {
 }
 
 func (s *Service) EndAskingWhileOff(ctx context.Context, by auth.Principal, chat, thread pgtype.UUID) error {
-	if s.BuiltIn(ctx) {
-		return nil
+	if !s.turnedOff(ctx) {
+		return ErrUnavailable
 	}
 	err := s.db.InTxWithSavepoints(ctx, func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
 		run, err := s.LockAskingIn(ctx, q, by, chat, thread)

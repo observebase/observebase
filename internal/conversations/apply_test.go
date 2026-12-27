@@ -82,6 +82,25 @@ func TestApplyingASuggestedChangeStartsOneRevisionRunInTheThreadItWasGivenIn(t *
 	}
 }
 
+func TestApplyingAChangeAgainWhileItsRunWaitsForAnAnswerShowsThatRun(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	board := w.dashboard(t, ed, w.general, "Checkout")
+	thread, run := w.asked(t, "ed", board, "@observer why")
+	apply, body := "/api/v1/threads/"+thread+"/apply", `{"finding_id":"`+w.suggest(t, ed, board, run, "Add a cache panel")+`"}`
+	rec := w.api.do(t, "ed", "POST", apply, body)
+	wantStatus(t, rec, http.StatusCreated)
+	first := decode[opened](t, rec)
+	w.exec(t, `UPDATE runs SET state = 'input_required', attempt = 1, claim_epoch = 1, started_at = now() WHERE id = $1`, id(t, first.Message.Run.ID))
+
+	rec = w.api.do(t, "ed", "POST", apply, body)
+	wantStatus(t, rec, http.StatusOK)
+	if again := decode[opened](t, rec); !again.Replayed || again.Message.ID != first.Message.ID || again.Message.Run == nil || again.Message.Run.ID != first.Message.Run.ID {
+		t.Errorf("again = %+v", again)
+	}
+}
+
 func TestApplyingAChangeFromAnAgentThatStoppedTakingRunsIsRefused(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false)

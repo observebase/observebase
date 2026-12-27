@@ -37,6 +37,9 @@ func (s *Service) Cancel(ctx context.Context, id pgtype.UUID, by auth.Principal)
 	var out Run
 	var endedWithNoWorker bool
 	err = s.db.InTxWithSavepoints(ctx, func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
+		if err := q.LockRunAndItsThreads(ctx, row.ID); err != nil {
+			return fmt.Errorf("lock a run to stop with its threads: %w", err)
+		}
 		var err error
 		if out, endedWithNoWorker, err = s.cancelIn(ctx, q, savepoint, row.ID, by, requesterID); err != nil {
 			return err

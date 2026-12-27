@@ -54,8 +54,11 @@ func (a *Asks) answerQuestion(ctx context.Context, by auth.Principal, chatID pgt
 
 func (a *Asks) endAskingWhileOff(ctx context.Context, by auth.Principal, chat, thread pgtype.UUID) error {
 	err := a.queue.EndAskingWhileOff(ctx, by, chat, thread)
-	if errors.Is(err, revisions.ErrAskedBusy) {
+	switch {
+	case errors.Is(err, revisions.ErrAskedBusy):
 		return errAskingRunIsStopping
+	case errors.Is(err, revisions.ErrUnavailable):
+		return &StartFailure{Err: err}
 	}
 	return err
 }

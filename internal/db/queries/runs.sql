@@ -92,7 +92,7 @@ SELECT id FROM agents WHERE builtin AND owner_id IS NULL;
 -- name: GetRunApplyingFinding :one
 SELECT id FROM runs
 WHERE applies_run_id = (SELECT f.run_id FROM answers f WHERE f.id = @finding_id)
-  AND state IN ('queued', 'running', 'canceling', 'succeeded');
+  AND state IN ('queued', 'running', 'canceling', 'input_required', 'succeeded');
 
 -- name: RunOfFinding :one
 SELECT f.run_id::uuid AS run_id FROM answers f WHERE f.id = @finding_id;
@@ -249,6 +249,12 @@ FROM (
 ) s
 WHERE r.id = s.id
 RETURNING r.id;
+
+-- name: LockRunAndItsThreads :exec
+SELECT r.id FROM runs r
+WHERE r.id = @id OR r.parent_id = @id
+ORDER BY r.id
+FOR UPDATE OF r;
 
 -- name: LockRunToCancel :one
 SELECT r.id, r.state AS prior_state, (r.cancel_requested_at IS NULL)::boolean AS first_request,

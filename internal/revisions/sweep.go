@@ -105,7 +105,7 @@ func requeueLostOutsideRuns(ctx context.Context, q *dbsqlc.Queries) error {
 
 const DashboardDeletedMessage = "the dashboard was deleted before the run finished"
 
-const AgentOffMessage = "the built-in agent was turned off before the run started"
+const AgentOffMessage = "the built-in agent was turned off before the run finished"
 
 func (s *Service) RefuseUnheldBuiltIn(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint) error {
 	if err := q.LockRunQueue(ctx, workspace.LockKey(ctx, "agent_requests:claim")); err != nil {

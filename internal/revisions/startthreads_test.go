@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -157,6 +158,46 @@ func TestStoppingARunStopsTheThreadsItStarted(t *testing.T) {
 	for i, want := range []State{StateCanceling, StateCanceled, StateSucceeded} {
 		if got := w.row(started[i].RunID.String()).State; got != string(want) {
 			t.Errorf("thread %q is %s, want %s", started[i].Title, got, want)
+		}
+	}
+}
+
+func TestStopLocksARunAndItsThreadsInTheOrderOfTheSweep(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	ids := []string{w.start(ada, map[string]any{"prompt": "One"})["id"].(string), w.start(ada, map[string]any{"prompt": "Two"})["id"].(string)}
+	slices.Sort(ids)
+	thread, parent := mustUUID(t, ids[0]), mustUUID(t, ids[1])
+	w.d.Exec(t, `UPDATE runs SET parent_id = $1 WHERE id = $2`, parent, thread)
+
+	admin := w.d.SQLDB(t)
+	sweep, err := admin.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sweep.Rollback() }()
+	if _, err := sweep.ExecContext(t.Context(), `SELECT id FROM runs WHERE id = $1 FOR UPDATE`, thread); err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan error, 1)
+	go func() {
+		_, err := w.svc.Cancel(t.Context(), parent, ada)
+		stopped <- err
+	}()
+	waitForAWaitingLock(t, admin, "transactionid")
+	if _, err := sweep.ExecContext(t.Context(), `SELECT id FROM runs WHERE id = $1 FOR UPDATE NOWAIT`, parent); err != nil {
+		t.Errorf("Stop holds the run while it waits for its thread: %v", err)
+	}
+	if err := sweep.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-stopped; err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		if got := w.row(id).State; got != string(StateCanceled) {
+			t.Errorf("run %s is %s after Stop", id, got)
 		}
 	}
 }

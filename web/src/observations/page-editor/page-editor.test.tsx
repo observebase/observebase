@@ -19,6 +19,7 @@ import {
   type SentRequest,
 } from "@/test/signed-in"
 
+import type { AgentEdit } from "../margin/agent-edits"
 import { observationQuery, type Block } from "../queries"
 import { findRow } from "./page-commands"
 import PageEditor from "./page-editor"
@@ -139,6 +140,8 @@ function server(
 }
 
 const onAsk = vi.fn()
+const noSuggested = new Map()
+const noEdits: readonly AgentEdit[] = []
 
 function Page() {
   const { data } = useQuery(observationQuery("o1"))
@@ -151,6 +154,10 @@ function Page() {
         <PageEditor
           observation={data.observation}
           canComment
+          onlyYou={false}
+          suggestions={noSuggested}
+          edits={noEdits}
+          onSuggest={vi.fn()}
           threads={new Map()}
           highlightedBlockId={null}
           onOpenThread={vi.fn()}

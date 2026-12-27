@@ -24,7 +24,14 @@ type TextIndex = { text: string; at: { node: Text; offset: number }[] }
 const space = /\s/
 
 function indexText(root: Node): TextIndex {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const walker = document.createTreeWalker(
+    root,
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+    (node) =>
+      node.nodeName === "INS"
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT
+  )
   const index: TextIndex = { text: "", at: [] }
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     if (!(node instanceof Text)) continue
@@ -82,28 +89,36 @@ function distance(rect: Rect, target: Point): number {
   return Math.hypot(rect.x - target.x, rect.y + rect.height - target.y)
 }
 
-function nearest(rects: readonly Rect[], target: Point): Rect | null {
-  let best: Rect | null = null
-  for (const rect of rects) {
-    if (best === null || distance(rect, target) < distance(best, target)) {
-      best = rect
-    }
+function nearestQuote(
+  root: HTMLElement,
+  surface: HTMLElement,
+  { pos, quote = "" }: Pick<Anchor, "pos" | "quote">
+): { range: Range; rect: Rect | null } | null {
+  const target = {
+    x: pos.x * surface.offsetWidth,
+    y: pos.y * surface.offsetHeight,
   }
-  return best
+  const away = (rect: Rect | null) =>
+    rect === null ? Number.MAX_VALUE : distance(rect, target)
+  const [nearest = null] = findQuotes(root, quote)
+    .map((range) => ({ range, rect: rangeRect(range, surface) }))
+    .toSorted((a, b) => away(a.rect) - away(b.rect))
+  return nearest
 }
 
-function locate(layout: TextLayout, anchor: Anchor): Rect | null {
-  if (anchor.kind !== "text" || anchor.quote === undefined) return null
-  const ranges = findQuotes(layout.root, anchor.quote)
-  if (ranges.length === 0) return null
-  const surface =
-    layout.root.closest<HTMLElement>("[data-canvas-surface]") ?? layout.root
-  const target = {
-    x: anchor.pos.x * surface.offsetWidth,
-    y: anchor.pos.y * surface.offsetHeight,
-  }
-  const rects = ranges.flatMap((range) => rangeRect(range, surface) ?? [])
-  return nearest(rects, target) ?? rectWithin(layout.root, surface)
+export function quotedRange(
+  surface: HTMLElement,
+  anchor: Pick<Anchor, "pos" | "quote">
+): Range | null {
+  return nearestQuote(surface, surface, anchor)?.range ?? null
+}
+
+function locate({ root }: TextLayout, anchor: Anchor): Rect | null {
+  if (anchor.kind !== "text") return null
+  const surface = root.closest<HTMLElement>("[data-canvas-surface]") ?? root
+  const nearest = nearestQuote(root, surface, anchor)
+  if (nearest === null) return null
+  return nearest.rect ?? rectWithin(root, surface)
 }
 
 export const textAnchors: AnchorsModule = {

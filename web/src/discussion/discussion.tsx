@@ -11,7 +11,6 @@ import { useRouteContext } from "@tanstack/react-router"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 
 import { withDayBreaks } from "@/activity/day-label"
-import { EntryFrame, EntryMeta } from "@/activity/entry-frame"
 import {
   DayBreakRow,
   useStickToBottom,
@@ -38,16 +37,18 @@ import {
 } from "@/conversation/thread-participants"
 import { unansweredRun } from "@/conversation/thread-state"
 import { useComposer } from "@/conversation/use-composer"
-import { actingLine, actorText, markOf } from "@/lib/author"
+import { actorText } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
 import type { FeedKeeper } from "@/lib/feed-place"
 import { liveRegionText } from "@/lib/live-region"
 import { cn } from "@/lib/utils"
 
 import { BlockSelect } from "./block-select"
+import { ChangeRow, PageEditsRow } from "./change-rows"
 import {
   discussionEntries,
   discussionModel,
+  foldPageEdits,
   threadAllowsReply,
   type DiscussionChange,
 } from "./discussion-model"
@@ -251,11 +252,13 @@ export function DiscussionFeed({
   )
   const shown = useMemo(
     () =>
-      entries.filter(
-        (entry) =>
-          entry.kind !== "message" ||
-          ((resolvedShown || !foldedThreads.has(entry.message.thread_id)) &&
-            !answersInCards.has(entry.message.id))
+      foldPageEdits(
+        entries.filter(
+          (entry) =>
+            entry.kind !== "message" ||
+            ((resolvedShown || !foldedThreads.has(entry.message.thread_id)) &&
+              !answersInCards.has(entry.message.id))
+        )
       ),
     [entries, resolvedShown, foldedThreads, answersInCards]
   )
@@ -412,29 +415,22 @@ export function DiscussionFeed({
                 />
               )
             }
-            const { change } = entry
-            const { subject } = change
+            if (entry.kind === "edits") {
+              return (
+                <PageEditsRow
+                  key={entry.key}
+                  changes={entry.changes}
+                  at={entry.at}
+                  onSelect={changes?.onSelect}
+                />
+              )
+            }
             return (
-              <EntryFrame
+              <ChangeRow
                 key={entry.key}
-                avatar={markOf(change.actor)}
-                who={change.actor.label}
-                acting={actingLine(change.actor)}
-                verb={change.verb}
-                at={change.at}
-                panel={
-                  subject === null
-                    ? undefined
-                    : {
-                        title: subject.title,
-                        onSelect: () => changes?.onSelect(subject.id),
-                      }
-                }
-              >
-                {change.detail === null ? null : (
-                  <EntryMeta>{change.detail}</EntryMeta>
-                )}
-              </EntryFrame>
+                change={entry.change}
+                onSelect={changes?.onSelect}
+              />
             )
           })}
         </ol>

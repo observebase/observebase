@@ -41,6 +41,7 @@ export type DiscussionBlocks = {
   thread?: {
     onOpen: (threadId: string) => void
     onHover: (threadId: string | null) => void
+    onShowWords?: (threadId: string) => void
   }
 }
 

@@ -40,6 +40,7 @@ type Props = {
   onAdded: (blockId: string) => void
   onOpenThread: (threadId: string) => void
   onHoverThread: (threadId: string | null) => void
+  onShowWords: (threadId: string) => void
   place: FeedKeeper
 }
 
@@ -122,6 +123,7 @@ export function ObservationDiscussion({
   onAdded,
   onOpenThread,
   onHoverThread,
+  onShowWords,
   place,
 }: Props) {
   const datasources = useDatasources()
@@ -169,7 +171,7 @@ export function ObservationDiscussion({
       blocks={{
         items: blocks,
         onShow: onShowBlock,
-        thread: { onOpen: onOpenThread, onHover: onHoverThread },
+        thread: { onOpen: onOpenThread, onHover: onHoverThread, onShowWords },
       }}
       focusedThreadId={focusedThreadId}
       openThreadId={focusedThreadId}

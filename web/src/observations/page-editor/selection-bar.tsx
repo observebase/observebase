@@ -15,6 +15,7 @@ import {
   ItalicIcon,
   LinkIcon,
   MessageSquarePlusIcon,
+  PencilIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -31,7 +32,7 @@ import { useEditorValue } from "./use-editor-value"
 
 const gap = 8
 const notSavedText =
-  "This text is not saved yet, so a comment has nothing to point at. Try again when the page is saved."
+  "This text is not saved yet, so nothing can point at it. Try again when the page is saved."
 
 const startsWithDomain = /^[\w-]+(\.[\w-]+)+([/?#:]|$)/
 
@@ -125,7 +126,7 @@ function OpenBar({
   onDismiss: () => void
   onLeave: () => void
 }) {
-  const { page, canComment } = usePageScreen()
+  const { page, canComment, onSuggest } = usePageScreen()
   const mayAsk = useAgentInfo().data?.available === true && canComment
   const bar = usePlaceAbove(editor, selection)
   const [isLinking, setIsLinking] = useState(false)
@@ -172,6 +173,12 @@ function OpenBar({
       surface: blockSurfaceId(block.id),
     })
     onDismiss()
+  }
+
+  async function suggest() {
+    const words = await wordsOnBlock(page)
+    if (words === null) toast.error(notSavedText)
+    else onSuggest(words.block)
   }
 
   return (
@@ -238,6 +245,12 @@ function OpenBar({
             >
               <MessageSquarePlusIcon aria-hidden="true" />
               Comment
+            </Button>
+          ) : null}
+          {canComment ? (
+            <Button variant="ghost" size="sm" onClick={() => void suggest()}>
+              <PencilIcon aria-hidden="true" />
+              Suggest
             </Button>
           ) : null}
           {mayAsk ? (

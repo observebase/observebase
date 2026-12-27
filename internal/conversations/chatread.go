@@ -214,6 +214,16 @@ func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) er
 	return nil
 }
 
+func (s *Service) mayAnswerWaiting(ctx context.Context, by auth.Principal, row dbsqlc.ReadWaitingQuestionsRow, sharedRun bool) (bool, error) {
+	switch {
+	case row.AgentKind != AgentKindA2A:
+		return row.RequestedByKind == string(by.Kind) && row.RequestedByID.String() == by.ID, nil
+	case sharedRun:
+		return s.mayRunA2A(ctx, by, row.AgentID)
+	}
+	return true, nil
+}
+
 func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, agentChat pgtype.UUID, messages []ChatMessage) error {
 	if len(messages) == 0 {
 		return nil
@@ -232,17 +242,12 @@ func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, ag
 	}
 	asked := make(map[pgtype.UUID]*WaitingQuestion, len(rows))
 	for _, row := range rows {
-		if row.AgentKind != AgentKindA2A && (row.RequestedByKind != string(by.Kind) || row.RequestedByID.String() != by.ID) {
-			continue
+		may, err := s.mayAnswerWaiting(ctx, by, row, agentChat.Valid || automated[row.ThreadID])
+		if err != nil {
+			return err
 		}
-		if (agentChat.Valid || automated[row.ThreadID]) && row.AgentKind == AgentKindA2A {
-			may, err := s.mayRunA2A(ctx, by, row.AgentID)
-			if err != nil {
-				return err
-			}
-			if !may {
-				continue
-			}
+		if !may {
+			continue
 		}
 		asked[row.ThreadID] = &WaitingQuestion{Agent: Responder{Kind: row.AgentKind, ID: row.AgentID.String(), Name: row.AgentName}, Text: row.Text}
 	}

@@ -207,6 +207,9 @@ export function ConversationBody({
       row.entry.message.automated?.trigger !== "run_now"
   )
   const live = liveRuns(messages)
+  const asking = messages.findLast(
+    ({ question }) => question?.state === "open" && question.can_answer
+  )
   const drawn = (message: ChatMessage) => (
     <ChatMessageRow
       key={message.id}
@@ -311,6 +314,7 @@ export function ConversationBody({
                 }
                 panel={panel}
                 run={askedRun}
+                askedBy={asking?.actor.label}
                 state={{
                   active: latest !== undefined && holdsChat(latest),
                   replaying: false,

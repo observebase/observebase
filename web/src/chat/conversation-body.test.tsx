@@ -228,6 +228,26 @@ describe.each(places)("The conversation on $name", (place) => {
     expect(screen.queryByText(/Reading checkout error logs/)).toBeNull()
   })
 
+  it("takes a typed message as the answer, and says so", async () => {
+    const [run, routes] = asking()
+    const api = serve(place, run, {}, routes)
+    const { user } = await renderSignedIn(place.ui)
+    const box = await screen.findByPlaceholderText(
+      "Choose above, or type your answer"
+    )
+    expect(
+      screen.getByText(`Your reply answers ${place.answeredBy}'s question.`)
+    ).toBeVisible()
+    await user.type(box, "the cart{Enter}")
+    await waitFor(() =>
+      expect(api.sent("POST", "/chats/c1/messages")[0]?.body).toMatchObject({
+        body: "the cart",
+      })
+    )
+    expect(api.sent("POST", "/runs")).toHaveLength(0)
+    expect(api.sent("PUT", "/chats/c1/queued-turn")).toHaveLength(0)
+  })
+
   it("goes on under the message that answered", async () => {
     const [run, routes] = asking(
       runQuestion({ state: "answered", reply: "the cart" }),
@@ -240,6 +260,9 @@ describe.each(places)("The conversation on $name", (place) => {
     expect(
       typed.compareDocumentPosition(live) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+    expect(
+      screen.queryByPlaceholderText("Choose above, or type your answer")
+    ).toBeNull()
   })
 
   it("shows the question of a thread under its line and leaves the box free", async () => {

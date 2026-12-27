@@ -593,6 +593,9 @@ describe("Custom agent page", () => {
     expect(calls("POST", `/chats/${own}/messages`)[0]?.body).toMatchObject({
       body: "Is this the same pattern?",
     })
+    expect(Object.values(sessionStorage)).not.toContain(
+      "Is this the same pattern?"
+    )
   })
 
   it("lets a member who cannot view the observation ask, and offers nothing else", async () => {

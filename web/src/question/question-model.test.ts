@@ -71,14 +71,18 @@ describe("A settled question in words", () => {
           state: "answered",
           questions: [whichService, whichPanels],
           answers: [
-            { decide_for_me: true },
-            { choices: ["Error rate", "Latency"], text: "cost" },
+            { choices: [], text: "", decide_for_me: true },
+            {
+              choices: ["Error rate", "Latency"],
+              text: "",
+              decide_for_me: false,
+            },
           ],
         })
       )
     ).toEqual([
       { label: "Service", answer: "Decide for me" },
-      { label: "Panels", answer: "Error rate, Latency, cost" },
+      { label: "Panels", answer: "Error rate, Latency" },
     ])
   })
 

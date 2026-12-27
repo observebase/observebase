@@ -17,6 +17,8 @@ func message(id string, body int, digest string) Message {
 
 func digest(n int) Digest { return Digest{ThreadID: "t", Text: text(n), State: "open"} }
 
+func note(n int) Note { return Note{ID: "n", ObservationID: "o", Kind: "text", Text: text(n)} }
+
 func card(n int) Card { return Card{Kind: "dashboard", ID: "d", Title: "t", Text: text(n)} }
 
 func small() RunInput {
@@ -44,14 +46,14 @@ func TestTheBudgetsAreTheOneTable(t *testing.T) {
 	t.Parallel()
 	want := map[Layer]int{
 		LayerDefinition: 2500, LayerSubject: 2000, LayerCause: 1500, LayerThread: 6000,
-		LayerChat: 4000, LayerSiblings: 1500, LayerReferences: 2500, LayerChanges: 1500,
+		LayerChat: 4000, LayerSiblings: 1500, LayerReferences: 2500, LayerNotes: 4500, LayerChanges: 1500,
 	}
 	for l, n := range want {
 		if Budget(l) != n {
 			t.Errorf("Budget(%s) = %d, want %d", l, Budget(l), n)
 		}
 	}
-	if got, want := CutOrder(), []Layer{LayerChanges, LayerReferences, LayerSiblings, LayerChat, LayerThread}; !reflect.DeepEqual(got, want) {
+	if got, want := CutOrder(), []Layer{LayerChanges, LayerReferences, LayerSiblings, LayerNotes, LayerChat, LayerThread}; !reflect.DeepEqual(got, want) {
 		t.Errorf("CutOrder() = %v, want %v", got, want)
 	}
 }
@@ -88,6 +90,9 @@ func TestEachLayerIsCutToItsOwnBudget(t *testing.T) {
 		{"references", LayerReferences, func(in *RunInput) {
 			in.Layers.References = []Card{card(2000), card(2000)}
 		}, func(l LeftOut) int { return l.References }},
+		{"notes", LayerNotes, func(in *RunInput) {
+			in.Layers.Notes = []Note{note(3000), note(3000)}
+		}, func(l LeftOut) int { return l.Notes }},
 		{"changes", LayerChanges, func(in *RunInput) {
 			in.Layers.Changes = []string{text(1000), text(1000)}
 		}, func(l LeftOut) int { return l.Changes }},
@@ -105,6 +110,16 @@ func TestEachLayerIsCutToItsOwnBudget(t *testing.T) {
 				t.Errorf("left out = %d, want 1", got)
 			}
 		})
+	}
+}
+
+func TestANoteOverTheBudgetIsLeftOutWholeAndTheOthersStay(t *testing.T) {
+	t.Parallel()
+	in := small()
+	in.Layers.Notes = []Note{note(9000), note(1000), note(500)}
+	out := Fit(in, 1<<20)
+	if got := out.Layers.Notes; len(got) != 2 || len(got[0].Text) != 1000 || len(got[1].Text) != 500 || out.LeftOut.Notes != 1 {
+		t.Errorf("notes = %+v, left out %d", got, out.LeftOut.Notes)
 	}
 }
 

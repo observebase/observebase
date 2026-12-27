@@ -10,6 +10,7 @@ const (
 	LayerChat       Layer = "chat"
 	LayerSiblings   Layer = "siblings"
 	LayerReferences Layer = "references"
+	LayerNotes      Layer = "notes"
 	LayerChanges    Layer = "changes"
 )
 
@@ -23,10 +24,11 @@ var budgets = map[Layer]int{
 	LayerChat:       4000,
 	LayerSiblings:   1500,
 	LayerReferences: 2500,
+	LayerNotes:      4500,
 	LayerChanges:    1500,
 }
 
-var cutOrder = []Layer{LayerChanges, LayerReferences, LayerSiblings, LayerChat, LayerThread}
+var cutOrder = []Layer{LayerChanges, LayerReferences, LayerSiblings, LayerNotes, LayerChat, LayerThread}
 
 func Budget(l Layer) int { return budgets[l] }
 
@@ -46,6 +48,7 @@ const (
 	cardFraming       = 16
 	refFraming        = 12
 	lineFraming       = 3
+	noteFraming       = 40
 	definitionFraming = 40
 	wakeFraming       = 110
 )

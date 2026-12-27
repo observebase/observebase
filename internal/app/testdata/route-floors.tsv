@@ -165,6 +165,7 @@ GET	/api/v1/observations/{id}/history	viewer	read
 GET	/api/v1/observations/{id}/rcas	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}	viewer	read
 GET	/api/v1/observations/{id}/rcas/{revision}/public-links	viewer	read
+GET	/api/v1/observations/{id}/suggestions	viewer	read
 GET	/api/v1/observations/{id}/timeline	viewer	read
 GET	/api/v1/outbound-domains	editor	read
 GET	/api/v1/prompts	viewer	read
@@ -259,6 +260,7 @@ POST	/api/v1/blocks/{id}/dashboard	viewer	write
 POST	/api/v1/blocks/{id}/discard	viewer	write
 POST	/api/v1/blocks/{id}/keep	viewer	write
 POST	/api/v1/blocks/{id}/restore	viewer	write
+POST	/api/v1/blocks/{id}/suggestions	viewer	write
 POST	/api/v1/chats	viewer	write
 POST	/api/v1/chats/{id}/archive	viewer	write
 POST	/api/v1/chats/{id}/messages	viewer	write
@@ -364,6 +366,7 @@ POST	/api/v1/runs/{id}/cancel	viewer	write
 POST	/api/v1/runs/{id}/conclude	viewer	write
 POST	/api/v1/runs/{id}/continue	viewer	write
 POST	/api/v1/runs/{id}/observation	viewer	write
+POST	/api/v1/runs/{id}/proposal	viewer	write
 POST	/api/v1/runs/{id}/rerun	viewer	write
 POST	/api/v1/runs/{id}/resume	viewer	write
 POST	/api/v1/runs/{id}/retry	viewer	write
@@ -373,6 +376,9 @@ POST	/api/v1/service-accounts	admin	browser
 POST	/api/v1/service-accounts/{id}/keys	admin	browser
 POST	/api/v1/services	editor	write
 POST	/api/v1/signals/recent	viewer	write
+POST	/api/v1/suggestions/{id}/accept	viewer	write
+POST	/api/v1/suggestions/{id}/reject	viewer	write
+POST	/api/v1/suggestions/{id}/withdraw	viewer	write
 POST	/api/v1/teams	admin	browser
 POST	/api/v1/threads	viewer	write
 POST	/api/v1/threads/{id}/apply	viewer	write

@@ -57,6 +57,7 @@ var (
 	savedKeys         = []string{"title", "kind", "changed", "from_folder_id", "to_folder_id"}
 	serviceKeys       = []string{"title", "changed"}
 	obsKeys           = []string{"title", "from_title", "from_folder_id", "to_folder_id", "revision"}
+	suggestionKeys    = []string{"title", "block_id", "block_kind", "block_title", "suggestion_id", "action"}
 	followUpKeys      = []string{"title", "follow_up_id", "change"}
 	blockKeys         = []string{"title", "block_id", "block_kind", "block_title", "state"}
 	proposalKeys      = []string{"title", "revision", "base_version", "version", "subject"}
@@ -246,6 +247,10 @@ var catalog = map[Action]Spec{
 	"observation.block_discard":   change(CategoryContent, blockKeys),
 	"observation.block_remove":    change(CategoryContent, blockKeys),
 	"observation.version_restore": change(CategoryContent, blockKeys),
+	"observation.change_suggest":  change(CategoryContent, suggestionKeys),
+	"observation.change_accept":   change(CategoryContent, suggestionKeys),
+	"observation.change_reject":   change(CategoryContent, suggestionKeys),
+	"observation.change_withdraw": change(CategoryContent, suggestionKeys),
 	"observation.follow_up":       change(CategoryContent, followUpKeys),
 	"observation.arrange":         change(CategoryContent, arrangeKeys),
 	"observation.edit":            change(CategoryContent, arrangeKeys),
@@ -284,6 +289,7 @@ var catalog = map[Action]Spec{
 	"run.withdraw":                change(CategoryConversation, []string{"finding_id"}),
 	"finding.apply":               change(CategoryConversation, []string{"run_id"}),
 	"finding.save_as_observation": change(CategoryConversation),
+	"finding.propose":             change(CategoryConversation),
 
 	"run.queue":         change(CategoryAgent, runKeys),
 	"run.start":         change(CategoryAgent, runKeys),

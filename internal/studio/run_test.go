@@ -153,6 +153,34 @@ func TestRunNowMakesTheObservationAgainWhenItWasDeleted(t *testing.T) {
 	}
 }
 
+func TestAnObservationMadeAgainStaysInTheFolderOfTheDeletedOne(t *testing.T) {
+	e := newEnv(t)
+	shared := foldertest.Open(t, e.d, "Payments")
+	in := basic("Checkout")
+	in.ObservationFolderID = shared
+	agent := e.create("Ed", in)
+	remake := func(before string) string {
+		t.Helper()
+		var obs pgtype.UUID
+		_ = obs.Scan(before)
+		if err := e.notes.Delete(t.Context(), e.users["Ada"], obs); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.service.RunNow(t.Context(), e.users["Ed"], e.id(agent)); err != nil {
+			t.Fatal(err)
+		}
+		return e.scalar(`SELECT observation_id::text FROM agents WHERE id = $1`, e.id(agent))
+	}
+	second := remake(agent.ObservationID)
+	if second == agent.ObservationID || e.folderOf(second) != shared.String() {
+		t.Errorf("the new observation is in %s, want %s", e.folderOf(second), shared)
+	}
+	e.scalar(`UPDATE folders SET admins_only = true WHERE id = $1 RETURNING id::text`, shared)
+	if third := remake(second); third == second || e.folderOf(third) == shared.String() {
+		t.Error("the new observation went to a folder that the owner can no longer use")
+	}
+}
+
 func TestAStartRefusedByTheRunServiceReachesTheCaller(t *testing.T) {
 	e := newEnv(t)
 	agent := e.create("Ed", basic("Checkout"))

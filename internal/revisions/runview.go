@@ -528,6 +528,7 @@ type runAudience struct {
 	privateAsk    bool
 	thread        pgtype.UUID
 	investigation bool
+	proposed      bool
 }
 
 func audienceOf(row Run) runAudience {
@@ -537,6 +538,7 @@ func audienceOf(row Run) runAudience {
 		privateAsk:    PrivateAsk(row),
 		thread:        row.ThreadMessageID,
 		investigation: row.Investigation,
+		proposed:      row.proposed,
 	}
 }
 
@@ -556,6 +558,8 @@ func (a runAudience) readsTheChat(caller auth.Principal) bool {
 
 func (a runAudience) viewFor(caller auth.Principal, readsThread func() bool) runView {
 	switch {
+	case a.proposed && !a.readsTheChat(caller):
+		return viewRedacted
 	case a.readsTheChat(caller), !a.chat, a.investigation:
 		return viewFull
 	case a.thread.Valid && readsThread():

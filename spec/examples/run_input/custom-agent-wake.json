@@ -78,6 +78,16 @@
       }
     ],
     "references": [],
+    "notes": [
+      {
+        "id": "0b8d2f4a-6c1e-4a7b-9d3f-5e7a9c1b3d5f",
+        "observation_id": "6f1c3e5a-7b9d-4f2e-8a4c-1d3f5b7e9a2c",
+        "kind": "run",
+        "title": "The cart deploy raised checkout p99",
+        "text": "p99 rose from 300 ms to 900 ms within two minutes of the cart deploy.",
+        "written_at": "2026-11-30T09:12:00Z"
+      }
+    ],
     "changes": [
       "1 dashboard changed (Checkout latency: 1 new panel)"
     ]
@@ -90,6 +100,7 @@
     "chat": 0,
     "siblings": 0,
     "references": 0,
+    "notes": 0,
     "changes": 0
   },
   "finish": { "result": "save_answer", "tool": "finish_run" }

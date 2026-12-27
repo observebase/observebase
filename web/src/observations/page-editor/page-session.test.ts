@@ -504,6 +504,34 @@ describe("a save that fails", () => {
     expect(page.session.isSettled).toBe(true)
   })
 
+  it("waits longer after each failure", async () => {
+    const page = open([text("a", "One.")])
+    page.server.failWith = Array.from(
+      { length: 9 },
+      () => new NetworkError("offline")
+    )
+    select(page, find(page, "One"))
+    type(page, "x")
+    const sentAt: number[] = []
+    for (let second = 1; second <= 90; second += 1) {
+      const before = page.server.calls.filter((call) => call === "edit").length
+      await vi.advanceTimersByTimeAsync(1_000)
+      const now = page.server.calls.filter((call) => call === "edit").length
+      if (now > before) sentAt.push(second)
+    }
+    expect(sentAt).toEqual([1, 3, 8, 23, 53, 83])
+  })
+
+  it("saves at least every five seconds while the person keeps typing", async () => {
+    const page = open([text("a", "One.")])
+    select(page, find(page, "One"))
+    for (let count = 0; count < 12; count += 1) {
+      type(page, "x")
+      await vi.advanceTimersByTimeAsync(500)
+    }
+    expect(page.server.requests).toHaveLength(1)
+  })
+
   it("does not add a block twice when only the answer was lost", async () => {
     const page = open([])
     page.server.loseAnswer = true

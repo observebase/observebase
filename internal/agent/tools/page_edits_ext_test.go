@@ -130,3 +130,25 @@ func TestAnEditorWhoLosesAccessDuringTheRunNoLongerEditsThroughIt(t *testing.T) 
 	p.exec(`UPDATE observations SET folder_id = $2 WHERE id = $1`, p.pageID, foldertest.Restricted(t, p.db, "Closed", "sre"))
 	p.wantOnlySuggest(p.editor, p.blockID, 2)
 }
+
+func TestTheToolListStillLimitsARunThatMayEditThePage(t *testing.T) {
+	t.Parallel()
+	p := newAskedPage(t)
+	p.exec(`UPDATE runs SET input = input || '{"scope":{"agent":{"id":"a","asked":true}}}' WHERE id = $1`, p.run.RequestID)
+	p.run.CustomAgent, p.run.Tools = unknownID, []string{"get_observation"}
+	wantCode(t, p.edit(p.editor, p.blockID, 1), tools.CodeToolNotAllowed)
+	p.run.Tools = []string{"update_block"}
+	if o := p.edit(p.editor, p.blockID, 1); o.IsError {
+		t.Errorf("update_block = %s", o.raw)
+	}
+}
+
+func TestARunThatReadRestrictedDataDoesNotWriteItIntoThePage(t *testing.T) {
+	t.Parallel()
+	p := newAskedPage(t)
+	p.exec(`UPDATE runs SET read_restricted = true WHERE id = $1`, p.run.RequestID)
+	wantCode(t, p.edit(p.editor, p.blockID, 1), "restricted_answer")
+	if got := p.text(`SELECT version::text FROM observation_blocks WHERE id = $1`, p.blockID); got != "1" {
+		t.Errorf("the block is at version %s", got)
+	}
+}

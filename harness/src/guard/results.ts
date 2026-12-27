@@ -86,9 +86,28 @@ export function bringsNew(
   return true
 }
 
+type Reads = { reads: number; newChecks: number }
+
+export function noteRead(
+  results: Results,
+  turn: { foundNew: boolean; newChecks: number },
+  tool: string,
+  read: { newCheck: boolean; isError: boolean; content: string }
+): void {
+  if (read.newCheck) {
+    turn.newChecks++
+  } else if (!read.isError && bringsNew(results, tool, read.content)) {
+    turn.foundNew = true
+  }
+}
+
+function onlyNewChecks(turn: Reads): boolean {
+  return turn.reads === turn.newChecks
+}
+
 export function noteTurn(
   results: Results,
-  turn: { foundNew: boolean; progress: boolean; reads: number }
+  turn: Reads & { foundNew: boolean; progress: boolean }
 ): void {
   const readOnly = !turn.progress && turn.reads > 0
   if (turn.progress) {
@@ -98,7 +117,7 @@ export function noteTurn(
   }
   if (turn.foundNew || turn.progress) {
     results.fruitlessTurns = 0
-  } else if (readOnly) {
+  } else if (readOnly && !onlyNewChecks(turn)) {
     results.fruitlessTurns++
   }
 }
@@ -109,7 +128,7 @@ export function readingNudge(
     mode: Mode
     callLimit?: number | undefined
     concludeAsked?: boolean
-    turn: { reads: number }
+    turn: Reads
   },
   nudge: string
 ): string {
@@ -120,7 +139,10 @@ export function readingNudge(
   if (toldToSave || run.turn.reads === 0) {
     return ""
   }
-  if (results.fruitlessTurns === text.fruitlessTurnsToNudge) {
+  if (
+    results.fruitlessTurns === text.fruitlessTurnsToNudge &&
+    !onlyNewChecks(run.turn)
+  ) {
     return text.messageFruitless
   }
   const turns = results.unsavedReadTurns

@@ -268,4 +268,43 @@ describe("the count of fruitless turns", () => {
     turn(guard, "query_range", '{"query":"b"}')
     expect(count(guard)).toBe(1)
   })
+
+  const valid = '{"ok":true,"diagnostics":[]}'
+  const check = (guard: Guard, query: string) =>
+    turn(guard, "lint_query", JSON.stringify({ query }), false, valid)
+
+  it("never stops or nudges a run for checking different queries", () => {
+    const guard = start()
+    const ends = Array.from({ length: 12 }, (_, i) => check(guard, `q${i}`))
+    expect(ends.filter((end) => end.stop !== undefined)).toEqual([])
+    expect(ends.filter((end) => end.nudge.includes("nothing new"))).toEqual([])
+    expect(count(guard)).toBe(0)
+  })
+
+  it("stays as it is over a check, and grows when the check is repeated", () => {
+    const guard = start()
+    for (let i = 0; i < 5; i++) {
+      turn(guard, "query_range", `{"query":"${i}"}`)
+    }
+    expect(check(guard, "a").nudge).toBe("")
+    expect(count(guard)).toBe(5)
+    check(guard, "a")
+    expect(count(guard)).toBe(6)
+  })
+
+  it("lets an investigation that ended for it read on when it is continued", () => {
+    const ended = start(true)
+    for (let i = 0; i < 12; i++) {
+      turn(ended, "query_range", `{"query":"${i}"}`)
+    }
+    expect(ended.state.nothingNew).toBe(true)
+    const guard = new Guard(ended.snapshot(), (name) => toolPhase(name, true))
+    guard.continueRun()
+    const ends = Array.from({ length: 9 }, (_, i) =>
+      turn(guard, "query_range", `{"query":"next${i}"}`)
+    )
+    expect(ends.filter((end) => end.stop !== undefined)).toEqual([])
+    expect(guard.state.turn.answered).toBe(1)
+    expect(guard.state.concludeAsked).toBe(false)
+  })
 })

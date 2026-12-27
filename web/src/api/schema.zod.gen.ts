@@ -273,6 +273,7 @@ const schemaAgentInfo = z.strictObject({ available: z.boolean(), provider: z.nul
 const schemaBuildRefusal = z.strictObject({ error: z.string(), code: z.enum(["build_running","build_empty","build_not_savable"]), message: z.string(), state: z.enum(["none","building","stopped","stopped_empty","stale","kept","moved","committed","proposed","draft"]), allowed_actions: z.array(z.string()), reason: z.enum(["run_not_finished","no_panels","no_stopped_build"]) })
 const schemaAgentBuild = z.strictObject({ request_id: z.string(), dashboard_id: z.nullable(z.string()), base_version: z.nullable(z.number()), saves: z.number(), panels: z.number(), planned_panels: z.number(), spec: z.record(z.string(), z.unknown()), updated_at: z.string() })
 const schemaAnswerSaved = z.strictObject({ observation_id: z.string(), url: z.string(), replayed: z.boolean(), outcome: z.enum(["created","unchanged"]) })
+const schemaAnswerProposed = z.strictObject({ observation_id: z.string(), block_id: z.string(), state: z.enum(["live","requested"]), replayed: z.boolean() })
 const schemaAgentBuildSaved = z.strictObject({ dashboard_id: z.string(), version: z.number(), url: z.string(), replayed: z.boolean() })
 const schemaRunDraft = z.strictObject({ state: z.enum(["open","carried","saved","proposed","discarded"]), summary: z.string(), carried_to: z.nullable(z.string()), version: z.nullable(z.number()), proposal_id: z.nullable(z.string()) })
 const schemaDashboardDraft = z.strictObject({ run_id: z.string(), saves: z.number(), base_version: z.number(), summary: z.string(), panels_changed: z.array(z.string()), can_save: z.nullable(z.enum(["version","proposal"])) })
@@ -828,6 +829,7 @@ export const componentSchemas = {
   BuildRefusal: schemaBuildRefusal,
   AgentBuild: schemaAgentBuild,
   AnswerSaved: schemaAnswerSaved,
+  AnswerProposed: schemaAnswerProposed,
   AgentBuildSaved: schemaAgentBuildSaved,
   RunDraft: schemaRunDraft,
   DashboardDraft: schemaDashboardDraft,
@@ -1301,6 +1303,7 @@ export const responseSchemas = {
   "/runs/{id}/rerun": { post: { 202: schemaAgentRequestEnvelope, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaRunRefusal, schemaError]), 413: schemaError, 422: schemaError, 429: schemaError, 500: schemaError, 503: schemaError } },
   "/runs/{id}/build/save": { post: { 200: z.union([schemaAgentBuildSaved, schemaAgentDraftProposed]), 201: schemaAgentBuildSaved, 202: schemaAgentDraftProposed, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaError, schemaVersionConflict, schemaBuildRefusal, schemaRestrictedContentError]), 500: schemaError } },
   "/runs/{id}/observation": { post: { 200: schemaAnswerSaved, 201: schemaAnswerSaved, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaError, schemaRestrictedContentError]), 500: schemaError } },
+  "/runs/{id}/proposal": { post: { 200: schemaAnswerProposed, 201: schemaAnswerProposed, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: schemaError, 500: schemaError } },
   "/runs/{id}/answer": { get: { 200: schemaFindingEnvelope, 400: schemaError, 401: schemaError, 404: schemaError, 500: schemaError } },
   "/runs/{id}/answer/dashboard": { post: { 201: schemaDashboardWithVersion, 400: schemaError, 401: schemaError, 403: schemaError, 404: schemaError, 409: z.union([schemaError, schemaRestrictedContentError]), 422: schemaValidationError, 500: schemaError } },
   "/runs/{id}/answer/panels/{panel_id}/data": { get: { 200: schemaPanelData, 400: schemaPanelDataError, 401: schemaError, 403: schemaError, 404: schemaPanelDataError, 422: schemaPanelDataError, 429: schemaError, 500: schemaPanelDataError, 502: schemaPanelDataError, 504: schemaPanelDataError } },

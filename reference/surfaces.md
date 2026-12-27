@@ -492,6 +492,7 @@ Every path is under `/api/v1`.
 | `POST /runs/{id}/continue` | `continue_run` | `observebase continue` |
 | `GET /runs/{id}/events` | Planned | `observebase status` |
 | `POST /runs/{id}/observation` | `save_run_answer` | `observebase save-answer` |
+| `POST /runs/{id}/proposal` | Planned | Planned |
 | `POST /runs/{id}/rerun` | `rerun_run` | `observebase rerun` |
 | `POST /runs/{id}/resume` | Planned | `observebase resume` |
 | `POST /runs/{id}/retry` | `retry_run` | `observebase retry` |

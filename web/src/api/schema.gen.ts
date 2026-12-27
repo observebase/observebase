@@ -3261,6 +3261,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeRunAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/answer": {
         parameters: {
             query?: never;
@@ -7918,6 +7936,12 @@ export interface components {
             url: string;
             replayed: boolean;
             outcome: "created" | "unchanged";
+        };
+        AnswerProposed: {
+            observation_id: string;
+            block_id: string;
+            state: "live" | "requested";
+            replayed: boolean;
         };
         AgentBuildSaved: {
             dashboard_id: string;
@@ -20468,6 +20492,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"] | components["schemas"]["RestrictedContentError"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
+    proposeRunAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerProposed"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerProposed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             500: components["responses"]["Internal"];

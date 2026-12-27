@@ -413,6 +413,8 @@ paths:
     $ref: "./paths/runs.yaml#/runs-id-build-save"
   /runs/{id}/observation:
     $ref: "./paths/runs.yaml#/runs-id-observation"
+  /runs/{id}/proposal:
+    $ref: "./paths/runs.yaml#/runs-id-proposal"
   /runs/{id}/answer:
     $ref: "./paths/answer.yaml#/runs-id-answer"
   /runs/{id}/answer/dashboard:
@@ -8283,6 +8285,24 @@ components:
         outcome:
           type: string
           enum: [created, unchanged]
+    AnswerProposed:
+      type: object
+      additionalProperties: false
+      required: [observation_id, block_id, state, replayed]
+      properties:
+        observation_id:
+          type: string
+          format: uuid
+        block_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [live, requested]
+          description: "`requested` until an editor keeps the block."
+        replayed:
+          type: boolean
+          description: True when the answer was already in the observation.
     AgentBuildSaved:
       type: object
       additionalProperties: false

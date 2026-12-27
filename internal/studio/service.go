@@ -255,7 +255,7 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Agen
 	if err != nil {
 		return Agent{}, err
 	}
-	row, err := s.saveNew(ctx, by, observations.CreateInput{Title: checked.name, FolderID: in.ObservationFolderID}, func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error) {
+	row, err := s.saveNew(ctx, by, checked.name, in.ObservationFolderID, func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error) {
 		return s.store.insertIn(ctx, q, by, params, observation, in.BuildNew)
 	}, triggers)
 	if err != nil {
@@ -265,9 +265,9 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Agen
 	return s.one(ctx, by, row)
 }
 
-func (s *Service) saveNew(ctx context.Context, by auth.Principal, observation observations.CreateInput, insert func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error), triggers []dbsqlc.InsertAgentTriggerParams) (dbsqlc.Agent, error) {
+func (s *Service) saveNew(ctx context.Context, by auth.Principal, name string, folder pgtype.UUID, insert func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error), triggers []dbsqlc.InsertAgentTriggerParams) (dbsqlc.Agent, error) {
 	var row dbsqlc.Agent
-	_, err := s.Observations.CreateWith(ctx, by, observation, func(q *dbsqlc.Queries, observation pgtype.UUID) error {
+	_, err := s.Observations.CreateWith(ctx, by, observations.CreateInput{Title: name, FolderID: folder}, func(q *dbsqlc.Queries, observation pgtype.UUID) error {
 		var err error
 		if row, err = insert(q, observation); err != nil {
 			return err

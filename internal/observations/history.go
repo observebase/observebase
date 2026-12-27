@@ -34,6 +34,8 @@ type BlockVersion struct {
 	Kind       Kind
 	State      BlockState
 	Body       json.RawMessage
+	Position   int
+	Width      Width
 	SnapshotID string
 	RunID      string
 	AgentText  bool
@@ -100,6 +102,8 @@ func blockVersionOf(row dbsqlc.ObservationBlockVersion) BlockVersion {
 		Kind:       Kind(row.Kind),
 		State:      BlockState(row.State),
 		Body:       row.Body,
+		Position:   int(row.Position),
+		Width:      Width(row.Width),
 		SnapshotID: row.SnapshotID.String(),
 		RunID:      row.RunID.String(),
 		AgentText:  row.AgentText,

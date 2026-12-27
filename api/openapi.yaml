@@ -16151,7 +16151,7 @@ components:
     ObservationBlockVersion:
       type: object
       additionalProperties: false
-      required: [block_id, version, kind, state, body, snapshot_id, run_id, agent_text, removed, author, created_at]
+      required: [block_id, version, kind, state, body, position, width, snapshot_id, run_id, agent_text, removed, author, created_at]
       properties:
         block_id:
           type: string
@@ -16169,6 +16169,14 @@ components:
           type: object
           additionalProperties: true
           description: The content, in the shape of the block's `body`. For a removal, the content that was removed.
+        position:
+          type: integer
+          minimum: 0
+          description: Where the block was on the page when this version began, from 0. For a removal, the place it was removed from.
+        width:
+          allOf:
+            - $ref: "#/components/schemas/ObservationBlockWidth"
+          description: How wide the block was when this version began.
         snapshot_id:
           type: string
           format: uuid

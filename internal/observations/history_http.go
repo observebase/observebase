@@ -17,6 +17,8 @@ type BlockVersionJSON struct {
 	Kind       string          `json:"kind"`
 	State      string          `json:"state"`
 	Body       json.RawMessage `json:"body"`
+	Position   int             `json:"position"`
+	Width      string          `json:"width"`
 	SnapshotID *string         `json:"snapshot_id"`
 	RunID      *string         `json:"run_id"`
 	AgentText  bool            `json:"agent_text"`
@@ -44,6 +46,8 @@ func HistoryOf(history History) HistoryJSON {
 			Kind:       string(v.Kind),
 			State:      string(v.State),
 			Body:       v.Body,
+			Position:   v.Position,
+			Width:      string(v.Width),
 			SnapshotID: httpapi.OptionalString(v.SnapshotID),
 			RunID:      httpapi.OptionalString(v.RunID),
 			AgentText:  v.AgentText,

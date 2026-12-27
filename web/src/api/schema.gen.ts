@@ -10282,6 +10282,8 @@ export interface components {
             body: {
                 [key: string]: unknown;
             };
+            position: number;
+            width: components["schemas"]["ObservationBlockWidth"];
             snapshot_id: string | null;
             run_id: string | null;
             agent_text: boolean;

@@ -22,6 +22,8 @@ type historyJSON struct {
 		Kind      string         `json:"kind"`
 		State     string         `json:"state"`
 		Body      map[string]any `json:"body"`
+		Position  int            `json:"position"`
+		Width     string         `json:"width"`
 		AgentText bool           `json:"agent_text"`
 		Removed   bool           `json:"removed"`
 		Author    struct {
@@ -213,6 +215,9 @@ func TestARemovedBlockReturnsUnderItsOldIDWhereItWas(t *testing.T) {
 	o := w.create(t, ed, w.general, "Restore", textBlock("one"), textBlock("two"), textBlock("three"))
 	block := w.edit(t, "eve", w.blocks(t, "ed", o.ID)[1], "two, changed")
 	w.drop(t, "eve", block)
+	if removal := w.history(t, "vi", o.ID, "").Versions[0]; !removal.Removed || removal.Position != 1 || removal.Width != "full" {
+		t.Errorf("the removal = %+v", removal)
+	}
 	path := "/api/v1/blocks/" + block.ID + "/restore"
 	wantError(t, w.api.do(t, "vi", http.MethodPost, path, `{"version":3,"to_version":1}`), 403, "forbidden_role", "")
 	wantError(t, w.api.do(t, "ed", http.MethodPost, path, `{"version":2,"to_version":1}`), 409, "version_conflict", "the page changed since you read its history")

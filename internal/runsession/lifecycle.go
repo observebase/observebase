@@ -42,7 +42,7 @@ var (
 		revisions.FailureNoToolCall, revisions.FailureNoFinding, revisions.FailureRefused, revisions.FailureNoFixture, revisions.FailureInternal,
 		revisions.FailureModelCallLimit,
 	}
-	guardFailures = []revisions.FailureCode{revisions.FailureValidationExhausted, revisions.FailureNoProgress, revisions.FailureRestrictedAnswer, revisions.FailureCallCeiling}
+	guardFailures = []revisions.FailureCode{revisions.FailureValidationExhausted, revisions.FailureNoProgress, revisions.FailureNothingNew, revisions.FailureRestrictedAnswer, revisions.FailureCallCeiling}
 )
 
 type endSpec struct {

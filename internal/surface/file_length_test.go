@@ -17,7 +17,7 @@ const maxSourceLines = 800
 var generatedGo = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.$`)
 
 var longSourceFiles = map[string]int{
-	"harness/src/guard/guard.ts":            1090,
+	"harness/src/guard/guard.ts":            1087,
 	"harness/src/run.ts":                    885,
 	"harness/src/triage/sweep.ts":           965,
 	"internal/agent/tools/build.go":         1189,

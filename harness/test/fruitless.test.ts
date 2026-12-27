@@ -100,7 +100,7 @@ describe("reads that find nothing new", () => {
     expect(run.steps).toContain(
       "Saving the answer now: 10 turns of reads in a row found nothing new"
     )
-    expect(run.finish).toMatchObject({ failure_code: "no_progress" })
+    expect(run.finish).toMatchObject({ failure_code: "nothing_new" })
   })
 
   it("end a build after 10 turns", async () => {
@@ -109,7 +109,7 @@ describe("reads that find nothing new", () => {
     expect(run.steps).toContain(
       "Stopped: 10 turns of reads in a row found nothing new"
     )
-    expect(run.finish).toMatchObject({ failure_code: "no_progress" })
+    expect(run.finish).toMatchObject({ failure_code: "nothing_new" })
   })
 
   it("count again from a read that finds something", async () => {
@@ -161,22 +161,28 @@ describe("what counts as new", () => {
 })
 
 describe("the count of fruitless turns", () => {
-  const start = () =>
+  const start = (investigating = false) =>
     Guard.create(
       {
-        mode: "create",
-        agent: agentSettings.parse({}),
-        investigation: false,
-        building: true,
+        mode: investigating ? "investigate" : "create",
+        agent: agentSettings.parse({ loop: investigating }),
+        investigation: investigating,
+        building: !investigating,
       },
       (name) => toolPhase(name, name.startsWith("query"))
     )
-  const turn = (guard: Guard, name: string, input: string, isError = false) => {
+  const turn = (
+    guard: Guard,
+    name: string,
+    input: string,
+    isError = false,
+    content = empty
+  ) => {
     guard.beginTurn({ saves: 0 })
     const call = { name, input }
     guard.settle(call, guard.admit(call), {
       isError,
-      content: empty,
+      content,
       settled: null,
     })
     return guard.endTurn()
@@ -197,6 +203,58 @@ describe("the count of fruitless turns", () => {
       '{"hypotheses":[{"id":"h1","text":"t","status":"open"}]}'
     )
     expect(count(guard)).toBe(0)
+  })
+
+  it("goes on after a restart, with the results it has seen", () => {
+    const guard = start()
+    turn(guard, "query_range", '{"query":"a"}', false, '{"max":3}')
+    turn(guard, "query_range", '{"query":"b"}')
+    guard.restart()
+    turn(guard, "query_range", '{"query":"c"}', false, '{"max":3}')
+    expect(count(guard)).toBe(2)
+  })
+
+  it("keeps its state small and without results or queries", () => {
+    const guard = start()
+    for (let i = 0; i < 2500; i++) {
+      turn(
+        guard,
+        "query_range",
+        `{"query":"secret${i}"}`,
+        false,
+        `{"max":${i}}`
+      )
+      guard.state.reads = {}
+    }
+    const stored = JSON.stringify(guard.state.results)
+    expect(stored.length).toBeLessThan(50_000)
+    expect(stored).not.toMatch(/secret|max|query/)
+  })
+
+  it("reminds a run every 10 turns that it has not saved, and refuses nothing", () => {
+    const guard = start()
+    const reminded = Array.from({ length: 35 }, (_, i) =>
+      turn(guard, "query_range", `{"query":"${i}"}`, false, `{"max":${i}}`)
+    ).flatMap((end, i) => (end.nudge.includes("without a save") ? [i + 1] : []))
+    expect(reminded).toEqual([10, 20, 30])
+  })
+
+  it("lets the call to save a supported cause go before the reminder", () => {
+    const guard = start(true)
+    for (let i = 0; i < 9; i++) {
+      turn(guard, "query_range", `{"query":"${i}"}`, false, `{"max":${i}}`)
+    }
+    guard.seedLedger([
+      {
+        id: "h1",
+        text: "t",
+        status: "supported",
+        evidence: ["e"],
+      },
+    ])
+    const end = turn(guard, "query_range", '{"query":"x"}', false, '{"max":99}')
+    expect(guard.state.results?.unsavedReadTurns).toBe(10)
+    expect(end.nudge).toContain("supported cause")
   })
 
   it("starts over when a run is continued, also from a state stored before the count", () => {

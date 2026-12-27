@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto"
 import { isRecord } from "../narrow"
 import { canonicalJSON } from "./key"
+import * as text from "./text"
+import type { Mode } from "./types"
 
 const maxSeen = 2000
 
@@ -15,10 +17,14 @@ const echoed = new Set([
   "sampled",
 ])
 
-export type Results = { fruitlessTurns: number; seen: string[] }
+export type Results = {
+  fruitlessTurns: number
+  unsavedReadTurns: number
+  seen: string[]
+}
 
 export function noResults(): Results {
-  return { fruitlessTurns: 0, seen: [] }
+  return { fruitlessTurns: 0, unsavedReadTurns: 0, seen: [] }
 }
 
 function parsed(content: string): unknown {
@@ -78,4 +84,47 @@ export function bringsNew(
   }
   results.seen = [...results.seen, key].slice(-maxSeen)
   return true
+}
+
+export function noteTurn(
+  results: Results,
+  turn: { foundNew: boolean; progress: boolean; reads: number }
+): void {
+  const readOnly = !turn.progress && turn.reads > 0
+  if (turn.progress) {
+    results.unsavedReadTurns = 0
+  } else if (readOnly) {
+    results.unsavedReadTurns++
+  }
+  if (turn.foundNew || turn.progress) {
+    results.fruitlessTurns = 0
+  } else if (readOnly) {
+    results.fruitlessTurns++
+  }
+}
+
+export function readingNudge(
+  results: Results,
+  run: {
+    mode: Mode
+    callLimit?: number | undefined
+    concludeAsked?: boolean
+    turn: { reads: number }
+  },
+  nudge: string
+): string {
+  const toldToSave =
+    run.callLimit !== undefined ||
+    run.concludeAsked === true ||
+    nudge === text.messageConclude
+  if (toldToSave || run.turn.reads === 0) {
+    return ""
+  }
+  if (results.fruitlessTurns === text.fruitlessTurnsToNudge) {
+    return text.messageFruitless
+  }
+  const turns = results.unsavedReadTurns
+  return turns > 0 && turns % text.readTurnsToRemind === 0
+    ? text.messageStillReading(turns, run.mode)
+    : ""
 }

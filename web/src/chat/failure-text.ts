@@ -37,6 +37,10 @@ const texts: Record<string, FailureText> = {
     meaning: "The agent stopped making progress.",
     next: retryWithNames,
   },
+  nothing_new: {
+    meaning: "The run ended because its last reads found nothing new.",
+    next: retryWithNames,
+  },
   budget_exhausted: {
     meaning: "The run reached the server's cost limit.",
     next: "Save what was built or continue it, or ask an admin about the limit.",
@@ -244,6 +248,7 @@ const afterStep = new Set([
   "output_limit",
   "no_tool_call",
   "no_progress",
+  "nothing_new",
   "validation_exhausted",
   "check_failed",
   "budget_exhausted",

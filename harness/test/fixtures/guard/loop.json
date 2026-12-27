@@ -47,7 +47,7 @@
         {"check":{"stage":""}},
         {"turn":{"saves":0}},
         {"call":{"name":"list_metrics","input":{"n":10}},"expect":{"verdict":"dispatch"},"result":{}},
-        {"end_turn":{"nudge":"","stage_line":"","stage_step":""}},
+        {"end_turn":{"nudge":"You have read for 10 turns without a save. Keep reading only for what the task still needs, and call save_answer as soon as the evidence answers the question.","stage_line":"","stage_step":""}},
         {"check":{"stage":""}},
         {"turn":{"saves":0}},
         {"call":{"name":"list_metrics","input":{"n":11}},"expect":{"verdict":"dispatch"},"result":{}},

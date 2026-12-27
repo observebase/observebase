@@ -27,6 +27,7 @@ export type FailureCode = (typeof loopFailureCodes)[number]
 export const guardFailureCodes = [
   "validation_exhausted",
   "no_progress",
+  "nothing_new",
   "restricted_answer",
 ] as const
 export type GuardFailureCode = (typeof guardFailureCodes)[number]

@@ -13,7 +13,13 @@ import {
   stageOf,
   statusOpen,
 } from "./loop"
-import { bringsNew, noResults, type Results } from "./results"
+import {
+  bringsNew,
+  noResults,
+  noteTurn,
+  readingNudge,
+  type Results,
+} from "./results"
 import { saveOutcomeOf, saveResult, type StreakKind } from "./save-outcome"
 import * as text from "./text"
 import type {
@@ -373,7 +379,6 @@ export class Guard {
 
   beginSession(building: boolean): void {
     this.state.reads = {}
-    this.results().seen = []
     this.state.window = freshWindow()
     this.state.building = building
   }
@@ -506,7 +511,7 @@ export class Guard {
         stageStep: "",
         notes: [],
         stop: {
-          failure: "no_progress",
+          failure: s.nothingNew ? "nothing_new" : "no_progress",
           step: this.stalledReason(),
           message: "",
         },
@@ -520,12 +525,15 @@ export class Guard {
       }
     }
     nudge = this.loopNudge(nudge)
-    const fruitless = this.fruitlessTurns()
-    if (fruitless === text.fruitlessTurnsToNudge) {
+    const results = this.results()
+    noteTurn(results, s.turn)
+    const reading = readingNudge(results, s, nudge)
+    if (reading !== "") {
       s.counts.nudges++
-      nudge = text.messageFruitless
+      nudge = reading
     }
-    const stop = this.rejectionStop() ?? this.fruitlessStop(fruitless)
+    const stop =
+      this.rejectionStop() ?? this.fruitlessStop(results.fruitlessTurns)
     if (stop !== undefined) {
       return {
         nudge,
@@ -562,17 +570,6 @@ export class Guard {
     return (this.state.results ??= noResults())
   }
 
-  private fruitlessTurns(): number {
-    const { turn } = this.state
-    const results = this.results()
-    if (turn.foundNew || turn.progress) {
-      results.fruitlessTurns = 0
-    } else if (turn.reads > 0) {
-      results.fruitlessTurns++
-    }
-    return results.fruitlessTurns
-  }
-
   private fruitlessStop(turns: number): Stop | undefined {
     const s = this.state
     if (turns < text.maxFruitlessTurns || s.callLimit !== undefined) {
@@ -584,7 +581,7 @@ export class Guard {
       }
       return undefined
     }
-    return { failure: "no_progress", step: text.stepFruitlessStop, message: "" }
+    return { failure: "nothing_new", step: text.stepFruitlessStop, message: "" }
   }
 
   private repairing(): boolean {

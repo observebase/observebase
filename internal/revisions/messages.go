@@ -28,6 +28,7 @@ var failureMessages = map[FailureCode]string{
 	FailureConflict:         "the dashboard changed twice while the agent was revising it",
 	FailureNotFound:         "the dashboard no longer exists",
 	FailureNoProgress:       "the agent stopped making progress",
+	FailureNothingNew:       "the run ended because its last reads found nothing new",
 	FailureBudgetExhausted:  "the run reached the server's cost limit",
 	FailureModelCallLimit:   "the run reached its limit of model calls",
 	FailureDailySpendLimit:  "the agent reached the server's daily spend limit, so the run did not start; it starts again after midnight UTC",

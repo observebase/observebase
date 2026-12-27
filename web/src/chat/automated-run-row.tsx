@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react"
-import { CalendarClockIcon, ChevronDownIcon, QuoteIcon } from "lucide-react"
+import {
+  CalendarClockIcon,
+  ChevronDownIcon,
+  MessageSquareIcon,
+} from "lucide-react"
 
 import { AuthorMark } from "@/components/author-mark"
 import { announcePaneOpening } from "@/components/dock/dock-focus"
@@ -124,7 +128,7 @@ export function AutomatedRunRow({
             className="-ml-2 text-muted-foreground"
             onClick={() => onAsk(runId)}
           >
-            <QuoteIcon aria-hidden="true" />
+            <MessageSquareIcon aria-hidden="true" />
             Ask about this
           </Button>
         )}

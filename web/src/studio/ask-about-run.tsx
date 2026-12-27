@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { QuoteIcon } from "lucide-react"
+import { MessageSquareIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -23,7 +23,7 @@ export function AskAboutRun({
         "self-start"
       )}
     >
-      <QuoteIcon aria-hidden="true" />
+      <MessageSquareIcon aria-hidden="true" />
       Ask about this run
     </Link>
   )

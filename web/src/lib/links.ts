@@ -75,14 +75,6 @@ export function chatThreadLink(chatId: string, threadId: string) {
   } as const
 }
 
-export function agentMessageLink(customAgentId: string, message: string) {
-  return {
-    to: "/agents/custom/$customAgentId",
-    params: { customAgentId },
-    search: { message },
-  } as const
-}
-
 export function agentRunLink(customAgentId: string, threadId: string) {
   return {
     to: "/agents/custom/$customAgentId/runs/$threadId",

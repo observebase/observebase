@@ -271,8 +271,8 @@ func (h *Handler) Register(api auth.Routes) {
 	api.GET("/observations", auth.RoleViewer, auth.Read, h.list)
 	api.GET("/observations/:id", auth.RoleViewer, auth.Read, h.get)
 	api.GET("/observations/:id/timeline", auth.RoleViewer, auth.Read, h.timeline)
-	api.GET("/observations/:id/history", auth.RoleViewer, auth.Read, h.history)
-	api.POST("/observations/:id/history/restore", auth.RoleViewer, auth.Write, h.restorePage)
+	h.registerHistory(api)
+	h.registerSuggestions(api)
 	api.PATCH("/observations/:id", auth.RoleViewer, auth.Write, h.update)
 	api.POST("/observations/:id/move", auth.RoleViewer, auth.Write, h.move)
 	api.DELETE("/observations/:id", auth.RoleViewer, auth.Write, h.remove)
@@ -288,7 +288,6 @@ func (h *Handler) Register(api auth.Routes) {
 	api.PATCH("/blocks/:id", auth.RoleViewer, auth.Write, h.updateBlock)
 	api.DELETE("/blocks/:id", auth.RoleViewer, auth.Write, h.removeBlock)
 	api.POST("/blocks/:id/keep", auth.RoleViewer, auth.Write, h.keepBlock)
-	api.POST("/blocks/:id/restore", auth.RoleViewer, auth.Write, h.restoreBlock)
 	api.POST("/blocks/:id/discard", auth.RoleViewer, auth.Write, h.discardBlock)
 	api.GET("/snapshots/:id", auth.RoleViewer, auth.Read, h.snapshot)
 }

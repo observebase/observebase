@@ -471,6 +471,7 @@ WHERE b.id = $1 AND v.block_id = b.id
   AND v.author_kind = $2 AND v.author_id = $3
   AND v.origin IS NOT DISTINCT FROM $4::text AND v.origin_client IS NOT DISTINCT FROM $5::text
   AND v.edited_by_run IS NULL
+  AND NOT EXISTS (SELECT 1 FROM observation_suggestions s WHERE s.block_id = v.block_id AND s.accepted_version = v.version)
 `
 
 type ExtendBlockVersionParams struct {
@@ -706,7 +707,10 @@ func (q *Queries) LatestBlockVersion(ctx context.Context, blockID pgtype.UUID) (
 }
 
 const listBlockVersions = `-- name: ListBlockVersions :many
-SELECT v.workspace_id, v.observation_id, v.block_id, v.version, v.kind, v.state, v.body, v.position, v.width, v.height, v.snapshot_id, v.run_id, v.agent_text, v.removed, v.author_kind, v.author_id, v.author_name, v.origin, v.origin_client, v.edited_by_run, v.created_at FROM observation_block_versions v
+SELECT v.workspace_id, v.observation_id, v.block_id, v.version, v.kind, v.state, v.body, v.position, v.width, v.height, v.snapshot_id, v.run_id, v.agent_text, v.removed, v.author_kind, v.author_id, v.author_name, v.origin, v.origin_client, v.edited_by_run, v.created_at, s.author_kind AS suggested_by_kind, s.author_id AS suggested_by_id, s.author_name AS suggested_by_name,
+  s.origin AS suggested_origin, s.origin_client AS suggested_origin_client, s.run_id AS suggested_by_run
+FROM observation_block_versions v
+LEFT JOIN observation_suggestions s ON s.block_id = v.block_id AND s.accepted_version = v.version
 WHERE v.observation_id = $1
   AND (v.state = 'live' OR $2::boolean OR EXISTS (
     SELECT 1 FROM observation_block_versions first
@@ -728,7 +732,17 @@ type ListBlockVersionsParams struct {
 	RowLimit      int32
 }
 
-func (q *Queries) ListBlockVersions(ctx context.Context, arg ListBlockVersionsParams) ([]ObservationBlockVersion, error) {
+type ListBlockVersionsRow struct {
+	ObservationBlockVersion ObservationBlockVersion
+	SuggestedByKind         pgtype.Text
+	SuggestedByID           pgtype.UUID
+	SuggestedByName         pgtype.Text
+	SuggestedOrigin         pgtype.Text
+	SuggestedOriginClient   pgtype.Text
+	SuggestedByRun          pgtype.UUID
+}
+
+func (q *Queries) ListBlockVersions(ctx context.Context, arg ListBlockVersionsParams) ([]ListBlockVersionsRow, error) {
 	rows, err := q.db.Query(ctx, listBlockVersions,
 		arg.ObservationID,
 		arg.CanEdit,
@@ -742,31 +756,37 @@ func (q *Queries) ListBlockVersions(ctx context.Context, arg ListBlockVersionsPa
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ObservationBlockVersion
+	var items []ListBlockVersionsRow
 	for rows.Next() {
-		var i ObservationBlockVersion
+		var i ListBlockVersionsRow
 		if err := rows.Scan(
-			&i.WorkspaceID,
-			&i.ObservationID,
-			&i.BlockID,
-			&i.Version,
-			&i.Kind,
-			&i.State,
-			&i.Body,
-			&i.Position,
-			&i.Width,
-			&i.Height,
-			&i.SnapshotID,
-			&i.RunID,
-			&i.AgentText,
-			&i.Removed,
-			&i.AuthorKind,
-			&i.AuthorID,
-			&i.AuthorName,
-			&i.Origin,
-			&i.OriginClient,
-			&i.EditedByRun,
-			&i.CreatedAt,
+			&i.ObservationBlockVersion.WorkspaceID,
+			&i.ObservationBlockVersion.ObservationID,
+			&i.ObservationBlockVersion.BlockID,
+			&i.ObservationBlockVersion.Version,
+			&i.ObservationBlockVersion.Kind,
+			&i.ObservationBlockVersion.State,
+			&i.ObservationBlockVersion.Body,
+			&i.ObservationBlockVersion.Position,
+			&i.ObservationBlockVersion.Width,
+			&i.ObservationBlockVersion.Height,
+			&i.ObservationBlockVersion.SnapshotID,
+			&i.ObservationBlockVersion.RunID,
+			&i.ObservationBlockVersion.AgentText,
+			&i.ObservationBlockVersion.Removed,
+			&i.ObservationBlockVersion.AuthorKind,
+			&i.ObservationBlockVersion.AuthorID,
+			&i.ObservationBlockVersion.AuthorName,
+			&i.ObservationBlockVersion.Origin,
+			&i.ObservationBlockVersion.OriginClient,
+			&i.ObservationBlockVersion.EditedByRun,
+			&i.ObservationBlockVersion.CreatedAt,
+			&i.SuggestedByKind,
+			&i.SuggestedByID,
+			&i.SuggestedByName,
+			&i.SuggestedOrigin,
+			&i.SuggestedOriginClient,
+			&i.SuggestedByRun,
 		); err != nil {
 			return nil, err
 		}

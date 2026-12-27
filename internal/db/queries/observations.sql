@@ -183,10 +183,14 @@ WHERE b.id = @block_id AND v.block_id = b.id
   AND v.created_at > now() - interval '5 minutes'
   AND v.author_kind = @author_kind AND v.author_id = @author_id
   AND v.origin IS NOT DISTINCT FROM sqlc.narg('origin')::text AND v.origin_client IS NOT DISTINCT FROM sqlc.narg('origin_client')::text
-  AND v.edited_by_run IS NULL;
+  AND v.edited_by_run IS NULL
+  AND NOT EXISTS (SELECT 1 FROM observation_suggestions s WHERE s.block_id = v.block_id AND s.accepted_version = v.version);
 
 -- name: ListBlockVersions :many
-SELECT v.* FROM observation_block_versions v
+SELECT sqlc.embed(v), s.author_kind AS suggested_by_kind, s.author_id AS suggested_by_id, s.author_name AS suggested_by_name,
+  s.origin AS suggested_origin, s.origin_client AS suggested_origin_client, s.run_id AS suggested_by_run
+FROM observation_block_versions v
+LEFT JOIN observation_suggestions s ON s.block_id = v.block_id AND s.accepted_version = v.version
 WHERE v.observation_id = @observation_id
   AND (v.state = 'live' OR @can_edit::boolean OR EXISTS (
     SELECT 1 FROM observation_block_versions first

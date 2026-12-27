@@ -14,7 +14,7 @@ WHERE NOT inbox_superseded(a, @reader_id::uuid)
   AND a.created_at >= now() - interval '30 days'
   AND (a.folder_id = ANY(@folders::uuid[])
     OR (a.folder_id IS NULL AND (@admin::boolean OR (a.actor_kind = @reader_kind::text AND a.actor_id = @reader_id::uuid))))
-  AND (@everything::boolean OR a.type IN ('proposal.opened', 'observation.block_added', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found'))
+  AND (@everything::boolean OR a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found'))
   AND (CASE WHEN @everything::boolean
          THEN n.reason IS NOT NULL OR NOT (a.actor_kind = @reader_kind::text AND a.actor_id = @reader_id::uuid)
          ELSE n.reason = ANY(@reasons::text[])
@@ -40,7 +40,7 @@ FROM (
     AND a.created_at >= now() - interval '30 days'
     AND (a.folder_id = ANY(@folders::uuid[])
       OR (a.folder_id IS NULL AND (@admin::boolean OR (a.actor_kind = @reader_kind::text AND a.actor_id = @reader_id::uuid))))
-    AND a.type IN ('proposal.opened', 'observation.block_added', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found')
+    AND a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found')
     AND n.reason IS NOT NULL
     AND NOT coalesce(st.done, false)
     AND coalesce(st.unread, ic.user_id IS NULL OR (a.xid, a.seq) > (ic.read_xid, ic.read_seq))

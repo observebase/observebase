@@ -207,6 +207,7 @@ Every path is under `/api/v1`.
 | `POST /blocks/{id}/discard` | `discard_block` | `observebase o discard` |
 | `POST /blocks/{id}/keep` | `keep_block` | `observebase o keep` |
 | `POST /blocks/{id}/restore` | Planned | Planned |
+| `POST /blocks/{id}/suggestions` | Planned | Planned |
 | `GET /chats` | `list_chats` | `observebase chats list` |
 | `POST /chats` | `open_chat` | `observebase chats new` |
 | `GET /chats/{id}` | `get_chat` | `observebase chats show` |
@@ -451,6 +452,7 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/reopen` | `reopen_observation` | `observebase o reopen` |
 | `POST /observations/{id}/resolve` | `resolve_observation` | `observebase o resolve` |
 | `POST /observations/{id}/restore` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase trash restore` |
+| `GET /observations/{id}/suggestions` | Planned | Planned |
 | `GET /observations/{id}/timeline` | `get_observation_timeline` | `observebase o timeline` |
 | `GET /outbound-domains` | Human-only: [Administration](#administration) | Planned |
 | `POST /outbound-domains` | Human-only: [Administration](#administration) | Human-only: [Kept in the browser](#kept-in-the-browser) |
@@ -527,6 +529,9 @@ Every path is under `/api/v1`.
 | `GET /signals/suggestions` | Planned | Planned |
 | `GET /snapshots/{id}` | Planned | Planned |
 | `GET /stars` | `list_pinned_dashboards` | `observebase stars` |
+| `POST /suggestions/{id}/accept` | Planned | Planned |
+| `POST /suggestions/{id}/reject` | Planned | Planned |
+| `POST /suggestions/{id}/withdraw` | Planned | Planned |
 | `GET /teams` | Human-only: [Administration](#administration) | `observebase user-groups list` |
 | `POST /teams` | Human-only: [Administration](#administration) | `observebase user-groups create` |
 | `DELETE /teams/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase user-groups delete` |

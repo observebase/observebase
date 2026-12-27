@@ -117,6 +117,25 @@ A block is one item on an observation's page: Markdown, a live panel, a frozen s
 | `discard` | `requested` | `deleted` | `observation.block_discarded` | editor, requester |
 | `remove` | `live` | `deleted` | `observation.block_removed` | editor |
 
+## Observation suggestion
+
+A suggestion is a change to one block of an observation, or its removal, that waits for an editor, returned by `GET /observations/{id}/suggestions` while it is open.
+Accepting a removal is recorded as `observation.block_removed`.
+
+| State | Meaning | Actions |
+| --- | --- | --- |
+| `open` | Waiting for an editor; the block is unchanged. It is out of date once the block has a newer version or is gone. | `accept`, `reject`, `withdraw` |
+| `accepted` | An editor accepted it, and the block was changed or removed. Final. | - |
+| `rejected` | An editor rejected it; the block is unchanged. Final. | - |
+| `withdrawn` | Its author took it back; the block is unchanged. Final. | - |
+
+| Action | From | To | Event | By |
+| --- | --- | --- | --- | --- |
+| `suggest` | - | `open` | `observation.change_suggested` | commenter |
+| `accept` | `open` | `accepted` | `observation.block_updated` | editor |
+| `reject` | `open` | `rejected` | `observation.change_rejected` | editor |
+| `withdraw` | `open` | `withdrawn` | `observation.change_withdrawn` | requester |
+
 ## RCA revision
 
 An RCA revision is one published copy of an observation, returned by `GET /observations/{id}/rcas`; its state is computed on read from the newer revisions and the live public links, never stored.

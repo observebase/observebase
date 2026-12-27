@@ -98,7 +98,7 @@ func (a *Asks) Reply(ctx context.Context, by auth.Principal, threadID pgtype.UUI
 		if err != nil {
 			return Sent{}, fmt.Errorf("read the thread's chat: %w", err)
 		}
-		if err := a.endAskingWhileOff(ctx, by, place.ConversationID, row.ID); err != nil {
+		if err := a.endAskingWhileOff(ctx, by, place.ConversationID, row.ID); err != nil && !errors.Is(err, revisions.ErrUnavailable) {
 			return Sent{}, err
 		}
 	}

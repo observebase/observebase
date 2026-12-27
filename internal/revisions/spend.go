@@ -20,6 +20,14 @@ func WithSettings(settings Settings) Option {
 	return func(s *Service) { s.settings = settings }
 }
 
+func (s *Service) turnedOff(ctx context.Context) bool {
+	if s.settings == nil {
+		return false
+	}
+	workspace, err := s.settings.For(ctx)
+	return err == nil && !workspace.BuiltinAgent
+}
+
 func (s *Service) DailySpendLimit(ctx context.Context) (float64, bool, error) {
 	if s.settings == nil {
 		return 0, false, nil

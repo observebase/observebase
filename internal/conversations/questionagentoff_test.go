@@ -9,6 +9,7 @@ import (
 
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/conversations"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/revisions"
@@ -113,4 +114,85 @@ func TestAReplyInACommentThreadWhileTheBuiltInAgentIsOffIsRefusedAndEndsTheRun(t
 		t.Errorf("the reply = %+v, want it saved with a refusal", got.Message)
 	}
 	w.endedByTheSwitch(t, run)
+}
+
+func TestAnAnswerWhileTheBuiltInAgentIsUnavailableIsRefusedAndTheQuestionStaysOpen(t *testing.T) {
+	t.Parallel()
+	unavailable := map[string]func(w *world, down bool){
+		"no model is offered":         func(w *world, down bool) { w.noModel.Store(down) },
+		"the settings cannot be read": func(w *world, down bool) { w.unread.Store(down) },
+	}
+	answers := map[string]struct {
+		kind   string
+		answer func(t *testing.T, w *world, by auth.Principal, chat string, run pgtype.UUID) error
+	}{
+		"with the card": {"ask", func(t *testing.T, w *world, by auth.Principal, _ string, run pgtype.UUID) error {
+			_, err := w.queue.AnswerQuestions(ctxAs(t, by), run, by, []revisions.QuestionAnswer{{DecideForMe: true}})
+			return err
+		}},
+		"with Conclude": {"investigate", func(t *testing.T, w *world, by auth.Principal, _ string, run pgtype.UUID) error {
+			_, err := w.queue.Conclude(ctxAs(t, by), run, by)
+			return err
+		}},
+		"with a message": {"ask", func(t *testing.T, w *world, by auth.Principal, chat string, _ pgtype.UUID) error {
+			_, err := w.asks.Post(ctxAs(t, by), by, conversations.PostInput{ChatID: id(t, chat), Body: "eu-west"})
+			return err
+		}},
+	}
+	for why, set := range unavailable {
+		for how, tc := range answers {
+			t.Run(why+", "+how, func(t *testing.T) {
+				t.Parallel()
+				w := newWorld(t, true)
+				ed := w.user(t, "ed", auth.RoleEditor)
+				chat, _ := w.privateChat(t, ed)
+				run := id(t, w.postTo(t, "ed", chat, `{"body":"Why is checkout slow?","kind":"`+tc.kind+`"}`, http.StatusCreated).Run.ID)
+				w.runAsks(t, run)
+				messages := w.count(t, `SELECT count(*) FROM messages`)
+
+				set(w, true)
+				if err := tc.answer(t, w, ed, chat, run); !errors.Is(err, revisions.ErrUnavailable) {
+					t.Errorf("the refusal = %v, want %v", err, revisions.ErrUnavailable)
+				}
+				if got := w.replyOf(t, run.String()); got != "input_required|open|" {
+					t.Fatalf("after the refusal the run is %s", got)
+				}
+				if n := w.count(t, `SELECT count(*) FROM messages`); n != messages {
+					t.Errorf("the refused answer left %d messages, want %d", n, messages)
+				}
+
+				set(w, false)
+				if err := tc.answer(t, w, ed, chat, run); err != nil {
+					t.Fatalf("the same answer once the agent is back: %v", err)
+				}
+				if state := w.text(t, `SELECT state FROM runs WHERE id = $1`, run); state != "queued" {
+					t.Errorf("the answered run is %s", state)
+				}
+			})
+		}
+	}
+}
+
+func TestAReplyInACommentThreadWhileTheBuiltInAgentIsUnavailableLeavesTheQuestionOpen(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ada := w.user(t, "ada", auth.RoleEditor)
+	board := w.dashboard(t, ada, w.general, "Checkout")
+	thread, run := w.asked(t, "ada", board, "@observer why is it slow?")
+	w.runAsks(t, run)
+
+	w.noModel.Store(true)
+	got := w.reply(t, "ada", thread, `{"body":"us-east"}`)
+	if got.Message.Run != nil || got.Message.RunRefusal == nil || got.Message.RunRefusal.Code != "agent_unavailable" {
+		t.Errorf("the reply = %+v, want it saved with a refusal", got.Message)
+	}
+	if got := w.replyOf(t, run.String()); got != "input_required|open|" {
+		t.Fatalf("after the refusal the run is %s", got)
+	}
+
+	w.noModel.Store(false)
+	w.reply(t, "ada", thread, `{"body":"us-east"}`)
+	if got := w.replyOf(t, run.String()); got != "queued|answered|us-east" {
+		t.Errorf("after the reply once the agent is back the run is %s", got)
+	}
 }

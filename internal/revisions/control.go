@@ -305,7 +305,7 @@ func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principa
 		return Run{}, s.refusalNow(ctx, row.ID, by, ActionConclude, "")
 	}
 	if State(row.State) == StateInputRequired {
-		if err := s.refuseWhileOff(ctx, row.ID); err != nil {
+		if err := s.refuseWhileUnavailable(ctx, row.ID); err != nil {
 			return Run{}, err
 		}
 	}

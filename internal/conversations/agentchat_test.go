@@ -112,3 +112,22 @@ func TestACustomAgentsSharedChatIsReadOnly(t *testing.T) {
 	wantCode(t, w, "Grace", messagesOf(hidden.String()), `{"body":"hi"}`, http.StatusNotFound, "not_found")
 	w.wantNothingWritten(t)
 }
+
+func TestAMemberWhoCannotViewTheObservationAsksTheAgentButReadsNoneOfItsRuns(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	root := w.user(t, "Root", auth.RoleAdmin)
+	vic := w.user(t, "Vic", auth.RoleViewer)
+	agent, shared := w.customAgent(t, "Watcher", root, w.observation(t, root, w.restricted(t, "Platform", "sre"), "Watcher"))
+
+	chat := w.ownAgentChat(t, "Vic", agent)
+	posted := w.postTo(t, "Vic", chat, `{"body":"What moved overnight?"}`, http.StatusCreated)
+	if posted.Run == nil {
+		t.Fatalf("posted = %+v, want a run", posted)
+	}
+	w.wantPickedRun(t, posted.Run.ID, agent, vic)
+
+	wantStatus(t, w.api.do(t, "Vic", http.MethodGet, messagesOf(chat), ""), http.StatusOK)
+	wantStatus(t, w.api.do(t, "Vic", http.MethodGet, messagesOf(shared.String()), ""), http.StatusNotFound)
+	wantCode(t, w, "Vic", messagesOf(shared.String()), `{"body":"hi"}`, http.StatusNotFound, "not_found")
+}

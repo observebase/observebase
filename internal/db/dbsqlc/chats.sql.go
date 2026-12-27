@@ -96,7 +96,7 @@ SELECT CASE $1::text
   WHEN 'dashboard' THEN EXISTS (SELECT 1 FROM live_dashboards d WHERE d.id = $2::uuid AND d.folder_id = ANY($3::uuid[]))
   WHEN 'observation' THEN EXISTS (SELECT 1 FROM live_observations o WHERE o.id = $2::uuid AND o.folder_id = ANY($3::uuid[]))
   WHEN 'proposal' THEN EXISTS (SELECT 1 FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id WHERE p.id = $2::uuid AND d.folder_id = ANY($3::uuid[]))
-  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = $2::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND ($4::boolean OR (a.owner_kind = $5::text AND a.owner_id = $6::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY($3::uuid[]))))
+  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = $2::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND (a.kind = 'custom' OR $4::boolean OR (a.owner_kind = $5::text AND a.owner_id = $6::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY($3::uuid[]))))
   ELSE false
 END::boolean AS viewable
 `
@@ -614,7 +614,7 @@ LEFT JOIN LATERAL (
   WHERE p.id = c.proposal_id AND pd.folder_id = ANY($1::uuid[])
 ) pr ON true
 LEFT JOIN agents sa ON sa.id = c.agent_id AND sa.owner_id IS NOT NULL
-  AND ($2::boolean OR (sa.owner_kind = $3::text AND sa.owner_id = $4::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY($1::uuid[])))
+  AND ((sa.kind = 'custom' AND sa.deleted_at IS NULL) OR $2::boolean OR (sa.owner_kind = $3::text AND sa.owner_id = $4::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY($1::uuid[])))
 CROSS JOIN LATERAL (SELECT count(*) AS count FROM runs t WHERE t.conversation_id = c.id) turns
 LEFT JOIN LATERAL (
   SELECT run_prompt(t.input, t.message_id)::text AS prompt, t.requested_by_name FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at, t.id LIMIT 1

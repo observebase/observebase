@@ -8,7 +8,7 @@ import type {
 } from "@/comments/thread-queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
 
-import { repliesLine, threadDigest } from "./thread-digest"
+import { threadDigest } from "./thread-digest"
 
 function actor(id: string, label: string) {
   return {
@@ -90,15 +90,13 @@ describe("threadDigest", () => {
       ])
     )
     expect(digest).toMatchObject({
-      threadId: "m1",
-      head: "Ask in a thread",
       title: "Asked Observer",
-      answered: false,
-      replies: 0,
+      state: "working",
+      runId: "r1",
     })
   })
 
-  it("takes the title of an agent's answer and says it asked", () => {
+  it("takes the title and the run of an agent's answer", () => {
     const digest = threadDigest(
       entry([
         message({ id: "m1", body: "Which routes?" }),
@@ -107,46 +105,32 @@ describe("threadDigest", () => {
       ])
     )
     expect(digest).toMatchObject({
-      head: "Ask in a thread · Answer",
       title: "/checkout/pay carries 97% of the 5xx",
-      answered: true,
-      replies: 2,
+      state: "done",
+      runId: "r1",
     })
-    expect(digest === null ? "" : repliesLine(digest)).toBe("2 replies")
   })
 
-  it("keeps the asking head while the agent has not answered, and marks a resolved thread", () => {
-    const digest = threadDigest(
-      entry(
-        [
+  it.each([
+    ["queued", "working"],
+    ["running", "working"],
+    ["failed", "failed"],
+    ["succeeded", "idle"],
+  ] as const)(
+    "reads a %s run asked in a reply without an answer as %s",
+    (status, state) => {
+      const digest = threadDigest(
+        entry([
+          message({ id: "m1", body: "Which routes?" }),
           message({
-            id: "m1",
-            body: "Which routes?\nSecond line",
-            run: { id: "r1", status: "running", assigned_kind: "builtin" },
+            id: "m2",
+            run: { id: "r1", status, assigned_kind: "builtin" },
           }),
-          message({ id: "m2" }),
-        ],
-        { status: "resolved" }
+        ])
       )
-    )
-    expect(digest).toMatchObject({
-      head: "Ask in a thread · Resolved",
-      title: "Asked Observer",
-    })
-  })
-
-  it("says it asked when a reply carries the run", () => {
-    const digest = threadDigest(
-      entry([
-        message({ id: "m1", body: "Which routes?" }),
-        message({
-          id: "m2",
-          run: { id: "r1", status: "running", assigned_kind: "builtin" },
-        }),
-      ])
-    )
-    expect(digest?.head).toBe("Ask in a thread")
-  })
+      expect(digest).toEqual({ title: "Asked Observer", state, runId: "r1" })
+    }
+  )
 
   it("has no digest without a root message", () => {
     expect(threadDigest(entry([message({ id: "m2" })]))).toBeNull()

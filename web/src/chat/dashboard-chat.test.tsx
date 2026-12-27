@@ -145,7 +145,7 @@ describe("DashboardChat", () => {
     expect(screen.queryByText(/This chat is not about/)).toBeNull()
   })
 
-  it("shows a message's thread as a digest card and keeps replies in the thread", async () => {
+  it("shows a message's thread as one line that opens beside the chat on the same page", async () => {
     serve(
       [chat({ id: "c1" })],
       [
@@ -171,10 +171,11 @@ describe("DashboardChat", () => {
     const card = await screen.findByRole("link", {
       name: "Open thread: Retries from one pod",
     })
-    expect(card).toHaveAttribute("href", "/chats/c1/t/m1")
+    const href = expect.stringMatching(/\?tab=chat&chat=c1&open=m1$/) as string
+    expect(card).toHaveAttribute("href", href)
     expect(
       screen.getByRole("link", { name: "Reply in thread" })
-    ).toHaveAttribute("href", "/chats/c1/t/m1")
+    ).toHaveAttribute("href", href)
   })
 
   it("asks from a one-line composer addressed to the agent in this chat", async () => {

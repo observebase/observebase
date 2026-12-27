@@ -16,11 +16,9 @@ import { Discussion, DiscussionFeed } from "./discussion"
 import {
   discussionEntries,
   discussionModel,
-  lastReplyAt,
   messageVerb,
   quotedText,
   threadAllowsReply,
-  threadMessageCount,
   type DiscussionChange,
 } from "./discussion-model"
 import { threadParam } from "./thread-param"
@@ -211,41 +209,6 @@ describe("discussion model", () => {
   })
 })
 
-describe("thread counts", () => {
-  const entry: ThreadWithMessages = {
-    thread: thread({ id: "m1" }),
-    messages: [
-      message({
-        id: "m1",
-        thread_id: "m1",
-        created_at: "2026-12-01T10:00:00Z",
-      }),
-      message({
-        id: "m2",
-        thread_id: "m1",
-        created_at: "2026-12-01T10:05:00Z",
-      }),
-      message({
-        id: "m3",
-        thread_id: "m1",
-        created_at: "2026-12-01T10:09:00Z",
-      }),
-    ],
-  }
-
-  it("counts a thread's messages and finds the last reply", () => {
-    expect(threadMessageCount([entry], "m1")).toBe(3)
-    expect(lastReplyAt([entry], "m1")).toBe("2026-12-01T10:09:00Z")
-  })
-
-  it("has no last reply on a thread with only its root, or an unknown one", () => {
-    const alone = { ...entry, messages: entry.messages.slice(0, 1) }
-    expect(lastReplyAt([alone], "m1")).toBeNull()
-    expect(lastReplyAt([entry], "zz")).toBeNull()
-    expect(threadMessageCount([entry], "zz")).toBe(0)
-  })
-})
-
 describe("Discussion", () => {
   function serveThreads(pages: {
     threads: Thread[]
@@ -334,7 +297,7 @@ describe("Discussion", () => {
       })
     }
 
-    it("shows the root of a block thread with a card and keeps its replies out of the feed", async () => {
+    it("shows the root of a block thread with a line and keeps its replies out of the feed", async () => {
       serveBlockThread()
       const onOpen = vi.fn()
       const onHover = vi.fn()
@@ -360,7 +323,6 @@ describe("Discussion", () => {
       ])
       expect(within(list).queryByText("Done")).toBeNull()
       expect(card).toHaveTextContent("2 replies")
-      expect(card).toHaveTextContent("Grace")
       expect(within(list).queryByText("On Latency")).toBeNull()
       expect(
         within(list).getAllByRole("button", { name: /^Open the thread/ })
@@ -373,7 +335,7 @@ describe("Discussion", () => {
       expect(onOpen).toHaveBeenCalledWith("m1")
     })
 
-    it("shows an agent's answer as an investigation card that opens its thread", async () => {
+    it("shows an agent's answer as a line that opens its thread and tells how the run went", async () => {
       serveApi({
         "GET /threads": {
           threads: [thread({ id: "m5" })],
@@ -404,6 +366,7 @@ describe("Discussion", () => {
           request: fixture(componentSchemas.AgentRequest, {
             id: "r1",
             kind: "investigate",
+            state: "succeeded",
             started_at: "2026-12-01T10:00:00Z",
             finished_at: "2026-12-01T10:02:10Z",
           }),
@@ -424,10 +387,14 @@ describe("Discussion", () => {
       const card = await screen.findByRole("button", {
         name: "Open thread: Payment timed out",
       })
-      await waitFor(() =>
-        expect(card).toHaveTextContent("Investigation · Finding · 2 min 10 s")
-      )
-      expect(card).toHaveTextContent("Added to the observation · 1 reply")
+      expect(card).toHaveAccessibleDescription("Done")
+      act(() => card.focus())
+      expect(
+        await screen.findByText(/^Investigated for 2 min 10 s/)
+      ).toBeVisible()
+      expect(
+        screen.getByText(/^Added to the observation · 1 reply/)
+      ).toBeVisible()
       await user.click(card)
       expect(onOpen).toHaveBeenCalledWith("m5")
     })

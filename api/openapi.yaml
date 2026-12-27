@@ -1991,7 +1991,9 @@ components:
     AgentListItem:
       type: object
       additionalProperties: false
-      required: [id, kind, name, state, owner, last_run, month_cost_usd, month_unpriced_runs, monthly_cap_usd, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
+      description: >-
+        `last_run`, `month_cost_usd`, `month_unpriced_runs` and `monthly_cap_usd` are left out of a custom agent whose observation the caller can't view, unless they own it or are an Admin.
+      required: [id, kind, name, state, owner, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
       properties:
         id:
           type: string
@@ -2121,7 +2123,8 @@ components:
     AgentListTrigger:
       type: object
       additionalProperties: false
-      required: [kind, event, rule, schedule]
+      description: "`event` and `rule` are left out when the caller can't view the agent's observation, unless they own the agent or are an Admin."
+      required: [kind, schedule]
       properties:
         kind:
           type: string
@@ -11164,7 +11167,7 @@ components:
           type: boolean
           nullable: true
           description: >-
-            Whether the caller can ask the agent in its chat: the owner, an Admin or anyone who can view its observation, while it is active.
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
             Null in a list, false for an A2A agent.
         runs:
           type: array
@@ -11191,6 +11194,66 @@ components:
           type: string
           format: date-time
           description: Set on a deleted agent, which is still readable by whoever could read it but can't be changed.
+    CustomAgentSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a custom agent whose observation they can't view.
+        Its instructions, scope, tools, model, budget, cost, observation, shared chat, version and runs are left out.
+      required: [id, name, owner, state, state_reason, state_changed_at, allowed_actions, may_ask, created_at, updated_at, protocol]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Unique ignoring case. The agent's observation carries the same title.
+        owner:
+          $ref: "#/components/schemas/CustomAgentOwner"
+        state:
+          type: string
+          enum: [active, paused, paused_budget, paused_admin, stopped_lost_access, unreachable]
+        state_reason:
+          type: string
+          nullable: true
+          enum: [builtin_agent_off]
+          description: >-
+            `builtin_agent_off` while the built-in agent is off for the workspace.
+            The agent then reads as `paused_admin` and does not run; turning the built-in agent on restores its state.
+        state_changed_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum: [update, pause, resume, run, delete]
+          description: What the caller may do with the agent now.
+        may_ask:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
+            Null in a list, false for an A2A agent.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        protocol:
+          type: string
+          enum: [mcp, a2a]
+          description: >-
+            `mcp` runs on the built-in agent.
+            `a2a` is an outside agent, without instructions, tools, model, effort or budget.
+    CustomAgentView:
+      description: The whole agent for its owner, an Admin and anyone who can view its observation, and a summary for every other member.
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgent"
+        - $ref: "#/components/schemas/CustomAgentSummary"
     PreviewA2ACardRequest:
       type: object
       additionalProperties: false
@@ -11292,7 +11355,7 @@ components:
         custom_agents:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgent"
+            $ref: "#/components/schemas/CustomAgentView"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
         total_count:
@@ -11956,6 +12019,35 @@ components:
         updated_at:
           type: string
           format: date-time
+    CustomAgentTriggerSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a trigger whose agent's observation they can't view.
+        What an event or a rule trigger watches, the trigger's state and its firings are left out.
+      required: [id, agent_id, kind, schedule, next_due_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [event, rule, schedule]
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CustomAgentScheduleFilter"
+          nullable: true
+        next_due_at:
+          type: string
+          format: date-time
+          nullable: true
+    CustomAgentTriggerView:
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgentTrigger"
+        - $ref: "#/components/schemas/CustomAgentTriggerSummary"
     CustomAgentTriggers:
       type: object
       additionalProperties: false
@@ -11964,7 +12056,7 @@ components:
         triggers:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgentTrigger"
+            $ref: "#/components/schemas/CustomAgentTriggerView"
     CreateCustomAgentTriggerRequest:
       type: object
       additionalProperties: false

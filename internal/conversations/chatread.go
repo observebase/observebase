@@ -213,17 +213,6 @@ func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) er
 	return nil
 }
 
-func (s *Service) mayAnswerAgent(ctx context.Context, by auth.Principal, agent pgtype.UUID) (bool, error) {
-	if s.a2a == nil {
-		return false, nil
-	}
-	may, err := s.a2a.MayRunA2A(ctx, by, agent)
-	if err != nil {
-		return false, fmt.Errorf("check who may answer the waiting agent: %w", err)
-	}
-	return may, nil
-}
-
 func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, agentChat pgtype.UUID, messages []ChatMessage) error {
 	if len(messages) == 0 {
 		return nil
@@ -243,7 +232,7 @@ func (s *Service) addWaitingQuestions(ctx context.Context, by auth.Principal, ag
 	asked := make(map[pgtype.UUID]*WaitingQuestion, len(rows))
 	for _, row := range rows {
 		if agentChat.Valid || automated[row.ThreadID] {
-			may, err := s.mayAnswerAgent(ctx, by, row.AgentID)
+			may, err := s.mayRunA2A(ctx, by, row.AgentID)
 			if err != nil {
 				return err
 			}

@@ -749,6 +749,7 @@ export function ObservationPage({
   onThreadChange: (threadId: string | null) => void
 }) {
   const query = useObservation(observationId)
+  const personId = usePersonId()
   const title =
     query.data === undefined
       ? undefined
@@ -761,6 +762,7 @@ export function ObservationPage({
   if (query.data !== undefined)
     return (
       <LoadedObservation
+        key={personId}
         envelope={query.data}
         rca={rca}
         focusedThreadId={focusedThreadId}

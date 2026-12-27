@@ -84,6 +84,7 @@ function server(
       permissions: { comment: true, edit: true, manage: false, create: true },
     })
   const api = fakeApi({
+    "GET /auth/session": { authenticated: true, principal: editorPrincipal },
     "GET /observations/o1": envelope,
     "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
     "GET /threads/mentionable": {
@@ -180,7 +181,7 @@ async function open() {
       <Toaster />
       <Page />
     </>,
-    { url: "/o/o1" }
+    { url: "/o/o1", asksSession: true }
   )
   const field = await screen.findByRole("textbox", { name: "Page" })
   const { editor } = field as HTMLElement & { editor: Editor }

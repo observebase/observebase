@@ -26,6 +26,7 @@ import {
   messagesRoute,
   request,
   root,
+  routes,
   sharedRoutes,
 } from "@/test/thread-fixtures"
 
@@ -302,7 +303,7 @@ describe("ActivityCard", () => {
     const title = "payment timed out after its 13:40 deploy"
     const line = { name: `Open thread: ${title}` }
 
-    function serveThread() {
+    function serveThread(chat = sharedRoutes(request())) {
       const question = {
         id: "m1",
         thread_id: "m1",
@@ -334,7 +335,7 @@ describe("ActivityCard", () => {
         can_comment: true,
       }
       serveApi({
-        ...sharedRoutes(request()),
+        ...chat,
         "GET /chats/c1/messages": ({ url }: Request) =>
           messagesRoute(() => root())({ search: new URL(url).searchParams }),
         "GET /dashboards/d1": envelope,
@@ -450,7 +451,7 @@ describe("ActivityCard", () => {
       "lists the threads of the chat and comes back to the list, %i px wide",
       async (width) => {
         vi.stubGlobal("innerWidth", width)
-        serveThread()
+        serveThread(routes(request()))
         const { user } = renderCard("/d/d1?tab=chat&chat=c1", { view: "chat" })
         await user.click(
           await screen.findByRole("button", { name: "Threads, 1 not resolved" })

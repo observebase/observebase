@@ -346,6 +346,7 @@ export const runBrief = z.object({
             "user",
             "agent",
             "query",
+            "run",
           ]),
           id: z.string().nullish(),
           parent_id: z.string().nullish(),

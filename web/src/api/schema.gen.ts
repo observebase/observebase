@@ -8189,7 +8189,7 @@ export interface components {
             created_at: string;
         };
         ContextRefInput: {
-            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query";
+            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "run";
             id?: string;
             parent_id?: string;
             from?: string;
@@ -8198,7 +8198,7 @@ export interface components {
             query?: string;
         };
         ContextRef: {
-            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "alert";
+            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "run" | "alert";
             id: string | null;
             parent_id: string | null;
             name: string;
@@ -8361,6 +8361,7 @@ export interface components {
         };
         ChatMessage: {
             id: string;
+            chat_id: string;
             kind: string;
             body: string;
             actor: components["schemas"]["Actor"];
@@ -8369,6 +8370,7 @@ export interface components {
             context: components["schemas"]["ContextRef"][];
             wake: components["schemas"]["ChatMessageWake"] | null;
             run_now: boolean;
+            automated: components["schemas"]["AutomatedRun"] | null;
             run: components["schemas"]["ChatMessageRun"] | null;
             thread: components["schemas"]["ChatMessageThread"] | null;
             threads: components["schemas"]["ChatThreadRun"][];
@@ -8390,6 +8392,11 @@ export interface components {
             finished_at: string | null;
             cost_usd: number | null;
             result: string | null;
+        };
+        AutomatedRun: {
+            trigger: "event" | "rule" | "schedule" | "run_now";
+            state: string | null;
+            result_hidden: boolean;
         };
         ChatMessageWake: {
             trigger_id: string;
@@ -10478,6 +10485,8 @@ export interface components {
             body: {
                 [key: string]: unknown;
             };
+            position: number;
+            width: components["schemas"]["ObservationBlockWidth"];
             snapshot_id: string | null;
             run_id: string | null;
             agent_text: boolean;
@@ -26330,7 +26339,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "knowledge" | "service" | "thread";
+                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "run" | "saved_search" | "knowledge" | "service" | "thread";
             };
             cookie?: never;
         };

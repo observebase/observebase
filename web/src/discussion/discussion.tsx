@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -21,8 +20,6 @@ import {
 import { sentence } from "@/api/errors"
 import { threadKeys } from "@/api/keys"
 import { AuthorStack } from "@/components/author-mark"
-import { scrollParent } from "@/chat/chat-scroll"
-import { ComposerDock } from "@/components/composer-dock"
 import { RoleNote } from "@/components/role-note"
 import { LoadProblem } from "@/components/load-problem"
 import { ScrollPane } from "@/components/scroll-pane"
@@ -52,7 +49,7 @@ import {
   RunAnswer,
   shownAnswer,
 } from "@/conversation/run-answer"
-import { subjectOf } from "@/conversation/send-plan"
+import { subjectOf, type SpotTarget } from "@/conversation/send-plan"
 import {
   participantsLabel,
   threadParticipantsOf,
@@ -66,9 +63,11 @@ import { liveRegionText } from "@/lib/live-region"
 import { cn } from "@/lib/utils"
 
 import { AnchorChip } from "./anchor-chip"
+import { ChangeRow, PageEditsRow } from "./change-rows"
 import {
   discussionEntries,
   discussionModel,
+  foldPageEdits,
   threadAllowsReply,
   quotedText,
   type BlockRef,
@@ -98,6 +97,7 @@ type DiscussionFeedProps = {
     thread?: {
       onOpen: (threadId: string) => void
       onHover: (threadId: string | null) => void
+      onShowWords?: (threadId: string) => void
     }
   }
   messageActions?: (
@@ -116,7 +116,7 @@ type DiscussionFeedProps = {
   gate?: Partial<GateInput>
   notice?: ReactNode
   runningRequestId?: string | undefined
-  layout?: "pane" | "page"
+  about?: { target: SpotTarget; label: string; onRemove: () => void }
   onlyYou?: boolean
 }
 
@@ -214,7 +214,7 @@ export function DiscussionFeed({
   gate,
   notice,
   runningRequestId,
-  layout = "pane",
+  about,
   onlyYou,
 }: DiscussionFeedProps) {
   const { principal } = useRouteContext({ from: "/_authed" })
@@ -338,11 +338,13 @@ export function DiscussionFeed({
   )
   const shown = useMemo(
     () =>
-      entries.filter(
-        (entry) =>
-          entry.kind !== "message" ||
-          ((resolvedShown || !foldedThreads.has(entry.message.thread_id)) &&
-            !answersInCards.has(entry.message.id))
+      foldPageEdits(
+        entries.filter(
+          (entry) =>
+            entry.kind !== "message" ||
+            ((resolvedShown || !foldedThreads.has(entry.message.thread_id)) &&
+              !answersInCards.has(entry.message.id))
+        )
       ),
     [entries, resolvedShown, foldedThreads, answersInCards]
   )
@@ -353,11 +355,6 @@ export function DiscussionFeed({
     `${shown.length}:${shown.at(-1)?.key ?? ""}`,
     list,
     place
-  )
-  const stickPageRef = useCallback(
-    (node: HTMLElement | null) =>
-      stickRef(node === null ? null : scrollParent(node)),
-    [stickRef]
   )
 
   const seen = useRef<Set<string> | null>(null)
@@ -400,19 +397,24 @@ export function DiscussionFeed({
     subject,
     place: threadPlace(posting?.thread.id ?? null, posting?.thread),
     target:
-      anchor === null
-        ? undefined
-        : subject?.kind === "dashboard"
-          ? opensOnPanel
-            ? { panelId: anchor }
-            : undefined
-          : { blockId: anchor },
+      replying === null && about !== undefined
+        ? about.target
+        : anchor === null
+          ? undefined
+          : subject?.kind === "dashboard"
+            ? opensOnPanel
+              ? { panelId: anchor }
+              : undefined
+            : { blockId: anchor },
     gate: gateInput,
     users,
     replyToId: replying?.id,
     ...(draft === undefined ? {} : { draft }),
     runningRequestId,
-    onSent: () => setReplyingTo(null),
+    onSent: () => {
+      setReplyingTo(null)
+      if (replying === null) about?.onRemove()
+    },
   })
   const { field } = model
   useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(
@@ -621,29 +623,22 @@ export function DiscussionFeed({
                 </EntryFrame>
               )
             }
-            const { change } = entry
-            const { subject } = change
+            if (entry.kind === "edits") {
+              return (
+                <PageEditsRow
+                  key={entry.key}
+                  changes={entry.changes}
+                  at={entry.at}
+                  onSelect={changes?.onSelect}
+                />
+              )
+            }
             return (
-              <EntryFrame
+              <ChangeRow
                 key={entry.key}
-                avatar={markOf(change.actor)}
-                who={change.actor.label}
-                acting={actingLine(change.actor)}
-                verb={change.verb}
-                at={change.at}
-                panel={
-                  subject === null
-                    ? undefined
-                    : {
-                        title: subject.title,
-                        onSelect: () => changes?.onSelect(subject.id),
-                      }
-                }
-              >
-                {change.detail === null ? null : (
-                  <EntryMeta>{change.detail}</EntryMeta>
-                )}
-              </EntryFrame>
+                change={entry.change}
+                onSelect={changes?.onSelect}
+              />
             )
           })}
         </ol>
@@ -697,7 +692,19 @@ export function DiscussionFeed({
       notice={notice}
       contextChips={
         replying === null
-          ? []
+          ? about === undefined
+            ? []
+            : [
+                {
+                  id: "about",
+                  label: `About ${about.label}`,
+                  removeLabel: "Write about the whole page",
+                  onRemove: () => {
+                    about.onRemove()
+                    model.field.current?.focus()
+                  },
+                },
+              ]
           : [
               {
                 id: "replying",
@@ -739,18 +746,6 @@ export function DiscussionFeed({
       {liveRegionText(announcement.text, announcement.count)}
     </p>
   )
-
-  if (layout === "page") {
-    return (
-      <div className="flex min-h-full flex-1 flex-col items-center">
-        <div ref={stickPageRef} className="w-full max-w-[820px] flex-1">
-          <div className="-mx-4">{body}</div>
-        </div>
-        <ComposerDock>{composer}</ComposerDock>
-        {status}
-      </div>
-    )
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

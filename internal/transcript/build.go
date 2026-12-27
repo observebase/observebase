@@ -135,7 +135,7 @@ func (b *Builder) Build(ctx context.Context, q Reads, src Source) (RunInput, err
 	if err := b.cards(ctx, q, src, reader, &in); err != nil {
 		return RunInput{}, err
 	}
-	if err := b.place(ctx, q, src, cause, &in); err != nil {
+	if err := b.place(ctx, q, src, cause, levels, &in); err != nil {
 		return RunInput{}, err
 	}
 	if in.Layers.Definition.Kind == KindCustomAgent && src.AgentID.Valid {
@@ -239,7 +239,7 @@ func subjectRef(ctx context.Context, q Reads, conversation pgtype.UUID) (objects
 	return objects.Ref{Kind: kind, ID: uuidText(row.SubjectID)}, nil
 }
 
-func (b *Builder) place(ctx context.Context, q Reads, src Source, cause Cause, in *RunInput) error {
+func (b *Builder) place(ctx context.Context, q Reads, src Source, cause Cause, levels folders.Levels, in *RunInput) error {
 	before := cause.Message.CreatedAt
 	if src.CreatedAt.After(before) {
 		before = src.CreatedAt
@@ -253,7 +253,7 @@ func (b *Builder) place(ctx context.Context, q Reads, src Source, cause Cause, i
 	if in.Layers.Chat, err = ReadChat(ctx, q, place); err != nil {
 		return err
 	}
-	siblings, err := ReadSiblings(ctx, q, SiblingRequest{Place: place, TriggerID: src.TriggerID})
+	siblings, err := ReadSiblings(ctx, q, SiblingRequest{Place: place, TriggerID: src.TriggerID, Levels: levels, WriteFolders: src.WriteFolders})
 	if err != nil {
 		return err
 	}

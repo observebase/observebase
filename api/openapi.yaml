@@ -8986,13 +8986,13 @@ components:
       properties:
         kind:
           type: string
-          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query]
+          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, run]
         id:
           type: string
           minLength: 1
           maxLength: 200
           description: >-
-            The id of the object: a datasource's `uid`, a service's name, or an agent's `observer`, connection id or service account id.
+            The id of the object: a run's id for a `run` outside private chats, a datasource's `uid`, a service's name, or an agent's `observer`, connection id or service account id.
             Not used by `time_range`.
         parent_id:
           type: string
@@ -9021,7 +9021,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, alert]
+          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, run, alert]
         id:
           type: string
           nullable: true
@@ -9381,7 +9381,7 @@ components:
           description: Removes the chat from the caller's lists, and for a private chat all its runs. `false` brings it back.
         read:
           type: boolean
-          description: true marks the chat read now, false marks it unread.
+          description: true marks the chat read now, false marks it unread. In your chat with a custom agent this covers the agent's own runs too.
         muted:
           type: boolean
           description: Mutes the chat for the caller. The inbox is unchanged.
@@ -9568,11 +9568,15 @@ components:
     ChatMessage:
       type: object
       additionalProperties: false
-      required: [id, kind, body, actor, created_at, edited_at, context, wake, run_now, run, thread, threads, result, reactions]
+      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, threads, result, reactions]
       properties:
         id:
           type: string
           format: uuid
+        chat_id:
+          type: string
+          format: uuid
+          description: The chat that holds the message, which is the custom agent's shared chat for one of its own runs. Read the message's thread with this ID.
         kind:
           type: string
           description: "`run` is a reply a run wrote, `wake` what woke a custom agent, `system` a note from the server."
@@ -9600,6 +9604,11 @@ components:
         run_now:
           type: boolean
           description: True on the `system` message of a manual start.
+        automated:
+          allOf:
+            - $ref: "#/components/schemas/AutomatedRun"
+          nullable: true
+          description: Set in your chat with a custom agent, on a run the agent did for everyone rather than for your question.
         run:
           allOf:
             - $ref: "#/components/schemas/ChatMessageRun"
@@ -9679,6 +9688,24 @@ components:
           type: string
           nullable: true
           description: The one-line result, once the thread has ended.
+    AutomatedRun:
+      type: object
+      additionalProperties: false
+      required: [trigger, state, result_hidden]
+      properties:
+        trigger:
+          type: string
+          enum: [event, rule, schedule, run_now]
+          description: What started the run. `run_now` is a manual start.
+        state:
+          type: string
+          nullable: true
+          description: The run's state. Null when no run was started.
+        result_hidden:
+          type: boolean
+          description: >-
+            True when you can't read the run.
+            The message then has no text, run, thread or reactions.
     ChatMessageWake:
       type: object
       additionalProperties: false
@@ -16460,7 +16487,7 @@ components:
     ObservationBlockVersion:
       type: object
       additionalProperties: false
-      required: [block_id, version, kind, state, body, snapshot_id, run_id, agent_text, removed, author, suggested_by, created_at]
+      required: [block_id, version, kind, state, body, position, width, snapshot_id, run_id, agent_text, removed, author, suggested_by, created_at]
       properties:
         block_id:
           type: string
@@ -16478,6 +16505,14 @@ components:
           type: object
           additionalProperties: true
           description: The content, in the shape of the block's `body`. For a removal, the content that was removed.
+        position:
+          type: integer
+          minimum: 0
+          description: Where the block was on the page when this version began, from 0. For a removal, the place it was removed from.
+        width:
+          allOf:
+            - $ref: "#/components/schemas/ObservationBlockWidth"
+          description: How wide the block was when this version began.
         snapshot_id:
           type: string
           format: uuid

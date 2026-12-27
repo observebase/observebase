@@ -161,8 +161,13 @@ WITH listed AS NOT MATERIALIZED (
       WHERE w.id = l.run_id AND NOT w.input ? 'retry' AND l.thread_id IS NULL AND l.kind = 'run'
         AND f.conversation_id = l.conversation_id AND f.thread_id IS NULL AND f.kind = 'run' AND f.state = 'sent'
     )
+  UNION ALL
+  SELECT l.id, l.kind, l.conversation_id, l.thread_id, l.run_id, l.author_kind, l.author_id, l.author_name, l.origin, l.origin_client,
+    l.body, l.refs, l.created_at, l.edited_at, l.digest, l.resolved_at, l.last_reply_at
+  FROM messages l
+  WHERE l.conversation_id = $6::uuid AND l.thread_id IS NULL AND l.kind IN ('wake', 'system') AND l.state = 'sent'
 )
-SELECT m.id, m.kind, m.author_kind, m.author_id, m.author_name, m.origin, m.origin_client,
+SELECT m.id, m.conversation_id, m.kind, m.author_kind, m.author_id, m.author_name, m.origin, m.origin_client,
   m.body, m.refs, m.created_at, m.edited_at, m.digest, m.resolved_at, m.last_reply_at,
   (m.run_id IS NOT NULL)::boolean AS written_by_run,
   (SELECT count(*) FROM messages x WHERE x.thread_id = m.id AND x.state = 'sent')::integer AS replies,
@@ -194,10 +199,12 @@ type ListChatMessagesParams struct {
 	RowLimit       int32
 	ConversationID pgtype.UUID
 	ThreadID       pgtype.UUID
+	FeedID         pgtype.UUID
 }
 
 type ListChatMessagesRow struct {
 	ID             pgtype.UUID
+	ConversationID pgtype.UUID
 	Kind           string
 	AuthorKind     string
 	AuthorID       pgtype.UUID
@@ -226,6 +233,7 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 		arg.RowLimit,
 		arg.ConversationID,
 		arg.ThreadID,
+		arg.FeedID,
 	)
 	if err != nil {
 		return nil, err
@@ -236,6 +244,7 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 		var i ListChatMessagesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.ConversationID,
 			&i.Kind,
 			&i.AuthorKind,
 			&i.AuthorID,

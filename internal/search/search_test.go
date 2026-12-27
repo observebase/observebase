@@ -351,6 +351,9 @@ func TestSearchFindsAMessageOnlyInASharedConversationOfASubjectTheCallerMayRead(
 	e.message(e.conversation("dashboard", hidden, "shared"), "ledger restricted", "", "{}", "sent")
 	e.message(e.conversation("home", "", "shared"), "ledger home", "", "{}", "sent")
 	page := e.message(e.conversation("observation", observation, "shared"), "ledger page", "", "{}", "sent")
+	feed := e.scalar(`WITH a AS (INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind) VALUES ($1, 'Watcher', 'user', $2, 'Look.', 1, 'custom') RETURNING id)
+INSERT INTO conversations (workspace_id, subject_kind, agent_id, visibility) SELECT $1, 'agent', id, 'shared' FROM a RETURNING id::text`, defaultWorkspace, e.users["Ed"].ID)
+	e.message(feed, "ledger automated run", "", "{}", "sent")
 
 	_, body, raw := e.search("Ed", "q=ledger&kind=comment&limit=50")
 	got := map[string]targetJSON{}

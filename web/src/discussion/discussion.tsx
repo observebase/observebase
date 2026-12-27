@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -20,8 +19,6 @@ import {
 } from "@/activity/timeline-list"
 import { sentence } from "@/api/errors"
 import { AuthorStack } from "@/components/author-mark"
-import { scrollParent } from "@/chat/chat-scroll"
-import { ComposerDock } from "@/components/composer-dock"
 import { RoleNote } from "@/components/role-note"
 import { LoadProblem } from "@/components/load-problem"
 import { ScrollPane } from "@/components/scroll-pane"
@@ -34,7 +31,7 @@ import { Composer } from "@/conversation/composer"
 import { composerChipSelectClass } from "@/conversation/composer-parts"
 import { threadPlace, ungated, type GateInput } from "@/conversation/delivery"
 import { shownAnswer } from "@/conversation/run-answer"
-import { subjectOf } from "@/conversation/send-plan"
+import { subjectOf, type SpotTarget } from "@/conversation/send-plan"
 import {
   participantsLabel,
   threadParticipantsOf,
@@ -82,7 +79,7 @@ type DiscussionFeedProps = {
   gate?: Partial<GateInput>
   notice?: ReactNode
   runningRequestId?: string | undefined
-  layout?: "pane" | "page"
+  about?: { target: SpotTarget; label: string; onRemove: () => void }
   onlyYou?: boolean
 }
 
@@ -130,7 +127,7 @@ export function DiscussionFeed({
   gate,
   notice,
   runningRequestId,
-  layout = "pane",
+  about,
   onlyYou,
 }: DiscussionFeedProps) {
   const { principal } = useRouteContext({ from: "/_authed" })
@@ -270,11 +267,6 @@ export function DiscussionFeed({
     list,
     place
   )
-  const stickPageRef = useCallback(
-    (node: HTMLElement | null) =>
-      stickRef(node === null ? null : scrollParent(node)),
-    [stickRef]
-  )
 
   const seen = useRef<Set<string> | null>(null)
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 })
@@ -316,19 +308,24 @@ export function DiscussionFeed({
     subject,
     place: threadPlace(posting?.thread.id ?? null, posting?.thread),
     target:
-      anchor === null
-        ? undefined
-        : subject?.kind === "dashboard"
-          ? opensOnPanel
-            ? { panelId: anchor }
-            : undefined
-          : { blockId: anchor },
+      replying === null && about !== undefined
+        ? about.target
+        : anchor === null
+          ? undefined
+          : subject?.kind === "dashboard"
+            ? opensOnPanel
+              ? { panelId: anchor }
+              : undefined
+            : { blockId: anchor },
     gate: gateInput,
     users,
     replyToId: replying?.id,
     ...(draft === undefined ? {} : { draft }),
     runningRequestId,
-    onSent: () => setReplyingTo(null),
+    onSent: () => {
+      setReplyingTo(null)
+      if (replying === null) about?.onRemove()
+    },
   })
   const { field } = model
   useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(
@@ -491,7 +488,19 @@ export function DiscussionFeed({
       notice={notice}
       contextChips={
         replying === null
-          ? []
+          ? about === undefined
+            ? []
+            : [
+                {
+                  id: "about",
+                  label: `About ${about.label}`,
+                  removeLabel: "Write about the whole page",
+                  onRemove: () => {
+                    about.onRemove()
+                    model.field.current?.focus()
+                  },
+                },
+              ]
           : [
               {
                 id: "replying",
@@ -533,18 +542,6 @@ export function DiscussionFeed({
       {liveRegionText(announcement.text, announcement.count)}
     </p>
   )
-
-  if (layout === "page") {
-    return (
-      <div className="flex min-h-full flex-1 flex-col items-center">
-        <div ref={stickPageRef} className="w-full max-w-[820px] flex-1">
-          <div className="-mx-4">{body}</div>
-        </div>
-        <ComposerDock>{composer}</ComposerDock>
-        {status}
-      </div>
-    )
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { observebaseKeys } from "@/api/keys"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { Toaster } from "@/components/ui/sonner"
+import { useCanvasTool } from "@/dashboards/canvas-tools"
 import {
   ActionsHost,
   created,
@@ -282,7 +283,7 @@ describe("a panel block", () => {
     expect(
       await screen.findByRole("menuitem", { name: "Delete block" })
     ).toBeVisible()
-    expect(screen.queryByRole("button", { name: "Block actions" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /^Actions for / })).toBeNull()
   })
 
   it("keeps a separate button for a panel that could not be read", async () => {
@@ -293,7 +294,7 @@ describe("a panel block", () => {
     )
     await renderSignedIn(page(), { url: "/o/o1" })
     expect(
-      await screen.findByRole("button", { name: "Block actions" })
+      await screen.findByRole("button", { name: /^Actions for / })
     ).toBeInTheDocument()
   })
 
@@ -449,9 +450,7 @@ describe("a run block", () => {
     await user.click(
       within(section).getByRole("button", { name: "Conclusion" })
     )
-    expect(
-      screen.getByRole("region", { name: /^Checkout latency/ })
-    ).toHaveFocus()
+    expect(screen.getByRole("textbox", { name: "Page" })).toHaveFocus()
     expect(
       within(section).getByRole("button", { name: shown.title })
     ).toBeVisible()
@@ -709,28 +708,87 @@ describe("a run block", () => {
   })
 })
 
-describe("adding blocks", () => {
-  it("adds a text block and reports one that failed", async () => {
+const commenter = {
+  comment: true,
+  edit: false,
+  manage: false,
+  create: false,
+}
+
+async function bar() {
+  return within(await screen.findByRole("toolbar", { name: "Add to the page" }))
+}
+
+describe("suggesting blocks", () => {
+  function suggesting(extra: Record<string, unknown> = {}) {
+    return routes({
+      "GET /observations/o1": envelope(
+        { state: "resolved", allowed_actions: [] },
+        commenter
+      ),
+      ...extra,
+    })
+  }
+
+  it("starts a comment from a block's menu without offering to remove it", async () => {
+    fakeApi({
+      ...suggesting(),
+      "GET /observations/o1": envelope(
+        {
+          allowed_actions: [],
+          blocks: [
+            block({
+              id: "s1",
+              kind: "snapshot",
+              body: {},
+              allowed_actions: [],
+            }),
+          ],
+        },
+        commenter
+      ),
+    })
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
+    await user.click(
+      await screen.findByRole("button", { name: "Block actions" })
+    )
+    const comment = await screen.findByRole("menuitem", { name: "Comment" })
+    expect(screen.queryByRole("menuitem", { name: "Delete block" })).toBeNull()
+    fireEvent.click(comment)
+    expect(useCanvasTool.getState().draft).toMatchObject({
+      ownerId: "s1",
+      tool: "comment",
+    })
+    act(() => useCanvasTool.getState().close())
+  })
+
+  it("suggests text and reports a suggestion that failed", async () => {
     let calls = 0
     const api = fakeApi(
-      blockRoutes([block()], {
+      suggesting({
         "POST /observations/o1/blocks": () =>
           ++calls === 1
             ? problem(502, "bad_gateway")
-            : created({ block: block({ id: "b9", position: 1 }) }),
+            : created({
+                block: block({ id: "b9", position: 1, state: "requested" }),
+              }),
       })
     )
     const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    const row = await screen.findByRole("group", { name: "Add a block" })
-    await user.click(within(row).getByRole("button", { name: "Text" }))
-    const field = screen.getByRole("textbox", { name: "New text block" })
-    await user.type(field, "A note")
+    await user.click((await bar()).getByRole("button", { name: "Text" }))
+    expect(
+      screen.getByText(/A block you suggest waits for an editor/)
+    ).toBeVisible()
+    await user.type(
+      screen.getByRole("textbox", { name: "Suggested text" }),
+      "A note"
+    )
     await user.keyboard("{Control>}{Enter}{/Control}")
     expect(await screen.findByText(/datasource is unavailable/)).toBeVisible()
-    await user.click(screen.getByRole("button", { name: "Add" }))
+    await user.click(screen.getByRole("button", { name: "Suggest" }))
     await waitFor(() =>
       expect(
-        screen.queryByRole("textbox", { name: "New text block" })
+        screen.queryByRole("textbox", { name: "Suggested text" })
       ).toBeNull()
     )
     expect(api.sent("POST", "/observations/o1/blocks").at(-1)?.body).toEqual({
@@ -739,47 +797,32 @@ describe("adding blocks", () => {
     })
   })
 
-  it("keeps a draft text block when closed with Escape", async () => {
-    fakeApi(blockRoutes([block()]))
+  it("keeps the text when closed with Escape, and drops it on Cancel", async () => {
+    fakeApi(suggesting())
     const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    await user.click(await screen.findByRole("button", { name: "Text" }))
+    const text = (await bar()).getByRole("button", { name: "Text" })
+    await user.click(text)
     await user.type(
-      screen.getByRole("textbox", { name: "New text block" }),
+      screen.getByRole("textbox", { name: "Suggested text" }),
       "Draft{Escape}"
     )
-    await user.click(screen.getByRole("button", { name: "Text" }))
-    expect(screen.getByRole("textbox", { name: "New text block" })).toHaveValue(
+    await user.click(text)
+    expect(screen.getByRole("textbox", { name: "Suggested text" })).toHaveValue(
       "Draft"
     )
     await user.click(screen.getByRole("button", { name: "Cancel" }))
-    await user.click(screen.getByRole("button", { name: "Text" }))
-    expect(screen.getByRole("textbox", { name: "New text block" })).toHaveValue(
+    await user.click(text)
+    expect(screen.getByRole("textbox", { name: "Suggested text" })).toHaveValue(
       ""
     )
   })
+})
 
-  it("lets a commenter suggest blocks on a resolved observation", async () => {
-    fakeApi(
-      routes({
-        "GET /observations/o1": envelope(
-          { state: "resolved", allowed_actions: [] },
-          { comment: true, edit: false, manage: false, create: false }
-        ),
-      })
-    )
-    await renderSignedIn(page(), { url: "/o/o1" })
-    expect(
-      await screen.findByRole("group", { name: "Suggest a block" })
-    ).toBeVisible()
-    expect(
-      screen.getByText(/A block you suggest waits for an editor/)
-    ).toBeVisible()
-  })
-
+describe("adding blocks", () => {
   it("opens a data page to gather evidence for the observation", async () => {
     fakeApi(blockRoutes([block()]))
     const { user, router } = await renderSignedIn(page(), { url: "/o/o1" })
-    await user.click(await screen.findByRole("button", { name: "Logs" }))
+    await user.click((await bar()).getByRole("button", { name: "Logs" }))
     await waitFor(() => expect(router.state.location.pathname).toBe("/logs"))
     expect(router.state.location.search).toEqual({ observation: "o1" })
   })
@@ -790,16 +833,17 @@ describe("adding blocks", () => {
         "POST /observations/o1/blocks": problem(429, "too_many_requests"),
       })
     )
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    const row = await screen.findByRole("group", { name: "Add a block" })
-    await user.click(within(row).getByRole("button", { name: "Snapshot" }))
-    await user.click(await screen.findByRole("menuitem", { name: shown.title }))
+    const { user } = await renderSignedIn(withToaster(), { url: "/o/o1" })
+    await user.click((await bar()).getByRole("button", { name: "Panel" }))
+    await user.click(await screen.findByRole("menuitem", { name: /^Snapshot/ }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: shown.title }))
     expect(
       await screen.findByText("Too many requests right now. Try again shortly.")
-    ).toBeVisible()
+    ).toBeInTheDocument()
     expect(api.sent("POST", "/observations/o1/blocks")[0]?.body).toMatchObject({
       kind: "snapshot",
       from_block_id: "p1",
+      position: 1,
     })
   })
 
@@ -839,10 +883,9 @@ describe("adding blocks", () => {
       })
     )
     const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    const row = await screen.findByRole("group", { name: "Add a block" })
-    await user.click(within(row).getByRole("button", { name: "Panel" }))
+    await user.click((await bar()).getByRole("button", { name: "Panel" }))
     await user.click(
-      await screen.findByRole("menuitem", { name: "From a dashboard" })
+      await screen.findByRole("menuitem", { name: /^From a dashboard/ })
     )
     const picker = await screen.findByRole("complementary", {
       name: "Add a panel",
@@ -945,9 +988,10 @@ describe("the block editor", () => {
   it("starts a new query block", async () => {
     fakeApi(blockRoutes([block()]))
     const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    const row = await screen.findByRole("group", { name: "Add a block" })
-    await user.click(within(row).getByRole("button", { name: "Panel" }))
-    await user.click(await screen.findByRole("menuitem", { name: "New query" }))
+    await user.click((await bar()).getByRole("button", { name: "Panel" }))
+    await user.click(
+      await screen.findByRole("menuitem", { name: /^New query/ })
+    )
     expect(
       await screen.findByRole("heading", { name: "New query" })
     ).toBeVisible()

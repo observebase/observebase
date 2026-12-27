@@ -103,3 +103,30 @@ func TestAWaitingRunHoldsOnlyTheQueueOfItsOwnPlace(t *testing.T) {
 		})
 	}
 }
+
+func TestATurnQueuedInTheThreadOfTheFirstMessageLeavesTheOneQueuedInTheChat(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	first := w.start(ada, map[string]any{"prompt": "Why is checkout slow?"})
+	chat, root := first["chat_id"].(string), first["id"].(string)
+	if root != chat {
+		t.Fatalf("the first message %s does not share the id of its chat %s", root, chat)
+	}
+	path := "/chats/" + chat + "/queued-turn"
+	for range 2 {
+		w.want(ada, http.MethodPut, path, map[string]any{"prompt": "Next in the chat"}, http.StatusOK)
+		w.want(ada, http.MethodPut, path, map[string]any{"prompt": "Next in the thread", "thread_id": root}, http.StatusOK)
+	}
+	w.endNext(t)
+	w.startsDue(2, "after the first run ended")
+	for prompt, place := range map[string]string{"Next in the chat": "", "Next in the thread": root} {
+		var thread string
+		if err := w.d.SQLDB(t).QueryRowContext(t.Context(), `SELECT coalesce(r.thread_id::text, '') FROM runs r LEFT JOIN messages m ON m.id = r.message_id WHERE r.conversation_id = $1 AND coalesce(r.input ->> 'prompt', m.body) = $2`, chat, prompt).Scan(&thread); err != nil {
+			t.Fatalf("the run of %q: %v", prompt, err)
+		}
+		if thread != place {
+			t.Errorf("%q runs in thread %q, want %q", prompt, thread, place)
+		}
+	}
+}

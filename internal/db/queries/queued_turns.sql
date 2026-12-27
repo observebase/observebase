@@ -20,7 +20,7 @@ SELECT c.id, sqlc.narg('thread_id')::uuid, 'message', 'queued', CASE WHEN oa.id 
 FROM conversations c
 LEFT JOIN agents oa ON c.owner_kind = 'agent' AND oa.id = c.owner_id AND NOT oa.builtin AND oa.service_account_id IS NOT NULL
 WHERE c.id = @chat_id AND c.visibility = 'private' AND (c.owner_kind = 'user' OR oa.id IS NOT NULL)
-ON CONFLICT (conversation_id, (COALESCE(thread_id, conversation_id))) WHERE state = 'queued' DO UPDATE
+ON CONFLICT (conversation_id, thread_id) WHERE state = 'queued' DO UPDATE
 SET body = EXCLUDED.body, refs = EXCLUDED.refs, author_name = EXCLUDED.author_name, origin = EXCLUDED.origin, model = EXCLUDED.model, effort = EXCLUDED.effort, edited_at = clock_timestamp()
 WHERE messages.due_at IS NULL AND messages.starting_until IS NULL
 RETURNING id;

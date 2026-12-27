@@ -49,7 +49,8 @@ custom-agents:
       - `tools` lists the investigation tools its runs can call besides the built-in ones.
       - `model` must have a price, so that the budget holds. `cost_cap_usd` caps one run, 1 by default, within the server's own limit.
       - `tell_user_ids` and `tell_team_ids` name who is told in their inbox when a run that a trigger started reports a finding. A run started by hand tells no one.
-      - `draft_run_id`, sent alone, creates the agent from a draft of the caller's.
+      - `draft_run_id` creates the agent from a draft of the caller's. Only `observation_folder_id` can go with it.
+      - `observation_folder_id` is the folder for the agent's observation, where the caller needs Edit. Without it the observation goes to the caller's My Dashboards, then General.
       - `build_new` records that the caller chose to add an agent although one already watches the same thing.
 
       With `protocol` `a2a`, an Admin connects an outside agent from its card. Its host must be on the outbound allowlist and https. A private address needs `allow_private`, and on a server that can have several workspaces also a Superuser or `OBSERVEBASE_PRIVATE_NETWORKS`. `secret` is stored encrypted and never returned. Its cost caps are not enforced. A workspace can have 20 A2A agents.

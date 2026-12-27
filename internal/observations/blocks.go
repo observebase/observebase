@@ -1,7 +1,6 @@
 package observations
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -350,14 +349,22 @@ func readerPosition(shown []dbsqlc.ObservationBlock, stored int32) int {
 }
 
 func (s *Service) insertBlock(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, p preparedBlock, state BlockState, by actor.Actor) (dbsqlc.ObservationBlock, error) {
+	position, err := makeRoom(ctx, q, parent.ID, p.kind, p.position)
+	if err != nil {
+		return dbsqlc.ObservationBlock{}, err
+	}
+	row, err := s.putBlock(ctx, q, parent, p, position, state, by, agentWriter(by))
+	if err != nil {
+		return dbsqlc.ObservationBlock{}, err
+	}
+	return row, s.blockChanged(ctx, q, parent, row, by, activity.TypeObservationBlockAdded)
+}
+
+func (s *Service) putBlock(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, p preparedBlock, position int32, state BlockState, by actor.Actor, agentText bool) (dbsqlc.ObservationBlock, error) {
 	if err := s.placeBlock(ctx, q, parent, p.kind, p.body, p.snapshot); err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
 	cols, err := by.Columns()
-	if err != nil {
-		return dbsqlc.ObservationBlock{}, err
-	}
-	position, err := makeRoom(ctx, q, parent.ID, p.kind, p.position)
 	if err != nil {
 		return dbsqlc.ObservationBlock{}, err
 	}
@@ -380,27 +387,12 @@ func (s *Service) insertBlock(ctx context.Context, q *dbsqlc.Queries, parent dbs
 		Origin:        cols.Origin,
 		OriginClient:  cols.Client,
 		RunID:         blockRun(p, cols),
-		AgentText:     agentWriter(by),
+		AgentText:     agentText,
 	})
 	if err != nil {
 		return dbsqlc.ObservationBlock{}, fmt.Errorf("insert observation block: %w", err)
 	}
-	if err := addVersion(ctx, q, row.ID, by); err != nil {
-		return dbsqlc.ObservationBlock{}, err
-	}
-	if err := q.TouchObservation(ctx, parent.ID); err != nil {
-		return dbsqlc.ObservationBlock{}, fmt.Errorf("touch observation: %w", err)
-	}
-	if err := s.reindex(ctx, q, parent, row); err != nil {
-		return dbsqlc.ObservationBlock{}, err
-	}
-	data, err := blockEvent(ctx, q, parent, row)
-	if err != nil {
-		return dbsqlc.ObservationBlock{}, err
-	}
-	data.State = state
-	err = appendEvent(ctx, q, activity.TypeObservationBlockAdded, by, parent.ID, data)
-	return row, err
+	return row, addVersion(ctx, q, row.ID, by)
 }
 
 func makeRoom(ctx context.Context, q *dbsqlc.Queries, observationID pgtype.UUID, kind Kind, requested *int) (int32, error) {
@@ -409,12 +401,27 @@ func makeRoom(ctx context.Context, q *dbsqlc.Queries, observationID pgtype.UUID,
 		return 0, fmt.Errorf("count observation blocks: %w", err)
 	}
 	total := int(counts.Total)
-	if total >= MaxBlocks {
-		return 0, ErrTooManyBlocks
+	counts.Total++
+	if kind == KindPanel || kind == KindSnapshot {
+		counts.Panels++
 	}
-	if (kind == KindPanel || kind == KindSnapshot) && counts.Panels >= MaxPanelBlocks {
-		return 0, ErrTooManyPanels
+	if err := overfull(counts); err != nil {
+		return 0, err
 	}
+	return openGap(ctx, q, observationID, total, requested)
+}
+
+func overfull(counts dbsqlc.CountBlocksRow) error {
+	if counts.Total > MaxBlocks {
+		return ErrTooManyBlocks
+	}
+	if counts.Panels > MaxPanelBlocks {
+		return ErrTooManyPanels
+	}
+	return nil
+}
+
+func openGap(ctx context.Context, q *dbsqlc.Queries, observationID pgtype.UUID, total int, requested *int) (int32, error) {
 	position := httpapi.Int32(clamp(requested, total, total))
 	if int(position) < total {
 		err := q.ShiftBlocks(ctx, dbsqlc.ShiftBlocksParams{ObservationID: observationID, Delta: 1, FromPosition: position, ToPosition: math.MaxInt32})
@@ -477,15 +484,23 @@ func (s *Service) changeBlock(ctx context.Context, by auth.Principal, blockID, r
 		return err
 	}
 	return s.write(ctx, by, located.ObservationID, runID, func(q *dbsqlc.Queries, parent dbsqlc.Observation, abilities folders.Abilities, who actor.Actor) error {
-		current, err := q.BlockByID(ctx, blockID)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return ErrNotFound
-		case err != nil:
-			return fmt.Errorf("lock observation block: %w", err)
+		current, err := currentBlock(ctx, q, blockID)
+		if err != nil {
+			return err
 		}
 		return fn(q, parent, current, abilities, who)
 	})
+}
+
+func currentBlock(ctx context.Context, q *dbsqlc.Queries, blockID pgtype.UUID) (dbsqlc.ObservationBlock, error) {
+	current, err := q.BlockByID(ctx, blockID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return dbsqlc.ObservationBlock{}, ErrNotFound
+	case err != nil:
+		return dbsqlc.ObservationBlock{}, fmt.Errorf("lock observation block: %w", err)
+	}
+	return current, nil
 }
 
 func (s *Service) changeContentBlock(ctx context.Context, by auth.Principal, blockID, runID pgtype.UUID, fn blockFunc) error {
@@ -559,31 +574,9 @@ func (s *Service) UpdateBlock(ctx context.Context, by auth.Principal, blockID pg
 	var who actor.Actor
 	sight := s.access.Sight(by)
 	err := s.changeContentBlock(ctx, by, blockID, in.RunID, func(q *dbsqlc.Queries, parent dbsqlc.Observation, current dbsqlc.ObservationBlock, abilities folders.Abilities, by actor.Actor) error {
-		if err := blockPermit(current, BlockUpdate, abilities, by); err != nil {
-			return err
-		}
-		if err := staleVersion(ctx, q, sight, current, in.Version, abilities, by); err != nil {
-			return err
-		}
-		if err := refuseHeight(Kind(current.Kind), in.Height.Pixels); err != nil {
-			return err
-		}
-		params, err := changedBlock(ctx, q, current, in)
+		row, err := s.changeRow(ctx, q, sight, parent, current, in, abilities, by, agentWriter(by), addOrExtendVersion)
 		if err != nil {
 			return err
-		}
-		params.AgentText = agentWriter(by) && !bytes.Equal(params.Body, current.Body)
-		if err := s.placeBlock(ctx, q, parent, Kind(current.Kind), params.Body, nil); err != nil {
-			return err
-		}
-		row, err := q.UpdateBlock(ctx, params)
-		if err != nil {
-			return fmt.Errorf("update observation block: %w", err)
-		}
-		if !bytes.Equal(row.Body, current.Body) {
-			if err := addOrExtendVersion(ctx, q, row.ID, by); err != nil {
-				return err
-			}
 		}
 		updated, held, who = row, abilities, by
 		return s.blockChanged(ctx, q, parent, row, by, activity.TypeObservationBlockUpdated)
@@ -732,23 +725,23 @@ func (s *Service) DiscardBlock(ctx context.Context, by auth.Principal, blockID p
 func (s *Service) deleteBlock(ctx context.Context, by auth.Principal, blockID pgtype.UUID, action BlockAction, version *int, runID pgtype.UUID, event string) error {
 	sight := s.access.Sight(by)
 	return s.changeBlock(ctx, by, blockID, runID, func(q *dbsqlc.Queries, parent dbsqlc.Observation, current dbsqlc.ObservationBlock, abilities folders.Abilities, by actor.Actor) error {
-		if err := blockPermit(current, action, abilities, by); err != nil {
+		if err := dropRow(ctx, q, sight, current, action, version, abilities, by); err != nil {
 			return err
 		}
-		if version != nil {
-			if err := staleVersion(ctx, q, sight, current, *version, abilities, by); err != nil {
-				return err
-			}
-		}
-		return s.dropBlock(ctx, q, parent, current, BlockMachine.From(action), by, event)
+		return s.blockChanged(ctx, q, parent, current, by, event)
 	})
 }
 
-func (s *Service) dropBlock(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, current dbsqlc.ObservationBlock, from []string, by actor.Actor, event string) error {
-	if err := takeOffPage(ctx, q, current, from, by); err != nil {
+func dropRow(ctx context.Context, q *dbsqlc.Queries, sight *actor.Sight, current dbsqlc.ObservationBlock, action BlockAction, version *int, abilities folders.Abilities, by actor.Actor) error {
+	if err := blockPermit(current, action, abilities, by); err != nil {
 		return err
 	}
-	return s.blockChanged(ctx, q, parent, current, by, event)
+	if version != nil {
+		if err := staleVersion(ctx, q, sight, current, *version, abilities, by); err != nil {
+			return err
+		}
+	}
+	return takeOffPage(ctx, q, current, BlockMachine.From(action), by)
 }
 
 func takeOffPage(ctx context.Context, q *dbsqlc.Queries, current dbsqlc.ObservationBlock, from []string, by actor.Actor) error {
@@ -770,15 +763,29 @@ func takeOffPage(ctx context.Context, q *dbsqlc.Queries, current dbsqlc.Observat
 }
 
 func (s *Service) blockChanged(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock, by actor.Actor, event string) error {
+	if err := s.contentChanged(ctx, q, parent, changed); err != nil {
+		return err
+	}
+	return appendBlockEvent(ctx, q, parent, changed, by, event)
+}
+
+func (s *Service) contentChanged(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock) error {
 	if err := q.TouchObservation(ctx, parent.ID); err != nil {
 		return fmt.Errorf("touch observation: %w", err)
 	}
-	if err := s.reindex(ctx, q, parent, changed); err != nil {
-		return err
+	if inTerms(changed) {
+		return s.reindexTerms(ctx, q, parent)
 	}
+	return nil
+}
+
+func appendBlockEvent(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock, by actor.Actor, event string) error {
 	data, err := blockEvent(ctx, q, parent, changed)
 	if err != nil {
 		return err
+	}
+	if event == activity.TypeObservationBlockAdded {
+		data.State = BlockState(changed.State)
 	}
 	return appendEvent(ctx, q, event, by, parent.ID, data)
 }

@@ -121,6 +121,8 @@ type Input struct {
 	Triggers       []TriggerInput
 	BuildNew       bool
 	A2A            *A2AInput
+
+	ObservationFolderID pgtype.UUID
 }
 
 type Patch struct {

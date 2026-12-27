@@ -321,7 +321,7 @@ func likePattern(query string) string {
 }
 
 func (f ListFilter) where(folderIDs []pgtype.UUID, viewer actor.Actor) (dbsqlc.CountObservationsParams, error) {
-	where := dbsqlc.CountObservationsParams{Folders: folderIDs, FolderID: f.FolderID}
+	where := dbsqlc.CountObservationsParams{Folders: folderIDs, FolderID: f.FolderID, IncludeAgents: f.IncludeAgents}
 	if f.State != "" {
 		where.State = pgtype.Text{String: string(f.State), Valid: true}
 	}
@@ -371,7 +371,7 @@ func (s *Service) list(ctx context.Context, by auth.Principal, filter ListFilter
 	}
 	params := dbsqlc.ListObservationsParams{
 		Folders: where.Folders, FolderID: where.FolderID, State: where.State, TitleQuery: where.TitleQuery,
-		CreatedByID: where.CreatedByID, CreatedByKind: where.CreatedByKind,
+		CreatedByID: where.CreatedByID, CreatedByKind: where.CreatedByKind, IncludeAgents: where.IncludeAgents,
 		Sort: string(sort), Descending: !filter.Ascending, RowLimit: httpapi.Int32(limit), RowOffset: httpapi.Int32(offset),
 	}
 	if after != nil {

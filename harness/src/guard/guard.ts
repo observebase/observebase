@@ -15,6 +15,7 @@ import {
   stageOf,
   statusOpen,
 } from "./loop"
+import { saveOutcomeOf, saveResult, type StreakKind } from "./save-outcome"
 import * as text from "./text"
 import type {
   Admission,
@@ -32,7 +33,6 @@ import type {
   Unchecked,
 } from "./types"
 
-export type StreakKind = "generic" | "length" | "restricted"
 export type Streak = { kind: StreakKind; count: number }
 
 export type Latches = {
@@ -131,7 +131,6 @@ export function toolPhase(name: string, readOnly: boolean): ToolPhase {
 }
 
 const saveFinding = "save_answer"
-const saveResult = "save_result"
 const existingCheckTool = "find_existing"
 
 function freshWindow(): Window {
@@ -303,50 +302,6 @@ const streakStops: Record<StreakKind, StreakStop> = {
       `Stopped: ${text.maxRejectionsInRow} ${text.rejectedThing(mode)} in a row were rejected`,
     message: "",
   },
-}
-
-type SaveOutcome =
-  | {
-      kind: "accepted"
-      as: "built" | "saved" | "finding" | "suggested" | "proposed" | "drafted"
-    }
-  | { kind: "rejected"; streak: StreakKind }
-  | { kind: "neutral" }
-
-function errorCode(content: string): string {
-  try {
-    const parsed: unknown = JSON.parse(content)
-    const code = isRecord(parsed) ? parsed["code"] : undefined
-    return typeof code === "string" ? code : ""
-  } catch {
-    return ""
-  }
-}
-
-export function saveOutcomeOf(result: CallResult): SaveOutcome {
-  if (result.isError) {
-    if (result.settled !== null) {
-      return { kind: "neutral" }
-    }
-    switch (errorCode(result.content)) {
-      case text.codeRestrictedAnswer:
-        return { kind: "rejected", streak: "restricted" }
-      case text.codeFindingTooLong:
-        return { kind: "rejected", streak: "length" }
-    }
-    return { kind: "rejected", streak: "generic" }
-  }
-  switch (result.settled) {
-    case null:
-      return { kind: "accepted", as: "built" }
-    case "finding":
-    case "suggested":
-    case "proposed":
-    case "drafted":
-    case "saved":
-      return { kind: "accepted", as: result.settled }
-  }
-  return { kind: "neutral" }
 }
 
 export class Guard {
@@ -580,7 +535,7 @@ export class Guard {
           return growth === null ? {} : { growth }
         }
       case "save":
-        return this.settleSave(result)
+        return this.settleSave(call.name, result)
     }
     this.settleRead(call, adm, result)
     return {}
@@ -967,13 +922,13 @@ export class Guard {
     }
   }
 
-  private settleSave(result: CallResult): Settled {
+  private settleSave(tool: string, result: CallResult): Settled {
     const s = this.state
     const stage = this.stage()
     if (result.call?.refusal === "one_panel") {
       s.counts.onePanelRefusals++
     }
-    const outcome = saveOutcomeOf(result)
+    const outcome = saveOutcomeOf(tool, result)
     if (outcome.kind === "neutral") {
       s.turn.progress = false
       s.turn.rejected = false
@@ -1013,6 +968,7 @@ export class Guard {
         break
       case "proposed":
       case "drafted":
+      case "card":
         s.window = freshWindow()
         break
       case "built": {

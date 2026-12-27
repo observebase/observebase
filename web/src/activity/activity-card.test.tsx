@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { useThreadLayout } from "@/chat/thread/thread-layout"
 import type { EditorView, PanelsSave } from "@/panel-editor/panel-editor"
 import { RendererLoadError } from "@/panels/renderer-load"
 import type { Dashboard } from "@/spec"
@@ -19,6 +20,14 @@ import { fixture } from "@/test/api-fixtures"
 import { problem, serveApi } from "@/test/api-routes"
 import { renderAuthed } from "@/test/authed-render"
 import { testQueryClient } from "@/test/render"
+import { screenWidth } from "@/test/screen-width"
+import { PanelHost } from "@/test/signed-in"
+import {
+  messagesRoute,
+  request,
+  root,
+  sharedRoutes,
+} from "@/test/thread-fixtures"
 
 import { ActivityCard } from "./activity-card"
 import {
@@ -159,27 +168,35 @@ function renderCard(url: string, props: Partial<CardProps> = {}) {
   const onClose = vi.fn()
   const guardRef = createRef<EditGuard>()
   const view = renderAuthed(
-    <ActivityCard
-      view="activity"
-      dashboardId="d1"
-      apiId="d1"
-      spec={spec}
-      version={5}
-      latestVersion={5}
-      pinned={false}
-      canEdit
-      folder={{ id: "f1", title: "Payments", general: false, personal: false }}
-      canManage
-      madeBy={null}
-      back={undefined}
-      timeRange={{}}
-      selections={null}
-      composerRef={createRef()}
-      guardRef={guardRef}
-      onSelectPanel={vi.fn()}
-      onClose={onClose}
-      {...props}
-    />,
+    <PanelHost>
+      {" "}
+      <ActivityCard
+        view="activity"
+        dashboardId="d1"
+        apiId="d1"
+        spec={spec}
+        version={5}
+        latestVersion={5}
+        pinned={false}
+        canEdit
+        folder={{
+          id: "f1",
+          title: "Payments",
+          general: false,
+          personal: false,
+        }}
+        canManage
+        madeBy={null}
+        back={undefined}
+        timeRange={{}}
+        selections={null}
+        composerRef={createRef()}
+        guardRef={guardRef}
+        onSelectPanel={vi.fn()}
+        onClose={onClose}
+        {...props}
+      />
+    </PanelHost>,
     { path: "/d/$dashboardId/{-$slug}", url }
   )
   return { ...view, onClose, guardRef }
@@ -187,7 +204,10 @@ function renderCard(url: string, props: Partial<CardProps> = {}) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   toast.success.mockReset()
+  useThreadLayout.setState(useThreadLayout.getInitialState())
+  localStorage.clear()
   useActivityStore.setState({
     open: false,
     drafts: {},
@@ -276,6 +296,194 @@ describe("ActivityCard", () => {
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({ tab: "activity" })
     )
+  })
+
+  describe("with an open thread", () => {
+    const title = "payment timed out after its 13:40 deploy"
+    const line = { name: `Open thread: ${title}` }
+
+    function serveThread() {
+      const question = {
+        id: "m1",
+        thread_id: "m1",
+        is_root: true,
+        body: "Why did checkout 5xx jump?",
+        created_at: "2026-12-09T13:41:00Z",
+      }
+      const asked = {
+        threads: [
+          fixture(componentSchemas.Thread, { id: "m1", status: "open" }),
+        ],
+        messages: [
+          fixture(componentSchemas.Message, question),
+          fixture(componentSchemas.Message, {
+            ...question,
+            id: "m2",
+            is_root: false,
+            answer: {
+              finding: fixture(componentSchemas.Finding, {
+                title,
+                agent_request_id: "r1",
+              }),
+              can_save: false,
+              run: null,
+            },
+          }),
+        ],
+        next_cursor: null,
+        can_comment: true,
+      }
+      serveApi({
+        ...sharedRoutes(request()),
+        "GET /chats/c1/messages": ({ url }: Request) =>
+          messagesRoute(() => root())({ search: new URL(url).searchParams }),
+        "GET /dashboards/d1": envelope,
+        "GET /dashboards/d1/revisions": { revisions: [], next_cursor: null },
+        "GET /runs": { requests: [], next_cursor: null, summary: null },
+        "GET /mentionables": { users: [], agents: [] },
+        "GET /threads": asked,
+        "GET /objects/thread/card": {
+          kind: "thread",
+          id: "m1",
+          links: [{ kind: "chat", id: "c1", parent_id: null }],
+        },
+      })
+    }
+
+    const open = "/d/d1?tab=discussion&open=m1"
+
+    it("keeps the discussion open beside it when both panels fit", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      serveThread()
+      const { user, router } = renderCard("/d/d1?tab=discussion", {
+        view: "discussion",
+      })
+      await user.click(await screen.findByRole("button", line))
+      expect(router.state.location.search).toMatchObject({ open: "m1" })
+      const heading = await screen.findByRole("heading", {
+        level: 2,
+        name: title,
+      })
+      await waitFor(() => expect(heading).toHaveFocus())
+      expect(screen.getByRole("list", { name: "Discussion" })).toBeVisible()
+      expect(screen.getByRole("button", line)).toHaveAttribute(
+        "aria-current",
+        "true"
+      )
+      await user.click(screen.getByRole("button", { name: "Close thread" }))
+      await waitFor(() =>
+        expect(router.state.location.search).not.toHaveProperty("open")
+      )
+      expect(screen.getByRole("button", line)).toHaveFocus()
+    })
+
+    it("takes the place of the discussion when they do not fit, and goes back to it", async () => {
+      vi.stubGlobal("innerWidth", 1200)
+      serveThread()
+      const { user } = renderCard(open, { view: "discussion" })
+      expect(
+        await screen.findByRole("heading", { level: 2, name: title })
+      ).toBeVisible()
+      expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
+      await user.click(
+        screen.getByRole("button", { name: "Back to discussion" })
+      )
+      await waitFor(async () =>
+        expect(await screen.findByRole("button", line)).toHaveFocus()
+      )
+    })
+
+    it("moves into the card and back out with an unsent reply", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      serveThread()
+      const { user, router } = renderCard(open, { view: "discussion" })
+      const pane = await screen.findByRole("complementary", { name: title })
+      const reply = await within(pane).findByRole("textbox", {
+        name: "Message",
+      })
+      await user.type(reply, "Hold the release")
+      const { href } = router.state.location
+      await user.click(
+        within(pane).getByRole("button", { name: "Open in same pane" })
+      )
+      const split = screen.getByRole("button", { name: "Open in split pane" })
+      expect(split).toHaveFocus()
+      expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
+      expect(screen.queryByRole("button", { name: "Close thread" })).toBeNull()
+      expect(
+        screen.getByRole("button", { name: "Back to discussion" })
+      ).toBeVisible()
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(
+        "Hold the release"
+      )
+      await user.click(split)
+      expect(
+        screen.getByRole("button", { name: "Open in same pane" })
+      ).toHaveFocus()
+      expect(
+        await screen.findByRole("list", { name: "Discussion" })
+      ).toBeVisible()
+      expect(reply).toHaveValue("Hold the release")
+      expect(reply).toBeVisible()
+      expect(router.state.location.href).toBe(href)
+    })
+
+    it("opens beside the dashboard's chat too", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      serveThread()
+      const { user, router } = renderCard("/d/d1?tab=chat&chat=c1", {
+        view: "chat",
+      })
+      const link = await screen.findByRole("link", line)
+      expect(link).toHaveAttribute("href", "/d/d1?tab=chat&chat=c1&open=m1")
+      await user.click(link)
+      await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ open: "m1" })
+      )
+      expect(
+        await screen.findByRole("complementary", { name: title })
+      ).toBeVisible()
+      expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
+    })
+
+    it("fills the screen on a phone", async () => {
+      vi.stubGlobal("innerWidth", 390)
+      screenWidth(390)
+      serveThread()
+      renderCard(open, { view: "discussion" })
+      const pane = await screen.findByRole("complementary", { name: title })
+      expect(pane).toHaveClass("fixed", "inset-0")
+      expect(
+        within(pane).getByRole("button", { name: "Back to discussion" })
+      ).toBeVisible()
+    })
+
+    it("leaves the thread when the panel turns to another tab", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      serveThread()
+      const { user, router } = renderCard(open, { view: "discussion" })
+      await user.click(await screen.findByRole("tab", { name: "Chat" }))
+      await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ tab: "chat" })
+      )
+      expect(router.state.location.search).not.toHaveProperty("open")
+    })
+
+    it("says so when the thread cannot be seen", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      serveApi({
+        "GET /objects/thread/card": problem(404, "not_found"),
+      })
+      renderCard(open, { view: "discussion" })
+      expect(
+        await screen.findByText(
+          "This thread is not there, or you cannot see it."
+        )
+      ).toBeVisible()
+      expect(
+        screen.getByRole("button", { name: "Back to discussion" })
+      ).toBeVisible()
+    })
   })
 
   it("sends an ask to fix to the composer of the Discussion tab", async () => {

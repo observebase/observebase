@@ -53,6 +53,7 @@ observations:
     summary: List observations, most recently changed first.
     description: >-
       Observations in the folders the caller can see, without their blocks.
+      The observations of custom agents are left out unless `include_agents` is true.
       A `cursor` works only with the default order; use `offset` with any other.
     parameters:
       - name: folder_id
@@ -75,6 +76,12 @@ observations:
         schema:
           type: string
           enum: [me]
+      - name: include_agents
+        in: query
+        description: Whether to list the observations of custom agents too.
+        schema:
+          type: boolean
+          default: false
       - name: sort
         in: query
         schema:

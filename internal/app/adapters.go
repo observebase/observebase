@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -109,6 +110,22 @@ func saveAnswerError(err error) error {
 		return revisions.ErrNotRequester
 	}
 	return err
+}
+
+func proposeAnswerOf(findings *answers.Service, notes *observations.Service) revisions.AnswerProposer {
+	return func(ctx context.Context, by auth.Principal, runID, agentID pgtype.UUID) (revisions.ProposedAnswer, error) {
+		if _, found, err := findings.ForRequest(ctx, by, runID); err != nil || !found {
+			return revisions.ProposedAnswer{}, cmp.Or(err, revisions.ErrNoAnswer)
+		}
+		p, err := notes.ProposeAnswer(ctx, by, runID, agentID)
+		if errors.Is(err, observations.ErrTooManyBlocks) {
+			return revisions.ProposedAnswer{}, revisions.ErrObservationFull
+		}
+		if err != nil {
+			return revisions.ProposedAnswer{}, openObservationError(err)
+		}
+		return revisions.ProposedAnswer{ObservationID: p.ObservationID.String(), BlockID: p.BlockID.String(), State: string(p.State), Replayed: p.Replayed}, nil
+	}
 }
 
 type buildStore struct {

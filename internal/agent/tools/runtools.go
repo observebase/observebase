@@ -126,6 +126,7 @@ const (
 	TargetDashboard
 	TargetObservation
 	TargetOwned
+	TargetPageBlock
 	TargetRun
 	TargetUser
 	TargetEveryDashboard
@@ -141,6 +142,7 @@ type Target struct {
 type WriteScope struct {
 	Created   []string
 	Committed string
+	Editable  string
 }
 
 type writeScopeKey struct{}
@@ -224,7 +226,8 @@ func pinObservationTarget(input json.RawMessage) []Target {
 var writeTargets = map[string]func(json.RawMessage) []Target{
 	nameCreateObservation:    newObject,
 	nameAddBlock:             fieldTarget(TargetObservation, "observation_id"),
-	nameUpdateBlock:          fieldTarget(TargetOwned, "block_id"),
+	nameUpdateBlock:          fieldTarget(TargetPageBlock, "block_id"),
+	nameSuggestBlockChange:   fieldTarget(TargetObservation, "observation_id"),
 	nameArrangeBlocks:        fieldTarget(TargetObservation, "observation_id"),
 	nameKeepBlock:            fieldTarget(TargetOwned, "block_id"),
 	nameDiscardBlock:         fieldTarget(TargetOwned, "block_id"),
@@ -277,6 +280,7 @@ var webActions = map[string]string{
 	nameCreateObservation:    "New observation",
 	nameAddBlock:             "Add a block on the observation page",
 	nameUpdateBlock:          "editing the block on the observation page",
+	nameSuggestBlockChange:   "editing the block on the observation page",
 	nameArrangeBlocks:        "dragging blocks on the observation page",
 	nameKeepBlock:            "Keep on the block",
 	nameDiscardBlock:         "Discard on the block",
@@ -297,7 +301,7 @@ var webActions = map[string]string{
 	nameRenameFolder:         "Rename on the folder's menu",
 	nameSaveSearch:           "Save search on the search page",
 	nameUpdateSavedSearch:    "editing the saved search",
-	nameSuggestKnowledge:     "New entry on the Knowledge page",
+	nameSuggestKnowledge:     "New entry on the Knowledge Base page",
 	nameDiscardProposal:      "Discard on the proposal",
 	nameSetInboxItemDone:     "Done in the inbox",
 	nameRequestCommentAccess: "Request access on the page",
@@ -347,6 +351,8 @@ func targetViolation(run Run, scope WriteScope, target Target, inChat func(runID
 		return objectViolation(run, scope, target.ID)
 	case TargetOwned:
 		return ownedViolation(scope, target.ID)
+	case TargetPageBlock:
+		return pageBlockViolation(scope, target.ID)
 	case TargetRun:
 		return runViolation(run, target.ID, inChat)
 	}
@@ -409,7 +415,8 @@ func (r *Registry) withinWriteScope(ctx context.Context, tool Tool, run Run, inR
 		res.Step = "Refused " + name + ": " + codeOutOfScope
 		return res, false
 	}
-	message := writeScopeViolation(name, run, WriteScopeFrom(ctx), targetsOf(input), r.runInChat(ctx, run))
+	targets := targetsOf(input)
+	message := writeScopeViolation(name, run, r.withEditableBlock(ctx, run, targets), targets, r.runInChat(ctx, run))
 	if message == "" {
 		return Result{}, true
 	}

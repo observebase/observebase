@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils"
 import { SidePanel } from "@/shell/side-panel"
 import { useSidebarStore } from "@/shell/sidebar-store"
 import { TopRowActions } from "@/shell/top-row-actions"
-import { useFoldedByWidth } from "@/shell/use-folded"
+import { useSidebarFolded } from "@/shell/use-folded"
 import { useAskInChat } from "@/chat/ask-again"
 import { useChat } from "@/chat/chats-queries"
 import { useHistoryPanel } from "@/chat/history-store"
@@ -113,7 +113,7 @@ const focusWhereItIs: RefObject<HTMLElement | null> = {
 
 function useRailDocks(): boolean {
   const viewport = useViewportWidth()
-  const folded = useFoldedByWidth()
+  const folded = useSidebarFolded()
   const width = useSidebarStore((state) => state.width)
   const collapsed = useSidebarStore((state) => state.collapsed)
   return railDocks(viewport, shownSidebarWidth({ width, collapsed, folded }))

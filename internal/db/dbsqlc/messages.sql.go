@@ -59,17 +59,6 @@ func (q *Queries) GetDigestRoot(ctx context.Context, id pgtype.UUID) (GetDigestR
 	return i, err
 }
 
-const getPageRoot = `-- name: GetPageRoot :one
-SELECT id FROM messages WHERE conversation_id = $1 AND kind = 'page'
-`
-
-func (q *Queries) GetPageRoot(ctx context.Context, conversationID pgtype.UUID) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, getPageRoot, conversationID)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const getSharedConversation = `-- name: GetSharedConversation :one
 SELECT id FROM conversations
 WHERE visibility = 'shared' AND subject_kind = $1::text
@@ -144,41 +133,6 @@ func (q *Queries) InsertChatTurnMessage(ctx context.Context, arg InsertChatTurnM
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
-}
-
-const insertPageRoot = `-- name: InsertPageRoot :execrows
-INSERT INTO messages (id, conversation_id, kind, state, author_kind, author_id, author_name, origin, origin_client, body, created_at)
-VALUES ($1::uuid, $2::uuid, 'page', 'sent', $3::text, $4::uuid, $5::text,
-  $6::text, $7::text, '', $8::timestamptz)
-ON CONFLICT (conversation_id) WHERE kind = 'page' DO NOTHING
-`
-
-type InsertPageRootParams struct {
-	ID             pgtype.UUID
-	ConversationID pgtype.UUID
-	AuthorKind     string
-	AuthorID       pgtype.UUID
-	AuthorName     string
-	Origin         pgtype.Text
-	OriginClient   pgtype.Text
-	CreatedAt      pgtype.Timestamptz
-}
-
-func (q *Queries) InsertPageRoot(ctx context.Context, arg InsertPageRootParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertPageRoot,
-		arg.ID,
-		arg.ConversationID,
-		arg.AuthorKind,
-		arg.AuthorID,
-		arg.AuthorName,
-		arg.Origin,
-		arg.OriginClient,
-		arg.CreatedAt,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const insertRunReplyMessage = `-- name: InsertRunReplyMessage :one

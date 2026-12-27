@@ -271,8 +271,8 @@ func (h *Handler) Register(api auth.Routes) {
 	api.GET("/observations", auth.RoleViewer, auth.Read, h.list)
 	api.GET("/observations/:id", auth.RoleViewer, auth.Read, h.get)
 	api.GET("/observations/:id/timeline", auth.RoleViewer, auth.Read, h.timeline)
-	api.GET("/observations/:id/history", auth.RoleViewer, auth.Read, h.history)
-	api.POST("/observations/:id/history/restore", auth.RoleViewer, auth.Write, h.restorePage)
+	h.registerHistory(api)
+	h.registerSuggestions(api)
 	api.PATCH("/observations/:id", auth.RoleViewer, auth.Write, h.update)
 	api.POST("/observations/:id/move", auth.RoleViewer, auth.Write, h.move)
 	api.DELETE("/observations/:id", auth.RoleViewer, auth.Write, h.remove)
@@ -283,11 +283,11 @@ func (h *Handler) Register(api auth.Routes) {
 	api.POST("/observations/:id/dashboard", auth.RoleViewer, auth.Write, h.makeObservationDashboard)
 	api.POST("/blocks/:id/dashboard", auth.RoleViewer, auth.Write, h.makeBlockDashboard)
 	api.POST("/observations/:id/blocks", auth.RoleViewer, auth.Write, h.addBlock)
+	api.POST("/observations/:id/edits", auth.RoleViewer, auth.Write, h.editPage)
 	api.PUT("/observations/:id/layout", auth.RoleViewer, auth.Write, h.arrange)
 	api.PATCH("/blocks/:id", auth.RoleViewer, auth.Write, h.updateBlock)
 	api.DELETE("/blocks/:id", auth.RoleViewer, auth.Write, h.removeBlock)
 	api.POST("/blocks/:id/keep", auth.RoleViewer, auth.Write, h.keepBlock)
-	api.POST("/blocks/:id/restore", auth.RoleViewer, auth.Write, h.restoreBlock)
 	api.POST("/blocks/:id/discard", auth.RoleViewer, auth.Write, h.discardBlock)
 	api.GET("/snapshots/:id", auth.RoleViewer, auth.Read, h.snapshot)
 }
@@ -427,7 +427,7 @@ func listFilter(c *gin.Context) (ListFilter, bool) {
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "created_by must be me")
 		return filter, false
 	}
-	return filter, listOrder(c, &filter)
+	return filter, listOrder(c, &filter) && listAgents(c, &filter)
 }
 
 func listOrder(c *gin.Context, filter *ListFilter) bool {
@@ -749,53 +749,6 @@ func (h *Handler) updateBlock(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, blockEnvelopeJSON{Block: BlockOf(b)})
-}
-
-type layoutItemRequest struct {
-	ID     string       `json:"id"`
-	Width  *string      `json:"width"`
-	Height HeightChange `json:"height"`
-}
-
-type layoutRequest struct {
-	Blocks []layoutItemRequest `json:"blocks"`
-}
-
-type layoutJSON struct {
-	Blocks []BlockJSON `json:"blocks"`
-}
-
-func (h *Handler) arrange(c *gin.Context) {
-	id, ok := httpapi.UUIDParam(c, "id")
-	if !ok {
-		return
-	}
-	var req layoutRequest
-	if !httpapi.DecodeBody(c, &req, maxBodyBytes) {
-		return
-	}
-	items := make([]BlockLayout, len(req.Blocks))
-	for i, item := range req.Blocks {
-		blockID, ok := optionalUUID(c, "blocks.id", &item.ID)
-		if !ok {
-			return
-		}
-		items[i] = BlockLayout{ID: blockID, Height: item.Height}
-		if item.Width != nil {
-			width := Width(*item.Width)
-			items[i].Width = &width
-		}
-	}
-	blocks, err := h.service.Arrange(c.Request.Context(), httpapi.Caller(c), id, items, pgtype.UUID{})
-	if err != nil {
-		h.fail(c, "arrange observation blocks", err)
-		return
-	}
-	body := layoutJSON{Blocks: make([]BlockJSON, len(blocks))}
-	for i, b := range blocks {
-		body.Blocks[i] = BlockOf(b)
-	}
-	c.JSON(http.StatusOK, body)
 }
 
 func versionParam(c *gin.Context) (int, bool) {

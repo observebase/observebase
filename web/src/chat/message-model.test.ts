@@ -63,7 +63,7 @@ describe("digestMood and outcomeWord", () => {
     ["queued", "answer", "working", null],
     ["running", "answer", "working", null],
     ["canceling", "answer", "working", null],
-    ["input_required", "answer", "working", null],
+    ["input_required", "answer", "waiting", null],
     ["failed", "none", "failed", "Failed"],
     ["canceled", "none", "failed", "Stopped"],
     ["succeeded", "answer", "done", "Finding"],

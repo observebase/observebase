@@ -46,38 +46,6 @@ export function threadAllowsReply(
   )
 }
 
-export function threadMessageCount(
-  threads: readonly ThreadWithMessages[],
-  threadId: string
-): number {
-  return (
-    threads.find(({ thread }) => thread.id === threadId)?.messages.length ?? 0
-  )
-}
-
-export function lastReplyAt(
-  threads: readonly ThreadWithMessages[],
-  threadId: string
-): string | null {
-  const messages =
-    threads.find(({ thread }) => thread.id === threadId)?.messages ?? []
-  return messages.length < 2 ? null : (messages.at(-1)?.created_at ?? null)
-}
-
-export function threadActors(
-  threads: readonly ThreadWithMessages[],
-  threadId: string
-): Actor[] {
-  const messages =
-    threads.find(({ thread }) => thread.id === threadId)?.messages ?? []
-  const seen = new Map<string, Actor>()
-  for (const { actor } of messages) {
-    const key = `${actor.kind}:${actor.id}`
-    if (!seen.has(key)) seen.set(key, actor)
-  }
-  return [...seen.values()].slice(0, 5)
-}
-
 export function firstReplyLine(
   threads: readonly ThreadWithMessages[],
   threadId: string
@@ -91,8 +59,7 @@ export function firstReplyLine(
 function postingOf(
   threads: readonly ThreadWithMessages[],
   canComment: boolean,
-  replyingTo: Pick<Message, "thread_id"> | null,
-  pageThread: boolean
+  replyingTo: Pick<Message, "thread_id"> | null
 ): Posting {
   if (replyingTo !== null) {
     const quoted = threads.find(
@@ -102,28 +69,17 @@ function postingOf(
     )
     if (quoted !== undefined) return { thread: quoted, canWrite: true }
   }
-  if (!pageThread) return { thread: null, canWrite: canComment }
-  const page = threads.find(
-    ({ thread }) =>
-      thread.anchor === null &&
-      thread.block_id === null &&
-      thread.panel_id === null
-  )
-  if (page === undefined) return { thread: null, canWrite: canComment }
-  return page.thread.allowed_actions.includes("reply")
-    ? { thread: page, canWrite: true }
-    : { thread: null, canWrite: false }
+  return { thread: null, canWrite: canComment }
 }
 
 export function discussionModel(
   threads: readonly ThreadWithMessages[],
   canComment: boolean,
-  replyingTo: Pick<Message, "thread_id"> | null,
-  pageThread = true
+  replyingTo: Pick<Message, "thread_id"> | null
 ): DiscussionModel {
   return {
     messages: threads.flatMap((entry) => entry.messages).sort(byCreation),
-    posting: postingOf(threads, canComment, replyingTo, pageThread),
+    posting: postingOf(threads, canComment, replyingTo),
   }
 }
 

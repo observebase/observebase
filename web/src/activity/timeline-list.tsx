@@ -5,11 +5,13 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
+import { feedPlace, showFeedPlace, type FeedKeeper } from "@/lib/feed-place"
 
 import { nextDayStart, withDayBreaks } from "./day-label"
 import { firstNewVersion, type TimelineEntry } from "./timeline-model"
@@ -37,21 +39,35 @@ function scrollToEnd(element: HTMLElement) {
   element.scrollTop = element.scrollHeight
 }
 
-export function useStickToBottom(depsKey: string) {
+export function useStickToBottom(
+  depsKey: string,
+  list?: RefObject<HTMLElement | null>,
+  place?: FeedKeeper
+) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const nearBottom = useRef(true)
 
   useLayoutEffect(() => {
     if (element === null) return
     nearBottom.current = true
+    const feed = list?.current ?? null
+    const kept = place?.kept()
+    if (feed !== null && kept !== undefined) {
+      showFeedPlace(element, feed, kept)
+      nearBottom.current = kept === "end"
+    }
     const onScroll = () => {
+      if (feed !== null) {
+        if (!element.contains(feed)) return
+        place?.keep(feedPlace(element, feed))
+      }
       nearBottom.current =
         element.scrollHeight - element.scrollTop - element.clientHeight <=
         stickThresholdPx
     }
     element.addEventListener("scroll", onScroll, { passive: true })
     return () => element.removeEventListener("scroll", onScroll)
-  }, [element])
+  }, [element, list, place])
 
   useLayoutEffect(() => {
     if (element === null || !nearBottom.current) return

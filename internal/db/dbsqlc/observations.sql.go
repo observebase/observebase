@@ -314,6 +314,7 @@ WHERE folder_id = ANY($1::uuid[])
   AND ($4::text IS NULL OR title ILIKE '%' || $4::text || '%')
   AND ($5::uuid IS NULL
     OR (created_by_kind = $6::text AND created_by_id = $5::uuid))
+  AND ($7::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL))
 `
 
 type CountObservationsParams struct {
@@ -323,6 +324,7 @@ type CountObservationsParams struct {
 	TitleQuery    pgtype.Text
 	CreatedByID   pgtype.UUID
 	CreatedByKind pgtype.Text
+	IncludeAgents bool
 }
 
 func (q *Queries) CountObservations(ctx context.Context, arg CountObservationsParams) (int32, error) {
@@ -333,6 +335,7 @@ func (q *Queries) CountObservations(ctx context.Context, arg CountObservationsPa
 		arg.TitleQuery,
 		arg.CreatedByID,
 		arg.CreatedByKind,
+		arg.IncludeAgents,
 	)
 	var column_1 int32
 	err := row.Scan(&column_1)
@@ -471,6 +474,7 @@ WHERE b.id = $1 AND v.block_id = b.id
   AND v.author_kind = $2 AND v.author_id = $3
   AND v.origin IS NOT DISTINCT FROM $4::text AND v.origin_client IS NOT DISTINCT FROM $5::text
   AND v.edited_by_run IS NULL
+  AND NOT EXISTS (SELECT 1 FROM observation_suggestions s WHERE s.block_id = v.block_id AND s.accepted_version = v.version)
 `
 
 type ExtendBlockVersionParams struct {
@@ -706,7 +710,10 @@ func (q *Queries) LatestBlockVersion(ctx context.Context, blockID pgtype.UUID) (
 }
 
 const listBlockVersions = `-- name: ListBlockVersions :many
-SELECT v.workspace_id, v.observation_id, v.block_id, v.version, v.kind, v.state, v.body, v.position, v.width, v.height, v.snapshot_id, v.run_id, v.agent_text, v.removed, v.author_kind, v.author_id, v.author_name, v.origin, v.origin_client, v.edited_by_run, v.created_at FROM observation_block_versions v
+SELECT v.workspace_id, v.observation_id, v.block_id, v.version, v.kind, v.state, v.body, v.position, v.width, v.height, v.snapshot_id, v.run_id, v.agent_text, v.removed, v.author_kind, v.author_id, v.author_name, v.origin, v.origin_client, v.edited_by_run, v.created_at, s.author_kind AS suggested_by_kind, s.author_id AS suggested_by_id, s.author_name AS suggested_by_name,
+  s.origin AS suggested_origin, s.origin_client AS suggested_origin_client, s.run_id AS suggested_by_run
+FROM observation_block_versions v
+LEFT JOIN observation_suggestions s ON s.block_id = v.block_id AND s.accepted_version = v.version
 WHERE v.observation_id = $1
   AND (v.state = 'live' OR $2::boolean OR EXISTS (
     SELECT 1 FROM observation_block_versions first
@@ -728,7 +735,17 @@ type ListBlockVersionsParams struct {
 	RowLimit      int32
 }
 
-func (q *Queries) ListBlockVersions(ctx context.Context, arg ListBlockVersionsParams) ([]ObservationBlockVersion, error) {
+type ListBlockVersionsRow struct {
+	ObservationBlockVersion ObservationBlockVersion
+	SuggestedByKind         pgtype.Text
+	SuggestedByID           pgtype.UUID
+	SuggestedByName         pgtype.Text
+	SuggestedOrigin         pgtype.Text
+	SuggestedOriginClient   pgtype.Text
+	SuggestedByRun          pgtype.UUID
+}
+
+func (q *Queries) ListBlockVersions(ctx context.Context, arg ListBlockVersionsParams) ([]ListBlockVersionsRow, error) {
 	rows, err := q.db.Query(ctx, listBlockVersions,
 		arg.ObservationID,
 		arg.CanEdit,
@@ -742,31 +759,37 @@ func (q *Queries) ListBlockVersions(ctx context.Context, arg ListBlockVersionsPa
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ObservationBlockVersion
+	var items []ListBlockVersionsRow
 	for rows.Next() {
-		var i ObservationBlockVersion
+		var i ListBlockVersionsRow
 		if err := rows.Scan(
-			&i.WorkspaceID,
-			&i.ObservationID,
-			&i.BlockID,
-			&i.Version,
-			&i.Kind,
-			&i.State,
-			&i.Body,
-			&i.Position,
-			&i.Width,
-			&i.Height,
-			&i.SnapshotID,
-			&i.RunID,
-			&i.AgentText,
-			&i.Removed,
-			&i.AuthorKind,
-			&i.AuthorID,
-			&i.AuthorName,
-			&i.Origin,
-			&i.OriginClient,
-			&i.EditedByRun,
-			&i.CreatedAt,
+			&i.ObservationBlockVersion.WorkspaceID,
+			&i.ObservationBlockVersion.ObservationID,
+			&i.ObservationBlockVersion.BlockID,
+			&i.ObservationBlockVersion.Version,
+			&i.ObservationBlockVersion.Kind,
+			&i.ObservationBlockVersion.State,
+			&i.ObservationBlockVersion.Body,
+			&i.ObservationBlockVersion.Position,
+			&i.ObservationBlockVersion.Width,
+			&i.ObservationBlockVersion.Height,
+			&i.ObservationBlockVersion.SnapshotID,
+			&i.ObservationBlockVersion.RunID,
+			&i.ObservationBlockVersion.AgentText,
+			&i.ObservationBlockVersion.Removed,
+			&i.ObservationBlockVersion.AuthorKind,
+			&i.ObservationBlockVersion.AuthorID,
+			&i.ObservationBlockVersion.AuthorName,
+			&i.ObservationBlockVersion.Origin,
+			&i.ObservationBlockVersion.OriginClient,
+			&i.ObservationBlockVersion.EditedByRun,
+			&i.ObservationBlockVersion.CreatedAt,
+			&i.SuggestedByKind,
+			&i.SuggestedByID,
+			&i.SuggestedByName,
+			&i.SuggestedOrigin,
+			&i.SuggestedOriginClient,
+			&i.SuggestedByRun,
 		); err != nil {
 			return nil, err
 		}
@@ -786,18 +809,19 @@ WHERE observations.deleted_at IS NULL AND folder_id = ANY($1::uuid[])
   AND ($4::text IS NULL OR title ILIKE '%' || $4::text || '%')
   AND ($5::uuid IS NULL
     OR (created_by_kind = $6::text AND created_by_id = $5::uuid))
-  AND ($7::timestamptz IS NULL
-    OR (updated_at, id) < ($7::timestamptz, $8::uuid))
+  AND ($7::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL))
+  AND ($8::timestamptz IS NULL
+    OR (updated_at, id) < ($8::timestamptz, $9::uuid))
 ORDER BY
-  (CASE WHEN $9::text = 'title' AND NOT $10::boolean THEN lower(title) END) ASC,
-  (CASE WHEN $9::text = 'title' AND $10::boolean THEN lower(title) END) DESC,
-  (CASE WHEN $9::text = 'created' AND NOT $10::boolean THEN created_at END) ASC,
-  (CASE WHEN $9::text = 'created' AND $10::boolean THEN created_at END) DESC,
-  (CASE WHEN $9::text = 'updated' AND NOT $10::boolean THEN updated_at END) ASC,
-  (CASE WHEN $9::text = 'updated' AND $10::boolean THEN updated_at END) DESC,
-  (CASE WHEN NOT $10::boolean THEN id END) ASC,
-  (CASE WHEN $10::boolean THEN id END) DESC
-LIMIT $12 OFFSET $11
+  (CASE WHEN $10::text = 'title' AND NOT $11::boolean THEN lower(title) END) ASC,
+  (CASE WHEN $10::text = 'title' AND $11::boolean THEN lower(title) END) DESC,
+  (CASE WHEN $10::text = 'created' AND NOT $11::boolean THEN created_at END) ASC,
+  (CASE WHEN $10::text = 'created' AND $11::boolean THEN created_at END) DESC,
+  (CASE WHEN $10::text = 'updated' AND NOT $11::boolean THEN updated_at END) ASC,
+  (CASE WHEN $10::text = 'updated' AND $11::boolean THEN updated_at END) DESC,
+  (CASE WHEN NOT $11::boolean THEN id END) ASC,
+  (CASE WHEN $11::boolean THEN id END) DESC
+LIMIT $13 OFFSET $12
 `
 
 type ListObservationsParams struct {
@@ -807,6 +831,7 @@ type ListObservationsParams struct {
 	TitleQuery      pgtype.Text
 	CreatedByID     pgtype.UUID
 	CreatedByKind   pgtype.Text
+	IncludeAgents   bool
 	CursorUpdatedAt pgtype.Timestamptz
 	CursorID        pgtype.UUID
 	Sort            string
@@ -823,6 +848,7 @@ func (q *Queries) ListObservations(ctx context.Context, arg ListObservationsPara
 		arg.TitleQuery,
 		arg.CreatedByID,
 		arg.CreatedByKind,
+		arg.IncludeAgents,
 		arg.CursorUpdatedAt,
 		arg.CursorID,
 		arg.Sort,

@@ -163,6 +163,7 @@ WHERE r.id IN (
     SELECT b.run_id FROM observation_blocks b WHERE b.observation_id = $1::uuid
     UNION SELECT v.run_id FROM observation_block_versions v WHERE v.observation_id = $1::uuid
     UNION SELECT v.edited_by_run FROM observation_block_versions v WHERE v.observation_id = $1::uuid
+    UNION SELECT g.run_id FROM observation_suggestions g WHERE g.observation_id = $1::uuid
     UNION SELECT f.run_id FROM answers f WHERE f.observation_id = $1::uuid
     UNION SELECT m.run_id FROM messages m JOIN conversations c ON c.id = m.conversation_id
       WHERE m.run_id IS NOT NULL AND c.visibility = 'shared' AND c.observation_id = $1::uuid
@@ -287,6 +288,8 @@ const placementObservationPanels = `-- name: PlacementObservationPanels :many
 SELECT b.body FROM observation_blocks b WHERE b.observation_id = $1 AND b.kind = 'panel'
 UNION
 SELECT v.body FROM observation_block_versions v WHERE v.observation_id = $1 AND v.kind = 'panel'
+UNION
+SELECT g.body FROM observation_suggestions g WHERE g.observation_id = $1 AND g.kind = 'panel' AND g.action = 'replace'
 `
 
 func (q *Queries) PlacementObservationPanels(ctx context.Context, id pgtype.UUID) ([][]byte, error) {
@@ -350,6 +353,8 @@ WHERE ($1::uuid IS NULL OR o.folder_id = $1::uuid)
       WHERE b.observation_id = o.id AND b.kind = 'panel' AND position('"' || u.uid || '"' IN b.body::text) > 0)
     OR EXISTS (SELECT 1 FROM observation_block_versions v, unnest($4::text[]) AS u(uid)
       WHERE v.observation_id = o.id AND v.kind = 'panel' AND position('"' || u.uid || '"' IN v.body::text) > 0)
+    OR EXISTS (SELECT 1 FROM observation_suggestions g, unnest($4::text[]) AS u(uid)
+      WHERE g.observation_id = o.id AND g.kind = 'panel' AND position('"' || u.uid || '"' IN g.body::text) > 0)
     OR EXISTS (SELECT 1 FROM snapshots s WHERE s.observation_id = o.id
       AND (s.datasource_uids && $4::text[]
         OR EXISTS (SELECT 1 FROM unnest($4::text[]) AS u(uid)

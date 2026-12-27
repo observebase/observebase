@@ -258,12 +258,17 @@ export function mentionName(
   segment: Extract<MentionSegment, { kind: "mention" }>,
   recorded: readonly Mention[]
 ): string | null {
+  const { ref } = segment
   const found = recorded.find(
     (mention) =>
-      mention.kind === segment.ref.kind && mention.id === segment.ref.id
+      mention.id === ref.id &&
+      (mention.kind === ref.kind ||
+        (ref.kind === "a2a" && mention.kind === "custom"))
   )
-  if (found === undefined) return null
-  return segment.ref.kind === "agent" ? segment.raw.slice(1) : found.name
+  if (ref.kind === "agent") {
+    return found === undefined ? null : segment.raw.slice(1)
+  }
+  return found?.name ?? (ref.kind === "user" ? null : segment.name)
 }
 
 const nameRune = "[\\p{L}\\p{Nd}_-]"

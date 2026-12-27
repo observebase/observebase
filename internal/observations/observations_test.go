@@ -256,6 +256,14 @@ func TestTheListFiltersSortsAndPagesWhatTheReaderCanSee(t *testing.T) {
 	if got := titles(list("ed", "?folder_id="+ops.String())); got != "Gamma" {
 		t.Errorf("folder = %s", got)
 	}
+	notebook := w.create(t, ed, w.general, "Checkout watcher")
+	w.db.Exec(t, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind, observation_id) VALUES ('00000000-0000-0000-0000-000000000001', 'Checkout watcher', 'user', $1, 'x', 1, 'custom', $2)`, ed.ID, notebook.ID)
+	if got := list("ed", "?q=watcher"); titles(got) != "" || got.TotalCount != 0 {
+		t.Errorf("the list holds an agent's observation: %+v", got)
+	}
+	if got := list("ed", "?q=watcher&include_agents=true"); titles(got) != "Checkout watcher" || got.TotalCount != 1 {
+		t.Errorf("with agents = %+v", got)
+	}
 	first := list("ed", "?limit=2")
 	if titles(first) != "Gamma,beta_one" || first.NextCursor == nil || first.TotalCount != 3 {
 		t.Fatalf("first page = %+v", first)
@@ -282,6 +290,7 @@ func TestTheListFiltersSortsAndPagesWhatTheReaderCanSee(t *testing.T) {
 		"?state=closed":                  "state must be open or resolved",
 		"?q=" + strings.Repeat("q", 201): "q must be at most 200 characters",
 		"?created_by=you":                "created_by must be me",
+		"?include_agents=1":              "include_agents must be true or false",
 		"?sort=size":                     "sort must be updated, created or title",
 		"?order=up":                      "order must be asc or desc",
 		"?offset=-1":                     "offset must be an integer from 0 to 100000",

@@ -5,7 +5,7 @@ import { parseKnowledgeFilter, type KnowledgeFilter } from "@/knowledge/entry"
 import { KnowledgePage } from "@/knowledge/knowledge-page"
 
 export const Route = createFileRoute("/_authed/_shell/knowledge/")({
-  staticData: { crumbs: [{ label: "Knowledge" }] },
+  staticData: { crumbs: [{ label: "Knowledge Base" }] },
   validateSearch: parseKnowledgeFilter,
   component: KnowledgeRoute,
 })

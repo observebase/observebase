@@ -314,6 +314,16 @@ export function useAnnotationTagFilter(): string[] | undefined {
   return useMemo(() => joined?.split(","), [joined])
 }
 
+export function withoutLeftThread(
+  before: DashboardSearch,
+  after: DashboardSearch
+): DashboardSearch {
+  const left = before.tab !== after.tab || before.chat !== after.chat
+  return left && before.open === after.open
+    ? { ...after, open: undefined }
+    : after
+}
+
 export function useSetDashboardSearch() {
   const navigate = useNavigate({ from: dashboardRoutePath })
   return useCallback(
@@ -322,8 +332,10 @@ export function useSetDashboardSearch() {
       options?: { replace?: boolean; state?: HistoryState }
     ) => {
       void navigate({
-        search: (prev: DashboardSearchParams) =>
-          searchFromState(update(validateDashboardSearch(prev))),
+        search: (prev: DashboardSearchParams) => {
+          const before = validateDashboardSearch(prev)
+          return searchFromState(withoutLeftThread(before, update(before)))
+        },
         replace: options?.replace ?? false,
         ...(options?.state === undefined ? {} : { state: options.state }),
       })

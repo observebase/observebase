@@ -145,8 +145,8 @@ func readThreadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, 
 	}
 	answered := false
 	for _, row := range rows {
-		var d threaddigest.Digest
-		if json.Unmarshal(row.Digest, &d) != nil || d.V != threaddigest.Version {
+		d, ok := layerDigest(row)
+		if !ok {
 			continue
 		}
 		if !answered && in.ThreadID == in.CauseID && d.Run != nil && d.Run.State == "succeeded" {
@@ -165,6 +165,15 @@ func readThreadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, 
 	}
 	slices.Reverse(chat.Digests)
 	return chat, nil
+}
+
+func layerDigest(row dbsqlc.ListChatLayerDigestsRow) (threaddigest.Digest, bool) {
+	if len(row.Digest) == 0 {
+		return threaddigest.Digest{Root: objects.Cut(row.Body, threaddigest.MaxText)}, true
+	}
+	var d threaddigest.Digest
+	err := json.Unmarshal(row.Digest, &d)
+	return d, err == nil && d.V == threaddigest.Version
 }
 
 func lastTurnAnswer(ctx context.Context, q ThreadReads, conversation, run pgtype.UUID) (string, error) {

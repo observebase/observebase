@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useNavigate } from "@tanstack/react-router"
-import { MoreHorizontalIcon } from "lucide-react"
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  LayoutDashboardIcon,
+  MoreHorizontalIcon,
+  MoveHorizontalIcon,
+  MoveVerticalIcon,
+  SnowflakeIcon,
+  Trash2Icon,
+} from "lucide-react"
 import { toast } from "sonner"
 
-import { problemText } from "@/api/errors"
 import { CanvasHostProvider } from "@/comments/canvas-host"
 import type { ThreadWithMessages } from "@/comments/thread-queries"
 import { Button } from "@/components/ui/button"
@@ -16,7 +24,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { CanvasTools } from "@/dashboards/canvas-tools"
 import { HeldDraft } from "@/dashboards/held-draft"
+import type { MenuItem } from "@/dashboards/panel-menu"
 import { dashboardLink } from "@/lib/links"
+import { cn } from "@/lib/utils"
+import { isRowPanel } from "@/spec"
 
 import { addBlockRowId, useFreezeBlock } from "./add-block-row"
 import {
@@ -25,6 +36,7 @@ import {
   DropBar,
   ResizeGrip,
 } from "./arrange-handles"
+import { panelBlockBody } from "./blocks/block-data"
 import { PanelBlock } from "./blocks/panel-block"
 import { RunBlock } from "./blocks/run-block"
 import { SnapshotBlock } from "./blocks/snapshot-block"
@@ -50,6 +62,7 @@ import {
   type Observation,
 } from "./queries"
 import { takesBlockComments, useObservationCanvas } from "./observation-canvas"
+import { makeDashboardProblem } from "./make-dashboard-problem"
 import { RemoveBlockDialog } from "./remove-block-dialog"
 import { RequestedBlock } from "./requested-block"
 import { TextBlock } from "./text-block"
@@ -73,6 +86,8 @@ type Props = {
 }
 
 const blocksListId = "observation-blocks"
+
+const noActions: readonly MenuItem[] = []
 
 const noThreads: readonly ThreadWithMessages[] = []
 
@@ -109,7 +124,13 @@ function focusAfterRemoval(nextId: string | null) {
   target?.focus()
 }
 
-function BlockMenu({
+function showsPanelMenu(block: Block): boolean {
+  if (block.kind !== "panel") return false
+  const body = panelBlockBody(block)
+  return body !== null && !isRowPanel(body.panel)
+}
+
+function useBlockActions({
   observation,
   block,
   arrange,
@@ -123,23 +144,19 @@ function BlockMenu({
   canAdd: boolean
   nextId: string | null
   onAdded: (blockId: string) => void
-}) {
+}): { actions: MenuItem[]; dialog: ReactNode } {
   const remove = useRemoveBlock(observation.id)
   const [confirming, setConfirming] = useState(false)
   const freeze = useFreezeBlock(observation.id, {
     onAdded,
     onProblem: (text) => toast.error(text),
   })
-  const canRemove = block.allowed_actions.includes("remove")
   const isLivePanel = block.kind === "panel" && block.state === "live"
-  const canFreeze = canAdd && isLivePanel
   const make = useMakeDashboard({
     observationId: observation.id,
     blockId: block.id,
   })
   const navigate = useNavigate()
-  if (arrange === null && !canRemove && !isLivePanel) return null
-
   const position = arrange?.blocks.findIndex((b) => b.id === block.id) ?? -1
   const count = arrange?.blocks.length ?? 0
 
@@ -153,83 +170,112 @@ function BlockMenu({
     )
   }
 
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<Button size="icon-sm" aria-label="Block actions" />}
-        >
-          <MoreHorizontalIcon aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48">
-          {arrange === null ? null : (
-            <>
-              {position > 0 ? (
-                <DropdownMenuItem onClick={() => arrange.moveBy(block, -1)}>
-                  Move up
-                </DropdownMenuItem>
-              ) : null}
-              {position < count - 1 ? (
-                <DropdownMenuItem onClick={() => arrange.moveBy(block, 1)}>
-                  Move down
-                </DropdownMenuItem>
-              ) : null}
-              {widthSteps
-                .filter((width) => width !== block.width)
-                .map((width) => (
-                  <DropdownMenuItem
-                    key={width}
-                    onClick={() => arrange.setWidth(block, width)}
-                  >
-                    {widthLabels[width]}
-                  </DropdownMenuItem>
-                ))}
-              {hasHeight(block) && block.height !== null ? (
-                <DropdownMenuItem onClick={() => arrange.resetHeight(block)}>
-                  Reset height
-                </DropdownMenuItem>
-              ) : null}
-            </>
-          )}
-          {canFreeze ? (
-            <DropdownMenuItem onClick={() => freeze.freeze(block)}>
-              Freeze as snapshot
-            </DropdownMenuItem>
-          ) : null}
-          {isLivePanel ? (
-            <DropdownMenuItem
-              disabled={make.isPending}
-              onClick={() =>
-                make.mutate(undefined, {
-                  onSuccess: (saved) =>
-                    void navigate(
-                      dashboardLink(saved.dashboard.id, saved.dashboard.title)
-                    ),
-                  onError: (error) => toast.error(problemText(error)),
-                })
-              }
-            >
-              Make a dashboard
-            </DropdownMenuItem>
-          ) : null}
-          {canRemove ? (
-            <DropdownMenuItem
-              onClick={() =>
-                holdsAgentOutput(block) ? setConfirming(true) : removeBlock()
-              }
-            >
-              Delete block
-            </DropdownMenuItem>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+  const actions: MenuItem[] = []
+  if (arrange !== null) {
+    if (position > 0) {
+      actions.push({
+        id: "move-up",
+        label: "Move up",
+        icon: <ArrowUpIcon aria-hidden="true" />,
+        onSelect: () => arrange.moveBy(block, -1),
+      })
+    }
+    if (position < count - 1) {
+      actions.push({
+        id: "move-down",
+        label: "Move down",
+        icon: <ArrowDownIcon aria-hidden="true" />,
+        onSelect: () => arrange.moveBy(block, 1),
+      })
+    }
+    for (const width of widthSteps) {
+      if (width === block.width) continue
+      actions.push({
+        id: `width-${width}`,
+        label: widthLabels[width],
+        icon: <MoveHorizontalIcon aria-hidden="true" />,
+        onSelect: () => arrange.setWidth(block, width),
+      })
+    }
+    if (hasHeight(block) && block.height !== null) {
+      actions.push({
+        id: "reset-height",
+        label: "Reset height",
+        icon: <MoveVerticalIcon aria-hidden="true" />,
+        onSelect: () => arrange.resetHeight(block),
+      })
+    }
+  }
+  if (canAdd && isLivePanel) {
+    actions.push({
+      id: "freeze",
+      label: "Freeze as snapshot",
+      icon: <SnowflakeIcon aria-hidden="true" />,
+      onSelect: () => freeze.freeze(block),
+    })
+  }
+  if (isLivePanel) {
+    actions.push({
+      id: "make-dashboard",
+      label: "Make a dashboard",
+      icon: <LayoutDashboardIcon aria-hidden="true" />,
+      disabled: make.isPending,
+      onSelect: () =>
+        make.mutate(undefined, {
+          onSuccess: (saved) =>
+            void navigate(
+              dashboardLink(saved.dashboard.id, saved.dashboard.title)
+            ),
+          onError: (error) => toast.error(makeDashboardProblem(error, [block])),
+        }),
+    })
+  }
+  if (block.allowed_actions.includes("remove")) {
+    const asks = holdsAgentOutput(block)
+    actions.push({
+      id: "delete-block",
+      label: "Delete block",
+      icon: <Trash2Icon aria-hidden="true" />,
+      opensPopup: asks,
+      onSelect: () => (asks ? setConfirming(true) : removeBlock()),
+    })
+  }
+
+  return {
+    actions,
+    dialog: (
       <RemoveBlockDialog
         title={blockTitle(block)}
         open={confirming}
         onOpenChange={setConfirming}
         onConfirm={removeBlock}
       />
-    </>
+    ),
+  }
+}
+
+function BlockMenu({ actions }: { actions: readonly MenuItem[] }) {
+  if (actions.length === 0) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button size="icon-sm" aria-label="Block actions" />}
+      >
+        <MoreHorizontalIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        {actions.map((action) => (
+          <DropdownMenuItem
+            key={action.id}
+            disabled={action.disabled ?? false}
+            onClick={action.onSelect}
+          >
+            {action.icon}
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -238,11 +284,13 @@ function BlockBody({
   blocks,
   headers,
   onCanvas,
+  panelActions = noActions,
 }: {
   block: Block
   blocks: readonly Block[]
   headers: ReturnType<typeof headerBlocks>
   onCanvas: boolean
+  panelActions?: readonly MenuItem[]
 }): ReactNode {
   const height = blockHeight(block)
   switch (block.kind) {
@@ -256,7 +304,14 @@ function BlockBody({
       )
     }
     case "panel":
-      return <PanelBlock block={block} height={height} onCanvas={onCanvas} />
+      return (
+        <PanelBlock
+          block={block}
+          height={height}
+          onCanvas={onCanvas}
+          actions={panelActions}
+        />
+      )
     case "snapshot":
       return (
         <WholeBlockCanvas block={block} onCanvas={onCanvas}>
@@ -328,12 +383,22 @@ function BlockSection({
   onOpenThread: (threadId: string) => void
 }) {
   const nextId = nextBlockId(blocks, block.id)
+  const { actions, dialog } = useBlockActions({
+    observation,
+    block,
+    arrange,
+    canAdd,
+    nextId,
+    onAdded,
+  })
+  const hasPanelMenu = showsPanelMenu(block)
   const body = (
     <BlockBody
       block={block}
       blocks={blocks}
       headers={headers}
       onCanvas={onCanvas}
+      panelActions={actions}
     />
   )
   const dragged = arrange?.dragging?.id === block.id
@@ -355,19 +420,18 @@ function BlockSection({
       {arrange?.dragging?.drop?.id === block.id ? (
         <DropBar drop={arrange.dragging.drop} />
       ) : null}
-      <div className={blockToolbarClass}>
+      <div
+        className={cn(
+          blockToolbarClass,
+          hasPanelMenu ? "left-1/2 -translate-x-1/2" : "right-1.5"
+        )}
+      >
         {arrange === null ? null : (
           <ArrangeHandle block={block} arrange={arrange} />
         )}
-        <BlockMenu
-          observation={observation}
-          block={block}
-          arrange={arrange}
-          canAdd={canAdd}
-          nextId={nextId}
-          onAdded={onAdded}
-        />
+        {hasPanelMenu ? null : <BlockMenu actions={actions} />}
       </div>
+      {dialog}
       {block.state === "requested" ? (
         <RequestedBlock
           block={block}
@@ -385,7 +449,7 @@ function BlockSection({
 }
 
 const blockToolbarClass =
-  "pointer-events-none absolute top-1.5 right-1.5 z-10 flex items-center gap-0.5 rounded-control border border-border bg-background p-0.5 opacity-0 empty:hidden group-focus-within/block:pointer-events-auto group-focus-within/block:opacity-100 group-hover/block:pointer-events-auto group-hover/block:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
+  "pointer-events-none absolute top-1.5 z-10 flex items-center gap-0.5 rounded-control border border-border bg-background p-0.5 opacity-0 empty:hidden group-focus-within/block:pointer-events-auto group-focus-within/block:opacity-100 group-hover/block:pointer-events-auto group-hover/block:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
 
 export function BlockList({
   observation,

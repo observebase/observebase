@@ -91,7 +91,7 @@ var BlockMachine = lifecycle.Machine[BlockState, BlockAction]{
 	Terminal: []BlockState{BlockDeleted},
 	Meaning: map[BlockState]string{
 		BlockLive:      "On the page for everyone who can see the observation.",
-		BlockRequested: "Asked for by someone who can comment but not edit; an editor keeps it or discards it.",
+		BlockRequested: "Suggested for the page; an editor keeps it or discards it.",
 		BlockDeleted:   "Gone: the row is deleted, so this state is never stored.",
 	},
 	Arrive: map[BlockState]string{

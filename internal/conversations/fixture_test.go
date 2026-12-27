@@ -365,6 +365,7 @@ type opened struct {
 		Status         string   `json:"status"`
 		Version        *int     `json:"version"`
 		PanelID        *string  `json:"panel_id"`
+		BlockID        *string  `json:"block_id"`
 		PanelPresent   bool     `json:"panel_present"`
 		AllowedActions []string `json:"allowed_actions"`
 		Unread         bool     `json:"unread"`

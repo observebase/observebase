@@ -1,0 +1,206 @@
+observations-id-suggestions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listObservationSuggestions
+    x-audit: { none: "list read; lists are not recorded" }
+    summary: List the open suggestions on an observation, the oldest first.
+    description: >-
+      Anyone who can view the observation's folder may read them.
+      A suggestion that was accepted, rejected or withdrawn is no longer listed.
+    responses:
+      "200":
+        description: The open suggestions, at most 100.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationSuggestionList"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+blocks-id-suggestions:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: suggestObservationChange
+    x-audit: { action: observation.change_suggest, target: { kind: block, id: path.id } }
+    x-surfaces:
+      mcp: [suggest_block_change]
+    summary: Suggest new content for a block, or its removal.
+    description: >-
+      Needs Comment on the folder and the block's current `version`.
+      The block stays as it is until an Editor accepts the suggestion.
+      Only a live block takes suggestions, and only a text or panel block can be replaced.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/SuggestObservationChangeRequest"
+    responses:
+      "201":
+        description: The suggestion.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationSuggestionEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict` (with the current block), `invalid_transition` (the block is only requested), or `restricted_content` or `restricted_answer` (the content comes from Admin-only data, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/BlockConflict"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+suggestions-id-accept:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: acceptObservationSuggestion
+    x-audit: { action: observation.change_accept, target: { kind: suggestion, id: path.id } }
+    summary: Accept a suggestion.
+    description: >-
+      Needs Edit on the folder.
+      It changes or removes the block as an edit of the page does, with one version in the history that names the caller and, in `suggested_by`, who suggested it.
+      A suggestion that is out of date is refused and nothing changes.
+    responses:
+      "200":
+        description: The accepted suggestion and the changed block.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AcceptedObservationSuggestion"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict` (the block changed since, sent as `current`, or is gone), `invalid_transition` (the suggestion is already closed), or `restricted_content` or `restricted_answer` (the content comes from Admin-only data, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/BlockConflict"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+      "422":
+        $ref: "../openapi.yaml#/components/responses/ObservationInvalid"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+suggestions-id-reject:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: rejectObservationSuggestion
+    x-audit: { action: observation.change_reject, target: { kind: suggestion, id: path.id } }
+    summary: Reject a suggestion.
+    description: Needs Edit on the folder. The block is unchanged. A suggestion that is out of date can be rejected too.
+    responses:
+      "200":
+        description: The suggestion, now closed.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationSuggestionEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`invalid_transition`: the suggestion is already closed."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+suggestions-id-withdraw:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: withdrawObservationSuggestion
+    x-audit: { action: observation.change_withdraw, target: { kind: suggestion, id: path.id } }
+    summary: Withdraw your own suggestion.
+    description: Only its author may, and the block is unchanged.
+    responses:
+      "200":
+        description: The suggestion, now closed.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/ObservationSuggestionEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`invalid_transition`: the suggestion is already closed."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"

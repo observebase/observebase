@@ -58,7 +58,7 @@ export function AgentRunRoute({
         chatId={whole.chat_id}
         threadId={threadId}
         placement="centre"
-        place={{ kind: "agent", customAgentId }}
+        place={{ kind: "agent", customAgentId, threadId }}
         parentLabel={whole.name}
         panel={panel}
         tab={tab}

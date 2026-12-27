@@ -27,6 +27,7 @@ type Reads interface {
 	ThreadReads
 	SiblingReads
 	DefinitionReads
+	NoteReads
 	GetTranscriptSubject(ctx context.Context, id pgtype.UUID) (dbsqlc.GetTranscriptSubjectRow, error)
 	GetAgentBookmark(ctx context.Context, id pgtype.UUID) (dbsqlc.GetAgentBookmarkRow, error)
 	GetConversationBookmark(ctx context.Context, id pgtype.UUID) (dbsqlc.GetConversationBookmarkRow, error)
@@ -53,6 +54,7 @@ type Source struct {
 	MessageID      pgtype.UUID
 	AgentID        pgtype.UUID
 	Picked         bool
+	Asked          bool
 	TriggerID      pgtype.UUID
 	CreatedAt      time.Time
 	ObservationID  string
@@ -72,9 +74,10 @@ func SourceOf(run revisions.Run, req revisions.Request, writeFolders []pgtype.UU
 		Requester: req.RequestedBy, WriteFolders: writeFolders, Access: access,
 	}
 	if picked := run.Input.AgentID; picked.Valid {
-		s.AgentID, s.Picked = picked, true
+		s.AgentID, s.Picked, s.Asked = picked, true, true
 	}
 	if agent := req.CustomAgent; agent != nil {
+		s.Asked = s.Asked || agent.Asked
 		s.TriggerID, _ = db.ParseUUID(agent.TriggerID)
 		for _, f := range agent.FolderIDs {
 			id, err := db.ParseUUID(f)
@@ -114,7 +117,7 @@ func (b *Builder) Build(ctx context.Context, q Reads, src Source) (RunInput, err
 	in := RunInput{
 		Version: Version,
 		Run:     Run{ID: src.RunID, Kind: src.Kind, Intent: src.Intent, Place: placeOf(src)},
-		Layers:  Layers{Thread: []Message{}, Siblings: []Digest{}, References: []Card{}, Changes: []string{}},
+		Layers:  Layers{Thread: []Message{}, Siblings: []Digest{}, References: []Card{}, Notes: []Note{}, Changes: []string{}},
 		Finish:  Finish{Result: src.Finish, Tool: EndTool},
 	}
 	own, err := b.definition(ctx, q, src, levels, reader, &in)
@@ -134,6 +137,11 @@ func (b *Builder) Build(ctx context.Context, q Reads, src Source) (RunInput, err
 	}
 	if err := b.place(ctx, q, src, cause, &in); err != nil {
 		return RunInput{}, err
+	}
+	if in.Layers.Definition.Kind == KindCustomAgent && src.AgentID.Valid {
+		if in.Layers.Notes, in.LeftOut.Notes, err = ReadNotes(ctx, q, NotesRequest{AgentID: src.AgentID, Asked: src.Asked, WriteFolders: src.WriteFolders}, levels); err != nil {
+			return RunInput{}, err
+		}
 	}
 	if err := b.changes(ctx, q, src, own, levels, reader, &in); err != nil {
 		return RunInput{}, err

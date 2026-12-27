@@ -12,6 +12,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/once"
+	"github.com/observebase/observebase/internal/revisions"
 )
 
 type placed struct {
@@ -26,6 +27,7 @@ type page struct {
 	purged      func(id string) (bool, error)
 	observation func(id string) (placed, error)
 	threads     func() map[pgtype.UUID]bool
+	proposals   func() (map[pgtype.UUID]bool, error)
 }
 
 func (s *Service) pageOf(ctx context.Context, by auth.Principal, found ...Answer) page {
@@ -48,7 +50,8 @@ func (s *Service) pageOf(ctx context.Context, by auth.Principal, found ...Answer
 			folder, abilities, err := s.observations.Placement(ctx, by, observationID)
 			return placed{folder, abilities}, err
 		}),
-		threads: sync.OnceValue(func() map[pgtype.UUID]bool { return s.readableThreads(ctx, by, found) }),
+		threads:   sync.OnceValue(func() map[pgtype.UUID]bool { return s.readableThreads(ctx, by, found) }),
+		proposals: sync.OnceValues(func() (map[pgtype.UUID]bool, error) { return s.proposedTo(ctx, by, found) }),
 	}
 }
 
@@ -67,6 +70,17 @@ func (s *Service) readableThreads(ctx context.Context, by auth.Principal, found 
 		return nil
 	}
 	return readable
+}
+
+func (s *Service) proposedTo(ctx context.Context, by auth.Principal, found []Answer) (map[pgtype.UUID]bool, error) {
+	runs := make([]pgtype.UUID, len(found))
+	for i, f := range found {
+		var err error
+		if runs[i], err = db.ParseUUID(f.AgentRequestID); err != nil {
+			return nil, err
+		}
+	}
+	return revisions.ProposedTo(ctx, s.store.db.Queries(), s.access, by, runs)
 }
 
 func (s *Service) dashboardPurged(ctx context.Context, by auth.Principal, dashboardID string) (bool, error) {
@@ -176,6 +190,13 @@ func (p page) readPlace(f Answer) (Answer, folders.Folder, folders.Abilities, er
 		f.ObservationID, f.FolderID, f.observationHidden = "", "", true
 		return f, folders.Folder{}, folders.Abilities{View: true}, nil
 	}
+	if errors.Is(err, ErrNotFound) {
+		if proposed, proposedErr := p.proposed(f); proposedErr != nil || proposed {
+			f.observationHidden = f.Saved()
+			f.ObservationID, f.FolderID = "", ""
+			return f, folders.Folder{}, folders.Abilities{View: true}, proposedErr
+		}
+	}
 	if errors.Is(err, ErrNotFound) && !f.Saved() && p.by.Superuser() {
 		purged, purgedErr := p.purged(f.DashboardID)
 		if purgedErr != nil {
@@ -187,6 +208,18 @@ func (p page) readPlace(f Answer) (Answer, folders.Folder, folders.Abilities, er
 		}
 	}
 	return f, folder, abilities, err
+}
+
+func (p page) proposed(f Answer) (bool, error) {
+	if f.Restricted && !p.by.Role.AtLeast(auth.RoleAdmin) {
+		return false, nil
+	}
+	run, err := db.ParseUUID(f.AgentRequestID)
+	if err != nil {
+		return false, err
+	}
+	open, err := p.proposals()
+	return open[run], err
 }
 
 func (p page) readableUnsaved(f Answer) error {

@@ -153,6 +153,7 @@ set_home_dashboard
 set_inbox_item_done
 show_panel
 start_run
+suggest_block_change
 suggest_knowledge
 trace_error_origins
 trace_slow_path

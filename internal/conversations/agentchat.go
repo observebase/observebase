@@ -39,18 +39,21 @@ func (a *Asks) answerSharedRun(ctx context.Context, by auth.Principal, chat dbsq
 	}
 	q := a.service.db.Queries()
 	place, err := q.GetMessagePlace(ctx, in.ThreadID)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && place.ConversationID == chat.ID {
-		return Posted{}, false, nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Posted{}, false, ErrNotFound
 	}
 	if err != nil {
 		return Posted{}, false, fmt.Errorf("read the chat of the agent's run: %w", err)
+	}
+	if place.ConversationID == chat.ID {
+		return Posted{}, false, nil
 	}
 	shared, err := q.GetPostConversation(ctx, place.ConversationID)
 	if err != nil {
 		return Posted{}, false, fmt.Errorf("read the agent's shared chat: %w", err)
 	}
 	if shared.Visibility == visibilityPrivate || shared.AgentID != chat.AgentID {
-		return Posted{}, false, nil
+		return Posted{}, false, ErrNotFound
 	}
 	agent, err := a.agentRow(ctx, by, chat.AgentID)
 	if err != nil {

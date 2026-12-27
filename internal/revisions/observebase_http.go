@@ -43,6 +43,7 @@ type ObservebaseOptions struct {
 	ObservationURL     func(ctx context.Context, observationID string) string
 	Finding            func(ctx context.Context, by auth.Principal, requestID pgtype.UUID) (json.RawMessage, bool, error)
 	SaveAnswer         AnswerSaver
+	ProposeAnswer      AnswerProposer
 	LiveText           func(ctx context.Context, runID pgtype.UUID) (string, bool, error)
 	ShareTitle         TitleSharer
 	ObservationVisible func(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error)
@@ -248,6 +249,7 @@ func (h *ObservebaseHandler) Register(api auth.Routes) {
 	api.POST("/runs/:id/build/save", auth.RoleViewer, auth.Write, h.saveBuild)
 	api.DELETE("/runs/:id/build", auth.RoleViewer, auth.Write, h.discardDraft)
 	api.POST("/runs/:id/observation", auth.RoleViewer, auth.Write, h.saveAnswer)
+	api.POST("/runs/:id/proposal", auth.RoleViewer, auth.Write, h.proposeAnswer)
 	api.POST("/runs/:id/cancel", auth.RoleViewer, auth.Write, h.cancelObservebase)
 	api.POST("/runs/:id/conclude", auth.RoleViewer, auth.Write, h.concludeObservebase)
 	api.POST("/runs/:id/question/answer", auth.RoleViewer, auth.Write, h.answerQuestions)

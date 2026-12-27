@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/empty-state"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { useDocumentTitle } from "@/lib/document-title"
 import { cn } from "@/lib/utils"
 import { holdsChat, runningOwnTurnId } from "@/observebase/conversation"
@@ -69,10 +70,14 @@ function MessagesSkeleton() {
 export function ChatPage({
   chatId,
   highlight,
+  openThreadId,
+  place,
   run,
 }: {
   chatId: string
   highlight?: string | undefined
+  openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
   run?: string | undefined
 }) {
   const openRun = useOpenRun()
@@ -90,7 +95,7 @@ export function ChatPage({
   if (query.data !== undefined && target === null) setTarget(highlight ?? "")
   const { principal } = useRouteContext({ from: "/_authed" })
   const reuse = useRef<ReuseText | null>(null)
-  const { pinToEnd, away } = useChatScroll(list, target)
+  const { pinToEnd, away } = useChatScroll(list, target, { place })
   const running = runningOwnTurnId(chat.data?.turns ?? [], principal.id)
   const turns = (chat.data?.turns ?? []).map((summary) => ({
     id: summary.id,
@@ -182,6 +187,7 @@ export function ChatPage({
                   chatId={chatId}
                   message={row.entry.message}
                   highlighted={row.entry.message.id === highlight}
+                  threadOpen={row.entry.message.id === openThreadId}
                   latest={row.entry.message === messages.at(-1)}
                   stoppedByComposer={readOnly ? undefined : running}
                   onReuse={

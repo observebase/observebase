@@ -129,7 +129,7 @@ func (s *Service) askingAmong(ctx context.Context, q *dbsqlc.Queries, by auth.Pr
 	for _, f := range found {
 		may := f.AsksRequester && f.RequestedByKind == string(by.Kind) && f.RequestedByID.String() == by.ID
 		if !f.AsksRequester {
-			if may, err = s.mayAnswerAgent(ctx, by, f.AgentID); err != nil {
+			if may, err = s.mayRunA2A(ctx, by, f.AgentID); err != nil {
 				return nil, err
 			}
 		}

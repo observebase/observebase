@@ -122,6 +122,7 @@ type Trigger struct {
 	Last            *Firing
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	Summary         bool
 }
 
 type TriggerInput struct {
@@ -342,12 +343,21 @@ func (s *Service) openTrigger(ctx context.Context, by auth.Principal, agentID, i
 }
 
 func (s *Service) ListTriggers(ctx context.Context, by auth.Principal, agentID pgtype.UUID) ([]Trigger, error) {
-	if _, err := s.openKept(ctx, by, agentID); err != nil {
+	_, whole, err := s.openListed(ctx, by, agentID)
+	if err != nil {
 		return nil, err
 	}
 	rows, err := s.store.db.Queries().ListAgentTriggers(ctx, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("list custom agent triggers: %w", err)
+	}
+	if !whole {
+		out := make([]Trigger, len(rows))
+		for i, r := range rows {
+			t := triggerOf(r)
+			out[i] = Trigger{ID: t.ID, AgentID: t.AgentID, Kind: t.Kind, Schedule: t.Schedule, NextDueAt: t.NextDueAt, Summary: true}
+		}
+		return out, nil
 	}
 	ids := make([]pgtype.UUID, len(rows))
 	for i, r := range rows {

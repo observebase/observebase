@@ -64,33 +64,37 @@ type LastRunJSON struct {
 
 type TriggerJSON struct {
 	Kind     string          `json:"kind"`
-	Event    json.RawMessage `json:"event"`
-	Rule     json.RawMessage `json:"rule"`
+	Event    json.RawMessage `json:"event,omitempty"`
+	Rule     json.RawMessage `json:"rule,omitempty"`
 	Schedule json.RawMessage `json:"schedule"`
 }
 
 type AgentJSON struct {
-	ID                string        `json:"id"`
-	Kind              string        `json:"kind"`
-	Name              string        `json:"name"`
-	State             string        `json:"state"`
-	Owner             *OwnerJSON    `json:"owner"`
-	LastRun           *LastRunJSON  `json:"last_run"`
-	MonthCostUSD      *float64      `json:"month_cost_usd"`
-	MonthUnpricedRuns int           `json:"month_unpriced_runs"`
-	Presence          *string       `json:"presence"`
-	LastSeenAt        *string       `json:"last_seen_at"`
-	MonthlyCapUSD     *float64      `json:"monthly_cap_usd"`
-	Triggers          []TriggerJSON `json:"triggers"`
-	TriggerCount      int           `json:"trigger_count"`
-	Role              *string       `json:"role"`
-	EndpointHost      *string       `json:"endpoint_host"`
-	WriteMode         *string       `json:"write_mode"`
-	RunWaitHours      *int32        `json:"run_wait_hours"`
-	ConnectedAt       *string       `json:"connected_at"`
-	GrantID           *string       `json:"grant_id"`
-	ServiceAccountID  *string       `json:"service_account_id"`
-	UpdatedAt         string        `json:"updated_at"`
+	ID               string        `json:"id"`
+	Kind             string        `json:"kind"`
+	Name             string        `json:"name"`
+	State            string        `json:"state"`
+	Owner            *OwnerJSON    `json:"owner"`
+	Presence         *string       `json:"presence"`
+	LastSeenAt       *string       `json:"last_seen_at"`
+	Triggers         []TriggerJSON `json:"triggers"`
+	TriggerCount     int           `json:"trigger_count"`
+	Role             *string       `json:"role"`
+	EndpointHost     *string       `json:"endpoint_host"`
+	WriteMode        *string       `json:"write_mode"`
+	RunWaitHours     *int32        `json:"run_wait_hours"`
+	ConnectedAt      *string       `json:"connected_at"`
+	GrantID          *string       `json:"grant_id"`
+	ServiceAccountID *string       `json:"service_account_id"`
+	UpdatedAt        string        `json:"updated_at"`
+	*AgentUseJSON
+}
+
+type AgentUseJSON struct {
+	LastRun           *LastRunJSON `json:"last_run"`
+	MonthCostUSD      *float64     `json:"month_cost_usd"`
+	MonthUnpricedRuns int          `json:"month_unpriced_runs"`
+	MonthlyCapUSD     *float64     `json:"monthly_cap_usd"`
 }
 
 type Listing struct {
@@ -161,8 +165,7 @@ func (h *Handler) countParams(ctx context.Context, caller auth.Principal, f Filt
 
 func describeKind(out *AgentJSON, row dbsqlc.ListAgentsRow, seesAll bool) error {
 	if row.Kind == KindCustom || row.Kind == KindA2A {
-		out.MonthlyCapUSD = &row.MonthlyCapUsd
-		triggers, err := triggersOf(row.Triggers)
+		triggers, err := triggersOf(row.Triggers, row.Whole)
 		if err != nil {
 			return fmt.Errorf("triggers of agent %s: %w", out.ID, err)
 		}
@@ -218,14 +221,13 @@ func monthStart(now time.Time) time.Time {
 
 func newAgentJSON(row dbsqlc.ListAgentsRow, seesAll bool) (AgentJSON, error) {
 	out := AgentJSON{
-		ID:                row.ID.String(),
-		Kind:              row.Kind,
-		Name:              row.Name,
-		State:             row.State,
-		MonthUnpricedRuns: int(row.MonthUnpriced),
-		Triggers:          []TriggerJSON{},
-		TriggerCount:      int(row.TriggerCount),
-		UpdatedAt:         httpapi.FormatTime(row.UpdatedAt.Time),
+		ID:           row.ID.String(),
+		Kind:         row.Kind,
+		Name:         row.Name,
+		State:        row.State,
+		Triggers:     []TriggerJSON{},
+		TriggerCount: int(row.TriggerCount),
+		UpdatedAt:    httpapi.FormatTime(row.UpdatedAt.Time),
 	}
 	if err := describeKind(&out, row, seesAll); err != nil {
 		return AgentJSON{}, err
@@ -233,14 +235,8 @@ func newAgentJSON(row dbsqlc.ListAgentsRow, seesAll bool) (AgentJSON, error) {
 	if row.OwnerID.Valid {
 		out.Owner = &OwnerJSON{Kind: row.OwnerKind, ID: row.OwnerID.String(), Name: row.OwnerName}
 	}
-	if row.LastRunID.Valid {
-		out.LastRun = &LastRunJSON{
-			ID: row.LastRunID.String(), State: row.LastRunState, ResultKind: lastResultKind(row),
-			Investigation: row.LastRunInvestigation, CreatedAt: httpapi.FormatTime(row.LastRunCreatedAt.Time),
-		}
-	}
-	if row.MonthPriced > 0 || row.MonthUnpriced == 0 {
-		out.MonthCostUSD = &row.MonthCostUsd
+	if row.Whole {
+		out.AgentUseJSON = useOf(row)
 	}
 	if row.Kind != KindBuiltin && row.Kind != KindCustom {
 		out.RunWaitHours = &row.RunWaitHours
@@ -253,12 +249,29 @@ func newAgentJSON(row dbsqlc.ListAgentsRow, seesAll bool) (AgentJSON, error) {
 	return out, nil
 }
 
+func useOf(row dbsqlc.ListAgentsRow) *AgentUseJSON {
+	out := &AgentUseJSON{MonthUnpricedRuns: int(row.MonthUnpriced)}
+	if row.LastRunID.Valid {
+		out.LastRun = &LastRunJSON{
+			ID: row.LastRunID.String(), State: row.LastRunState, ResultKind: lastResultKind(row),
+			Investigation: row.LastRunInvestigation, CreatedAt: httpapi.FormatTime(row.LastRunCreatedAt.Time),
+		}
+	}
+	if row.MonthPriced > 0 || row.MonthUnpriced == 0 {
+		out.MonthCostUSD = &row.MonthCostUsd
+	}
+	if row.Kind == KindCustom || row.Kind == KindA2A {
+		out.MonthlyCapUSD = &row.MonthlyCapUsd
+	}
+	return out
+}
+
 type storedTrigger struct {
 	Kind   string          `json:"kind"`
 	Filter json.RawMessage `json:"filter"`
 }
 
-func triggersOf(raw []byte) ([]TriggerJSON, error) {
+func triggersOf(raw []byte, whole bool) ([]TriggerJSON, error) {
 	var stored []storedTrigger
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		return nil, err
@@ -275,6 +288,9 @@ func triggersOf(raw []byte) ([]TriggerJSON, error) {
 			item.Schedule = t.Filter
 		default:
 			continue
+		}
+		if !whole {
+			item.Event, item.Rule = nil, nil
 		}
 		out = append(out, item)
 	}

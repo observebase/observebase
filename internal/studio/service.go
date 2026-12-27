@@ -205,6 +205,18 @@ func (s *Service) openKept(ctx context.Context, by auth.Principal, id pgtype.UUI
 	return s.openWith(ctx, by, id, s.store.getKept)
 }
 
+func (s *Service) openListed(ctx context.Context, by auth.Principal, id pgtype.UUID) (row dbsqlc.Agent, whole bool, err error) {
+	row, err = s.store.getKept(ctx, id)
+	if err != nil {
+		return dbsqlc.Agent{}, false, err
+	}
+	whole = s.visible(ctx, by, row)
+	if !whole && (isA2A(row) || row.DeletedAt.Valid) {
+		return dbsqlc.Agent{}, false, ErrNotFound
+	}
+	return row, whole, nil
+}
+
 func (s *Service) openWith(ctx context.Context, by auth.Principal, id pgtype.UUID, get func(context.Context, pgtype.UUID) (dbsqlc.Agent, error)) (dbsqlc.Agent, error) {
 	row, err := get(ctx, id)
 	if err != nil {
@@ -255,7 +267,7 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Agen
 	if err != nil {
 		return Agent{}, err
 	}
-	row, err := s.saveNew(ctx, by, checked.name, func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error) {
+	row, err := s.saveNew(ctx, by, checked.name, in.ObservationFolderID, func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error) {
 		return s.store.insertIn(ctx, q, by, params, observation, in.BuildNew)
 	}, triggers)
 	if err != nil {
@@ -265,9 +277,9 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Agen
 	return s.one(ctx, by, row)
 }
 
-func (s *Service) saveNew(ctx context.Context, by auth.Principal, name string, insert func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error), triggers []dbsqlc.InsertAgentTriggerParams) (dbsqlc.Agent, error) {
+func (s *Service) saveNew(ctx context.Context, by auth.Principal, name string, folder pgtype.UUID, insert func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error), triggers []dbsqlc.InsertAgentTriggerParams) (dbsqlc.Agent, error) {
 	var row dbsqlc.Agent
-	_, err := s.Observations.CreateWith(ctx, by, observations.CreateInput{Title: name}, func(q *dbsqlc.Queries, observation pgtype.UUID) error {
+	_, err := s.Observations.CreateWith(ctx, by, observations.CreateInput{Title: name, FolderID: folder}, func(q *dbsqlc.Queries, observation pgtype.UUID) error {
 		var err error
 		if row, err = insert(q, observation); err != nil {
 			return err
@@ -281,6 +293,9 @@ func (s *Service) saveNew(ctx context.Context, by auth.Principal, name string, i
 		}
 		return writeVersion(ctx, q, by, snap, nil, created)
 	})
+	if errors.Is(err, observations.ErrFolderNotFound) {
+		return row, &InvalidInputError{Code: CodeScopeNotRead, Message: "observation_folder_id names a folder that does not exist or that you cannot see", Cause: err}
+	}
 	return row, err
 }
 
@@ -452,13 +467,16 @@ func (s *Service) checkScope(ctx context.Context, owner auth.Principal, datasour
 }
 
 func (s *Service) Get(ctx context.Context, by auth.Principal, id pgtype.UUID) (Agent, error) {
-	row, err := s.openKept(ctx, by, id)
+	row, whole, err := s.openListed(ctx, by, id)
 	if err != nil {
 		return Agent{}, err
 	}
 	out, err := s.one(ctx, by, row)
 	if err != nil {
 		return Agent{}, err
+	}
+	if !whole {
+		return summaryOf(out), nil
 	}
 	if isOwner(by, row) || by.Role.AtLeast(auth.RoleAdmin) {
 		out.Runs, err = s.runsOf(ctx, row)
@@ -482,11 +500,22 @@ func (s *Service) List(ctx context.Context, by auth.Principal, filter ListFilter
 	listing := Listing{Total: total}
 	if len(rows) > page.Limit {
 		rows = rows[:page.Limit]
-		last := rows[page.Limit-1]
+		last := rows[page.Limit-1].Agent
 		listing.NextCursor = httpapi.EncodeTimeCursor(last.UpdatedAt.Time, last.ID.String())
 	}
-	listing.Agents, err = s.render(ctx, by, rows)
-	return listing, err
+	agents := make([]dbsqlc.Agent, len(rows))
+	for i, row := range rows {
+		agents[i] = row.Agent
+	}
+	if listing.Agents, err = s.render(ctx, by, agents); err != nil {
+		return listing, err
+	}
+	for i, row := range rows {
+		if !row.Whole {
+			listing.Agents[i] = summaryOf(listing.Agents[i])
+		}
+	}
+	return listing, nil
 }
 
 func (s *Service) Update(ctx context.Context, by auth.Principal, id pgtype.UUID, patch Patch) (Agent, error) {

@@ -28,6 +28,27 @@ func (q *Queries) GetAgentBookmark(ctx context.Context, id pgtype.UUID) (GetAgen
 	return i, err
 }
 
+const getAgentNotebook = `-- name: GetAgentNotebook :one
+SELECT o.id, o.folder_id, f.admins_only
+FROM agents a
+JOIN live_observations o ON o.id = a.observation_id
+JOIN folders f ON f.id = o.folder_id
+WHERE a.id = $1::uuid AND a.deleted_at IS NULL
+`
+
+type GetAgentNotebookRow struct {
+	ID         pgtype.UUID
+	FolderID   pgtype.UUID
+	AdminsOnly bool
+}
+
+func (q *Queries) GetAgentNotebook(ctx context.Context, agentID pgtype.UUID) (GetAgentNotebookRow, error) {
+	row := q.db.QueryRow(ctx, getAgentNotebook, agentID)
+	var i GetAgentNotebookRow
+	err := row.Scan(&i.ID, &i.FolderID, &i.AdminsOnly)
+	return i, err
+}
+
 const getCauseMessage = `-- name: GetCauseMessage :one
 SELECT m.id, m.kind, m.author_name, m.created_at, m.body, m.refs
 FROM messages m WHERE m.id = $1
@@ -271,6 +292,58 @@ func (q *Queries) GetWakeFiring(ctx context.Context, id pgtype.UUID) (GetWakeFir
 		&i.Hop,
 	)
 	return i, err
+}
+
+const listAgentNotes = `-- name: ListAgentNotes :many
+SELECT b.id, b.kind, b.body, b.updated_at, coalesce(s.panel, b.body -> 'panel', '{}'::jsonb)::jsonb AS panel,
+  coalesce(f.title, '')::text AS answer_title, coalesce(f.markdown, '')::text AS answer_markdown
+FROM observation_blocks b
+LEFT JOIN snapshots s ON s.id = b.snapshot_id
+LEFT JOIN answers f ON b.kind = 'run' AND f.run_id = b.run_id
+WHERE b.observation_id = $1::uuid AND b.state = 'live'
+  AND (b.kind <> 'run' OR (f.id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM observation_blocks t WHERE t.observation_id = b.observation_id AND t.run_id = b.run_id AND t.kind = 'text')))
+  AND (b.run_id IS NULL OR NOT coalesce(run_answer_kept_with_admins(b.run_id, ARRAY[$1::uuid]), false)
+    OR EXISTS (SELECT 1 FROM live_observations o JOIN folders d ON d.id = o.folder_id WHERE o.id = b.observation_id AND d.admins_only))
+ORDER BY b.updated_at DESC, b.position DESC
+`
+
+type ListAgentNotesRow struct {
+	ID             pgtype.UUID
+	Kind           string
+	Body           []byte
+	UpdatedAt      pgtype.Timestamptz
+	Panel          []byte
+	AnswerTitle    string
+	AnswerMarkdown string
+}
+
+func (q *Queries) ListAgentNotes(ctx context.Context, observationID pgtype.UUID) ([]ListAgentNotesRow, error) {
+	rows, err := q.db.Query(ctx, listAgentNotes, observationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentNotesRow
+	for rows.Next() {
+		var i ListAgentNotesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Body,
+			&i.UpdatedAt,
+			&i.Panel,
+			&i.AnswerTitle,
+			&i.AnswerMarkdown,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listChatLayerDigests = `-- name: ListChatLayerDigests :many

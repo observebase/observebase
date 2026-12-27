@@ -103,6 +103,7 @@ type Agent struct {
 	Protocol       string
 	A2A            *A2A
 	DeletedAt      *time.Time
+	Summary        bool
 }
 
 type Input struct {
@@ -120,6 +121,8 @@ type Input struct {
 	Triggers       []TriggerInput
 	BuildNew       bool
 	A2A            *A2AInput
+
+	ObservationFolderID pgtype.UUID
 }
 
 type Patch struct {

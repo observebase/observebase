@@ -90,7 +90,7 @@ func TestMatchingFindsACustomAgentWithTheSameRuleOrEventAndScope(t *testing.T) {
 	}
 
 	if got, err := e.service.Matching(t.Context(), e.users["Vic"], draft([]string{"prom"}, ruleInput("checkout", 5))); err != nil || len(got) != 0 {
-		t.Errorf("a viewer who sees no agents matched %+v %v", got, err)
+		t.Errorf("a member who cannot view the observation matched %+v %v", got, err)
 	}
 	_, err := e.service.Matching(t.Context(), e.users["Ed"], draft([]string{"prom"}, schedule(5)))
 	wantInvalid(t, err, CodeInvalidTrigger)

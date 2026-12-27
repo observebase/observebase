@@ -28,6 +28,7 @@ import {
   threadTitle,
   threadWorking,
 } from "./thread-model"
+import { runQuestion } from "@/test/run-question"
 
 function request(patch: Partial<ObservebaseRequest> = {}): ObservebaseRequest {
   return fixture(componentSchemas.AgentRequest, {
@@ -75,6 +76,17 @@ describe("thread model", () => {
     expect(runAtText(root(), request())).toMatch(/^Run at \d\d:\d\d$/)
   })
 
+  it("calls a thread without a run a thread, not a run", () => {
+    const comment = chatMessage({
+      id: "m2",
+      created_at: "2026-12-09T13:41:00Z",
+      run: null,
+    })
+    expect(runAtText(comment, undefined)).toMatch(/^Thread at \d\d:\d\d$/)
+    expect(threadStatusLine(comment, undefined)).toMatch(/^Thread at/)
+    expect(runAtText(root(), undefined)).toMatch(/^Run at/)
+  })
+
   it("shows the step instead of the outcome while the run works", () => {
     const working = request({
       state: "running",
@@ -82,7 +94,7 @@ describe("thread model", () => {
       usage: fixture(componentSchemas.AgentUsage, { call_limit: 8 }),
     })
     expect(threadStatusLine(root(), working)).toMatch(
-      /· Investigation · step 0 of about 8$/
+      /· Investigation · step 0$/
     )
     expect(threadWorking(working)).toBe(true)
     expect(threadWorking(request())).toBe(false)
@@ -128,6 +140,11 @@ describe("thread model", () => {
       threadActions(root("2026-12-09T14:00:00Z"), done, undefined).reopen
     ).toBe(true)
     expect(threadActions(root(), done, undefined).resolve).toBe(true)
+  })
+
+  it("does not offer Resolve on a message with no reply and no run", () => {
+    const quiet = chatMessage({ id: "m1", thread: null })
+    expect(threadActions(quiet, undefined, undefined).resolve).toBe(false)
   })
 
   it("offers Resolve and Reopen in a shared thread only when the thread allows them", () => {
@@ -377,6 +394,58 @@ describe("liveLineText", () => {
     expect(liveLineText(request({ live_text: null }))).toBe("Thinking")
     expect(liveLineText(request({ state: "canceling", steps: [step()] }))).toBe(
       "Stopping"
+    )
+  })
+})
+
+describe("a run that asked a question", () => {
+  const actor = { run_id: "r1" }
+  const person = { run_id: null }
+  const start = { id: "m2", actor: person, run: { id: "r1" } }
+  const asked = (question: Parameters<typeof runQuestion>[0]) => ({
+    id: "m3",
+    actor,
+    run: { id: "r1" },
+    question: runQuestion(question),
+  })
+
+  it("says how long it worked before it paused", () => {
+    expect(
+      liveLineText(
+        request({
+          state: "input_required",
+          started_at: "2026-11-25T14:00:00Z",
+          steps: [step(), step()],
+          question: runQuestion(),
+        })
+      )
+    ).toBe("Paused after 40 s · 2 steps")
+  })
+
+  it("keeps its card above an open question", () => {
+    expect(runCardAfter([start, asked({})], "r1")).toBe("m2")
+    expect(runCardAfter([asked({})], "r1")).toBeNull()
+  })
+
+  it("moves its card below the answer", () => {
+    const typed = { id: "m4", actor: person, run: null }
+    const later = { id: "m5", actor: person, run: null }
+    expect(
+      runCardAfter([start, asked({ state: "answered" }), later], "r1")
+    ).toBe("m3")
+    expect(
+      runCardAfter(
+        [start, asked({ state: "answered", reply: "eu" }), typed, later],
+        "r1"
+      )
+    ).toBe("m4")
+  })
+
+  it("keeps the question among shared replies", () => {
+    const answer = { id: "m6", actor }
+    const question = asked({})
+    expect(sharedRepliesBesideRunCard([start, question, answer], "r1")).toEqual(
+      [start, question]
     )
   })
 })

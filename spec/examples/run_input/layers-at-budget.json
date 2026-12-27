@@ -614,6 +614,102 @@
           "result_kind": "answer",
           "title": "answer number 11",
           "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0012-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 12",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0013-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 13",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0014-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 14",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0015-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 15",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0016-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 16",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0017-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 17",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0018-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 18",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0019-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 19",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0020-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 20",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0021-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 21",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0022-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 22",
+          "leading_cause": ""
+        },
+        {
+          "thread_id": "thre0023-0000-4f6c-8c0e-2a7f0f6f9a11",
+          "text": "is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is the cart service healthy is t",
+          "state": "resolved",
+          "result_kind": "answer",
+          "title": "answer number 23",
+          "leading_cause": ""
         }
       ],
       "messages": []
@@ -690,6 +786,56 @@
         "links": []
       }
     ],
+    "notes": [
+      {
+        "id": "note0000-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 0",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T09:00:00Z"
+      },
+      {
+        "id": "note0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 1",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "note0002-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 2",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T07:00:00Z"
+      },
+      {
+        "id": "note0003-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 3",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T06:00:00Z"
+      },
+      {
+        "id": "note0004-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 4",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T05:00:00Z"
+      },
+      {
+        "id": "note0005-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "observation_id": "obse0001-0000-4f6c-8c0e-2a7f0f6f9a11",
+        "kind": "run",
+        "title": "finding 5",
+        "text": "the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised checkout p99 the cart deploy raised c",
+        "written_at": "2026-12-01T04:00:00Z"
+      }
+    ],
     "changes": [
       "0 dashboards changed (checkout latency checkout latency checkout latency checkout )",
       "1 dashboards changed (checkout latency checkout latency checkout latency checkout )",
@@ -718,6 +864,7 @@
     "chat": 0,
     "siblings": 7,
     "references": 4,
+    "notes": 0,
     "changes": 13
   },
   "finish": {

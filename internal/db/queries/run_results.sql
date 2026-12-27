@@ -19,6 +19,9 @@ SELECT count(*) FROM run_outputs WHERE run_id = @run_id AND kind = 'result';
 -- name: ListRunResults :many
 SELECT body FROM run_outputs WHERE run_id = @run_id AND kind = 'result' ORDER BY seq;
 
+-- name: ListResultsOfRuns :many
+SELECT run_id, body FROM run_outputs WHERE run_id = ANY(@run_ids::uuid[]) AND kind = 'result' ORDER BY run_id, seq;
+
 -- name: RunHasResultFor :one
 SELECT EXISTS (
   SELECT 1 FROM run_outputs

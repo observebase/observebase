@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { z } from "zod"
 import { type Logger, log } from "../../log"
 import { isRecord } from "../../narrow"
 import { sleepOrAbort } from "../mechanics/retry"
@@ -12,6 +13,7 @@ import {
   type Session,
   SessionError,
   type Start,
+  type ToolCall,
   type ToolResult,
   type Turn,
   type TurnAnswer,
@@ -181,6 +183,13 @@ function toolErrorCode(result: ToolResult): string {
 
 const changeKindTool = "change_kind"
 
+const savedReplay = z.object({
+  index: z.number(),
+  previous: z.tuple([
+    z.object({ id: z.string(), name: z.string(), input: z.string() }),
+  ]),
+})
+
 class ReplaySession implements Session {
   private readonly fixture: Fixture
   private readonly turns: FixtureTurn[]
@@ -207,6 +216,21 @@ class ReplaySession implements Session {
   compact(): Promise<void> {
     this.ended = false
     return Promise.resolve()
+  }
+
+  save(): unknown {
+    return { index: this.index, previous: this.previous }
+  }
+
+  restore(state: unknown): ToolCall | undefined {
+    const saved = savedReplay.safeParse(state)
+    if (!saved.success) {
+      return undefined
+    }
+    this.index = saved.data.index
+    this.previous = saved.data.previous
+    this.kindAsked = true
+    return saved.data.previous[0]
   }
 
   private changesKind(io: TurnIO): boolean {

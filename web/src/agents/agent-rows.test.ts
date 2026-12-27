@@ -122,7 +122,7 @@ describe("lastRunText", () => {
     [lastRun({ state: "running" }), "Running"],
     [lastRun({ state: "running", investigation: true }), "Investigating"],
     [lastRun({ state: "canceling" }), "Stopping"],
-    [lastRun({ state: "input_required" }), "Waiting for input"],
+    [lastRun({ state: "input_required" }), "Waiting for an answer"],
     [lastRun({ state: "failed" }), "Failed"],
     [lastRun({ state: "canceled" }), "Canceled"],
     [lastRun({ result_kind: "none" }), "Took a run"],
@@ -161,7 +161,12 @@ describe("monthSpend", () => {
     })
     expect(
       monthSpend(
-        row({ kind: "custom", month_cost_usd: null, month_unpriced_runs: 2 })
+        row({
+          kind: "custom",
+          month_cost_usd: null,
+          month_unpriced_runs: 2,
+          monthly_cap_usd: null,
+        })
       )
     ).toEqual({ kind: "unknown" })
     expect(
@@ -179,6 +184,10 @@ describe("monthSpend", () => {
         row({ kind: "custom", month_cost_usd: 4, monthly_cap_usd: null })
       )
     ).toEqual({ kind: "spent", spent: 4, cap: null })
+  })
+
+  it("shows no spend or cap when the server leaves them out", () => {
+    expect(monthSpend(row({ kind: "custom" }))).toEqual({ kind: "hidden" })
   })
 })
 

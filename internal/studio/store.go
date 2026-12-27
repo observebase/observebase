@@ -62,7 +62,7 @@ func (s *store) nameTaken(ctx context.Context, name string, except pgtype.UUID) 
 	return taken, nil
 }
 
-func (s *store) list(ctx context.Context, by auth.Principal, seesAll bool, folderIDs []pgtype.UUID, state State, moduleOff bool, after *httpapi.TimeCursor, rows, offset int) ([]dbsqlc.Agent, int, error) {
+func (s *store) list(ctx context.Context, by auth.Principal, seesAll bool, folderIDs []pgtype.UUID, state State, moduleOff bool, after *httpapi.TimeCursor, rows, offset int) ([]dbsqlc.ListCustomAgentsRow, int, error) {
 	count := dbsqlc.CountCustomAgentsParams{SeesAll: seesAll, OwnerKind: string(by.Kind), Folders: folderIDs, ModuleOff: moduleOff}
 	if err := count.OwnerID.Scan(by.ID); err != nil {
 		return nil, 0, fmt.Errorf("owner id %q: %w", by.ID, err)
@@ -149,8 +149,8 @@ func (s *store) insertParams(owner auth.Principal, in checked) (dbsqlc.InsertCus
 		TellTeamIds:    in.tellTeams,
 		Model:          text(in.model),
 		Effort:         text(in.effort),
-		CostCapUsd:     in.costCap,
-		MonthlyCapUsd:  in.monthlyCap,
+		CostCapUsd:     float(in.costCap),
+		MonthlyCapUsd:  float(in.monthlyCap),
 	}
 	if err := params.OwnerID.Scan(owner.ID); err != nil {
 		return params, fmt.Errorf("owner id %q: %w", owner.ID, err)
@@ -267,7 +267,7 @@ func updateParams(id pgtype.UUID, in checked) dbsqlc.UpdateCustomAgentParams {
 	return dbsqlc.UpdateCustomAgentParams{
 		ID: id, Name: in.name, Instructions: pgtype.Text{String: in.instructions, Valid: true}, DatasourceUids: in.datasources, FolderIds: in.folders,
 		Tools: in.tools, TellUserIds: in.tellUsers, TellTeamIds: in.tellTeams, Model: text(in.model), Effort: text(in.effort),
-		CostCapUsd: in.costCap, MonthlyCapUsd: in.monthlyCap,
+		CostCapUsd: float(in.costCap), MonthlyCapUsd: float(in.monthlyCap),
 	}
 }
 

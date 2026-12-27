@@ -8,7 +8,9 @@ import type {
 } from "@/comments/thread-queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
 
-import { repliesLine, threadDigest } from "./thread-digest"
+import { runQuestion } from "@/test/run-question"
+
+import { threadDigest } from "./thread-digest"
 
 function actor(id: string, label: string) {
   return {
@@ -42,14 +44,14 @@ function message(partial: Partially<Message>): Message {
   })
 }
 
-function answered(id: string, title: string): Message {
+function answered(id: string, title: string, runId = "r1"): Message {
   return message({
     id,
     actor: actor("u9", "Observer"),
     answer: {
       finding: fixture(componentSchemas.Finding, {
         title,
-        agent_request_id: "r1",
+        agent_request_id: runId,
       }),
       can_save: false,
       run: null,
@@ -90,15 +92,29 @@ describe("threadDigest", () => {
       ])
     )
     expect(digest).toMatchObject({
-      threadId: "m1",
-      head: "Ask in a thread",
       title: "Asked Observer",
-      answered: false,
-      replies: 0,
+      state: "working",
+      runId: "r1",
     })
   })
 
-  it("takes the title of an agent's answer and says it asked", () => {
+  it("waits while a question of its run is open, also after an answer", () => {
+    const asked = message({
+      id: "m3",
+      actor: { ...actor("u9", "Observer"), run_id: "r1" },
+      question: runQuestion(),
+    })
+    const start = message({
+      id: "m1",
+      run: { id: "r1", status: "running", assigned_kind: "builtin" },
+    })
+    expect(threadDigest(entry([start, asked]))?.state).toBe("waiting")
+    expect(
+      threadDigest(entry([start, answered("m2", "The deploy"), asked]))?.state
+    ).toBe("waiting")
+  })
+
+  it("takes the title and the run of an agent's answer", () => {
     const digest = threadDigest(
       entry([
         message({ id: "m1", body: "Which routes?" }),
@@ -107,45 +123,73 @@ describe("threadDigest", () => {
       ])
     )
     expect(digest).toMatchObject({
-      head: "Ask in a thread · Answer",
       title: "/checkout/pay carries 97% of the 5xx",
-      answered: true,
-      replies: 2,
+      state: "done",
+      runId: "r1",
     })
-    expect(digest === null ? "" : repliesLine(digest)).toBe("2 replies")
   })
 
-  it("keeps the asking head while the agent has not answered, and marks a resolved thread", () => {
-    const digest = threadDigest(
-      entry(
-        [
+  it.each([
+    ["queued", "working"],
+    ["running", "working"],
+    ["failed", "failed"],
+    ["succeeded", "idle"],
+  ] as const)(
+    "reads a %s run asked in a reply without an answer as %s",
+    (status, state) => {
+      const digest = threadDigest(
+        entry([
+          message({ id: "m1", body: "Which routes?" }),
+          message({
+            id: "m2",
+            run: { id: "r1", status, assigned_kind: "builtin" },
+          }),
+        ])
+      )
+      expect(digest).toEqual({ title: "Asked Observer", state, runId: "r1" })
+    }
+  )
+
+  it.each([
+    ["queued", "working"],
+    ["running", "working"],
+    ["failed", "failed"],
+    ["succeeded", "idle"],
+  ] as const)(
+    "follows a second question whose run is %s, not the first answer",
+    (status, state) => {
+      const digest = threadDigest(
+        entry([
           message({
             id: "m1",
-            body: "Which routes?\nSecond line",
-            run: { id: "r1", status: "running", assigned_kind: "builtin" },
+            run: { id: "r1", status: "succeeded", assigned_kind: "builtin" },
           }),
-          message({ id: "m2" }),
-        ],
-        { status: "resolved" }
+          answered("m2", "The deploy"),
+          message({
+            id: "m3",
+            run: { id: "r2", status, assigned_kind: "builtin" },
+          }),
+        ])
       )
-    )
-    expect(digest).toMatchObject({
-      head: "Ask in a thread · Resolved",
-      title: "Asked Observer",
-    })
-  })
+      expect(digest).toEqual({ title: "The deploy", state, runId: "r2" })
+    }
+  )
 
-  it("says it asked when a reply carries the run", () => {
+  it("is done once the run of the second question has answered", () => {
     const digest = threadDigest(
       entry([
-        message({ id: "m1", body: "Which routes?" }),
+        message({
+          id: "m1",
+          run: { id: "r1", status: "failed", assigned_kind: "builtin" },
+        }),
         message({
           id: "m2",
-          run: { id: "r1", status: "running", assigned_kind: "builtin" },
+          run: { id: "r2", status: "succeeded", assigned_kind: "builtin" },
         }),
+        answered("m3", "The deploy", "r2"),
       ])
     )
-    expect(digest?.head).toBe("Ask in a thread")
+    expect(digest).toEqual({ title: "The deploy", state: "done", runId: "r2" })
   })
 
   it("has no digest without a root message", () => {

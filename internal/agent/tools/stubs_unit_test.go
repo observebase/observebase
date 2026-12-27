@@ -57,8 +57,8 @@ func (f failingRuns) Chat(context.Context, auth.Principal, pgtype.UUID) (json.Ra
 	return nil, f.err
 }
 
-func (f failingRuns) OpenChat(context.Context, auth.Principal, revisions.OpenChatInput) (json.RawMessage, error) {
-	return nil, f.err
+func (f failingRuns) OpenChat(context.Context, auth.Principal, revisions.OpenChatInput) (json.RawMessage, bool, error) {
+	return nil, false, f.err
 }
 
 func (f failingRuns) SetChatState(context.Context, auth.Principal, pgtype.UUID, revisions.ChatStateInput) (json.RawMessage, error) {
@@ -73,7 +73,7 @@ func (f failingRuns) Conclude(context.Context, pgtype.UUID, auth.Principal) (rev
 	return revisions.Run{}, f.err
 }
 
-func (f failingRuns) ContinueWith(context.Context, pgtype.UUID, auth.Principal, string, int) (revisions.Run, error) {
+func (f failingRuns) Continue(context.Context, pgtype.UUID, auth.Principal, string) (revisions.Run, error) {
 	return revisions.Run{}, f.err
 }
 

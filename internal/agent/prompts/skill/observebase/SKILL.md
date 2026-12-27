@@ -68,6 +68,7 @@ No tool queues an investigation on the server; you do the work with your own mod
 
 get_observation shows each block's kind, state and version, and list_observations lists the open or resolved ones.
 Send a block's version to update_block or keep_block, and a stale one answers version_conflict.
+suggest_block_change suggests new content for a block, or its removal, and the block stays as it is until a user who can edit accepts it.
 arrange_blocks sets the order, width (a third, half, two thirds or the full page) and height of the blocks in one call without versions, and a user who can only comment cannot use it.
 A user who can only comment gets a requested block, which an editor keeps with keep_block or discards with discard_block; it is not live until kept.
 resolve_observation closes an observation with a one-line summary of what was found.
@@ -132,6 +133,7 @@ list_runs finds the user's earlier runs, which the web app calls chats, by state
 Every run is a turn of a chat: list_chats and get_chat read the user's chats, start_run with chat_id asks the next turn, and a fresh client_id per question makes a resend safe.
 start_run takes datasource_uids, services and, for a question about no dashboard or observation, from and to; set_chat_scope sets them for every later turn of a chat.
 When the user asks, rerun_run asks a finished question again over another window or time zone, continue_run continues a stopped dashboard run, and conclude_run asks a running investigation to save its finding now.
+A run in input_required waits on a question for the user: get_run shows it, and answer_question gives the user's answer, never your own.
 Investigations are a user's decision, so start, retry, re-run, continue and resume refuse them, and run_dashboard_health is for Admins.
 Never write HTML into a text panel, create a placeholder panel, or add or change actions; the server refuses them.
 

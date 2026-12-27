@@ -8,6 +8,7 @@ const allowedGrowth = 0.03
 const lazyLibraries = {
   "AG Grid": "AG Grid: ",
   CodeMirror: "Unrecognized extension value in extension set",
+  ProseMirror: "Inconsistent open depths",
 }
 
 export function firstLoadFiles(html) {

@@ -35,7 +35,9 @@ WITH listed AS (
   SELECT a.id, a.name, a.kind, (CASE WHEN @module_off::boolean AND a.kind = 'custom' AND a.state IN ('active', 'paused_budget', 'paused_admin') THEN 'paused_admin' ELSE a.state END)::text AS state, a.updated_at, a.grant_id, a.service_account_id,
          a.monthly_cap_usd, a.write_mode, a.run_wait_hours, a.endpoint_url, coalesce(sa.role, a.role, '')::text AS role, g.created_at AS connected_at,
          coalesce(a.owner_id, g.user_id, sa.created_by) AS owner_id,
-         (CASE WHEN a.owner_id IS NOT NULL THEN a.owner_kind WHEN g.user_id IS NOT NULL OR sa.created_by IS NOT NULL THEN 'user' END)::text AS owner_kind
+         (CASE WHEN a.owner_id IS NOT NULL THEN a.owner_kind WHEN g.user_id IS NOT NULL OR sa.created_by IS NOT NULL THEN 'user' END)::text AS owner_kind,
+         (a.kind <> 'custom' OR @sees_all::boolean OR (a.owner_kind = @caller_kind::text AND a.owner_id = @caller_id::uuid)
+           OR coalesce(o.folder_id = ANY(@folders::uuid[]), false))::boolean AS whole
   FROM agents a
   LEFT JOIN live_observations o ON o.id = a.observation_id
   LEFT JOIN oauth_grants g ON g.id = a.grant_id
@@ -43,7 +45,8 @@ WITH listed AS (
   WHERE a.deleted_at IS NULL AND (a.kind = 'builtin'
       OR (a.kind = 'service_account' AND sa.takes_runs)
       OR (a.kind = 'mcp' AND g.user_id = @caller_id::uuid AND oauth_grant_live(g))
-      OR (a.kind IN ('custom', 'a2a') AND (@sees_all::boolean
+      OR a.kind = 'custom'
+      OR (a.kind = 'a2a' AND (@sees_all::boolean
         OR (a.owner_kind = @caller_kind::text AND a.owner_id = @caller_id::uuid)
         OR o.folder_id = ANY(@folders::uuid[]))))
     AND (sqlc.narg('kind')::text IS NULL OR a.kind = sqlc.narg('kind')::text)
@@ -64,7 +67,7 @@ SELECT l.id, l.name, l.kind, l.state, l.updated_at, l.owner_id, coalesce(l.owner
        lr.observation_id AS last_run_observation_id, lr.committed_kind AS last_run_committed_kind,
        lr.committed_version AS last_run_committed_version, lr.committed_dashboard_id AS last_run_committed_dashboard_id,
        l.monthly_cap_usd, l.write_mode, l.run_wait_hours, l.endpoint_url, l.role,
-       l.connected_at, l.grant_id, l.service_account_id,
+       l.connected_at, l.grant_id, l.service_account_id, l.whole,
        coalesce(tr.triggers, '[]'::jsonb)::jsonb AS triggers,
        coalesce(tr.trigger_count, 0)::int AS trigger_count,
        coalesce(sp.cost_usd, 0)::float8 AS month_cost_usd,
@@ -90,7 +93,7 @@ LEFT JOIN LATERAL (
       AND ((l.kind = 'builtin' AND (r.agent_id IS NULL OR r.agent_id = l.id) AND r.origin IN ('user', 'mention')
           AND (@reads_every_run::boolean OR (r.requested_by_kind = @caller_kind::text AND r.requested_by_id = @caller_id::uuid)))
         OR (l.kind = 'service_account' AND @sees_all::boolean AND r.agent_id = l.id)
-        OR (l.kind IN ('custom', 'mcp', 'a2a') AND r.agent_id = l.id))
+        OR (l.kind IN ('custom', 'mcp', 'a2a') AND r.agent_id = l.id AND r.input #> '{scope,agent,asked}' IS NULL))
   ORDER BY r.created_at DESC, r.id DESC LIMIT 1
 ) lr ON true
 LEFT JOIN LATERAL (
@@ -123,7 +126,8 @@ FROM agents a
   WHERE a.deleted_at IS NULL AND (a.kind = 'builtin'
       OR (a.kind = 'service_account' AND sa.takes_runs)
       OR (a.kind = 'mcp' AND g.user_id = @caller_id::uuid AND oauth_grant_live(g))
-      OR (a.kind IN ('custom', 'a2a') AND (@sees_all::boolean
+      OR a.kind = 'custom'
+      OR (a.kind = 'a2a' AND (@sees_all::boolean
         OR (a.owner_kind = @caller_kind::text AND a.owner_id = @caller_id::uuid)
         OR o.folder_id = ANY(@folders::uuid[]))))
     AND (sqlc.narg('kind')::text IS NULL OR a.kind = sqlc.narg('kind')::text)

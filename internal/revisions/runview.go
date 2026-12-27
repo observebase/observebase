@@ -17,7 +17,6 @@ import (
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/logattrs"
-	"github.com/observebase/observebase/internal/runresults"
 )
 
 type RunDesk struct {
@@ -128,6 +127,7 @@ func (r *RunDesk) listBody(ctx context.Context, caller auth.Principal, filter Li
 			facts.concluding = row.ConcludeRequestedAt.Valid
 			facts.failure = FailureCode(row.FailureCode.String)
 			facts.inChat = row.ChatID.Valid
+			facts.outsideWait = waitsOutside(row.State, row.AssignedKind)
 			allowed = allowedActions(facts)
 		}
 		state := states[row.ID]
@@ -220,7 +220,29 @@ func (r *RunDesk) renderRead(ctx context.Context, row Run, caller auth.Principal
 }
 
 func (r *RunDesk) renderWith(ctx context.Context, row Run, caller auth.Principal, readOnly, stepCalls bool) (agentRequestJSON, error) {
-	out, err := r.renderStored(ctx, row, caller, readOnly, stepCalls)
+	together, err := r.readTogether(ctx, []Run{row}, caller)
+	if err != nil {
+		return agentRequestJSON{}, err
+	}
+	return r.renderRow(ctx, row, together, readOnly, stepCalls)
+}
+
+func (r *RunDesk) renderAll(ctx context.Context, rows []Run, caller auth.Principal, readOnly bool) ([]agentRequestJSON, error) {
+	together, err := r.readTogether(ctx, rows, caller)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]agentRequestJSON, len(rows))
+	for i, row := range rows {
+		if out[i], err = r.renderRow(ctx, row, together, readOnly, false); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (r *RunDesk) renderRow(ctx context.Context, row Run, together *renderReads, readOnly, stepCalls bool) (agentRequestJSON, error) {
+	out, err := r.renderStored(ctx, row, together, readOnly, stepCalls)
 	if err != nil {
 		return agentRequestJSON{}, err
 	}
@@ -232,100 +254,65 @@ func (r *RunDesk) renderWith(ctx context.Context, row Run, caller auth.Principal
 	return out, err
 }
 
-func (s *Service) actionsShownTo(ctx context.Context, row Run, build buildState, caller auth.Principal, view runView, readOnly bool) ([]Action, error) {
-	if readOnly && (view != viewFull || !caller.Superuser()) {
+func (t *renderReads) actionsShown(ctx context.Context, row Run, view runView, readOnly bool) ([]Action, error) {
+	if readOnly && (view != viewFull || !t.caller.Superuser()) {
 		return nil, nil
 	}
-	facts, err := s.factsFor(ctx, row, build, caller)
+	facts, err := t.starts.factsFor(ctx, row, t.states[row.ID])
 	if err != nil {
 		return nil, err
 	}
 	return allowedActions(facts), nil
 }
 
-func (r *RunDesk) renderStored(ctx context.Context, row Run, caller auth.Principal, readOnly, stepCalls bool) (agentRequestJSON, error) {
+func (r *RunDesk) renderStored(ctx context.Context, row Run, together *renderReads, readOnly, stepCalls bool) (agentRequestJSON, error) {
+	caller := together.caller
 	view := r.service.viewOf(ctx, row, caller)
 	if view == viewNone {
 		return agentRequestJSON{}, ErrRequestNotFound
 	}
 	readOnly = readOnly || view == viewRedacted
-	states, err := r.service.buildStates(ctx, []pgtype.UUID{row.ID})
-	if err != nil {
-		return agentRequestJSON{}, err
-	}
 	position, err := r.service.queuePosition(ctx, row)
 	if err != nil {
 		return agentRequestJSON{}, err
 	}
-	allowed, err := r.service.actionsShownTo(ctx, row, states[row.ID], caller, view, readOnly)
+	allowed, err := together.actionsShown(ctx, row, view, readOnly)
 	if err != nil {
 		return agentRequestJSON{}, err
 	}
-	out := r.view(ctx, row, caller, states[row.ID], allowed, position, stepCalls)
+	out := r.view(ctx, row, together, allowed, position, stepCalls)
 	out.Usage = r.service.orLiveUsage(ctx, row, caller, out.Usage)
 	if view == viewRedacted {
 		out.redact()
 	}
 	out.ReadOnly = readOnly
-	if err := r.showObservations(ctx, caller, row, &out); err != nil {
+	if err := together.showObservations(ctx, row, &out); err != nil {
 		return agentRequestJSON{}, err
 	}
 	if out.AssignedTo, err = r.service.assignee(ctx, row); err != nil {
 		return agentRequestJSON{}, err
 	}
-	if err := r.service.showPlace(ctx, row, caller, &out); err != nil {
+	if out.SharedChat, err = r.service.sharedChatShownTo(ctx, row, caller); err != nil {
 		return agentRequestJSON{}, err
 	}
-	if findingShown(view, row) && r.opts.Finding != nil {
-		if err := r.attachFinding(ctx, caller, row, &out); err != nil {
-			return agentRequestJSON{}, err
-		}
+	if out.DeletedAgent = together.deletedAgent(row); out.DeletedAgent != nil {
+		out.AllowedActions = withoutActionsThatNeedTheAgent(out.AllowedActions)
 	}
-	if out.Results, err = r.service.resultCards(ctx, row, view); err != nil {
-		return agentRequestJSON{}, err
+	if finding, found := together.findings[row.ID]; found {
+		r.attachFinding(ctx, finding, row, &out)
 	}
+	out.Results = together.resultCards(row, view)
+	out.Question = together.question(row, view)
 	return out, nil
 }
 
-func (s *Service) showPlace(ctx context.Context, row Run, caller auth.Principal, out *agentRequestJSON) error {
+func (t *renderReads) showObservations(ctx context.Context, row Run, out *agentRequestJSON) error {
 	var err error
-	if out.SharedChat, err = s.sharedChatShownTo(ctx, row, caller); err != nil {
+	if out.ObservationID, err = t.observations.shown(ctx, out.ObservationID, row.ObservationID); err != nil {
 		return err
 	}
-	if out.DeletedAgent, err = s.deletedAgent(ctx, row); err != nil {
-		return err
-	}
-	if out.DeletedAgent != nil {
-		out.AllowedActions = withoutActionsThatNeedTheAgent(out.AllowedActions)
-	}
-	return nil
-}
-
-func (r *RunDesk) showObservations(ctx context.Context, caller auth.Principal, row Run, out *agentRequestJSON) error {
-	var err error
-	if out.ObservationID, err = r.shownObservation(ctx, caller, out.ObservationID, row.ObservationID); err != nil {
-		return err
-	}
-	out.SubjectID, err = r.shownObservation(ctx, caller, out.SubjectID, row.Input.SubjectObservationID)
+	out.SubjectID, err = t.observations.shown(ctx, out.SubjectID, row.Input.SubjectObservationID)
 	return err
-}
-
-func (s *Service) resultCards(ctx context.Context, row Run, view runView) ([]json.RawMessage, error) {
-	if view == viewRedacted || State(row.State) != StateSucceeded {
-		return nil, nil
-	}
-	bodies, err := s.db.Queries().ListRunResults(ctx, row.ID)
-	if err != nil {
-		return nil, fmt.Errorf("list the result cards of a run: %w", err)
-	}
-	if row.RunKind != KindSearch {
-		bodies = bodies[:min(len(bodies), runresults.MaxCitedPerRun)]
-	}
-	cards := make([]json.RawMessage, len(bodies))
-	for i, body := range bodies {
-		cards[i] = body
-	}
-	return cards, nil
 }
 
 func holdsSession(state State) bool {
@@ -363,35 +350,17 @@ func findingShown(view runView, row Run) bool {
 	return view != viewNone && mayHaveFinding(row)
 }
 
-func (r *RunDesk) attachFinding(ctx context.Context, caller auth.Principal, row Run, out *agentRequestJSON) error {
-	raw, found, err := r.opts.Finding(ctx, caller, row.ID)
-	if err != nil || !found {
-		return err
-	}
-	out.Finding = raw
+func (r *RunDesk) attachFinding(ctx context.Context, finding json.RawMessage, row Run, out *agentRequestJSON) {
+	out.Finding = finding
 	if out.State != StateSucceeded || !row.ObservationID.Valid || r.opts.ObservationURL == nil {
-		return nil
+		return
 	}
 	url := r.opts.ObservationURL(ctx, row.ObservationID.String())
 	out.URL = &url
-	return nil
 }
 
-func (r *RunDesk) shownObservation(ctx context.Context, caller auth.Principal, shown *string, id pgtype.UUID) (*string, error) {
-	if shown == nil || r.opts.ObservationVisible == nil {
-		return shown, nil
-	}
-	visible, err := r.opts.ObservationVisible(ctx, caller, id)
-	switch {
-	case err != nil:
-		return nil, fmt.Errorf("check the observation a run names: %w", err)
-	case !visible:
-		return nil, nil
-	}
-	return shown, nil
-}
-
-func (r *RunDesk) view(ctx context.Context, row Run, caller auth.Principal, state buildState, allowed []Action, position *int, stepCalls bool) agentRequestJSON {
+func (r *RunDesk) view(ctx context.Context, row Run, together *renderReads, allowed []Action, position *int, stepCalls bool) agentRequestJSON {
+	caller, state := together.caller, together.states[row.ID]
 	out := agentRequestJSON{
 		ID:            row.ID.String(),
 		Kind:          Kind(SourceOf(row)),
@@ -432,7 +401,6 @@ func (r *RunDesk) view(ctx context.Context, row Run, caller auth.Principal, stat
 		AllowedActions:      actionStrings(allowed),
 		ContinuesID:         optionalUUID(row.ContinuesID),
 		ContinueNote:        httpapi.OptionalString(row.Input.ContinueNote.String),
-		ExtraCalls:          int(row.Input.ExtraCalls),
 		ContinuedBy:         state.continuedBy,
 		RetriedBy:           state.retriedBy,
 		ProposalID:          state.proposalID,
@@ -478,11 +446,11 @@ func (r *RunDesk) view(ctx context.Context, row Run, caller auth.Principal, stat
 		n := int(row.ResultVersion.Int32)
 		out.ResultVersion = &n
 	}
-	read := row.Steps
+	read := StepsOf
 	if stepCalls && State(row.State).Terminal() && readsTheChat(row, caller) {
-		read = row.StepsWithCalls
+		read = stepsWithCallsOf
 	}
-	steps, err := read(ctx, r.service.db.Queries())
+	steps, err := read(together.events[row.ID])
 	if err != nil {
 		r.service.logger.ErrorContext(ctx, "decode agent request steps", logattrs.Failure("agent_request_steps_decode_failed", err, slog.String("agent_request_id", out.ID))...)
 		steps = []Step{}
@@ -528,6 +496,7 @@ type runAudience struct {
 	privateAsk    bool
 	thread        pgtype.UUID
 	investigation bool
+	proposed      bool
 }
 
 func audienceOf(row Run) runAudience {
@@ -537,6 +506,7 @@ func audienceOf(row Run) runAudience {
 		privateAsk:    PrivateAsk(row),
 		thread:        row.ThreadMessageID,
 		investigation: row.Investigation,
+		proposed:      row.proposed,
 	}
 }
 
@@ -556,6 +526,8 @@ func (a runAudience) readsTheChat(caller auth.Principal) bool {
 
 func (a runAudience) viewFor(caller auth.Principal, readsThread func() bool) runView {
 	switch {
+	case a.proposed && !a.readsTheChat(caller):
+		return viewRedacted
 	case a.readsTheChat(caller), !a.chat, a.investigation:
 		return viewFull
 	case a.thread.Valid && readsThread():

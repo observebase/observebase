@@ -15,6 +15,7 @@ inbox:
       | --- | --- |
       | `proposal` | An open proposal on a dashboard the caller can edit. |
       | `requested_block` | A block requested on the caller's observation. |
+      | `suggested_change` | A change suggested to a block of the caller's observation, while it can still be accepted. |
       | `mention` | A comment that mentions the caller. |
       | `reply` | A reply in the caller's thread, or to their run. |
       | `run_failed` | The caller's failed run. |
@@ -24,8 +25,9 @@ inbox:
       | `datasource_access` | An open request to read an Admins-only datasource, for Admins. |
       | `custom_agent_wake` | A custom agent whose Tell list has the caller could not start a run. |
       | `custom_agent_finding` | A custom agent whose Tell list has the caller reported a finding. |
+      | `question` | A question an agent asked the caller during their run, while it waits for the answer. |
 
-      Requests close after 30 days. `view` is `for_you` (every item with a reason), `proposals`, `mentions` or `everything` (all visible activity from others too). `unread_count` always counts `for_you`, and 100 means 100 or more. `excerpt` is the start of the comment, note or reason as plain text.
+      Requests close after 30 days. `view` is `for_you` (every item with a reason), `proposals`, `mentions` or `everything` (all visible activity from others too). `unread_count` always counts `for_you`, and 100 means 100 or more. `excerpt` is the start of the comment, note, reason or agent's question as plain text.
     parameters:
       - name: view
         in: query

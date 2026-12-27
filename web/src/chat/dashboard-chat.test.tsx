@@ -1,5 +1,6 @@
+import { useState } from "react"
 import { screen, waitFor, within } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture, type Partially } from "@/test/api-fixtures"
@@ -10,6 +11,14 @@ import { fakeApi, renderSignedIn } from "@/test/signed-in"
 
 import { DashboardChat } from "./dashboard-chat"
 import type { Chat } from "./chats-queries"
+
+vi.mock("@/lib/scoped-storage", () => ({
+  scopedKey: (base: string) => `${base}:u1`,
+}))
+
+afterEach(() => {
+  sessionStorage.clear()
+})
 
 function chat(patch: Partially<Chat>): Chat {
   return fixture(componentSchemas.Chat, {
@@ -136,7 +145,7 @@ describe("DashboardChat", () => {
     expect(screen.queryByText(/This chat is not about/)).toBeNull()
   })
 
-  it("shows a message's thread as a digest card and keeps replies in the thread", async () => {
+  it("shows a message's thread as one line that opens beside the chat on the same page", async () => {
     serve(
       [chat({ id: "c1" })],
       [
@@ -162,10 +171,11 @@ describe("DashboardChat", () => {
     const card = await screen.findByRole("link", {
       name: "Open thread: Retries from one pod",
     })
-    expect(card).toHaveAttribute("href", "/chats/c1/t/m1")
+    const href = expect.stringMatching(/\?tab=chat&chat=c1&open=m1$/) as string
+    expect(card).toHaveAttribute("href", href)
     expect(
       screen.getByRole("link", { name: "Reply in thread" })
-    ).toHaveAttribute("href", "/chats/c1/t/m1")
+    ).toHaveAttribute("href", href)
   })
 
   it("asks from a one-line composer addressed to the agent in this chat", async () => {
@@ -232,6 +242,54 @@ describe("DashboardChat", () => {
     const field = await screen.findByRole("textbox")
     expect(field).toHaveAttribute("placeholder", "Ask about this dashboard")
     expect(field.closest("form")).toHaveAttribute("data-size", "line")
+  })
+
+  it("keeps typing in the message box while the first message opens its chat", async () => {
+    let open = () => {}
+    const opened = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const started = chat({ id: "c5" })
+    fakeApi({
+      "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
+      "GET /chats": fixture(componentSchemas.ChatList, {
+        chats: [],
+        next_cursor: null,
+      }),
+      "POST /runs": {
+        request: fixture(componentSchemas.AgentRequest, {
+          id: "r5",
+          chat_id: "c5",
+        }),
+      },
+      "GET /chats/c5": async () => {
+        await opened
+        return { chat: started, turns: [] }
+      },
+      "GET /chats/c5/messages": chatMessages([], { chat_id: "c5" }),
+    })
+    function OpenedChat() {
+      const [chatId, setChatId] = useState("new")
+      return (
+        <DashboardChat
+          dashboardId="d1"
+          dashboardTitle="Checkout"
+          chatId={chatId}
+          onOpenChat={setChatId}
+        />
+      )
+    }
+    const { user } = await renderSignedIn(<OpenedChat />)
+    await user.type(await screen.findByRole("textbox"), "Why?{Enter}")
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""))
+    await user.keyboard("and")
+    expect(screen.getByRole("textbox")).toHaveValue("and")
+
+    open()
+    await screen.findByRole("region", { name: "Conversation" })
+    expect(screen.getByRole("textbox")).toHaveFocus()
+    await user.keyboard(" then")
+    expect(screen.getByRole("textbox")).toHaveValue("and then")
   })
 
   it.each([

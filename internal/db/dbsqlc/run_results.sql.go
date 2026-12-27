@@ -47,6 +47,35 @@ func (q *Queries) InsertRunResult(ctx context.Context, arg InsertRunResultParams
 	return seq, err
 }
 
+const listResultsOfRuns = `-- name: ListResultsOfRuns :many
+SELECT run_id, body FROM run_outputs WHERE run_id = ANY($1::uuid[]) AND kind = 'result' ORDER BY run_id, seq
+`
+
+type ListResultsOfRunsRow struct {
+	RunID pgtype.UUID
+	Body  []byte
+}
+
+func (q *Queries) ListResultsOfRuns(ctx context.Context, runIds []pgtype.UUID) ([]ListResultsOfRunsRow, error) {
+	rows, err := q.db.Query(ctx, listResultsOfRuns, runIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListResultsOfRunsRow
+	for rows.Next() {
+		var i ListResultsOfRunsRow
+		if err := rows.Scan(&i.RunID, &i.Body); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunResults = `-- name: ListRunResults :many
 SELECT body FROM run_outputs WHERE run_id = $1 AND kind = 'result' ORDER BY seq
 `

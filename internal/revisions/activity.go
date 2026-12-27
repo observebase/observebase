@@ -220,6 +220,13 @@ func recordRun(ctx context.Context, q *dbsqlc.Queries, row Run, a Action) error 
 			extra = outcome.data()
 		}
 	}
+	if typ == activity.TypeRunInputRequested && AssigneeKind(row.AssignedKind) == AssignBuiltin {
+		question, err := q.OpenRunQuestionID(ctx, row.ID)
+		if err != nil {
+			return fmt.Errorf("read the question a run waits on: %w", err)
+		}
+		extra = map[string]any{"question_id": question.String()}
+	}
 	assigneeName, err := assigneeNameOf(ctx, q, row, typ)
 	if err != nil {
 		return err

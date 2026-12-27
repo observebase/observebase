@@ -96,7 +96,7 @@ SELECT CASE $1::text
   WHEN 'dashboard' THEN EXISTS (SELECT 1 FROM live_dashboards d WHERE d.id = $2::uuid AND d.folder_id = ANY($3::uuid[]))
   WHEN 'observation' THEN EXISTS (SELECT 1 FROM live_observations o WHERE o.id = $2::uuid AND o.folder_id = ANY($3::uuid[]))
   WHEN 'proposal' THEN EXISTS (SELECT 1 FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id WHERE p.id = $2::uuid AND d.folder_id = ANY($3::uuid[]))
-  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = $2::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND ($4::boolean OR (a.owner_kind = $5::text AND a.owner_id = $6::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY($3::uuid[]))))
+  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = $2::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND (a.kind = 'custom' OR $4::boolean OR (a.owner_kind = $5::text AND a.owner_id = $6::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY($3::uuid[]))))
   ELSE false
 END::boolean AS viewable
 `
@@ -122,6 +122,26 @@ func (q *Queries) ChatSubjectViewable(ctx context.Context, arg ChatSubjectViewab
 	var viewable bool
 	err := row.Scan(&viewable)
 	return viewable, err
+}
+
+const countChatTurns = `-- name: CountChatTurns :one
+SELECT count(*)::integer AS turns, coalesce((
+    SELECT coalesce(f.input ->> 'prompt', t.body) FROM runs f LEFT JOIN messages t ON t.id = f.message_id
+    WHERE f.conversation_id = $1::uuid ORDER BY f.created_at, f.id LIMIT 1
+  ), '')::text AS first_prompt
+FROM runs WHERE conversation_id = $1::uuid
+`
+
+type CountChatTurnsRow struct {
+	Turns       int32
+	FirstPrompt string
+}
+
+func (q *Queries) CountChatTurns(ctx context.Context, chatID pgtype.UUID) (CountChatTurnsRow, error) {
+	row := q.db.QueryRow(ctx, countChatTurns, chatID)
+	var i CountChatTurnsRow
+	err := row.Scan(&i.Turns, &i.FirstPrompt)
+	return i, err
 }
 
 const countChats = `-- name: CountChats :one
@@ -161,6 +181,8 @@ WITH c AS (
 )
 SELECT count(*) FROM c
 WHERE ($1::uuid IS NULL OR c.dashboard_id = $1::uuid)
+  AND (c.subject_kind <> 'agent' OR EXISTS (
+    SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.author_kind = c.owner_kind AND m.author_id = c.owner_id))
   AND ($2::uuid IS NULL OR c.observation_id = $2::uuid)
   AND ($3::text IS NULL OR (c.subject_kind = $3::text
     AND ($4::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = $4::uuid)))
@@ -212,6 +234,33 @@ func (q *Queries) CountChats(ctx context.Context, arg CountChatsParams) (int64, 
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const getAgentFeed = `-- name: GetAgentFeed :one
+SELECT feed.id, a.id AS agent_id, a.name AS agent_name, a.observation_id
+FROM conversations v
+JOIN agents a ON a.id = v.agent_id
+JOIN conversations feed ON feed.subject_kind = 'agent' AND feed.agent_id = v.agent_id AND feed.visibility = 'shared'
+WHERE v.id = $1::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private'
+`
+
+type GetAgentFeedRow struct {
+	ID            pgtype.UUID
+	AgentID       pgtype.UUID
+	AgentName     string
+	ObservationID pgtype.UUID
+}
+
+func (q *Queries) GetAgentFeed(ctx context.Context, chatID pgtype.UUID) (GetAgentFeedRow, error) {
+	row := q.db.QueryRow(ctx, getAgentFeed, chatID)
+	var i GetAgentFeedRow
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.AgentName,
+		&i.ObservationID,
+	)
+	return i, err
 }
 
 const getChat = `-- name: GetChat :one
@@ -294,14 +343,15 @@ func (q *Queries) GetChat(ctx context.Context, arg GetChatParams) (GetChatRow, e
 }
 
 const getOwnChatScope = `-- name: GetOwnChatScope :one
-SELECT v.scope FROM conversations v
+SELECT v.scope, a.id AS agent_id, a.kind AS agent_kind FROM conversations v
+LEFT JOIN agents a ON a.id = v.agent_id
 WHERE v.id = $1 AND v.visibility = 'private' AND CASE $2::text
       WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = $3
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $3 AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
 `
 
 type GetOwnChatScopeParams struct {
@@ -310,11 +360,39 @@ type GetOwnChatScopeParams struct {
 	OwnerID   pgtype.UUID
 }
 
-func (q *Queries) GetOwnChatScope(ctx context.Context, arg GetOwnChatScopeParams) ([]byte, error) {
+type GetOwnChatScopeRow struct {
+	Scope     []byte
+	AgentID   pgtype.UUID
+	AgentKind pgtype.Text
+}
+
+func (q *Queries) GetOwnChatScope(ctx context.Context, arg GetOwnChatScopeParams) (GetOwnChatScopeRow, error) {
 	row := q.db.QueryRow(ctx, getOwnChatScope, arg.ID, arg.OwnerKind, arg.OwnerID)
-	var scope []byte
-	err := row.Scan(&scope)
-	return scope, err
+	var i GetOwnChatScopeRow
+	err := row.Scan(&i.Scope, &i.AgentID, &i.AgentKind)
+	return i, err
+}
+
+const getPrivateAgentChat = `-- name: GetPrivateAgentChat :one
+SELECT v.id FROM conversations v
+WHERE v.agent_id = $1::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private' AND CASE $2::text
+      WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = $3
+      WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $3 AND NOT oa.builtin)
+      ELSE false
+    END
+`
+
+type GetPrivateAgentChatParams struct {
+	AgentID   pgtype.UUID
+	OwnerKind string
+	OwnerID   pgtype.UUID
+}
+
+func (q *Queries) GetPrivateAgentChat(ctx context.Context, arg GetPrivateAgentChatParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getPrivateAgentChat, arg.AgentID, arg.OwnerKind, arg.OwnerID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertChatConversation = `-- name: InsertChatConversation :exec
@@ -326,7 +404,7 @@ VALUES ($1,
   CASE WHEN $6::text = 'user' THEN 'user' ELSE 'agent' END,
   CASE WHEN $6::text = 'user' THEN $7::uuid ELSE (SELECT a.id FROM agents a WHERE a.service_account_id = $7::uuid) END,
   $8::text,
-  (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL),
+  coalesce($5::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)),
   $9::jsonb)
 ON CONFLICT DO NOTHING
 `
@@ -485,11 +563,20 @@ func (q *Queries) ListChatActivity(ctx context.Context, arg ListChatActivityPara
 }
 
 const listChatRequests = `-- name: ListChatRequests :many
-SELECT id FROM runs WHERE conversation_id = $1 ORDER BY created_at, id
+SELECT r.id FROM runs r
+WHERE r.conversation_id = $1::uuid AND ($2::integer IS NULL OR r.state <> ALL($3::text[])
+  OR r.id IN (SELECT n.id FROM runs n WHERE n.conversation_id = $1::uuid ORDER BY n.created_at DESC, n.id DESC LIMIT $2::integer))
+ORDER BY r.created_at, r.id
 `
 
-func (q *Queries) ListChatRequests(ctx context.Context, chatID pgtype.UUID) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, listChatRequests, chatID)
+type ListChatRequestsParams struct {
+	ChatID      pgtype.UUID
+	Newest      pgtype.Int4
+	EndedStates []string
+}
+
+func (q *Queries) ListChatRequests(ctx context.Context, arg ListChatRequestsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listChatRequests, arg.ChatID, arg.Newest, arg.EndedStates)
 	if err != nil {
 		return nil, err
 	}
@@ -558,7 +645,7 @@ LEFT JOIN LATERAL (
   WHERE p.id = c.proposal_id AND pd.folder_id = ANY($1::uuid[])
 ) pr ON true
 LEFT JOIN agents sa ON sa.id = c.agent_id AND sa.owner_id IS NOT NULL
-  AND ($2::boolean OR (sa.owner_kind = $3::text AND sa.owner_id = $4::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY($1::uuid[])))
+  AND ((sa.kind = 'custom' AND sa.deleted_at IS NULL) OR $2::boolean OR (sa.owner_kind = $3::text AND sa.owner_id = $4::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY($1::uuid[])))
 CROSS JOIN LATERAL (SELECT count(*) AS count FROM runs t WHERE t.conversation_id = c.id) turns
 LEFT JOIN LATERAL (
   SELECT run_prompt(t.input, t.message_id)::text AS prompt, t.requested_by_name FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at, t.id LIMIT 1
@@ -569,6 +656,8 @@ LEFT JOIN LATERAL (
   FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at DESC, t.id DESC LIMIT 1
 ) last ON true
 WHERE ($5::uuid IS NULL OR c.dashboard_id = $5::uuid)
+  AND (c.subject_kind <> 'agent' OR EXISTS (
+    SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.author_kind = c.owner_kind AND m.author_id = c.owner_id))
   AND ($6::uuid IS NULL OR c.observation_id = $6::uuid)
   AND ($7::text IS NULL OR (c.subject_kind = $7::text
     AND ($8::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = $8::uuid)))
@@ -731,8 +820,8 @@ WHERE v.id = $2 AND v.visibility = 'private' AND CASE $3::text
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $4 AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
 RETURNING v.id, v.dashboard_id, v.observation_id
 `
 
@@ -785,9 +874,11 @@ WHERE v.id = $1 AND v.visibility = 'private' AND CASE $2::text
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $3 AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
-RETURNING v.id, v.dashboard_id, v.observation_id
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
+RETURNING v.id, v.dashboard_id, v.observation_id,
+  (v.archived_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))::boolean AS archived
 `
 
 type TouchChatParams struct {
@@ -800,12 +891,18 @@ type TouchChatRow struct {
 	ID            pgtype.UUID
 	DashboardID   pgtype.UUID
 	ObservationID pgtype.UUID
+	Archived      bool
 }
 
 func (q *Queries) TouchChat(ctx context.Context, arg TouchChatParams) (TouchChatRow, error) {
 	row := q.db.QueryRow(ctx, touchChat, arg.ID, arg.OwnerKind, arg.OwnerID)
 	var i TouchChatRow
-	err := row.Scan(&i.ID, &i.DashboardID, &i.ObservationID)
+	err := row.Scan(
+		&i.ID,
+		&i.DashboardID,
+		&i.ObservationID,
+		&i.Archived,
+	)
 	return i, err
 }
 

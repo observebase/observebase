@@ -7,15 +7,19 @@
       ]
     },
     {
-      "expect": [{ "is_error": true, "contains": "without a save" }],
       "tool_calls": [
-        { "name": "list_metrics", "input": { "datasource": "prom", "q": "b" } }
+        { "name": "list_metrics", "input": { "datasource": "prom", "q": "a" } }
       ]
     },
     {
-      "expect": [{ "is_error": true }],
       "tool_calls": [
-        { "name": "list_metrics", "input": { "datasource": "prom", "q": "c" } }
+        { "name": "list_metrics", "input": { "datasource": "prom", "q": "a" } }
+      ]
+    },
+    {
+      "expect": [{ "is_error": true, "contains": "already ran 2 times" }],
+      "tool_calls": [
+        { "name": "list_metrics", "input": { "datasource": "prom", "q": "a" } }
       ]
     }
   ]

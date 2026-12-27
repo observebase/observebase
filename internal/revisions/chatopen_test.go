@@ -97,6 +97,8 @@ func TestOpeningAChatMakesAnEmptyPrivateChatOnASubjectItsOwnerCanRead(t *testing
 		t.Errorf("chats = %v %v %v", onObservation, onAgent, onProposal)
 	}
 	open(grace, "home", "", http.StatusCreated)
+	w.svc.RespondersWith(&pickRules{})
+	w.start(ada, map[string]any{"prompt": "What moved?", "chat_id": onAgent["id"]})
 
 	for query, want := range map[string][]string{
 		"?subject=home": {home["id"].(string)},
@@ -237,11 +239,11 @@ func TestACustomAgentsSharedChatIsNeverListedAndItsPrivateChatsAre(t *testing.T)
 	agent := w.customAgent(ada, "Watcher")
 	subject := map[string]any{"subject": map[string]any{"kind": "agent", "id": agent}}
 
-	if got := w.want(vic, http.MethodPost, "/chats", subject, http.StatusNotFound); got["code"] != "not_found" {
-		t.Errorf("a Viewer opening a chat on an agent they cannot view = %v", got)
-	}
+	w.want(vic, http.MethodPost, "/chats", subject, http.StatusCreated)
 	private := w.want(ada, http.MethodPost, "/chats", subject, http.StatusCreated)["id"].(string)
 	w.want(root, http.MethodPost, "/chats", subject, http.StatusCreated)
+	w.svc.RespondersWith(&pickRules{})
+	w.start(ada, map[string]any{"prompt": "What moved?", "chat_id": private})
 
 	shared := w.sharedAgentChat(agent, ada)
 	if err := w.exec(`INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body) VALUES ($1, $2, 'message', 'user', $3, 'Root', 'Noted')`, testWorkspace, shared, root.ID); err != nil {
@@ -258,6 +260,183 @@ func TestACustomAgentsSharedChatIsNeverListedAndItsPrivateChatsAre(t *testing.T)
 	}
 	if got := chatIDs(w.want(ada, http.MethodGet, "/chats?subject=agent:"+agent, nil, http.StatusOK)); len(got) != 1 || got[0] != private {
 		t.Errorf("Ada lists %v, want her private chat %s", got, private)
+	}
+}
+
+func TestEachPersonHasOneChatWithAnAgent(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada, root := w.user("Ada", auth.RoleEditor), w.user("Root", auth.RoleAdmin)
+	agent := w.customAgent(ada, "Watcher")
+	subject := map[string]any{"subject": map[string]any{"kind": "agent", "id": agent}}
+	open := func(by auth.Principal, status int) string {
+		return w.want(by, http.MethodPost, "/chats", subject, status)["id"].(string)
+	}
+
+	first := open(ada, http.StatusCreated)
+	if again := open(ada, http.StatusOK); again != first {
+		t.Errorf("opening the chat again made %s, want %s", again, first)
+	}
+	if other := open(root, http.StatusCreated); other == first {
+		t.Error("two people share one private chat with the agent")
+	}
+	w.want(root, http.MethodGet, "/chats/"+first, nil, http.StatusNotFound)
+
+	w.want(ada, http.MethodPut, "/chats/"+first+"/state", map[string]any{"archived": true}, http.StatusOK)
+	if again := open(ada, http.StatusOK); again != first {
+		t.Errorf("opening an archived chat made %s, want %s", again, first)
+	}
+
+	if err := w.exec(`UPDATE agents SET deleted_at = now() WHERE id = $1`, agent); err != nil {
+		t.Fatal(err)
+	}
+	w.want(ada, http.MethodPost, "/chats", subject, http.StatusNotFound)
+}
+
+func TestAChatWithAnAgentIsListedOnceItsOwnerWritesInIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada, root := w.user("Ada", auth.RoleEditor), w.superuser("Root")
+	agent := w.customAgent(ada, "Watcher")
+	w.svc.RespondersWith(&pickRules{})
+	chat := w.want(ada, http.MethodPost, "/chats", map[string]any{"subject": map[string]any{"kind": "agent", "id": agent}}, http.StatusCreated)["id"].(string)
+	wantListed := func(when string, want ...string) {
+		t.Helper()
+		for path, by := range map[string]auth.Principal{"/chats": ada, "/chats?subject=agent:" + agent: ada, "/chats?scope=all": root} {
+			listed := w.want(by, http.MethodGet, path, nil, http.StatusOK)
+			if got := chatIDs(listed); !slices.Equal(got, want) || int(listed["total_count"].(float64)) != len(want) {
+				t.Errorf("%s, GET %s lists %v with total %v, want %v", when, path, got, listed["total_count"], want)
+			}
+		}
+	}
+
+	wantListed("before Ada writes")
+	w.start(ada, map[string]any{"prompt": "What moved?", "chat_id": chat})
+	wantListed("after Ada writes", chat)
+}
+
+func TestOnlyWritingTakesAChatWithAnAgentOutOfTheArchive(t *testing.T) {
+	t.Parallel()
+	for name, write := range map[string]func(w *world, by auth.Principal, chat string){
+		"a question": func(w *world, by auth.Principal, chat string) {
+			w.endNext(w.t)
+			w.start(by, map[string]any{"prompt": "And now?", "chat_id": chat})
+		},
+		"a queued question": func(w *world, by auth.Principal, chat string) {
+			w.want(by, http.MethodPut, "/chats/"+chat+"/queued-turn", map[string]any{"prompt": "And now?"}, http.StatusOK)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			ada, root := w.user("Ada", auth.RoleEditor), w.superuser("Root")
+			agent := w.customAgent(ada, "Watcher")
+			w.svc.RespondersWith(&pickRules{})
+			subject := map[string]any{"subject": map[string]any{"kind": "agent", "id": agent}}
+			chat := w.want(ada, http.MethodPost, "/chats", subject, http.StatusCreated)["id"].(string)
+			first := w.start(ada, map[string]any{"prompt": "What moved?", "chat_id": chat})["id"].(string)
+			w.want(ada, http.MethodPut, "/chats/"+chat+"/state", map[string]any{"archived": true}, http.StatusOK)
+			wantArchived := func(when string, archived bool) {
+				t.Helper()
+				for path, in := range map[string]bool{"/chats": !archived, "/chats?archived=true": archived} {
+					if got := chatIDs(w.want(ada, http.MethodGet, path, nil, http.StatusOK)); slices.Contains(got, chat) != in {
+						t.Errorf("%s, GET %s lists %v, want the chat in it: %v", when, path, got, in)
+					}
+				}
+				if got := w.row(first).ArchivedAt.Valid; got != archived {
+					t.Errorf("%s, the first question is archived = %v, want %v", when, got, archived)
+				}
+			}
+
+			if again := w.want(ada, http.MethodPost, "/chats", subject, http.StatusOK)["id"]; again != chat {
+				t.Fatalf("opening the archived chat made %v, want %s", again, chat)
+			}
+			w.want(ada, http.MethodGet, "/chats/"+chat, nil, http.StatusOK)
+			w.want(root, http.MethodGet, "/chats/"+chat, nil, http.StatusNotFound)
+			wantArchived("after opening it", true)
+
+			write(w, ada, chat)
+			wantArchived("after "+name, false)
+			for _, turn := range w.want(ada, http.MethodGet, "/chats/"+chat, nil, http.StatusOK)["turns"].([]any) {
+				if got := w.row(turn.(map[string]any)["id"].(string)).Input.AgentID.String(); got != agent {
+					t.Errorf("a turn is asked of %s, want the chat's agent %s", got, agent)
+				}
+			}
+		})
+	}
+}
+
+func TestTwoRequestsAtOnceOpenOneChatWithAnAgent(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	in := OpenChatInput{Subject: ChatSubject{Kind: ChatSubjectAgent, ID: mustUUID(t, w.customAgent(ada, "Watcher"))}}
+	const requests = 8
+	type opened struct {
+		chat    Chat
+		created bool
+		err     error
+	}
+	results := make(chan opened, requests)
+	for range requests {
+		go func() {
+			chat, created, err := w.svc.OpenChat(t.Context(), ada, in)
+			results <- opened{chat, created, err}
+		}()
+	}
+	chats, created := map[pgtype.UUID]bool{}, 0
+	for range requests {
+		got := <-results
+		if got.err != nil {
+			t.Fatal(got.err)
+		}
+		chats[got.chat.ID] = true
+		if got.created {
+			created++
+		}
+	}
+	if len(chats) != 1 || created != 1 {
+		t.Errorf("%d requests at once opened chats %v and created %d, want one", requests, chats, created)
+	}
+}
+
+func TestATurnStartedInAChatWithAnAgentIsAskedOfThatAgent(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	agent, other := w.customAgent(ada, "Watcher"), w.customAgent(ada, "Other")
+	chat := w.want(ada, http.MethodPost, "/chats", map[string]any{"subject": map[string]any{"kind": "agent", "id": agent}}, http.StatusCreated)["id"].(string)
+	w.svc.RespondersWith(&pickRules{})
+
+	run := w.start(ada, map[string]any{"prompt": "What moved?", "chat_id": chat})["id"].(string)
+	if got := w.row(run).Input.AgentID.String(); got != agent {
+		t.Errorf("the turn is asked of %s, want the chat's agent %s", got, agent)
+	}
+	refused := w.want(ada, http.MethodPost, "/runs", map[string]any{"prompt": "And now?", "chat_id": chat, "agent": map[string]any{"kind": "custom", "id": other}}, http.StatusUnprocessableEntity)
+	if refused["code"] != "responder_not_allowed" {
+		t.Errorf("another agent picked in the chat = %v", refused)
+	}
+
+	w.want(ada, http.MethodPut, "/chats/"+chat+"/queued-turn", map[string]any{"prompt": "And payments?"}, http.StatusOK)
+	w.endNext(t)
+	if n, err := w.svc.StartDueQueuedTurns(t.Context()); err != nil || n != 1 {
+		t.Fatalf("started %d queued turns, %v", n, err)
+	}
+	if got := w.claim(builtin).Row; got.Input.Prompt != "And payments?" || got.Input.AgentID.String() != agent {
+		t.Errorf("the queued turn %q is asked of %s, want the chat's agent %s", got.Input.Prompt, got.Input.AgentID, agent)
+	}
+
+	w.svc.RespondersWith(&pickRules{refuse: &AgentRefusal{Code: "stopped", Message: "Watcher is paused"}})
+	w.want(ada, http.MethodPut, "/chats/"+chat+"/queued-turn", map[string]any{"prompt": "And carts?"}, http.StatusOK)
+	if err := w.exec(`UPDATE runs SET state = 'failed', failure_code = 'internal', finished_at = now() WHERE conversation_id = $1 AND state = 'running'`, chat); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := w.svc.StartDueQueuedTurns(t.Context()); err != nil || n != 1 {
+		t.Fatalf("started %d queued turns, %v", n, err)
+	}
+	turns := w.want(ada, http.MethodGet, "/chats/"+chat, nil, http.StatusOK)["turns"].([]any)
+	if last := turns[len(turns)-1].(map[string]any); last["error"] != "the queued question could not start: Watcher is paused" {
+		t.Errorf("a queued turn its agent refuses ends as %v", last)
 	}
 }
 

@@ -41,6 +41,7 @@ import {
 import {
   isStoredRecord,
   packRecord,
+  packWithin,
   unpackRecord,
 } from "../src/grounding/stored"
 import { formatTime, parseTime } from "../src/grounding/time"
@@ -371,6 +372,41 @@ describe("the stored record", () => {
     expect(isStoredRecord({ facts: [] })).toBe(false)
     expect(unpackRecord(packed)).toEqual(r)
   })
+
+  test("leaves out query texts first, then the oldest figures nothing cites", () => {
+    const r = enforced()
+    for (let i = 0; i < 10; i++) {
+      issueFacts(
+        r,
+        "measure_aggregate",
+        "",
+        JSON.stringify({ query: `sum(x${i})`, values: [{ value: i + 1 }] }),
+        []
+      )
+    }
+    const size = (value: unknown) => JSON.stringify(value).length
+    const whole = packRecord(r)
+    const none = new Set<string>()
+    expect(packWithin(r, size(whole), none)).toEqual(whole)
+
+    const bare = packWithin(r, size(whole) - 1, none)
+    expect(bare?.texts).toEqual([])
+    expect(bare?.facts.map((f) => f.id)).toEqual(whole.facts.map((f) => f.id))
+
+    const less = packWithin(r, size(bare) - 1, new Set(["f1"]))
+    expect(less?.facts.map((f) => f.id)).toEqual([
+      "f1",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+    ])
+    expect(packWithin(r, 10, none)).toBeNull()
+  })
 })
 
 describe("a run without grounding", () => {
@@ -480,7 +516,7 @@ describe("the record stays bounded", () => {
     expect(r.reads).toEqual([])
   })
 
-  test("names, ranges, times, ids, source names and facts keep the newest", () => {
+  test("names, ranges, times, ids and source names keep the newest", () => {
     const r = enforced()
     const labels = Object.fromEntries(
       Array.from({ length: 410 }, (_, i) => [
@@ -514,14 +550,21 @@ describe("the record stays bounded", () => {
       addSourced(r, JSON.stringify({ text: words }))
     }
     expect(r.sourced.length).toBe(2000)
-    for (let i = 0; i < 4; i++) {
+  })
+
+  test("every figure of a long run can still be cited", () => {
+    const r = enforced()
+    for (let i = 0; i < 9; i++) {
       const values = Array.from({ length: 120 }, (_, j) => ({
         value: i * 1000 + j + 1,
       }))
       issueFacts(r, "measure_aggregate", "", JSON.stringify({ values }), [])
     }
-    expect(r.facts.length).toBe(400)
-    expect(r.facts[0]?.id).toBe("f81")
+    expect(r.facts.length).toBe(1080)
+    expect(render(ledgerOf(r), "{{f1}} and {{f1080}}")).toEqual({
+      text: "1 and 8120",
+      problems: [],
+    })
   })
 
   test("source text that is not a string or not JSON adds nothing", () => {

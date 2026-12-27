@@ -3,6 +3,7 @@ package conversations_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +27,7 @@ import (
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/config"
 	"github.com/observebase/observebase/internal/conversations"
 	"github.com/observebase/observebase/internal/dashboards"
 	"github.com/observebase/observebase/internal/datasource"
@@ -42,6 +45,7 @@ import (
 	"github.com/observebase/observebase/internal/queryproxy"
 	"github.com/observebase/observebase/internal/revisions"
 	"github.com/observebase/observebase/internal/signals"
+	"github.com/observebase/observebase/internal/studio"
 	"github.com/observebase/observebase/internal/tctest"
 	"github.com/observebase/observebase/internal/workspacesettings"
 	"github.com/observebase/observebase/pkg/spec"
@@ -120,6 +124,9 @@ func (a threadAnswers) RunAnswers(ctx context.Context, by auth.Principal, runs [
 }
 
 type world struct {
+	people      people
+	custom      *studio.Service
+	choices     *agentsview.Handler
 	db          *dbtest.Database
 	access      *folders.Access
 	dash        *dashboards.Service
@@ -133,6 +140,23 @@ type world struct {
 	api         *client
 	observebase *client
 	general     pgtype.UUID
+	agentOff    atomic.Bool
+	noModel     atomic.Bool
+	unread      atomic.Bool
+}
+
+type agentSwitch struct{ w *world }
+
+func (a agentSwitch) For(context.Context) (config.WorkspaceSettings, error) {
+	if a.w.unread.Load() {
+		return config.WorkspaceSettings{}, errors.New("unread")
+	}
+	return config.WorkspaceSettings{BuiltinAgent: !a.w.agentOff.Load()}, nil
+}
+
+func (a agentSwitch) available(ctx context.Context) bool {
+	settings, err := a.For(ctx)
+	return err == nil && settings.BuiltinAgent && !a.w.noModel.Load()
 }
 
 func newWorld(t testing.TB, builtin bool) *world {
@@ -155,7 +179,7 @@ func newWorld(t testing.TB, builtin bool) *world {
 	t.Cleanup(func() { _ = registry.Close() })
 	quiet := slog.New(slog.DiscardHandler)
 	access := folders.NewAccess(d.DB)
-	w := &world{db: d, access: access}
+	w := &world{db: d, access: access, people: people{}}
 	w.dash = dashboards.New(d.DB, queryproxy.NewRunner(registry, quiet), access, quiet)
 	w.ann = annotations.New(d.DB, access, annotations.WithPanels(w.dash))
 	w.obs = observations.New(d.DB, access, freezer{}, links.NewBase(&url.URL{Scheme: "https", Host: "observebase.example.com"}, nil, false), quiet,
@@ -169,23 +193,43 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.readAgentChatsAsTheirOwnersAdminsAndObservationReaders(t)
 	w.props.OnClosed(w.svc)
 	w.answers.ReadThreadsWith(w.svc.ReadableMessages)
-	opts := []revisions.Option{revisions.WithAccess(access), revisions.WithConversations(conversations.NewRuns()), revisions.WithMentionables(contextMentionables{w.svc})}
+	opts := []revisions.Option{revisions.WithPrincipals(w.people), revisions.WithAccess(access), revisions.WithConversations(conversations.NewRuns()), revisions.WithMentionables(contextMentionables{w.svc})}
 	if builtin {
-		opts = append(opts, revisions.WithBuiltInAgentWhen(func(context.Context) bool { return true }), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
+		opts = append(opts, revisions.WithSettings(agentSwitch{w}), revisions.WithBuiltInAgentWhen(agentSwitch{w}.available), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
 	}
 	w.queue = revisions.NewService(d.DB, quiet, opts...)
-	w.queue.ObjectsWith(objects.New(slices.Concat(w.dash.Objects(), w.obs.Objects(), registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects())...))
+	w.queue.ObjectsWith(objects.New(slices.Concat(w.dash.Objects(), w.obs.Objects(), registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), w.queue.Objects())...))
 	w.queue.ReadThreadsWith(w.svc.ReadableMessages)
 	w.queue.ReadSharedChatsWith(w.svc.SharedChatAgent)
 	w.svc.ReadAnswersWith(w.queue, threadAnswers{findings: w.answers})
 	w.svc.ReadChatsWith(w.queue)
-	w.svc.AgentChoicesWith(agentsview.NewHandler(d.DB, agentsview.Observebase{Enabled: w.queue.BuiltIn, Default: func(context.Context) (string, string) { return "anthropic", "claude" }}, workspacesettings.New(d.DB, quiet, nil), quiet))
+	w.choices = agentsview.NewHandler(d.DB, agentsview.Observebase{Enabled: w.queue.BuiltIn, Default: func(context.Context) (string, string) { return "anthropic", "claude" }}, workspacesettings.New(d.DB, quiet, nil), quiet)
+	w.svc.AgentChoicesWith(w.choices)
 	w.asks = conversations.NewAsks(w.svc, w.queue)
 	w.general = w.uuid(t, `SELECT general_folder_id()`)
 	w.api = newClient(conversations.NewThreads(w.svc, w.asks).Register)
 	w.queue.RespondersWith(w.svc)
+	w.custom = studio.New(studio.Config{
+		DB: d.DB, Access: access, Observations: w.obs, Runs: w.queue, Logger: quiet,
+		DatasourceReadable: func(ctx context.Context, by auth.Principal, uid string) bool {
+			_, err := registry.Describe(datasource.WithAccess(ctx, datasource.Access{By: by}), uid)
+			return err == nil
+		},
+		Priced: func(context.Context, *string) (bool, error) { return true, nil },
+	})
+	w.svc.CustomAgentsWith(w.custom)
+	w.queue.CustomAgentsWith(w.custom)
 	w.observebase = newClient(revisions.NewObservebaseHandler(w.queue, revisions.ObservebaseOptions{}).Register)
 	return w
+}
+
+type people map[string]auth.Principal
+
+func (p people) Principal(_ context.Context, _ auth.PrincipalKind, id string) (auth.Principal, error) {
+	if who, found := p[id]; found {
+		return who, nil
+	}
+	return auth.Principal{}, auth.ErrPrincipalGone
 }
 
 type contextMentionables struct{ service *conversations.Service }
@@ -252,6 +296,7 @@ func (w *world) user(t testing.TB, name string, role auth.Role, groups ...string
 	p := auth.Principal{Kind: auth.KindUser, ID: row.ID.String(), Email: row.Email, Name: name, Role: role, Groups: groups}
 	w.api.as(name, p)
 	w.observebase.as(name, p)
+	w.people[p.ID] = p
 	return p
 }
 
@@ -351,6 +396,7 @@ type opened struct {
 		Status         string   `json:"status"`
 		Version        *int     `json:"version"`
 		PanelID        *string  `json:"panel_id"`
+		BlockID        *string  `json:"block_id"`
 		PanelPresent   bool     `json:"panel_present"`
 		AllowedActions []string `json:"allowed_actions"`
 		Unread         bool     `json:"unread"`

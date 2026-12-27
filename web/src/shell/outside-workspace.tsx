@@ -10,13 +10,6 @@ import { base } from "@/lib/workspace-base"
 
 import { useSignOut } from "./use-sign-out"
 
-export class OutsideWorkspace extends Error {
-  constructor() {
-    super("signed in outside this workspace")
-    this.name = "OutsideWorkspace"
-  }
-}
-
 export function OutsideWorkspacePage({
   workspaceBase = base,
 }: {

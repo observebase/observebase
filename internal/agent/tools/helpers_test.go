@@ -497,7 +497,7 @@ func TestARunReadsOnlyTheDatasourcesItWasScopedTo(t *testing.T) {
 	scoped := WithRun(context.Background(), Run{Datasources: []string{"prom", "loki"}})
 	res, refused := datasourceScopeRefusal(scoped, "tempo")
 	if !refused || errorOf(t, res).Code != CodeOutOfScopeDatasource ||
-		errorOf(t, res).Message != `datasource "tempo" is outside this run's scope: the user limited it to prom, loki; read only those, and say in the answer when the question needs another` {
+		errorOf(t, res).Message != `datasource "tempo" is outside this run's scope: this run may read only prom, loki; say in the answer when the question needs another` {
 		t.Errorf("tempo = %+v", res)
 	}
 	for _, ctx := range []context.Context{scoped, WithRun(context.Background(), Run{}), context.Background()} {
@@ -536,6 +536,11 @@ func TestARunWritesOnlyWhatItIsAbout(t *testing.T) {
 		{"its observation", nameResolveObservation, build, WriteScope{}, []Target{{Kind: TargetObservation, ID: "o1"}}, ""},
 		{"what it created", nameRenameFolder, build, WriteScope{Created: []string{"f1"}}, []Target{{Kind: TargetOwned, ID: "F1"}}, ""},
 		{"the dashboard it committed", nameMoveDashboard, build, WriteScope{Committed: "d9"}, []Target{{Kind: TargetDashboard, ID: "d9"}}, ""},
+		{"a block of its page it may edit", nameUpdateBlock, build, WriteScope{Editable: "b1"}, []Target{{Kind: TargetPageBlock, ID: "B1"}}, ""},
+		{"a block it created", nameUpdateBlock, build, WriteScope{Created: []string{"b1"}}, []Target{{Kind: TargetPageBlock, ID: "b1"}}, ""},
+		{"a block it may not edit", nameUpdateBlock, build, WriteScope{Editable: "b2"}, []Target{{Kind: TargetPageBlock, ID: "b1"}},
+			"update_block cannot run here: " + reasonSuggestInstead + ". A user does this with editing the block on the observation page"},
+		{"an empty page block", "probe", build, WriteScope{}, []Target{{Kind: TargetPageBlock}}, "probe cannot run here: it names no target"},
 		{"a new object", nameCreateFolder, build, WriteScope{}, []Target{{Kind: TargetNew}}, ""},
 		{"an annotation on a named dashboard", nameCreateAnnotation, build, WriteScope{}, annotationTarget(json.RawMessage(`{"dashboard_id":"D1"}`)), ""},
 		{"its own run", nameRenameRun, chat, WriteScope{}, []Target{{Kind: TargetRun, ID: "R-1"}}, ""},

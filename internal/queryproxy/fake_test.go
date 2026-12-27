@@ -16,6 +16,7 @@ var t0 = time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC)
 
 type call struct {
 	Text      string
+	Format    string
 	Variables []datasource.Variable
 	Filters   []datasource.AdhocFilter
 	GroupBy   []string
@@ -83,7 +84,7 @@ func (f *fakeDS) answer(q datasource.Query, r datasource.TimeRange) ([]datasourc
 func (f *fakeDS) note(q datasource.Query, r datasource.TimeRange, step time.Duration, instant bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, call{Text: q.Text, Variables: q.Variables, Filters: q.Filters, GroupBy: q.GroupBy, Limits: q.Limits, TimeZone: q.TimeZone, Min: q.MinInterval, Range: r, Step: step, Instant: instant})
+	f.calls = append(f.calls, call{Text: q.Text, Format: q.Format, Variables: q.Variables, Filters: q.Filters, GroupBy: q.GroupBy, Limits: q.Limits, TimeZone: q.TimeZone, Min: q.MinInterval, Range: r, Step: step, Instant: instant})
 }
 
 func (f *fakeDS) seen() []call {

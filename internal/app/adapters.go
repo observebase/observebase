@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -39,14 +40,23 @@ func savedFindingURL(base links.Base) func(context.Context, answers.Answer) stri
 	}
 }
 
-func findingOfRequest(service *answers.Service, findingURL func(ctx context.Context, f answers.Answer) string) func(context.Context, auth.Principal, pgtype.UUID) (json.RawMessage, bool, error) {
-	return func(ctx context.Context, by auth.Principal, requestID pgtype.UUID) (json.RawMessage, bool, error) {
-		f, found, err := service.ForRequest(ctx, by, requestID)
-		if err != nil || !found {
-			return nil, found, err
+func findingsOfRuns(service *answers.Service, findingURL func(ctx context.Context, f answers.Answer) string) func(context.Context, auth.Principal, []pgtype.UUID) (map[pgtype.UUID]json.RawMessage, error) {
+	return func(ctx context.Context, by auth.Principal, runs []pgtype.UUID) (map[pgtype.UUID]json.RawMessage, error) {
+		found, err := service.ForRequests(ctx, by, runs)
+		if err != nil {
+			return nil, err
 		}
-		raw, err := json.Marshal(answers.JSONOf(f, findingURL(ctx, f)))
-		return raw, err == nil, err
+		findings := make(map[pgtype.UUID]json.RawMessage, len(found))
+		for _, f := range found {
+			run, err := db.ParseUUID(f.AgentRequestID)
+			if err != nil {
+				return nil, fmt.Errorf("answer run id: %w", err)
+			}
+			if findings[run], err = json.Marshal(answers.JSONOf(f, findingURL(ctx, f))); err != nil {
+				return nil, fmt.Errorf("encode the answer of a run: %w", err)
+			}
+		}
+		return findings, nil
 	}
 }
 
@@ -109,6 +119,22 @@ func saveAnswerError(err error) error {
 		return revisions.ErrNotRequester
 	}
 	return err
+}
+
+func proposeAnswerOf(findings *answers.Service, notes *observations.Service) revisions.AnswerProposer {
+	return func(ctx context.Context, by auth.Principal, runID, agentID pgtype.UUID) (revisions.ProposedAnswer, error) {
+		if _, found, err := findings.ForRequest(ctx, by, runID); err != nil || !found {
+			return revisions.ProposedAnswer{}, cmp.Or(err, revisions.ErrNoAnswer)
+		}
+		p, err := notes.ProposeAnswer(ctx, by, runID, agentID)
+		if errors.Is(err, observations.ErrTooManyBlocks) {
+			return revisions.ProposedAnswer{}, revisions.ErrObservationFull
+		}
+		if err != nil {
+			return revisions.ProposedAnswer{}, openObservationError(err)
+		}
+		return revisions.ProposedAnswer{ObservationID: p.ObservationID.String(), BlockID: p.BlockID.String(), State: string(p.State), Replayed: p.Replayed}, nil
+	}
 }
 
 type buildStore struct {
@@ -236,15 +262,23 @@ func agentChatPlace(agents *studio.Service, places *observations.Service) conver
 		if err != nil {
 			return conversations.Place{}, err
 		}
-		deleted := found.DeletedAt != nil
+		unplaced := func() (conversations.Place, error) {
+			if by.Role.AtLeast(auth.RoleAdmin) || found.Owner.Kind == by.Kind && found.Owner.ID == by.ID {
+				return conversations.Place{ReadOnly: found.DeletedAt != nil}, nil
+			}
+			return conversations.Place{}, conversations.ErrNotFound
+		}
 		observation, err := db.ParseUUID(found.ObservationID)
 		if err != nil {
-			return conversations.Place{ReadOnly: deleted}, nil
+			return unplaced()
 		}
 		placement, err := places.Access(ctx, by, observation)
-		if err != nil {
-			return conversations.Place{ReadOnly: deleted}, nil
+		switch {
+		case errors.Is(err, observations.ErrNotFound), err == nil && !placement.Abilities.View:
+			return unplaced()
+		case err != nil:
+			return conversations.Place{}, err
 		}
-		return conversations.Place{Folder: placement.Folder.String(), AdminsOnly: placement.AdminsOnly, ReadOnly: deleted}, nil
+		return conversations.Place{Folder: placement.Folder.String(), AdminsOnly: placement.AdminsOnly, ReadOnly: found.DeletedAt != nil}, nil
 	}
 }

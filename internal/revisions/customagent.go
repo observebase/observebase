@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
@@ -16,7 +17,7 @@ type CustomAgentRefusal struct{ Message string }
 func (e *CustomAgentRefusal) Error() string { return e.Message }
 
 type CustomAgents interface {
-	Admit(ctx context.Context, agentID string) error
+	Admit(ctx context.Context, agent AgentScope, by auth.Principal) error
 	RunEnded(ctx context.Context, q *dbsqlc.Queries, run Run) error
 }
 
@@ -26,12 +27,17 @@ func (s *Service) CustomAgentsWith(g CustomAgents) {
 
 const customAgentRefusedCode = "custom_agent_refused"
 
-func (s *Service) admitCustomAgent(ctx context.Context, row Run) (refused *outcome, retry error) {
+func (s *Service) admitCustomAgent(ctx context.Context, row Run, requester auth.Principal) (refused *outcome, retry error) {
 	agent := decodeScope(row.Input.Scope).Agent
 	if agent == nil || s.customAgents == nil {
 		return nil, nil
 	}
-	err := s.customAgents.Admit(ctx, agent.ID)
+	started, err := s.db.Queries().RunKeptASession(ctx, row.ID)
+	if err != nil {
+		return nil, fmt.Errorf("read whether the run has started: %w", err)
+	}
+	agent.Started = started
+	err = s.customAgents.Admit(ctx, *agent, requester)
 	var refusal *CustomAgentRefusal
 	switch {
 	case errors.As(err, &refusal):

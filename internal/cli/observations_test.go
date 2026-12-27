@@ -87,6 +87,13 @@ func TestObservations(t *testing.T) {
 			out:   tab("ID\tTITLE\tSTATE\tUPDATED", id1+"\tDisk\topen\t2026-01-02T03:04Z"),
 			err:   "Showing 1 of 1. More: --cursor n, or --all for every page.\n",
 		},
+		{
+			name:  "list shows the observations of custom agents when asked",
+			args:  []string{"o", "list", "--include-agents"},
+			calls: []call{{req: "GET observations?include_agents=true&limit=50", reply: `{"observations":[{"id":"` + id1 + `","title":"Watcher","state":"open","updated_at":"` + at1 + `"}],"next_cursor":null,"total_count":1}`}},
+			out:   tab("ID\tTITLE\tSTATE\tUPDATED", id1+"\tWatcher\topen\t2026-01-02T03:04Z"),
+			err:   "Page 1 of 1 (1 total)\n",
+		},
 		{name: "list refuses an unknown state", args: []string{"o", "list", "--state", "x"}, code: 2, err: "--state must be open or resolved\n"},
 		{name: "list refuses a bad folder", args: []string{"o", "list", "--folder", "f"}, code: 2, err: "\"f\" is not a valid id\n"},
 		{name: "list refuses a bad limit", args: []string{"o", "list", "--limit", "101"}, code: 2, err: "--limit must be 1 to 100\n"},

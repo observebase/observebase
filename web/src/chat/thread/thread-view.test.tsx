@@ -1,14 +1,17 @@
-import { useState, type ReactNode } from "react"
+import { useState, type ComponentProps, type ReactNode } from "react"
 import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { chatKeys } from "@/api/keys"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { PhoneHeaderHostContext } from "@/shell/phone-header"
 import { TitleHostContext } from "@/shell/top-row-title"
 import { fixture } from "@/test/api-fixtures"
 import { must } from "@/test/must"
 import { pageOf } from "@/test/paged"
+import { observerActor, runQuestion } from "@/test/run-question"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
+import { startedThread } from "@/test/started-threads"
 import {
   chatReply,
   messagesRoute,
@@ -24,9 +27,10 @@ import {
   fakeApi,
   problem,
   renderSignedIn,
+  type SentRequest,
 } from "@/test/signed-in"
 
-import { ThreadPane } from "./thread-pane"
+import { OpenThread } from "./open-thread"
 import { ThreadView } from "./thread-view"
 
 afterEach(() => vi.restoreAllMocks())
@@ -78,6 +82,20 @@ function Hosts({ children }: { children: ReactNode }) {
 
 const place = { kind: "chat", chatId: "c1", threadId: "m1" } as const
 
+function pane(props: Partial<ComponentProps<typeof OpenThread>> = {}) {
+  return (
+    <OpenThread
+      chatId="c1"
+      threadId="m1"
+      place={place}
+      parentLabel="Checkout incident"
+      placement={{ at: "beside", foldsSidebar: false, canSwitch: true }}
+      onClose={() => undefined}
+      {...props}
+    />
+  )
+}
+
 function centre() {
   return (
     <Hosts>
@@ -95,10 +113,13 @@ function centre() {
 describe("thread in the right pane", () => {
   it("shows the thread, its run card and its replies under Thread and Evidence tabs", async () => {
     fakeApi(routes(request()))
-    await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
-    expect(await screen.findByRole("heading", { name: "Thread" })).toBeVisible()
+    await renderSignedIn(pane())
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "payment timed out after its 13:40 deploy",
+      })
+    ).toBeVisible()
     expect(
       await screen.findByRole("tab", { name: "Thread, 1 reply" })
     ).toBeVisible()
@@ -118,9 +139,7 @@ describe("thread in the right pane", () => {
 
   it("replies in a shared thread as a comment through the thread's messages", async () => {
     const api = fakeApi(dashboardThreadRoutes())
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     const tick = await screen.findByRole("checkbox", { name: "Ask" })
     expect(tick).not.toBeChecked()
     await user.type(
@@ -155,6 +174,35 @@ describe("thread in the right pane", () => {
       body: "Which region? @observer",
       to: "agent",
     })
+  })
+
+  it("shows the question of a run in a shared thread as a card", async () => {
+    const question = runQuestion({ can_answer: false })
+    fakeApi({
+      ...sharedRoutes(
+        request({
+          state: "input_required",
+          question,
+          requested_by: { kind: "user", id: "u9", name: "Priya Shah" },
+        }),
+        {},
+        [
+          fixture(componentSchemas.Message, {
+            ...reply(),
+            actor: observerActor,
+            question,
+          }),
+        ]
+      ),
+      "GET /agents": fixture(componentSchemas.AgentsOverview, { agents: [] }),
+    })
+    await renderSignedIn(pane())
+    expect(
+      await screen.findByRole("group", {
+        name: "Observer asks Priya Shah Waiting on Priya Shah",
+      })
+    ).toBeVisible()
+    expect(screen.getByText(/^Paused/)).toBeVisible()
   })
 
   it.each([
@@ -198,9 +246,7 @@ describe("thread in the right pane", () => {
           ...extra,
         })
       )
-      const { user } = await renderSignedIn(
-        <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-      )
+      const { user } = await renderSignedIn(pane())
       await user.type(
         await screen.findByRole("textbox", { name: "Message" }),
         "eu-west"
@@ -227,9 +273,7 @@ describe("thread in the right pane", () => {
 
   it("does not mark a private chat reply as an answer when nothing is asked", async () => {
     fakeApi(routes(request()))
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     await user.type(
       await screen.findByRole("textbox", { name: "Message" }),
       "eu-west"
@@ -237,18 +281,40 @@ describe("thread in the right pane", () => {
     expect(screen.queryByText(/Your reply answers/)).toBeNull()
   })
 
-  it("expands to the page placement and closes back to the chat", async () => {
+  it("expands to the page placement, and closes by its button or Escape", async () => {
     fakeApi(routes(request()))
-    const { router, user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const onClose = vi.fn()
+    const { user } = await renderSignedIn(pane({ onClose }))
     expect(
       await screen.findByRole("link", { name: "Open as a page" })
     ).toHaveAttribute("href", "/chats/c1/t/m1?view=page")
     await user.click(screen.getByRole("button", { name: "Close thread" }))
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/chats/c1")
-    )
+    expect(onClose).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole("textbox", { name: "Message" }))
+    await user.keyboard("{Escape}")
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    [
+      { kind: "agent", customAgentId: "a1", threadId: "m1" },
+      "/agents/custom/a1/runs/m1",
+    ],
+    [
+      {
+        kind: "observation",
+        observationId: "o1",
+        chatId: "c1",
+        threadId: "m1",
+      },
+      "/chats/c1/t/m1?view=page",
+    ],
+  ] as const)("opens as a page from %j", async (from, href) => {
+    fakeApi(routes(request()))
+    await renderSignedIn(pane({ place: from }))
+    expect(
+      await screen.findByRole("link", { name: "Open as a page" })
+    ).toHaveAttribute("href", href)
   })
 
   it("resolves the thread", async () => {
@@ -257,9 +323,7 @@ describe("thread in the right pane", () => {
         "POST /threads/m1/resolve": { thread: {} },
       })
     )
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     await user.click(await screen.findByRole("button", { name: "Resolve" }))
     await waitFor(() =>
       expect(api.sent("POST", "/threads/m1/resolve")).toHaveLength(1)
@@ -268,17 +332,13 @@ describe("thread in the right pane", () => {
 
   it("offers Reopen on a resolved thread", async () => {
     fakeApi(routes(request(), {}, "2026-12-09T14:30:00Z"))
-    await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    await renderSignedIn(pane())
     expect(await screen.findByRole("button", { name: "Reopen" })).toBeVisible()
   })
 
   it("opens the cited evidence in the Evidence tab", async () => {
     fakeApi(routes(request()))
-    const { user } = await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m1" chatTitle="Checkout incident" />
-    )
+    const { user } = await renderSignedIn(pane())
     await user.click(await screen.findByRole("button", { name: "Evidence 1" }))
     expect(screen.getByRole("tab", { name: /^Evidence/ })).toHaveAttribute(
       "aria-selected",
@@ -291,9 +351,7 @@ describe("thread in the right pane", () => {
       ...routes(request()),
       "GET /chats/c1/messages": chatMessages([chatMessage({ id: "other" })]),
     })
-    await renderSignedIn(
-      <ThreadPane chatId="c1" threadId="m9" chatTitle="Checkout incident" />
-    )
+    await renderSignedIn(pane({ threadId: "m9" }))
     expect(await screen.findByText("Thread not found")).toBeVisible()
   })
 })
@@ -589,6 +647,90 @@ describe("thread in the centre", () => {
     expect(screen.getByRole("separator", { name: "1 reply" })).toBeVisible()
   })
 
+  describe("a second run that works after the first one answered", () => {
+    const second = request({
+      id: "r2",
+      state: "running",
+      status: "running",
+      started_at: "2026-12-09T14:10:00Z",
+      finished_at: null,
+      can_cancel: true,
+      finding: null,
+      allowed_actions: ["cancel"],
+      steps: [
+        fixture(componentSchemas.AgentStep, {
+          message: "Comparing the two deploys",
+          status: "ok",
+        }),
+      ],
+    })
+    const firstAnswer = chatMessage({
+      id: "m3",
+      kind: "run",
+      body: "payment timed out",
+      actor: observerActor,
+      created_at: "2026-12-09T13:43:10Z",
+      run: { id: "r1", kind: "investigate", state: "succeeded" },
+    })
+    const question = chatMessage({
+      id: "m4",
+      body: "Is the new deploy better?",
+      created_at: "2026-12-09T14:10:00Z",
+      run: { id: "r2", kind: "investigate", state: "running" },
+    })
+
+    function served(rootPatch: Parameters<typeof chatMessage>[0] = {}) {
+      const opened = {
+        ...root(),
+        threads: [
+          startedThread({ thread_id: "m1", run_id: "r2", state: "running" }),
+        ],
+        ...rootPatch,
+      }
+      return routes(request(), {
+        "GET /chats/c1/messages": ({ search }: { search: URLSearchParams }) =>
+          search.get("thread_id") === null
+            ? chatMessages([chatMessage(opened)])
+            : chatMessages([question, firstAnswer]),
+        "GET /runs/r2": { request: second },
+        "POST /runs/r2/cancel": {
+          request: { ...second, state: "canceling" },
+        },
+      })
+    }
+
+    it.each([
+      ["a person's question", {}],
+      ["a message that names no run", { run: null }],
+    ])("is the run of a thread under %s", async (_, rootPatch) => {
+      const api = fakeApi(served(rootPatch))
+      const { user } = await renderSignedIn(centre())
+      expect(
+        await within(screen.getByTestId("title-host")).findByText(
+          "payment timed out after its 13:40 deploy"
+        )
+      ).toBeVisible()
+      expect(await screen.findByText("Comparing the two deploys")).toBeVisible()
+      const firstAnswered = await screen.findByRole("article", {
+        name: "Observer, 13:43",
+      })
+      await waitFor(() =>
+        expect(firstAnswered).toHaveTextContent(
+          "payment started timing out at 13:42"
+        )
+      )
+      const actions = within(
+        screen.getByRole("toolbar", { name: "Page actions" })
+      )
+      expect(actions.queryByRole("button", { name: "Resolve" })).toBeNull()
+      await user.click(actions.getByRole("button", { name: "Stop" }))
+      await waitFor(() =>
+        expect(api.sent("POST", "/runs/r2/cancel")).toHaveLength(1)
+      )
+      expect(api.sent("POST", "/runs/r1/cancel")).toHaveLength(0)
+    })
+  })
+
   it("loads every page of a private chat's thread and counts them all", async () => {
     const older = chatMessage({
       id: "m2",
@@ -614,6 +756,68 @@ describe("thread in the centre", () => {
     expect(await screen.findByText("Older reply")).toBeVisible()
     expect(screen.getByText("Newer reply")).toBeVisible()
     expect(screen.getByRole("separator", { name: "2 replies" })).toBeVisible()
+  })
+
+  describe("a shared thread with more replies than one page", () => {
+    const path = "/threads/m1/messages"
+    const replies = Array.from({ length: 130 }, (_, index) => ({
+      ...reply(),
+      id: `reply-${index}`,
+      body: `Reply number ${index}.`,
+      created_at: new Date(Date.UTC(2026, 11, 9, 14, index)).toISOString(),
+    }))
+
+    function served(messages = replies) {
+      return {
+        ...sharedRoutes(request(), {}, messages),
+        "GET /agents": fixture(componentSchemas.AgentsOverview, { agents: [] }),
+      }
+    }
+
+    it("shows every reply, oldest first", async () => {
+      const api = fakeApi(served())
+      await renderSignedIn(centre())
+      expect(await screen.findByText("Reply number 129.")).toBeVisible()
+      expect(
+        screen.getAllByText(/^Reply number/).map((each) => each.textContent)
+      ).toEqual(replies.map(({ body }) => body))
+      expect(
+        screen.getByRole("separator", { name: "130 replies" })
+      ).toBeVisible()
+      expect(api.sent("GET", path)).toHaveLength(2)
+    })
+
+    it("shows a reply that starts a new page", async () => {
+      const messages = replies.slice(0, 100)
+      fakeApi(served(messages))
+      const { queryClient } = await renderSignedIn(centre())
+      expect(await screen.findByText("Reply number 99.")).toBeVisible()
+      messages.push(...replies.slice(100, 101))
+      void queryClient.invalidateQueries({
+        queryKey: chatKeys.thread("c1", "m1"),
+      })
+      expect(await screen.findByText("Reply number 100.")).toBeVisible()
+    })
+
+    it("offers Retry when a later page does not load", async () => {
+      let broken = true
+      const shared: Record<string, unknown> = served()
+      const pages = shared[`GET ${path}`] as (asked: SentRequest) => unknown
+      fakeApi({
+        ...shared,
+        [`GET ${path}`]: (asked: SentRequest) =>
+          broken && asked.search.has("cursor")
+            ? problem(500, "internal")
+            : pages(asked),
+      })
+      const { user } = await renderSignedIn(centre())
+      const retry = await screen.findByRole("button", { name: "Retry" })
+      expect(screen.getByText("Reply number 99.")).toBeVisible()
+      broken = false
+      await user.click(retry)
+      expect(await screen.findByText("Reply number 129.")).toBeVisible()
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+    })
   })
 
   it("shows a queued run of a reply from the server's data", async () => {

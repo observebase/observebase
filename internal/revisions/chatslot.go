@@ -76,6 +76,21 @@ func lockChatSubject(ctx context.Context, q *dbsqlc.Queries, chat chatSubject) e
 	return nil
 }
 
+func WriteInChat(ctx context.Context, q *dbsqlc.Queries, chat dbsqlc.TouchChatParams) (dbsqlc.TouchChatRow, error) {
+	row, err := q.TouchChat(ctx, chat)
+	if err != nil || !row.Archived {
+		return row, err
+	}
+	return row, bringBackChat(ctx, q, dbsqlc.UnarchiveChatParams(chat))
+}
+
+func bringBackChat(ctx context.Context, q *dbsqlc.Queries, chat dbsqlc.UnarchiveChatParams) error {
+	if _, err := q.UnarchiveChat(ctx, chat); err != nil {
+		return fmt.Errorf("take the chat out of the archive: %w", err)
+	}
+	return nil
+}
+
 func takeChat(ctx context.Context, conversations Conversations, q *dbsqlc.Queries, by auth.Principal, choice chatChoice, subject chatSubject) (chatSlot, error) {
 	if choice.mode == noChat {
 		return chatSlot{}, nil
@@ -90,7 +105,7 @@ func takeChat(ctx context.Context, conversations Conversations, q *dbsqlc.Querie
 	owner := string(by.Kind)
 	switch choice.mode {
 	case givenChat, sameChat:
-		row, err := q.TouchChat(ctx, dbsqlc.TouchChatParams{ID: choice.id, OwnerKind: owner, OwnerID: ownerID})
+		row, err := WriteInChat(ctx, q, dbsqlc.TouchChatParams{ID: choice.id, OwnerKind: owner, OwnerID: ownerID})
 		switch {
 		case err == nil && (choice.mode == sameChat || subject.of(row.DashboardID, row.ObservationID)):
 			return chatSlot{chat: row.ID, subject: subject}, nil
@@ -115,7 +130,7 @@ func takeChat(ctx context.Context, conversations Conversations, q *dbsqlc.Querie
 
 func openNewChat(ctx context.Context, conversations Conversations, q *dbsqlc.Queries, owner string, ownerID pgtype.UUID, subject chatSubject) (chatSlot, error) {
 	id := pgtype.UUID{Bytes: uuid.New(), Valid: true}
-	opening := ChatOpening{ID: id, OwnerKind: owner, OwnerID: ownerID, DashboardID: subject.dashboard, ObservationID: subject.observation, Scope: scopeColumn(ctx)}
+	opening := ChatOpening{ID: id, OwnerKind: owner, OwnerID: ownerID, DashboardID: subject.dashboard, ObservationID: subject.observation, Scope: chatScopeColumn(ctx)}
 	if err := conversations.OpenChat(ctx, q, opening); err != nil {
 		return chatSlot{}, fmt.Errorf("create chat: %w", err)
 	}

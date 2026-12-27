@@ -73,13 +73,6 @@ func (a *Asks) OpenThread(ctx context.Context, by auth.Principal, in OpenInput, 
 	if err != nil {
 		return Sent{}, err
 	}
-	page, err := a.service.pageDiscussionOf(ctx, sc, in)
-	if err != nil {
-		return Sent{}, err
-	}
-	if page.Valid {
-		return a.Reply(ctx, by, page, ReplyInput{Body: in.Body, BlockID: in.BlockID, ClientID: in.ClientID}, to)
-	}
 	req := a.newAsk(ctx, by, sc, to)
 	if err := req.precheck(threadAgent{}, in.Body); err != nil {
 		return Sent{}, err
@@ -100,6 +93,15 @@ func (a *Asks) Reply(ctx context.Context, by auth.Principal, threadID pgtype.UUI
 	if err := req.precheck(threadOf(row, nil, rights{}).recipientState(), in.Body); err != nil {
 		return Sent{}, err
 	}
+	if req.agentOff {
+		place, err := a.service.db.Queries().GetMessagePlace(ctx, row.ID)
+		if err != nil {
+			return Sent{}, fmt.Errorf("read the thread's chat: %w", err)
+		}
+		if err := a.endAskingWhileOff(ctx, by, place.ConversationID, row.ID); err != nil && !errors.Is(err, revisions.ErrUnavailable) {
+			return Sent{}, err
+		}
+	}
 	w, err := a.service.reply(ctx, by, row, sc, in, req.options())
 	if err != nil {
 		return Sent{}, err
@@ -115,10 +117,64 @@ type ask struct {
 	to        To
 	checked   bool
 	checkErr  error
+	agentOff  bool
 	denied    *RunRefusal
 	refusal   *RunRefusal
 	queuedRun *StartedRun
 	asked     bool
+	prepared  preparedRun
+}
+
+type preparedRun struct {
+	agent  revisions.Assignee
+	may    bool
+	ctx    context.Context
+	refuse error
+}
+
+func (p preparedRun) reach(agent revisions.Assignee) reach {
+	if p.agent == agent && !p.may {
+		return reachNotYours
+	}
+	return reachable
+}
+
+func (p preparedRun) contextFor(ctx context.Context, agent revisions.Assignee) (context.Context, error) {
+	if agent.Kind != revisions.AssignA2A && agent.Kind != assignCustom {
+		return ctx, nil
+	}
+	if p.agent != agent {
+		return nil, errThreadsAgentMoved
+	}
+	return p.ctx, p.refuse
+}
+
+var errThreadsAgentMoved = &revisions.AgentRefusal{Code: RefusalAgentUnavailable, Message: "this thread got another agent while your message was sent; the message was saved without a run, so ask again"}
+
+func (r *ask) prepare(agent revisions.Assignee) error {
+	may, err := r.asks.service.mayRun(r.ctx, r.by, agent)
+	if err != nil {
+		return err
+	}
+	r.prepared = preparedRun{agent: agent, may: may, ctx: r.ctx}
+	if !may {
+		return nil
+	}
+	switch agent.Kind {
+	case revisions.AssignA2A:
+		r.prepared.ctx, r.prepared.refuse = r.asks.service.withA2AScope(r.ctx, r.by, agent.ID)
+	case assignCustom:
+		r.prepared.ctx, r.prepared.refuse = r.withSavedScope(agent.ID)
+	}
+	return nil
+}
+
+func (r *ask) withSavedScope(agent pgtype.UUID) (context.Context, error) {
+	scope, err := r.asks.service.askRunScope(r.ctx, r.by, agent)
+	if err != nil {
+		return r.ctx, err
+	}
+	return r.asks.queue.WithAskedAgent(revisions.WithPickedAgent(r.ctx, agent), scope)
 }
 
 func (a *Asks) newAsk(ctx context.Context, by auth.Principal, sc scope, to To) *ask {
@@ -131,11 +187,14 @@ func (r *ask) precheck(state threadAgent, body string) error {
 		return err
 	}
 	recipient, err := recipientOf(state, mentions, r.to, r.asks.queue.BuiltIn(r.ctx))
+	r.agentOff = recipient.Unavailable
 	if err != nil || recipient.Agent == nil {
 		return err
 	}
-	_, err = r.runAllowed()
-	return err
+	if _, err := r.runAllowed(); err != nil {
+		return err
+	}
+	return r.prepare(*recipient.Agent)
 }
 
 func (r *ask) options() writeOptions {
@@ -251,17 +310,7 @@ func (r *ask) a2aReach(q *dbsqlc.Queries, agent revisions.Assignee) (reach, erro
 	if err != nil {
 		return reachGone, fmt.Errorf("read the thread's agent: %w", err)
 	}
-	if r.asks.service.a2a == nil {
-		return reachNotYours, nil
-	}
-	may, err := r.asks.service.a2a.MayRunA2A(r.ctx, r.by, agent.ID)
-	if err != nil {
-		return reachGone, fmt.Errorf("read the thread's agent: %w", err)
-	}
-	if !may {
-		return reachNotYours, nil
-	}
-	return reachable, nil
+	return r.prepared.reach(agent), nil
 }
 
 func notYourAgentMessage(agent revisions.Assignee) string {
@@ -411,11 +460,15 @@ func promptOf(body string, agents []Mention, rows agentRows) string {
 }
 
 func startRefusal(err error) *RunRefusal {
-	if errors.Is(err, errA2AUnavailable) {
+	if errors.Is(err, errA2AUnavailable) || errors.Is(err, revisions.ErrAssigneeUnavailable) {
 		return &RunRefusal{Code: RefusalAgentUnavailable, Message: revisions.ErrAssigneeUnavailable.Error()}
 	}
-	if errors.Is(err, revisions.ErrModelUnpriced) {
-		return &RunRefusal{Code: revisions.CodeModelUnpriced, Message: err.Error()}
+	var refusal *revisions.AgentRefusal
+	if errors.As(err, &refusal) {
+		return &RunRefusal{Code: refusal.Code, Message: refusal.Message}
+	}
+	if code, ok := revisions.ChoiceCode(err); ok {
+		return &RunRefusal{Code: code, Message: err.Error()}
 	}
 	return capRefusal(err)
 }
@@ -428,6 +481,10 @@ func capRefusal(err error) *RunRefusal {
 }
 
 func (r *ask) enqueue(q *dbsqlc.Queries, thread Thread, message Message, agent revisions.Assignee, prompt string) (revisions.Run, error) {
+	ctx, err := r.prepared.contextFor(r.ctx, agent)
+	if err != nil {
+		return revisions.Run{}, err
+	}
 	asked, err := askedIn(thread, message)
 	if err != nil {
 		return revisions.Run{}, err
@@ -436,9 +493,7 @@ func (r *ask) enqueue(q *dbsqlc.Queries, thread Thread, message Message, agent r
 	if err != nil {
 		return revisions.Run{}, err
 	}
-	var picked pgtype.UUID
 	if agent.Kind == assignCustom {
-		picked = agent.ID
 		agent = revisions.Assignee{Kind: revisions.AssignBuiltin}
 	}
 	params := revisions.InvestigateParams{
@@ -458,13 +513,6 @@ func (r *ask) enqueue(q *dbsqlc.Queries, thread Thread, message Message, agent r
 		params.ObservationID = thread.Target.ID
 	default:
 		return revisions.Run{}, fmt.Errorf("start a run on a %s thread", thread.Target.Kind)
-	}
-	ctx, err := r.withA2AScope(agent)
-	if err != nil {
-		return revisions.Run{}, err
-	}
-	if picked.Valid {
-		ctx = revisions.WithPickedAgent(ctx, picked)
 	}
 	return r.asks.queue.EnqueueAssignedInvestigate(ctx, q, params)
 }

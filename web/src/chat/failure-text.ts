@@ -37,6 +37,10 @@ const texts: Record<string, FailureText> = {
     meaning: "The agent stopped making progress.",
     next: retryWithNames,
   },
+  nothing_new: {
+    meaning: "The run ended because its last reads found nothing new.",
+    next: retryWithNames,
+  },
   budget_exhausted: {
     meaning: "The run reached the server's cost limit.",
     next: "Save what was built or continue it, or ask an admin about the limit.",
@@ -70,6 +74,10 @@ const texts: Record<string, FailureText> = {
     meaning: "The run was canceled.",
     next: "Save what was built, continue it, or try again.",
   },
+  question_unanswered: {
+    meaning: "Nobody answered the agent's question in 7 days.",
+    next: "Ask again.",
+  },
   requester_forbidden: {
     meaning: "You no longer have access to this dashboard.",
     next: "Ask an admin for Edit access.",
@@ -100,8 +108,7 @@ const texts: Record<string, FailureText> = {
     next: "Check that the agent is connected and asking for work, then try again.",
   },
   agent_off: {
-    meaning:
-      "An Admin turned the built-in agent off while the run was queued, so it did not start.",
+    meaning: "An Admin turned the built-in agent off before the run finished.",
     next: "Ask an Admin to turn it back on in Settings, or ask an outside agent.",
   },
   agent_failed: {
@@ -116,7 +123,7 @@ const texts: Record<string, FailureText> = {
   call_ceiling: {
     meaning:
       "The investigation used every model call up to its ceiling before it concluded. Its evidence and hypotheses are kept.",
-    next: "Continue it with more calls, or ask a narrower question.",
+    next: "Continue it, or ask a narrower question.",
   },
   daily_spend_limit: {
     meaning:
@@ -244,6 +251,7 @@ const afterStep = new Set([
   "output_limit",
   "no_tool_call",
   "no_progress",
+  "nothing_new",
   "validation_exhausted",
   "check_failed",
   "budget_exhausted",

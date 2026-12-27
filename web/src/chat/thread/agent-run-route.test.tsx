@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
+import { observerActor, runQuestion } from "@/test/run-question"
 import { request } from "@/test/thread-fixtures"
 import {
   ActionsHost,
@@ -102,9 +103,43 @@ describe("a run of a custom agent", () => {
     expect(
       screen.getByText("Tells Grace, Payments if it finds something")
     ).toBeVisible()
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull()
+  })
+
+  it("offers to ask about the run in the person's own chat instead of a reply", async () => {
+    fakeApi({
+      ...routes("c1"),
+      "GET /custom-agents/a1": {
+        ...customAgent("c1"),
+        state: "active",
+        may_ask: true,
+      },
+      "GET /chats/c1/messages": chatMessages([
+        chatMessage({
+          id: "m1",
+          body: "Deploy woke it",
+          run: { id: "r1", kind: "investigate", state: "succeeded" },
+        }),
+      ]),
+      "GET /runs/r1": {
+        request: fixture(componentSchemas.AgentRequest, {
+          id: "r1",
+          state: "succeeded",
+          status: "succeeded",
+        }),
+      },
+    })
+    await renderSignedIn(
+      <LeadHost>
+        <ActionsHost>
+          <AgentRunRoute customAgentId="a1" threadId="m1" />
+        </ActionsHost>
+      </LeadHost>
+    )
     expect(
-      await screen.findByRole("textbox", { name: "Message" })
-    ).toBeVisible()
+      await screen.findByRole("link", { name: "Ask about this run" })
+    ).toHaveAttribute("href", "/agents/custom/a1?about=r1")
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull()
   })
 
   it("marks a reply as the answer to the question its agent waits on", async () => {
@@ -134,7 +169,12 @@ describe("a run of a custom agent", () => {
           },
         }),
       ]),
-      "POST /chats/c1/messages": fixture(componentSchemas.ChatPosted, {
+      "POST /chats": fixture(componentSchemas.Chat, {
+        id: "own",
+        title: "Triage",
+        queued_turn: null,
+      }),
+      "POST /chats/own/messages": fixture(componentSchemas.ChatPosted, {
         chat_id: "c1",
         message_id: "m3",
         thread_id: "m1",
@@ -157,11 +197,73 @@ describe("a run of a custom agent", () => {
     ).toBeVisible()
     await user.click(screen.getByRole("button", { name: "Send answer" }))
     await waitFor(() =>
-      expect(api.sent("POST", "/chats/c1/messages")[0]?.body).toMatchObject({
+      expect(api.sent("POST", "/chats/own/messages")[0]?.body).toMatchObject({
         body: "eu-west",
         thread_id: "m1",
       })
     )
+    expect(api.sent("POST", "/chats")[0]?.body).toEqual({
+      subject: { kind: "agent", id: "a1" },
+    })
+  })
+
+  it("shows the question of the agent as a card, with no reply box", async () => {
+    const question = runQuestion()
+    const run = { id: "r1", kind: "investigate", state: "input_required" }
+    const thread = fixture(componentSchemas.ChatMessageThread, {
+      replies: 1,
+      last_reply_at: null,
+      resolved_at: null,
+      queued_turn: null,
+      question: {
+        agent: { kind: "custom", id: "a1", name: "Checkout watcher" },
+        text: "Which one should I look into first?",
+      },
+      digest: fixture(componentSchemas.ThreadDigest, {
+        v: 1,
+        root: "",
+        run: { id: "r1", state: "input_required", result_kind: "none" },
+      }),
+    })
+    fakeApi({
+      ...routes("c1"),
+      "GET /chats/c1": fixture(componentSchemas.ChatDetail, {
+        chat: fixture(componentSchemas.Chat, {
+          id: "c1",
+          visibility: "private",
+          queued_turn: null,
+        }),
+        turns: [],
+      }),
+      "GET /runs/r1": {
+        request: request({ state: "input_required", question }),
+      },
+      "GET /chats/c1/messages": ({ search }: { search: URLSearchParams }) =>
+        search.get("thread_id") === null
+          ? chatMessages([chatMessage({ id: "m1", run, thread })])
+          : chatMessages([
+              chatMessage({
+                id: "m2",
+                actor: { ...observerActor, label: "Checkout watcher" },
+                run,
+                question,
+              }),
+            ]),
+    })
+    await renderSignedIn(
+      <LeadHost>
+        <ActionsHost>
+          <AgentRunRoute customAgentId="a1" threadId="m1" />
+        </ActionsHost>
+      </LeadHost>
+    )
+    expect(
+      await screen.findByRole("group", {
+        name: "Checkout watcher asks Waiting on you",
+      })
+    ).toBeVisible()
+    expect(screen.getAllByText(/^Paused/)).toHaveLength(1)
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull()
   })
 
   it("says so when the agent has no chat", async () => {

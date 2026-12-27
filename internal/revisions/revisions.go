@@ -39,8 +39,6 @@ const (
 	MaxSteps                         = 1000
 	MaxStepMessageRunes              = 200
 	MaxStepQueryRunes                = 2000
-	MaxExtraCalls                    = 20
-	ConcludeExtraCalls               = 5
 	BuildRetentionDays               = 7
 	MaxWaitingForAgent               = 20
 	AgentLostAfter                   = 10 * time.Minute
@@ -97,8 +95,6 @@ var (
 	ErrRequestFinished   = errors.New("the request already finished")
 	ErrNotContinuable    = errors.New("the request has no stopped build to continue")
 	ErrNotConcludable    = errors.New("only a running investigation can be asked to conclude")
-
-	ErrExtraCallsNotInvestigation = errors.New("extra_calls applies only to an investigation")
 
 	ErrAssigneeUnavailable = errors.New("the agent this run was assigned to cannot take it again: its connection was revoked, expired or is not yours, the service account no longer takes runs, or only an Admin may run the A2A agent")
 
@@ -178,7 +174,8 @@ type ChatOpening struct {
 type Conversations interface {
 	OpenChat(ctx context.Context, q *dbsqlc.Queries, chat ChatOpening) error
 	RunEnded(ctx context.Context, q *dbsqlc.Queries, run Run) error
-	AgentAsked(ctx context.Context, q *dbsqlc.Queries, run Run, question string) error
+	AgentAsked(ctx context.Context, q *dbsqlc.Queries, run Run, question string) (pgtype.UUID, error)
+	QuestionAnswered(ctx context.Context, q *dbsqlc.Queries, message pgtype.UUID, answer string) error
 	RetryReplies(ctx context.Context, q *dbsqlc.Queries) ([]Run, error)
 	AbandonReplies(ctx context.Context, q *dbsqlc.Queries) (int64, error)
 }
@@ -232,6 +229,10 @@ func WithBuiltInAgentWhen(capability func(context.Context) bool) Option {
 	return func(s *Service) { s.builtIn = capability }
 }
 
+func WithWorkers(workers int) Option {
+	return func(s *Service) { s.threadPlaces = max(workers-placesKeptForChats, 1) }
+}
+
 type Metrics interface {
 	AgentRun(kind, outcome string)
 	RequestClaimed(source string, waited time.Duration)
@@ -271,9 +272,10 @@ type Request struct {
 
 	Continues    bool
 	ContinueNote string
-	ExtraCalls   int
 
 	ThreadAsk bool
+	InThread  bool
+	ParentID  string
 
 	Anchor  *anchor.Anchor
 	BlockID string
@@ -290,6 +292,7 @@ type Request struct {
 	CustomAgent *AgentScope
 	BuildNew    bool
 	KindOpen    bool
+	MayAsk      bool
 
 	Context []ContextRef
 

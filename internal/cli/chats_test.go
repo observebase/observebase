@@ -109,7 +109,7 @@ func TestChatsAndRequests(t *testing.T) {
 		{name: "chats pin passes on other errors", args: []string{"chats", "pin", id1}, calls: []call{{req: "PUT chats/" + id1 + "/state", body: `{"pinned":true}`, status: 401, reply: `{"error":"x","code":"unauthorized"}`}}, code: 1, err: msgSignIn + "\n"},
 		{name: "chats pin reports a failing state change", args: []string{"chats", "pin", id1}, calls: []call{{req: "PUT chats/" + id1 + "/state", body: `{"pinned":true}`, status: 403, reply: `{"error":"no","code":"chat_read_only"}`}}, code: 1, err: "no (chat_read_only)\n"},
 		{name: "chats pin refuses a bad id", args: []string{"chats", "pin", "x"}, code: 2, err: "\"x\" is not a valid id\n"},
-		{name: "chats archive needs --yes", args: []string{"chats", "archive", id1}, code: 2, err: "archiving chat " + id1 + " removes it and every run in it from your lists and cannot be undone; rerun with --yes\n"},
+		{name: "chats archive needs --yes", args: []string{"chats", "archive", id1}, code: 2, err: "archiving chat " + id1 + " removes it and every run in it from your lists, and only a private chat with an agent comes back, when you write in it; rerun with --yes\n"},
 		{name: "chats archive deletes it", args: []string{"chats", "archive", id1, "--yes"}, calls: []call{{req: "POST chats/" + id1 + "/archive", status: 204}}, out: "Archived chat " + id1 + "\n"},
 		{name: "chats archive --json prints the body", args: []string{"chats", "archive", id1, "--yes", "--json"}, calls: []call{{req: "POST chats/" + id1 + "/archive", status: 204}}, out: "\n"},
 		{name: "chats archive reports a failure", args: []string{"chats", "archive", id1, "--yes"}, calls: []call{{req: "POST chats/" + id1 + "/archive", status: 404, reply: notFound}}, code: 1, err: "not found (not_found)\n"},

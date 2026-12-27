@@ -15,10 +15,13 @@ import {
 } from "@/api/keys"
 import type { components, operations } from "@/api/schema.gen"
 import { isWorking } from "@/chat/chat-messages"
+import { chatQuery } from "@/chat/chats-queries"
 import { followCursor } from "@/lib/follow-cursor"
 import { noCursor } from "@/lib/paging"
 
 export type CustomAgent = components["schemas"]["CustomAgent"]
+export type CustomAgentSummary = components["schemas"]["CustomAgentSummary"]
+type CustomAgentView = components["schemas"]["CustomAgentView"]
 export type CustomAgentState = CustomAgent["state"]
 export type CustomAgentVersion = components["schemas"]["CustomAgentVersion"]
 export type CreateCustomAgent =
@@ -32,6 +35,10 @@ export type EditCustomAgentDraft =
 export type DraftCustomAgent = components["schemas"]["DraftCustomAgentRequest"]
 export type DraftBacktestRequest =
   components["schemas"]["BacktestDraftCustomAgentTriggerRequest"]
+
+export function isWholeAgent(agent: CustomAgentView): agent is CustomAgent {
+  return "instructions" in agent
+}
 
 const runPollMs = 5_000
 const everyPageSize = 250
@@ -127,27 +134,21 @@ export function customAgentRunThreadsQuery(id: string, show: RunThreadShow) {
   })
 }
 
-export function useAskInAgentChat(chatId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: { body: string; clientId: string; timeZone: string }) =>
-      api
-        .POST("/chats/{id}/messages", {
-          params: { path: { id: chatId } },
-          body: {
-            body: input.body,
-            client_id: input.clientId,
-            time_zone: input.timeZone,
-          },
+export function ownAgentChatQuery(agentId: string) {
+  return queryOptions({
+    queryKey: customAgentKeys.ownChat(agentId),
+    queryFn: async ({ client, signal }) => {
+      const chat = await api
+        .POST("/chats", {
+          body: { subject: { kind: "agent", id: agentId } },
+          signal,
         })
-        .then(unwrap),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: chatKeys.messages(chatId) }),
-        queryClient.invalidateQueries({
-          queryKey: [...customAgentKeys.all, "threads"],
-        }),
-      ]),
+        .then(unwrap)
+      await client.query({ ...chatQuery(chat.id), staleTime: "static" })
+      return chat.id
+    },
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 }
 
@@ -316,13 +317,18 @@ export function useResumeAllCustomAgents() {
 }
 
 export function useRunCustomAgent() {
+  const queryClient = useQueryClient()
   const refresh = useRefresh()
   return useMutation({
     mutationFn: (id: string) =>
       api
         .POST("/custom-agents/{id}/run", { params: { path: { id } } })
         .then(unwrap),
-    onSettled: refresh,
+    onSettled: () =>
+      Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: chatKeys.details() }),
+      ]),
   })
 }
 
@@ -346,7 +352,7 @@ export const customAgentProblems: ProblemTexts = {
     custom_agent_stopped:
       "The owner can no longer read everything this agent is scoped to.",
     custom_agent_budget_spent:
-      "This agent has used its monthly budget. It runs again when the month turns or its budget is raised.",
+      "This agent has used its monthly budget. It runs again when the month turns or its budget is raised or turned off.",
     model_unpriced:
       "This model has no price, so the agent's budget cannot be enforced.",
     scope_not_readable: "The owner cannot read part of this scope.",

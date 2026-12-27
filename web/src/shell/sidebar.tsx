@@ -63,7 +63,7 @@ import {
   sidebarMaxWidth,
   sidebarMinWidth,
 } from "./sidebar-width"
-import { useFoldedByWidth } from "./use-folded"
+import { useSidebarFolded } from "./use-folded"
 
 type SubList = Omit<NavChildren, "count" | "list"> & {
   rows: readonly SubNavRow[]
@@ -386,7 +386,7 @@ export function SidebarContent({
 export function Sidebar({ rail = false }: { rail?: boolean }) {
   const width = useSidebarStore((state) => state.width)
   const storedCollapsed = useSidebarStore((state) => state.collapsed)
-  const folded = useFoldedByWidth()
+  const folded = useSidebarFolded()
   const forced = rail || folded
   const collapsed = forced || storedCollapsed
   const [dragWidth, setDragWidth] = useState<number | null>(null)

@@ -10,6 +10,7 @@ import { answerOutcome } from "@/observebase/run-words"
 import { isWorking, type ChatMessage } from "./chat-messages"
 
 type ContextRef = components["schemas"]["ContextRef"]
+type RunQuestion = components["schemas"]["RunQuestion"]
 type Digest = components["schemas"]["ThreadDigest"]
 
 const runKindWords: Record<string, string> = {
@@ -25,7 +26,8 @@ export function runKindWord(kind: string | undefined): string | null {
   return runKindWords[kind] ?? null
 }
 
-export type DigestMood = "working" | "done" | "proposal" | "failed" | "idle"
+export type DigestMood =
+  "working" | "waiting" | "done" | "proposal" | "failed" | "idle"
 
 export function digestMood(digest: Digest | null | undefined): DigestMood {
   const run = digest?.run
@@ -35,8 +37,9 @@ export function digestMood(digest: Digest | null | undefined): DigestMood {
     case "queued":
     case "running":
     case "canceling":
-    case "input_required":
       return "working"
+    case "input_required":
+      return "waiting"
     case "failed":
     case "canceled":
       return "failed"
@@ -67,7 +70,7 @@ export function outcomeWord(digest: Digest | null | undefined): string | null {
     case "proposal":
       return "Proposal ready"
     case "draft":
-      return "Changed, not saved"
+      return "Changed"
     case "version":
     case "partial_version":
       return "Saved"
@@ -76,12 +79,6 @@ export function outcomeWord(digest: Digest | null | undefined): string | null {
     default:
       return "Done"
   }
-}
-
-export function stepLine(steps: number, limit: number | undefined): string {
-  return limit === undefined
-    ? `step ${steps}`
-    : `step ${steps} of about ${limit}`
 }
 
 export function durationText(
@@ -232,6 +229,50 @@ export function awaitsAnswer(message: ChatMessage): boolean {
     message.thread === null &&
     isWorking(message.run?.state)
   )
+}
+
+type AskedPlace = {
+  id: string
+  actor: { run_id: string | null }
+  question?: RunQuestion | null | undefined
+}
+
+export function resumesAfter(
+  messages: readonly AskedPlace[],
+  runId: string
+): string | null {
+  const at = messages.findLastIndex(
+    ({ question }) => question?.run_id === runId && question.state !== "open"
+  )
+  const asked = messages[at]
+  if (asked === undefined) return null
+  const typed = messages[at + 1]
+  return asked.question?.reply != null &&
+    typed !== undefined &&
+    typed.actor.run_id === null
+    ? typed.id
+    : asked.id
+}
+
+export function liveRuns(
+  messages: readonly ChatMessage[],
+  shownElsewhere: string | null = null
+): ReadonlyMap<string, string> {
+  const places = new Map<string, string>()
+  for (const message of messages) {
+    const runId = message.run?.id
+    if (
+      runId === undefined ||
+      runId === shownElsewhere ||
+      !awaitsAnswer(message) ||
+      message.threads.some((thread) => thread.thread_id === message.id) ||
+      places.has(runId)
+    ) {
+      continue
+    }
+    places.set(runId, resumesAfter(messages, runId) ?? message.id)
+  }
+  return new Map([...places].map(([runId, messageId]) => [messageId, runId]))
 }
 
 const clock = new Intl.DateTimeFormat("en-GB", {

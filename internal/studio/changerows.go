@@ -45,8 +45,8 @@ type ModelValue struct {
 }
 
 type BudgetValue struct {
-	CostCapUSD    float64 `json:"cost_cap_usd"`
-	MonthlyCapUSD float64 `json:"monthly_cap_usd"`
+	CostCapUSD    *float64 `json:"cost_cap_usd"`
+	MonthlyCapUSD *float64 `json:"monthly_cap_usd"`
 }
 
 func (b Base) rowsOf(p Proposal) []ChangeRow {
@@ -119,13 +119,13 @@ func (b Base) modelRow(patch Patch) *ChangeRow {
 }
 
 func (b Base) budgetRow(patch Patch) *ChangeRow {
-	if patch.CostCapUSD == nil && patch.MonthlyCapUSD == nil {
+	if !patch.CostCapUSD.Given && !patch.MonthlyCapUSD.Given {
 		return nil
 	}
 	return &ChangeRow{
 		Field: RowBudget, State: RowChanged,
 		Before: BudgetValue{CostCapUSD: b.Agent.CostCapUSD, MonthlyCapUSD: b.Agent.MonthlyCapUSD},
-		After:  BudgetValue{CostCapUSD: valueOr(patch.CostCapUSD, b.Agent.CostCapUSD), MonthlyCapUSD: valueOr(patch.MonthlyCapUSD, b.Agent.MonthlyCapUSD)},
+		After:  BudgetValue{CostCapUSD: patch.CostCapUSD.Or(b.Agent.CostCapUSD), MonthlyCapUSD: patch.MonthlyCapUSD.Or(b.Agent.MonthlyCapUSD)},
 	}
 }
 

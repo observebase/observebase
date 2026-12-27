@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/anchor"
@@ -103,26 +102,12 @@ func (s *Service) OpenThread(ctx context.Context, by auth.Principal, in OpenInpu
 	return w.thread, w.message, err
 }
 
-func (s *Service) pageDiscussionOf(ctx context.Context, sc scope, in OpenInput) (pgtype.UUID, error) {
-	if sc.target.Kind != KindObservation || in.Anchor != nil {
-		return pgtype.UUID{}, nil
-	}
-	id, err := s.db.Queries().ObservationThread(ctx, sc.target.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return pgtype.UUID{}, nil
-	}
-	if err != nil {
-		return pgtype.UUID{}, fmt.Errorf("read the observation's page discussion: %w", err)
-	}
-	return id, nil
-}
-
 func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in OpenInput, opts writeOptions) (written, error) {
 	in.Target = sc.target
 	if !sc.abilities.Comment {
 		return written{}, folders.ErrForbidden
 	}
-	first, err := s.firstMessageOf(ctx, in)
+	first, err := s.firstMessageOf(ctx, by, in)
 	if err != nil {
 		return written{}, err
 	}
@@ -135,7 +120,7 @@ func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in Open
 		if err := lockTarget(ctx, q, sc, opts.lockForRun); err != nil {
 			return err
 		}
-		opened, err := openThread(ctx, q, sc, newThreadAt(sc.target, at), author)
+		opened, err := openThread(ctx, q, sc, newThreadAt(sc.target, at))
 		if err != nil {
 			return err
 		}
@@ -148,7 +133,7 @@ func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in Open
 		if err != nil {
 			return err
 		}
-		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil)
+		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil, first.runnable)
 		if err != nil {
 			return err
 		}
@@ -156,11 +141,7 @@ func (s *Service) open(ctx context.Context, by auth.Principal, sc scope, in Open
 		message = messageOf(messageRow, recorded, by, sc.abilities.Comment)
 		message.CanDelete = mayDelete(messageRow, by, sc, false)
 		emit := emitter{scope: sc, thread: threadRow, actor: author}
-		announce := emit.opened
-		if !opened.created {
-			announce = emit.replied
-		}
-		if err := announce(ctx, q, messageRow, recorded); err != nil {
+		if err := emit.opened(ctx, q, messageRow, recorded); err != nil {
 			return err
 		}
 		if opts.hook == nil {
@@ -190,9 +171,10 @@ type firstMessage struct {
 	mentions []Mention
 	at       placement
 	refs     messageRefs
+	runnable runnableAgents
 }
 
-func (s *Service) firstMessageOf(ctx context.Context, in OpenInput) (firstMessage, error) {
+func (s *Service) firstMessageOf(ctx context.Context, by auth.Principal, in OpenInput) (firstMessage, error) {
 	body, mentions, err := checkBody(in.Body)
 	if err != nil {
 		return firstMessage{}, err
@@ -208,12 +190,16 @@ func (s *Service) firstMessageOf(ctx context.Context, in OpenInput) (firstMessag
 	if at.point, err = pointOf(in, refs); err != nil {
 		return firstMessage{}, err
 	}
-	return firstMessage{body: body, mentions: mentions, at: at, refs: refs}, nil
+	runnable, err := s.runnableAmong(ctx, by, mentions)
+	if err != nil {
+		return firstMessage{}, err
+	}
+	return firstMessage{body: body, mentions: mentions, at: at, refs: refs, runnable: runnable}, nil
 }
 
 func pointOf(in OpenInput, refs messageRefs) (threadPoint, error) {
 	if in.Anchor == nil {
-		return threadPoint{}, nil
+		return threadPoint{block: refs.block}, nil
 	}
 	if in.Target.Kind != KindDashboard && in.Target.Kind != KindObservation {
 		return threadPoint{}, invalidTarget("anchor applies only to a dashboard or an observation")

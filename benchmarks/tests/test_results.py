@@ -55,7 +55,7 @@ def write_trial(
     return trial
 
 
-ROUTED = {"steps": [{"message": "Listed labels"}, None, {"message": "Routed the question to the measure task type"}], "usage": {"call_limit": 16, "stage_at_save": "answer"}}
+ROUTED = {"steps": [{"message": "Listed labels"}, None, {"message": "Routed the question to the measure task type"}], "usage": {"stage_at_save": "answer"}}
 
 
 @pytest.fixture
@@ -90,7 +90,7 @@ def test_a_results_file_records_each_attempt_with_its_cause_and_the_run_summary(
         "notes": ["first run"],
     }
     assert result["settings"] == {
-        "investigation_calls": "server default", "investigation_loop": True, "investigation_calls_max": 40, "finding_grounding": "enforce",
+        "investigation_loop": True, "finding_grounding": "enforce",
         "investigation_brief": "on", "code_mode": "server default", "llm_effort": "server default", "run_max_cost_usd": None, "wall_timeout_sec": None,
     }
     assert (result["started_at"], result["finished_at"]) == ("2026-11-20T09:00:00", "2026-11-20T10:05:59")
@@ -101,8 +101,8 @@ def test_a_results_file_records_each_attempt_with_its_cause_and_the_run_summary(
     error_rate, triage = result["tasks"]
     assert (error_rate["digest"], error_rate["mean_reward"], error_rate["attempts_passed"]) == ("sha-error-rate", 0.5, 1)
     first = error_rate["attempts"][0]
-    assert {key: first[key] for key in ("trial", "passed", "cost_usd", "agent_seconds", "trial_seconds", "task_type", "call_limit", "stage_at_save", "failure")} == {
-        "trial": "error-rate__a", "passed": True, "cost_usd": 0.012346, "agent_seconds": 40.0, "trial_seconds": 59.0, "task_type": "measure", "call_limit": 16, "stage_at_save": "answer", "failure": None,
+    assert {key: first[key] for key in ("trial", "passed", "cost_usd", "agent_seconds", "trial_seconds", "task_type", "stage_at_save", "failure")} == {
+        "trial": "error-rate__a", "passed": True, "cost_usd": 0.012346, "agent_seconds": 40.0, "trial_seconds": 59.0, "task_type": "measure", "stage_at_save": "answer", "failure": None,
     }
     assert error_rate["attempts"][1]["task_type"] is None
     assert [attempt["trial"] for attempt in triage["attempts"]] == ["triage__a", "triage__b"]

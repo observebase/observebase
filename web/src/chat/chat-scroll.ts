@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
+import { feedPlace, showFeedPlace, type FeedKeeper } from "@/lib/feed-place"
+
 const stickThreshold = 80
 const awayThreshold = 160
 const intentWindowMs = 1000
@@ -13,7 +15,7 @@ function editable(target: EventTarget | null): boolean {
   )
 }
 
-export function scrollParent(element: HTMLElement): HTMLElement | null {
+function scrollParent(element: HTMLElement): HTMLElement | null {
   for (
     let parent = element.parentElement;
     parent !== null;
@@ -56,11 +58,13 @@ function followEnd(parent: HTMLElement, list: HTMLElement) {
 
 export function useChatScroll(
   list: RefObject<HTMLElement | null>,
-  target: string | null
+  target: string | null,
+  { place, layout }: { place?: FeedKeeper | undefined; layout?: string } = {}
 ) {
   const pinned = useRef(false)
   const aimed = useRef<HTMLElement | undefined>(undefined)
   const scroller = useRef<HTMLElement | null>(null)
+  const lastTarget = useRef<string | null>(null)
   const [away, setAway] = useState(false)
 
   useEffect(() => {
@@ -82,7 +86,9 @@ export function useChatScroll(
     const userKeys = (event: KeyboardEvent) => {
       if (!editable(event.target)) userMoves()
     }
+    const keepPlace = () => place?.keep(feedPlace(parent, element))
     const measure = () => {
+      if (!parent.contains(element)) return
       noteAway()
       const top = parent.scrollTop
       if (top === lastTop) return
@@ -91,18 +97,25 @@ export function useChatScroll(
       else if (atEnd()) pinned.current = true
       else if (byUser) pinned.current = false
       lastTop = top
+      keepPlace()
     }
+    const aimsElsewhere =
+      lastTarget.current !== null && lastTarget.current !== target
+    lastTarget.current = target
+    const kept = aimsElsewhere ? undefined : place?.kept()
     const section =
-      target === ""
+      target === "" || kept !== undefined
         ? undefined
         : Array.from(
             element.querySelectorAll<HTMLElement>("[data-request]")
           ).find((each) => each.dataset.request === target)
     aimed.current = section
-    if (section === undefined) parent.scrollTop = parent.scrollHeight
+    if (kept !== undefined) showFeedPlace(parent, element, kept)
+    else if (section === undefined) parent.scrollTop = parent.scrollHeight
     else showSection(parent, section)
     lastTop = parent.scrollTop
     pinned.current = section === undefined && atEnd()
+    keepPlace()
     parent.addEventListener("scroll", measure, { passive: true })
     parent.addEventListener("wheel", userMoves, { passive: true })
     parent.addEventListener("touchmove", userMoves, { passive: true })
@@ -130,7 +143,7 @@ export function useChatScroll(
       window.removeEventListener("keydown", userKeys)
       observer.disconnect()
     }
-  }, [list, target])
+  }, [list, target, place, layout])
 
   const pinToEnd = useCallback(() => {
     aimed.current = undefined

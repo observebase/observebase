@@ -104,7 +104,7 @@ func TestADatasourceScopeNarrowsWhatARunReads(t *testing.T) {
 	run := tools.Run{Mode: tools.ModeInvestigate, RequestID: w.request(w.admin, "ask", nil), Datasources: []string{"secret"}}
 	o := w.callIn(w.admin, run, "query_instant", map[string]any{"datasource": "prom", "query": "vector(1)"})
 	wantCode(t, o, tools.CodeOutOfScopeDatasource)
-	wantIn(t, o, "limited it to secret")
+	wantIn(t, o, "may read only secret")
 	listed := w.okIn(w.admin, run, "list_datasources", nil)
 	if items := listed.list("datasources"); len(items) != 1 || items[0].(map[string]any)["uid"] != "secret" {
 		t.Errorf("list_datasources in scope = %s", listed.raw)

@@ -121,7 +121,7 @@ func (s *Service) checkRun(ctx context.Context, target RunTarget, caller auth.Pr
 		if err != nil {
 			return err
 		}
-		rule.observation, title = abilities, folder
+		rule.observation, title = abilities, folder.Title
 	}
 	if target.needsCreate() {
 		levels, err := s.access.Levels(ctx, by)
@@ -157,26 +157,26 @@ func (s *Service) dashboardAccess(ctx context.Context, dashboardID pgtype.UUID, 
 	return access, nil
 }
 
-func (s *Service) observationAccess(ctx context.Context, observationID pgtype.UUID, by auth.Principal) (string, folders.Abilities, error) {
+func (s *Service) observationAccess(ctx context.Context, observationID pgtype.UUID, by auth.Principal) (folders.Folder, folders.Abilities, error) {
 	observation, err := s.db.Queries().ObservationByID(ctx, observationID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return "", folders.Abilities{}, ErrObservationNotFound
+		return folders.Folder{}, folders.Abilities{}, ErrObservationNotFound
 	case err != nil:
-		return "", folders.Abilities{}, fmt.Errorf("read the run's observation: %w", err)
+		return folders.Folder{}, folders.Abilities{}, fmt.Errorf("read the run's observation: %w", err)
 	}
 	folder, abilities, err := s.access.Folder(ctx, by, observation.FolderID)
 	switch {
 	case errors.Is(err, folders.ErrNotFound), errors.Is(err, folders.ErrNoAccess):
-		return "", folders.Abilities{}, ErrObservationNotFound
+		return folders.Folder{}, folders.Abilities{}, ErrObservationNotFound
 	case errors.Is(err, folders.ErrForbidden):
-		return "", folders.Abilities{}, ErrForbidden
+		return folders.Folder{}, folders.Abilities{}, ErrForbidden
 	case err != nil:
-		return "", folders.Abilities{}, err
+		return folders.Folder{}, folders.Abilities{}, err
 	case !abilities.View:
-		return "", folders.Abilities{}, ErrObservationNotFound
+		return folders.Folder{}, folders.Abilities{}, ErrObservationNotFound
 	}
-	return folder.Title, abilities, nil
+	return folder, abilities, nil
 }
 
 func (s *Service) mayComment(ctx context.Context, observationID pgtype.UUID, by auth.Principal) (bool, error) {

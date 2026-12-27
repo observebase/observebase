@@ -322,7 +322,7 @@ func TestAnObservationsPageDiscussionAnswersThroughItsResponderAndIsNeverResolve
 	}
 	observer := w.text(t, `SELECT id::text FROM agents WHERE builtin AND owner_id IS NULL`)
 
-	page := w.open(t, "ed", `{`+target+`,"body":"@observer what broke?"}`)
+	page := w.reply(t, "ed", w.pageRoot(t, ed, id(t, o.ID)), `{"body":"@observer what broke?"}`)
 
 	if page.Message.Run == nil || page.Thread.Agent == nil || page.Thread.Agent.Kind != "builtin" {
 		t.Fatalf("page = %+v %+v", page.Thread, page.Message)

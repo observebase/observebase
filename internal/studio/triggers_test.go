@@ -530,9 +530,6 @@ func TestAWakeFollowsTheBrakesInOrder(t *testing.T) {
 		"an agent over its monthly budget": {0, []step{{key: "a", reason: ReasonBudgetSpent, before: func(e *triggerEnv, a Agent) {
 			e.spend(a, "succeeded", `{"cost_usd":1000,"model_calls":3}`, "", e.base.Add(-time.Minute))
 		}}}},
-		"an agent whose month is held by queued runs": {0, []step{{key: "a", reason: ReasonBudgetSpent, before: func(e *triggerEnv, a Agent) {
-			e.run(a, runSpec{status: "queued", created: e.base.Add(-time.Minute), cap: DefaultMonthlyCapUSD})
-		}}}},
 		"an agent whose model has no price": {0, []step{{key: "a", reason: ReasonModelUnpriced, before: func(e *triggerEnv, _ Agent) { e.unpriced = true }}}},
 		"an agent whose owner lost access":  {0, []step{{key: "a", reason: string(StateStoppedLostAccess), before: func(e *triggerEnv, _ Agent) { e.hidden["loki"] = true }}}},
 	} {
@@ -922,14 +919,32 @@ func TestOnlyTheOwnerOrAnAdminChangesTriggers(t *testing.T) {
 	if err := e.service.DeleteTrigger(t.Context(), e.users["Eve"], e.id(agent), mustUUID(t, made.ID)); err == nil {
 		t.Error("another editor deleted a trigger")
 	}
-	if _, err := e.service.ListTriggers(t.Context(), e.users["Eve"], e.id(agent)); err == nil {
-		t.Error("another editor listed triggers")
-	}
 	if _, err := e.service.CreateTrigger(t.Context(), e.users["Ada"], e.id(agent), schedule(120)); err != nil {
 		t.Errorf("an Admin: %v", err)
 	}
 	if runs := len(e.runs.started); runs != 0 {
 		t.Errorf("%d runs started by changing triggers", runs)
+	}
+}
+
+func TestAMemberWhoCannotViewTheObservationReadsOnlyTheKindAndTimesOfTriggers(t *testing.T) {
+	e := newTriggerEnv(t)
+	agent := e.create("Ed", basic("Checkout watcher"))
+	e.trigger("Ed", agent, schedule(3600))
+	e.trigger("Ed", agent, eventInput(activity.TypeObservationCreated))
+
+	got, err := e.service.ListTriggers(t.Context(), e.users["Vic"], e.id(agent))
+	if err != nil || len(got) != 2 {
+		t.Fatalf("triggers = %+v, %v; want both", got, err)
+	}
+	for _, trigger := range got {
+		wantKeys(t, "a "+trigger.Kind+" trigger", TriggerJSONOf(trigger), "agent_id", "id", "kind", "next_due_at", "schedule")
+	}
+	if at := got[0]; at.Kind != KindSchedule || at.Schedule == nil || at.Schedule.IntervalSeconds != 3600 || at.NextDueAt == nil {
+		t.Errorf("the schedule = %+v, want its times", at)
+	}
+	if on := got[1]; on.Kind != KindEvent || on.Event != nil || on.Schedule != nil {
+		t.Errorf("the event trigger = %+v, want its kind only", on)
 	}
 }
 
@@ -1047,8 +1062,8 @@ func TestBacktestsAreReadOnlyAndCountWhatWouldHaveWoken(t *testing.T) {
 	if err != nil || got.Kind != KindSchedule || got.WouldWake != 168 || got.To.Sub(got.From) != DefaultBacktestWindow {
 		t.Fatalf("schedule backtest %+v %v, want 168 wakes over 7 days", got, err)
 	}
-	if got.EstimatedUSD == nil || *got.EstimatedUSD < 0.4*168-1e-6 || got.UpperBoundUSD != DefaultCostCapUSD*168 {
-		t.Errorf("schedule cost %+v, want the estimate from past runs and the cap as the upper bound", got)
+	if got.EstimatedUSD == nil || *got.EstimatedUSD < 0.4*168-1e-6 || got.UpperBoundUSD != nil {
+		t.Errorf("schedule cost %+v, want the estimate from past runs and no upper bound for an agent without a cost limit", got)
 	}
 
 	for range 3 {
@@ -1148,13 +1163,13 @@ func TestADraftBacktestReplaysATriggerOfAnAgentThatIsNotSaved(t *testing.T) {
 	if err != nil || got.Threshold == nil || len(got.Series) == 0 || got.WouldWake < 3 || got.WouldWake > 4 {
 		t.Fatalf("draft rule backtest %+v %v, want the series and a few episodes", got, err)
 	}
-	if got.EstimatedUSD != nil || got.UpperBoundUSD != budget*float64(got.WouldWake) {
+	if got.EstimatedUSD != nil || !SameLimit(got.UpperBoundUSD, ptr(budget*float64(got.WouldWake))) {
 		t.Errorf("draft cost %+v, want no estimate and the draft's budget as the upper bound", got)
 	}
 
 	draft.CostCapUSD = nil
-	if got, err := e.service.BacktestDraft(t.Context(), e.users["Ed"], draft); err != nil || got.UpperBoundUSD != DefaultCostCapUSD*float64(got.WouldWake) {
-		t.Errorf("draft without a budget %+v %v, want the default budget as the upper bound", got, err)
+	if got, err := e.service.BacktestDraft(t.Context(), e.users["Ed"], draft); err != nil || got.UpperBoundUSD != nil {
+		t.Errorf("draft without a budget %+v %v, want no upper bound", got, err)
 	}
 
 	hour := 3600
@@ -1200,7 +1215,7 @@ func TestTheTriggerAPISavesListsBacktestsAndDeletes(t *testing.T) {
 		t.Errorf("patched %v", patched)
 	}
 	back := decodeBody(t, e.do("Ed", http.MethodPost, base+"/triggers/backtest", `{"kind":"schedule","schedule":{"interval_seconds":3600},"cooldown_seconds":0}`), http.StatusOK)
-	if back["would_wake"] != 168.0 || back["upper_bound_spend_usd"] == nil {
+	if back["would_wake"] != 168.0 || back["upper_bound_spend_usd"] != nil {
 		t.Errorf("backtest %v", back)
 	}
 	wakes := decodeBody(t, e.do("Ed", http.MethodGet, base+"/wakes", ""), http.StatusOK)
@@ -1218,7 +1233,7 @@ func TestTheTriggerAPISavesListsBacktestsAndDeletes(t *testing.T) {
 		"an empty patch":        {"Ed", http.MethodPatch, base + "/triggers/" + id, `{}`, http.StatusBadRequest, "invalid_request"},
 		"an unknown trigger":    {"Ed", http.MethodPatch, base + "/triggers/0190a5c0-0000-7000-8000-0000000000ff", `{"state":"active"}`, http.StatusNotFound, "not_found"},
 		"a bad trigger id":      {"Ed", http.MethodDelete, base + "/triggers/x", "", http.StatusBadRequest, "invalid_request"},
-		"someone else's agent":  {"Eve", http.MethodGet, base + "/triggers", "", http.StatusNotFound, "not_found"},
+		"someone else's wakes":  {"Eve", http.MethodGet, base + "/wakes", "", http.StatusNotFound, "not_found"},
 		"a viewer saving":       {"Vic", http.MethodPost, base + "/triggers", `{"kind":"schedule","schedule":{"interval_seconds":60}}`, http.StatusNotFound, "not_found"},
 		"a bad wakes cursor":    {"Ed", http.MethodGet, base + "/wakes?cursor=zz", "", http.StatusBadRequest, "invalid_request"},
 	} {
@@ -1734,7 +1749,7 @@ func TestCustomAgentsReadAsAdminPausedWithTheirReasonWhileTheBuiltInAgentIsOffAn
 	if len(e.runs.started) != 0 {
 		t.Error("Run now started a run with the built-in agent off")
 	}
-	if err := e.service.Admit(t.Context(), active.ID); err == nil {
+	if err := e.admitOwn(active.ID); err == nil {
 		t.Error("Admit let a run through with the built-in agent off")
 	}
 

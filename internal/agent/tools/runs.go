@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/anchor"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/conversations"
+	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/forbidden"
@@ -41,7 +43,7 @@ const (
 		`"time_zone":{"type":"string","description":"IANA zone for times, like Asia/Kolkata."},` +
 		`"datasource_uids":{"type":"array","maxItems":20,"items":{"type":"string"},"description":"The only datasources it may read."},` +
 		`"services":{"type":"array","maxItems":20,"items":{"type":"string"},"description":"Services to focus on."},` +
-		`"context":{"type":"array","maxItems":20,"description":"Typed references the question is about, one you cannot read or that no longer exists is left out and counted in context_dropped, a malformed one is invalid_request.","items":{"type":"object","properties":{"kind":{"type":"string","enum":["dashboard","panel","observation","saved_search","datasource","service","time_range","user","agent","query"]},"id":{"type":"string","description":"The id, panel id, datasource uid, service name, user id of a user, or agent handle observebase or connection or service account id."},"parent_id":{"type":"string","description":"A panel's dashboard id, or a service's or query's datasource uid."},"from":{"type":"string","description":"time_range start, or the start of the window a query ran over."},"to":{"type":"string","description":"time_range end, or the end of the window a query ran over."},"language":{"type":"string","enum":["logql","lucene","kql","sql","traceql","tags","promql"],"description":"A query's language."},"query":{"type":"string","maxLength":1000,"description":"A query's text, at most one; needs parent_id."}},"required":["kind"],"additionalProperties":false}},` +
+		`"context":{"type":"array","maxItems":20,"description":"Typed references the question is about, one you cannot read or that no longer exists is left out and counted in context_dropped, a malformed one is invalid_request.","items":{"type":"object","properties":{"kind":{"type":"string","enum":["dashboard","panel","observation","saved_search","datasource","service","time_range","user","agent","query","run"]},"id":{"type":"string","description":"The id, panel id, datasource uid, service name, user id of a user, or agent handle observebase or connection or service account id."},"parent_id":{"type":"string","description":"A panel's dashboard id, or a service's or query's datasource uid."},"from":{"type":"string","description":"time_range start, or the start of the window a query ran over."},"to":{"type":"string","description":"time_range end, or the end of the window a query ran over."},"language":{"type":"string","enum":["logql","lucene","kql","sql","traceql","tags","promql"],"description":"A query's language."},"query":{"type":"string","maxLength":1000,"description":"A query's text, at most one; needs parent_id."}},"required":["kind"],"additionalProperties":false}},` +
 		`"model":{"type":"string","description":"A model id{from_list_models}, like anthropic/claude-sonnet-5-5, else model_not_allowed names them; the default without it."},` +
 		`"effort":{"type":"string","description":"An effort that model takes{comma_from_list_models}, else effort_not_allowed; the default without it."}},"additionalProperties":false}`
 	schemaRunTarget = `{"type":"object","properties":{"id":{"type":"string","format":"uuid","description":"The run id, from {run_starter}get_run or list_activity."}},"required":["id"],"additionalProperties":false}`
@@ -63,7 +65,7 @@ type RunDesk interface {
 	Unarchive(ctx context.Context, id pgtype.UUID, by auth.Principal) error
 	Chats(ctx context.Context, by auth.Principal, filter revisions.ChatFilter, page httpapi.PageRequest) (json.RawMessage, error)
 	Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (json.RawMessage, error)
-	OpenChat(ctx context.Context, by auth.Principal, in revisions.OpenChatInput) (json.RawMessage, error)
+	OpenChat(ctx context.Context, by auth.Principal, in revisions.OpenChatInput) (chat json.RawMessage, created bool, err error)
 	SetChatState(ctx context.Context, by auth.Principal, id pgtype.UUID, in revisions.ChatStateInput) (json.RawMessage, error)
 	SetChatScope(ctx context.Context, by auth.Principal, id pgtype.UUID, in revisions.ScopeInput) (json.RawMessage, error)
 }
@@ -96,8 +98,8 @@ func (r *Registry) getRun(ctx context.Context, input json.RawMessage) (Result, e
 	if err != nil {
 		return invalid("id must be a UUID"), nil
 	}
-	if res, refused := guardPrivateRead(ctx, id.String()); refused {
-		return res, nil
+	if res, refused, err := r.guardRunRead(ctx, id); err != nil || refused {
+		return res, err
 	}
 	principal, _ := auth.FromContext(ctx)
 	raw, err := r.deps.Runs.Run(ctx, id, principal, runStepLimit)
@@ -113,6 +115,30 @@ func (r *Registry) getRun(ctx context.Context, input json.RawMessage) (Result, e
 		return Result{}, err
 	}
 	return success("Read run "+in.ID, raw), nil
+}
+
+func (r *Registry) guardRunRead(ctx context.Context, id pgtype.UUID) (Result, bool, error) {
+	run, inRun := RunFrom(ctx)
+	if inRun && run.ChatID != "" && r.deps.RunThreads != nil {
+		chat, err := db.ParseUUID(run.ChatID)
+		if err != nil {
+			return Result{}, false, err
+		}
+		read, err := r.deps.RunThreads.ChatRun(ctx, chat, id)
+		switch {
+		case err != nil:
+			return Result{}, false, err
+		case read.InChat:
+			if read.KeptWithAdmins {
+				datasource.NoteRead(ctx, datasource.AudienceAdmins)
+			}
+			return Result{}, false, nil
+		case run.forCustomAgent() && !slices.Contains(run.Tools, nameGetRun):
+			return toolError(codeNotFound, "run not found in this chat"), true, nil
+		}
+	}
+	res, refused := guardPrivateRead(ctx, id.String())
+	return res, refused, nil
 }
 
 type startRunInput struct {

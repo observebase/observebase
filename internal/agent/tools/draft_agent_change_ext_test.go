@@ -1,6 +1,7 @@
 package tools_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 )
@@ -106,6 +107,27 @@ func TestDraftAgentChangeRefusesWhatItShouldNotTake(t *testing.T) {
 		t.Errorf("the model was asked %d times for refused input", len(model.asked))
 	}
 	draftOf(t, w.call(w.admin, "draft_agent", map[string]any{"request": "spend less", "agent_id": id}))
+}
+
+func TestDraftAgentChangeCanTurnALimitOffAndMergingADraftWithoutLimitsKeepsThem(t *testing.T) {
+	t.Parallel()
+	model := &scriptedModel{}
+	w := newWorld(t, nil, model.option)
+	id := w.customAgent(map[string]any{"datasource_uids": []string{"prom"}, "cost_cap_usd": 0.3, "monthly_cap_usd": 7, "triggers": []any{onNewObservations}}).str("id")
+	off := agentSubmission(map[string]any{"cost_cap_usd": nil, "monthly_cap_usd": 7, "triggers": []any{onNewObservations}})
+	draft := draftOf(t, w.agentDraft(model, map[string]any{"request": "no limit a run", "agent_id": id}, called("submit_agent", off)))
+	if limit, sent := draft["cost_cap_usd"]; !sent || limit != nil || draft["monthly_cap_usd"] != float64(7) {
+		t.Errorf("draft limits %v and %v, want none a run and 7 a month", draft["cost_cap_usd"], draft["monthly_cap_usd"])
+	}
+
+	bare := maps.Clone(draft)
+	delete(bare, "cost_cap_usd")
+	delete(bare, "monthly_cap_usd")
+	bare["instructions"] = "Watch checkout and the cart."
+	merged := w.ok(w.editor, "merge_agent_draft", map[string]any{"agent_id": id, "draft": bare})
+	if merged.body["cost_cap_usd"] != 0.3 || merged.body["monthly_cap_usd"] != float64(7) {
+		t.Errorf("limits %v and %v after a draft that left them out, want both kept", merged.body["cost_cap_usd"], merged.body["monthly_cap_usd"])
+	}
 }
 
 func TestDraftAgentChangeKeepsWhatTheModelLeftOutAndRefusesNoChange(t *testing.T) {

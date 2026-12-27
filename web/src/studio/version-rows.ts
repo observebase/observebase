@@ -5,7 +5,7 @@ import { componentSchemas } from "@/api/schema.zod.gen"
 import { itemsDiff, type Mark } from "./change-rows"
 import { modelText } from "./draft-edit"
 import type { CustomAgentVersion } from "./queries"
-import { usdText } from "./state"
+import { limitText } from "./state"
 import { kindText, triggerSentence } from "./trigger-text"
 
 type Definition = NonNullable<CustomAgentVersion["after"]>
@@ -113,13 +113,13 @@ export function versionRows(
   if (before.cost_cap_usd !== after.cost_cap_usd) {
     rows.push({
       mark: "~",
-      text: `Budget: ${usdText(before.cost_cap_usd)} to ${usdText(after.cost_cap_usd)} a run`,
+      text: `Budget per run: ${limitText(before.cost_cap_usd)} to ${limitText(after.cost_cap_usd)}`,
     })
   }
   if (before.monthly_cap_usd !== after.monthly_cap_usd) {
     rows.push({
       mark: "~",
-      text: `Budget: ${usdText(before.monthly_cap_usd)} to ${usdText(after.monthly_cap_usd)} a month`,
+      text: `Budget per month: ${limitText(before.monthly_cap_usd)} to ${limitText(after.monthly_cap_usd)}`,
     })
   }
   const had = new Set(before.triggers.map((trigger) => trigger.id))

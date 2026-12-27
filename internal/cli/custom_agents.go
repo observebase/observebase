@@ -2,10 +2,12 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -44,8 +46,8 @@ type customAgentFlags struct {
 	tellTeams    []string
 	model        string
 	effort       string
-	budget       float64
-	monthly      float64
+	budget       dollarLimit
+	monthly      dollarLimit
 	triggersFile string
 	buildNew     bool
 }
@@ -60,12 +62,12 @@ type customAgentRow struct {
 	} `json:"owner"`
 	Model         *string  `json:"model"`
 	Effort        *string  `json:"effort"`
-	CostCapUSD    float64  `json:"cost_cap_usd"`
-	MonthlyCapUSD float64  `json:"monthly_cap_usd"`
+	CostCapUSD    *float64 `json:"cost_cap_usd"`
+	MonthlyCapUSD *float64 `json:"monthly_cap_usd"`
 	SpentUSD      float64  `json:"spent_this_month_usd"`
 	ObservationID *string  `json:"observation_id"`
 	UpdatedAt     string   `json:"updated_at"`
-	Instructions  string   `json:"instructions"`
+	Instructions  *string  `json:"instructions"`
 	Datasources   []string `json:"datasource_uids"`
 	Folders       []string `json:"folder_ids"`
 	Tools         []string `json:"tools"`
@@ -225,7 +227,7 @@ func (a *app) agentsGetCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <custom-agent-id>",
 		Short: "Show one custom agent with its last runs",
-		Long:  "get prints the agent's owner, state, scope, tools, model and budget, its observation and, for the owner and Admins, its last runs.",
+		Long:  "get prints the agent's owner, state, scope, tools, model and budget, its observation and, for the owner and Admins, its last runs.\nSomeone who cannot read the agent's observation gets only its name, state and owner.",
 		Args:  exactArgs(1, "one custom agent id"),
 		RunE:  a.runAgentsGet,
 	}
@@ -248,11 +250,14 @@ func (a *app) runAgentsGet(cmd *cobra.Command, args []string) error {
 	return render(out, data, func(s customAgentRow) error {
 		out.line("%s  %s  %s%s", text(s.ID), text(s.Name), text(s.State), reasonSuffix(s.StateReason))
 		out.line("owner: %s", text(s.Owner.Name))
-		out.line("instructions: %s", text(s.Instructions))
+		if s.Instructions == nil {
+			return nil
+		}
+		out.line("instructions: %s", text(*s.Instructions))
 		out.line("datasources: %s", listOrAll(s.Datasources))
 		out.line("folders: %s", listOrAll(s.Folders))
 		out.line("tools: %s", listOrNone(s.Tools))
-		out.line("model: %s  effort: %s  budget per run: $%.2f  budget per month: $%.2f  spent this month: $%.2f", orDash(s.Model), orDash(s.Effort), s.CostCapUSD, s.MonthlyCapUSD, s.SpentUSD)
+		out.line("model: %s  effort: %s  budget per run: %s  budget per month: %s  spent this month: $%.2f", orDash(s.Model), orDash(s.Effort), limitText(s.CostCapUSD), limitText(s.MonthlyCapUSD), s.SpentUSD)
 		out.line("observation: %s", orDash(s.ObservationID))
 		if s.Runs != nil {
 			rows := make([][]string, 0, len(*s.Runs))
@@ -303,8 +308,8 @@ func addAgentFlags(cmd *cobra.Command, f *customAgentFlags, replacing bool) {
 	flags.StringSliceVar(&f.tellTeams, "tell-user-group", nil, verb+" user group ids the answers are for")
 	flags.StringVar(&f.model, "model", "", "the model its runs use (observebase models lists them); empty clears it on update")
 	flags.StringVar(&f.effort, "effort", "", "the effort its runs use; empty clears it on update")
-	flags.Float64Var(&f.budget, "budget", 0, "the most one run may cost in US dollars; default 1")
-	flags.Float64Var(&f.monthly, "monthly-budget", 0, "the most its runs may cost in a calendar month (UTC) in US dollars; default 50; at the limit the agent pauses until the month turns or you raise it")
+	flags.Var(&f.budget, "budget", "the most one run may cost in US dollars; empty for no limit, the default")
+	flags.Var(&f.monthly, "monthly-budget", "what its runs may cost in a calendar month (UTC) in US dollars; default 50, empty for no budget; once it is spent the agent starts no run until the month turns or you raise it")
 }
 
 func (a *app) readInstructions(cmd *cobra.Command, f customAgentFlags) (*string, error) {
@@ -355,12 +360,43 @@ func (f customAgentFlags) payload(cmd *cobra.Command, instructions *string) map[
 		payload["effort"] = f.effort
 	}
 	if cmd.Flags().Changed("budget") {
-		payload["cost_cap_usd"] = f.budget
+		payload["cost_cap_usd"] = f.budget.usd
 	}
 	if cmd.Flags().Changed("monthly-budget") {
-		payload["monthly_cap_usd"] = f.monthly
+		payload["monthly_cap_usd"] = f.monthly.usd
 	}
 	return payload
+}
+
+type dollarLimit struct{ usd *float64 }
+
+func (l *dollarLimit) Set(raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		l.usd = nil
+		return nil
+	}
+	usd, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil {
+		return errors.New("must be a number of US dollars, or empty for no limit")
+	}
+	l.usd = &usd
+	return nil
+}
+
+func (l *dollarLimit) String() string {
+	if l.usd == nil {
+		return ""
+	}
+	return strconv.FormatFloat(*l.usd, 'g', -1, 64)
+}
+
+func (*dollarLimit) Type() string { return "dollars" }
+
+func limitText(usd *float64) string {
+	if usd == nil {
+		return "no limit"
+	}
+	return fmt.Sprintf("$%.2f", *usd)
 }
 
 func (f customAgentFlags) sliceOf(flag string) []string {
@@ -452,7 +488,7 @@ func (a *app) agentsUpdateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "update <custom-agent-id> [flags]",
 		Short: "Change a custom agent",
-		Long:  "update changes only the fields whose flags you give.\nA list flag replaces the whole list, so repeat the entries to keep, and --model \"\" or --effort \"\" clears that choice.\nThe scope, tools and model are checked again against the owner.\nIt needs the owner as an Editor, or an Admin.",
+		Long:  "update changes only the fields whose flags you give.\nA list flag replaces the whole list, so repeat the entries to keep, and --model \"\" or --effort \"\" clears that choice.\n--budget \"\" or --monthly-budget \"\" removes that limit.\nThe scope, tools and model are checked again against the owner.\nIt needs the owner as an Editor, or an Admin.",
 		Example: "  observebase agents update <id> --tool query_range --tool list_dashboards\n" +
 			"  observebase agents update <id> --budget 5 --model \"\"",
 		Args: exactArgs(1, "one custom agent id"),

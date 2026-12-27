@@ -33,6 +33,7 @@ const (
 	FailureNoFinding           FailureCode = "no_finding"
 	FailureLeaseExpired        FailureCode = "lease_expired"
 	FailureNoProgress          FailureCode = "no_progress"
+	FailureNothingNew          FailureCode = "nothing_new"
 	FailureBudgetExhausted     FailureCode = "budget_exhausted"
 	FailureModelCallLimit      FailureCode = "model_call_limit"
 	FailureAgentUnavailable    FailureCode = "agent_unavailable"
@@ -48,4 +49,5 @@ const (
 	FailureAgentDeleted        FailureCode = "agent_deleted"
 	FailureDashboardDeleted    FailureCode = "dashboard_deleted"
 	FailureDraftConflict       FailureCode = "draft_conflict"
+	FailureQuestionUnanswered  FailureCode = "question_unanswered"
 )

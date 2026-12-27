@@ -9,8 +9,20 @@ import {
 import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
+import type { AskedAbout } from "@/chat/conversation-body"
+import { OpenThread } from "@/chat/thread/open-thread"
+import { OpenThreadList } from "@/chat/thread/open-thread-list"
+import {
+  useThreadList,
+  useThreadListEndsWith,
+} from "@/chat/thread/thread-list-store"
+import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { PanelToggle } from "@/chat/thread/thread-view"
+import { WakeCard } from "@/chat/thread/wake-card"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Count } from "@/components/ui/count"
+import { useFeedKeeper } from "@/lib/feed-place"
 import { cn } from "@/lib/utils"
 import { TopRowActions } from "@/shell/top-row-actions"
 import { TopRowLead } from "@/shell/top-row-lead"
@@ -18,17 +30,25 @@ import { TopRowTitle, topRowTitleClass } from "@/shell/top-row-title"
 
 import { AgentChat } from "./agent-chat"
 import { AgentDeleted } from "./agent-deleted"
+import { AskAboutRun } from "./ask-about-run"
 import { useAgentObservation } from "./agent-observation-panel"
 import {
   customAgentProblems,
+  isWholeAgent,
   usePauseCustomAgent,
   useResumeCustomAgent,
   type CustomAgent,
+  type CustomAgentSummary,
 } from "./queries"
 import { RunNowButton } from "./run-now-button"
 import { CustomAgentGate } from "./custom-agent-gate"
 import { DeleteAgentMenu } from "./delete-agent"
-import { mayDo, customAgentStateText, customAgentTone } from "./state"
+import {
+  customAgentStateText,
+  customAgentTone,
+  mayDo,
+  takesQuestions,
+} from "./state"
 
 const dotClass = {
   ok: "bg-status-ok",
@@ -39,7 +59,7 @@ const dotClass = {
 } as const
 
 const panelLabelWhenRoomy = "@max-[40rem]/top:sr-only"
-const panelIconWhenTight = "@max-[40rem]/top:w-7 @max-[40rem]/top:px-0"
+const panelIconWhenTight = "@max-[40rem]/top:min-w-7 @max-[40rem]/top:px-1.5"
 
 function StateDot({ state }: { state: CustomAgent["state"] }) {
   const text = customAgentStateText[state]
@@ -56,7 +76,7 @@ function StateDot({ state }: { state: CustomAgent["state"] }) {
   )
 }
 
-function PauseOrResume({ agent }: { agent: CustomAgent }) {
+function PauseOrResume({ agent }: { agent: CustomAgentSummary }) {
   const pause = usePauseCustomAgent()
   const resume = useResumeCustomAgent()
   const fail = (error: unknown) =>
@@ -96,10 +116,11 @@ function AgentTopBar({
   agent,
   panel,
 }: {
-  agent: CustomAgent
+  agent: CustomAgent | CustomAgentSummary
   panel: PanelToggle | undefined
 }) {
-  const deleted = agent.deleted_at !== undefined
+  const whole = isWholeAgent(agent)
+  const deleted = whole && agent.deleted_at !== undefined
   return (
     <>
       <TopRowLead>
@@ -121,7 +142,7 @@ function AgentTopBar({
         {deleted ? null : <StateDot state={agent.state} />}
       </TopRowTitle>
       <TopRowActions>
-        {deleted ? null : (
+        {deleted || !whole ? null : (
           <Link
             to="/agents/custom/$customAgentId/setup"
             params={{ customAgentId: agent.id }}
@@ -146,6 +167,7 @@ function AgentTopBar({
           >
             <PanelRightIcon aria-hidden="true" />
             <span className={panelLabelWhenRoomy}>{panel.label}</span>
+            {panel.count ? <Count value={panel.count} /> : null}
           </Button>
         )}
         {mayDo(agent, "delete") ? (
@@ -156,22 +178,122 @@ function AgentTopBar({
   )
 }
 
-export function CustomAgentPage({ id }: { id: string }) {
+export function CustomAgentPage({
+  id,
+  threadId,
+  threadChatId,
+  message,
+  about,
+  onCloseThread,
+}: {
+  id: string
+  threadId: string | undefined
+  threadChatId: string | undefined
+  message: string | undefined
+  about: AskedAbout
+  onCloseThread: () => void
+}) {
   const { toggle, panel } = useAgentObservation(id)
+  const placement = useThreadPlacement({
+    otherPanels: panel === null ? [] : [rightPanelMin],
+  })
+  const feedPlace = useFeedKeeper(id)
+  useThreadListEndsWith(id)
+  const listedChatId = useThreadList((state) => state.chatId)
+  const page = (agent: CustomAgent | CustomAgentSummary) => {
+    const whole = isWholeAgent(agent) ? agent : null
+    const runsChatId = whole?.chat_id ?? null
+    const chatId = threadChatId ?? runsChatId
+    const thread =
+      threadId === undefined || chatId === null ? null : { chatId, threadId }
+    const listed = thread === null ? listedChatId : null
+    const chatShown =
+      (thread === null && listed === null) || placement.at === "beside"
+    return (
+      <>
+        {chatShown ? <AgentTopBar agent={agent} panel={toggle} /> : null}
+        {whole?.deleted_at !== undefined ? (
+          <AgentDeleted kept />
+        ) : chatShown ? (
+          <h1 className="sr-only narrow:not-sr-only narrow:px-4 narrow:text-xl/8 narrow:font-semibold">
+            {agent.name}
+          </h1>
+        ) : null}
+        {chatShown ? (
+          <AgentChat
+            agent={agent}
+            message={message}
+            about={about}
+            openThreadId={threadId}
+            place={feedPlace}
+          />
+        ) : null}
+        {thread === null ? null : (
+          <OpenThread
+            {...thread}
+            place={
+              thread.chatId === runsChatId
+                ? {
+                    kind: "agent",
+                    customAgentId: id,
+                    threadId: thread.threadId,
+                  }
+                : { kind: "agent-chat", customAgentId: id, ...thread }
+            }
+            placement={placement}
+            parentLabel={agent.name}
+            panel={toggle}
+            wake={
+              whole === null || thread.chatId !== runsChatId
+                ? undefined
+                : (request) => (
+                    <WakeCard
+                      agent={whole}
+                      threadId={thread.threadId}
+                      request={request}
+                    />
+                  )
+            }
+            ask={
+              whole === null || !takesQuestions(whole)
+                ? undefined
+                : (runId) => (
+                    <AskAboutRun
+                      agentId={id}
+                      runId={runId}
+                      beside={
+                        placement.at === "beside"
+                          ? { chat: thread.chatId, thread: thread.threadId }
+                          : undefined
+                      }
+                    />
+                  )
+            }
+            onClose={onCloseThread}
+          />
+        )}
+        {listed === null ? null : (
+          <OpenThreadList
+            source={{
+              kind: "chat",
+              chatId: listed,
+              opensIn: { kind: "agent", customAgentId: id },
+            }}
+            look={
+              placement.at === "beside"
+                ? { at: "beside", foldsSidebar: placement.foldsSidebar }
+                : { at: "page" }
+            }
+            backLabel={`Back to ${agent.name}`}
+          />
+        )}
+        {panel}
+      </>
+    )
+  }
   return (
-    <CustomAgentGate id={id}>
-      {(agent) => (
-        <>
-          <AgentTopBar agent={agent} panel={toggle} />
-          {agent.deleted_at === undefined ? (
-            <h1 className="sr-only">{agent.name}</h1>
-          ) : (
-            <AgentDeleted kept />
-          )}
-          <AgentChat agent={agent} />
-          {panel}
-        </>
-      )}
+    <CustomAgentGate id={id} summary={page}>
+      {page}
     </CustomAgentGate>
   )
 }

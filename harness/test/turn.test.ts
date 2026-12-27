@@ -86,7 +86,7 @@ class Recorder implements Watch {
     return this.endStop
       ? {
           notes: [],
-          stop: { failure: "call_ceiling" as const, step: "s", message: "m" },
+          stop: { failure: "no_progress" as const, step: "s", message: "m" },
         }
       : { notes: this.endNotes }
   }
@@ -320,7 +320,7 @@ describe("executeTurn", () => {
       signal(),
       watch
     )
-    expect(executed.stop?.failure).toBe("call_ceiling")
+    expect(executed.stop?.failure).toBe("no_progress")
   })
 
   it("passes the reply through unchanged without a watch", async () => {

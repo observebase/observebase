@@ -348,6 +348,47 @@ describe("Describe on the new agent page", () => {
     })
   })
 
+  it("saves the agent with its observation in the folder that was picked", async () => {
+    const folder = {
+      general: false,
+      personal: false,
+      own: false,
+      permissions: { edit: true },
+    }
+    const { user, calls } = app("/agents/new", {
+      ...drafting("/custom-agents/draft", answer(draft())),
+      "GET /folders": {
+        folders: [
+          fixture(componentSchemas.Folder, {
+            ...folder,
+            id: "00000000-0000-4000-8000-0000000000f1",
+            title: "Payments",
+          }),
+        ],
+      },
+      "POST /custom-agents": customAgent,
+      [`GET /custom-agents/${agentId}`]: customAgent,
+    })
+    await describeIt(user, "Watch checkout")
+    const picker = await screen.findByLabelText("Folder for its observation")
+    expect(picker).toHaveAccessibleDescription(
+      "The agent keeps what it finds in an observation. Choose a shared folder so that your team can read it."
+    )
+    await user.click(picker)
+    await user.click(await screen.findByRole("option", { name: "Payments" }))
+    expect(picker).toHaveAccessibleDescription(
+      "Everyone who can open Payments can read what the agent finds."
+    )
+    await user.click(screen.getByRole("button", { name: "Save agent" }))
+    await waitFor(() => {
+      expect(calls("POST", "/custom-agents")).toHaveLength(1)
+    })
+    expect(must(calls("POST", "/custom-agents")[0]).body).toEqual({
+      draft_run_id: runId,
+      observation_folder_id: "00000000-0000-4000-8000-0000000000f1",
+    })
+  })
+
   it.each<[("active" | "paused")[], string]>([
     [["paused"], "Saved. Its trigger is off - turn it on under Wakes on."],
     [
@@ -890,6 +931,28 @@ describe("Editing the draft in place", () => {
     expect(must(calls("PATCH", patchPath)[0]).body).toEqual({
       cost_cap_usd: 2,
       monthly_cap_usd: 60,
+    })
+  })
+
+  it("turns both amounts off when they are emptied", async () => {
+    const { user, calls, panel } = await open({
+      [patchRoute]: edited({
+        cost_cap_usd: null,
+        monthly_cap_usd: null,
+        changed: ["budget"],
+      }),
+    })
+    await user.click(within(panel).getByRole("button", { name: "Edit budget" }))
+    for (const name of ["Budget per run", "Budget per month"]) {
+      await user.clear(within(panel).getByRole("textbox", { name }))
+    }
+    await user.click(within(panel).getByRole("button", { name: "Done" }))
+    expect(
+      await within(panel).findByText("No limit per run, no limit per month")
+    ).toBeInTheDocument()
+    expect(must(calls("PATCH", patchPath)[0]).body).toEqual({
+      cost_cap_usd: null,
+      monthly_cap_usd: null,
     })
   })
 

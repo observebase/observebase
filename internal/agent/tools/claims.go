@@ -110,7 +110,7 @@ const (
 		`"claim_epoch":{"type":"integer","minimum":1,"description":"The claim_epoch from claim_run."},` +
 		`"outcome":{"type":"string","enum":["succeeded","failed"],"description":"succeeded once saved, failed when you could not."},` +
 		`"message":{"type":"string","maxLength":500,"description":"Why the run failed, shown on the run."},` +
-		`"failure_code":{"type":"string","description":"Model-side failure: call_timeout, rate_limited, provider_auth, provider_error, output_limit, no_tool_call, no_finding, refused, no_fixture, internal or model_call_limit; or a guard of your own: validation_exhausted, no_progress, restricted_answer or call_ceiling, with message."},` +
+		`"failure_code":{"type":"string","description":"Model-side failure: call_timeout, rate_limited, provider_auth, provider_error, output_limit, no_tool_call, no_finding, refused, no_fixture, internal or model_call_limit; or a guard of your own: validation_exhausted, no_progress, nothing_new, restricted_answer or call_ceiling, with message."},` +
 		`"commit":{"type":"boolean","description":"Save the finished dashboard first."},` +
 		`"usage":` + schemaRunUsage + `},` +
 		`"required":["run_id","attempt","outcome"],"additionalProperties":false}`

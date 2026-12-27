@@ -83,6 +83,9 @@ func (s *Service) SetChatResponder(ctx context.Context, by auth.Principal, chatI
 	if chat.readOnly {
 		return ChatResponder{}, revisions.ErrChatReadOnly
 	}
+	if chat.row.AgentID.Valid && (ref == nil || ref.ID != chat.row.AgentID) {
+		return ChatResponder{}, errOnlyTheChatsAgent
+	}
 	var agent dbsqlc.GetResponderAgentRow
 	if ref != nil {
 		if agent, err = s.chosenAgent(ctx, by, *ref, agentsview.PurposePrivateResponder); err != nil {
@@ -109,6 +112,21 @@ type AgentChoices interface {
 
 func (s *Service) AgentChoicesWith(choices AgentChoices) {
 	s.choices = choices
+}
+
+type CustomAgents interface {
+	AskRunScope(ctx context.Context, by auth.Principal, id pgtype.UUID) (revisions.AgentScope, error)
+}
+
+func (s *Service) CustomAgentsWith(agents CustomAgents) {
+	s.customAgents = agents
+}
+
+func (s *Service) askRunScope(ctx context.Context, by auth.Principal, agent pgtype.UUID) (revisions.AgentScope, error) {
+	if s.customAgents == nil {
+		return revisions.AgentScope{}, revisions.ErrAssigneeUnavailable
+	}
+	return s.customAgents.AskRunScope(ctx, by, agent)
 }
 
 func (s *Service) chosenAgent(ctx context.Context, by auth.Principal, ref AgentRef, purpose agentsview.Purpose) (dbsqlc.GetResponderAgentRow, error) {
@@ -143,14 +161,7 @@ func (s *Service) mayChooseResponder(ctx context.Context, by auth.Principal, age
 	if agent.Kind != AgentKindA2A {
 		return true, nil
 	}
-	if s.a2a == nil {
-		return false, nil
-	}
-	may, err = s.a2a.MayRunA2A(ctx, by, agent.ID)
-	if err != nil {
-		return false, fmt.Errorf("check who may run the A2A agent: %w", err)
-	}
-	return may, nil
+	return s.mayRunA2A(ctx, by, agent.ID)
 }
 
 func (s *Service) responderAgent(ctx context.Context, id pgtype.UUID) (dbsqlc.GetResponderAgentRow, error) {
@@ -205,7 +216,11 @@ func (s *Service) responderRun(ctx context.Context, by auth.Principal, agent dbs
 	}
 	chosen := revisions.ChosenAgent{Kind: agent.Kind, ID: agent.ID, Name: agent.Name, Assignee: assignee}
 	if agent.Kind == AgentKindCustom {
-		ctx = revisions.WithPickedAgent(ctx, agent.ID)
+		scope, err := s.askRunScope(ctx, by, agent.ID)
+		if err != nil {
+			return ctx, chosen, err
+		}
+		return revisions.WithAgent(revisions.WithPickedAgent(ctx, agent.ID), scope), chosen, nil
 	}
 	if agent.Kind != AgentKindA2A {
 		return ctx, chosen, nil

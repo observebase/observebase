@@ -2,10 +2,12 @@ package studio
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,20 +53,21 @@ func (f fakePrincipals) Principal(_ context.Context, _ auth.PrincipalKind, id st
 }
 
 type env struct {
-	t        *testing.T
-	d        *dbtest.Database
-	service  *Service
-	notes    *observations.Service
-	users    map[string]auth.Principal
-	hidden   map[string]bool
-	tools    fakeTools
-	choice   error
-	racing   *racingObservations
-	runs     *fakeRuns
-	known    fakePrincipals
-	lookup   error
-	members  Principals
-	unpriced bool
+	t          *testing.T
+	d          *dbtest.Database
+	service    *Service
+	notes      *observations.Service
+	users      map[string]auth.Principal
+	hidden     map[string]bool
+	unreadable map[string][]string
+	tools      fakeTools
+	choice     error
+	racing     *racingObservations
+	runs       *fakeRuns
+	known      fakePrincipals
+	lookup     error
+	members    Principals
+	unpriced   bool
 }
 
 type racingObservations struct {
@@ -84,7 +87,7 @@ func (r *racingObservations) CreateWith(ctx context.Context, by auth.Principal, 
 func newEnv(t *testing.T) *env {
 	d := dbtest.New(t)
 	access := folders.NewAccess(d.DB)
-	e := &env{t: t, d: d, users: map[string]auth.Principal{}, hidden: map[string]bool{}, tools: fakeTools{refuse: map[string]string{}}}
+	e := &env{t: t, d: d, users: map[string]auth.Principal{}, hidden: map[string]bool{}, unreadable: map[string][]string{}, tools: fakeTools{refuse: map[string]string{}}}
 	e.notes = observations.New(d.DB, access, nil, links.Base{}, slog.Default())
 	e.racing = &racingObservations{Observations: e.notes}
 	principals := fakePrincipals{}
@@ -107,8 +110,8 @@ func newEnv(t *testing.T) *env {
 		}),
 		Runs:      e.runs,
 		AgentRuns: revisions.NewService(d.DB, slog.New(slog.DiscardHandler)),
-		DatasourceReadable: func(_ context.Context, _ auth.Principal, uid string) bool {
-			return uid != "gone" && !e.hidden[uid]
+		DatasourceReadable: func(_ context.Context, by auth.Principal, uid string) bool {
+			return uid != "gone" && !e.hidden[uid] && !slices.Contains(e.unreadable[by.Name], uid)
 		},
 		Choice: func(context.Context, *string, *string) (string, error) { return "", e.choice },
 		Priced: func(context.Context, *string) (bool, error) { return !e.unpriced, nil },
@@ -124,6 +127,10 @@ func newEnv(t *testing.T) *env {
 		principals[id] = who
 	}
 	return e
+}
+
+func (e *env) admitOwn(id string) error {
+	return e.service.Admit(e.t.Context(), revisions.AgentScope{ID: id}, auth.Principal{})
 }
 
 type principalsFunc func(context.Context, auth.PrincipalKind, string) (auth.Principal, error)
@@ -194,8 +201,8 @@ func TestCreateMakesOneObservationNamedAfterTheAgent(t *testing.T) {
 	e := newEnv(t)
 	got := e.create("Ed", basic("Checkout watcher"))
 
-	if got.State != StateActive || got.Activation != ActivationManual || got.CostCapUSD != DefaultCostCapUSD {
-		t.Errorf("created agent %+v: want active, manual, default cap", got)
+	if got.State != StateActive || got.Activation != ActivationManual || got.CostCapUSD != nil || got.MonthlyCapUSD == nil || *got.MonthlyCapUSD != DefaultMonthlyCapUSD {
+		t.Errorf("created agent %+v: want active, manual, no limit a run, the default budget", got)
 	}
 	if got.Owner.Kind != auth.KindUser || got.Owner.ID != e.users["Ed"].ID || got.Owner.Name != "Ed" {
 		t.Errorf("owner %+v, want Ed", got.Owner)
@@ -217,6 +224,32 @@ func TestCreateMakesOneObservationNamedAfterTheAgent(t *testing.T) {
 	}
 }
 
+func (e *env) folderOf(observation string) string {
+	e.t.Helper()
+	return e.scalar(`SELECT folder_id::text FROM observations WHERE id = $1`, observation)
+}
+
+func TestCreatePutsTheObservationInTheFolderItIsGiven(t *testing.T) {
+	e := newEnv(t)
+	shared := foldertest.Open(t, e.d, "Payments")
+	in := basic("Checkout watcher")
+	in.ObservationFolderID = shared
+	if got := e.create("Ed", in); e.folderOf(got.ObservationID) != shared.String() {
+		t.Errorf("the observation is in %s, want %s", e.folderOf(got.ObservationID), shared)
+	}
+	if got := e.create("Ed", basic("Private watcher")); e.folderOf(got.ObservationID) == shared.String() {
+		t.Error("an agent without a folder got the shared one")
+	}
+
+	in = basic("Security watcher")
+	in.ObservationFolderID = foldertest.AdminsOnly(t, e.d, "Security")
+	_, err := e.service.Create(t.Context(), e.users["Ed"], in)
+	wantInvalid(t, err, CodeScopeNotRead)
+	if got := e.scalar(`SELECT count(*)::text FROM observations`); got != "2" {
+		t.Errorf("%s observations, want none for the refused agent", got)
+	}
+}
+
 func TestCreateRefusesWhatCannotBeSaved(t *testing.T) {
 	e := newEnv(t)
 	long := strings.Repeat("x", MaxNameRunes+1)
@@ -226,8 +259,8 @@ func TestCreateRefusesWhatCannotBeSaved(t *testing.T) {
 		"no name":         {Instructions: "x"},
 		"long name":       {Name: long, Instructions: "x"},
 		"no instructions": {Name: "a"},
-		"cap of zero":     {Name: "a", Instructions: "x", CostCapUSD: &costCap},
-		"cap too large":   {Name: "a", Instructions: "x", CostCapUSD: &tooBig},
+		"cap of zero":     {Name: "a", Instructions: "x", CostCapUSD: LimitOf(&costCap)},
+		"cap too large":   {Name: "a", Instructions: "x", CostCapUSD: LimitOf(&tooBig)},
 		"too many tools":  {Name: "a", Instructions: "x", Tools: manyNames(MaxTools + 1)},
 		"empty folder id": {Name: "a", Instructions: "x", FolderIDs: []pgtype.UUID{{}}},
 	} {
@@ -316,7 +349,7 @@ func TestToolsAndModelAreCheckedLikeARun(t *testing.T) {
 	wantInvalid(t, err, revisions.CodeEffortNotAllowed)
 }
 
-func TestOnlyThoseWhoCanSeeTheObservationOrOwnItSeeAnAgent(t *testing.T) {
+func TestAMemberWhoCannotViewTheObservationReadsASummaryOfTheAgent(t *testing.T) {
 	e := newEnv(t)
 	mine := e.create("Ed", basic("Ed's"))
 	id := e.id(mine)
@@ -328,8 +361,22 @@ func TestOnlyThoseWhoCanSeeTheObservationOrOwnItSeeAnAgent(t *testing.T) {
 		t.Errorf("an Admin: %v", err)
 	}
 	for _, who := range []string{"Eve", "Vic"} {
-		if _, err := e.service.Get(t.Context(), e.users[who], id); !errors.Is(err, ErrNotFound) {
-			t.Errorf("%s: %v, want not found", who, err)
+		got, err := e.service.Get(t.Context(), e.users[who], id)
+		if err != nil {
+			t.Fatalf("%s: %v", who, err)
+		}
+		wantKeys(t, who+"'s agent", JSONOf(got), "allowed_actions", "created_at", "id", "may_ask", "name", "owner", "protocol", "state", "state_changed_at", "state_reason", "updated_at")
+		if got.Name != "Ed's" || got.State != StateActive || got.Owner.Name != "Ed" || len(got.AllowedActions) != 0 {
+			t.Errorf("%s reads %+v, want its name, owner and state", who, got)
+		}
+		_, versions := e.service.Versions(t.Context(), e.users[who], id, httpapi.PageRequest{Limit: 10})
+		_, version := e.service.Version(t.Context(), e.users[who], id, 1)
+		_, _, wakes := e.service.Wakes(t.Context(), e.users[who], id, nil, "", 10)
+		_, _, threads := e.service.RunThreads(t.Context(), e.users[who], id, "", "", 10)
+		for part, err := range map[string]error{"versions": versions, "first version": version, "wakes": wakes, "run threads": threads} {
+			if !errors.Is(err, ErrNotFound) {
+				t.Errorf("%s reads its %s: %v, want not found", who, part, err)
+			}
 		}
 	}
 
@@ -339,12 +386,27 @@ func TestOnlyThoseWhoCanSeeTheObservationOrOwnItSeeAnAgent(t *testing.T) {
 	if _, err := e.notes.Move(t.Context(), e.users["Ed"], obs, open); err != nil {
 		t.Fatalf("move the observation: %v", err)
 	}
-	if _, err := e.service.Get(t.Context(), e.users["Vic"], id); err != nil {
-		t.Errorf("a viewer of the observation's folder: %v", err)
+	if got, err := e.service.Get(t.Context(), e.users["Vic"], id); err != nil || got.Instructions != mine.Instructions || got.ObservationID != mine.ObservationID {
+		t.Errorf("a viewer of the observation's folder reads %+v, %v; want the whole agent", got, err)
 	}
 }
 
-func TestListShowsWhatTheCallerMaySeeNewestFirstInPages(t *testing.T) {
+func wantKeys(t *testing.T, what string, body any, want ...string) {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &sent); err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Sorted(maps.Keys(sent)); !slices.Equal(got, want) {
+		t.Errorf("%s has the fields %v, want %v", what, got, want)
+	}
+}
+
+func TestListShowsEveryCustomAgentNewestFirstInPages(t *testing.T) {
 	e := newEnv(t)
 	for _, n := range []string{"one", "two", "three"} {
 		e.create("Ed", basic(n))
@@ -363,26 +425,30 @@ func TestListShowsWhatTheCallerMaySeeNewestFirstInPages(t *testing.T) {
 		return out, got
 	}
 	first, listing := names("Ed", ListFilter{}, httpapi.PageRequest{Limit: 2})
-	if strings.Join(first, ",") != "three,two" || listing.NextCursor == "" || listing.Total != 3 {
+	if strings.Join(first, ",") != "eves,three" || listing.NextCursor == "" || listing.Total != 4 {
 		t.Fatalf("first page %v %+v", first, listing)
 	}
 	second, listing := names("Ed", ListFilter{}, httpapi.PageRequest{Limit: 2, Cursor: listing.NextCursor})
-	if strings.Join(second, ",") != "one" || listing.NextCursor != "" || listing.Total != 3 {
+	if strings.Join(second, ",") != "two,one" || listing.NextCursor != "" || listing.Total != 4 {
 		t.Errorf("second page %v %+v", second, listing)
 	}
-	if byOffset, listing := names("Ed", ListFilter{}, httpapi.PageRequest{Limit: 2, Offset: 1}); strings.Join(byOffset, ",") != "two,one" || listing.NextCursor != "" || listing.Total != 3 {
+	if byOffset, listing := names("Ed", ListFilter{}, httpapi.PageRequest{Limit: 2, Offset: 2}); strings.Join(byOffset, ",") != "two,one" || listing.NextCursor != "" || listing.Total != 4 {
 		t.Errorf("an offset page %v %+v", byOffset, listing)
 	}
-	if beyond, listing := names("Ed", ListFilter{}, httpapi.PageRequest{Limit: 2, Offset: 6}); len(beyond) != 0 || listing.Total != 3 {
+	if beyond, listing := names("Ed", ListFilter{}, httpapi.PageRequest{Limit: 2, Offset: 6}); len(beyond) != 0 || listing.Total != 4 {
 		t.Errorf("a page past the end %v %+v", beyond, listing)
 	}
 	if all, listing := names("Ada", ListFilter{}, httpapi.PageRequest{Limit: 10}); len(all) != 4 || listing.Total != 4 {
 		t.Errorf("an Admin sees %v of %d, want all 4", all, listing.Total)
 	}
-	if none, listing := names("Vic", ListFilter{}, httpapi.PageRequest{Limit: 10}); len(none) != 0 || listing.Total != 0 {
-		t.Errorf("a viewer sees %v of %d, want none", none, listing.Total)
+	if all, listing := names("Vic", ListFilter{}, httpapi.PageRequest{Limit: 10}); len(all) != 4 || listing.Total != 4 {
+		t.Errorf("a viewer sees %v of %d, want all 4", all, listing.Total)
 	}
-	if active, listing := names("Ed", ListFilter{State: StateActive}, httpapi.PageRequest{Limit: 10}); len(active) != 3 || listing.Total != 3 {
+	_, mixed := names("Ed", ListFilter{}, httpapi.PageRequest{Limit: 2})
+	if eves, own := mixed.Agents[0], mixed.Agents[1]; !eves.Summary || eves.Instructions != "" || eves.ObservationID != "" || own.Summary || own.Instructions == "" {
+		t.Errorf("Ed lists %+v and %+v, want a summary of Eve's agent and all of the own one", eves, own)
+	}
+	if active, listing := names("Ed", ListFilter{State: StateActive}, httpapi.PageRequest{Limit: 10}); len(active) != 4 || listing.Total != 4 {
 		t.Errorf("the active filter counts %v of %d", active, listing.Total)
 	}
 	if paused, listing := names("Ed", ListFilter{State: StatePaused}, httpapi.PageRequest{Limit: 10}); len(paused) != 0 || listing.Total != 0 {
@@ -402,11 +468,11 @@ func TestUpdateChangesFieldsAndRenamesTheObservation(t *testing.T) {
 	id := e.id(a)
 	name, instructions := "After", "Now watch payments."
 	costCap := 2.5
-	got, err := e.service.Update(t.Context(), e.users["Ed"], id, Patch{Name: &name, Instructions: &instructions, CostCapUSD: &costCap})
+	got, err := e.service.Update(t.Context(), e.users["Ed"], id, Patch{Name: &name, Instructions: &instructions, CostCapUSD: LimitOf(&costCap)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "After" || got.Instructions != instructions || got.CostCapUSD != 2.5 {
+	if got.Name != "After" || got.Instructions != instructions || got.CostCapUSD == nil || *got.CostCapUSD != 2.5 {
 		t.Errorf("updated %+v", got)
 	}
 	var obs pgtype.UUID
@@ -620,7 +686,7 @@ func TestAnUpdateCountsOnlyFieldsWhoseValueDiffers(t *testing.T) {
 	model, cost := "fast", 3.0
 	a := e.create("Ed", Input{
 		Name: "Checkout", Instructions: "Watch checkout.", DatasourceUIDs: []string{"loki"}, Tools: []string{"query_range"},
-		Model: &model, CostCapUSD: &cost,
+		Model: &model, CostCapUSD: LimitOf(&cost),
 	})
 	id := e.id(a)
 	e.hidden["loki"] = true
@@ -629,7 +695,7 @@ func TestAnUpdateCountsOnlyFieldsWhoseValueDiffers(t *testing.T) {
 
 	same := Patch{
 		Name: &a.Name, Instructions: &a.Instructions, DatasourceUIDs: &a.DatasourceUIDs, Tools: &a.Tools,
-		Model: &model, CostCapUSD: &cost,
+		Model: &model, CostCapUSD: LimitOf(&cost),
 	}
 	got, err := e.service.Update(t.Context(), e.users["Ed"], id, same)
 	if err != nil || got.Name != "Checkout" {
@@ -688,7 +754,7 @@ func TestAnAgentWhoseModelLostItsPriceDoesNotRunAndIsNotStopped(t *testing.T) {
 	_, err := e.service.RunNow(t.Context(), e.users["Ed"], e.id(a))
 	wantInvalid(t, err, CodeModelUnpriced)
 	var refusal *revisions.CustomAgentRefusal
-	if err := e.service.Admit(t.Context(), a.ID); !errors.As(err, &refusal) || !strings.Contains(refusal.Message, "no price") {
+	if err := e.admitOwn(a.ID); !errors.As(err, &refusal) || !strings.Contains(refusal.Message, "no price") {
 		t.Errorf("admit: %v, want a refusal naming the missing price", err)
 	}
 	if len(e.runs.started) != 0 {
@@ -698,7 +764,7 @@ func TestAnAgentWhoseModelLostItsPriceDoesNotRunAndIsNotStopped(t *testing.T) {
 	if got, _ := e.service.Get(t.Context(), e.users["Ed"], e.id(a)); got.State != StateActive {
 		t.Errorf("state %v, want active: a missing price is not lost access", got.State)
 	}
-	if err := e.service.Admit(t.Context(), a.ID); err != nil {
+	if err := e.admitOwn(a.ID); err != nil {
 		t.Errorf("admit once priced: %v", err)
 	}
 }
@@ -770,7 +836,7 @@ func TestDeletingAnAgentLeavesAnotherWorkspaceAlone(t *testing.T) {
 	}
 }
 
-func TestADeletedAgentReadsOnlyToWhoReadItBeforeAndOffersNothing(t *testing.T) {
+func TestADeletedAgentReadsOnlyToWhoReadAllOfItBeforeAndOffersNothing(t *testing.T) {
 	e := newEnv(t)
 	gone := e.create("Ed", basic("Checkout watcher"))
 	id := e.id(gone)
@@ -783,11 +849,11 @@ func TestADeletedAgentReadsOnlyToWhoReadItBeforeAndOffersNothing(t *testing.T) {
 	readers := func() map[string]bool {
 		out := map[string]bool{}
 		for _, who := range []string{"Ed", "Ada", "Eve", "Vic"} {
-			_, err := e.service.Get(t.Context(), e.users[who], id)
+			got, err := e.service.Get(t.Context(), e.users[who], id)
 			if err != nil && !errors.Is(err, ErrNotFound) {
 				t.Fatal(err)
 			}
-			out[who] = err == nil
+			out[who] = err == nil && !got.Summary
 		}
 		return out
 	}
@@ -800,6 +866,9 @@ func TestADeletedAgentReadsOnlyToWhoReadItBeforeAndOffersNothing(t *testing.T) {
 	}
 	if after := readers(); !maps.Equal(before, after) {
 		t.Errorf("readers after the delete %v, before %v", after, before)
+	}
+	if got, err := e.service.Get(t.Context(), e.users["Eve"], id); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a member who read only its summary reads the deleted agent: %+v, %v", got, err)
 	}
 	for _, who := range []string{"Ed", "Ada", "Vic"} {
 		got, err := e.service.Get(t.Context(), e.users[who], id)

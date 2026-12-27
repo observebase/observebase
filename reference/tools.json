@@ -1,11 +1,13 @@
 {
-  "offered": {"chat_question":114,"create":109,"investigate":112,"investigate_with_loop":113,"revise":109,"suggest":73},
+  "offered": {"chat_question":115,"create":110,"investigate":113,"investigate_with_loop":114,"revise":110,"suggest":73},
   "tools": [
     {"name":"add_block","min_role":"viewer"},
     {"name":"aggregate_audit_events","min_role":"admin"},
+    {"name":"answer_question","min_role":"viewer","left_out_of_runs":true},
     {"name":"apply_suggested_change","min_role":"viewer","left_out_of_runs":true},
     {"name":"archive_run","min_role":"viewer"},
     {"name":"arrange_blocks","min_role":"viewer","destructive":true},
+    {"name":"ask_person","min_role":"viewer","agent_only":true},
     {"name":"backtest_agent_trigger","min_role":"viewer","left_out_of_runs":true},
     {"name":"call_mcp_tool","min_role":"viewer"},
     {"name":"cancel_run","min_role":"viewer","destructive":true,"left_out_of_runs":true},
@@ -156,6 +158,8 @@
     {"name":"set_inbox_item_done","min_role":"viewer","destructive":true},
     {"name":"show_panel","min_role":"viewer","left_out_of_runs":true},
     {"name":"start_run","min_role":"viewer","left_out_of_runs":true},
+    {"name":"start_threads","min_role":"viewer","agent_only":true},
+    {"name":"suggest_block_change","min_role":"viewer"},
     {"name":"suggest_knowledge","min_role":"viewer"},
     {"name":"trace_error_origins","min_role":"viewer"},
     {"name":"trace_slow_path","min_role":"viewer"},

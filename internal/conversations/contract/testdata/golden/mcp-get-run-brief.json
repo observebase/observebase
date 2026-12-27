@@ -45,10 +45,10 @@
       "continue_note": null,
       "continues": false,
       "datasource_uids": [],
-      "extra_calls": 0,
       "from": null,
       "investigation": false,
       "kind_changes": [],
+      "may_ask": false,
       "mode": "investigate",
       "panel_id": null,
       "pointer": {
@@ -58,8 +58,10 @@
         "thread_ask": true
       },
       "prompt": "check the payment errors",
+      "questions": [],
       "services": [],
       "source": "investigate",
+      "starts_threads": false,
       "thread_context": "Other threads in this chat:\n- @observer what changed in checkout today? [succeeded, observation] - Nothing changed today (thread 11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa)\n\nEarlier in this chat (oldest first):\n\n[11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa] Observer: No version or datasource changed today.",
       "time_zone": null,
       "to": null,
@@ -129,6 +131,7 @@
           "name": "Cursor",
           "scope": "Ada can read the folders My Dashboards, Payments and General."
         },
+        "notes": [],
         "references": [],
         "siblings": [
           {
@@ -160,6 +163,7 @@
         "changes": 0,
         "chat": 0,
         "definition": 0,
+        "notes": 0,
         "references": 0,
         "siblings": 0,
         "subject": 0,
@@ -180,5 +184,6 @@
     "withheld": false
   },
   "build": null,
-  "reason": ""
+  "reason": "",
+  "resume": null
 }

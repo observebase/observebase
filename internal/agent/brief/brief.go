@@ -23,7 +23,6 @@ type Task struct {
 	From, To      *time.Time
 	ContinueNote  string
 	Continues     bool
-	ExtraCalls    int
 	Attempt       int
 	Investigation bool
 	Observations  []string
@@ -40,6 +39,11 @@ type Task struct {
 	BuildNew bool
 
 	KindChanges []string
+
+	StartsThreads bool
+
+	MayAsk    bool
+	Questions []tools.BriefQuestion
 }
 
 type Pointer struct {

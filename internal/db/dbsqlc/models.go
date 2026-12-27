@@ -110,12 +110,12 @@ type Agent struct {
 	Model            pgtype.Text
 	Effort           pgtype.Text
 	Activation       string
-	CostCapUsd       float64
+	CostCapUsd       pgtype.Float8
 	State            string
 	ObservationID    pgtype.UUID
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
-	MonthlyCapUsd    float64
+	MonthlyCapUsd    pgtype.Float8
 	StateChangedAt   pgtype.Timestamptz
 	Version          int32
 	SeenXid          pgtype.Uint64
@@ -294,6 +294,7 @@ type Answer struct {
 	Hypotheses         []byte
 	Existing           []byte
 	WorkspaceID        pgtype.UUID
+	ThreadIds          []pgtype.UUID
 }
 
 type AuditEvent struct {
@@ -822,6 +823,7 @@ type Notification struct {
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
 	AlertIds      []pgtype.UUID
+	QuestionID    pgtype.UUID
 }
 
 type OauthClient struct {
@@ -916,6 +918,30 @@ type ObservationBlock struct {
 	WorkspaceID   pgtype.UUID
 }
 
+type ObservationBlockVersion struct {
+	WorkspaceID   pgtype.UUID
+	ObservationID pgtype.UUID
+	BlockID       pgtype.UUID
+	Version       int32
+	Kind          string
+	State         string
+	Body          []byte
+	Position      int32
+	Width         string
+	Height        pgtype.Int4
+	SnapshotID    pgtype.UUID
+	RunID         pgtype.UUID
+	AgentText     bool
+	Removed       bool
+	AuthorKind    string
+	AuthorID      pgtype.UUID
+	AuthorName    string
+	Origin        pgtype.Text
+	OriginClient  pgtype.Text
+	EditedByRun   pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
 type ObservationEntry struct {
 	ID            pgtype.UUID
 	WorkspaceID   pgtype.UUID
@@ -983,6 +1009,32 @@ type ObservationRca struct {
 	DeletedByKind    pgtype.Text
 	DeletedByID      pgtype.UUID
 	DeletedByName    pgtype.Text
+}
+
+type ObservationSuggestion struct {
+	ID              pgtype.UUID
+	WorkspaceID     pgtype.UUID
+	ObservationID   pgtype.UUID
+	BlockID         pgtype.UUID
+	BaseVersion     int32
+	Kind            string
+	Action          string
+	Body            []byte
+	AgentText       bool
+	State           string
+	ThreadID        pgtype.UUID
+	RunID           pgtype.UUID
+	AuthorKind      string
+	AuthorID        pgtype.UUID
+	AuthorName      string
+	Origin          pgtype.Text
+	OriginClient    pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	DecidedAt       pgtype.Timestamptz
+	DecidedByKind   pgtype.Text
+	DecidedByID     pgtype.UUID
+	DecidedByName   pgtype.Text
+	AcceptedVersion pgtype.Int4
 }
 
 type OutboundDomain struct {
@@ -1149,6 +1201,7 @@ type Run struct {
 	ThreadReplyAbandonedAt pgtype.Timestamptz
 	ResultKind             string
 	DraftCarriedTo         pgtype.UUID
+	ParentID               pgtype.UUID
 }
 
 type RunDraft struct {
@@ -1186,6 +1239,23 @@ type RunOutput struct {
 	PlacedByID  pgtype.UUID
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type RunQuestion struct {
+	WorkspaceID    pgtype.UUID
+	ID             pgtype.UUID
+	RunID          pgtype.UUID
+	MessageID      pgtype.UUID
+	State          string
+	Questions      []byte
+	Answers        []byte
+	Reply          pgtype.Text
+	Conversation   []byte
+	AskedAt        pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	SettledAt      pgtype.Timestamptz
+	AnsweredByID   pgtype.UUID
+	AnsweredByName pgtype.Text
 }
 
 type RunText struct {

@@ -164,7 +164,7 @@ func TestOnlyThisServersBuiltInAndARunTakingAccountMayClaim(t *testing.T) {
 func TestOnlyTheBuiltInOfferCarriesTheModelAndAgentSettings(t *testing.T) {
 	t.Parallel()
 	asked := []bool{}
-	agent := &AgentSettings{DefaultCalls: 9, TaskCalls: map[string]int{"build": 4}}
+	agent := &AgentSettings{SuggestCalls: 9}
 	w := newWorld(t, func(c *Config) {
 		c.InternalURL = &url.URL{Scheme: "http", Host: "server-1:8080"}
 		c.Model = func(question bool) *ModelSettings {
@@ -189,9 +189,8 @@ func TestOnlyTheBuiltInOfferCarriesTheModelAndAgentSettings(t *testing.T) {
 	if offer.Model == nil || offer.Model.Model != "haiku" || offer.Model.Effort != "low" || offer.Model.APIKey != "sk-secret" || fmt.Sprint(asked) != "[false]" {
 		t.Errorf("model = %+v, asked %v", offer.Model, asked)
 	}
-	offer.Agent.TaskCalls["build"] = 99
-	if offer.Agent.DefaultCalls != 9 || agent.TaskCalls["build"] != 4 {
-		t.Errorf("agent = %+v, the server's settings now %v", offer.Agent, agent.TaskCalls)
+	if offer.Agent.SuggestCalls != 9 {
+		t.Errorf("agent = %+v", offer.Agent)
 	}
 	if offer.Session.URL != "http://server-1:8080/mcp" || !strings.HasPrefix(offer.Session.Token, "obt_") || offer.LeaseSeconds != 60 || offer.SystemPrompt.Name != "observebase" || offer.SystemPrompt.Arguments["kind"] != "build" {
 		t.Errorf("offer = %+v %+v", offer.Session, offer.SystemPrompt)
@@ -378,11 +377,11 @@ func (unreadSettings) For(context.Context) (config.WorkspaceSettings, error) {
 func TestTheOfferTakesTheModelCallCapFromTheWorkspace(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, func(c *Config) {
-		c.Agent = &AgentSettings{DefaultCalls: 9, MaxModelCalls: 7}
+		c.Agent = &AgentSettings{SuggestCalls: 9, MaxModelCalls: 7}
 		c.Settings = fixedSettings{AgentRunMaxModelCalls: 300}
 	})
 	w.ask(w.user("Ada"), prompt("Why is checkout slow?"))
-	if offer := w.offer(w.svc.BuiltIn()); offer.Agent == nil || offer.Agent.MaxModelCalls != 300 || offer.Agent.DefaultCalls != 9 {
+	if offer := w.offer(w.svc.BuiltIn()); offer.Agent == nil || offer.Agent.MaxModelCalls != 300 || offer.Agent.SuggestCalls != 9 {
 		t.Errorf("agent = %+v", offer.Agent)
 	}
 }
@@ -1012,5 +1011,34 @@ func TestARunTokenOfAnA2AAgentActsWithTheLowerOfItsRoleAndTheRequesters(t *testi
 		if got := access.Request.RequestedBy; got.Role != c.want || got.ID != user.ID {
 			t.Errorf("%s acts as %s %s, want %s", c.name, got.ID, got.Role, c.want)
 		}
+	}
+}
+
+func TestTheTimeARunWaitsForAnAnswerDoesNotCountTowardsItsTimeLimit(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, func(c *Config) { c.Settings = fixedSettings{AgentRunTimeout: time.Hour} })
+	ada := w.user("Ada")
+	row := w.ask(ada, prompt("Why is checkout slow?"))
+	me := w.svc.BuiltIn()
+	w.offer(me)
+	questions := []revisions.Question{{Label: "Region", Question: "Which region?", Options: []revisions.QuestionOption{
+		{Label: "eu-west", Description: "Ireland", Recommended: true}, {Label: "us-east", Description: "Virginia"},
+	}}}
+	if err := w.runs.AskPerson(t.Context(), row.ID, 1, questions, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.d.Exec(t, `UPDATE runs SET created_at = now() - interval '3 days', started_at = now() - interval '3 days' WHERE id = $1`, row.ID)
+	if _, err := w.runs.AnswerQuestions(t.Context(), row.ID, ada, []revisions.QuestionAnswer{{Choices: []string{"eu-west"}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	offer := w.offer(me)
+	expires, err := time.Parse(time.RFC3339, offer.Session.ExpiresAt)
+	if err != nil || offer.Run.ID != row.ID.String() || expires.Before(time.Now().Add(59*time.Minute)) {
+		t.Errorf("run %s may go on until %s, %v; want the whole hour after the answer", offer.Run.ID, offer.Session.ExpiresAt, err)
+	}
+	in := ReportInput{RunID: row.ID.String(), Attempt: offer.Run.Attempt, ClaimEpoch: offer.Run.ClaimEpoch}
+	if answer, err := w.svc.Report(t.Context(), me, in); err != nil || answer.State != "running" {
+		t.Errorf("report after the wait = %+v, %v", answer, err)
 	}
 }

@@ -9,6 +9,7 @@ import { observationKeys } from "@/api/keys"
 import { useDatasources } from "@/datasources/queries"
 import { foldersQuery } from "@/folders/queries"
 import { DiscussionFeed } from "@/discussion/discussion"
+import type { FeedKeeper } from "@/lib/feed-place"
 
 import { snapshotIdOf, snapshotQuery } from "./blocks/block-data"
 import {
@@ -17,6 +18,7 @@ import {
   observationChanges,
 } from "./discussion-changes"
 import { AddToPage } from "./add-to-page"
+import type { AskedAbout } from "./asked-about"
 import type { Block, Observation } from "./queries"
 import { actorText } from "@/lib/author"
 
@@ -30,10 +32,16 @@ type Props = {
   canAdd: boolean
   canEdit: boolean
   focusedThreadId?: string | undefined
+  draft: { value: string; onChange: (text: string) => void }
+  composerFocus: { wanted: boolean; onFocused: () => void }
+  about: AskedAbout | null
+  onAboutRemoved: () => void
   onShowBlock: (blockId: string) => void
   onAdded: (blockId: string) => void
   onOpenThread: (threadId: string) => void
   onHoverThread: (threadId: string | null) => void
+  onShowWords: (threadId: string) => void
+  place: FeedKeeper
 }
 
 type FrozenPanel = { id: string; panel: { [key: string]: unknown } }
@@ -107,10 +115,16 @@ export function ObservationDiscussion({
   canAdd,
   canEdit,
   focusedThreadId,
+  draft,
+  composerFocus,
+  about,
+  onAboutRemoved,
   onShowBlock,
   onAdded,
   onOpenThread,
   onHoverThread,
+  onShowWords,
+  place,
 }: Props) {
   const datasources = useDatasources()
   const events = useChangeEvents(observation)
@@ -147,48 +161,61 @@ export function ObservationDiscussion({
     [observation.blocks, snapshotTitles]
   )
   return (
-    <div className="flex min-h-full flex-col">
-      <DiscussionFeed
-        layout="page"
-        onlyYou={personal}
-        target={`observation:${observation.id}`}
-        emptyText="No messages yet"
-        changes={{ entries, onSelect: onShowBlock }}
-        blocks={{
-          items: blocks,
-          onShow: onShowBlock,
-          thread: { onOpen: onOpenThread, onHover: onHoverThread },
-        }}
-        {...(focusedThreadId === undefined ? {} : { focusedThreadId })}
-        readOnlyAction={
-          <RequestCommentAccess
-            object={{ kind: "observation", id: observation.id }}
-          />
-        }
-        messageActions={(message, { reply }) =>
-          reply === null && !canAdd ? undefined : (
-            <>
-              {reply === null ? null : (
-                <EntryAction
-                  icon={null}
-                  aria-label={`Reply to ${actorText(message.actor)}`}
-                  onClick={reply}
-                >
-                  Reply
-                </EntryAction>
-              )}
-              {canAdd ? (
-                <AddToPage
-                  observationId={observation.id}
-                  message={message}
-                  canEdit={canEdit}
-                  onAdded={onAdded}
-                />
-              ) : null}
-            </>
-          )
-        }
-      />
-    </div>
+    <DiscussionFeed
+      draft={draft}
+      focus={composerFocus}
+      onlyYou={personal}
+      target={`observation:${observation.id}`}
+      emptyText="No messages yet"
+      changes={{ entries, onSelect: onShowBlock }}
+      blocks={{
+        items: blocks,
+        onShow: onShowBlock,
+        thread: { onOpen: onOpenThread, onHover: onHoverThread, onShowWords },
+      }}
+      focusedThreadId={focusedThreadId}
+      openThreadId={focusedThreadId}
+      place={place}
+      {...(about === null
+        ? {}
+        : {
+            about: {
+              label: about.label,
+              target: {
+                blockId: about.blockId,
+                ...(about.anchor === undefined ? {} : { anchor: about.anchor }),
+              },
+              onRemove: onAboutRemoved,
+            },
+          })}
+      readOnlyAction={
+        <RequestCommentAccess
+          object={{ kind: "observation", id: observation.id }}
+        />
+      }
+      messageActions={(message, { reply }) =>
+        reply === null && !canAdd ? undefined : (
+          <>
+            {reply === null ? null : (
+              <EntryAction
+                icon={null}
+                aria-label={`Reply to ${actorText(message.actor)}`}
+                onClick={reply}
+              >
+                Reply
+              </EntryAction>
+            )}
+            {canAdd ? (
+              <AddToPage
+                observationId={observation.id}
+                message={message}
+                canEdit={canEdit}
+                onAdded={onAdded}
+              />
+            ) : null}
+          </>
+        )
+      }
+    />
   )
 }

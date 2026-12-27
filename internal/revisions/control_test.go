@@ -112,11 +112,11 @@ func TestAnInvestigationConcludesContinuesAndResumesOnlyAfterTheRightFailure(t *
 	if got := fmt.Sprint(strs(view["allowed_actions"])); got != "[conclude continue retry rerun pin archive]" {
 		t.Errorf("a budget stop offers %s", got)
 	}
-	for _, bad := range []string{`{"extra_calls":0}`, `{"extra_calls":21}`, `{"note":"` + strings.Repeat("n", 5000) + `"}`, `[`} {
+	for _, bad := range []string{`{"extra_calls":5}`, `{"note":"` + strings.Repeat("n", 5000) + `"}`, `[`} {
 		w.want(ada, http.MethodPost, "/runs/"+budget+"/continue", bad, http.StatusBadRequest)
 	}
-	next := w.want(ada, http.MethodPost, "/runs/"+budget+"/continue", map[string]any{"extra_calls": 3, "note": "look at the database"}, http.StatusCreated)["request"].(map[string]any)
-	if next["continues_id"] != budget || next["extra_calls"] != 3.0 || next["continue_note"] != "look at the database" {
+	next := w.want(ada, http.MethodPost, "/runs/"+budget+"/continue", map[string]any{"note": "look at the database"}, http.StatusCreated)["request"].(map[string]any)
+	if next["continues_id"] != budget || next["continue_note"] != "look at the database" {
 		t.Errorf("continued = %v", next)
 	}
 	if got := w.want(ada, http.MethodPost, "/runs/"+budget+"/conclude", nil, http.StatusConflict); got["reason"] != ReasonContinued {
@@ -127,7 +127,7 @@ func TestAnInvestigationConcludesContinuesAndResumesOnlyAfterTheRightFailure(t *
 	concluding := investigate("Why is the queue deep?")
 	w.failWith(concluding, FailureModelCallLimit)
 	successor := w.want(ada, http.MethodPost, "/runs/"+concluding+"/conclude", nil, http.StatusCreated)["request"].(map[string]any)
-	if successor["id"] == concluding || successor["conclude_requested_at"] == nil || successor["extra_calls"] != float64(ConcludeExtraCalls) {
+	if successor["id"] == concluding || successor["conclude_requested_at"] == nil {
 		t.Errorf("conclude after a budget stop = %v", successor)
 	}
 	w.want(ada, http.MethodPost, "/runs/"+successor["id"].(string)+"/cancel", nil, http.StatusOK)
@@ -144,6 +144,24 @@ func TestAnInvestigationConcludesContinuesAndResumesOnlyAfterTheRightFailure(t *
 	w.want(ada, http.MethodPost, "/runs/"+provider+"/resume", nil, http.StatusConflict)
 }
 
+func TestAnInvestigationThatFoundNothingNewContinuesOrConcludesWithItsEvidence(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	for _, action := range []string{"continue", "conclude"} {
+		id := w.start(ada, map[string]any{"prompt": "Why is p99 up?", "kind": "investigate"})["id"].(string)
+		w.failWith(id, FailureNothingNew)
+		if got := fmt.Sprint(strs(w.get(ada, id)["allowed_actions"])); got != "[conclude continue retry rerun pin archive]" {
+			t.Errorf("a run that found nothing new offers %s", got)
+		}
+		next := w.want(ada, http.MethodPost, "/runs/"+id+"/"+action, nil, http.StatusCreated)["request"].(map[string]any)
+		if next["continues_id"] != id || (next["conclude_requested_at"] != nil) != (action == "conclude") {
+			t.Errorf("%s = %v", action, next)
+		}
+		w.want(ada, http.MethodPost, "/runs/"+next["id"].(string)+"/cancel", nil, http.StatusOK)
+	}
+}
+
 func TestAChatQuestionResumesOnlyAfterItMadeCalls(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -152,9 +170,6 @@ func TestAChatQuestionResumesOnlyAfterItMadeCalls(t *testing.T) {
 	w.failWith(id, FailureProviderError)
 	if got := w.want(ada, http.MethodPost, "/runs/"+id+"/resume", nil, http.StatusConflict); got["reason"] != ReasonNoCalls {
 		t.Errorf("resuming a question that made no calls = %v", got)
-	}
-	if got := w.want(ada, http.MethodPost, "/runs/"+id+"/continue", map[string]any{"extra_calls": 2}, http.StatusBadRequest); !strings.Contains(got["error"].(string), "investigation") {
-		t.Errorf("extra_calls on a question = %v", got)
 	}
 	if got := w.want(ada, http.MethodPost, "/runs/"+id+"/continue", nil, http.StatusConflict); got["reason"] != ReasonNoBuild {
 		t.Errorf("continuing without a build = %v", got)

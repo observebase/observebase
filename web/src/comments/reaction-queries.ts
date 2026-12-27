@@ -15,15 +15,10 @@ export type Reaction = components["schemas"]["Reaction"]
 type Actor = Reaction["actors"][number]
 
 type ReactedPage = { messages: { id: string; reactions: Reaction[] }[] }
-type ReactedCache = ReactedPage | InfiniteData<ReactedPage, string | undefined>
-
-function pagesOf(data: ReactedCache): ReactedPage[] {
-  return "pages" in data ? data.pages : [data]
-}
+type ReactedCache = InfiniteData<ReactedPage, string | undefined>
 
 function reactionsOf(data: ReactedCache | undefined, messageId: string) {
-  if (data === undefined) return undefined
-  for (const page of pagesOf(data)) {
+  for (const page of data?.pages ?? []) {
     const found = page.messages.find((message) => message.id === messageId)
     if (found !== undefined) return found.reactions
   }
@@ -42,7 +37,7 @@ function withReactions(
       message.id === messageId ? { ...message, reactions } : message
     ),
   })
-  return "pages" in data ? { ...data, pages: data.pages.map(page) } : page(data)
+  return { ...data, pages: data.pages.map(page) }
 }
 
 function toggled(

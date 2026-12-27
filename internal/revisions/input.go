@@ -35,7 +35,6 @@ type Input struct {
 	SubjectObservationID pgtype.UUID
 	AskDashboardID       pgtype.UUID
 	ContinueNote         pgtype.Text
-	ExtraCalls           int32
 	BuildNew             bool
 	KindOpen             bool
 	CommentID            pgtype.UUID
@@ -63,7 +62,7 @@ type inputWire struct {
 	BlockID         string          `json:"block_id,omitempty"`
 	AskDashboardID  string          `json:"ask_dashboard_id,omitempty"`
 	ContinueNote    string          `json:"continue_note,omitempty"`
-	ExtraCalls      int32           `json:"extra_calls,omitempty"`
+	UnusedInOldRuns json.RawMessage `json:"extra_calls,omitempty"`
 	BuildNew        bool            `json:"build_new,omitempty"`
 	KindOpen        bool            `json:"kind_open,omitempty"`
 	CommentID       string          `json:"comment_id,omitempty"`
@@ -76,7 +75,7 @@ func (in Input) MarshalJSON() ([]byte, error) {
 	wire := inputWire{
 		Prompt: in.Prompt, Origin: in.Origin.String, OriginClient: in.OriginClient.String, TimeZone: in.TimeZone.String,
 		Scope: in.Scope, Context: in.Context, PanelID: in.PanelID.String, Anchor: in.Anchor,
-		ContinueNote: in.ContinueNote.String, ExtraCalls: in.ExtraCalls, BuildNew: in.BuildNew, KindOpen: in.KindOpen,
+		ContinueNote: in.ContinueNote.String, BuildNew: in.BuildNew, KindOpen: in.KindOpen,
 		Retry: in.Retry,
 	}
 	if in.AsOf.Valid {
@@ -117,7 +116,7 @@ func (in *Input) UnmarshalJSON(raw []byte) error {
 	out := Input{
 		Prompt: wire.Prompt, Origin: text(wire.Origin), OriginClient: text(wire.OriginClient), TimeZone: text(wire.TimeZone),
 		Scope: present(wire.Scope), Context: present(wire.Context), PanelID: text(wire.PanelID), Anchor: present(wire.Anchor),
-		ContinueNote: text(wire.ContinueNote), ExtraCalls: wire.ExtraCalls, BuildNew: wire.BuildNew, KindOpen: wire.KindOpen,
+		ContinueNote: text(wire.ContinueNote), BuildNew: wire.BuildNew, KindOpen: wire.KindOpen,
 		Retry: wire.Retry,
 	}
 	if wire.AsOf != nil {
@@ -183,9 +182,6 @@ func (in Input) checkText() error {
 func (in Input) checkLimits() error {
 	if len(in.TimeZone.String) > maxTimeZoneBytes {
 		return fmt.Errorf("%w: time_zone is longer than %d bytes", ErrInvalidInput, maxTimeZoneBytes)
-	}
-	if in.ExtraCalls < 0 || in.ExtraCalls > MaxExtraCalls {
-		return fmt.Errorf("%w: extra_calls is outside 0 to %d", ErrInvalidInput, MaxExtraCalls)
 	}
 	if in.ContextFrom.Valid && in.ContextTo.Valid && in.ContextTo.Time.Before(in.ContextFrom.Time) {
 		return fmt.Errorf("%w: window ends before it starts", ErrInvalidInput)

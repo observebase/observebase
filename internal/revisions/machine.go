@@ -79,7 +79,7 @@ var RunMachine = lifecycle.Machine[State, Action]{
 		StateQueued:        "Waiting for a worker.",
 		StateRunning:       "A worker holds its lease and runs the agent.",
 		StateCanceling:     "The requester or a Superuser canceled it and its worker is stopping.",
-		StateInputRequired: "An A2A agent asked a question in the run's thread and holds the run's task until someone answers there; no worker holds a lease.",
+		StateInputRequired: "The agent asked a question and waits for the answer; no worker holds a lease. An A2A agent keeps the run's task open until someone answers in the thread.",
 		StateSucceeded:     "It saved its result: a version, a suggestion, or an answer written into the investigation's observation or kept on the run until its requester saves it.",
 		StateFailed:        "It stopped without a result; a build it left can be kept or continued.",
 		StateCanceled:      "The requester or a Superuser canceled it; a build it left can be kept or continued.",
@@ -100,7 +100,7 @@ var RunMachine = lifecycle.Machine[State, Action]{
 		{Action: ActionAwaitInput, From: []State{StateRunning}, To: []State{StateInputRequired}, Who: []lifecycle.Who{lifecycle.System}},
 		{Action: ActionAnswer, From: []State{StateInputRequired}, To: []State{StateQueued}, Who: []lifecycle.Who{lifecycle.System}},
 		{Action: ActionCancel, From: []State{StateQueued, StateRunning, StateCanceling, StateInputRequired}, To: []State{StateCanceling, StateCanceled, StateSucceeded}, Who: []lifecycle.Who{lifecycle.Requester, lifecycle.Superuser}},
-		{Action: ActionConclude, From: []State{StateRunning, StateFailed}, Who: []lifecycle.Who{lifecycle.Requester, lifecycle.Superuser}},
+		{Action: ActionConclude, From: []State{StateRunning, StateInputRequired, StateFailed}, Who: []lifecycle.Who{lifecycle.Requester, lifecycle.Superuser}},
 		{Action: ActionSucceed, From: []State{StateRunning, StateCanceling}, To: []State{StateSucceeded}, Who: []lifecycle.Who{lifecycle.System}},
 		{Action: ActionFail, From: []State{StateRunning}, To: []State{StateFailed}, Who: []lifecycle.Who{lifecycle.System}},
 		{Action: ActionSettle, From: []State{StateQueued, StateCanceling}, To: []State{StateCanceled, StateSucceeded}, Who: []lifecycle.Who{lifecycle.System}},
@@ -152,6 +152,7 @@ type runFacts struct {
 	continued   bool
 	retried     bool
 	concluding  bool
+	outsideWait bool
 	failure     FailureCode
 	inChat      bool
 	madeCalls   bool
@@ -169,11 +170,11 @@ func (f runFacts) concludable() bool {
 	if f.state == StateFailed {
 		return !f.asOfBarred && !f.continued && !f.retried && slices.Contains(moreCallsFailures, f.failure)
 	}
-	return !f.concluding
+	return !f.concluding && !f.outsideWait
 }
 
 var (
-	moreCallsFailures = []FailureCode{FailureCallCeiling, FailureModelCallLimit, FailureBudgetExhausted}
+	moreCallsFailures = []FailureCode{FailureCallCeiling, FailureModelCallLimit, FailureBudgetExhausted, FailureNothingNew}
 	resumeFailures    = []FailureCode{FailureRateLimited, FailureProviderError, FailureCallTimeout}
 	questionFailures  = []FailureCode{FailureRateLimited, FailureProviderError, FailureCallTimeout, FailureModelCallLimit, FailureBudgetExhausted, FailureRunTimeout}
 )

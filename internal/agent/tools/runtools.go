@@ -22,6 +22,7 @@ const (
 	reasonComments     = "the server answers and resolves threads after a run"
 	reasonRuns         = "a run never starts, retries, re-runs, continues or cancels a run, because the new run would escape the cost and call limits of this one"
 	reasonConclude     = "concluding is the requester's control over a running investigation, and a run ends itself by saving its finding"
+	reasonAnswer       = "a question waits for the user who started the run, and an agent that answered it would decide for them"
 	reasonOpenChat     = "a chat is opened by the user it belongs to or the client acting for them, and a run opening one would start a conversation its requester never asked for"
 	reasonChatScope    = "a chat's scope is its owner's choice for the turns to come, and a run that set it would widen what later runs read"
 	reasonChatState    = "a chat's pin, archive, read and mute are its reader's own choice, and a run that set them would reorder or hide chats for the user it works for"
@@ -67,6 +68,7 @@ var leftOutOfRuns = map[string]string{
 	nameContinueRun:             reasonRuns,
 	nameRerunRun:                reasonRuns,
 	nameConcludeRun:             reasonConclude,
+	nameAnswerQuestion:          reasonAnswer,
 	nameSetChatScope:            reasonChatScope,
 	nameOpenChat:                reasonOpenChat,
 	nameSetChatState:            reasonChatState,
@@ -126,6 +128,7 @@ const (
 	TargetDashboard
 	TargetObservation
 	TargetOwned
+	TargetPageBlock
 	TargetRun
 	TargetUser
 	TargetEveryDashboard
@@ -141,6 +144,7 @@ type Target struct {
 type WriteScope struct {
 	Created   []string
 	Committed string
+	Editable  string
 }
 
 type writeScopeKey struct{}
@@ -224,7 +228,8 @@ func pinObservationTarget(input json.RawMessage) []Target {
 var writeTargets = map[string]func(json.RawMessage) []Target{
 	nameCreateObservation:    newObject,
 	nameAddBlock:             fieldTarget(TargetObservation, "observation_id"),
-	nameUpdateBlock:          fieldTarget(TargetOwned, "block_id"),
+	nameUpdateBlock:          fieldTarget(TargetPageBlock, "block_id"),
+	nameSuggestBlockChange:   fieldTarget(TargetObservation, "observation_id"),
 	nameArrangeBlocks:        fieldTarget(TargetObservation, "observation_id"),
 	nameKeepBlock:            fieldTarget(TargetOwned, "block_id"),
 	nameDiscardBlock:         fieldTarget(TargetOwned, "block_id"),
@@ -257,6 +262,7 @@ var writeTargets = map[string]func(json.RawMessage) []Target{
 	nameReact:                reactedMessage,
 	nameUnreact:              reactedMessage,
 	nameProposeAction:        newObject,
+	nameStartThreads:         newObject,
 }
 
 var userStateWrites = map[string]bool{
@@ -277,6 +283,7 @@ var webActions = map[string]string{
 	nameCreateObservation:    "New observation",
 	nameAddBlock:             "Add a block on the observation page",
 	nameUpdateBlock:          "editing the block on the observation page",
+	nameSuggestBlockChange:   "editing the block on the observation page",
 	nameArrangeBlocks:        "dragging blocks on the observation page",
 	nameKeepBlock:            "Keep on the block",
 	nameDiscardBlock:         "Discard on the block",
@@ -297,7 +304,7 @@ var webActions = map[string]string{
 	nameRenameFolder:         "Rename on the folder's menu",
 	nameSaveSearch:           "Save search on the search page",
 	nameUpdateSavedSearch:    "editing the saved search",
-	nameSuggestKnowledge:     "New entry on the Knowledge page",
+	nameSuggestKnowledge:     "New entry on the Knowledge Base page",
 	nameDiscardProposal:      "Discard on the proposal",
 	nameSetInboxItemDone:     "Done in the inbox",
 	nameRequestCommentAccess: "Request access on the page",
@@ -325,7 +332,7 @@ func writeScopeViolation(tool string, run Run, scope WriteScope, targets []Targe
 		return scopeRefusal(tool, fmt.Sprintf("this run already created %d objects, the most it may track", MaxCreatedIDs))
 	case user && !run.Chat():
 		return scopeRefusal(tool, "it changes the requester's own pins, inbox or run list, which only a chat run may do")
-	case !user && !IsReaction(tool) && tool != nameProposeAction && run.privateAsk():
+	case !user && !IsReaction(tool) && tool != nameProposeAction && tool != nameStartThreads && run.privateAsk():
 		return scopeRefusal(tool, "a private ask writes nothing shared; ask in a thread on the page, or do it on the page")
 	}
 	for _, target := range targets {
@@ -347,6 +354,8 @@ func targetViolation(run Run, scope WriteScope, target Target, inChat func(runID
 		return objectViolation(run, scope, target.ID)
 	case TargetOwned:
 		return ownedViolation(scope, target.ID)
+	case TargetPageBlock:
+		return pageBlockViolation(scope, target.ID)
 	case TargetRun:
 		return runViolation(run, target.ID, inChat)
 	}
@@ -409,7 +418,8 @@ func (r *Registry) withinWriteScope(ctx context.Context, tool Tool, run Run, inR
 		res.Step = "Refused " + name + ": " + codeOutOfScope
 		return res, false
 	}
-	message := writeScopeViolation(name, run, WriteScopeFrom(ctx), targetsOf(input), r.runInChat(ctx, run))
+	targets := targetsOf(input)
+	message := writeScopeViolation(name, run, r.withEditableBlock(ctx, run, targets), targets, r.runInChat(ctx, run))
 	if message == "" {
 		return Result{}, true
 	}

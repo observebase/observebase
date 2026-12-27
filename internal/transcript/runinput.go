@@ -50,6 +50,7 @@ type Layers struct {
 	Chat       Chat       `json:"chat"`
 	Siblings   []Digest   `json:"siblings"`
 	References []Card     `json:"references"`
+	Notes      []Note     `json:"notes"`
 	Changes    []string   `json:"changes"`
 }
 
@@ -61,6 +62,7 @@ type LeftOut struct {
 	Chat       int `json:"chat"`
 	Siblings   int `json:"siblings"`
 	References int `json:"references"`
+	Notes      int `json:"notes"`
 	Changes    int `json:"changes"`
 }
 
@@ -126,6 +128,15 @@ type Cause struct {
 	ContinueNote string  `json:"continue_note"`
 }
 
+type Note struct {
+	ID            string    `json:"id"`
+	ObservationID string    `json:"observation_id"`
+	Kind          string    `json:"kind"`
+	Title         string    `json:"title"`
+	Text          string    `json:"text"`
+	WrittenAt     time.Time `json:"written_at"`
+}
+
 type Digest struct {
 	ThreadID     string `json:"thread_id"`
 	Text         string `json:"text"`
@@ -133,6 +144,9 @@ type Digest struct {
 	ResultKind   string `json:"result_kind"`
 	Title        string `json:"title"`
 	LeadingCause string `json:"leading_cause"`
+	FirstLine    string `json:"first_line,omitempty"`
+	RunID        string `json:"run_id,omitempty"`
+	Step         string `json:"step,omitempty"`
 }
 
 type Chat struct {

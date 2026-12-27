@@ -12,8 +12,11 @@ import { Composer } from "@/conversation/composer"
 import { ungated } from "@/conversation/delivery"
 import { latestDashboardQuery } from "@/dashboards/queries"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { chatLink } from "@/lib/links"
-import { useComposer } from "@/conversation/use-composer"
+import type { Place } from "@/conversation/delivery"
+import { holdUnsentText } from "@/conversation/unsent-text"
+import { placeKey, useComposer } from "@/conversation/use-composer"
 import {
   observebaseRequestQuery,
   type ObservebaseRequest,
@@ -27,8 +30,9 @@ import {
 } from "./chat-rows"
 import { useChat, useChats, type Chat } from "./chats-queries"
 import { dashboardAsk } from "./conversation"
-import { PanelChat } from "./panel-chat"
+import { ConversationBody } from "./conversation-body"
 import { RequestNotFound } from "./request-not-found"
+import { ChatThreadsButton } from "./thread/threads-button"
 import {
   panelChips,
   panelTarget,
@@ -38,6 +42,7 @@ import {
 } from "./panel-target"
 
 const listedChats = 50
+const dashboardThreads = { kind: "dashboard" } as const
 const newChatId = "new"
 const readOnlyText =
   "You can read your chats about this dashboard. Users who can comment ask here."
@@ -50,6 +55,8 @@ type Props = {
   chatId: string | undefined
   onOpenChat: OpenChat
   panel?: ChatPanel | null
+  openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
 }
 
 function useDashboardChats(dashboardId: string) {
@@ -72,10 +79,13 @@ export function DashboardChat({
   chatId,
   onOpenChat,
   panel = null,
+  openThreadId,
+  place,
 }: Props) {
   const fresh = chatId === newChatId
   const mayAsk = useMayAsk(dashboardId)
   const [draft, setDraft] = useState("")
+  const [startedId, setStartedId] = useState<string>()
   const drafting = draft.trim() !== ""
   const { latestId, query } = useDashboardChats(dashboardId)
   const openId = fresh ? undefined : (chatId ?? latestId)
@@ -96,6 +106,14 @@ export function DashboardChat({
       onOpenChat(turnChatId, { replace: true })
     }
   }, [openId, turnChatId, onOpenChat])
+  const startsChat =
+    openId === undefined ||
+    (openId === startedId && open.data === undefined && !open.isError)
+  useEffect(() => {
+    if (startedId === undefined) return
+    const place: Place = { kind: "chat", chatId: startedId }
+    holdUnsentText(place, placeKey(place), draft)
+  }, [startedId, draft])
   const elsewhere =
     open.data !== undefined && open.data.chat.dashboard_id !== dashboardId
 
@@ -111,12 +129,20 @@ export function DashboardChat({
           <LockIcon aria-hidden="true" className="size-3" />
           {readers}
         </span>
+        <span className="ml-auto" />
+        {openId === undefined || startsChat ? null : (
+          <ChatThreadsButton chatId={openId} />
+        )}
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto flex-none"
+          className="flex-none"
           disabled={openId === undefined}
-          onClick={() => onOpenChat(newChatId)}
+          onClick={() => {
+            setDraft("")
+            setStartedId(undefined)
+            onOpenChat(newChatId)
+          }}
         >
           <PlusIcon aria-hidden="true" />
           New chat
@@ -134,15 +160,17 @@ export function DashboardChat({
           <Skeleton className="h-24 rounded-card" />
         ) : openId === undefined && !mayAsk ? (
           <RoleNote className="mt-auto pb-1">{readOnlyText}</RoleNote>
-        ) : openId === undefined ? (
+        ) : startsChat ? (
           <NewChat
             dashboardId={dashboardId}
             dashboardTitle={dashboardTitle}
             panel={panel}
             draft={{ value: draft, onChange: setDraft }}
-            onSent={(request) =>
-              onOpenChat(request.chat_id ?? request.id, { replace: true })
-            }
+            onSent={(request) => {
+              const id = request.chat_id ?? request.id
+              setStartedId(id)
+              onOpenChat(id, { replace: true })
+            }}
           />
         ) : (
           <>
@@ -153,12 +181,16 @@ export function DashboardChat({
                 <Skeleton className="h-24 rounded-card" />
               )
             ) : (
-              <PanelChat
+              <ConversationBody
                 key={openId}
                 chatId={openId}
-                chat={open.data}
+                size="panel"
                 asks={!elsewhere && mayAsk}
                 panel={elsewhere ? null : panel}
+                justStarted={openId === startedId}
+                opensIn={dashboardThreads}
+                openThreadId={openThreadId}
+                place={place}
               />
             )}
             {open.data !== undefined && elsewhere ? (

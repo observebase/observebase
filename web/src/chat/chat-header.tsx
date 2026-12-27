@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useChat, useChatName } from "./chats-queries"
 import { useHistoryPanel } from "./history-store"
+import { ChatThreadsButton } from "./thread/threads-button"
 import { useNarrow } from "@/lib/use-narrow"
 import { cn } from "@/lib/utils"
 import { PhoneHeader } from "@/shell/phone-header"
@@ -19,9 +20,11 @@ const privateChat: Visibility = {
 }
 
 function ChatTopBar({
+  chatId,
   title,
   visibility,
 }: {
+  chatId?: string
   title: string
   visibility: Visibility | null
 }) {
@@ -45,6 +48,14 @@ function ChatTopBar({
           </div>
         </TopRowActions>
       )}
+      {narrow || chatId === undefined ? null : (
+        <TopRowActions>
+          <ChatThreadsButton
+            chatId={chatId}
+            className="-order-1 h-[30px] gap-1.5 text-13"
+          />
+        </TopRowActions>
+      )}
       <PhoneHeader>
         <header className="sticky top-0 z-10 hidden h-14 flex-none items-center gap-0.5 border-b bg-background px-1 narrow:flex">
           <Link
@@ -64,6 +75,9 @@ function ChatTopBar({
               </span>
             )}
           </div>
+          {chatId === undefined || !narrow ? null : (
+            <ChatThreadsButton chatId={chatId} touch />
+          )}
           <Button
             variant="ghost"
             size="icon-touch"
@@ -106,5 +120,11 @@ export function ChatHeader({ chatId }: { chatId: string }) {
               title: `Only ${chat.owner.name} and Superusers`,
             }
           : privateChat
-  return <ChatTopBar title={chat?.title ?? "Chat"} visibility={visibility} />
+  return (
+    <ChatTopBar
+      chatId={chatId}
+      title={chat?.title ?? "Chat"}
+      visibility={visibility}
+    />
+  )
 }

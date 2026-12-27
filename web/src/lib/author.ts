@@ -151,7 +151,7 @@ type NamedParty = {
 
 const observerName = "Observer"
 
-function namedAgentMark(name: string): AuthorMarkModel {
+export function namedAgentMark(name: string): AuthorMarkModel {
   return name === observerName ? observebaseAgentMark : customAgentMark(name)
 }
 

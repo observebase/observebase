@@ -35,7 +35,6 @@
     "draft": null,
     "effort": null,
     "error": null,
-    "extra_calls": 0,
     "failure_code": null,
     "finding": {
       "actor": {
@@ -93,6 +92,7 @@
       "ruled_out": [],
       "strength": null,
       "suggested_change": null,
+      "threads": [],
       "title": "Checkout waits on the payment call",
       "to": "<time>",
       "unverified": [],
@@ -114,6 +114,7 @@
     "pinned_at": null,
     "prompt": "Why is checkout slow?",
     "proposal_id": null,
+    "question": null,
     "queue_position": null,
     "read_only": false,
     "redacted": false,

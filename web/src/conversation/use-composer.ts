@@ -1052,7 +1052,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
     ask: input.ask ?? null,
     landing: landingLabel(place),
     messagePlaceholder: responder.active
-      ? placeholderFor(responder.current)
+      ? placeholderFor(responder.current, place, responder.locked)
       : null,
     takesModel: responder.active ? takesModel(responder.current) : true,
     outcome,

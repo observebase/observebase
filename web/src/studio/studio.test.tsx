@@ -2,10 +2,13 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { useThreadLayout } from "@/chat/thread/thread-layout"
 import { fixture } from "@/test/api-fixtures"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
 import { must } from "@/test/must"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
+
+import { useShownObservation } from "./shown-observation"
 
 const agentId = "0a1b2c3d-0000-4000-8000-0000000000c1"
 const runId = "0a1b2c3d-0000-4000-8000-0000000000d1"
@@ -106,9 +109,12 @@ function app(url: string, routes: Routes = {}, role = asRole("editor")) {
 afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
+  useThreadLayout.setState(useThreadLayout.getInitialState())
+  useShownObservation.setState(useShownObservation.getInitialState())
 })
 
 const chatId = "0a1b2c3d-0000-4000-8000-0000000000c9"
+const ownChatId = "0a1b2c3d-0000-4000-8000-0000000000e7"
 const messagesPath = `/chats/${chatId}/messages`
 const wakeId = "0a1b2c3d-0000-4000-8000-0000000000a1"
 const runNowId = "0a1b2c3d-0000-4000-8000-0000000000a2"
@@ -158,8 +164,68 @@ function digestOf(root: string, runId: string, title: string) {
   }
 }
 
-function pageRoutes(extra: Routes = {}): Routes {
+function runMessages() {
+  return [
+    chatMessage({
+      id: wakeId,
+      kind: "wake",
+      actor: watcher,
+      body: "deploy.finished on dashboard 9f2",
+      wake: {
+        trigger_id: "0a1b2c3d-0000-4000-8000-0000000000b1",
+        trigger_kind: "event",
+        trigger_text: "annotation.created",
+        value: '"Deploy v2"',
+      },
+      created_at: "2026-12-04T10:00:00Z",
+      thread: digestOf(
+        "deploy.finished on dashboard 9f2",
+        wakeRunId,
+        wakeTitle
+      ),
+    }),
+    chatMessage({
+      id: runNowId,
+      kind: "system",
+      actor: mei,
+      body: "Run now by Mei",
+      run_now: true,
+      created_at: "2026-12-04T09:02:00Z",
+      thread: digestOf("Run now by Mei", runNowRunId, "Error rate unchanged"),
+    }),
+  ]
+}
+
+function ownChatRoutes(messages: ReturnType<typeof chatMessage>[]): Routes {
+  const own = fixture(componentSchemas.Chat, {
+    id: ownChatId,
+    title: "",
+    visibility: "private",
+    subject: { kind: "agent", id: agentId },
+    read_only: false,
+    queued_turn: null,
+  })
   return {
+    "POST /chats": own,
+    [`GET /chats/${ownChatId}`]: { chat: own, turns: [] },
+    [`GET /chats/${ownChatId}/responder`]: fixture(
+      componentSchemas.ChatResponder,
+      {
+        chat_id: ownChatId,
+        read_only: false,
+        responder: { kind: "custom", id: agentId, name: "Checkout watcher" },
+      }
+    ),
+    [`GET /chats/${ownChatId}/messages`]: chatMessages(messages, {
+      chat_id: ownChatId,
+    }),
+  }
+}
+
+function pageRoutes(extra: Routes = {}): Routes {
+  const runs = runMessages()
+  return {
+    ...ownChatRoutes(runs),
     [`GET /custom-agents/${agentId}`]: customAgent({
       runs: [],
       chat_id: chatId,
@@ -186,35 +252,7 @@ function pageRoutes(extra: Routes = {}): Routes {
       ],
       next_cursor: null,
     },
-    [`GET ${messagesPath}`]: agentChat([
-      chatMessage({
-        id: wakeId,
-        kind: "wake",
-        actor: watcher,
-        body: "deploy.finished on dashboard 9f2",
-        wake: {
-          trigger_id: "0a1b2c3d-0000-4000-8000-0000000000b1",
-          trigger_kind: "event",
-          trigger_text: "annotation.created",
-          value: '"Deploy v2"',
-        },
-        created_at: "2026-12-04T10:00:00Z",
-        thread: digestOf(
-          "deploy.finished on dashboard 9f2",
-          wakeRunId,
-          wakeTitle
-        ),
-      }),
-      chatMessage({
-        id: runNowId,
-        kind: "system",
-        actor: mei,
-        body: "Run now by Mei",
-        run_now: true,
-        created_at: "2026-12-04T09:02:00Z",
-        thread: digestOf("Run now by Mei", runNowRunId, "Error rate unchanged"),
-      }),
-    ]),
+    [`GET ${messagesPath}`]: agentChat(runs),
     "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
     [`GET /observations/${observationId}`]: fixture(
       componentSchemas.ObservationEnvelope,
@@ -230,7 +268,7 @@ function pageRoutes(extra: Routes = {}): Routes {
 }
 
 describe("Custom agent page", () => {
-  it("draws the runs as the agent's chat with no tabs", async () => {
+  it("shows the person's own chat with the agent, with no tabs", async () => {
     app(`/agents/custom/${agentId}`, pageRoutes())
     const chat = await screen.findByRole("region", { name: "Conversation" })
     const rows = await within(chat).findAllByRole("article")
@@ -240,36 +278,188 @@ describe("Custom agent page", () => {
     expect(rows[0]).toHaveTextContent("Run now by Mei")
     expect(rows[1]).toHaveTextContent("Checkout watcher")
     expect(rows[1]).toHaveTextContent('Woke on Annotation added "Deploy v2"')
-    expect(rows[1]).toHaveTextContent("Event trigger")
   })
 
-  it("hangs each run below its message as a digest that opens the run with the panel", async () => {
+  it("opens a thread on the same page and comes back", async () => {
     const { user, router } = app(`/agents/custom/${agentId}`, pageRoutes())
-    const card = await screen.findByRole("link", {
+    const line = await screen.findByRole("link", {
       name: `Open thread: ${wakeTitle}`,
     })
-    expect(card).toHaveAttribute(
-      "href",
-      `/agents/custom/${agentId}/runs/${wakeId}`
-    )
-    await user.click(card)
+    await user.click(line)
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(
-        `/agents/custom/${agentId}/runs/${wakeId}`
+      expect(router.state.location.search).toEqual({
+        thread: wakeId,
+        chat: ownChatId,
+      })
+    })
+    expect(router.state.location.pathname).toBe(`/agents/custom/${agentId}`)
+    await user.click(
+      await screen.findByRole("button", { name: "Close thread" })
+    )
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
+  })
+
+  it("keeps the agent's chat beside an open thread when the panels fit", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const { user, router } = app(
+      `/agents/custom/${agentId}?thread=${wakeId}`,
+      pageRoutes()
+    )
+    const pane = await screen.findByRole("complementary", { name: wakeTitle })
+    expect(
+      await screen.findByRole("region", { name: "Conversation" })
+    ).toBeVisible()
+    expect(
+      await screen.findByRole("link", { name: `Open thread: ${wakeTitle}` })
+    ).toHaveAttribute("aria-current")
+    await user.click(within(pane).getByRole("button", { name: "Close thread" }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(screen.queryByRole("complementary", { name: wakeTitle })).toBeNull()
+  })
+
+  it.each(["split", "same"] as const)(
+    "keeps the person's private chat when a run opens from it in a %s pane",
+    async (layout) => {
+      vi.stubGlobal("innerWidth", 1440)
+      useThreadLayout.setState({ layout })
+      const [woke] = runMessages()
+      if (woke === undefined) throw new Error("no run")
+      const mine = chatMessage({
+        id: "mine",
+        chat_id: ownChatId,
+        body: "What did you find last night?",
+        created_at: "2026-12-04T11:00:00Z",
+      })
+      const { user, router } = app(
+        `/agents/custom/${agentId}`,
+        pageRoutes(
+          ownChatRoutes([
+            mine,
+            {
+              ...woke,
+              chat_id: chatId,
+              automated: {
+                trigger: "event",
+                state: "succeeded",
+                result_hidden: false,
+              },
+            },
+          ])
+        )
       )
+      await user.click(
+        await screen.findByRole("link", { name: `Open thread: ${wakeTitle}` })
+      )
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({
+          thread: wakeId,
+          chat: chatId,
+        })
+      )
+      const own = "What did you find last night?"
+      if (layout === "split") {
+        expect(
+          await screen.findByRole("complementary", { name: wakeTitle })
+        ).toBeVisible()
+        expect(screen.getByText(own)).toBeVisible()
+        return
+      }
+      const back = await screen.findByRole("link", {
+        name: "Back to Checkout watcher",
+      })
+      expect(screen.queryByText(own)).toBeNull()
+      await user.click(back)
+      expect(await screen.findByText(own)).toBeVisible()
+    }
+  )
+
+  it("lists the threads of the person's chat beside it", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const own = fixture(componentSchemas.Chat, {
+      id: ownChatId,
+      visibility: "private",
+      read_only: false,
+      queued_turn: null,
+      threads: { total: 2, running: 0, open: 2, resolved: 0 },
+    })
+    const { user, router } = app(
+      `/agents/custom/${agentId}`,
+      pageRoutes({ [`GET /chats/${ownChatId}`]: { chat: own, turns: [] } })
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Threads, 2 not resolved" })
+    )
+    const list = await screen.findByRole("complementary", { name: "Threads" })
+    expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
+    await user.click(
+      await within(list).findByRole("link", { name: new RegExp(wakeTitle) })
+    )
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ thread: wakeId })
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Back to threads" })
+    )
+    expect(
+      await screen.findByRole("complementary", { name: "Threads" })
+    ).toBeVisible()
+  })
+
+  it("signs a Run now answer with the agent that ran it", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    app(
+      `/agents/custom/${agentId}?thread=${runNowId}`,
+      pageRoutes({
+        [`GET /runs/${runNowRunId}`]: {
+          request: fixture(componentSchemas.AgentRequest, {
+            id: runNowRunId,
+            kind: "investigate",
+            state: "succeeded",
+            status: "succeeded",
+            result_kind: "none",
+            redacted: false,
+            created_at: "2026-12-04T09:02:00Z",
+            started_at: "2026-12-04T09:02:00Z",
+            finished_at: "2026-12-04T09:04:00Z",
+            scope: { custom_agent: { id: agentId, name: "Checkout watcher" } },
+            steps: [],
+          }),
+        },
+      })
+    )
+    const pane = await screen.findByRole("complementary", {
+      name: "Error rate unchanged",
     })
     expect(
-      await screen.findByRole("button", { name: "Observation panel, shown" })
-    ).toBeInTheDocument()
-    const panel = await screen.findByRole("complementary", {
-      name: "Checkout watcher",
-    })
-    const current = await waitFor(() => {
-      const found = panel.querySelector('[aria-current="true"]')
-      expect(found).not.toBeNull()
-      return found
-    })
-    expect(current).toHaveTextContent(wakeTitle)
+      await within(pane).findByRole("article", {
+        name: "Checkout watcher, 09:02",
+      })
+    ).toBeVisible()
+    expect(within(pane).queryByText("Observer")).toBeNull()
+  })
+
+  it("puts the thread in the place of the agent's chat when the person chooses it", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const { user, router } = app(
+      `/agents/custom/${agentId}?thread=${wakeId}`,
+      pageRoutes()
+    )
+    const { href } = router.state.location
+    await user.click(
+      await screen.findByRole("button", { name: "Open in same pane" })
+    )
+    expect(
+      screen.getByRole("button", { name: "Open in split pane" })
+    ).toHaveFocus()
+    expect(screen.queryByRole("region", { name: "Conversation" })).toBeNull()
+    expect(router.state.location.href).toBe(href)
+    await user.click(
+      screen.getByRole("link", { name: "Back to Checkout watcher" })
+    )
+    expect(
+      await screen.findByRole("region", { name: "Conversation" })
+    ).toBeVisible()
   })
 
   it("keeps the run page's tab in the address so it survives a reload", async () => {
@@ -290,8 +480,55 @@ describe("Custom agent page", () => {
     })
   })
 
-  it("shows the observation in the panel: the pattern, then a section per run, newest first", async () => {
-    app(`/agents/custom/${agentId}`, pageRoutes())
+  function observationWith(blocks: Record<string, unknown>[]): Routes {
+    return {
+      [`GET /observations/${observationId}`]: fixture(
+        componentSchemas.ObservationEnvelope,
+        {
+          observation: {
+            id: observationId,
+            summary: "checkout 5xx has followed 3 payment deploys",
+            findings: [],
+            blocks: blocks.map((patch) =>
+              fixture(componentSchemas.ObservationBlock, {
+                observation_id: observationId,
+                kind: "text",
+                state: "live",
+                width: "full",
+                version: 1,
+                snapshot_id: null,
+                run_id: null,
+                created_by: watcher,
+                agent_text: true,
+                allowed_actions: [],
+                ...patch,
+              })
+            ),
+          },
+        }
+      ),
+    }
+  }
+
+  const keptBlockId = "0a1b2c3d-0000-4000-8000-0000000000f1"
+  const proposedBlockId = "0a1b2c3d-0000-4000-8000-0000000000f2"
+
+  it("keeps the observation closed until it is opened, then shows the pattern and its blocks", async () => {
+    const { user } = app(`/agents/custom/${agentId}`, {
+      ...pageRoutes(),
+      ...observationWith([
+        {
+          id: keptBlockId,
+          position: 1,
+          body: { markdown: "Timeouts began at 13:42 after the deploy." },
+        },
+      ]),
+    })
+    const toggle = await screen.findByRole("button", {
+      name: "Observation panel, hidden",
+    })
+    expect(screen.queryByRole("complementary")).toBeNull()
+    await user.click(toggle)
     const panel = await screen.findByRole("complementary", {
       name: "Checkout watcher",
     })
@@ -299,119 +536,47 @@ describe("Custom agent page", () => {
     expect(
       within(panel).getByText("checkout 5xx has followed 3 payment deploys")
     ).toBeVisible()
-    const titles = within(panel)
-      .getAllByRole("heading", { level: 3 })
-      .map((heading) => heading.textContent)
-    expect(titles).toEqual([wakeTitle, "Error rate unchanged"])
-    const open = within(panel).getAllByRole("link", { name: "Open run" })
-    expect(open.map((link) => link.getAttribute("href"))).toEqual([
-      `/agents/custom/${agentId}/runs/${wakeId}`,
-      `/agents/custom/${agentId}/runs/${runNowId}`,
-    ])
-    expect(panel.querySelector('[aria-current="true"]')).toBeNull()
-    expect(within(panel).getByText(/10:00 · Finding/)).toBeVisible()
-    expect(
-      within(panel).getByText(/09:02 · Finding, no incident/)
-    ).toBeVisible()
-  })
-
-  it("renders the observation's own blocks for a run and falls back for a run it has none for", async () => {
-    app(`/agents/custom/${agentId}`, {
-      ...pageRoutes(),
-      [`GET /observations/${observationId}`]: fixture(
-        componentSchemas.ObservationEnvelope,
-        {
-          observation: {
-            id: observationId,
-            summary: null,
-            findings: [],
-            blocks: [
-              fixture(componentSchemas.ObservationBlock, {
-                id: "0a1b2c3d-0000-4000-8000-0000000000f1",
-                observation_id: observationId,
-                kind: "text",
-                state: "live",
-                position: 1,
-                width: "full",
-                version: 1,
-                body: { markdown: "Timeouts began at 13:42 after the deploy." },
-                snapshot_id: null,
-                run_id: wakeRunId,
-                created_by: watcher,
-                agent_text: true,
-                allowed_actions: [],
-              }),
-            ],
-          },
-        }
-      ),
-    })
-    const panel = await screen.findByRole("complementary", {
-      name: "Checkout watcher",
-    })
     expect(
       await within(panel).findByText(
         "Timeouts began at 13:42 after the deploy."
       )
     ).toBeVisible()
-    expect(within(panel).queryByText(wakeTitle)).toBeNull()
-    expect(within(panel).getByText("Error rate unchanged")).toBeVisible()
-    expect(
-      within(panel).getAllByRole("link", { name: "Open run" })
-    ).toHaveLength(2)
-    expect(within(panel).queryByText("Pattern")).toBeNull()
-  })
-
-  it("shows the blocks of runs that are not listed in a trailing group", async () => {
-    app(`/agents/custom/${agentId}`, {
-      ...pageRoutes(),
-      [`GET /observations/${observationId}`]: fixture(
-        componentSchemas.ObservationEnvelope,
-        {
-          observation: {
-            id: observationId,
-            summary: null,
-            findings: [],
-            blocks: [
-              fixture(componentSchemas.ObservationBlock, {
-                id: "0a1b2c3d-0000-4000-8000-0000000000f2",
-                observation_id: observationId,
-                kind: "text",
-                state: "live",
-                position: 1,
-                width: "full",
-                version: 1,
-                body: { markdown: "An older run's note." },
-                snapshot_id: null,
-                run_id: "0a1b2c3d-0000-4000-8000-0000000000d9",
-                created_by: watcher,
-                agent_text: true,
-                allowed_actions: [],
-              }),
-            ],
-          },
-        }
-      ),
-    })
-    const panel = await screen.findByRole("complementary", {
-      name: "Checkout watcher",
-    })
-    expect(await within(panel).findByText("An older run's note.")).toBeVisible()
-    expect(within(panel).getByText(wakeTitle)).toBeVisible()
-  })
-
-  it("shows and hides the panel from the top bar", async () => {
-    const { user } = app(`/agents/custom/${agentId}`, pageRoutes())
-    await screen.findByRole("complementary", { name: "Checkout watcher" })
+    expect(within(panel).queryByRole("link", { name: "Open run" })).toBeNull()
+    expect(within(panel).queryByRole("button", { name: "Keep" })).toBeNull()
     await user.click(
       screen.getByRole("button", { name: "Observation panel, shown" })
     )
+    expect(screen.queryByRole("complementary")).toBeNull()
+  })
+
+  it("keeps a proposed block from the panel", async () => {
+    const { user, calls } = app(`/agents/custom/${agentId}`, {
+      ...pageRoutes(),
+      ...observationWith([
+        {
+          id: proposedBlockId,
+          position: 1,
+          state: "requested",
+          version: 3,
+          body: { markdown: "Ignore the nightly import." },
+          allowed_actions: ["keep", "discard"],
+        },
+      ]),
+    })
+    await user.click(
+      await screen.findByRole("button", { name: "Observation panel, hidden" })
+    )
+    const panel = await screen.findByRole("complementary", {
+      name: "Checkout watcher",
+    })
     expect(
-      screen.queryByRole("complementary", { name: "Checkout watcher" })
-    ).toBeNull()
-    expect(
-      screen.getByRole("button", { name: "Observation panel, hidden" })
-    ).toBeInTheDocument()
+      await within(panel).findByText("Ignore the nightly import.")
+    ).toBeVisible()
+    expect(within(panel).getByRole("button", { name: "Discard" })).toBeVisible()
+    await user.click(within(panel).getByRole("button", { name: "Keep" }))
+    await waitFor(() =>
+      expect(calls("POST", `/blocks/${proposedBlockId}/keep`)).toHaveLength(1)
+    )
   })
 
   it("puts the state after the name, then Setup, Pause and Run now in the top bar", async () => {
@@ -481,7 +646,7 @@ describe("Custom agent page", () => {
     expect(screen.queryByRole("button", { name: "More" })).toBeNull()
   })
 
-  it("opens the new thread when Run now is pressed", async () => {
+  it("stays on the agent page when Run now is pressed", async () => {
     const { user, router } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
       [`POST /custom-agents/${agentId}/run`]: Response.json(
@@ -494,59 +659,213 @@ describe("Custom agent page", () => {
         { status: 202 }
       ),
     })
+    await screen.findByRole("region", { name: "Conversation" })
     await user.click(
-      await screen.findByRole("button", { name: "Run Checkout watcher now" })
+      screen.getByRole("button", { name: "Run Checkout watcher now" })
     )
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(
-        `/agents/custom/${agentId}/runs/${runNowId}`
+      expect(router.state.location.search).toEqual({ message: runNowId })
+    })
+    expect(router.state.location.pathname).toBe(`/agents/custom/${agentId}`)
+    expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
+  })
+
+  it("asks in the person's own chat without leaving the page", async () => {
+    const { user, calls, router } = app(`/agents/custom/${agentId}`, {
+      ...pageRoutes(),
+      "POST /runs": Response.json(
+        { request: { id: "r9", chat_id: ownChatId, state: "queued" } },
+        { status: 202 }
+      ),
+    })
+    const box = await screen.findByPlaceholderText("Message Checkout watcher")
+    const form = box.closest("form") as HTMLElement
+    expect(form).toHaveTextContent("Checkout watcher")
+    expect(form).toHaveTextContent("Only you")
+    expect(within(form).queryByRole("combobox", { name: /^To/ })).toBeNull()
+    await user.type(box, "Is this the same pattern?{Enter}")
+    await waitFor(() =>
+      expect(calls("POST", "/runs")[0]?.body).toMatchObject({
+        chat_id: ownChatId,
+        prompt: "Is this the same pattern?",
+      })
+    )
+    expect(calls("POST", "/chats")).toHaveLength(1)
+    expect(calls("POST", "/chats")[0]?.body).toEqual({
+      subject: { kind: "agent", id: agentId },
+    })
+    expect(router.state.location.pathname).toBe(`/agents/custom/${agentId}`)
+  })
+
+  it("takes the run named in the address as context for the next question", async () => {
+    const { user, router } = app(
+      `/agents/custom/${agentId}?about=${wakeRunId}`,
+      pageRoutes()
+    )
+    const chips = await screen.findByRole("list", { name: "Context" })
+    await waitFor(() => expect(chips).toHaveTextContent(wakeTitle))
+    await user.click(within(chips).getByRole("button", { name: /^Remove/ }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(screen.queryByRole("list", { name: "Context" })).toBeNull()
+  })
+
+  describe("a question about a run", () => {
+    const asking = `/agents/custom/${agentId}?about=${wakeRunId}`
+    const about = { about: wakeRunId }
+    const openLine = { name: `Open thread: ${wakeTitle}` }
+
+    it("keeps its run while a thread opens and closes, until it is sent", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      const { user, router, calls } = app(asking, {
+        ...pageRoutes(),
+        "POST /runs": Response.json(
+          { request: { id: "r9", chat_id: ownChatId, state: "queued" } },
+          { status: 202 }
+        ),
+      })
+      await user.click(await screen.findByRole("link", openLine))
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({
+          ...about,
+          thread: wakeId,
+          chat: ownChatId,
+        })
+      )
+      await user.click(
+        await screen.findByRole("button", { name: "Close thread" })
+      )
+      await waitFor(() => expect(router.state.location.search).toEqual(about))
+      expect(screen.getByRole("list", { name: "Context" })).toHaveTextContent(
+        wakeTitle
+      )
+      await user.type(
+        screen.getByPlaceholderText("Message Checkout watcher"),
+        "Why?{Enter}"
+      )
+      await waitFor(() => expect(calls("POST", "/runs")).toHaveLength(1))
+      expect(JSON.stringify(calls("POST", "/runs")[0]?.body)).toContain(
+        wakeRunId
+      )
+      await waitFor(() => expect(router.state.location.search).toEqual({}))
+    })
+
+    it("keeps its run on the way back from a thread in the same pane", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      useThreadLayout.setState({ layout: "same" })
+      const { user, router } = app(asking, pageRoutes())
+      await user.click(await screen.findByRole("link", openLine))
+      const [back] = await screen.findAllByRole("link", {
+        name: "Back to Checkout watcher",
+      })
+      await user.click(must(back))
+      await waitFor(() => expect(router.state.location.search).toEqual(about))
+    })
+
+    it("keeps its run on the way back from the page of another run", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      const { user, router } = app(`${asking}&thread=${runNowId}`, pageRoutes())
+      await user.click(
+        await screen.findByRole("link", { name: "Open as a page" })
+      )
+      await user.click(await screen.findByRole("tab", { name: /^Trace/ }))
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({ ...about, tab: "trace" })
+      )
+      const [back] = await screen.findAllByRole("link", {
+        name: "Back to Checkout watcher",
+      })
+      await user.click(must(back))
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(`/agents/custom/${agentId}`)
+        expect(router.state.location.search).toEqual(about)
+      })
+    })
+
+    it("keeps its run when Run now is pressed", async () => {
+      const { user, router } = app(asking, {
+        ...pageRoutes(),
+        [`POST /custom-agents/${agentId}/run`]: Response.json(
+          {
+            run_id: runNowRunId,
+            state: "queued",
+            chat_id: chatId,
+            thread_id: runNowId,
+          },
+          { status: 202 }
+        ),
+      })
+      await user.click(
+        await screen.findByRole("button", { name: "Run Checkout watcher now" })
+      )
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({
+          ...about,
+          message: runNowId,
+        })
       )
     })
   })
 
-  it("reads Everyone with access with the agent as responder, asks at the top level and recalls the question", async () => {
+  it("puts a note with Resume in place of the box while the agent is paused", async () => {
     const { user, calls } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
-      [`POST ${messagesPath}`]: fixture(componentSchemas.ChatPosted, {
+      [`GET /custom-agents/${agentId}`]: customAgent({
         chat_id: chatId,
-        message_id: "m9",
-        thread_id: null,
-        to: "agent",
-        run: null,
-        run_refusal: null,
-        replayed: false,
-        delivery: "run",
-        agent: null,
+        state: "paused",
+        allowed_actions: ["update", "resume"],
       }),
+      [`POST /custom-agents/${agentId}/resume`]: customAgent(),
     })
-    const box = await screen.findByRole("textbox", {
-      name: "Ask Checkout watcher, or write to everyone here",
-    })
-    const form = must(box.closest("form"))
-    expect(form).toHaveTextContent("Checkout watcher")
-    expect(form).toHaveTextContent("Everyone with access")
-    await user.type(box, "Is this the same pattern?{Enter}")
-    await waitFor(() => expect(box).toHaveValue(""))
-    const [sent] = calls("POST", messagesPath)
-    expect(sent?.body).toMatchObject({ body: "Is this the same pattern?" })
-    expect(sent?.body).not.toHaveProperty("thread_id")
-    expect(sent?.body).not.toHaveProperty("kind")
-    await user.keyboard("{ArrowUp}")
-    expect(box).toHaveValue("Is this the same pattern?")
+    const note = must(
+      (await screen.findByText("Checkout watcher is paused")).closest(
+        "[data-slot=composer-dock]"
+      )
+    ) as HTMLElement
+    expect(screen.queryByRole("textbox")).toBeNull()
+    await user.click(within(note).getByRole("button", { name: "Resume" }))
+    await waitFor(() =>
+      expect(calls("POST", `/custom-agents/${agentId}/resume`)).toHaveLength(1)
+    )
   })
 
-  it("says why a question was refused and keeps the text", async () => {
-    const { user } = app(`/agents/custom/${agentId}`, {
+  it("lets a member who cannot view the observation ask, and offers nothing else", async () => {
+    const summary = fixture(componentSchemas.CustomAgentSummary, {
+      id: agentId,
+      name: "Checkout watcher",
+      state: "active",
+      allowed_actions: [],
+      may_ask: true,
+    })
+    const { calls } = app(
+      `/agents/custom/${agentId}`,
+      {
+        [`GET /custom-agents/${agentId}`]: summary,
+        ...ownChatRoutes([]),
+        "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
+      },
+      asRole("viewer")
+    )
+    expect(
+      await screen.findByPlaceholderText("Message Checkout watcher")
+    ).toBeVisible()
+    expect(
+      await screen.findByText(
+        "Its runs and setup are open only to people who can view its observation."
+      )
+    ).toBeVisible()
+    expect(screen.getByLabelText("Active")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Setup" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /panel/ })).toBeNull()
+    expect(calls("GET", `/custom-agents/${agentId}/threads`)).toHaveLength(0)
+  })
+
+  it("offers Retry when the person's chat could not be opened", async () => {
+    app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
-      [`POST ${messagesPath}`]: () => problem(403, "forbidden"),
+      "POST /chats": () => problem(403, "forbidden"),
     })
-    const box = await screen.findByRole("textbox", {
-      name: "Ask Checkout watcher, or write to everyone here",
-    })
-    await user.type(box, "Hello")
-    await user.click(screen.getByRole("button", { name: "Send" }))
-    expect(await screen.findByRole("alert")).toBeInTheDocument()
-    expect(box).toHaveValue("Hello")
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible()
+    expect(screen.queryByRole("textbox")).toBeNull()
   })
 
   it("offers no box to someone who may not ask the agent", async () => {
@@ -559,14 +878,13 @@ describe("Custom agent page", () => {
       }),
     })
     await screen.findByRole("region", { name: "Conversation" })
-    expect(
-      screen.queryByRole("textbox", { name: /Ask Checkout watcher/ })
-    ).toBeNull()
+    expect(screen.queryByRole("textbox")).toBeNull()
   })
 
   it("keeps a deleted agent's chat readable under the deleted heading and offers nothing", async () => {
-    app(`/agents/custom/${agentId}`, {
+    const { calls } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
+      "GET /chats": { chats: [], next_cursor: null, total_count: 0 },
       [`GET /custom-agents/${agentId}`]: customAgent({
         runs: [],
         chat_id: chatId,
@@ -580,6 +898,7 @@ describe("Custom agent page", () => {
     ).toBeVisible()
     const chat = await screen.findByRole("region", { name: "Conversation" })
     expect(await within(chat).findAllByRole("article")).toHaveLength(2)
+    expect(calls("POST", "/chats")).toHaveLength(0)
     expect(screen.queryByRole("link", { name: "Setup" })).toBeNull()
     expect(
       screen.queryByRole("button", { name: "Run Checkout watcher now" })
@@ -587,9 +906,7 @@ describe("Custom agent page", () => {
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull()
     expect(screen.queryByRole("button", { name: "More" })).toBeNull()
-    expect(
-      screen.queryByRole("textbox", { name: /Ask Checkout watcher/ })
-    ).toBeNull()
+    expect(screen.queryByRole("textbox")).toBeNull()
   })
 
   it("shows the deleted heading in place of a deleted agent's setup", async () => {
@@ -610,11 +927,7 @@ describe("Custom agent page", () => {
 
   it("asks the agent whenever the agent says it may be asked, not by role", async () => {
     app(`/agents/custom/${agentId}`, pageRoutes(), asRole("viewer"))
-    expect(
-      await screen.findByRole("textbox", {
-        name: "Ask Checkout watcher, or write to everyone here",
-      })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole("textbox")).toBeInTheDocument()
   })
 
   it("has no observation toggle or panel for an agent without an observation", async () => {
@@ -636,7 +949,7 @@ describe("Custom agent page", () => {
   it("says it has not run yet when the chat is empty", async () => {
     app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
-      [`GET ${messagesPath}`]: agentChat([]),
+      ...ownChatRoutes([]),
       [`GET /custom-agents/${agentId}/threads`]: {
         threads: [],
         next_cursor: null,
@@ -646,87 +959,42 @@ describe("Custom agent page", () => {
   })
 
   it("says nothing is written yet in the observation panel before the first run", async () => {
-    app(`/agents/custom/${agentId}`, {
+    const { user } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
-      [`GET ${messagesPath}`]: agentChat([]),
-      [`GET /custom-agents/${agentId}/threads`]: {
-        threads: [],
-        next_cursor: null,
-      },
+      [`GET /observations/${observationId}`]: fixture(
+        componentSchemas.ObservationEnvelope,
+        { observation: { id: observationId, summary: null, blocks: [] } }
+      ),
     })
-    const panel = await screen.findByRole("complementary", {
-      name: "Checkout watcher",
-    })
-    expect(await within(panel).findByText("Nothing written yet.")).toBeVisible()
+    await user.click(
+      await screen.findByRole("button", { name: "Observation panel, hidden" })
+    )
+    expect(await screen.findByText("Nothing written yet.")).toBeVisible()
   })
-
-  it("moves a run in the observation panel from running to its outcome when it ends", async () => {
-    let done = false
-    const running = runThread({
-      thread_id: wakeId,
-      run: { id: wakeRunId, state: "running" },
-      finding: null,
-    })
-    app(`/agents/custom/${agentId}`, {
-      ...pageRoutes(),
-      [`GET /custom-agents/${agentId}/threads`]: () => ({
-        threads: [
-          done
-            ? runThread({
-                thread_id: wakeId,
-                run: { id: wakeRunId, state: "succeeded" },
-                finding: { title: wakeTitle, no_incident: false },
-              })
-            : running,
-        ],
-        next_cursor: null,
-      }),
-      [`GET ${messagesPath}`]: () => {
-        const thread = digestOf("Woke", wakeRunId, wakeTitle)
-        return agentChat([
-          chatMessage({
-            id: wakeId,
-            kind: "wake",
-            actor: watcher,
-            body: "deploy.finished on dashboard 9f2",
-            created_at: "2026-12-04T10:00:00Z",
-            thread: {
-              ...thread,
-              digest: {
-                ...thread.digest,
-                run: {
-                  ...thread.digest.run,
-                  state: done ? "succeeded" : "running",
-                },
-              },
-            },
-          }),
-        ])
-      },
-    })
-    const panel = await screen.findByRole("complementary", {
-      name: "Checkout watcher",
-    })
-    expect(await within(panel).findByText(/10:00 · running/)).toBeVisible()
-    done = true
-    expect(
-      await within(panel).findByText(/10:00 · Finding/, {}, { timeout: 8000 })
-    ).toBeVisible()
-  }, 12_000)
 
   it("puts no explanatory text around the composer", async () => {
     app(`/agents/custom/${agentId}`, pageRoutes())
-    await screen.findByRole("textbox", {
-      name: "Ask Checkout watcher, or write to everyone here",
-    })
+    await screen.findByRole("textbox")
     const dock = document.querySelector('[data-slot="composer-dock"]')
     expect(dock).not.toBeNull()
-    expect(dock?.querySelectorAll("p:not([role=status])")).toHaveLength(0)
+    expect(dock?.querySelectorAll("p:not(.sr-only)")).toHaveLength(0)
   })
 
   it("says when the agent is not found", async () => {
     app(`/agents/custom/${agentId}`, {
       [`GET /custom-agents/${agentId}`]: problem(404, "not_found", "Not found"),
+    })
+    expect(
+      await screen.findByRole("heading", { name: "Custom agent not found" })
+    ).toBeInTheDocument()
+  })
+
+  it("answers the setup page like a missing agent to a member who cannot view the observation", async () => {
+    app(`/agents/custom/${agentId}/setup`, {
+      [`GET /custom-agents/${agentId}`]: fixture(
+        componentSchemas.CustomAgentSummary,
+        { id: agentId, name: "Checkout watcher", allowed_actions: [] }
+      ),
     })
     expect(
       await screen.findByRole("heading", { name: "Custom agent not found" })
@@ -856,7 +1124,7 @@ describe("Custom agent setup", () => {
     const items = list.getAllByRole("listitem")
     expect(items.map((item) => item.textContent)).toEqual([
       expect.stringMatching(
-        /Version 3Current.*Grace Hopper · asked ObserverOpen run~Budget: \$1\.50 to \$2\.00 a run$/
+        /Version 3Current.*Grace Hopper · asked ObserverOpen run~Budget per run: \$1\.50 to \$2\.00$/
       ),
       expect.stringMatching(
         /Version 2.*Ada Lovelace · edited by handRestore~Name: Checkout to Checkout watcher$/
@@ -1058,7 +1326,7 @@ describe("Custom agent setup top bar", () => {
     const list = within(await screen.findByRole("list", { name: "Versions" }))
     expect(await list.findByText("Tools: search_logs")).toBeInTheDocument()
     expect(
-      list.getByText("Budget: $30.00 to $40.00 a month")
+      list.getByText("Budget per month: $30.00 to $40.00")
     ).toBeInTheDocument()
   })
 })

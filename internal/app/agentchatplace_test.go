@@ -41,7 +41,7 @@ func (k knownUsers) Principal(_ context.Context, _ auth.PrincipalKind, id string
 	return k[id], nil
 }
 
-func TestAnAgentsChatIsReadByWhoCanSeeTheAgentAndTheFolderItsObservationIsIn(t *testing.T) {
+func TestAnAgentsSharedChatIsReadByWhoCanReadAllOfTheAgent(t *testing.T) {
 	t.Parallel()
 	d := dbtest.New(t)
 	access := folders.NewAccess(d.DB)
@@ -81,13 +81,22 @@ func TestAnAgentsChatIsReadByWhoCanSeeTheAgentAndTheFolderItsObservationIsIn(t *
 		}
 	}
 	if _, err := read(t.Context(), viewer, agent); !errors.Is(err, conversations.ErrNotFound) {
-		t.Errorf("someone who cannot see the agent reads its chat: %v", err)
+		t.Errorf("someone who cannot view the observation reads the agent's chat: %v", err)
 	}
 
 	var observation pgtype.UUID
 	if err := observation.Scan(made.ObservationID); err != nil {
 		t.Fatal(err)
 	}
+	unreadable := dbtest.New(t)
+	unreadable.Exec(t, `ALTER TABLE observations RENAME TO misplaced`)
+	readFailing := agentChatPlace(agents, observations.New(unreadable.DB, folders.NewAccess(unreadable.DB), nil, links.Base{}, slog.Default()))
+	for name, who := range map[string]auth.Principal{"its owner": editor, "an Admin": admin} {
+		if place, err := readFailing(t.Context(), who, agent); err == nil || errors.Is(err, conversations.ErrNotFound) {
+			t.Errorf("a failing read of the observation answers %s with %+v, %v", name, place, err)
+		}
+	}
+
 	audit := foldertest.AdminsOnly(t, d, "Audit")
 	d.Exec(t, `UPDATE observations SET folder_id = $1 WHERE id = $2`, audit, observation)
 	place, err := read(t.Context(), admin, agent)

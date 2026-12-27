@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -12,75 +11,52 @@ import { useRouteContext } from "@tanstack/react-router"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 
 import { withDayBreaks } from "@/activity/day-label"
-import { EntryAction, EntryFrame, EntryMeta } from "@/activity/entry-frame"
 import {
   DayBreakRow,
   useStickToBottom,
   useToday,
 } from "@/activity/timeline-list"
 import { sentence } from "@/api/errors"
-import { threadKeys } from "@/api/keys"
 import { AuthorStack } from "@/components/author-mark"
-import { scrollParent } from "@/chat/chat-scroll"
-import { ComposerDock } from "@/components/composer-dock"
 import { RoleNote } from "@/components/role-note"
 import { LoadProblem } from "@/components/load-problem"
 import { ScrollPane } from "@/components/scroll-pane"
 import { Button } from "@/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { threadParticipants } from "@/comments/mentions"
-import { MessageReactions } from "@/comments/message-reactions"
-import { MessageText } from "@/comments/message-text"
-import {
-  useThreads,
-  type Message,
-  type Thread,
-} from "@/comments/thread-queries"
+import { useThreads, type Message } from "@/comments/thread-queries"
 import { useCommentAsk } from "@/conversation/comment-ask"
 import { Composer } from "@/conversation/composer"
 import { composerChipSelectClass } from "@/conversation/composer-parts"
 import { threadPlace, ungated, type GateInput } from "@/conversation/delivery"
-import {
-  answerCoversBody,
-  RunAnswer,
-  RunLine,
-  shownAnswer,
-} from "@/conversation/run-answer"
-import { subjectOf } from "@/conversation/send-plan"
+import { shownAnswer } from "@/conversation/run-answer"
+import { subjectOf, type SpotTarget } from "@/conversation/send-plan"
 import {
   participantsLabel,
   threadParticipantsOf,
 } from "@/conversation/thread-participants"
-import { askedAgentName, unansweredRun } from "@/conversation/thread-state"
+import { unansweredRun } from "@/conversation/thread-state"
 import { useComposer } from "@/conversation/use-composer"
-import { actingLine, actorText, markOf } from "@/lib/author"
+import { actorText } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
+import type { FeedKeeper } from "@/lib/feed-place"
 import { liveRegionText } from "@/lib/live-region"
 import { cn } from "@/lib/utils"
 
-import { AnchorChip } from "./anchor-chip"
-import { BlockThreadCard } from "./block-thread-card"
-import { DashboardThreadCard } from "./dashboard-thread-card"
-import { InvestigationCard } from "./investigation-card"
+import { BlockSelect } from "./block-select"
+import { ChangeRow, PageEditsRow } from "./change-rows"
 import {
   discussionEntries,
   discussionModel,
-  firstReplyLine,
-  lastReplyAt,
+  foldPageEdits,
   threadAllowsReply,
-  threadActors,
-  threadMessageCount,
-  quotedText,
-  type BlockRef,
   type DiscussionChange,
 } from "./discussion-model"
+import {
+  DiscussionMessage,
+  type DiscussionBlocks,
+  type MessageActions,
+} from "./discussion-message"
 import { threadDigest } from "./thread-digest"
 
 type DiscussionFeedProps = {
@@ -90,23 +66,12 @@ type DiscussionFeedProps = {
     entries: readonly DiscussionChange[]
     onSelect: (subjectId: string) => void
   }
-  blocks?: {
-    items: readonly BlockRef[]
-    noneLabel?: string
-    anchor?: string | null
-    onAnchorChange?: (blockId: string | null) => void
-    onShow: (blockId: string) => void
-    thread?: {
-      onOpen: (threadId: string) => void
-      onHover: (threadId: string | null) => void
-    }
-  }
-  messageActions?: (
-    message: Message,
-    tools: { reply: (() => void) | null; thread: Thread | undefined }
-  ) => ReactNode
+  blocks?: DiscussionBlocks
+  messageActions?: MessageActions
   readOnlyAction?: ReactNode
   focusedThreadId?: string | undefined
+  openThreadId?: string | undefined
+  place?: FeedKeeper | undefined
   onOpenThread?: ((threadId: string) => void) | undefined
   zone?: string | undefined
   composerRef?: Ref<HTMLTextAreaElement | null>
@@ -115,7 +80,7 @@ type DiscussionFeedProps = {
   gate?: Partial<GateInput>
   notice?: ReactNode
   runningRequestId?: string | undefined
-  layout?: "pane" | "page"
+  about?: { target: SpotTarget; label: string; onRemove: () => void }
   onlyYou?: boolean
 }
 
@@ -124,56 +89,6 @@ type DiscussionProps = Omit<
   "changes" | "blocks" | "readOnlyAction"
 > & {
   className?: string
-}
-
-const noBlock = "none"
-
-function BlockSelect({
-  id,
-  label,
-  noneLabel,
-  optionPrefix = "",
-  blocks,
-  value,
-  onChange,
-  className,
-}: {
-  id?: string
-  label: string
-  noneLabel: string
-  optionPrefix?: string
-  blocks: readonly BlockRef[]
-  value: string | null
-  onChange: (blockId: string | null) => void
-  className?: string
-}) {
-  const items = [
-    { value: noBlock, label: noneLabel },
-    ...blocks.map((block) => ({
-      value: block.id,
-      label: `${optionPrefix}${block.title}`,
-    })),
-  ]
-  return (
-    <Select
-      items={items}
-      value={value ?? noBlock}
-      onValueChange={(next) => {
-        if (next !== null) onChange(next === noBlock ? null : next)
-      }}
-    >
-      <SelectTrigger id={id} size="sm" aria-label={label} className={className}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} align="start">
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
 }
 
 function LoadingRows() {
@@ -203,6 +118,8 @@ export function DiscussionFeed({
   messageActions,
   readOnlyAction,
   focusedThreadId,
+  openThreadId,
+  place,
   onOpenThread,
   zone,
   composerRef,
@@ -211,7 +128,7 @@ export function DiscussionFeed({
   gate,
   notice,
   runningRequestId,
-  layout = "pane",
+  about,
   onlyYou,
 }: DiscussionFeedProps) {
   const { principal } = useRouteContext({ from: "/_authed" })
@@ -239,8 +156,8 @@ export function DiscussionFeed({
     messages,
     posting: { thread: posting, canWrite },
   } = useMemo(
-    () => discussionModel(threads, canComment, replying, !threadCards),
-    [threads, canComment, replying, threadCards]
+    () => discussionModel(threads, canComment, replying),
+    [threads, canComment, replying]
   )
   const [repliedFocus, setRepliedFocus] = useState<string | undefined>()
   if (
@@ -335,23 +252,23 @@ export function DiscussionFeed({
   )
   const shown = useMemo(
     () =>
-      entries.filter(
-        (entry) =>
-          entry.kind !== "message" ||
-          ((resolvedShown || !foldedThreads.has(entry.message.thread_id)) &&
-            !answersInCards.has(entry.message.id))
+      foldPageEdits(
+        entries.filter(
+          (entry) =>
+            entry.kind !== "message" ||
+            ((resolvedShown || !foldedThreads.has(entry.message.thread_id)) &&
+              !answersInCards.has(entry.message.id))
+        )
       ),
     [entries, resolvedShown, foldedThreads, answersInCards]
   )
   const anchor =
     blocks?.items.find((block) => block.id === blocks.anchor)?.id ?? null
+  const list = useRef<HTMLOListElement>(null)
   const stickRef = useStickToBottom(
-    `${shown.length}:${shown.at(-1)?.key ?? ""}`
-  )
-  const stickPageRef = useCallback(
-    (node: HTMLElement | null) =>
-      stickRef(node === null ? null : scrollParent(node)),
-    [stickRef]
+    `${shown.length}:${shown.at(-1)?.key ?? ""}`,
+    list,
+    place
   )
 
   const seen = useRef<Set<string> | null>(null)
@@ -394,19 +311,24 @@ export function DiscussionFeed({
     subject,
     place: threadPlace(posting?.thread.id ?? null, posting?.thread),
     target:
-      anchor === null
-        ? undefined
-        : subject?.kind === "dashboard"
-          ? opensOnPanel
-            ? { panelId: anchor }
-            : undefined
-          : { blockId: anchor },
+      replying === null && about !== undefined
+        ? about.target
+        : anchor === null
+          ? undefined
+          : subject?.kind === "dashboard"
+            ? opensOnPanel
+              ? { panelId: anchor }
+              : undefined
+            : { blockId: anchor },
     gate: gateInput,
     users,
     replyToId: replying?.id,
     ...(draft === undefined ? {} : { draft }),
     runningRequestId,
-    onSent: () => setReplyingTo(null),
+    onSent: () => {
+      setReplyingTo(null)
+      if (replying === null) about?.onRemove()
+    },
   })
   const { field } = model
   useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(
@@ -455,7 +377,11 @@ export function DiscussionFeed({
             Every thread here is resolved.
           </p>
         ) : null}
-        <ol aria-label="Discussion" className="flex flex-col px-4 pt-1 pb-4">
+        <ol
+          ref={list}
+          aria-label="Discussion"
+          className="flex flex-col px-4 pt-1 pb-4"
+        >
           {withDayBreaks(shown, today).map((row) => {
             if (row.kind === "day") {
               return <DayBreakRow key={row.key} label={row.label} />
@@ -463,180 +389,48 @@ export function DiscussionFeed({
             const { entry } = row
             if (entry.kind === "message") {
               const { message } = entry
-              const answerThread = threads.find(
-                (item) => item.thread.id === message.thread_id
-              )?.thread
-              const actions = messageActions?.(message, {
-                reply: threadAllowsReply(threads, message.thread_id)
-                  ? () => setReplyingTo(message)
-                  : null,
-                thread: answerThread,
-              })
-              const answer = shownAnswer(message, answerThread)
-              const waitingOn = unansweredRun(message, messages)
-              const runId = answer?.finding.agent_request_id ?? null
-              const investigation =
-                blocks?.thread === undefined || runId === null
-                  ? null
-                  : { runId, ...blocks.thread }
-              const blockId =
-                message.block_id ??
-                (message.is_root ? (answerThread?.panel_id ?? null) : null)
-              const block =
-                blockId === null
-                  ? undefined
-                  : blocks?.items.find((item) => item.id === blockId)
-              const blockCard =
-                blocks?.thread === undefined ||
-                answerThread === undefined ||
-                !message.is_root ||
-                answerThread.block_id === null
-                  ? null
-                  : { thread: answerThread, ...blocks.thread }
-              const digest = message.is_root
-                ? (digests.get(message.thread_id) ?? null)
-                : null
               return (
-                <EntryFrame
+                <DiscussionMessage
                   key={entry.key}
-                  avatar={markOf(message.actor)}
-                  who={message.actor.label}
-                  acting={actingLine(message.actor)}
+                  message={message}
                   verb={entry.verb}
-                  at={message.created_at}
-                  edited={message.edited_at !== null}
-                  focused={
-                    focusedThreadId !== undefined &&
-                    (message.id === focusedThreadId ||
-                      (message.is_root &&
-                        message.thread_id === focusedThreadId))
+                  home={threads.find(
+                    (item) => item.thread.id === message.thread_id
+                  )}
+                  messages={messages}
+                  users={users}
+                  target={target}
+                  blocks={blocks}
+                  zone={zone}
+                  digest={
+                    message.is_root
+                      ? (digests.get(message.thread_id) ?? null)
+                      : null
                   }
-                >
-                  {message.reply_to === null ? null : (
-                    <p className="border-l-2 pl-2 text-13 wrap-anywhere text-muted-foreground">
-                      {quotedText(message.reply_to.excerpt)}
-                    </p>
-                  )}
-                  {!threadCards || block === undefined ? null : (
-                    <AnchorChip
-                      title={block.title}
-                      anchor={answerThread?.anchor ?? null}
-                      zone={zone}
-                      onShow={() => blocks?.onShow(block.id)}
-                    />
-                  )}
-                  <MessageText
-                    message={message}
-                    users={users}
-                    target={target}
-                    queryKey={threadKeys.list(target)}
-                    root={message.is_root}
-                    bodyHidden={answerCoversBody(message, answer)}
-                  />
-                  {answer === null ||
-                  answerThread === undefined ? null : investigation !== null ? (
-                    <InvestigationCard
-                      threadId={answerThread.id}
-                      runId={investigation.runId}
-                      title={answer.finding.title}
-                      added={answer.finding.observation_id !== null}
-                      participants={threadActors(threads, answerThread.id)}
-                      replies={threadMessageCount(threads, answerThread.id) - 1}
-                      lastReplyAt={lastReplyAt(threads, answerThread.id)}
-                      onOpen={investigation.onOpen}
-                      onHover={investigation.onHover}
-                    />
-                  ) : (
-                    <RunAnswer
-                      answer={answer}
-                      target={target}
-                      thread={answerThread}
-                      gate={{ kind: "allowed" }}
-                      builtinRunId={message.actor.run_id ?? null}
-                      actions={actions}
-                    />
-                  )}
-                  {waitingOn === null ? null : (
-                    <RunLine
-                      run={waitingOn}
-                      agentName={askedAgentName(message, waitingOn)}
-                    />
-                  )}
-                  {digest === null ? null : (
-                    <DashboardThreadCard
-                      digest={digest}
-                      onOpen={onOpenThread}
-                    />
-                  )}
-                  <MessageReactions
-                    messageId={message.id}
-                    reactions={message.reactions}
-                    queryKey={threadKeys.list(target)}
-                  />
-                  {blockCard === null ? null : (
-                    <BlockThreadCard
-                      thread={blockCard.thread}
-                      blockTitle={
-                        blocks?.items.find(
-                          (item) => item.id === blockCard.thread.block_id
-                        )?.title ?? "a block"
-                      }
-                      firstReply={firstReplyLine(threads, blockCard.thread.id)}
-                      participants={threadActors(threads, blockCard.thread.id)}
-                      replies={
-                        threadMessageCount(threads, blockCard.thread.id) - 1
-                      }
-                      lastReplyAt={lastReplyAt(threads, blockCard.thread.id)}
-                      onOpen={blockCard.onOpen}
-                      onHover={blockCard.onHover}
-                    />
-                  )}
-                  {threadCards ||
-                  block === undefined ||
-                  blockCard?.thread.block_id === block.id ? null : (
-                    <EntryMeta>
-                      <span>On {block.title}</span>
-                      <EntryAction
-                        icon={null}
-                        aria-label={`Show ${block.title}`}
-                        onClick={() => blocks?.onShow(block.id)}
-                      >
-                        Show
-                      </EntryAction>
-                    </EntryMeta>
-                  )}
-                  {actions &&
-                  (answer === null || answerThread === undefined) ? (
-                    <span className="flex flex-wrap items-center gap-0.5">
-                      {actions}
-                    </span>
-                  ) : null}
-                </EntryFrame>
+                  focusedThreadId={focusedThreadId}
+                  openThreadId={openThreadId}
+                  onOpenThread={onOpenThread}
+                  onReply={() => setReplyingTo(message)}
+                  messageActions={messageActions}
+                />
               )
             }
-            const { change } = entry
-            const { subject } = change
+            if (entry.kind === "edits") {
+              return (
+                <PageEditsRow
+                  key={entry.key}
+                  changes={entry.changes}
+                  at={entry.at}
+                  onSelect={changes?.onSelect}
+                />
+              )
+            }
             return (
-              <EntryFrame
+              <ChangeRow
                 key={entry.key}
-                avatar={markOf(change.actor)}
-                who={change.actor.label}
-                acting={actingLine(change.actor)}
-                verb={change.verb}
-                at={change.at}
-                panel={
-                  subject === null
-                    ? undefined
-                    : {
-                        title: subject.title,
-                        onSelect: () => changes?.onSelect(subject.id),
-                      }
-                }
-              >
-                {change.detail === null ? null : (
-                  <EntryMeta>{change.detail}</EntryMeta>
-                )}
-              </EntryFrame>
+                change={entry.change}
+                onSelect={changes?.onSelect}
+              />
             )
           })}
         </ol>
@@ -690,7 +484,19 @@ export function DiscussionFeed({
       notice={notice}
       contextChips={
         replying === null
-          ? []
+          ? about === undefined
+            ? []
+            : [
+                {
+                  id: "about",
+                  label: `About ${about.label}`,
+                  removeLabel: "Write about the whole page",
+                  onRemove: () => {
+                    about.onRemove()
+                    model.field.current?.focus()
+                  },
+                },
+              ]
           : [
               {
                 id: "replying",
@@ -732,18 +538,6 @@ export function DiscussionFeed({
       {liveRegionText(announcement.text, announcement.count)}
     </p>
   )
-
-  if (layout === "page") {
-    return (
-      <div className="flex min-h-full flex-1 flex-col items-center">
-        <div ref={stickPageRef} className="w-full max-w-[820px] flex-1">
-          <div className="-mx-4">{body}</div>
-        </div>
-        <ComposerDock>{composer}</ComposerDock>
-        {status}
-      </div>
-    )
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

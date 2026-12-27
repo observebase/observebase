@@ -28,6 +28,7 @@ type Run struct {
 
 type Answer struct {
 	Title        string `json:"title,omitempty"`
+	FirstLine    string `json:"first_line,omitempty"`
 	LeadingCause string `json:"leading_cause,omitempty"`
 }
 
@@ -45,6 +46,7 @@ type Participant struct {
 
 type Digest struct {
 	V        int       `json:"v"`
+	Title    string    `json:"title,omitempty"`
 	Root     string    `json:"root"`
 	Run      *Run      `json:"run,omitempty"`
 	Answer   *Answer   `json:"answer,omitempty"`
@@ -58,11 +60,13 @@ type Digest struct {
 
 type AnswerFacts struct {
 	Title        string
+	FirstLine    string
 	LeadingCause string
 	Restricted   bool
 }
 
 type Facts struct {
+	Title    string
 	Root     string
 	Run      *Run
 	Answer   *AnswerFacts
@@ -75,6 +79,7 @@ type Facts struct {
 func Build(f Facts) Digest {
 	d := Digest{
 		V:        Version,
+		Title:    f.Title,
 		Root:     objects.Cut(f.Root, MaxText),
 		Refs:     capped(f.Refs),
 		Links:    capped(f.Links),
@@ -90,6 +95,7 @@ func Build(f Facts) Digest {
 	case f.Answer != nil:
 		d.Answer = &Answer{
 			Title:        objects.Cut(f.Answer.Title, MaxText),
+			FirstLine:    objects.Cut(f.Answer.FirstLine, MaxText),
 			LeadingCause: objects.Cut(f.Answer.LeadingCause, MaxText),
 		}
 	case f.Proposal != nil:

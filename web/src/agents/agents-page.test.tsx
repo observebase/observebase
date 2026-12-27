@@ -319,9 +319,8 @@ describe("Agent Studio list", () => {
       expect(calls("POST", `/custom-agents/${savedId}/run`)).toHaveLength(1)
     })
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(
-        `/agents/custom/${savedId}/runs/t9`
-      )
+      expect(router.state.location.pathname).toBe(`/agents/custom/${savedId}`)
+      expect(router.state.location.search).toEqual({ message: "t9" })
     })
   })
 

@@ -1,15 +1,32 @@
+import { globSync, readFileSync } from "node:fs"
+import { resolve } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
-const sources = import.meta.glob<string>(
-  ["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./**/*.gen.ts", "!./test/**"],
-  { eager: true, query: "?raw", import: "default" }
-)
+function textsOf(
+  pick: (file: string) => boolean,
+  folder = "."
+): Record<string, string> {
+  const root = resolve(import.meta.dirname, folder)
+  return Object.fromEntries(
+    globSync("**/*.{ts,tsx}", { cwd: root })
+      .filter(pick)
+      .sort()
+      .map((file) => [
+        `${folder}/${file}`,
+        readFileSync(resolve(root, file), "utf8"),
+      ])
+  )
+}
 
-const tests = import.meta.glob<string>("./**/*.test.{ts,tsx}", {
-  eager: true,
-  query: "?raw",
-  import: "default",
-})
+const isTest = (file: string) => /\.test\.tsx?$/.test(file)
+
+const isShipped = (file: string) =>
+  !isTest(file) && !file.endsWith(".gen.ts") && !file.startsWith("test/")
+
+const sources = textsOf(isShipped)
+
+const tests = textsOf(isTest)
 
 const files = Object.entries(sources)
 
@@ -121,21 +138,12 @@ const filesOverBudget: Record<string, number> = {
   "./panels/timeseries/timeseries-panel.tsx": 1200,
   "./panels/traces/traces-panel.tsx": 1478,
   "./panels/xychart/xy-model.ts": 809,
-  "./runs/evidence-rail.tsx": 861,
+  "./runs/evidence-rail.tsx": 859,
   "./traces/trace-page.tsx": 991,
   "./traces/traces-page.tsx": 929,
 }
 
-const shippedSources = import.meta.glob<string>(
-  [
-    "./**/*.{ts,tsx}",
-    "../../ee/web/src/**/*.{ts,tsx}",
-    "!**/*.test.{ts,tsx}",
-    "!**/*.gen.ts",
-    "!./test/**",
-  ],
-  { eager: true, query: "?raw", import: "default" }
-)
+const shippedSources = { ...sources, ...textsOf(isShipped, "../../ee/web/src") }
 
 function lineCount(text: string): number {
   return text.split("\n").length - 1

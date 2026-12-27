@@ -142,12 +142,20 @@ func atBudget() RunInput {
 	for i := range 40 {
 		in.Layers.Thread = append(in.Layers.Thread, msg(i, 300))
 	}
-	for i := range 12 {
+	for i := range 24 {
 		in.Layers.Chat.Digests = append(in.Layers.Chat.Digests, digest(i))
+	}
+	for i := range 12 {
 		in.Layers.Siblings = append(in.Layers.Siblings, digest(100+i))
 	}
 	for i := range 8 {
 		in.Layers.References = append(in.Layers.References, card("observation", i, 500))
+	}
+	for i := range 6 {
+		in.Layers.Notes = append(in.Layers.Notes, Note{
+			ID: id("note", i), ObservationID: id("obse", 1), Kind: "run", Title: fmt.Sprintf("finding %d", i),
+			Text: sentence(600, "the cart deploy raised checkout p99"), WrittenAt: at.Add(-time.Duration(i) * time.Hour),
+		})
 	}
 	for i := range 30 {
 		in.Layers.Changes = append(in.Layers.Changes, fmt.Sprintf("%d dashboards changed (%s)", i, sentence(60, "checkout latency")))

@@ -2,7 +2,7 @@
 INSERT INTO agents (name, owner_kind, owner_id, instructions, datasource_uids, folder_ids, tools, tell_user_ids, tell_team_ids,
   model, effort, cost_cap_usd, monthly_cap_usd, observation_id, builtin, kind)
 VALUES (@name, @owner_kind, @owner_id, @instructions, @datasource_uids::text[], @folder_ids::uuid[], @tools::text[],
-  @tell_user_ids::uuid[], @tell_team_ids::uuid[], sqlc.narg('model')::text, sqlc.narg('effort')::text, @cost_cap_usd, @monthly_cap_usd,
+  @tell_user_ids::uuid[], @tell_team_ids::uuid[], sqlc.narg('model')::text, sqlc.narg('effort')::text, sqlc.narg('cost_cap_usd')::float8, sqlc.narg('monthly_cap_usd')::float8,
   sqlc.narg('observation_id')::uuid, true, 'custom')
 RETURNING *;
 
@@ -19,10 +19,13 @@ SELECT * FROM agents WHERE id = @id AND owner_id IS NOT NULL AND deleted_at IS N
 SELECT EXISTS (SELECT 1 FROM agents WHERE lower(name) = lower(@name::text) AND id IS DISTINCT FROM sqlc.narg('except_id')::uuid AND deleted_at IS NULL);
 
 -- name: ListCustomAgents :many
-SELECT a.* FROM agents a
+SELECT sqlc.embed(a),
+  (@sees_all::boolean OR (a.owner_kind = @owner_kind::text AND a.owner_id = @owner_id::uuid)
+    OR coalesce(o.folder_id = ANY(@folders::uuid[]), false))::boolean AS whole
+FROM agents a
 LEFT JOIN live_observations o ON o.id = a.observation_id
 WHERE a.owner_id IS NOT NULL AND a.deleted_at IS NULL
-  AND (@sees_all::boolean
+  AND (a.kind = 'custom' OR @sees_all::boolean
     OR (a.owner_kind = @owner_kind::text AND a.owner_id = @owner_id::uuid)
     OR o.folder_id = ANY(@folders::uuid[]))
   AND (sqlc.narg('state')::text IS NULL OR (CASE WHEN @module_off::boolean AND a.protocol <> 'a2a' AND a.state IN ('active', 'paused_budget', 'paused_admin') THEN 'paused_admin' ELSE a.state END) = sqlc.narg('state')::text)
@@ -35,7 +38,7 @@ LIMIT @row_limit OFFSET @row_offset;
 SELECT count(*)::integer FROM agents a
 LEFT JOIN live_observations o ON o.id = a.observation_id
 WHERE a.owner_id IS NOT NULL AND a.deleted_at IS NULL
-  AND (@sees_all::boolean
+  AND (a.kind = 'custom' OR @sees_all::boolean
     OR (a.owner_kind = @owner_kind::text AND a.owner_id = @owner_id::uuid)
     OR o.folder_id = ANY(@folders::uuid[]))
   AND (sqlc.narg('state')::text IS NULL OR (CASE WHEN @module_off::boolean AND a.protocol <> 'a2a' AND a.state IN ('active', 'paused_budget', 'paused_admin') THEN 'paused_admin' ELSE a.state END) = sqlc.narg('state')::text);
@@ -44,7 +47,7 @@ WHERE a.owner_id IS NOT NULL AND a.deleted_at IS NULL
 UPDATE agents
 SET name = @name, instructions = @instructions, datasource_uids = @datasource_uids::text[], folder_ids = @folder_ids::uuid[],
     tools = @tools::text[], tell_user_ids = @tell_user_ids::uuid[], tell_team_ids = @tell_team_ids::uuid[],
-    model = sqlc.narg('model')::text, effort = sqlc.narg('effort')::text, cost_cap_usd = @cost_cap_usd, monthly_cap_usd = @monthly_cap_usd,
+    model = sqlc.narg('model')::text, effort = sqlc.narg('effort')::text, cost_cap_usd = sqlc.narg('cost_cap_usd')::float8, monthly_cap_usd = sqlc.narg('monthly_cap_usd')::float8,
     version = version + 1, updated_at = clock_timestamp()
 WHERE id = @id AND owner_id IS NOT NULL AND deleted_at IS NULL
 RETURNING *;
@@ -103,18 +106,13 @@ SELECT a.id AS agent_id,
       CASE WHEN r.finished_at >= @since THEN coalesce((r.usage->>'cost_usd')::float8,
         CASE WHEN coalesce((r.usage->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, 0)
       ELSE 0 END
-    WHEN r.state IN ('queued', 'running', 'canceling') THEN coalesce((s.state->'live'->>'cost_usd')::float8,
-      CASE WHEN coalesce((s.state->'live'->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, 0)
-    ELSE 0 END), 0)::float8 AS cost_usd,
-  coalesce(sum(CASE
-    WHEN r.usage IS NULL AND r.state IN ('queued', 'running', 'canceling')
-      AND (s.state->'live'->>'cost_usd') IS NULL AND coalesce((s.state->'live'->>'model_calls')::int, 0) = 0
-    THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd)
-    ELSE 0 END), 0)::float8 AS held_usd
+    WHEN r.state IN ('queued', 'running', 'canceling', 'input_required') THEN coalesce((s.state->'live'->>'cost_usd')::float8,
+      CASE WHEN coalesce((s.state->'live'->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, (r.session->'before'->>'cost_usd')::float8, 0)
+    ELSE 0 END), 0)::float8 AS cost_usd
 FROM agents a
-LEFT JOIN runs r ON r.agent_id = a.id AND r.created_at >= @created_since
+LEFT JOIN runs r ON r.agent_id = a.id AND (r.finished_at IS NULL OR r.finished_at >= @since)
 LEFT JOIN LATERAL (SELECT q.session AS state FROM runs q
-  WHERE q.id = r.id AND (q.session ->> 'attempt')::integer = q.attempt AND q.usage IS NULL AND q.state IN ('running', 'canceling')) s ON true
+  WHERE q.id = r.id AND (q.session ->> 'attempt')::integer = q.attempt AND q.usage IS NULL AND q.state IN ('running', 'canceling', 'input_required')) s ON true
 WHERE a.id = ANY(@agent_ids::uuid[])
 GROUP BY a.id;
 
@@ -123,7 +121,7 @@ INSERT INTO agents (id, name, owner_kind, owner_id, datasource_uids, folder_ids,
   cost_cap_usd, monthly_cap_usd, observation_id, protocol, builtin, role, write_mode, allow_private, private_granted,
   card_url, card, card_fetched_at, skills, binding, endpoint_url, auth_kind, secret, kind)
 VALUES (@id, @name, @owner_kind, @owner_id, @datasource_uids::text[], @folder_ids::uuid[], @tell_user_ids::uuid[], @tell_team_ids::uuid[],
-  @cost_cap_usd, @monthly_cap_usd, sqlc.narg('observation_id')::uuid, 'a2a', false, @role, @write_mode, @allow_private, @private_granted,
+  sqlc.narg('cost_cap_usd')::float8, sqlc.narg('monthly_cap_usd')::float8, sqlc.narg('observation_id')::uuid, 'a2a', false, @role, @write_mode, @allow_private, @private_granted,
   @card_url, @card, clock_timestamp(), @skills, @binding, @endpoint_url, sqlc.narg('auth_kind')::text, sqlc.narg('secret')::bytea, 'a2a')
 RETURNING *;
 

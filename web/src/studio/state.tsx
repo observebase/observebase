@@ -28,6 +28,19 @@ export function CustomAgentStatus({ state }: { state: CustomAgentState }) {
   )
 }
 
+export const restingText: Partial<Record<CustomAgentState, string>> = {
+  paused: "is paused",
+  paused_admin: "is paused by an Admin",
+  paused_budget: "is paused: its budget is spent",
+  stopped_lost_access: "has stopped: its owner lost access",
+}
+
+export function takesQuestions(
+  agent: Pick<CustomAgent, "may_ask" | "state">
+): boolean {
+  return agent.may_ask === true && restingText[agent.state] === undefined
+}
+
 export function mayDo(
   agent: Pick<CustomAgent, "allowed_actions">,
   action: CustomAgent["allowed_actions"][number]
@@ -45,12 +58,38 @@ export function usdText(amount: number): string {
   return usd.format(amount)
 }
 
-export function budgetText(costCapUsd: number): string {
-  return `${usd.format(costCapUsd)} a run`
+export function limitText(amount: number | null): string {
+  return amount === null ? "no limit" : usdText(amount)
 }
 
-export function monthText(spentUsd: number, monthlyCapUsd: number): string {
-  return `${usd.format(spentUsd)} of ${usd.format(monthlyCapUsd)}`
+function limitPer(amount: number | null, unit: "run" | "month"): string {
+  return amount === null
+    ? `${limitText(amount)} per ${unit}`
+    : `${limitText(amount)} a ${unit}`
+}
+
+function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+export function runLimitText(costCapUsd: number | null): string {
+  return sentenceCase(limitPer(costCapUsd, "run"))
+}
+
+export function budgetText(
+  costCapUsd: number | null,
+  monthlyCapUsd: number | null
+): string {
+  return `${runLimitText(costCapUsd)}, ${limitPer(monthlyCapUsd, "month")}`
+}
+
+export function monthText(
+  spentUsd: number,
+  monthlyCapUsd: number | null
+): string {
+  return monthlyCapUsd === null
+    ? `${usdText(spentUsd)} this month, no limit`
+    : `${usdText(spentUsd)} of ${usdText(monthlyCapUsd)}`
 }
 
 export function customAgentLink(id: string) {

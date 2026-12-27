@@ -5,11 +5,13 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
+import { feedPlace, showFeedPlace, type FeedKeeper } from "@/lib/feed-place"
 
 import { nextDayStart, withDayBreaks } from "./day-label"
 import { firstNewVersion, type TimelineEntry } from "./timeline-model"
@@ -37,26 +39,46 @@ function scrollToEnd(element: HTMLElement) {
   element.scrollTop = element.scrollHeight
 }
 
-export function useStickToBottom(depsKey: string) {
+export function useStickToBottom(
+  depsKey: string,
+  list?: RefObject<HTMLElement | null>,
+  place?: FeedKeeper
+) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const nearBottom = useRef(true)
+  const placedFeed = useRef<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
     if (element === null) return
     nearBottom.current = true
+    placedFeed.current = null
     const onScroll = () => {
+      if (list !== undefined) {
+        const feed = list.current
+        if (feed === null || !element.contains(feed)) return
+        place?.keep(feedPlace(element, feed))
+      }
       nearBottom.current =
         element.scrollHeight - element.scrollTop - element.clientHeight <=
         stickThresholdPx
     }
     element.addEventListener("scroll", onScroll, { passive: true })
     return () => element.removeEventListener("scroll", onScroll)
-  }, [element])
+  }, [element, list, place])
 
   useLayoutEffect(() => {
-    if (element === null || !nearBottom.current) return
-    scrollToEnd(element)
-  }, [element, depsKey])
+    if (element === null) return
+    const feed = list?.current ?? null
+    if (feed !== null && feed !== placedFeed.current) {
+      placedFeed.current = feed
+      const kept = place?.kept()
+      if (kept !== undefined) {
+        showFeedPlace(element, feed, kept)
+        nearBottom.current = kept === "end"
+      }
+    }
+    if (nearBottom.current) scrollToEnd(element)
+  }, [element, depsKey, list, place])
 
   return setElement
 }

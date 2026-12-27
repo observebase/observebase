@@ -20,10 +20,10 @@ import { TopRow } from "./top-row"
 import { ActionsHostContext } from "./top-row-actions"
 import { LeadHostContext } from "./top-row-lead"
 import { TitleHostContext } from "./top-row-title"
-import { useFoldedByWidth } from "./use-folded"
+import { useSidebarFolded } from "./use-folded"
 
 function useSidebarShortcut() {
-  const forced = useFoldedByWidth()
+  const forced = useSidebarFolded()
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!isModChord(event, sidebarChordKey)) return
@@ -73,7 +73,7 @@ export function AppShell() {
                 >
                   {auditor ? <AuditorBar /> : <Sidebar />}
                   <div className="group/shell @container flex min-w-0 flex-1 flex-wrap overflow-x-hidden overflow-y-auto bg-background">
-                    <main className="flex max-h-full min-h-0 min-w-0 flex-[1_1_560px] flex-col overflow-hidden @max-[1000px]:group-has-[aside]/shell:max-h-none">
+                    <main className="flex max-h-full min-h-0 min-w-0 flex-[1_1_560px] flex-col overflow-hidden @max-[1000px]:group-has-[aside[data-drops]]/shell:max-h-none">
                       <div ref={setPhoneHost} className="contents" />
                       {auditor ? null : <PhoneBar />}
                       <TopRow

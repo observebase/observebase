@@ -61,6 +61,10 @@ describe("runStateWord", () => {
     })
     expect(runStateWord({ state: "running" }).word).toBe("Working")
     expect(runStateWord({ state: "queued" }).word).toBe("Working")
+    expect(runStateWord({ state: "input_required" })).toEqual({
+      word: "Waiting for an answer",
+      tone: "warning",
+    })
     expect(runStateWord({ state: "failed" }).word).toBe("Failed")
     expect(runStateWord({ state: "canceled" }).word).toBe("Stopped")
   })
@@ -88,6 +92,18 @@ describe("runSubline", () => {
         })
       )
     ).toBe("Investigation by Pager, started 13:52")
+  })
+
+  it("names the custom agent that ran it", () => {
+    expect(
+      runSubline(
+        request({
+          started_at: null,
+          finished_at: null,
+          scope: { custom_agent: { id: "a1", name: "Checkout watcher" } },
+        })
+      )
+    ).toBe("Investigation by Checkout watcher")
   })
 
   it("drops the times of a run that has not started", () => {

@@ -27,17 +27,6 @@ var AgentCases = []AgentCase{
 	{Kind: "mcp", Name: "claude-code", WantName: "Claude Code", WantLabel: "Claude Code", Origin: "mcp", Client: "claude-code"},
 }
 
-func (c AgentCase) Private() bool {
-	return c.Kind == "custom" || c.Kind == "a2a"
-}
-
-func (c AgentCase) Generic() string {
-	if c.Kind == "a2a" {
-		return "A2A agent"
-	}
-	return "Custom agent"
-}
-
 func (d *Database) AgentOfKind(t testing.TB, ownerID string, c AgentCase) pgtype.UUID {
 	t.Helper()
 	switch c.Kind {
@@ -87,8 +76,8 @@ type Byline struct {
 func (c AgentCase) Wrong(seesPrivate bool, got Byline) string {
 	want := c.WantName
 	label := c.WantLabel
-	if c.Private() && !seesPrivate {
-		want, label = c.Generic(), c.Generic()
+	if c.Kind == "a2a" && !seesPrivate {
+		want, label = "A2A agent", "A2A agent"
 	}
 	switch {
 	case !got.HasAgent:

@@ -7,16 +7,31 @@ VALUES (@id,
   CASE WHEN @owner_kind::text = 'user' THEN 'user' ELSE 'agent' END,
   CASE WHEN @owner_kind::text = 'user' THEN @owner_id::uuid ELSE (SELECT a.id FROM agents a WHERE a.service_account_id = @owner_id::uuid) END,
   sqlc.narg('title')::text,
-  (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL),
+  coalesce(sqlc.narg('agent_id')::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)),
   sqlc.narg('scope')::jsonb)
 ON CONFLICT DO NOTHING;
+
+-- name: GetPrivateAgentChat :one
+SELECT v.id FROM conversations v
+WHERE v.agent_id = @agent_id::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private' AND CASE @owner_kind::text
+      WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = @owner_id
+      WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
+      ELSE false
+    END;
+
+-- name: GetAgentFeed :one
+SELECT feed.id, a.id AS agent_id, a.name AS agent_name, a.observation_id
+FROM conversations v
+JOIN agents a ON a.id = v.agent_id
+JOIN conversations feed ON feed.subject_kind = 'agent' AND feed.agent_id = v.agent_id AND feed.visibility = 'shared'
+WHERE v.id = @chat_id::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private';
 
 -- name: ChatSubjectViewable :one
 SELECT CASE @kind::text
   WHEN 'dashboard' THEN EXISTS (SELECT 1 FROM live_dashboards d WHERE d.id = @id::uuid AND d.folder_id = ANY(sqlc.arg('folders')::uuid[]))
   WHEN 'observation' THEN EXISTS (SELECT 1 FROM live_observations o WHERE o.id = @id::uuid AND o.folder_id = ANY(sqlc.arg('folders')::uuid[]))
   WHEN 'proposal' THEN EXISTS (SELECT 1 FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id WHERE p.id = @id::uuid AND d.folder_id = ANY(sqlc.arg('folders')::uuid[]))
-  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = @id::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND (@reader_admin::boolean OR (a.owner_kind = @reader_kind::text AND a.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY(sqlc.arg('folders')::uuid[]))))
+  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = @id::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND (a.kind = 'custom' OR @reader_admin::boolean OR (a.owner_kind = @reader_kind::text AND a.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY(sqlc.arg('folders')::uuid[]))))
   ELSE false
 END::boolean AS viewable;
 
@@ -52,9 +67,11 @@ WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
-RETURNING v.id, v.dashboard_id, v.observation_id;
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
+RETURNING v.id, v.dashboard_id, v.observation_id,
+  (v.archived_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))::boolean AS archived;
 
 -- name: TouchLatestDashboardChat :one
 WITH latest AS (
@@ -175,7 +192,7 @@ LEFT JOIN LATERAL (
   WHERE p.id = c.proposal_id AND pd.folder_id = ANY(sqlc.arg('folders')::uuid[])
 ) pr ON true
 LEFT JOIN agents sa ON sa.id = c.agent_id AND sa.owner_id IS NOT NULL
-  AND (@reader_admin::boolean OR (sa.owner_kind = @reader_kind::text AND sa.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY(sqlc.arg('folders')::uuid[])))
+  AND ((sa.kind = 'custom' AND sa.deleted_at IS NULL) OR @reader_admin::boolean OR (sa.owner_kind = @reader_kind::text AND sa.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY(sqlc.arg('folders')::uuid[])))
 CROSS JOIN LATERAL (SELECT count(*) AS count FROM runs t WHERE t.conversation_id = c.id) turns
 LEFT JOIN LATERAL (
   SELECT run_prompt(t.input, t.message_id)::text AS prompt, t.requested_by_name FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at, t.id LIMIT 1
@@ -186,6 +203,8 @@ LEFT JOIN LATERAL (
   FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at DESC, t.id DESC LIMIT 1
 ) last ON true
 WHERE (sqlc.narg('dashboard_id')::uuid IS NULL OR c.dashboard_id = sqlc.narg('dashboard_id')::uuid)
+  AND (c.subject_kind <> 'agent' OR EXISTS (
+    SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.author_kind = c.owner_kind AND m.author_id = c.owner_id))
   AND (sqlc.narg('observation_id')::uuid IS NULL OR c.observation_id = sqlc.narg('observation_id')::uuid)
   AND (sqlc.narg('subject_kind')::text IS NULL OR (c.subject_kind = sqlc.narg('subject_kind')::text
     AND (sqlc.narg('subject_id')::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = sqlc.narg('subject_id')::uuid)))
@@ -240,6 +259,8 @@ WITH c AS (
 )
 SELECT count(*) FROM c
 WHERE (sqlc.narg('dashboard_id')::uuid IS NULL OR c.dashboard_id = sqlc.narg('dashboard_id')::uuid)
+  AND (c.subject_kind <> 'agent' OR EXISTS (
+    SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.author_kind = c.owner_kind AND m.author_id = c.owner_id))
   AND (sqlc.narg('observation_id')::uuid IS NULL OR c.observation_id = sqlc.narg('observation_id')::uuid)
   AND (sqlc.narg('subject_kind')::text IS NULL OR (c.subject_kind = sqlc.narg('subject_kind')::text
     AND (sqlc.narg('subject_id')::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = sqlc.narg('subject_id')::uuid)))
@@ -305,17 +326,28 @@ CROSS JOIN LATERAL (
 ) p;
 
 -- name: ListChatRequests :many
-SELECT id FROM runs WHERE conversation_id = @chat_id ORDER BY created_at, id;
+SELECT r.id FROM runs r
+WHERE r.conversation_id = @chat_id::uuid AND (sqlc.narg('newest')::integer IS NULL OR r.state <> ALL(@ended_states::text[])
+  OR r.id IN (SELECT n.id FROM runs n WHERE n.conversation_id = @chat_id::uuid ORDER BY n.created_at DESC, n.id DESC LIMIT sqlc.narg('newest')::integer))
+ORDER BY r.created_at, r.id;
+
+-- name: CountChatTurns :one
+SELECT count(*)::integer AS turns, coalesce((
+    SELECT coalesce(f.input ->> 'prompt', t.body) FROM runs f LEFT JOIN messages t ON t.id = f.message_id
+    WHERE f.conversation_id = @chat_id::uuid ORDER BY f.created_at, f.id LIMIT 1
+  ), '')::text AS first_prompt
+FROM runs WHERE conversation_id = @chat_id::uuid;
 
 -- name: GetOwnChatScope :one
-SELECT v.scope FROM conversations v
+SELECT v.scope, a.id AS agent_id, a.kind AS agent_kind FROM conversations v
+LEFT JOIN agents a ON a.id = v.agent_id
 WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = @owner_id
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive');
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'));
 
 -- name: SetChatScope :one
 UPDATE conversations v SET scope = sqlc.narg('scope')::jsonb
@@ -324,6 +356,6 @@ WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
 RETURNING v.id, v.dashboard_id, v.observation_id;

@@ -14,6 +14,7 @@ import { useRevisionsAsked } from "./revisions-asked"
 import { ThreadAnswer } from "./thread-answer"
 import { ThreadView } from "./thread-view"
 import { pageOf } from "@/test/paged"
+import { observerActor, runQuestion } from "@/test/run-question"
 
 const at = "2026-11-25T14:00:00Z"
 const target = "dashboard:d1"
@@ -157,6 +158,54 @@ describe("ThreadView", () => {
     await waitFor(() =>
       expect(api.sent("POST", "/threads/t1/resolve")).toHaveLength(1)
     )
+  })
+
+  it("shows a question of the agent as a card, with the run waiting above it", async () => {
+    const question = runQuestion({ run_id: "r2" })
+    fakeApi({
+      "GET /runs/r2": request({ state: "input_required", question }),
+    })
+    await view(
+      entry([
+        message({
+          run: { id: "r2", status: "running", assigned_kind: "builtin" },
+        }),
+        message({
+          id: "m2",
+          body: "Which one? Answered by nobody",
+          actor: { ...observerActor, run_id: "r2" },
+          question,
+        }),
+      ])
+    )
+    expect(
+      await screen.findByRole("group", { name: "Observer asks Waiting on you" })
+    ).toBeVisible()
+    expect(
+      await screen.findByText(/^Observer is waiting for an answer/)
+    ).toBeVisible()
+    expect(screen.queryByText("Which one? Answered by nobody")).toBeNull()
+  })
+
+  it("puts the reader's own messages on the right, and nobody else's", async () => {
+    fakeApi({})
+    const mine = message({ id: "m3", body: "Rolling it back.", can_edit: true })
+    await view(entry([message(), reply, mine]))
+    const own = (text: string) => screen.getByText(text).closest("[data-own]")
+    expect(own("Why is checkout slow?")).not.toBeNull()
+    expect(own("Rolling it back.")).not.toBeNull()
+    expect(own("It is the deploy.")).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "Comment actions" })
+    ).toBeInTheDocument()
+  })
+
+  it("keeps a thread that someone else started on the left", async () => {
+    fakeApi({})
+    await view(entry([reply, message()]))
+    const own = (text: string) => screen.getByText(text).closest("[data-own]")
+    expect(own("It is the deploy.")).toBeNull()
+    expect(own("Why is checkout slow?")).not.toBeNull()
   })
 
   it("folds a resolved thread to its reply count until it is shown", async () => {

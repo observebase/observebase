@@ -91,7 +91,7 @@ export function EditMessageForm({
   return (
     <form
       aria-label="Edit this comment"
-      className="flex flex-col gap-2"
+      className="flex max-w-full flex-col gap-2 group-data-own/message:w-[32rem]"
       onSubmit={(event) => {
         event.preventDefault()
         save()

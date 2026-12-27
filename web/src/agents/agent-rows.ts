@@ -99,7 +99,7 @@ export function lastRunText(run: LastRun): string {
     case "canceling":
       return "Stopping"
     case "input_required":
-      return "Waiting for input"
+      return "Waiting for an answer"
     case "failed":
       return "Failed"
     case "canceled":
@@ -119,13 +119,17 @@ export function isWorking(row: AgentListItem): boolean {
 
 export type MonthSpend =
   | { kind: "none" }
+  | { kind: "hidden" }
   | { kind: "unknown" }
   | { kind: "spent"; spent: number; cap: number | null }
 
 export function monthSpend(row: AgentListItem): MonthSpend {
   if (row.kind !== "custom") return { kind: "none" }
+  if (row.month_cost_usd === undefined || row.monthly_cap_usd === undefined) {
+    return { kind: "hidden" }
+  }
   if (row.month_cost_usd === null) {
-    return row.month_unpriced_runs > 0
+    return (row.month_unpriced_runs ?? 0) > 0
       ? { kind: "unknown" }
       : { kind: "spent", spent: 0, cap: row.monthly_cap_usd }
   }

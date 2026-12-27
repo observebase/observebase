@@ -753,7 +753,7 @@ func TestAContinuedInvestigationStartsFromTheStoppedRunsAgentStateAndLedger(t *t
 	if _, err := w.runs.End(ctx, w.row(again), revisions.Ending{Failure: revisions.FailureCallCeiling, Message: "out of calls"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.runs.ContinueWith(ctx, w.id(again), ada, "", 2); err != nil {
+	if _, err := w.runs.Continue(ctx, w.id(again), ada, ""); err != nil {
 		t.Fatal(err)
 	}
 	next := w.claim()
@@ -794,7 +794,7 @@ func TestAContinueSeedsFromARunThatEndedThroughFinish(t *testing.T) {
 		t.Errorf("a second finish = %+v", again)
 	}
 
-	if _, err := w.runs.ContinueWith(ctx, w.id(req), ada, "", 2); err != nil {
+	if _, err := w.runs.Continue(ctx, w.id(req), ada, ""); err != nil {
 		t.Fatal(err)
 	}
 	next := w.claim()

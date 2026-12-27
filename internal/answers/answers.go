@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -22,27 +21,28 @@ import (
 )
 
 const (
-	MaxEvidence       = 8
-	MaxWords          = 400
-	MaxMarkdownRunes  = 4000
-	maxFirstLineRunes = 200
-	evidenceWidth     = 12
-	evidenceHeight    = 8
-	evidenceColumns   = 2
-	PinTag            = "finding"
-	defaultTitle      = "Finding"
-	answerTitle       = "Answer"
+	MaxEvidence      = 8
+	MaxThreads       = 10
+	MaxWords         = 400
+	MaxMarkdownRunes = 4000
+	evidenceWidth    = 12
+	evidenceHeight   = 8
+	evidenceColumns  = 2
+	PinTag           = "finding"
+	defaultTitle     = "Finding"
+	answerTitle      = "Answer"
 )
 
 var (
 	ErrNotFound   = errors.New("finding not found")
 	ErrNoEvidence = errors.New("the finding has no evidence panels")
 
-	ErrFolderNotFound = errors.New("folder not found")
-	ErrPlacement      = errors.New("a finding is about a dashboard or filed in a folder, not both")
-	ErrRequesterOnly  = errors.New("only the one who asked can save this answer, or a Superuser when it is about a dashboard")
-	ErrAskPlacement   = errors.New("a finding about a dashboard has no other dashboard to ask on")
-	ErrRunLost        = errors.New("the run no longer belongs to this attempt")
+	ErrFolderNotFound  = errors.New("folder not found")
+	ErrPlacement       = errors.New("a finding is about a dashboard or filed in a folder, not both")
+	ErrRequesterOnly   = errors.New("only the one who asked can save this answer, or a Superuser when it is about a dashboard")
+	ErrThreadNotInChat = errors.New("threads takes the ids of threads in this chat")
+	ErrAskPlacement    = errors.New("a finding about a dashboard has no other dashboard to ask on")
+	ErrRunLost         = errors.New("the run no longer belongs to this attempt")
 )
 
 type Conclusion struct {
@@ -74,6 +74,7 @@ type Answer struct {
 	ObservationID, FolderID                string
 	AskOnID, AskOnTitle                    string
 	Existing                               []ExistingItem
+	Threads                                []string
 	Title, Markdown                        string
 	SuggestedChange                        string
 	ObserveWorthy                          bool
@@ -121,11 +122,10 @@ func TitleFrom(given, question string, investigation bool) string {
 }
 
 func FirstLine(markdown string) string {
-	line := strings.TrimLeft(firstNonBlankLine(markdown), "#>-* ")
-	if line == "" {
-		return Title(markdown)
+	if line := usertext.FirstLine(markdown); line != "" {
+		return line
 	}
-	return cutRunes(line, maxFirstLineRunes)
+	return Title(markdown)
 }
 
 func Words(markdown string) int {
@@ -136,22 +136,6 @@ func Words(markdown string) int {
 		}
 	}
 	return n
-}
-
-func firstNonBlankLine(text string) string {
-	for line := range strings.Lines(text) {
-		if trimmed := strings.TrimSpace(line); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
-}
-
-func cutRunes(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return strings.TrimRight(string([]rune(s)[:n]), " \t")
 }
 
 func EvidenceSpecWith(title string, from, to time.Time, panels []json.RawMessage, variables []spec.Variable) (*spec.Dashboard, error) {

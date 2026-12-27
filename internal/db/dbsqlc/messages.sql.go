@@ -59,17 +59,6 @@ func (q *Queries) GetDigestRoot(ctx context.Context, id pgtype.UUID) (GetDigestR
 	return i, err
 }
 
-const getPageRoot = `-- name: GetPageRoot :one
-SELECT id FROM messages WHERE conversation_id = $1 AND kind = 'page'
-`
-
-func (q *Queries) GetPageRoot(ctx context.Context, conversationID pgtype.UUID) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, getPageRoot, conversationID)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const getSharedConversation = `-- name: GetSharedConversation :one
 SELECT id FROM conversations
 WHERE visibility = 'shared' AND subject_kind = $1::text
@@ -99,6 +88,33 @@ func (q *Queries) GetThreadConversation(ctx context.Context, threadID pgtype.UUI
 	var conversation_id pgtype.UUID
 	err := row.Scan(&conversation_id)
 	return conversation_id, err
+}
+
+const getThreadResult = `-- name: GetThreadResult :one
+WITH RECURSIVE line AS (
+  SELECT r.id, r.message_id, r.thread_id, r.rerun_of, r.continues_id FROM runs r WHERE r.id = $2::uuid
+  UNION
+  SELECT e.id, e.message_id, e.thread_id, e.rerun_of, e.continues_id FROM line l JOIN runs e ON e.id = COALESCE(l.rerun_of, l.continues_id)
+)
+SELECT (SELECT x.id FROM messages x
+  WHERE x.conversation_id = m.conversation_id AND x.thread_id IS NULL AND x.kind = 'run' AND x.refs #>> '{result,thread_id}' = m.id::text
+  LIMIT 1) AS message_id
+FROM messages m
+JOIN conversations c ON c.id = m.conversation_id AND c.visibility = 'private'
+WHERE m.id = $1::uuid AND m.thread_id IS NULL
+  AND EXISTS (SELECT 1 FROM line l WHERE l.message_id = m.id AND l.thread_id = m.id)
+`
+
+type GetThreadResultParams struct {
+	ThreadID pgtype.UUID
+	RunID    pgtype.UUID
+}
+
+func (q *Queries) GetThreadResult(ctx context.Context, arg GetThreadResultParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getThreadResult, arg.ThreadID, arg.RunID)
+	var message_id pgtype.UUID
+	err := row.Scan(&message_id)
+	return message_id, err
 }
 
 const insertChatTurnMessage = `-- name: InsertChatTurnMessage :one
@@ -144,41 +160,6 @@ func (q *Queries) InsertChatTurnMessage(ctx context.Context, arg InsertChatTurnM
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
-}
-
-const insertPageRoot = `-- name: InsertPageRoot :execrows
-INSERT INTO messages (id, conversation_id, kind, state, author_kind, author_id, author_name, origin, origin_client, body, created_at)
-VALUES ($1::uuid, $2::uuid, 'page', 'sent', $3::text, $4::uuid, $5::text,
-  $6::text, $7::text, '', $8::timestamptz)
-ON CONFLICT (conversation_id) WHERE kind = 'page' DO NOTHING
-`
-
-type InsertPageRootParams struct {
-	ID             pgtype.UUID
-	ConversationID pgtype.UUID
-	AuthorKind     string
-	AuthorID       pgtype.UUID
-	AuthorName     string
-	Origin         pgtype.Text
-	OriginClient   pgtype.Text
-	CreatedAt      pgtype.Timestamptz
-}
-
-func (q *Queries) InsertPageRoot(ctx context.Context, arg InsertPageRootParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertPageRoot,
-		arg.ID,
-		arg.ConversationID,
-		arg.AuthorKind,
-		arg.AuthorID,
-		arg.AuthorName,
-		arg.Origin,
-		arg.OriginClient,
-		arg.CreatedAt,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const insertRunReplyMessage = `-- name: InsertRunReplyMessage :one
@@ -256,10 +237,10 @@ func (q *Queries) InsertSharedConversation(ctx context.Context, arg InsertShared
 
 const insertThreadMessage = `-- name: InsertThreadMessage :one
 INSERT INTO messages (id, conversation_id, thread_id, reply_to_id, kind, state, author_kind, author_id, author_name, author_email, origin, origin_client,
-  body, refs, dashboard_id, dashboard_version, client_id, created_at)
+  body, refs, dashboard_id, dashboard_version, client_id, created_at, run_id)
 VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'message', 'sent', $5::text, $6::uuid,
   $7::text, $8::text, $9::text, $10::text, $11::text, $12::jsonb,
-  $13::uuid, $14::integer, $15::text, $16::timestamptz)
+  $13::uuid, $14::integer, $15::text, $16::timestamptz, $17::uuid)
 ON CONFLICT ON CONSTRAINT messages_client_key DO NOTHING
 RETURNING created_at
 `
@@ -281,6 +262,7 @@ type InsertThreadMessageParams struct {
 	DashboardVersion pgtype.Int4
 	ClientID         pgtype.Text
 	CreatedAt        pgtype.Timestamptz
+	RunID            pgtype.UUID
 }
 
 func (q *Queries) InsertThreadMessage(ctx context.Context, arg InsertThreadMessageParams) (pgtype.Timestamptz, error) {
@@ -301,10 +283,49 @@ func (q *Queries) InsertThreadMessage(ctx context.Context, arg InsertThreadMessa
 		arg.DashboardVersion,
 		arg.ClientID,
 		arg.CreatedAt,
+		arg.RunID,
 	)
 	var created_at pgtype.Timestamptz
 	err := row.Scan(&created_at)
 	return created_at, err
+}
+
+const insertThreadResult = `-- name: InsertThreadResult :exec
+WITH touched AS (
+  UPDATE conversations SET last_message_at = clock_timestamp() WHERE id = $2::uuid
+)
+INSERT INTO messages (id, conversation_id, kind, state, run_id, author_kind, author_id, author_name, origin, origin_client, body, refs, created_at)
+VALUES ($1::uuid, $2::uuid, 'run', 'sent', $3::uuid, $4::text, $5::uuid, $6::text,
+  $7::text, $8::text, $9::text, $10::jsonb, clock_timestamp())
+`
+
+type InsertThreadResultParams struct {
+	ID             pgtype.UUID
+	ConversationID pgtype.UUID
+	RunID          pgtype.UUID
+	AuthorKind     string
+	AuthorID       pgtype.UUID
+	AuthorName     string
+	Origin         pgtype.Text
+	OriginClient   pgtype.Text
+	Body           string
+	Refs           []byte
+}
+
+func (q *Queries) InsertThreadResult(ctx context.Context, arg InsertThreadResultParams) error {
+	_, err := q.db.Exec(ctx, insertThreadResult,
+		arg.ID,
+		arg.ConversationID,
+		arg.RunID,
+		arg.AuthorKind,
+		arg.AuthorID,
+		arg.AuthorName,
+		arg.Origin,
+		arg.OriginClient,
+		arg.Body,
+		arg.Refs,
+	)
+	return err
 }
 
 const listMentions = `-- name: ListMentions :many
@@ -693,7 +714,7 @@ SET resolved_at = CASE WHEN $1::text = 'resolved' THEN now() END,
     THEN m.refs || jsonb_build_object('resolution', jsonb_strip_nulls(jsonb_build_object('origin', $6::text, 'client', $7::text)))
     ELSE m.refs - 'resolution' END,
   digest = CASE WHEN m.digest IS NULL THEN NULL WHEN $1::text = 'resolved' THEN m.digest || '{"resolved": true}'::jsonb ELSE m.digest - 'resolved' END
-WHERE m.id = $8::uuid AND m.thread_id IS NULL AND m.kind = 'message'
+WHERE m.id = $8::uuid AND m.thread_id IS NULL AND m.kind IN ('message', 'run')
   AND (m.resolved_at IS NOT NULL) <> ($1::text = 'resolved')
 RETURNING m.id
 `
@@ -827,4 +848,25 @@ func (q *Queries) UpdateRerunAnswerMessage(ctx context.Context, arg UpdateRerunA
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateThreadResult = `-- name: UpdateThreadResult :exec
+UPDATE messages SET run_id = $1::uuid, body = $2::text, refs = $3::jsonb WHERE id = $4::uuid
+`
+
+type UpdateThreadResultParams struct {
+	RunID pgtype.UUID
+	Body  string
+	Refs  []byte
+	ID    pgtype.UUID
+}
+
+func (q *Queries) UpdateThreadResult(ctx context.Context, arg UpdateThreadResultParams) error {
+	_, err := q.db.Exec(ctx, updateThreadResult,
+		arg.RunID,
+		arg.Body,
+		arg.Refs,
+		arg.ID,
+	)
+	return err
 }

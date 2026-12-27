@@ -6,7 +6,9 @@ import { RendererLoadError } from "@/panels/renderer-load"
 
 type State = { failed: boolean; error: unknown }
 
-export class EditorBoundary extends Component<{ children: ReactNode }, State> {
+type Props = { children: ReactNode; subject?: string; fallback?: ReactNode }
+
+export class EditorBoundary extends Component<Props, State> {
   state: State = { failed: false, error: undefined }
 
   static getDerivedStateFromError(error: unknown): State {
@@ -20,17 +22,21 @@ export class EditorBoundary extends Component<{ children: ReactNode }, State> {
 
   render() {
     if (!this.state.failed) return this.props.children
+    const { subject = "the panel editor", fallback = null } = this.props
     return (
-      <PanelErrorState
-        title={couldNotLoad("the panel editor")}
-        error={this.state.error}
-        onRetry={this.retry}
-        retryLabel={
-          this.state.error instanceof RendererLoadError
-            ? "Reload page"
-            : "Retry"
-        }
-      />
+      <>
+        <PanelErrorState
+          title={couldNotLoad(subject)}
+          error={this.state.error}
+          onRetry={this.retry}
+          retryLabel={
+            this.state.error instanceof RendererLoadError
+              ? "Reload page"
+              : "Retry"
+          }
+        />
+        {fallback}
+      </>
     )
   }
 }

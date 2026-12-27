@@ -109,13 +109,14 @@ const (
 )
 
 type ListFilter struct {
-	FolderID    pgtype.UUID
-	State       State
-	Query       string
-	CreatedByMe bool
-	Commentable bool
-	Sort        Sort
-	Ascending   bool
+	FolderID      pgtype.UUID
+	State         State
+	Query         string
+	CreatedByMe   bool
+	Commentable   bool
+	IncludeAgents bool
+	Sort          Sort
+	Ascending     bool
 }
 
 type Listing struct {

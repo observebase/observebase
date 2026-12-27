@@ -27,9 +27,6 @@ import { costText } from "@/observebase/conversation"
 import { proposalQuery } from "@/proposals/queries"
 
 import {
-  budgetOf,
-  budgetStepText,
-  lastBudgetStep,
   leadingHypothesis,
   ledgerCountsText,
   runKindOf,
@@ -44,7 +41,6 @@ import {
 import { waitingStatus } from "./proposal-model"
 import { useRailStore } from "./rail-store"
 
-type AgentStep = components["schemas"]["AgentStep"]
 type AgentUsage = components["schemas"]["AgentUsage"]
 type AgentRequest = components["schemas"]["AgentRequest"]
 
@@ -275,63 +271,6 @@ export function StageTrack({
         )
       })}
     </ol>
-  )
-}
-
-export function BudgetTrack({
-  usage,
-  steps,
-  growth: withGrowth,
-}: {
-  usage: AgentUsage | null
-  steps: readonly AgentStep[]
-  growth: boolean
-}) {
-  const budget = budgetOf(usage)
-  if (budget === null) return null
-  const scale = Math.max(budget.ceiling ?? budget.limit, budget.limit, 1)
-  const growth = withGrowth ? lastBudgetStep(steps) : null
-  const used = Math.min(budget.used, budget.limit)
-  return (
-    <div className="flex flex-col gap-2 text-13">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-muted-foreground">Budget</span>
-        <span
-          role="meter"
-          aria-label="Model calls used"
-          aria-valuemin={0}
-          aria-valuemax={budget.limit}
-          aria-valuenow={used}
-          aria-valuetext={budget.text}
-          className="relative h-1.5 w-32 flex-none rounded-full bg-muted sm:w-52"
-        >
-          <span
-            className="absolute inset-y-0 left-0 rounded-full bg-primary"
-            style={{ width: `${(used / scale) * 100}%` }}
-          />
-          {budget.ceiling === null ? null : (
-            <span
-              aria-hidden="true"
-              className="absolute -inset-y-0.5 w-px bg-foreground/60"
-              style={{ left: `${(budget.limit / scale) * 100}%` }}
-            />
-          )}
-          <span
-            aria-hidden="true"
-            className="absolute -inset-y-1 -right-1 w-0.5 bg-foreground"
-          />
-        </span>
-        <span className="font-mono text-xs">{budget.calls}</span>
-        {budget.ceiling === null ? null : (
-          <span className="text-xs text-muted-foreground">
-            ceiling {budget.ceiling}
-          </span>
-        )}
-      </div>
-      {growth === null ? null : (
-        <p className="text-muted-foreground">{budgetStepText(growth)}</p>
-      )}
-    </div>
   )
 }
 

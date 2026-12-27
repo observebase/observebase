@@ -57,6 +57,7 @@ const kindWords: Record<TargetKind, string> = {
 const reasonLabels: Record<InboxReason, string> = {
   proposal: "Proposal",
   requested_block: "Suggested block",
+  suggested_change: "Suggested change",
   mention: "Mention",
   reply: "Reply",
   run_failed: "Run failed",
@@ -66,6 +67,7 @@ const reasonLabels: Record<InboxReason, string> = {
   datasource_access: "Read access",
   custom_agent_wake: "Agent wake",
   custom_agent_finding: "Agent finding",
+  question: "Question",
 }
 
 function field(item: InboxItem, key: string): unknown {
@@ -217,7 +219,7 @@ function closedProposalText(item: InboxItem): ItemText {
   }
 }
 
-function failedRunObject(item: InboxItem): string {
+function runObject(item: InboxItem): string {
   const title = titleOf(item)
   if (item.question === null) return title ?? kindWords[item.target.kind]
   return title === null ? item.question : `${title}: ${item.question}`
@@ -296,7 +298,13 @@ export function itemText(item: InboxItem): ItemText {
       return {
         actor: "",
         verb: "Your run failed on",
-        object: failedRunObject(item),
+        object: runObject(item),
+      }
+    case "run.input_requested":
+      return {
+        actor: item.actor.label,
+        verb: "asked you about",
+        object: runObject(item),
       }
     default:
       return {

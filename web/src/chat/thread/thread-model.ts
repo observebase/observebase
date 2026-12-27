@@ -1,6 +1,7 @@
 import type { Thread } from "@/comments/thread-queries"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import type { ModelEntry } from "@/conversation/model-choice"
+import { waitingWords, type RunQuestion } from "@/question/question-model"
 
 import { isWorking, type ChatMessage } from "../chat-messages"
 import {
@@ -10,8 +11,8 @@ import {
   digestTitle,
   durationText,
   outcomeWord,
+  resumesAfter,
   runKindWord,
-  stepLine,
 } from "../message-model"
 
 export const queuedLineText = "Queued: starts when this step ends"
@@ -24,11 +25,19 @@ export function threadWorking(
   return request !== undefined && isWorking(request.state)
 }
 
+export function isPaused(
+  request: Pick<ObservebaseRequest, "state"> | undefined
+): boolean {
+  return request?.state === "input_required"
+}
+
 export function runAtText(
   root: ChatMessage,
   request: ObservebaseRequest | undefined
 ): string {
-  return `Run at ${clockTime(request?.started_at ?? root.created_at)}`
+  const label =
+    request === undefined && root.run == null ? "Thread at" : "Run at"
+  return `${label} ${clockTime(request?.started_at ?? root.created_at)}`
 }
 
 export function threadStatusLine(
@@ -38,11 +47,13 @@ export function threadStatusLine(
   const digest = root.thread?.digest
   const kind = runKindWord(root.run?.kind ?? request?.kind)
   const progress =
-    request !== undefined && threadWorking(request)
-      ? stepLine(request.steps.length, request.usage?.call_limit)
-      : digestMood(digest) === "working"
-        ? null
-        : outcomeWord(digest)
+    request !== undefined && isPaused(request)
+      ? waitingWords(request.question)
+      : request !== undefined && threadWorking(request)
+        ? `step ${request.steps.length}`
+        : digestMood(digest) === "working"
+          ? null
+          : outcomeWord(digest)
   return [runAtText(root, request), kind, progress]
     .filter((part) => part !== null)
     .join(" · ")
@@ -73,10 +84,14 @@ export function repliesBesideRunCard(
 }
 
 export function sharedRepliesBesideRunCard<
-  Reply extends { actor: { run_id: string | null } },
+  Reply extends {
+    actor: { run_id: string | null }
+    question?: RunQuestion | null
+  },
 >(replies: readonly Reply[], runId: string | null): Reply[] {
   return replies.filter(
-    (reply) => runId === null || reply.actor.run_id !== runId
+    (reply) =>
+      runId === null || reply.actor.run_id !== runId || reply.question != null
   )
 }
 
@@ -98,11 +113,21 @@ export function answeringAgent(reply: AnsweringReply): string | null {
 }
 
 export function runCardAfter(
-  replies: readonly { id: string; run?: { id: string } | null }[],
+  replies: readonly {
+    id: string
+    actor: { run_id: string | null }
+    run?: { id: string } | null
+    question?: RunQuestion | null
+  }[],
   runId: string | null
 ): string | null {
   if (runId === null) return null
-  return replies.find((reply) => reply.run?.id === runId)?.id ?? null
+  return (
+    resumesAfter(replies, runId) ??
+    replies.find((reply) => reply.question == null && reply.run?.id === runId)
+      ?.id ??
+    null
+  )
 }
 
 export function runCardId(
@@ -122,9 +147,9 @@ export function threadTitle(
 
 export function runAuthorName(
   assignedTo: string | null | undefined,
-  wokenAgent: string | null
+  customAgent: string | null | undefined
 ): string {
-  return assignedTo ?? wokenAgent ?? "Observer"
+  return assignedTo ?? customAgent ?? "Observer"
 }
 
 export function costText(request: ObservebaseRequest): string | null {
@@ -218,7 +243,17 @@ export function answerLineText(
   return `${outcomeText(shown, request)} · ${workText(shown, request.steps)}`
 }
 
+function pausedText(request: ObservebaseRequest): string {
+  const worked = durationText(
+    request.started_at,
+    request.question?.asked_at ?? null
+  )
+  const paused = worked === null ? "Paused" : `Paused after ${worked}`
+  return `${paused} · ${counted(request.steps.length, "step", "steps")}`
+}
+
 export function liveLineText(request: ObservebaseRequest): string {
+  if (isPaused(request)) return pausedText(request)
   if (request.state === "canceling") return "Stopping"
   const step = request.steps
     .findLast((each) => each.status === "ok")
@@ -272,7 +307,11 @@ export function threadActions(
   const working = threadWorking(request)
   const resolved = root.thread?.resolved_at != null
   const may = (action: Thread["allowed_actions"][number]) =>
-    shared === undefined || shared.allowed_actions.includes(action)
+    shared === undefined
+      ? root.thread?.digest?.run !== undefined ||
+        request !== undefined ||
+        (root.thread?.replies ?? 0) > 0
+      : shared.allowed_actions.includes(action)
   return {
     stop: working && request?.can_cancel === true,
     resolve: !working && !resolved && may("resolve"),

@@ -6,16 +6,13 @@ import {
   type Call,
   type CallResult,
   Guard,
-  growthStep,
   type Hypothesis,
   type Mode,
-  stepContinued,
   toolPhase,
 } from "../src/guard"
 import { countClaim, doubtsTitleCause, findingOf } from "../src/guard/answer"
 import type { Streak } from "../src/guard/guard"
 import { callKey, canonicalJSON } from "../src/guard/key"
-import { movedForward } from "../src/guard/loop"
 import { usersText } from "../src/guard/text"
 import { readsData } from "../src/phase"
 import { type AgentSettings, agentSettings } from "../src/protocol"
@@ -38,12 +35,6 @@ type Cases = {
   count_claims: { match: string[]; no_match: string[] }
   title_causes: { name: string; title: string; text: string; want: boolean }[]
   conclusions: { input: Json; want: boolean }[]
-  proved: {
-    name: string
-    prev: Hypothesis[]
-    next: Hypothesis[]
-    want: boolean
-  }[]
   users_text: { reasons: string[]; want: string }[]
   data_reads: { yes: string[]; no: string[] }
 }
@@ -53,6 +44,7 @@ const writeTools = new Set(cases.write_tools)
 
 type Start = {
   mode: Mode
+  task?: string
   agent?: Partial<AgentSettings>
   window_calls?: number
   streak?: Streak
@@ -108,9 +100,11 @@ function callOf(c: StepCall): Call {
   }
 }
 
-function resultOf(r: StepResult): CallResult {
+function resultOf(r: StepResult, nth: number): CallResult {
   const content =
-    typeof r.content === "string" ? r.content : JSON.stringify(r.content ?? {})
+    typeof r.content === "string"
+      ? r.content
+      : JSON.stringify(r.content ?? { nth })
   return {
     isError: r.is_error ?? false,
     content,
@@ -158,6 +152,7 @@ function play(t: Trace): { got: unknown[]; want: unknown[] } {
     {
       mode: t.start.mode,
       agent,
+      ...(t.start.task === undefined ? {} : { task: t.start.task }),
       investigation: t.start.investigation ?? t.start.mode === "investigate",
       building: t.start.building ?? false,
     },
@@ -174,7 +169,7 @@ function play(t: Trace): { got: unknown[]; want: unknown[] } {
   }
   const settleWith = (at: number, i: number, step: Step) => {
     const made = calls[i]!
-    const settled = guard.settle(made.call, made.adm, resultOf(step.result!))
+    const settled = guard.settle(made.call, made.adm, resultOf(step.result!, i))
     if (step.settled !== undefined) {
       compare(
         at,
@@ -197,7 +192,6 @@ function play(t: Trace): { got: unknown[]; want: unknown[] } {
     if (step.settle !== undefined) settleWith(at, step.settle, step)
     for (const [key, value] of Object.entries(step.set ?? {})) {
       if (key === "window_calls") guard.state.window.calls = Number(value)
-      else if (key === "saved") guard.state.saved = Boolean(value)
       else throw new Error(`no setter for ${key}`)
     }
     if (step.call) {
@@ -222,7 +216,6 @@ function play(t: Trace): { got: unknown[]; want: unknown[] } {
       const wantUsage = (step.check["usage"] ?? {}) as Json
       const phases = (step.check["phase"] ?? {}) as Record<string, unknown>
       const fields: Json = {
-        limit: guard.limit(),
         stage: guard.stage(),
         streak: guard.state.streak,
         writes: guard.state.writes,
@@ -262,7 +255,7 @@ describe("result cards", () => {
     return Guard.create(
       {
         mode: "investigate",
-        agent: agentSettings.parse({ investigation_calls: 4 }),
+        agent: agentSettings.parse({}),
         task: "search",
         investigation: false,
         building: false,
@@ -270,27 +263,6 @@ describe("result cards", () => {
       phaseOf
     )
   }
-
-  test("the step cap is 4 whatever the setting says", () => {
-    for (const settings of [
-      { investigation_calls: 30 },
-      { investigation_calls: 2 },
-      { task_calls: { search: 9 } },
-      {},
-    ]) {
-      const guard = Guard.create(
-        {
-          mode: "investigate",
-          agent: agentSettings.parse(settings),
-          task: "search",
-          investigation: false,
-          building: false,
-        },
-        phaseOf
-      )
-      expect(guard.limit()).toBe(4)
-    }
-  })
 
   test("a turn may save several, each once", () => {
     const guard = searching()
@@ -314,6 +286,38 @@ describe("result cards", () => {
       guard.admit({ name: "save_answer", input: '{"markdown":"x"}' }).verdict
     ).toBe("dispatch")
   })
+
+  const built = { isError: false, content: "{}", settled: null }
+  const answerCall = { name: "save_answer", input: '{"markdown":"x"}' }
+
+  test("leave the run free to save its answer in a later turn", () => {
+    const guard = Guard.create(
+      {
+        mode: "create",
+        agent: agentSettings.parse({}),
+        investigation: false,
+        building: false,
+      },
+      phaseOf
+    )
+    guard.beginTurn({ saves: 1 })
+    const card = { name: "save_result", input: '{"query":"a"}' }
+    guard.settle(card, guard.admit(card), built)
+    guard.endTurn()
+    guard.beginTurn({ saves: 1 })
+    expect(guard.state.building).toBe(false)
+    expect(guard.admit(answerCall).verdict).toBe("dispatch")
+  })
+
+  test("differ from built panels, after which no answer can be saved", () => {
+    const guard = searching()
+    guard.beginTurn({ saves: 1 })
+    const panels = { name: "update_panels", input: '{"panels":[]}' }
+    guard.settle(panels, guard.admit(panels), built)
+    guard.endTurn()
+    guard.beginTurn({ saves: 1 })
+    expect(guard.admit(answerCall).verdict).toBe("refuse")
+  })
 })
 
 describe("a requester's conclude request", () => {
@@ -321,7 +325,7 @@ describe("a requester's conclude request", () => {
     const guard = Guard.create(
       {
         mode: "investigate",
-        agent: agentSettings.parse({ loop: true, investigation_calls: 12 }),
+        agent: agentSettings.parse({ loop: true }),
         investigation: true,
         building: false,
       },
@@ -360,78 +364,25 @@ describe("a requester's conclude request", () => {
   })
 })
 
-describe("a continued investigation", () => {
-  const investigation = (agent: Partial<AgentSettings>) =>
-    Guard.create(
-      {
-        mode: "investigate",
-        agent: agentSettings.parse(agent),
-        investigation: true,
-        building: false,
-      },
-      phaseOf
-    )
-
-  test("raises the loop's limit and ceiling to the calls made plus the extra ones", () => {
-    const guard = investigation({
-      loop: true,
-      investigation_calls: 12,
-      investigation_calls_max: 20,
-    })
-    guard.state.window.calls = 18
-    guard.state.streak = { kind: "generic", count: 2 }
-    guard.concludeNow()
-    expect(guard.continueWith(10)).toEqual({
-      from: 12,
-      to: 28,
-      ceiling: 28,
-      reads: 0,
-      hypotheses: [],
-    })
-    expect(guard.state.streak).toBeNull()
-    expect(guard.stage()).not.toBe("conclude")
-    expect(guard.usage()).toMatchObject({ call_limit: 28, call_ceiling: 28 })
-  })
-
-  test("raises a plain limit without a loop", () => {
-    const guard = investigation({ investigation_calls: 6 })
-    guard.state.window.calls = 6
-    expect(guard.continueWith(4)).toEqual({
-      from: 6,
-      to: 10,
-      ceiling: 10,
-      reads: 0,
-      hypotheses: [],
-    })
-    expect(guard.limit()).toBe(10)
-  })
-
-  test("only clears the stall when no calls are added", () => {
-    const guard = investigation({ loop: true })
-    expect(guard.continueWith(0)).toBeNull()
-  })
-
-  test("is described from numbers only", () => {
-    expect(stepContinued(10, 12, 28)).toBe(
-      "Continued with 10 more model calls: the budget went from 12 to 28"
-    )
-    expect(
-      growthStep({ from: 12, to: 15, ceiling: 30, reads: 1, hypotheses: ["a"] })
-    ).toBe(
-      "Budget raised from 12 to 15 after 1 read moved 1 hypothesis forward; the ceiling is 30"
-    )
-    expect(
-      growthStep({
-        from: 27,
-        to: 30,
-        ceiling: 30,
-        reads: 3,
-        hypotheses: ["a", "b"],
-      })
-    ).toBe(
-      "Budget raised from 27 to 30 after 3 reads moved 2 hypotheses forward; it is at its ceiling of 30"
-    )
-  })
+test("a continued investigation leaves the conclude stage and its rejections behind", () => {
+  const guard = Guard.create(
+    {
+      mode: "investigate",
+      agent: agentSettings.parse({ loop: true }),
+      investigation: true,
+      building: false,
+    },
+    phaseOf
+  )
+  guard.state.streak = { kind: "generic", count: 2 }
+  guard.concludeNow()
+  guard.continueRun()
+  expect(guard.state.streak).toBeNull()
+  expect(guard.stage()).toBe("orient")
+  guard.beginTurn({ saves: 0 })
+  expect(guard.admit({ name: "list_metrics", input: "{}" }).verdict).toBe(
+    "dispatch"
+  )
 })
 
 test("a snapshot is a copy the guard no longer changes", () => {
@@ -498,13 +449,6 @@ describe("what a finding claims", () => {
     })
   })
 })
-
-test.each(cases.proved.map((c) => [c.name, c] as const))(
-  "a ledger moves forward: %s",
-  (_, c) => {
-    expect(movedForward(c.prev, c.next).length > 0).toBe(c.want)
-  }
-)
 
 test.each(cases.users_text.map((c) => [c.want, c] as const))(
   "the reasons read %p",

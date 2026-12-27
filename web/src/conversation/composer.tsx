@@ -99,7 +99,13 @@ function recipientMark(model: ComposerModel): AuthorMarkModel | null {
 
 function recipientPicker(model: ComposerModel, full: boolean): ReactNode {
   if (model.responder.active) {
-    return <ResponderPicker state={model.responder} variant="line" />
+    return (
+      <ResponderPicker
+        state={model.responder}
+        field={model.field}
+        variant="line"
+      />
+    )
   }
   if (full || !model.flips.to) return undefined
   const toAgent = model.delivery.to === "agent"
@@ -539,7 +545,11 @@ function ComposerBox({
       aria-label={label}
       value={model.text}
       rows={full && !narrow ? rows : 1}
-      placeholder={model.messagePlaceholder ?? placeholder}
+      placeholder={
+        model.answering
+          ? placeholder
+          : (model.messagePlaceholder ?? placeholder)
+      }
       readOnly={model.pending}
       disabled={unavailable}
       aria-invalid={
@@ -651,12 +661,20 @@ function ComposerBox({
             {full ? null : mentionButton}
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
               {comment ? (
-                <CommentFooter ask={model.ask} onlyYou={onlyYou} />
+                <CommentFooter
+                  ask={model.ask}
+                  field={field}
+                  onlyYou={onlyYou}
+                />
               ) : narrow ? null : full &&
                 model.responder.active &&
                 model.responder.current === null &&
                 !queues ? (
-                <ResponderPicker state={model.responder} variant="line" />
+                <ResponderPicker
+                  state={model.responder}
+                  field={model.field}
+                  variant="line"
+                />
               ) : (
                 <RecipientLine
                   recipient={model.recipient}
@@ -664,7 +682,7 @@ function ComposerBox({
                   picker={recipientPicker(model, full)}
                   landing={model.landing}
                   onlyYou={
-                    full && model.landing !== null
+                    full && (model.landing !== null || model.responder.locked)
                       ? model.delivery.visibleTo === "me"
                       : null
                   }

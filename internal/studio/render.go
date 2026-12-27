@@ -20,8 +20,8 @@ func merge(row dbsqlc.Agent, p Patch) Input {
 		Tools:          row.Tools,
 		TellUserIDs:    row.TellUserIds,
 		TellTeamIDs:    row.TellTeamIds,
-		CostCapUSD:     &row.CostCapUsd,
-		MonthlyCapUSD:  &row.MonthlyCapUsd,
+		CostCapUSD:     LimitOf(floatPtr(row.CostCapUsd)),
+		MonthlyCapUSD:  LimitOf(floatPtr(row.MonthlyCapUsd)),
 	}
 	in.Model, in.Effort = textPtr(row.Model), textPtr(row.Effort)
 	if p.Name != nil {
@@ -51,10 +51,10 @@ func merge(row dbsqlc.Agent, p Patch) Input {
 	if p.Effort != nil {
 		in.Effort = p.Effort
 	}
-	if p.CostCapUSD != nil {
+	if p.CostCapUSD.Given {
 		in.CostCapUSD = p.CostCapUSD
 	}
-	if p.MonthlyCapUSD != nil {
+	if p.MonthlyCapUSD.Given {
 		in.MonthlyCapUSD = p.MonthlyCapUSD
 	}
 	return in
@@ -63,7 +63,7 @@ func merge(row dbsqlc.Agent, p Patch) Input {
 func storedOf(row dbsqlc.Agent) checked {
 	out := checked{
 		name: row.Name, instructions: row.Instructions.String, datasources: row.DatasourceUids, folders: row.FolderIds, tools: row.Tools,
-		tellUsers: row.TellUserIds, tellTeams: row.TellTeamIds, costCap: row.CostCapUsd, monthlyCap: row.MonthlyCapUsd,
+		tellUsers: row.TellUserIds, tellTeams: row.TellTeamIds, costCap: floatPtr(row.CostCapUsd), monthlyCap: floatPtr(row.MonthlyCapUsd),
 	}
 	out.model, out.effort = textPtr(row.Model), textPtr(row.Effort)
 	return out
@@ -91,8 +91,8 @@ func (c checked) differences(from checked) []string {
 		{"tell_team_ids", slices.Equal(c.tellTeams, from.tellTeams)},
 		{"model", equalText(c.model, from.model)},
 		{"effort", equalText(c.effort, from.effort)},
-		{"cost_cap_usd", c.costCap == from.costCap},
-		{"monthly_cap_usd", c.monthlyCap == from.monthlyCap},
+		{"cost_cap_usd", SameLimit(c.costCap, from.costCap)},
+		{"monthly_cap_usd", SameLimit(c.monthlyCap, from.monthlyCap)},
 	} {
 		if !f.same {
 			changed = append(changed, f.field)
@@ -119,6 +119,13 @@ func (s *Service) one(ctx context.Context, by auth.Principal, row dbsqlc.Agent) 
 	}
 	out[0].MayAsk = &may
 	return out[0], nil
+}
+
+func summaryOf(a Agent) Agent {
+	return Agent{
+		ID: a.ID, Name: a.Name, Owner: a.Owner, State: a.State, StateReason: a.StateReason, StateChangedAt: a.StateChangedAt,
+		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, AllowedActions: a.AllowedActions, MayAsk: a.MayAsk, Protocol: a.Protocol, Summary: true,
+	}
 }
 
 func uuidStrings(ids []pgtype.UUID) []string {
@@ -186,9 +193,9 @@ func (s *Service) render(ctx context.Context, by auth.Principal, rows []dbsqlc.A
 			Tools:          row.Tools,
 			Tell:           Tell{Users: named(row.TellUserIds, users), Teams: named(row.TellTeamIds, teams)},
 			Activation:     row.Activation,
-			CostCapUSD:     row.CostCapUsd,
-			MonthlyCapUSD:  row.MonthlyCapUsd,
-			SpentUSD:       spends[row.ID].spent,
+			CostCapUSD:     floatPtr(row.CostCapUsd),
+			MonthlyCapUSD:  floatPtr(row.MonthlyCapUsd),
+			SpentUSD:       spends[row.ID],
 			State:          state,
 			StateReason:    reason,
 			StateChangedAt: row.StateChangedAt.Time,

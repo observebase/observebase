@@ -121,123 +121,37 @@ export function stepHeight(pixels: number, direction: -1 | 1): number {
   return clampHeight(pixels + direction * keyHeightStep)
 }
 
-export type BlockChange = { width?: BlockWidth; height?: number | null }
-
-export type Draft = { order: string[]; changes: Record<string, BlockChange> }
-
-export function orderOf(blocks: readonly Block[]): string[] {
-  return blocks.toSorted((a, b) => a.position - b.position).map((b) => b.id)
-}
-
-export function moveBlock(
-  order: readonly string[],
-  id: string,
-  to: number
-): string[] {
-  const from = order.indexOf(id)
-  if (from === -1) return [...order]
-  const rest = order.filter((entry) => entry !== id)
-  rest.splice(Math.min(rest.length, Math.max(0, to)), 0, id)
-  return rest
-}
-
-export function stepBlock(
-  order: readonly string[],
-  id: string,
-  direction: -1 | 1
-): string[] {
-  const from = order.indexOf(id)
-  if (from === -1) return [...order]
-  return moveBlock(order, id, from + direction)
-}
-
-export type DropTarget = { id: string; after: boolean; sideBySide: boolean }
-
-export type BlockRect = {
-  id: string
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-export function dropTarget(
-  rects: readonly BlockRect[],
-  point: { x: number; y: number },
-  draggedId: string,
-  rowPixels: number
-): DropTarget | null {
-  const hit = rects.find(
-    (rect) =>
-      point.x >= rect.left &&
-      point.x <= rect.left + rect.width &&
-      point.y >= rect.top &&
-      point.y <= rect.top + rect.height
-  )
-  if (hit === undefined || hit.id === draggedId) return null
-  const sideBySide = hit.width < rowPixels * 0.95
-  const after = sideBySide
-    ? point.x > hit.left + hit.width / 2
-    : point.y > hit.top + hit.height / 2
-  return { id: hit.id, after, sideBySide }
-}
-
-export function placeBeside(
-  order: readonly string[],
-  id: string,
-  target: Pick<DropTarget, "id" | "after">
-): string[] {
-  if (id === target.id) return [...order]
-  const rest = order.filter((entry) => entry !== id)
-  const at = rest.indexOf(target.id)
-  if (at === -1) return [...order]
-  rest.splice(target.after ? at + 1 : at, 0, id)
-  return rest
-}
-
-export function applyDraft(blocks: readonly Block[], draft: Draft): Block[] {
-  const byId = new Map(blocks.map((block) => [block.id, block]))
-  const known = draft.order.filter((id) => byId.has(id))
-  const named = new Set(known)
-  const rest = orderOf(blocks).filter((id) => !named.has(id))
-  const ordered = [...known, ...rest].flatMap((id) => {
-    const block = byId.get(id)
-    return block === undefined ? [] : [block]
-  })
-  return ordered.map((block, position) => {
-    const id = block.id
-    const change = draft.changes[id]
-    return {
-      ...block,
-      position,
-      width: change?.width ?? block.width,
-      height: change?.height === undefined ? block.height : change.height,
-    }
-  })
-}
-
-export function arrangeBody(draft: Draft): {
-  blocks: { id: string; width?: BlockWidth; height?: number | null }[]
-} {
-  return {
-    blocks: draft.order.map((id) => ({ id, ...draft.changes[id] })),
-  }
-}
-
 const textTitleWords = 6
 const textTitleLength = 48
 const ellipsis = "\u2026"
 const thematicBreak = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/
+const htmlTag = /<\/?[a-z][^<>]*>/gi
+const escape = /\\([!-/:-@[-`{-~])/g
+const tableLine = /^\s*\|(.*)\|\s*$/
 const markersOnly = /^(?:(?:#{1,6}|>|[-*+]|\d+[.)])\s*)+$/
+
+function lineText(line: string): string {
+  const cells = tableLine.exec(line)?.[1]
+  const text =
+    cells === undefined ? line : cells.split("|").map(trimmed).join(", ")
+  return plainText(text.replace(htmlTag, "")).replace(escape, "$1").trim()
+}
+
+function trimmed(text: string): string {
+  return text.trim()
+}
 
 function textBlockTitle(markdown: unknown): string {
   if (typeof markdown !== "string") return "Text"
   const line = markdown
     .split("\n")
     .filter((entry) => !thematicBreak.test(entry))
-    .map((entry) => plainText(entry).trim())
+    .map(lineText)
     .find((entry) => entry !== "" && !markersOnly.test(entry))
-  if (line === undefined) return "Text"
+  return line === undefined ? "Text" : clippedTitle(line)
+}
+
+export function clippedTitle(line: string): string {
   const words = line.split(/\s+/)
   const clipped = Array.from(words.slice(0, textTitleWords).join(" "))
   if (clipped.length > textTitleLength) {
@@ -292,16 +206,6 @@ export function holdsAgentOutput(block: Block): boolean {
     block.created_by.run_id !== null ||
     block.created_by.origin === "mcp"
   )
-}
-
-export function nextBlockId(
-  blocks: readonly Block[],
-  removedId: string
-): string | null {
-  const sorted = blocks.toSorted((a, b) => a.position - b.position)
-  const index = sorted.findIndex((block) => block.id === removedId)
-  if (index === -1) return null
-  return sorted[index + 1]?.id ?? null
 }
 
 export function newPanelBody(

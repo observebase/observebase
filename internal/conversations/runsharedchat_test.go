@@ -73,22 +73,19 @@ func TestARunInACustomAgentsChatNamesTheAgentToWhoeverReadsItsChat(t *testing.T)
 	ada := w.user(t, "Ada", auth.RoleEditor, "sre")
 	eve := w.user(t, "Eve", auth.RoleEditor)
 	agent, chat := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.restricted(t, "SRE", "sre"), "Watcher"))
-	rec := w.api.do(t, "Ada", http.MethodPost, "/api/v1/chats/"+chat.String()+"/messages", `{"body":"What moved overnight?"}`)
-	wantStatus(t, rec, http.StatusCreated)
-	posted := decode[postedBody](t, rec)
-	if posted.Run == nil {
-		t.Fatalf("posted = %+v", posted)
-	}
+	wake := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body) VALUES (`+workspaceLiteral+`, $1, 'wake', 'agent', $2, 'Watcher', 'Woken by its schedule trigger') RETURNING id`, chat, agent).String()
+	run := w.uuid(t, `INSERT INTO runs (workspace_id, conversation_id, message_id, thread_id, kind, intent, requested_by_kind, requested_by_id, requested_by_name, origin, state, agent_id)
+		VALUES (`+workspaceLiteral+`, $1, $2, $2, 'ask', 'ask', 'user', $3, 'Ada', 'user', 'queued', $4) RETURNING id`, chat, id(t, wake), ada.ID, agent).String()
 
-	got, status := w.runPlace(t, "Ada", posted.Run.ID)
+	got, status := w.runPlace(t, "Ada", run)
 	if status != http.StatusOK {
 		t.Fatalf("Ada reads her run with %d", status)
 	}
 	shared := got.Request.SharedChat
-	if shared == nil || shared.ID != chat.String() || shared.ThreadID != posted.MessageID || shared.CustomAgentID == nil || *shared.CustomAgentID != agent.String() {
-		t.Errorf("the run's shared chat = %+v, want %s thread %s agent %s", shared, chat, posted.MessageID, agent)
+	if shared == nil || shared.ID != chat.String() || shared.ThreadID != wake || shared.CustomAgentID == nil || *shared.CustomAgentID != agent.String() {
+		t.Errorf("the run's shared chat = %+v, want %s thread %s agent %s", shared, chat, wake, agent)
 	}
-	if got, status := w.runPlace(t, "Eve", posted.Run.ID); status == http.StatusOK && got.Request.SharedChat != nil {
+	if got, status := w.runPlace(t, "Eve", run); status == http.StatusOK && got.Request.SharedChat != nil {
 		t.Errorf("Eve, who cannot read the agent's chat, sees it as %+v", got.Request.SharedChat)
 	}
 	if _, err := w.svc.SharedChatAgent(t.Context(), eve, chat); !errors.Is(err, revisions.ErrChatNotFound) {

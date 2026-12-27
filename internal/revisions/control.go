@@ -13,7 +13,6 @@ import (
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
-	"github.com/observebase/observebase/internal/events"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/llm/catalogue"
@@ -158,6 +157,7 @@ func factsOf(row Run, build buildState, by auth.Principal, mayStart, mayEdit boo
 	f.failure = FailureCode(row.FailureCode.String)
 	f.inChat = row.ChatID.Valid
 	f.system = row.RunOrigin == runOriginSystem
+	f.outsideWait = waitsOutside(row.State, row.AssignedKind)
 	return f
 }
 
@@ -213,16 +213,19 @@ func (c *startChecks) may(ctx context.Context, state State, source Source, ran R
 }
 
 func (s *Service) factsFor(ctx context.Context, row Run, build buildState, by auth.Principal) (runFacts, error) {
-	checks := s.newStartChecks(by)
-	mayStart, err := checks.may(ctx, State(row.State), SourceOf(row), targetOf(row))
+	return s.newStartChecks(by).factsFor(ctx, row, build)
+}
+
+func (c *startChecks) factsFor(ctx context.Context, row Run, build buildState) (runFacts, error) {
+	mayStart, err := c.may(ctx, State(row.State), SourceOf(row), targetOf(row))
 	if err != nil {
 		return runFacts{}, err
 	}
-	mayEdit, err := checks.mayEdit(ctx, State(row.State), row.DashboardID)
+	mayEdit, err := c.mayEdit(ctx, State(row.State), row.DashboardID)
 	if err != nil {
 		return runFacts{}, err
 	}
-	return factsOf(row, build, by, mayStart && s.viewOf(ctx, row, by) == viewFull, mayEdit), nil
+	return factsOf(row, build, c.by, mayStart && c.service.viewOf(ctx, row, c.by) == viewFull, mayEdit), nil
 }
 
 func (s *Service) continueBlocker(ctx context.Context, row Run, by auth.Principal) error {
@@ -290,93 +293,24 @@ func (s *Service) controlledRow(ctx context.Context, id pgtype.UUID, by auth.Pri
 	return row, nil
 }
 
-func canceledOrFinished(row Run) (Run, error) {
-	if State(row.State) == StateCanceled || State(row.State) == StateCanceling {
-		return row, nil
-	}
-	return Run{}, ErrRequestFinished
-}
-
-func (s *Service) Cancel(ctx context.Context, id pgtype.UUID, by auth.Principal) (Run, error) {
-	row, err := s.controlledRow(ctx, id, by, ActionCancel)
-	if err != nil {
-		return Run{}, err
-	}
-	if !slices.Contains(allowedActions(factsOf(row, buildState{}, by, false, true)), ActionCancel) {
-		return s.canceledOrRefused(ctx, row, by)
-	}
-	requesterID, err := db.ParseUUID(by.ID)
-	if err != nil {
-		return Run{}, fmt.Errorf("requester id: %w", err)
-	}
-	var out Run
-	var endedWithNoWorker bool
-	err = s.db.InTxWithSavepoints(ctx, func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
-		locked, err := q.LockRunToCancel(ctx, dbsqlc.LockRunToCancelParams{ID: row.ID, FromStates: RunMachine.From(ActionCancel)})
-		if errors.Is(err, pgx.ErrNoRows) {
-			current, err := LoadRun(ctx, q, row.ID)
-			if err != nil {
-				return fmt.Errorf("get agent request: %w", err)
-			}
-			out, err = canceledOrFinished(current)
-			return err
-		}
-		if err != nil {
-			return fmt.Errorf("cancel agent request: %w", err)
-		}
-		if err := q.RequestRunCancel(ctx, dbsqlc.RequestRunCancelParams{
-			ID: row.ID, ByKind: string(by.Kind), ByID: requesterID, ByName: by.Name, FirstRequest: locked.FirstRequest, Finishes: locked.Finishes,
-		}); err != nil {
-			return fmt.Errorf("cancel agent request: %w", err)
-		}
-		if !locked.Finishes {
-			out, err = askedToStop(ctx, q, row.ID)
-			return err
-		}
-		ended, err := endRuns(ctx, q, []pgtype.UUID{row.ID}, StateCanceled, CanceledMessage, FailureCanceled, nil)
-		if err != nil {
-			return err
-		}
-		out = ended[0]
-		if out.State == locked.PriorState {
-			return nil
-		}
-		endedWithNoWorker = endedHeldByNoWorker(locked.PriorState, out)
-		return s.recordEnded(ctx, q, savepoint, out, ActionCancel)
-	})
-	if errors.Is(err, ErrRequestFinished) {
-		return Run{}, s.refusalNow(ctx, row.ID, by, ActionCancel, "")
-	}
-	if err != nil {
-		return Run{}, err
-	}
-	if endedWithNoWorker && s.heldTasks != nil {
-		s.heldTasks.CancelHeldTask(ctx, out)
-	}
-	return out, nil
-}
-
-func askedToStop(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID) (Run, error) {
-	run, err := LoadRun(ctx, q, id)
-	if err != nil {
-		return Run{}, err
-	}
-	return run, events.NotifyRunChanged(ctx, q, run.ID.String())
-}
-
 func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principal) (Run, error) {
 	row, err := s.controlledRow(ctx, id, by, ActionConclude)
 	if err != nil {
 		return Run{}, err
 	}
 	if State(row.State) == StateFailed && SourceOf(row) == SourceInvestigate {
-		return s.continueInvestigation(ctx, row, by, ActionConclude, continuation{conclude: true, extraCalls: ConcludeExtraCalls})
+		return s.continueInvestigation(ctx, row, by, ActionConclude, continuation{conclude: true})
 	}
 	if State(row.State) == StateRunning && row.ConcludeRequestedAt.Valid {
 		return row, nil
 	}
 	if !slices.Contains(allowedActions(factsOf(row, buildState{}, by, false, true)), ActionConclude) {
 		return Run{}, s.refusalNow(ctx, row.ID, by, ActionConclude, "")
+	}
+	if State(row.State) == StateInputRequired {
+		if err := s.refuseWhileUnavailable(ctx, row.ID); err != nil {
+			return Run{}, err
+		}
 	}
 	var concluding Run
 	err = s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
@@ -385,6 +319,9 @@ func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principa
 			return err
 		}
 		if concluding, err = LoadRun(ctx, q, asked); err != nil {
+			return err
+		}
+		if concluding, err = withdrawToConclude(ctx, q, concluding); err != nil {
 			return err
 		}
 		return recordRunChange(ctx, q, asked, "run.conclude")
@@ -398,31 +335,13 @@ func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principa
 	return concluding, nil
 }
 
-func (s *Service) canceledOrRefused(ctx context.Context, row Run, by auth.Principal) (Run, error) {
-	out, err := canceledOrFinished(row)
-	if err != nil {
-		return Run{}, s.refusalNow(ctx, row.ID, by, ActionCancel, "")
-	}
-	return out, nil
-}
-
 func (s *Service) Continue(ctx context.Context, id pgtype.UUID, by auth.Principal, note string) (Run, error) {
-	return s.ContinueWith(ctx, id, by, note, 0)
-}
-
-func (s *Service) ContinueWith(ctx context.Context, id pgtype.UUID, by auth.Principal, note string, extraCalls int) (Run, error) {
 	row, err := s.controlledRow(ctx, id, by, ActionContinue)
 	if err != nil {
 		return Run{}, err
 	}
 	if SourceOf(row) == SourceInvestigate {
-		if extraCalls <= 0 {
-			extraCalls = MaxExtraCalls
-		}
-		return s.continueInvestigation(ctx, row, by, ActionContinue, continuation{note: note, extraCalls: min(extraCalls, MaxExtraCalls)})
-	}
-	if extraCalls > 0 {
-		return Run{}, ErrExtraCallsNotInvestigation
+		return s.continueInvestigation(ctx, row, by, ActionContinue, continuation{note: note})
 	}
 	return s.continueBuild(ctx, row, by, note)
 }
@@ -516,10 +435,9 @@ func (s *Service) Resume(ctx context.Context, id pgtype.UUID, by auth.Principal,
 }
 
 type continuation struct {
-	from       pgtype.UUID
-	note       string
-	extraCalls int
-	conclude   bool
+	from     pgtype.UUID
+	note     string
+	conclude bool
 }
 
 func (s *Service) continueInvestigation(ctx context.Context, row Run, by auth.Principal, a Action, cont continuation) (Run, error) {
@@ -639,7 +557,6 @@ func (s *Service) resubmit(ctx context.Context, row Run, by auth.Principal, assi
 			RetriesID:        retries,
 			ContinuesID:      cont.from,
 			ContinueNote:     cont.note,
-			ExtraCalls:       cont.extraCalls,
 			Conclude:         cont.conclude,
 
 			Assignee:        assignee,
@@ -691,7 +608,9 @@ func (s *Service) againScope(ctx context.Context, by auth.Principal, row Run) (c
 			return ctx, err
 		}
 	}
-	ctx = withChoice(ctx, catalogue.Choice{Model: row.Model.String, Effort: row.Effort.String}, nil)
+	asked := askedAgentOf(ctx)
+	model, effort := asked.choice(&row.Model.String, &row.Effort.String)
+	ctx = withChoice(ctx, catalogue.Choice{Model: nameOf(model), Effort: nameOf(effort)}, nil)
 	refs, _, err := s.checkContext(withRowSubject(ctx, row), by, decodeContext(row.Input.Context), true)
 	if err != nil {
 		return ctx, err
@@ -699,7 +618,20 @@ func (s *Service) againScope(ctx context.Context, by auth.Principal, row Run) (c
 	if len(refs) > 0 {
 		ctx = WithContext(ctx, refs)
 	}
-	return WithScope(ctx, RunScopeOf(row)), nil
+	scope := RunScopeOf(row)
+	if asked != nil {
+		if scope, err = scope.forAgent(ctx, *asked); err != nil {
+			return ctx, err
+		}
+	}
+	return WithScope(ctx, scope), nil
+}
+
+func nameOf(chosen *string) string {
+	if chosen == nil {
+		return ""
+	}
+	return *chosen
 }
 
 func withRowSubject(ctx context.Context, row Run) context.Context {

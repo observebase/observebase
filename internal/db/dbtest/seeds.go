@@ -69,6 +69,10 @@ var coreSeeds = []Seed{
 		VALUES (` + ws + `, 'query', '{}', 'user', ` + user + `, 'Seed', 'viewer')`},
 	{"observation_blocks", `INSERT INTO observation_blocks (workspace_id, observation_id, kind, position, body, created_by_kind, created_by_id, created_by_name)
 		VALUES (` + ws + `, ` + its("observations") + `, 'text', 0, '{}', 'user', ` + user + `, 'Seed')`},
+	{"observation_block_versions", `INSERT INTO observation_block_versions (workspace_id, observation_id, block_id, version, kind, state, body, position, width, agent_text, author_kind, author_id, author_name)
+		VALUES (` + ws + `, ` + its("observations") + `, ` + its("observation_blocks") + `, 1, 'text', 'live', '{}', 0, 'full', false, 'user', ` + user + `, 'Seed')`},
+	{"observation_suggestions", `INSERT INTO observation_suggestions (workspace_id, observation_id, block_id, base_version, kind, action, agent_text, author_kind, author_id, author_name)
+		VALUES (` + ws + `, ` + its("observations") + `, ` + its("observation_blocks") + `, 1, 'text', 'remove', false, 'user', ` + user + `, 'Seed')`},
 	{"answers", `INSERT INTO answers (workspace_id, answer_id, run_id, title, markdown, time_from, time_to, created_by_kind, created_by_id, created_by_name)
 		VALUES (` + ws + `, ` + its("runs") + `, ` + its("runs") + `, 'Seed', 'Seed', now() - interval '1 hour', now(), 'user', ` + user + `, 'Seed')`},
 	{"folder_permissions", `INSERT INTO folder_permissions (workspace_id, folder_id, user_id, level) VALUES (` + ws + `, ` + its("folders") + `, ` + user + `, 'view')`},
@@ -132,6 +136,7 @@ var coreSeeds = []Seed{
 	{"team_members", `INSERT INTO team_members (workspace_id, team_id, user_id) VALUES (` + ws + `, ` + its("teams") + `, ` + user + `)`},
 	{"run_events", `INSERT INTO run_events (workspace_id, run_id, seq, kind) VALUES (` + ws + `, ` + its("runs") + `, 1, 'step')`},
 	{"run_outputs", `INSERT INTO run_outputs (workspace_id, run_id, seq, kind) VALUES (` + ws + `, ` + its("runs") + `, 1, 'result')`},
+	{"run_questions", `INSERT INTO run_questions (workspace_id, run_id, questions, expires_at) VALUES (` + ws + `, ` + its("runs") + `, '[]', now() + interval '7 days')`},
 	{"run_drafts", `INSERT INTO run_drafts (workspace_id, run_id, kind, body) VALUES (` + ws + `, ` + its("runs") + `, 'build', '{"spec": {}}')`},
 	{"run_texts", `INSERT INTO run_texts (workspace_id, run_id, claim_epoch, ends_at, text) VALUES (` + ws + `, ` + its("runs") + `, 1, 4, 'Seed')`},
 	{"message_reactions", `INSERT INTO message_reactions (workspace_id, message_id, actor_kind, actor_id, actor_name, emoji)

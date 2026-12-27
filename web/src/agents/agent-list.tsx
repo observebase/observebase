@@ -52,7 +52,7 @@ import {
   usePauseCustomAgent,
   useResumeAllCustomAgents,
   useResumeCustomAgent,
-  type CustomAgent,
+  type CustomAgentSummary,
 } from "@/studio/queries"
 import { DeleteAgentDialog } from "@/studio/delete-agent"
 import { RunNowButton } from "@/studio/run-now-button"
@@ -83,7 +83,7 @@ import {
 import { AgentStateLabel } from "./agent-state"
 import { agentListPageQuery, type AgentListItem } from "./queries"
 
-const noCustomAgents: CustomAgent[] = []
+const noCustomAgents: CustomAgentSummary[] = []
 
 const all = "all"
 
@@ -262,7 +262,7 @@ const lastRunShownFrom = ownerShownFrom + widths.lastRun
 const monthShownFrom = lastRunShownFrom + widths.month
 
 export function agentColumns(
-  savedById: ReadonlyMap<string, CustomAgent>,
+  savedById: ReadonlyMap<string, CustomAgentSummary>,
   folderTitle: (id: string) => string,
   studio: boolean,
   narrow: boolean
@@ -313,7 +313,7 @@ export function agentColumns(
       hideBelow: lastRunShownFrom,
       autoHeight: true,
       cell: (row) =>
-        row.last_run === null ? (
+        row.last_run === undefined ? null : row.last_run === null ? (
           <span className="text-muted-foreground">None yet</span>
         ) : (
           <span className="flex flex-col py-1.5">
@@ -423,10 +423,19 @@ function MonthCell({ row }: { row: AgentListItem }) {
   switch (spend.kind) {
     case "none":
       return <span className="text-muted-foreground">No cap</span>
+    case "hidden":
+      return null
     case "unknown":
       return <span className="text-muted-foreground">Unknown</span>
     case "spent":
-      if (spend.cap === null) return <span>{usdText(spend.spent)}</span>
+      if (spend.cap === null) {
+        return (
+          <span className="text-xs whitespace-nowrap">
+            <span className="font-medium">{usdText(spend.spent)}</span>
+            <span className="text-muted-foreground">, no limit</span>
+          </span>
+        )
+      }
       return (
         <span className="flex w-full max-w-[140px] flex-col gap-1">
           <span className="text-xs whitespace-nowrap">
@@ -462,7 +471,7 @@ function RowActions({
 }: {
   row: AgentListItem
   link: RowLink
-  saved: CustomAgent | null
+  saved: CustomAgentSummary | null
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const offersMcp = useServerOffers().mcp_server
@@ -612,7 +621,7 @@ function FilterSelect<T extends string>({
   )
 }
 
-function PausedByAdmin({ agents }: { agents: readonly CustomAgent[] }) {
+function PausedByAdmin({ agents }: { agents: readonly CustomAgentSummary[] }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const resumeAll = useResumeAllCustomAgents()
   const held = agents.filter((agent) => agent.state === "paused_admin")
@@ -649,7 +658,7 @@ function PausedByAdmin({ agents }: { agents: readonly CustomAgent[] }) {
   )
 }
 
-function PauseAll({ agents }: { agents: readonly CustomAgent[] }) {
+function PauseAll({ agents }: { agents: readonly CustomAgentSummary[] }) {
   const pauseAll = usePauseAllCustomAgents()
   const pausing = agents.filter(
     (agent) => agent.state === "active" || agent.state === "paused_budget"

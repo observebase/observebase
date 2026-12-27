@@ -29,7 +29,7 @@ func placeRun(ctx context.Context, q *dbsqlc.Queries, p newRun, id, requesterID 
 		thread, err := placeChatTurn(ctx, q, p, origin, message)
 		return runPlace{conversation: p.chat, message: message, thread: thread}, err
 	case posted:
-		message, thread, err := insertPost(ctx, q, post, p, origin, requesterID)
+		message, thread, err := insertPost(ctx, q, post, p, origin)
 		return runPlace{conversation: post.ConversationID, message: message, thread: thread}, err
 	case p.thread.conversation.Valid:
 		return runPlace{conversation: p.thread.conversation, message: p.thread.message, thread: p.thread.id}, nil
@@ -52,9 +52,19 @@ func rerunQuestion(ctx context.Context, q *dbsqlc.Queries, p newRun) (pgtype.UUI
 	return first.MessageID, true, nil
 }
 
+func placedKind(p newRun) place.Kind {
+	if p.kind == runKindBuild && !p.input.BuildNew && !p.continues.Valid {
+		return place.KindAsk
+	}
+	return place.Kind(p.kind)
+}
+
 func placeChatTurn(ctx context.Context, q *dbsqlc.Queries, p newRun, origin string, message pgtype.UUID) (pgtype.UUID, error) {
+	if p.started != nil {
+		return message, nil
+	}
 	req := place.Request{
-		Kind:       place.Kind(p.kind),
+		Kind:       placedKind(p),
 		Intent:     place.Intent(p.intent),
 		Origin:     place.Origin(origin),
 		Visibility: place.Private,

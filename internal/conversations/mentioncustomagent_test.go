@@ -2,6 +2,7 @@ package conversations_test
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -15,13 +16,10 @@ func savedToken(name string, agent pgtype.UUID) string {
 	return `@[` + name + `](agent:` + agent.String() + `)`
 }
 
-func (w *world) wantNoCustomAgentRuns(t *testing.T, agent pgtype.UUID) {
+func (w *world) wantQuestionsOnlyInTheSpend(t *testing.T, agent pgtype.UUID, questions int) {
 	t.Helper()
-	if held := w.heldByCustomAgent(t, agent); held != 0 {
-		t.Errorf("the custom agent's budget holds %v for runs billed to Observer", held)
-	}
-	if n := w.count(t, `SELECT count(*) FROM runs WHERE agent_id = $1`, agent); n != 0 {
-		t.Errorf("the custom agent's own runs hold %d picked runs", n)
+	if billed := w.runsBilledTo(t, agent); billed != strconv.Itoa(questions) {
+		t.Errorf("%s runs are billed to the custom agent for %d questions", billed, questions)
 	}
 	listed, err := w.db.Queries().ListCustomAgentRuns(t.Context(), dbsqlc.ListCustomAgentRunsParams{AgentID: agent, RowLimit: 10})
 	if err != nil {
@@ -36,7 +34,7 @@ func (w *world) wantNoCustomAgentRuns(t *testing.T, agent pgtype.UUID) {
 	}
 }
 
-func TestACustomAgentMentionedInACommentThreadAnswersAsTheWriterIsBilledToObserverAndStaysTheThreadsAgent(t *testing.T) {
+func TestACustomAgentMentionedInACommentThreadAnswersAsTheWriterIsBilledToItselfAndStaysTheThreadsAgent(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -80,7 +78,7 @@ func TestACustomAgentMentionedInACommentThreadAnswersAsTheWriterIsBilledToObserv
 	if everyone.Message.Run != nil || everyone.Thread.Agent == nil || everyone.Thread.Agent.State != "off" {
 		t.Errorf("a message to everyone = %+v %+v", everyone.Message, everyone.Thread.Agent)
 	}
-	w.wantNoCustomAgentRuns(t, saved)
+	w.wantQuestionsOnlyInTheSpend(t, saved, 2)
 }
 
 func TestACustomAgentPickedInASharedChatOrMentionedInAPageDiscussionIsAskedAsTheWriter(t *testing.T) {
@@ -108,7 +106,7 @@ func TestACustomAgentPickedInASharedChatOrMentionedInAPageDiscussionIsAskedAsThe
 	responder := func() string {
 		return w.text(t, `SELECT coalesce(m.agent_id::text, '-') FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.observation_id = $1 AND c.visibility = 'shared' AND m.kind = 'page'`, observation)
 	}
-	page := w.open(t, "ed", `{"target":"observation:`+observation.String()+`","body":"`+savedToken("Watcher", saved)+` what broke?"}`)
+	page := w.reply(t, "ed", w.pageRoot(t, ed, observation), `{"body":"`+savedToken("Watcher", saved)+` what broke?"}`)
 	if page.Message.Run == nil || page.Message.RunRefusal != nil {
 		t.Fatalf("page = %+v", page.Message)
 	}
@@ -123,10 +121,10 @@ func TestACustomAgentPickedInASharedChatOrMentionedInAPageDiscussionIsAskedAsThe
 	if again.Message.Run == nil {
 		t.Errorf("a plain reply in the page discussion = %+v", again.Message)
 	}
-	w.wantNoCustomAgentRuns(t, saved)
+	w.wantQuestionsOnlyInTheSpend(t, saved, 3)
 }
 
-func TestACustomAgentTheWriterMayNotRunOrThatIsPausedIsRefusedInASharedChat(t *testing.T) {
+func TestEveryMemberAsksACustomAgentInASharedChatUntilItIsPaused(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -142,8 +140,9 @@ func TestACustomAgentTheWriterMayNotRunOrThatIsPausedIsRefusedInASharedChat(t *t
 	chat := w.uuid(t, `SELECT conversation_id FROM messages WHERE id = $1`, id(t, opened.Message.ID)).String()
 	pick := `{"body":"hi","agent":{"kind":"custom","id":"` + mine.String() + `"}}`
 
-	wantError(t, w.api.do(t, "bo", http.MethodPost, threads, body(mine)), http.StatusUnprocessableEntity, "invalid_mention", "")
-	wantCode(t, w, "bo", "/api/v1/chats/"+chat+"/messages", pick, http.StatusUnprocessableEntity, "invalid_responder")
+	if byMember := w.open(t, "bo", body(mine)); byMember.Message.Run == nil {
+		t.Errorf("a member's mention of a custom agent = %+v", byMember.Message)
+	}
 	if byAdmin := w.open(t, "ada", body(mine)); byAdmin.Message.Run == nil {
 		t.Errorf("an Admin's mention of a custom agent = %+v", byAdmin.Message)
 	}
@@ -181,7 +180,7 @@ func TestAnotherReaderRepliesInAStickyCustomAgentThreadWithTheirOwnAccess(t *tes
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
 	ada := w.user(t, "ada", auth.RoleAdmin)
-	w.user(t, "bo", auth.RoleEditor)
+	bo := w.user(t, "bo", auth.RoleEditor)
 	board := w.dashboard(t, ed, w.general, "Checkout")
 	saved := w.agentOfKind(t, ed, bylineCase{kind: "custom", agent: "Watcher"})
 	first := w.open(t, "ed", `{"target":"dashboard:`+board.String()+`","body":"`+savedToken("Watcher", saved)+` why is it slow?"}`)
@@ -195,16 +194,13 @@ func TestAnotherReaderRepliesInAStickyCustomAgentThreadWithTheirOwnAccess(t *tes
 	}
 	w.wantPickedRun(t, byAda.Message.Run.ID, saved, ada)
 
-	runs := w.count(t, `SELECT count(*) FROM runs`)
 	byBo := w.reply(t, "bo", first.Thread.ID, `{"body":"and the errors?"}`)
-	if byBo.Message.Run != nil || byBo.Message.RunRefusal == nil || byBo.Message.RunRefusal.Code != "agent_not_yours" {
-		t.Errorf("a reply from someone who may not run the agent = %+v", byBo.Message)
+	if byBo.Message.Run == nil || byBo.Message.RunRefusal != nil {
+		t.Fatalf("another member's plain reply = %+v", byBo.Message)
 	}
+	w.wantPickedRun(t, byBo.Message.Run.ID, saved, bo)
 	if a := byBo.Thread.Agent; a == nil || a.Kind != "custom" || a.ID == nil || *a.ID != saved.String() || a.State != "following" {
 		t.Errorf("the thread's agent after bo's reply = %+v", a)
-	}
-	if got := w.count(t, `SELECT count(*) FROM runs`); got != runs {
-		t.Errorf("runs = %d after bo's reply, want %d", got, runs)
 	}
 }
 

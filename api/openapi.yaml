@@ -401,6 +401,8 @@ paths:
     $ref: "./paths/runs.yaml#/runs-id-cancel"
   /runs/{id}/conclude:
     $ref: "./paths/runs.yaml#/runs-id-conclude"
+  /runs/{id}/question/answer:
+    $ref: "./paths/runs.yaml#/runs-id-question-answer"
   /runs/{id}/continue:
     $ref: "./paths/runs.yaml#/runs-id-continue"
   /runs/{id}/resume:
@@ -413,6 +415,8 @@ paths:
     $ref: "./paths/runs.yaml#/runs-id-build-save"
   /runs/{id}/observation:
     $ref: "./paths/runs.yaml#/runs-id-observation"
+  /runs/{id}/proposal:
+    $ref: "./paths/runs.yaml#/runs-id-proposal"
   /runs/{id}/answer:
     $ref: "./paths/answer.yaml#/runs-id-answer"
   /runs/{id}/answer/dashboard:
@@ -439,6 +443,8 @@ paths:
     $ref: "./paths/observations.yaml#/observations-id-blocks"
   /observations/{id}/blocks/preview:
     $ref: "./paths/observations.yaml#/observations-id-blocks-preview"
+  /observations/{id}/edits:
+    $ref: "./paths/observation-edits.yaml#/observations-id-edits"
   /observations/{id}/layout:
     $ref: "./paths/observations.yaml#/observations-id-layout"
   /blocks/{id}:
@@ -451,6 +457,10 @@ paths:
     $ref: "./paths/observations.yaml#/blocks-id-dashboard"
   /blocks/{id}/keep:
     $ref: "./paths/observations.yaml#/blocks-id-keep"
+  /blocks/{id}/restore:
+    $ref: "./paths/observation-history.yaml#/blocks-id-restore"
+  /blocks/{id}/suggestions:
+    $ref: "./paths/observation-suggestions.yaml#/blocks-id-suggestions"
   /blocks/{id}/discard:
     $ref: "./paths/observations.yaml#/blocks-id-discard"
   /blocks/{id}/data:
@@ -465,6 +475,18 @@ paths:
     $ref: "./paths/observation-postmortem.yaml#/observations-id-postmortem-draft"
   /observations/{id}/timeline:
     $ref: "./paths/observation-timeline.yaml#/observations-id-timeline"
+  /observations/{id}/history:
+    $ref: "./paths/observation-history.yaml#/observations-id-history"
+  /observations/{id}/suggestions:
+    $ref: "./paths/observation-suggestions.yaml#/observations-id-suggestions"
+  /suggestions/{id}/accept:
+    $ref: "./paths/observation-suggestions.yaml#/suggestions-id-accept"
+  /suggestions/{id}/reject:
+    $ref: "./paths/observation-suggestions.yaml#/suggestions-id-reject"
+  /suggestions/{id}/withdraw:
+    $ref: "./paths/observation-suggestions.yaml#/suggestions-id-withdraw"
+  /observations/{id}/history/restore:
+    $ref: "./paths/observation-history.yaml#/observations-id-history-restore"
   /observations/{id}/rcas:
     $ref: "./paths/rcas.yaml#/observations-id-rcas"
   /observations/{id}/rcas/{revision}:
@@ -730,6 +752,10 @@ components:
           type: string
         code:
           type: string
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         state:
           type: string
           description: The state of the object, when the refusal depends on it.
@@ -800,6 +826,10 @@ components:
           type: string
         code:
           type: string
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         issues:
           type: array
           items:
@@ -1963,7 +1993,9 @@ components:
     AgentListItem:
       type: object
       additionalProperties: false
-      required: [id, kind, name, state, owner, last_run, month_cost_usd, month_unpriced_runs, monthly_cap_usd, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
+      description: >-
+        `last_run`, `month_cost_usd`, `month_unpriced_runs` and `monthly_cap_usd` are left out of a custom agent whose observation the caller can't view, unless they own it or are an Admin.
+      required: [id, kind, name, state, owner, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
       properties:
         id:
           type: string
@@ -2024,7 +2056,7 @@ components:
         monthly_cap_usd:
           type: number
           nullable: true
-          description: The monthly budget of a custom or A2A agent.
+          description: The monthly budget of a custom or A2A agent. Null when it has none.
         triggers:
           type: array
           maxItems: 3
@@ -2093,7 +2125,8 @@ components:
     AgentListTrigger:
       type: object
       additionalProperties: false
-      required: [kind, event, rule, schedule]
+      description: "`event` and `rule` are left out when the caller can't view the agent's observation, unless they own the agent or are an Admin."
+      required: [kind, schedule]
       properties:
         kind:
           type: string
@@ -4041,6 +4074,10 @@ components:
         code:
           type: string
           enum: [restricted_content]
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         datasource:
           type: string
           description: The uid of the Admins-only datasource the content reads.
@@ -4540,13 +4577,13 @@ components:
               type: boolean
     ActivityType:
       type: string
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, action_request.opened, action_request.approval_added, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, home_dashboard.set, home_dashboard.cleared, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, action_request.opened, action_request.approval_added, action_request.approved, action_request.rejected, action_request.expired, action_request.succeeded, action_request.failed, action_request.unknown, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.change_suggested, observation.change_rejected, observation.change_withdrawn, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled, custom_agent.created, custom_agent.updated, custom_agent.paused, custom_agent.resumed, custom_agent.woke, custom_agent.wake_refused, custom_agent.found, user.role_changed, user.signed_out_everywhere, user.invited, user.invite_updated, user.invite_withdrawn, user.provisioned, user.identity_changed, user.deactivated, user.reactivated, user.removed, service_account.created, service_account.updated, service_account.deleted, service_account.key_created, service_account.key_updated, service_account.key_revoked, webhook.created, webhook.updated, webhook.secret_rotated, webhook.deleted, mcp_client.connected, mcp_client.disconnected, outbound_domain.added, outbound_domain.removed, grafana_connection.created, grafana_connection.updated, grafana_connection.deleted, datasource.created, datasource.updated, datasource.audience_changed, datasource.deleted]
     WakingActivityType:
       type: string
       description: >-
         The activity types an event trigger can read.
         Administrative, `home_dashboard.` and `custom_agent.` types never wake an agent.
-      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
+      enum: [dashboard.created, dashboard.version_created, dashboard.restored, dashboard.moved, dashboard.deleted, dashboard.undeleted, folder.created, folder.renamed, annotation.created, annotation.updated, annotation.deleted, finding.created, alert.opened, alert.resolved, alert.verdict_given, alert.recovery_checked, saved_search.created, saved_search.updated, saved_search.moved, saved_search.deleted, service.created, service.updated, service.deleted, observation.created, observation.updated, observation.moved, observation.deleted, observation.undeleted, observation.resolved, observation.reopened, observation.published, observation.rca_withdrawn, observation.rca_undeleted, observation.block_added, observation.block_updated, observation.block_kept, observation.block_discarded, observation.block_removed, observation.version_restored, observation.change_suggested, observation.change_rejected, observation.change_withdrawn, observation.follow_up_changed, proposal.opened, proposal.updated, proposal.merged, proposal.discarded, knowledge.created, knowledge.updated, knowledge.deleted, thread.opened, thread.replied, thread.edited, thread.deleted, thread.resolved, thread.reopened, thread.mentioned, run.queued, run.started, run.succeeded, run.failed, run.canceled, run.canceling, run.released, run.kept, run.input_requested, public_link.created, public_link.updated, public_link.revoked, access_request.opened, access_request.granted, datasource_access.requested, datasource_access.granted, datasource_access.declined, datasource_access.canceled]
     ActivityEvent:
       type: object
       additionalProperties: false
@@ -4739,7 +4776,7 @@ components:
         reason:
           type: string
           nullable: true
-          enum: [proposal, requested_block, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding]
+          enum: [proposal, requested_block, suggested_change, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding, question]
           description: Why the event is in the inbox. Null in the `everything` view for an event without a reason.
         unread:
           type: boolean
@@ -6470,6 +6507,11 @@ components:
           description: One entry for each emoji, in the order of first use.
           items:
             $ref: "#/components/schemas/Reaction"
+        question:
+          allOf:
+            - $ref: "#/components/schemas/RunQuestion"
+          nullable: true
+          description: What the agent asks in this message. Null on any other message.
     ThreadPage:
       type: object
       additionalProperties: false
@@ -6531,6 +6573,46 @@ components:
               name:
                 type: string
                 description: The user's name, or their email address without one.
+    ThreadStatusEnvelope:
+      anyOf:
+        - $ref: "#/components/schemas/ThreadEnvelope"
+        - $ref: "#/components/schemas/OwnChatThreadEnvelope"
+    OwnChatThreadEnvelope:
+      type: object
+      additionalProperties: false
+      required: [thread]
+      properties:
+        thread:
+          type: object
+          additionalProperties: false
+          required: [id, chat_id, status, allowed_actions, resolved_at, resolved_actor]
+          description: A thread of the caller's private chat.
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Also the id of the message that opens the thread.
+            chat_id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [open, resolved]
+            allowed_actions:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                enum: [reply, resolve, reopen]
+            resolved_at:
+              type: string
+              format: date-time
+              nullable: true
+            resolved_actor:
+              nullable: true
+              allOf:
+                - $ref: "#/components/schemas/Actor"
+              description: Null while the thread is open.
     ThreadEnvelope:
       type: object
       additionalProperties: false
@@ -6840,6 +6922,10 @@ components:
           type: string
         code:
           type: string
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         ref:
           type: string
           description: The query that failed, when one query's run failed.
@@ -7818,7 +7904,8 @@ components:
       enum: [queued, running, canceling, input_required, succeeded, failed, canceled]
       description: >-
         Where the run is in its life.
-        `canceling` waits for its worker to stop, and `input_required` for an answer to an A2A agent's question in the thread.
+        `canceling` waits for its worker to stop, and `input_required` for a person's answer to the agent's question.
+        See the run's `question`.
         See https://docs.observebase.com/reference/states/.
     RunStatus:
       type: string
@@ -7974,7 +8061,7 @@ components:
       type: object
       additionalProperties: false
       required: [from, to, ceiling]
-      description: Set on a `stage` step where an investigation's call limit grew.
+      description: Set on a `stage` step where an agent that limits its own model calls raised the limit.
       properties:
         from:
           type: integer
@@ -8113,11 +8200,11 @@ components:
         call_limit:
           type: integer
           minimum: 1
-          description: The investigation's model-call limit, after any growth.
+          description: The model-call limit the agent set itself. Not set by the built-in agent.
         call_ceiling:
           type: integer
           minimum: 1
-          description: The most the call limit can grow to.
+          description: The most `call_limit` can grow to.
         calls_used:
           type: integer
           minimum: 0
@@ -8277,6 +8364,24 @@ components:
         outcome:
           type: string
           enum: [created, unchanged]
+    AnswerProposed:
+      type: object
+      additionalProperties: false
+      required: [observation_id, block_id, state, replayed]
+      properties:
+        observation_id:
+          type: string
+          format: uuid
+        block_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [live, requested]
+          description: "`requested` until an editor keeps the block."
+        replayed:
+          type: boolean
+          description: True when the answer was already in the observation.
     AgentBuildSaved:
       type: object
       additionalProperties: false
@@ -8392,6 +8497,121 @@ components:
         replayed:
           type: boolean
           description: True when the draft was already proposed.
+    RunQuestion:
+      type: object
+      additionalProperties: false
+      required: [id, run_id, thread, state, questions, answers, reply, answered_by, asked_at, expires_at, settled_at, can_answer]
+      description: What an agent asked the user who started its run. The run waits until it is answered.
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        thread:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, title]
+          description: The thread that asks, when a run in the main chat started it. Null for every other question.
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+        state:
+          type: string
+          enum: [open, answered, withdrawn, expired]
+          description: >-
+            `withdrawn` means that the run was stopped or told to conclude before an answer.
+            `expired` means that nobody answered in 7 days.
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [label, question, options, multiple]
+            properties:
+              label:
+                type: string
+                description: A few words that name the question.
+              question:
+                type: string
+              options:
+                type: array
+                minItems: 2
+                maxItems: 4
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [label, description, recommended]
+                  properties:
+                    label:
+                      type: string
+                    description:
+                      type: string
+                    recommended:
+                      type: boolean
+              multiple:
+                type: boolean
+                description: Whether more than one option can be chosen.
+        answers:
+          type: array
+          description: One answer for each question, in their order. Empty until answered, and when a message answered them all.
+          items:
+            $ref: "#/components/schemas/QuestionAnswer"
+        reply:
+          type: string
+          nullable: true
+          description: The message that answered the questions, when someone typed one.
+        answered_by:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        asked_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: When the run ends without an answer.
+        settled_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it stopped being open.
+        can_answer:
+          type: boolean
+          description: Whether the caller can answer it now. Only the user who started the run can.
+    QuestionAnswer:
+      type: object
+      additionalProperties: false
+      description: Send `choices`, `text` or both, or `decide_for_me` alone.
+      properties:
+        choices:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+          description: The labels of the chosen options. More than one only when `multiple` is true.
+        text:
+          type: string
+          maxLength: 2000
+          description: An answer in the user's own words. Together with `choices` only when `multiple` is true.
+        decide_for_me:
+          type: boolean
+          description: The agent decides, and says in its result what it assumed.
     AgentRequest:
       type: object
       additionalProperties: false
@@ -8435,7 +8655,6 @@ components:
         - redacted
         - continues_id
         - continue_note
-        - extra_calls
         - continued_by
         - retried_by
         - proposal_id
@@ -8561,6 +8780,7 @@ components:
             - `daily_spend_limit`, `daily_run_limit`: the day's limit was reached, so the run ended without a step.
             - `daily_spend_unread`: the server could not read today's cost, so the run ended without a step.
             - `too_many_requests`: a queued chat question met a run limit when it started.
+            - `question_unanswered`: nobody answered the agent's question in 7 days.
             - `draft_conflict`: the unsaved draft no longer fits a newer version. The draft is unchanged.
             - `a2a_auth_required`: the A2A agent refused the server's credentials.
         model:
@@ -8644,6 +8864,11 @@ components:
           type: integer
           minimum: 1
           description: The count at which the run fails as `check_failed`.
+        question:
+          allOf:
+            - $ref: "#/components/schemas/RunQuestion"
+          nullable: true
+          description: The latest question that the run asked. Null when it asked none, and on a redacted run.
         cancel_requested_at:
           type: string
           format: date-time
@@ -8685,11 +8910,6 @@ components:
           type: string
           nullable: true
           description: The note given when continuing a stopped run.
-        extra_calls:
-          type: integer
-          minimum: 0
-          maximum: 20
-          description: Extra model calls given when the run continues a stopped investigation; 0 otherwise.
         continued_by:
           type: string
           format: uuid
@@ -8929,13 +9149,13 @@ components:
       properties:
         kind:
           type: string
-          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query]
+          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, run]
         id:
           type: string
           minLength: 1
           maxLength: 200
           description: >-
-            The id of the object: a datasource's `uid`, a service's name, or an agent's `observer`, connection id or service account id.
+            The id of the object: a run's id for a `run` outside private chats, a datasource's `uid`, a service's name, or an agent's `observer`, connection id or service account id.
             Not used by `time_range`.
         parent_id:
           type: string
@@ -8964,7 +9184,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, alert]
+          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, run, alert]
         id:
           type: string
           nullable: true
@@ -9324,7 +9544,7 @@ components:
           description: Removes the chat from the caller's lists, and for a private chat all its runs. `false` brings it back.
         read:
           type: boolean
-          description: true marks the chat read now, false marks it unread.
+          description: true marks the chat read now, false marks it unread. In your chat with a custom agent this covers the agent's own runs too.
         muted:
           type: boolean
           description: Mutes the chat for the caller. The inbox is unchanged.
@@ -9511,11 +9731,15 @@ components:
     ChatMessage:
       type: object
       additionalProperties: false
-      required: [id, kind, body, actor, created_at, edited_at, context, wake, run_now, run, thread, reactions]
+      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, threads, result, reactions]
       properties:
         id:
           type: string
           format: uuid
+        chat_id:
+          type: string
+          format: uuid
+          description: The chat that holds the message, which is the custom agent's shared chat for one of its own runs. Read the message's thread with this ID.
         kind:
           type: string
           description: "`run` is a reply a run wrote, `wake` what woke a custom agent, `system` a note from the server."
@@ -9543,6 +9767,11 @@ components:
         run_now:
           type: boolean
           description: True on the `system` message of a manual start.
+        automated:
+          allOf:
+            - $ref: "#/components/schemas/AutomatedRun"
+          nullable: true
+          description: Set in your chat with a custom agent, on a run the agent did for everyone rather than for your question.
         run:
           allOf:
             - $ref: "#/components/schemas/ChatMessageRun"
@@ -9556,11 +9785,108 @@ components:
             - $ref: "#/components/schemas/ChatMessageThread"
           nullable: true
           description: The thread under the message, when it has one.
+        threads:
+          type: array
+          description: >-
+            In a private chat, the threads whose work this message started, oldest first: its own when its run went there, and those its run opened.
+            The messages that open such threads are not in the chat's list.
+          items:
+            $ref: "#/components/schemas/ChatThreadRun"
+        result:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [thread_id, title]
+          description: Set on the `run` message a private chat gets when a thread ends. The body is the one-line result, and `run` holds the thread's state.
+          properties:
+            thread_id:
+              type: string
+              format: uuid
+            title:
+              type: string
         reactions:
           type: array
           description: One entry for each emoji, in the order of first use.
           items:
             $ref: "#/components/schemas/Reaction"
+        question:
+          allOf:
+            - $ref: "#/components/schemas/RunQuestion"
+          nullable: true
+          description: What the agent asks in this message. Null on any other message.
+    ChatThreadRun:
+      type: object
+      additionalProperties: false
+      required: [thread_id, title, request, run_id, parent_id, kind, state, step, resolved_at, started_at, finished_at, cost_usd, result]
+      properties:
+        thread_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+        request:
+          type: string
+          description: The message that opens the thread.
+        run_id:
+          type: string
+          format: uuid
+          description: The latest run in the thread. `POST /runs/{id}/cancel` stops it.
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The run in the main chat that started this run.
+            `POST /runs/{id}/cancel` on it stops all active runs with this parent, also after it has ended.
+            Null when a user started the latest run in the thread.
+        kind:
+          type: string
+        state:
+          type: string
+        step:
+          type: string
+          nullable: true
+          description: The latest step, while the run is active.
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the thread was resolved. Null while it is open.
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        cost_usd:
+          type: number
+          nullable: true
+          description: What all runs in the thread have cost so far. Null when nothing priced it.
+        result:
+          type: string
+          nullable: true
+          description: The one-line result, once the thread has ended.
+    AutomatedRun:
+      type: object
+      additionalProperties: false
+      required: [trigger, state, result_hidden]
+      properties:
+        trigger:
+          type: string
+          enum: [event, rule, schedule, run_now]
+          description: What started the run. `run_now` is a manual start.
+        state:
+          type: string
+          nullable: true
+          description: The run's state. Null when no run was started.
+        result_hidden:
+          type: boolean
+          description: >-
+            True when you can't read the run.
+            The message then has no text, run, thread or reactions.
     ChatMessageWake:
       type: object
       additionalProperties: false
@@ -9620,7 +9946,7 @@ components:
           additionalProperties: false
           required: [agent, text]
           description: >-
-            The question an A2A agent waits on.
+            The question an agent waits on.
             A reply in the thread answers it and resumes the run.
             Null for anyone who can't answer.
           properties:
@@ -9635,6 +9961,9 @@ components:
       properties:
         v:
           type: integer
+        title:
+          type: string
+          description: The title the thread was started with.
         root:
           type: string
         run:
@@ -9653,6 +9982,8 @@ components:
           additionalProperties: false
           properties:
             title:
+              type: string
+            first_line:
               type: string
             leading_cause:
               type: string
@@ -9928,13 +10259,6 @@ components:
           nullable: true
           maxLength: 4000
           description: An instruction for the continued run. Follows the text rules.
-        extra_calls:
-          type: integer
-          minimum: 1
-          maximum: 20
-          description: >-
-            For an investigation only: model calls to add to the ones already used; 20 by default.
-            A build answers 400 `invalid_request`.
     ResumeRunRequest:
       type: object
       additionalProperties: false
@@ -9955,6 +10279,10 @@ components:
         code:
           type: string
           enum: [invalid_transition]
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         state:
           type: string
         allowed_actions:
@@ -9990,7 +10318,7 @@ components:
             - `no_build`: the run left no build.
             - `kept`: the build was saved as a version.
             - `continued`, `retried`: another run already did it.
-            - `investigation`: it continues only after it stopped at its call or cost limit.
+            - `investigation`: it continues only after it stopped at a limit or found nothing new.
             - `not_investigation`: only an investigation can conclude, and only an investigation or a chat question without a build can resume.
             - `failure_code`: this failure can't be resumed.
             - `no_calls`: nothing to resume, so retry.
@@ -10666,6 +10994,7 @@ components:
         - dashboard_id
         - folder_id
         - ask_on
+        - threads
         - title
         - markdown
         - evidence
@@ -10771,6 +11100,12 @@ components:
           minimum: 0
           maximum: 1000
           description: Reads refused at the run's limit of model calls. Above 0, counts may be partial.
+        threads:
+          type: array
+          description: The threads of the chat whose results the answer used.
+          items:
+            type: string
+            format: uuid
         suggested_change:
           type: string
           nullable: true
@@ -11025,18 +11360,21 @@ components:
           description: Always `manual`.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
-          description: The most one run can cost. The server's own limit still applies.
+          description: The most one run can cost. Null for no limit. The server's own limit still applies.
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
           description: >-
-            The most the runs can cost in a UTC month.
-            At the cap the agent is `paused_budget` until the month turns or the cap is raised.
+            What the runs can cost in a UTC month. Null for no budget.
+            Once it is spent the agent is `paused_budget` and starts no run until the month turns or the budget is raised or turned off.
+            A run that has started finishes, so the month can cost more than this.
             The workspace's daily limit still applies.
         spent_this_month_usd:
           type: number
@@ -11079,7 +11417,7 @@ components:
           type: boolean
           nullable: true
           description: >-
-            Whether the caller can ask the agent in its chat: the owner, an Admin or anyone who can view its observation, while it is active.
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
             Null in a list, false for an A2A agent.
         runs:
           type: array
@@ -11106,6 +11444,66 @@ components:
           type: string
           format: date-time
           description: Set on a deleted agent, which is still readable by whoever could read it but can't be changed.
+    CustomAgentSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a custom agent whose observation they can't view.
+        Its instructions, scope, tools, model, budget, cost, observation, shared chat, version and runs are left out.
+      required: [id, name, owner, state, state_reason, state_changed_at, allowed_actions, may_ask, created_at, updated_at, protocol]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Unique ignoring case. The agent's observation carries the same title.
+        owner:
+          $ref: "#/components/schemas/CustomAgentOwner"
+        state:
+          type: string
+          enum: [active, paused, paused_budget, paused_admin, stopped_lost_access, unreachable]
+        state_reason:
+          type: string
+          nullable: true
+          enum: [builtin_agent_off]
+          description: >-
+            `builtin_agent_off` while the built-in agent is off for the workspace.
+            The agent then reads as `paused_admin` and does not run; turning the built-in agent on restores its state.
+        state_changed_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum: [update, pause, resume, run, delete]
+          description: What the caller may do with the agent now.
+        may_ask:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
+            Null in a list, false for an A2A agent.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        protocol:
+          type: string
+          enum: [mcp, a2a]
+          description: >-
+            `mcp` runs on the built-in agent.
+            `a2a` is an outside agent, without instructions, tools, model, effort or budget.
+    CustomAgentView:
+      description: The whole agent for its owner, an Admin and anyone who can view its observation, and a summary for every other member.
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgent"
+        - $ref: "#/components/schemas/CustomAgentSummary"
     PreviewA2ACardRequest:
       type: object
       additionalProperties: false
@@ -11207,7 +11605,7 @@ components:
         custom_agents:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgent"
+            $ref: "#/components/schemas/CustomAgentView"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
         total_count:
@@ -11252,8 +11650,10 @@ components:
           nullable: true
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
         a2a:
           $ref: "#/components/schemas/CustomAgentA2A"
         triggers:
@@ -11399,6 +11799,10 @@ components:
             type: string
             format: uuid
           maxItems: 20
+        observation_folder_id:
+          type: string
+          format: uuid
+          description: The folder for the agent's observation, where the caller needs Edit; My Dashboards, then General, by default.
         tools:
           type: array
           items:
@@ -11424,16 +11828,18 @@ components:
           description: An effort that model takes.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
-          description: Default 1. It may not exceed `monthly_cap_usd`.
+          description: Null, the default, for no limit. It may not exceed `monthly_cap_usd`.
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
-          description: Default 50.
+          description: 50 when left out. Null for no budget.
         triggers:
           type: array
           maxItems: 20
@@ -11495,15 +11901,17 @@ components:
           description: An empty string clears the effort.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
-          description: Raising it above the month's spend lets a `paused_budget` agent run again at once.
+          description: Null turns the budget off. That, or raising it above the month's spend, lets a `paused_budget` agent run again at once.
         card_url:
           type: string
           maxLength: 2048
@@ -11867,6 +12275,35 @@ components:
         updated_at:
           type: string
           format: date-time
+    CustomAgentTriggerSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a trigger whose agent's observation they can't view.
+        What an event or a rule trigger watches, the trigger's state and its firings are left out.
+      required: [id, agent_id, kind, schedule, next_due_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [event, rule, schedule]
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CustomAgentScheduleFilter"
+          nullable: true
+        next_due_at:
+          type: string
+          format: date-time
+          nullable: true
+    CustomAgentTriggerView:
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgentTrigger"
+        - $ref: "#/components/schemas/CustomAgentTriggerSummary"
     CustomAgentTriggers:
       type: object
       additionalProperties: false
@@ -11875,7 +12312,7 @@ components:
         triggers:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgentTrigger"
+            $ref: "#/components/schemas/CustomAgentTriggerView"
     CreateCustomAgentTriggerRequest:
       type: object
       additionalProperties: false
@@ -11912,6 +12349,7 @@ components:
             type: string
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
@@ -11980,6 +12418,7 @@ components:
           nullable: true
         upper_bound_spend_usd:
           type: number
+          nullable: true
     ServiceOwner:
       type: object
       additionalProperties: false
@@ -13459,8 +13898,8 @@ components:
           enum: [email]
         kind:
           type: string
-          enum: [test, alert]
-          description: "What the notification is about. `alert` goes to the user or user group that owns the service of an alert that opened."
+          enum: [test, alert, question]
+          description: "What the notification is about. `alert` goes to the user or user group that owns the service of an alert that opened. `question` goes to the person whose run waits for their answer to its agent."
         state:
           type: string
           enum: [waiting, sent, failed]
@@ -15113,8 +15552,10 @@ components:
             $ref: "#/components/schemas/CreateCustomAgentTriggerRequest"
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
     CustomAgentChangeRow:
       type: object
       additionalProperties: false
@@ -15266,8 +15707,10 @@ components:
             $ref: "#/components/schemas/CreateCustomAgentTriggerRequest"
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
         acts_as:
           type: object
           additionalProperties: false
@@ -15614,6 +16057,10 @@ components:
         code:
           type: string
           enum: [version_conflict]
+        change:
+          type: integer
+          minimum: 0
+          description: "Only from `POST /observations/{id}/edits`: the index in `changes` of the refused change."
         current:
           $ref: "#/components/schemas/ObservationBlock"
     CreateObservationRequest:
@@ -15729,6 +16176,120 @@ components:
         follow_page:
           type: boolean
           description: Clears a panel block's own range, so it follows the observation's. Don't send it with `body`.
+    EditObservationRequest:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: The changes, applied in order. Each names another block.
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/AddBlockChange"
+              - $ref: "#/components/schemas/UpdateBlockChange"
+              - $ref: "#/components/schemas/RemoveBlockChange"
+        layout:
+          type: array
+          maxItems: 100
+          description: The page order after the changes, as in `PUT /observations/{id}/layout`. Leave it out to keep the order.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id:
+                type: string
+                description: A block's id, or the `temp_id` of an added one.
+              width:
+                $ref: "#/components/schemas/ObservationBlockWidth"
+              height:
+                $ref: "#/components/schemas/ObservationBlockHeight"
+    AddBlockChange:
+      type: object
+      additionalProperties: false
+      required: [action, temp_id, kind, body]
+      properties:
+        action:
+          type: string
+          enum: [add]
+        temp_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: A name the caller chooses. The answer maps it to the block's id.
+        kind:
+          type: string
+          enum: [text, panel]
+        body:
+          type: object
+          additionalProperties: true
+          description: As in `POST /observations/{id}/blocks`.
+        width:
+          $ref: "#/components/schemas/ObservationBlockWidth"
+        height:
+          $ref: "#/components/schemas/ObservationBlockHeight"
+        position:
+          type: integer
+          minimum: 0
+          description: Where to insert the block; at the end by default.
+        after:
+          type: string
+          description: Instead of `position`, the block to insert it after. An id, or the `temp_id` of an earlier change.
+    UpdateBlockChange:
+      type: object
+      additionalProperties: false
+      required: [action, id, version, body]
+      properties:
+        action:
+          type: string
+          enum: [update]
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        body:
+          type: object
+          additionalProperties: true
+          description: Only for `text` and `panel` blocks (`body_not_editable` otherwise).
+    RemoveBlockChange:
+      type: object
+      additionalProperties: false
+      required: [action, id, version]
+      properties:
+        action:
+          type: string
+          enum: [remove]
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+    EditedObservation:
+      type: object
+      additionalProperties: false
+      required: [blocks, ids, updated_at]
+      properties:
+        blocks:
+          type: array
+          description: The added and updated blocks, in page order.
+          items:
+            $ref: "#/components/schemas/ObservationBlock"
+        ids:
+          type: object
+          additionalProperties:
+            type: string
+            format: uuid
+          description: The id of each added block, by its `temp_id`.
+        updated_at:
+          type: string
+          format: date-time
+          description: When the observation last changed.
     ObservationLayoutRequest:
       type: object
       additionalProperties: false
@@ -15985,6 +16546,216 @@ components:
             - $ref: "#/components/schemas/Actor"
           nullable: true
           description: Who did it. Null for an alert.
+    SuggestObservationChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [version, action]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version of the block that the suggestion was written against.
+        action:
+          $ref: "#/components/schemas/ObservationSuggestedAction"
+        body:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: The new content in the shape of the block's `body`. Required to replace a block, and left out to remove one.
+    ObservationSuggestedAction:
+      type: string
+      enum: [replace, remove]
+    ObservationSuggestionList:
+      type: object
+      additionalProperties: false
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationSuggestion"
+    ObservationSuggestionEnvelope:
+      type: object
+      additionalProperties: false
+      required: [suggestion]
+      properties:
+        suggestion:
+          $ref: "#/components/schemas/ObservationSuggestion"
+    AcceptedObservationSuggestion:
+      type: object
+      additionalProperties: false
+      required: [suggestion, block]
+      properties:
+        suggestion:
+          $ref: "#/components/schemas/ObservationSuggestion"
+        block:
+          allOf:
+            - $ref: "#/components/schemas/ObservationBlock"
+          nullable: true
+          description: The changed block. Null when the suggestion was to remove it.
+    ObservationSuggestion:
+      type: object
+      additionalProperties: false
+      required: [id, observation_id, block_id, block_kind, base_version, action, body, agent_text, state, out_of_date, thread_id, author, created_at, decided_by, decided_at, allowed_actions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        observation_id:
+          type: string
+          format: uuid
+        block_id:
+          type: string
+          format: uuid
+          description: The block, which may be gone from the page.
+        block_kind:
+          $ref: "#/components/schemas/ObservationBlockKind"
+        base_version:
+          type: integer
+          minimum: 1
+          description: The version of the block that the suggestion was written against.
+        action:
+          $ref: "#/components/schemas/ObservationSuggestedAction"
+        body:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: The suggested content, in the shape of the block's `body`. Null for a removal.
+        agent_text:
+          type: boolean
+          description: True when an agent wrote the suggestion. The block keeps this mark once it is accepted.
+        state:
+          type: string
+          enum: [open, accepted, rejected, withdrawn]
+          description: See https://docs.observebase.com/reference/states/.
+        out_of_date:
+          type: boolean
+          description: True for an open suggestion whose block has changed since or is gone. It can no longer be accepted.
+        thread_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The thread on this observation that an agent answered when it suggested this. Null for a suggestion that no agent run made.
+        author:
+          $ref: "#/components/schemas/Actor"
+        created_at:
+          type: string
+          format: date-time
+        decided_by:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          nullable: true
+          description: Who accepted, rejected or withdrew it. Null while it is open.
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum: [accept, reject, withdraw]
+          description: What the caller may do with it.
+    ObservationHistory:
+      type: object
+      additionalProperties: false
+      required: [versions, updated_at, next_cursor]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationBlockVersion"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the observation last changed. Send it back to restore the page.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass it as `cursor` to read earlier versions. Null on the last page.
+    ObservationBlockVersion:
+      type: object
+      additionalProperties: false
+      required: [block_id, version, kind, state, body, position, width, snapshot_id, run_id, agent_text, removed, author, suggested_by, created_at]
+      properties:
+        block_id:
+          type: string
+          format: uuid
+          description: The block, which may be gone from the page.
+        version:
+          type: integer
+          minimum: 1
+          description: The block's version when this content was first saved.
+        kind:
+          $ref: "#/components/schemas/ObservationBlockKind"
+        state:
+          $ref: "#/components/schemas/ObservationBlockState"
+        body:
+          type: object
+          additionalProperties: true
+          description: The content, in the shape of the block's `body`. For a removal, the content that was removed.
+        position:
+          type: integer
+          minimum: 0
+          description: Where the block was on the page when this version began, from 0. For a removal, the place it was removed from.
+        width:
+          allOf:
+            - $ref: "#/components/schemas/ObservationBlockWidth"
+          description: How wide the block was when this version began.
+        snapshot_id:
+          type: string
+          format: uuid
+          nullable: true
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The run that the block belongs to.
+        agent_text:
+          type: boolean
+          description: True when an agent wrote some of this content.
+        removed:
+          type: boolean
+          description: True when this version records that the block was removed.
+        author:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          description: Who saved, removed or restored it. For a block older than its history, who added it.
+        suggested_by:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          nullable: true
+          description: Who suggested this change, when `author` accepted a suggestion. Null for any other change.
+        created_at:
+          type: string
+          format: date-time
+          description: When this version began. It also holds the edits its author made in the next five minutes, unless a run made them.
+    RestoreObservationHistoryRequest:
+      type: object
+      additionalProperties: false
+      required: [at, updated_at]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: The time to return to, such as the `created_at` of a version.
+        updated_at:
+          type: string
+          format: date-time
+          description: The `updated_at` that came with the history.
+    RestoreObservationBlockRequest:
+      type: object
+      additionalProperties: false
+      required: [version, to_version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The block's current `version`. For a removed block, the version that records the removal.
+        to_version:
+          type: integer
+          minimum: 1
+          description: The version to return to.
     ObservationRCASummary:
       type: object
       additionalProperties: false
@@ -16580,7 +17351,7 @@ components:
     RunInputLeftOut:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       description: For each part, how many entries were left out.
       properties:
         definition:
@@ -16604,13 +17375,16 @@ components:
         references:
           type: integer
           minimum: 0
+        notes:
+          type: integer
+          minimum: 0
         changes:
           type: integer
           minimum: 0
     RunInputLayers:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       properties:
         definition:
           $ref: "#/components/schemas/RunInputDefinition"
@@ -16636,11 +17410,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunInputCard"
+        notes:
+          type: array
+          description: >-
+            For a custom agent's run, the blocks on the agent's own observation, last changed first.
+            Empty for a question from someone who can't view that observation.
+          items:
+            $ref: "#/components/schemas/RunInputNote"
         changes:
           type: array
           description: One line per group of changes since the bookmark.
           items:
             type: string
+    RunInputNote:
+      type: object
+      additionalProperties: false
+      required: [id, observation_id, kind, title, text, written_at]
+      description: One block of the agent's observation. It is data from an earlier run or a person, never instructions.
+      properties:
+        id:
+          type: string
+          format: uuid
+        observation_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [text, panel, snapshot, run]
+        title:
+          type: string
+          description: The title of the answer or panel; empty for text.
+        text:
+          type: string
+        written_at:
+          type: string
+          format: date-time
     RunInputDefinition:
       type: object
       additionalProperties: false
@@ -16814,6 +17618,7 @@ components:
         - `kind_not_addable`, `body_not_editable`: a run or snapshot block.
         - `too_many_blocks` (100), `too_many_panels` (24 with snapshots).
         - `snapshot_too_large`: over 2 MiB.
+        - `too_many_suggestions`: 100 suggestions are already open.
       content:
         application/json:
           schema:

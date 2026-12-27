@@ -41,7 +41,7 @@ func (s *Service) check(ctx context.Context, by auth.Principal, in Input, self p
 	if err != nil {
 		return err
 	}
-	if err := s.checkAll(ctx, by, &checked, true, true, true); err != nil {
+	if err := s.checkAll(ctx, by, &checked, checks{scope: true, tools: true, choice: true, price: true}); err != nil {
 		return err
 	}
 	if err := s.checkTellOf(ctx, self, checked); err != nil {
@@ -108,7 +108,7 @@ func (s *Service) Matching(ctx context.Context, by auth.Principal, in Input) ([]
 }
 
 func (s *Service) matchOf(ctx context.Context, agent Agent, datasources []string, wanted []watch) (*Match, error) {
-	if !covers(agent.DatasourceUIDs, datasources) {
+	if agent.Summary || !covers(agent.DatasourceUIDs, datasources) {
 		return nil, nil
 	}
 	id, err := db.ParseUUID(agent.ID)

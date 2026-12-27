@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import {
   AtSignIcon,
   MessageSquarePlusIcon,
@@ -27,7 +27,6 @@ import {
 
 import { layoutPendingReason } from "./edit/details"
 import { HeldDraft } from "./held-draft"
-import { useSlotBox } from "./use-slot-box"
 
 import type { DashboardPermissions } from "./permissions"
 
@@ -209,7 +208,6 @@ export function activeTool(
 type Props = {
   permissions: Pick<DashboardPermissions, "comment" | "edit">
   idle: boolean
-  pageFooter?: boolean
 }
 
 const toolClass =
@@ -268,7 +266,7 @@ function ToolButton({
   )
 }
 
-export function CanvasTools({ permissions, idle, pageFooter = false }: Props) {
+export function CanvasTools({ permissions, idle }: Props) {
   const tool = useCanvasTool((state) => state.tool)
   const setTool = useCanvasTool((state) => state.setTool)
   const leave = useCanvasTool((state) => state.leave)
@@ -286,13 +284,7 @@ export function CanvasTools({ permissions, idle, pageFooter = false }: Props) {
     <>
       <HeldDraft />
       {permissions.comment ? (
-        <ToolBar
-          active={active}
-          idle={idle}
-          mayAsk={mayAsk}
-          pageFooter={pageFooter}
-          leave={leave}
-        />
+        <ToolBar active={active} idle={idle} mayAsk={mayAsk} leave={leave} />
       ) : null}
     </>
   )
@@ -302,13 +294,11 @@ function ToolBar({
   active,
   idle,
   mayAsk,
-  pageFooter,
   leave,
 }: {
   active: CanvasTool
   idle: boolean
   mayAsk: boolean
-  pageFooter: boolean
   leave: (to: Leaving) => void
 }) {
   const bar = (
@@ -342,49 +332,9 @@ function ToolBar({
       ) : null}
     </div>
   )
-  if (pageFooter) {
-    return <PageFooter placing={active !== "select"} bar={bar} leave={leave} />
-  }
   return (
     <div className="pointer-events-none sticky bottom-0 z-30 h-0 narrow:hidden">
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2">{bar}</div>
-    </div>
-  )
-}
-
-const floatingBottomInset = 16
-
-function PageFooter({
-  placing,
-  bar,
-  leave,
-}: {
-  placing: boolean
-  bar: ReactNode
-  leave: (to: Leaving) => void
-}) {
-  const [slot, setSlot] = useState<HTMLDivElement | null>(null)
-  const [strip, setStrip] = useState<HTMLDivElement | null>(null)
-  const { left, width, bottom, hidden } = useSlotBox(
-    slot,
-    strip,
-    floatingBottomInset
-  )
-  useEffect(() => {
-    if (hidden && placing) leave("select")
-  }, [hidden, placing, leave])
-  return (
-    <div ref={setSlot} data-page-footer="" className="-mt-8 h-24 narrow:hidden">
-      <div
-        ref={setStrip}
-        style={{ left, width, bottom }}
-        className={cn(
-          "pointer-events-none fixed z-30 flex flex-wrap items-center justify-center gap-x-3 gap-y-1",
-          hidden && "invisible"
-        )}
-      >
-        {bar}
-      </div>
     </div>
   )
 }

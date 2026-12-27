@@ -122,7 +122,7 @@ SELECT (
       CASE WHEN r.state <> 'queued' AND (r.session ->> 'attempt')::integer = r.attempt THEN (r.session -> 'live' ->> 'cost_usd')::float8 END,
       (r.session -> 'before' ->> 'cost_usd')::float8)) FROM runs r
     LEFT JOIN agents a ON a.id = r.agent_id
-    WHERE r.state IN ('queued', 'running', 'canceling') AND assignee_kind(coalesce(a.kind, r.agent_kind)) = 'builtin' AND r.usage IS NULL), 0)
+    WHERE r.state IN ('queued', 'running', 'canceling', 'input_required') AND assignee_kind(coalesce(a.kind, r.agent_kind)) = 'builtin' AND r.usage IS NULL), 0)
 )::float8 AS cost_usd
 `
 
@@ -137,6 +137,7 @@ const changeRunKind = `-- name: ChangeRunKind :one
 UPDATE runs r
 SET state = 'queued', attempt = r.attempt - 1, lease_until = NULL,
   kind = $1::text, intent = $2::text, base_version = $3::integer,
+  thread_id = coalesce(r.thread_id, r.message_id),
   input = r.input - 'kind_open' - CASE WHEN $2::text = 'apply' THEN ARRAY['window', 'as_of'] ELSE '{}'::text[] END,
   session = jsonb_strip_nulls(jsonb_build_object('attempt', 0, 'before', r.session -> 'live', 'reactions', r.session -> 'reactions',
     'calls', r.session -> 'calls', 'earlier', r.session -> 'earlier'))
@@ -254,9 +255,15 @@ WITH running AS (
       OR NOT EXISTS (
         SELECT 1 FROM runs e
         WHERE e.conversation_id = r.conversation_id AND e.state IN ('queued', 'running', 'canceling') AND (e.created_at, e.id) < (r.created_at, r.id)
+          AND (e.thread_id IS NOT DISTINCT FROM r.thread_id OR e.id = r.thread_id)
           AND NOT (e.state = 'queued' AND e.cancel_requested_at IS NOT NULL) AND NOT run_waits(e)
       ))
-  ORDER BY coalesce(running.runs, 0), r.created_at, r.id
+    AND ($3::text <> 'builtin' OR NOT run_in_private_thread(r) OR (
+      SELECT count(*) FROM runs o
+      WHERE o.state IN ('running', 'canceling') AND o.lease_until >= clock_timestamp() AND run_in_private_thread(o)
+        AND EXISTS (SELECT 1 FROM run_events e WHERE e.run_id = o.id AND e.kind = 'state' AND e.data ->> 'claimed_by' = $6::text AND (e.data ->> 'claim_epoch')::integer = o.claim_epoch)
+    ) < $7::integer)
+  ORDER BY run_in_private_thread(r), coalesce(running.runs, 0), r.created_at, r.id
   FOR UPDATE OF r SKIP LOCKED
   LIMIT 1
 ), claimed AS (
@@ -264,7 +271,7 @@ WITH running AS (
   SET state = 'running',
     attempt = attempt + 1,
     claim_epoch = claim_epoch + 1,
-    lease_until = clock_timestamp() + make_interval(secs => $6::double precision),
+    lease_until = clock_timestamp() + make_interval(secs => $8::double precision),
     started_at = coalesce(started_at, clock_timestamp()),
     last_event_seq = last_event_seq + 1
   FROM picked
@@ -273,7 +280,7 @@ WITH running AS (
 ), recorded AS (
   INSERT INTO run_events (workspace_id, run_id, seq, kind, data)
   SELECT c.workspace_id, c.id, c.last_event_seq, 'state',
-    jsonb_build_object('state', 'running', 'claimed_by', $7::text, 'claim_epoch', c.claim_epoch, 'attempt', c.attempt)
+    jsonb_build_object('state', 'running', 'claimed_by', $6::text, 'claim_epoch', c.claim_epoch, 'attempt', c.attempt)
   FROM claimed c
 )
 SELECT id, first_claim::boolean AS first_claim FROM claimed
@@ -285,8 +292,9 @@ type ClaimRunParams struct {
 	AssignedKind string
 	AssignedID   pgtype.UUID
 	A2aInFlight  int32
-	LeaseSeconds float64
 	ClaimedBy    string
+	ThreadPlaces int32
+	LeaseSeconds float64
 }
 
 type ClaimRunRow struct {
@@ -301,8 +309,9 @@ func (q *Queries) ClaimRun(ctx context.Context, arg ClaimRunParams) (ClaimRunRow
 		arg.AssignedKind,
 		arg.AssignedID,
 		arg.A2aInFlight,
-		arg.LeaseSeconds,
 		arg.ClaimedBy,
+		arg.ThreadPlaces,
+		arg.LeaseSeconds,
 	)
 	var i ClaimRunRow
 	err := row.Scan(&i.ID, &i.FirstClaim)
@@ -334,7 +343,7 @@ func (q *Queries) CountActiveInvestigations(ctx context.Context) (int64, error) 
 
 const countActiveInvestigationsBy = `-- name: CountActiveInvestigationsBy :one
 SELECT count(*) FROM runs r
-WHERE r.kind = 'investigate' AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = $1 AND NOT run_waits(r)
+WHERE r.kind = 'investigate' AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = $1 AND r.parent_id IS NULL AND NOT run_waits(r)
 `
 
 func (q *Queries) CountActiveInvestigationsBy(ctx context.Context, requestedByID pgtype.UUID) (int64, error) {
@@ -360,11 +369,29 @@ func (q *Queries) CountActiveObservebaseRequests(ctx context.Context) (int64, er
 const countActiveObservebaseRequestsBy = `-- name: CountActiveObservebaseRequestsBy :one
 SELECT count(*) FROM runs r
 WHERE r.kind = 'build' AND r.intent = 'ask' AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = $1 AND NOT run_waits(r)
+  AND r.parent_id IS NULL AND ($2::boolean OR r.thread_id IS NULL)
   AND NOT EXISTS (SELECT 1 FROM conversations c WHERE c.id = r.conversation_id AND c.visibility = 'private' AND c.observation_id IS NOT NULL)
 `
 
-func (q *Queries) CountActiveObservebaseRequestsBy(ctx context.Context, requestedByID pgtype.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countActiveObservebaseRequestsBy, requestedByID)
+type CountActiveObservebaseRequestsByParams struct {
+	RequestedByID pgtype.UUID
+	InThread      bool
+}
+
+func (q *Queries) CountActiveObservebaseRequestsBy(ctx context.Context, arg CountActiveObservebaseRequestsByParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveObservebaseRequestsBy, arg.RequestedByID, arg.InThread)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countActiveStartedRunsBy = `-- name: CountActiveStartedRunsBy :one
+SELECT count(*) FROM runs r
+WHERE r.parent_id IS NOT NULL AND r.state IN ('queued', 'running', 'canceling') AND r.requested_by_id = $1
+`
+
+func (q *Queries) CountActiveStartedRunsBy(ctx context.Context, requestedByID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveStartedRunsBy, requestedByID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -661,6 +688,24 @@ func (q *Queries) GetAssigneeName(ctx context.Context, arg GetAssigneeNameParams
 	return name, err
 }
 
+const getChatRunKept = `-- name: GetChatRunKept :one
+SELECT run_answer_kept_with_admins(r.id, '{}')::boolean AS kept_with_admins FROM runs r
+JOIN conversations c ON c.id = r.conversation_id AND c.visibility = 'private'
+WHERE r.id = $1::uuid AND r.conversation_id = $2::uuid
+`
+
+type GetChatRunKeptParams struct {
+	RunID  pgtype.UUID
+	ChatID pgtype.UUID
+}
+
+func (q *Queries) GetChatRunKept(ctx context.Context, arg GetChatRunKeptParams) (bool, error) {
+	row := q.db.QueryRow(ctx, getChatRunKept, arg.RunID, arg.ChatID)
+	var kept_with_admins bool
+	err := row.Scan(&kept_with_admins)
+	return kept_with_admins, err
+}
+
 const getContinuedRunSession = `-- name: GetContinuedRunSession :one
 SELECT (p.session - 'attempt')::jsonb AS state FROM runs r
 JOIN runs p ON p.id = r.continues_id
@@ -727,7 +772,7 @@ func (q *Queries) GetRunA2A(ctx context.Context, arg GetRunA2AParams) ([]byte, e
 const getRunApplyingFinding = `-- name: GetRunApplyingFinding :one
 SELECT id FROM runs
 WHERE applies_run_id = (SELECT f.run_id FROM answers f WHERE f.id = $1)
-  AND state IN ('queued', 'running', 'canceling', 'succeeded')
+  AND state IN ('queued', 'running', 'canceling', 'input_required', 'succeeded')
 `
 
 func (q *Queries) GetRunApplyingFinding(ctx context.Context, findingID pgtype.UUID) (pgtype.UUID, error) {
@@ -798,7 +843,7 @@ func (q *Queries) GetRunSavedVersion(ctx context.Context, arg GetRunSavedVersion
 }
 
 const getRunSession = `-- name: GetRunSession :one
-SELECT (session - 'attempt')::jsonb AS state, claim_epoch FROM runs
+SELECT (session - 'attempt')::jsonb AS state, claim_epoch, (runs.state = 'input_required')::boolean AS waits FROM runs
 WHERE id = $1 AND session IS NOT NULL AND (session ->> 'attempt')::integer = $2::integer
 `
 
@@ -810,12 +855,13 @@ type GetRunSessionParams struct {
 type GetRunSessionRow struct {
 	State      []byte
 	ClaimEpoch int32
+	Waits      bool
 }
 
 func (q *Queries) GetRunSession(ctx context.Context, arg GetRunSessionParams) (GetRunSessionRow, error) {
 	row := q.db.QueryRow(ctx, getRunSession, arg.ID, arg.Attempt)
 	var i GetRunSessionRow
-	err := row.Scan(&i.State, &i.ClaimEpoch)
+	err := row.Scan(&i.State, &i.ClaimEpoch, &i.Waits)
 	return i, err
 }
 
@@ -940,7 +986,7 @@ func (q *Queries) GetRunWrites(ctx context.Context, id pgtype.UUID) (GetRunWrite
 }
 
 const getRuns = `-- name: GetRuns :many
-SELECT r.id, r.workspace_id, r.conversation_id, r.message_id, r.kind, r.intent, r.title, r.agent_id, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.state, r.failure_code, r.dashboard_id, r.applies_run_id, r.continues_id, r.read_restricted, r.model, r.effort, r.input, r.session, r.push_config, r.attempt, r.claim_epoch, r.lease_until, r.started_at, r.cancel_requested_at, r.conclude_requested_at, r.error, r.usage, r.last_event_seq, r.rerun_of, r.created_at, r.finished_at, r.last_output_seq, r.thread_id, r.agent_kind, r.agent_name, r.base_version, r.subject_observation_id, r.observation_id, r.result_version, r.committed_kind, r.committed_version, r.committed_dashboard_id, r.build_saved_at, r.check_failures, r.canceled_by_kind, r.canceled_by_id, r.canceled_by_name, r.thread_replied_at, r.thread_reply_abandoned_at, r.result_kind, r.draft_carried_to,
+SELECT r.id, r.workspace_id, r.conversation_id, r.message_id, r.kind, r.intent, r.title, r.agent_id, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.state, r.failure_code, r.dashboard_id, r.applies_run_id, r.continues_id, r.read_restricted, r.model, r.effort, r.input, r.session, r.push_config, r.attempt, r.claim_epoch, r.lease_until, r.started_at, r.cancel_requested_at, r.conclude_requested_at, r.error, r.usage, r.last_event_seq, r.rerun_of, r.created_at, r.finished_at, r.last_output_seq, r.thread_id, r.agent_kind, r.agent_name, r.base_version, r.subject_observation_id, r.observation_id, r.result_version, r.committed_kind, r.committed_version, r.committed_dashboard_id, r.build_saved_at, r.check_failures, r.canceled_by_kind, r.canceled_by_id, r.canceled_by_name, r.thread_replied_at, r.thread_reply_abandoned_at, r.result_kind, r.draft_carried_to, r.parent_id,
   run_comment_id(r.input)::uuid AS comment_id,
   run_thread_message_id(r.input)::uuid AS thread_message_id,
   COALESCE(CASE WHEN t.author_kind = r.requested_by_kind AND t.author_id = r.requested_by_id THEN t.author_email END,
@@ -1052,6 +1098,7 @@ func (q *Queries) GetRuns(ctx context.Context, ids []pgtype.UUID) ([]GetRunsRow,
 			&i.Run.ThreadReplyAbandonedAt,
 			&i.Run.ResultKind,
 			&i.Run.DraftCarriedTo,
+			&i.Run.ParentID,
 			&i.CommentID,
 			&i.ThreadMessageID,
 			&i.RequestedByEmail,
@@ -1129,18 +1176,18 @@ func (q *Queries) InsertAgentOfAssignee(ctx context.Context, arg InsertAgentOfAs
 
 const insertRun = `-- name: InsertRun :one
 WITH chosen AS (
-  SELECT coalesce($21::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)) AS id
+  SELECT coalesce($22::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)) AS id
 )
 INSERT INTO runs (
   id, conversation_id, message_id, thread_id, kind, intent, agent_id, agent_kind, agent_name, requested_by_kind, requested_by_id, requested_by_name, origin,
-  dashboard_id, applies_run_id, continues_id, rerun_of, model, effort, input, conclude_requested_at, base_version, subject_observation_id
+  dashboard_id, applies_run_id, continues_id, parent_id, rerun_of, model, effort, input, conclude_requested_at, base_version, subject_observation_id
 )
 SELECT
   coalesce($1::uuid, gen_random_uuid()), $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text,
   chosen.id, a.kind, a.name, $7::text, $8::uuid, $9::text, $10::text,
-  $11::uuid, $12::uuid, $13::uuid, $14::uuid,
-  $15::text, $16::text, $17::jsonb, CASE WHEN $18::boolean THEN clock_timestamp() END,
-  $19::integer, $20::uuid
+  $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid,
+  $16::text, $17::text, $18::jsonb, CASE WHEN $19::boolean THEN clock_timestamp() END,
+  $20::integer, $21::uuid
 FROM chosen
 LEFT JOIN agents a ON a.id = chosen.id
 RETURNING id
@@ -1160,6 +1207,7 @@ type InsertRunParams struct {
 	DashboardID          pgtype.UUID
 	AppliesRunID         pgtype.UUID
 	ContinuesID          pgtype.UUID
+	ParentID             pgtype.UUID
 	RerunOf              pgtype.UUID
 	Model                pgtype.Text
 	Effort               pgtype.Text
@@ -1185,6 +1233,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (pgtype.UU
 		arg.DashboardID,
 		arg.AppliesRunID,
 		arg.ContinuesID,
+		arg.ParentID,
 		arg.RerunOf,
 		arg.Model,
 		arg.Effort,
@@ -1257,7 +1306,7 @@ func (q *Queries) LatestRunsForComments(ctx context.Context, commentIds []pgtype
 
 const listCustomAgentRuns = `-- name: ListCustomAgentRuns :many
 SELECT id, state, created_at, finished_at, failure_code FROM runs
-WHERE agent_id = $1::uuid
+WHERE agent_id = $1::uuid AND input #> '{scope,agent}' IS NOT NULL AND input #> '{scope,agent,asked}' IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT $2
 `
@@ -1349,14 +1398,14 @@ func (q *Queries) ListDashboardRuns(ctx context.Context, arg ListDashboardRunsPa
 	return items, nil
 }
 
-const listRunEvents = `-- name: ListRunEvents :many
-SELECT seq, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
-FROM run_events WHERE run_id = $1
-ORDER BY seq
+const listEventsOfRuns = `-- name: ListEventsOfRuns :many
+SELECT run_id, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
+FROM run_events WHERE run_id = ANY($1::uuid[])
+ORDER BY run_id, seq
 `
 
-type ListRunEventsRow struct {
-	Seq    int64
+type ListEventsOfRunsRow struct {
+	RunID  pgtype.UUID
 	Kind   string
 	Tool   string
 	Status string
@@ -1364,17 +1413,17 @@ type ListRunEventsRow struct {
 	At     pgtype.Timestamptz
 }
 
-func (q *Queries) ListRunEvents(ctx context.Context, runID pgtype.UUID) ([]ListRunEventsRow, error) {
-	rows, err := q.db.Query(ctx, listRunEvents, runID)
+func (q *Queries) ListEventsOfRuns(ctx context.Context, runIds []pgtype.UUID) ([]ListEventsOfRunsRow, error) {
+	rows, err := q.db.Query(ctx, listEventsOfRuns, runIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListRunEventsRow
+	var items []ListEventsOfRunsRow
 	for rows.Next() {
-		var i ListRunEventsRow
+		var i ListEventsOfRunsRow
 		if err := rows.Scan(
-			&i.Seq,
+			&i.RunID,
 			&i.Kind,
 			&i.Tool,
 			&i.Status,
@@ -1545,6 +1594,7 @@ SELECT r.id, r.intent, (CASE WHEN r.kind IN ('ask', 'investigate') THEN 'investi
   run_comment_id(r.input)::uuid AS comment_id, run_thread_message_id(r.input)::uuid AS thread_message_id, r.subject_observation_id,
   r.committed_kind, r.committed_version, r.committed_dashboard_id, r.conclude_requested_at,
   r.requested_by_kind, r.requested_by_id, r.requested_by_name, run_waits_until(r)::timestamptz AS waits_until,
+  assignee_kind(coalesce((SELECT a.kind FROM agents a WHERE a.id = r.agent_id), r.agent_kind))::text AS assigned_kind,
   (CASE WHEN cv.visibility = 'private' THEN cv.observation_id END)::uuid AS chat_observation_id,
   d.title AS dashboard_title,
   o.title AS observation_title,
@@ -1626,6 +1676,7 @@ type ListRunsAllRow struct {
 	RequestedByID        pgtype.UUID
 	RequestedByName      string
 	WaitsUntil           pgtype.Timestamptz
+	AssignedKind         string
 	ChatObservationID    pgtype.UUID
 	DashboardTitle       pgtype.Text
 	ObservationTitle     pgtype.Text
@@ -1689,6 +1740,7 @@ func (q *Queries) ListRunsAll(ctx context.Context, arg ListRunsAllParams) ([]Lis
 			&i.RequestedByID,
 			&i.RequestedByName,
 			&i.WaitsUntil,
+			&i.AssignedKind,
 			&i.ChatObservationID,
 			&i.DashboardTitle,
 			&i.ObservationTitle,
@@ -1762,6 +1814,7 @@ SELECT r.id, r.intent, (CASE WHEN r.kind IN ('ask', 'investigate') THEN 'investi
   run_comment_id(r.input)::uuid AS comment_id, run_thread_message_id(r.input)::uuid AS thread_message_id, r.subject_observation_id,
   r.committed_kind, r.committed_version, r.committed_dashboard_id, r.conclude_requested_at,
   r.requested_by_kind, r.requested_by_id, r.requested_by_name, run_waits_until(r)::timestamptz AS waits_until,
+  assignee_kind(coalesce((SELECT a.kind FROM agents a WHERE a.id = r.agent_id), r.agent_kind))::text AS assigned_kind,
   (CASE WHEN cv.visibility = 'private' THEN cv.observation_id END)::uuid AS chat_observation_id,
   d.title AS dashboard_title,
   o.title AS observation_title,
@@ -1850,6 +1903,7 @@ type ListRunsByRow struct {
 	RequestedByID        pgtype.UUID
 	RequestedByName      string
 	WaitsUntil           pgtype.Timestamptz
+	AssignedKind         string
 	ChatObservationID    pgtype.UUID
 	DashboardTitle       pgtype.Text
 	ObservationTitle     pgtype.Text
@@ -1917,10 +1971,51 @@ func (q *Queries) ListRunsBy(ctx context.Context, arg ListRunsByParams) ([]ListR
 			&i.RequestedByID,
 			&i.RequestedByName,
 			&i.WaitsUntil,
+			&i.AssignedKind,
 			&i.ChatObservationID,
 			&i.DashboardTitle,
 			&i.ObservationTitle,
 			&i.FindingID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStartedThreads = `-- name: ListStartedThreads :many
+SELECT r.id AS run_id, m.id AS thread_id, m.body AS request, COALESCE(m.refs #>> '{started,title}', '')::text AS title
+FROM runs r
+JOIN messages m ON m.id = r.thread_id AND m.id = r.message_id
+WHERE r.parent_id = $1::uuid
+ORDER BY r.created_at, r.id
+`
+
+type ListStartedThreadsRow struct {
+	RunID    pgtype.UUID
+	ThreadID pgtype.UUID
+	Request  string
+	Title    string
+}
+
+func (q *Queries) ListStartedThreads(ctx context.Context, parentID pgtype.UUID) ([]ListStartedThreadsRow, error) {
+	rows, err := q.db.Query(ctx, listStartedThreads, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStartedThreadsRow
+	for rows.Next() {
+		var i ListStartedThreadsRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.ThreadID,
+			&i.Request,
+			&i.Title,
 		); err != nil {
 			return nil, err
 		}
@@ -2089,39 +2184,6 @@ func (q *Queries) LockParkedRunInThreadNow(ctx context.Context, arg LockParkedRu
 	return id, err
 }
 
-const lockQueuedBuiltInRuns = `-- name: LockQueuedBuiltInRuns :many
-SELECT r.id, (r.cancel_requested_at IS NOT NULL)::boolean AS cancel_requested FROM runs r
-WHERE r.state = 'queued'
-  AND (r.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = r.agent_id AND a.kind IN ('builtin', 'custom')))
-ORDER BY r.id
-FOR NO KEY UPDATE OF r
-`
-
-type LockQueuedBuiltInRunsRow struct {
-	ID              pgtype.UUID
-	CancelRequested bool
-}
-
-func (q *Queries) LockQueuedBuiltInRuns(ctx context.Context) ([]LockQueuedBuiltInRunsRow, error) {
-	rows, err := q.db.Query(ctx, lockQueuedBuiltInRuns)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LockQueuedBuiltInRunsRow
-	for rows.Next() {
-		var i LockQueuedBuiltInRunsRow
-		if err := rows.Scan(&i.ID, &i.CancelRequested); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockRun = `-- name: LockRun :one
 SELECT id FROM runs WHERE id = $1 FOR NO KEY UPDATE
 `
@@ -2131,6 +2193,18 @@ func (q *Queries) LockRun(ctx context.Context, id pgtype.UUID) (pgtype.UUID, err
 	var id_2 pgtype.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockRunAndItsThreads = `-- name: LockRunAndItsThreads :exec
+SELECT r.id FROM runs r
+WHERE r.id = $1 OR r.parent_id = $1
+ORDER BY r.id
+FOR UPDATE OF r
+`
+
+func (q *Queries) LockRunAndItsThreads(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockRunAndItsThreads, id)
+	return err
 }
 
 const lockRunQueue = `-- name: LockRunQueue :exec
@@ -2183,6 +2257,24 @@ func (q *Queries) LockRunToCancel(ctx context.Context, arg LockRunToCancelParams
 	return i, err
 }
 
+const lockRunToStartThreads = `-- name: LockRunToStartThreads :one
+SELECT r.id FROM runs r
+WHERE r.id = $1 AND r.state = 'running' AND r.claim_epoch = $2 AND r.cancel_requested_at IS NULL
+FOR NO KEY UPDATE OF r
+`
+
+type LockRunToStartThreadsParams struct {
+	ID         pgtype.UUID
+	ClaimEpoch int32
+}
+
+func (q *Queries) LockRunToStartThreads(ctx context.Context, arg LockRunToStartThreadsParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockRunToStartThreads, arg.ID, arg.ClaimEpoch)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockRunsForDashboard = `-- name: LockRunsForDashboard :exec
 SELECT pg_advisory_xact_lock(hashtextextended('runs:dashboard:' || CAST($1::uuid AS text), 0))
 `
@@ -2198,6 +2290,8 @@ WHERE r.id IN (
     SELECT a.id FROM runs a WHERE a.state IN ('queued', 'running', 'canceling')
     UNION ALL
     SELECT p.id FROM runs p JOIN agents g ON g.id = p.agent_id WHERE g.protocol = 'a2a' AND p.state = 'input_required'
+    UNION ALL
+    SELECT w.run_id FROM run_questions w WHERE w.state = 'open'
   )
   AND r.state = ANY($1::text[])
   AND r.dashboard_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dashboards d WHERE d.id = r.dashboard_id)
@@ -2207,6 +2301,38 @@ FOR NO KEY UPDATE OF r
 
 func (q *Queries) LockRunsOfDeletedDashboards(ctx context.Context, fromStates []string) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, lockRunsOfDeletedDashboards, fromStates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRunsStartedBy = `-- name: LockRunsStartedBy :many
+SELECT r.id FROM runs r
+WHERE r.parent_id = $1::uuid AND r.state = ANY($2::text[]) AND r.cancel_requested_at IS NULL
+ORDER BY r.id
+FOR UPDATE OF r
+`
+
+type LockRunsStartedByParams struct {
+	ParentID   pgtype.UUID
+	FromStates []string
+}
+
+func (q *Queries) LockRunsStartedBy(ctx context.Context, arg LockRunsStartedByParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockRunsStartedBy, arg.ParentID, arg.FromStates)
 	if err != nil {
 		return nil, err
 	}
@@ -2278,6 +2404,39 @@ func (q *Queries) LockUnfinishedRunsOfAgent(ctx context.Context, agentID pgtype.
 	for rows.Next() {
 		var i LockUnfinishedRunsOfAgentRow
 		if err := rows.Scan(&i.ID, &i.State, &i.CancelRequested); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockUnheldBuiltInRuns = `-- name: LockUnheldBuiltInRuns :many
+SELECT r.id, (r.cancel_requested_at IS NOT NULL)::boolean AS cancel_requested FROM runs r
+WHERE r.state IN ('queued', 'input_required')
+  AND (r.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = r.agent_id AND a.kind IN ('builtin', 'custom')))
+ORDER BY r.id
+FOR NO KEY UPDATE OF r
+`
+
+type LockUnheldBuiltInRunsRow struct {
+	ID              pgtype.UUID
+	CancelRequested bool
+}
+
+func (q *Queries) LockUnheldBuiltInRuns(ctx context.Context) ([]LockUnheldBuiltInRunsRow, error) {
+	rows, err := q.db.Query(ctx, lockUnheldBuiltInRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockUnheldBuiltInRunsRow
+	for rows.Next() {
+		var i LockUnheldBuiltInRunsRow
+		if err := rows.Scan(&i.ID, &i.CancelRequested); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2575,6 +2734,17 @@ FROM runs r WHERE r.id = $1
 
 func (q *Queries) RunInheritsReadRestricted(ctx context.Context, id pgtype.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, runInheritsReadRestricted, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const runKeptASession = `-- name: RunKeptASession :one
+SELECT (session IS NOT NULL)::boolean FROM runs WHERE id = $1
+`
+
+func (q *Queries) RunKeptASession(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, runKeptASession, id)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err

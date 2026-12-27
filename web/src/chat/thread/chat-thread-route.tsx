@@ -1,13 +1,17 @@
-import { Outlet, useMatch } from "@tanstack/react-router"
+import { useLayoutEffect, useRef } from "react"
+import { Outlet, useMatch, useNavigate } from "@tanstack/react-router"
 
 import { ChatHeader } from "@/chat/chat-header"
-import { useNarrow } from "@/lib/use-narrow"
+import { useFeedKeeper } from "@/lib/feed-place"
+import { chatLink } from "@/lib/links"
 
 import { ChatPage } from "../chat-page"
 import { useChatName } from "../chats-queries"
 import { RunPanel } from "../run-panel/run-panel"
-import { ThreadPane } from "./thread-pane"
-import { ThreadView } from "./thread-view"
+import { OpenThread } from "./open-thread"
+import { OpenThreadList } from "./open-thread-list"
+import { useThreadListEndsWith, useThreadListOf } from "./thread-list-store"
+import { useThreadPlacement, type ThreadPlacement } from "./thread-placement"
 
 export type ThreadViewSearch = { view?: "page" }
 
@@ -24,11 +28,28 @@ export function ChatLayout({
   run: string | undefined
   runPage?: boolean
 }) {
-  const narrow = useNarrow()
+  const { at, foldsSidebar } = useThreadPlacement()
   const thread = useMatch({ from: threadRouteId, shouldThrow: false })
+  const threadId = thread?.params.threadId
+  const place = useFeedKeeper(chatId)
+  useThreadListEndsWith(chatId)
+  const parentLabel = useChatName(chatId).title ?? "Chat"
+  const listShown =
+    useThreadListOf(chatId) && thread === undefined && run === undefined
+  const lastThread = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (threadId !== undefined) lastThread.current = threadId
+    else if (message !== undefined && message !== lastThread.current) {
+      place.forget()
+    }
+  }, [threadId, message, place])
   const ownsPage =
-    thread !== undefined && (narrow || thread.search.view === "page")
-  const runShownAsPage = run !== undefined && runPage && !narrow
+    (listShown && at !== "beside") ||
+    (thread !== undefined &&
+      (at === "phone" ||
+        thread.search.view === "page" ||
+        (run === undefined && at === "instead")))
+  const runShownAsPage = run !== undefined && runPage && at !== "phone"
   return (
     <>
       {ownsPage ? null : (
@@ -40,7 +61,9 @@ export function ChatLayout({
             <ChatPage
               key={chatId}
               chatId={chatId}
-              highlight={thread?.params.threadId ?? message}
+              highlight={threadId ?? message}
+              openThreadId={threadId}
+              place={place}
               run={runShownAsPage ? undefined : run}
             />
           </div>
@@ -51,6 +74,15 @@ export function ChatLayout({
       ) : (
         <Outlet />
       )}
+      {listShown ? (
+        <OpenThreadList
+          source={{ kind: "chat", chatId, opensIn: { kind: "chat" } }}
+          look={
+            at === "beside" ? { at: "beside", foldsSidebar } : { at: "page" }
+          }
+          backLabel={`Back to ${parentLabel}`}
+        />
+      ) : null}
     </>
   )
 }
@@ -66,27 +98,23 @@ export function ChatThreadRoute({
   view: ThreadViewSearch["view"]
   run: string | undefined
 }) {
-  const narrow = useNarrow()
+  const fitted = useThreadPlacement()
+  const navigate = useNavigate()
   const title = useChatName(chatId).title ?? "Chat"
-  if (narrow || view === "page") {
-    return (
-      <ThreadView
-        key={threadId}
-        chatId={chatId}
-        threadId={threadId}
-        placement={narrow ? "phone" : "centre"}
-        place={{ kind: "chat", chatId, threadId }}
-        parentLabel={title}
-      />
-    )
-  }
-  if (run !== undefined) return null
+  const placement: ThreadPlacement =
+    view === "page" && fitted.at !== "phone"
+      ? { at: "instead", foldsSidebar: false, canSwitch: false }
+      : fitted
+  if (run !== undefined && view !== "page" && fitted.at !== "phone") return null
   return (
-    <ThreadPane
-      key={threadId}
+    <OpenThread
       chatId={chatId}
       threadId={threadId}
-      chatTitle={title}
+      place={{ kind: "chat", chatId, threadId }}
+      placement={placement}
+      parentLabel={title}
+      phoneBar
+      onClose={() => void navigate(chatLink(chatId))}
     />
   )
 }

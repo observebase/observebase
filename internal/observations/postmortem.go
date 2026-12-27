@@ -44,7 +44,6 @@ var kindWords = map[timeline.Kind]string{
 	timeline.KindResolved:      "Observation resolved",
 	timeline.KindReopened:      "Observation reopened",
 	timeline.KindFinding:       "Finding",
-	timeline.KindMessage:       "Message",
 	timeline.KindDeploy:        "Deploy",
 }
 
@@ -109,6 +108,9 @@ func readIncident(ctx context.Context, q *dbsqlc.Queries, row dbsqlc.Observation
 	out := incident{summary: row.Summary.String}
 	for _, r := range rows {
 		e := timelineEntryOf(r)
+		if e.Kind == timeline.KindMessage {
+			continue
+		}
 		if e.Kind == timeline.KindFinding && out.finding == nil {
 			found, err := q.GetFinding(ctx, r.ID)
 			if err != nil {
@@ -240,29 +242,18 @@ func (in incident) next() []string {
 
 func (in incident) course() []string {
 	lines, size := make([]string, len(in.entries)), 0
-	var order []int
-	for _, messages := range []bool{true, false} {
-		for i, e := range in.entries {
-			if (e.Kind == timeline.KindMessage) == messages {
-				order = append(order, i)
-			}
-		}
-	}
 	for i, e := range in.entries {
 		lines[i] = courseLine(e)
 		size += utf8.RuneCountInString(lines[i]) + 1
 	}
 	left := 0
 	for ; size > MaxTextRunes-200; left++ {
-		oldest := order[left]
-		size -= utf8.RuneCountInString(lines[oldest]) + 1
-		lines[oldest] = ""
+		size -= utf8.RuneCountInString(lines[left]) + 1
 	}
 	if left == 0 {
 		return lines
 	}
-	kept := slices.DeleteFunc(lines, func(line string) bool { return line == "" })
-	return append(kept, "", fmt.Sprintf("_Left out for length: %d of %d entries._", left, len(in.entries)))
+	return append(lines[left:], "", fmt.Sprintf("_Left out for length: %d of %d entries._", left, len(in.entries)))
 }
 
 func courseLine(e TimelineEntry) string {

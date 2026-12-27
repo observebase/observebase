@@ -73,6 +73,7 @@ type Input = {
   observationId: string
   blocks: readonly Block[]
   canComment: boolean
+  onlyYou: boolean
   arranging: boolean
   onOpenThread: (threadId: string) => void
 }
@@ -81,6 +82,7 @@ export function useObservationCanvas({
   observationId,
   blocks,
   canComment,
+  onlyYou,
   arranging,
   onOpenThread,
 }: Input): CanvasHost {
@@ -101,8 +103,9 @@ export function useObservationCanvas({
       gate,
       chat: { chatId, select: setChatId },
       openThread: onOpenThread,
+      onlyYou,
     }),
-    [observationId, gate, chatId, onOpenThread]
+    [observationId, gate, chatId, onOpenThread, onlyYou]
   )
   const tool = useCanvasTool((state) => state.tool)
   const composing = useCanvasTool(

@@ -223,7 +223,7 @@ func TestAnA2AAgentRefusesWhatOnlyTheObserverUses(t *testing.T) {
 		"instructions": func(in *Input) { in.Instructions = "Watch checkout" },
 		"tools":        func(in *Input) { in.Tools = []string{"query_range"} },
 		"model":        func(in *Input) { in.Model = ptr("m") },
-		"budget":       func(in *Input) { in.MonthlyCapUSD = ptr(5.0) },
+		"budget":       func(in *Input) { in.MonthlyCapUSD = LimitOf(ptr(5.0)) },
 	} {
 		in := a2aInput(fake, "", "")
 		change(&in)
@@ -356,14 +356,14 @@ func TestAnA2AAgentRunsWithoutAPriceOrABudget(t *testing.T) {
 	if len(e.runs.started) != 1 || !e.runs.scopes[0].A2A || e.runs.started[0].Model != nil || *e.runs.started[0].Prompt != "Run now" {
 		t.Errorf("started %v with scope %+v", e.runs.started, e.runs.scopes)
 	}
-	if err := e.service.Admit(t.Context(), agent.ID); err != nil {
+	if err := e.admitOwn(agent.ID); err != nil {
 		t.Errorf("admit: %v", err)
 	}
 	if err := e.service.SetReachable(t.Context(), id, false); err != nil {
 		t.Fatal(err)
 	}
 	var refused *revisions.CustomAgentRefusal
-	if err := e.service.Admit(t.Context(), agent.ID); !errors.As(err, &refused) {
+	if err := e.admitOwn(agent.ID); !errors.As(err, &refused) {
 		t.Errorf("admit of an unreachable agent: %v, want a refusal", err)
 	}
 }

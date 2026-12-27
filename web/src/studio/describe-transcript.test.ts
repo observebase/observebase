@@ -8,7 +8,11 @@ import type { CustomAgentDraft } from "./queries"
 
 const week = 7 * 24 * 3600
 
-function replayed(wakes: number, spend: number | null, upper = 0.5) {
+function replayed(
+  wakes: number,
+  spend: number | null,
+  upper: number | null = 0.5
+) {
   return {
     trigger_index: 0,
     problem: null,
@@ -34,6 +38,13 @@ describe("what Observer says of a backtest", () => {
     const backtests = [replayed(3, 1.2), replayed(1, 0.2)]
     expect(backtestLine(draft({ window_seconds: week, backtests }))).toBe(
       "In the last 7 days it would have woken 4 times, for about $1.40."
+    )
+  })
+
+  it("names no spend when a run has no cost limit and no past runs", () => {
+    const backtests = [replayed(3, null, null), replayed(1, 0.2)]
+    expect(backtestLine(draft({ window_seconds: week, backtests }))).toBe(
+      "In the last 7 days it would have woken 4 times."
     )
   })
 

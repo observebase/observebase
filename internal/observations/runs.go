@@ -95,15 +95,55 @@ func (s *Service) openForRun(ctx context.Context, q *dbsqlc.Queries, in RunOpen)
 }
 
 func (s *Service) insertRunBlock(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, runID pgtype.UUID, under *int, state BlockState, who actor.Actor) error {
-	body, err := json.Marshal(runBody{RunID: runID.String(), Cites: []string{}})
-	if err != nil {
-		return fmt.Errorf("encode run block: %w", err)
-	}
-	_, err = s.insertBlock(ctx, q, parent, preparedBlock{kind: KindRun, body: body, width: WidthFull, position: under, run: runID}, state, who)
-	if err != nil {
+	if _, err := s.insertAnswer(ctx, q, parent, runID, under, state, who); err != nil {
 		return err
 	}
 	return timeline.RunOpened(ctx, q, parent.ID, runID)
+}
+
+func (s *Service) insertAnswer(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, runID pgtype.UUID, under *int, state BlockState, who actor.Actor) (dbsqlc.ObservationBlock, error) {
+	body, err := json.Marshal(runBody{RunID: runID.String(), Cites: []string{}})
+	if err != nil {
+		return dbsqlc.ObservationBlock{}, fmt.Errorf("encode run block: %w", err)
+	}
+	return s.insertBlock(ctx, q, parent, preparedBlock{kind: KindRun, body: body, width: WidthFull, position: under, run: runID}, state, who)
+}
+
+type Proposal struct {
+	ObservationID pgtype.UUID
+	BlockID       pgtype.UUID
+	State         BlockState
+	Replayed      bool
+}
+
+func (s *Service) ProposeAnswer(ctx context.Context, by auth.Principal, runID, agentID pgtype.UUID) (Proposal, error) {
+	notebook, err := s.store.db.Queries().GetAgentNotebook(ctx, agentID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return Proposal{}, ErrNotFound
+	case err != nil:
+		return Proposal{}, fmt.Errorf("read the agent's observation: %w", err)
+	}
+	proposal := Proposal{ObservationID: notebook.ID}
+	err = s.write(ctx, by, notebook.ID, pgtype.UUID{}, func(q *dbsqlc.Queries, parent dbsqlc.Observation, abilities folders.Abilities, who actor.Actor) error {
+		if !abilities.Comment {
+			return folders.ErrForbidden
+		}
+		block, err := q.RunBlockOfRun(ctx, dbsqlc.RunBlockOfRunParams{ObservationID: parent.ID, RunID: runID})
+		proposal.Replayed = err == nil
+		if errors.Is(err, pgx.ErrNoRows) {
+			if err := placement.Answer(ctx, q, runID, parent.FolderID); err != nil {
+				return err
+			}
+			block, err = s.insertAnswer(ctx, q, parent, runID, nil, BlockRequested, who)
+		}
+		if err != nil {
+			return fmt.Errorf("propose an answer: %w", err)
+		}
+		proposal.BlockID, proposal.State = block.ID, BlockState(block.State)
+		return nil
+	})
+	return proposal, err
 }
 
 func (s *Service) placeRun(ctx context.Context, in RunOpen) (runPlace, bool, error) {

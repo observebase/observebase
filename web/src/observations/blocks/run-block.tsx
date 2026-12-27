@@ -11,7 +11,7 @@ import { StepTimeline } from "@/chat/step-timeline"
 import { showsWorkingRow } from "@/chat/turn-model"
 import { TurnFailure } from "@/chat/turn-failure"
 import { RunLink } from "@/conversation/run-answer"
-import { observebaseAgentMark } from "@/lib/author"
+import { customAgentMark, observebaseAgentMark } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
 import type { Block } from "@/observations/queries"
 import {
@@ -34,16 +34,16 @@ type Props = {
   onCite: (blockId: string) => void
 }
 
-function runHeading(state: ObservebaseRequest["state"]): string {
+function runHeading(name: string, state: ObservebaseRequest["state"]): string {
   switch (state) {
     case "succeeded":
-      return "Observer finished"
+      return `${name} finished`
     case "canceled":
-      return "Observer stopped"
+      return `${name} stopped`
     case "failed":
-      return "Observer could not finish"
+      return `${name} could not finish`
     default:
-      return "Observer is working"
+      return `${name} is working`
   }
 }
 
@@ -145,6 +145,9 @@ function RunProgress({
   const folds = finished && request.state === "succeeded"
   const expanded = !folds || open
   const quiet = isQuietRun(folds, cites, answer)
+  const customAgent =
+    answer?.actor.agent?.kind === "custom" ? answer.actor.agent.name : undefined
+  const name = customAgent ?? "Observer"
   const timeline = (working: boolean) => (
     <StepTimeline
       steps={request.steps}
@@ -156,14 +159,21 @@ function RunProgress({
 
   return (
     <section
-      aria-label="Observer run"
+      aria-label={`${name} run`}
       aria-busy={!finished}
       className={`flex flex-col gap-3 rounded-card border px-3.5 ${expanded ? "py-3" : "py-1.5"}`}
     >
       <div className={`flex items-center gap-2.5 ${clearOfBlockToolbar}`}>
-        <AuthorMark mark={observebaseAgentMark} size={24} />
+        <AuthorMark
+          mark={
+            customAgent === undefined
+              ? observebaseAgentMark
+              : customAgentMark(customAgent)
+          }
+          size={24}
+        />
         <h3 className="min-w-0 flex-1 truncate text-13 font-semibold">
-          {runHeading(request.state)}
+          {runHeading(name, request.state)}
           {quiet && !open ? (
             <span className="font-normal text-muted-foreground">
               {` · ${quietRunText(answer)}`}

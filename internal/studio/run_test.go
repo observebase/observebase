@@ -61,7 +61,7 @@ func TestRunNowStartsAnInvestigationAsTheOwnerWithTheAgentsLimits(t *testing.T) 
 	open := foldertest.Open(t, e.d, "Shared")
 	agent := e.create("Ed", Input{
 		Name: "Checkout", Instructions: "Watch checkout.", DatasourceUIDs: []string{"loki"}, FolderIDs: []pgtype.UUID{open},
-		Tools: []string{"query_range"}, Model: &model, Effort: &effort, CostCapUSD: &costCap,
+		Tools: []string{"query_range"}, Model: &model, Effort: &effort, CostCapUSD: LimitOf(&costCap),
 	})
 
 	started, err := e.service.RunNow(t.Context(), e.users["Ada"], e.id(agent))
@@ -153,6 +153,34 @@ func TestRunNowMakesTheObservationAgainWhenItWasDeleted(t *testing.T) {
 	}
 }
 
+func TestAnObservationMadeAgainStaysInTheFolderOfTheDeletedOne(t *testing.T) {
+	e := newEnv(t)
+	shared := foldertest.Open(t, e.d, "Payments")
+	in := basic("Checkout")
+	in.ObservationFolderID = shared
+	agent := e.create("Ed", in)
+	remake := func(before string) string {
+		t.Helper()
+		var obs pgtype.UUID
+		_ = obs.Scan(before)
+		if err := e.notes.Delete(t.Context(), e.users["Ada"], obs); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.service.RunNow(t.Context(), e.users["Ed"], e.id(agent)); err != nil {
+			t.Fatal(err)
+		}
+		return e.scalar(`SELECT observation_id::text FROM agents WHERE id = $1`, e.id(agent))
+	}
+	second := remake(agent.ObservationID)
+	if second == agent.ObservationID || e.folderOf(second) != shared.String() {
+		t.Errorf("the new observation is in %s, want %s", e.folderOf(second), shared)
+	}
+	e.scalar(`UPDATE folders SET admins_only = true WHERE id = $1 RETURNING id::text`, shared)
+	if third := remake(second); third == second || e.folderOf(third) == shared.String() {
+		t.Error("the new observation went to a folder that the owner can no longer use")
+	}
+}
+
 func TestAStartRefusedByTheRunServiceReachesTheCaller(t *testing.T) {
 	e := newEnv(t)
 	agent := e.create("Ed", basic("Checkout"))
@@ -172,32 +200,32 @@ func TestAdmitRefusesWhatCannotRunAndStopsALostOwner(t *testing.T) {
 		var r *revisions.CustomAgentRefusal
 		return errors.As(err, &r)
 	}
-	if err := e.service.Admit(t.Context(), agent.ID); err != nil {
+	if err := e.admitOwn(agent.ID); err != nil {
 		t.Fatalf("an active agent: %v", err)
 	}
 	e.lookup = errors.New("database busy")
-	if err := e.service.Admit(t.Context(), agent.ID); err == nil || refused(err) {
+	if err := e.admitOwn(agent.ID); err == nil || refused(err) {
 		t.Errorf("a failed owner lookup: %v, want a retryable error", err)
 	}
 	e.lookup = nil
 
 	e.hidden["loki"] = true
-	if err := e.service.Admit(t.Context(), agent.ID); !refused(err) {
+	if err := e.admitOwn(agent.ID); !refused(err) {
 		t.Fatalf("lost access: %v", err)
 	}
 	if got, _ := e.service.Get(t.Context(), e.users["Ed"], e.id(agent)); got.State != StateStoppedLostAccess {
 		t.Errorf("state %v, want stopped_lost_access", got.State)
 	}
-	if err := e.service.Admit(t.Context(), agent.ID); !refused(err) {
+	if err := e.admitOwn(agent.ID); !refused(err) {
 		t.Errorf("a stopped agent: %v", err)
 	}
-	if err := e.service.Admit(t.Context(), "not-a-uuid"); !refused(err) {
+	if err := e.admitOwn("not-a-uuid"); !refused(err) {
 		t.Errorf("a bad id: %v", err)
 	}
 
 	gone := e.create("Eve", basic("Gone owner"))
 	delete(e.known, e.users["Eve"].ID)
-	if err := e.service.Admit(t.Context(), gone.ID); !refused(err) {
+	if err := e.admitOwn(gone.ID); !refused(err) {
 		t.Errorf("a missing owner: %v", err)
 	}
 	e.known[e.users["Eve"].ID] = e.users["Eve"]
@@ -206,13 +234,13 @@ func TestAdmitRefusesWhatCannotRunAndStopsALostOwner(t *testing.T) {
 	if _, err := e.service.Pause(t.Context(), e.users["Eve"], e.id(paused)); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.service.Admit(t.Context(), paused.ID); !refused(err) {
+	if err := e.admitOwn(paused.ID); !refused(err) {
 		t.Errorf("a paused agent: %v", err)
 	}
 	if err := e.service.Delete(t.Context(), e.users["Eve"], e.id(paused)); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.service.Admit(t.Context(), paused.ID); !refused(err) {
+	if err := e.admitOwn(paused.ID); !refused(err) {
 		t.Errorf("a deleted agent: %v", err)
 	}
 }

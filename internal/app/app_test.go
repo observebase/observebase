@@ -319,8 +319,8 @@ func TestTheBuiltInAgentListensOnlyOnLoopbackAndGetsItsSettingsFromConfig(t *tes
 	if plain, question := haiku(false), haiku(true); plain.Effort != "" || question.Effort != "" {
 		t.Errorf("a model that takes no effort is sent %q / %q", plain.Effort, question.Effort)
 	}
-	agent := agentSettingsOf(config.Agent{InvestigationCalls: 9, CodeMode: true})
-	if agent.InvestigationCalls != 9 || !agent.CodeMode || agent.DefaultCalls != 30 || agent.ChatCalls != 12 || agent.TaskCalls["incident"] != 30 {
+	agent := agentSettingsOf(config.Agent{SessionRenewBytes: 4096, CodeMode: true})
+	if agent.SessionRenewBytes != 4096 || !agent.CodeMode || agent.SuggestCalls != 12 {
 		t.Errorf("agent settings = %+v", agent)
 	}
 

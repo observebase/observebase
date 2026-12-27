@@ -139,10 +139,11 @@ SELECT EXISTS (SELECT 1 FROM oauth_grants WHERE id = @id AND oauth_grant_live(oa
 SELECT run_id::uuid FROM answers WHERE run_id = ANY(@run_ids::uuid[]);
 
 -- name: ThreadsWithAWaitingRun :many
-SELECT t.id AS thread_id, t.agent_id AS agent_id
+SELECT t.id AS thread_id, r.agent_id, r.requested_by_kind, r.requested_by_id, w.asks_requester
 FROM messages t
-JOIN runs r ON r.conversation_id = t.conversation_id AND r.thread_id = t.id AND r.agent_id = t.agent_id
-WHERE t.id = ANY(@thread_ids::uuid[]) AND t.thread_id IS NULL AND t.kind = 'message' AND t.agent_id IS NOT NULL AND r.state = 'input_required';
+JOIN runs r ON r.conversation_id = t.conversation_id AND r.thread_id = t.id
+CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM run_questions q WHERE q.run_id = r.id AND q.state = 'open') AS asks_requester) w
+WHERE t.id = ANY(@thread_ids::uuid[]) AND t.thread_id IS NULL AND t.kind = 'message' AND r.state = 'input_required' AND (w.asks_requester OR r.agent_id = t.agent_id);
 
 -- name: RunThreadIsPageDiscussion :one
 SELECT EXISTS (

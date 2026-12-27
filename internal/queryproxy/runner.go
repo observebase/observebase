@@ -183,6 +183,13 @@ func QueryKind(p *spec.Panel, q spec.Query) Kind {
 	return KindRange
 }
 
+func queryFormat(p *spec.Panel, q spec.Query) string {
+	if q.Format == "" && p.Type == spec.Logs {
+		return datasource.FormatLogs
+	}
+	return q.Format
+}
+
 func PanelKind(p *spec.Panel) Kind {
 	for j, kind := range queryKinds(p) {
 		if !p.Queries[j].Hide && kind == KindRange {
@@ -620,7 +627,7 @@ func (r *Runner) prepare(ctx context.Context, req Request, st *varState, panel *
 	if err != nil {
 		return nil, err
 	}
-	dq := datasource.Query{Text: q.Query, Format: q.Format, Variables: vars, Limits: req.Limits, Dashboard: req.Dashboard.Title, User: req.User, TimeZone: queryTimeZone(req), Explore: req.Explore}
+	dq := datasource.Query{Text: q.Query, Format: queryFormat(panel, q), Variables: vars, Limits: req.Limits, Dashboard: req.Dashboard.Title, User: req.User, TimeZone: queryTimeZone(req), Explore: req.Explore}
 	if applies := implicitScope(inst.Datasource.Type(), use); applies != nil {
 		if dq.Filters, err = r.implicitFilters(ctx, st, req.Dashboard, req.Selections, inst.UID, applies); err != nil {
 			return nil, err

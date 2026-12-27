@@ -57,11 +57,7 @@ func isTopLevel(t threadRoot) bool {
 	return t.Page
 }
 
-func (t newThread) onPage() bool {
-	return t.observationID.Valid && t.anchor == nil && !t.blockID.Valid
-}
-
-func openThread(ctx context.Context, q *dbsqlc.Queries, sc scope, params newThread, author actor.Actor) (openedThread, error) {
+func openThread(ctx context.Context, q *dbsqlc.Queries, sc scope, params newThread) (openedThread, error) {
 	stamp, err := q.NewMessageStamp(ctx)
 	if err != nil {
 		return openedThread{}, fmt.Errorf("stamp thread: %w", err)
@@ -70,45 +66,16 @@ func openThread(ctx context.Context, q *dbsqlc.Queries, sc scope, params newThre
 	if err != nil {
 		return openedThread{}, err
 	}
-	if params.onPage() {
-		return openPage(ctx, q, conversation, stamp, author)
-	}
 	row := threadRoot{
 		ID: stamp.ID, Status: StatusOpen, CreatedAt: stamp.At, UpdatedAt: stamp.At,
 		DashboardID: params.dashboardID, DashboardVersion: params.dashboardVersion, PanelID: params.panelID, AnnotationID: params.annotationID,
 		ObservationID: params.observationID, ProposalID: params.proposalID, Anchor: params.anchor, BlockID: params.blockID,
 	}
-	return openedThread{row: row, home: threadHome{conversation: conversation, root: row.ID}, created: true}, nil
-}
-
-func openPage(ctx context.Context, q *dbsqlc.Queries, conversation pgtype.UUID, stamp dbsqlc.NewMessageStampRow, author actor.Actor) (openedThread, error) {
-	cols, err := author.Columns()
-	if err != nil {
-		return openedThread{}, err
-	}
-	inserted, err := q.InsertPageRoot(ctx, dbsqlc.InsertPageRootParams{
-		ID: stamp.ID, ConversationID: conversation, AuthorKind: cols.Kind, AuthorID: cols.ID, AuthorName: cols.Name,
-		Origin: cols.Origin, OriginClient: cols.Client, CreatedAt: stamp.At,
-	})
-	if err != nil {
-		return openedThread{}, fmt.Errorf("open the page discussion: %w", err)
-	}
-	root, err := q.GetPageRoot(ctx, conversation)
-	if err != nil {
-		return openedThread{}, fmt.Errorf("read the page discussion: %w", err)
-	}
-	row, err := getThread(ctx, q, root)
-	if err != nil {
-		return openedThread{}, fmt.Errorf("read the page discussion: %w", err)
-	}
-	return openedThread{row: row, home: threadHome{conversation: conversation, root: root}, created: inserted == 1}, nil
+	return openedThread{row: row, home: threadHome{conversation: conversation, root: row.ID}}, nil
 }
 
 func (o openedThread) firstMessage(m newMessage) newMessage {
-	m.threadID = o.row.ID
-	if !o.row.Page {
-		m.id, m.createdAt, m.opening = o.row.ID, o.row.CreatedAt, &o
-	}
+	m.threadID, m.id, m.createdAt, m.opening = o.row.ID, o.row.ID, o.row.CreatedAt, &o
 	return m
 }
 
@@ -119,13 +86,13 @@ type newMessage struct {
 	createdAt pgtype.Timestamptz
 	refs      messageRefs
 	clientID  pgtype.UUID
+	runID     pgtype.UUID
 	opening   *openedThread
 }
 
 type openedThread struct {
-	row     threadRoot
-	home    threadHome
-	created bool
+	row  threadRoot
+	home threadHome
 }
 
 func writeMessage(ctx context.Context, q *dbsqlc.Queries, author actor.Actor, email string, m newMessage) (threadMessage, error) {
@@ -180,7 +147,7 @@ func (m newMessage) insertParams(cols actor.Columns, email string, home threadHo
 		ID: m.id, ConversationID: home.conversation, ThreadID: home.root, ReplyToID: m.refs.replyTo,
 		AuthorKind: cols.Kind, AuthorID: cols.ID, AuthorName: cols.Name, AuthorEmail: pgtype.Text{String: email, Valid: email != ""},
 		Origin: cols.Origin, OriginClient: cols.Client, Body: m.body, Refs: refs,
-		ClientID: pgtype.Text{String: m.clientID.String(), Valid: m.clientID.Valid}, CreatedAt: m.createdAt,
+		ClientID: pgtype.Text{String: m.clientID.String(), Valid: m.clientID.Valid}, CreatedAt: m.createdAt, RunID: m.runID,
 	}
 	if m.opening != nil {
 		in.ThreadID = pgtype.UUID{}

@@ -191,9 +191,11 @@ const commentLabel = "Write a comment"
 function CommentForm({
   model,
   context,
+  onlyYou,
 }: {
   model: ComposerModel
   context: string
+  onlyYou: boolean | undefined
 }) {
   return (
     <Composer
@@ -204,6 +206,7 @@ function CommentForm({
       formLabel={commentLabel}
       placeholder={commentLabel}
       context={context}
+      onlyYou={onlyYou}
     />
   )
 }
@@ -215,6 +218,7 @@ type ComposerProps = {
   surfaceRef: RefObject<HTMLElement | null>
   gate: GateInput
   onPosted?: (() => void) | undefined
+  onlyYou?: boolean | undefined
 }
 
 export function CanvasComposer({
@@ -224,12 +228,13 @@ export function CanvasComposer({
   surfaceRef,
   gate,
   onPosted,
+  onlyYou,
 }: ComposerProps) {
   const zone = usePanelZone()
   const posted = useCanvasTool((state) => state.posted)
   const text = useCanvasTool((state) => state.text)
   const setText = useCanvasTool((state) => state.setText)
-  const ask = useCommentAsk(subject, gate)
+  const ask = useCommentAsk(subject, gate, null, draft.tool === "ask")
   const model = useComposer({
     ask,
     draft: { value: text, onChange: setText },
@@ -266,6 +271,7 @@ export function CanvasComposer({
       <CommentForm
         model={model}
         context={commentContext(panelTitle, draft.anchor, zone)}
+        onlyYou={onlyYou}
       />
     </CanvasPopover>
   )

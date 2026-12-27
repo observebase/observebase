@@ -66,6 +66,17 @@ describe("itemText", () => {
   it.each<[Partially<InboxItem>, string]>([
     [
       {
+        type: "run.input_requested",
+        target: { kind: "run", id: "r1" },
+        actor: { ...ada, label: "Observer", run_id: "r1", agent: observer },
+        reason: "question",
+        question: "Why is checkout slow?",
+        excerpt: "Which region?",
+      },
+      "Observer asked you about Why is checkout slow?",
+    ],
+    [
+      {
         type: "folder.renamed",
         target: { kind: "folder", id: "f1" },
         data: { title: "Billing", from_title: "Payments" },
@@ -310,6 +321,16 @@ describe("itemLink", () => {
     ],
     [{ target: { kind: "run", id: "r1" }, chat_id: "c1" }, { to: "/chats/c1" }],
     [
+      {
+        type: "run.input_requested",
+        reason: "question",
+        target: { kind: "run", id: "r8" },
+        chat_id: "c1",
+        thread_id: "t1",
+      },
+      { to: "/chats/c1/t/t1" },
+    ],
+    [
       { target: { kind: "run", id: "r1" }, chat_id: "c1", thread_id: "t1" },
       { to: "/chats/c1/t/t1" },
     ],
@@ -458,6 +479,7 @@ describe("inbox item details", () => {
   it("labels reasons", () => {
     expect(reasonLabel("datasource_access")).toBe("Read access")
     expect(reasonLabel("custom_agent_wake")).toBe("Agent wake")
+    expect(reasonLabel("question")).toBe("Question")
     expect(reasonLabel("custom_agent_finding")).toBe("Agent finding")
   })
 

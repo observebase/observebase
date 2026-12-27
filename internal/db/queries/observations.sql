@@ -7,6 +7,9 @@ RETURNING *;
 -- name: ObservationByID :one
 SELECT * FROM observations WHERE id = @id AND observations.deleted_at IS NULL;
 
+-- name: ObservationIsAdminsOnly :one
+SELECT f.admins_only FROM observations o JOIN folders f ON f.id = o.folder_id WHERE o.id = @id;
+
 -- name: LockObservation :one
 SELECT * FROM observations WHERE id = @id AND observations.deleted_at IS NULL FOR UPDATE;
 
@@ -18,6 +21,7 @@ WHERE observations.deleted_at IS NULL AND folder_id = ANY(@folders::uuid[])
   AND (sqlc.narg('title_query')::text IS NULL OR title ILIKE '%' || sqlc.narg('title_query')::text || '%')
   AND (sqlc.narg('created_by_id')::uuid IS NULL
     OR (created_by_kind = sqlc.narg('created_by_kind')::text AND created_by_id = sqlc.narg('created_by_id')::uuid))
+  AND (@include_agents::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL))
   AND (sqlc.narg('cursor_updated_at')::timestamptz IS NULL
     OR (updated_at, id) < (sqlc.narg('cursor_updated_at')::timestamptz, sqlc.narg('cursor_id')::uuid))
 ORDER BY
@@ -38,7 +42,8 @@ WHERE folder_id = ANY(@folders::uuid[])
   AND (sqlc.narg('state')::text IS NULL OR state = sqlc.narg('state')::text)
   AND (sqlc.narg('title_query')::text IS NULL OR title ILIKE '%' || sqlc.narg('title_query')::text || '%')
   AND (sqlc.narg('created_by_id')::uuid IS NULL
-    OR (created_by_kind = sqlc.narg('created_by_kind')::text AND created_by_id = sqlc.narg('created_by_id')::uuid));
+    OR (created_by_kind = sqlc.narg('created_by_kind')::text AND created_by_id = sqlc.narg('created_by_id')::uuid))
+  AND (@include_agents::boolean OR NOT EXISTS (SELECT 1 FROM agents a WHERE a.observation_id = observations.id AND a.deleted_at IS NULL));
 
 -- name: TrashObservation :execrows
 UPDATE observations
@@ -165,3 +170,81 @@ SELECT * FROM snapshots WHERE id = @id;
 
 -- name: BlocksOfSnapshot :many
 SELECT * FROM observation_blocks WHERE snapshot_id = @snapshot_id;
+
+-- name: AddBlockVersion :exec
+INSERT INTO observation_block_versions (observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed,
+  author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at)
+SELECT b.observation_id, b.id, b.version + (CASE WHEN sqlc.narg('removed_from')::integer IS NULL THEN 0 ELSE 1 END), b.kind, b.state, b.body, coalesce(sqlc.narg('removed_from')::integer, b.position), b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, sqlc.narg('removed_from')::integer IS NOT NULL,
+  @author_kind::text, @author_id::uuid, @author_name::text, sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, sqlc.narg('edited_by_run')::uuid,
+  coalesce(nullif(current_setting('observebase.versions_saved_at', true), ''), set_config('observebase.versions_saved_at', clock_timestamp()::text, true))::timestamptz
+FROM observation_blocks b
+WHERE b.id = @block_id;
+
+-- name: ExtendBlockVersion :execrows
+UPDATE observation_block_versions v
+SET body = b.body, agent_text = b.agent_text
+FROM observation_blocks b
+WHERE b.id = @block_id AND v.block_id = b.id
+  AND v.version = (SELECT max(latest.version) FROM observation_block_versions latest WHERE latest.block_id = b.id)
+  AND v.created_at > now() - interval '5 minutes'
+  AND v.author_kind = @author_kind AND v.author_id = @author_id
+  AND v.origin IS NOT DISTINCT FROM sqlc.narg('origin')::text AND v.origin_client IS NOT DISTINCT FROM sqlc.narg('origin_client')::text
+  AND v.edited_by_run IS NULL
+  AND NOT EXISTS (SELECT 1 FROM observation_suggestions s WHERE s.block_id = v.block_id AND s.accepted_version = v.version);
+
+-- name: ListBlockVersions :many
+SELECT sqlc.embed(v), s.author_kind AS suggested_by_kind, s.author_id AS suggested_by_id, s.author_name AS suggested_by_name,
+  s.origin AS suggested_origin, s.origin_client AS suggested_origin_client, s.run_id AS suggested_by_run
+FROM observation_block_versions v
+LEFT JOIN observation_suggestions s ON s.block_id = v.block_id AND s.accepted_version = v.version
+WHERE v.observation_id = @observation_id
+  AND (v.state = 'live' OR @can_edit::boolean OR EXISTS (
+    SELECT 1 FROM observation_block_versions first
+    WHERE first.block_id = v.block_id AND first.author_kind = @viewer_kind::text AND first.author_id = @viewer_id::uuid
+      AND first.version = (SELECT min(oldest.version) FROM observation_block_versions oldest WHERE oldest.block_id = v.block_id)))
+  AND (sqlc.narg('cursor_time')::timestamptz IS NULL
+    OR (v.created_at, v.block_id) < (sqlc.narg('cursor_time')::timestamptz, sqlc.narg('cursor_id')::uuid))
+ORDER BY v.created_at DESC, v.block_id DESC
+LIMIT @row_limit;
+
+-- name: BlockVersion :one
+SELECT * FROM observation_block_versions WHERE block_id = @block_id AND version = @version;
+
+-- name: LatestBlockVersion :one
+SELECT * FROM observation_block_versions WHERE block_id = @block_id ORDER BY version DESC LIMIT 1;
+
+-- name: BlockVersionsAt :many
+SELECT DISTINCT ON (block_id) * FROM observation_block_versions
+WHERE observation_id = @observation_id AND created_at <= @at::timestamptz
+ORDER BY block_id, version DESC;
+
+-- name: FirstBlockVersion :one
+SELECT * FROM observation_block_versions WHERE block_id = @block_id ORDER BY version LIMIT 1;
+
+-- name: BlockPlacesChangedSince :many
+SELECT block_id, removed, position FROM (
+  SELECT v.block_id, v.removed, v.position, v.created_at, lag(v.removed, 1, true) OVER (PARTITION BY v.block_id ORDER BY v.version) AS was_gone
+  FROM observation_block_versions v
+  WHERE v.observation_id = @observation_id
+) v
+WHERE created_at > @at::timestamptz AND removed <> was_gone
+ORDER BY created_at DESC, removed, position;
+
+-- name: RestoreBlockContent :one
+UPDATE observation_blocks
+SET body = @body::jsonb, agent_text = @agent_text, version = version + 1, updated_at = clock_timestamp()
+WHERE id = @id
+RETURNING *;
+
+-- name: ReturnRemovedBlock :one
+INSERT INTO observation_blocks (id, observation_id, kind, state, position, width, height, version, body, snapshot_id, run_id, agent_text,
+  created_by_kind, created_by_id, created_by_name, origin, origin_client, created_at)
+SELECT v.block_id, v.observation_id, v.kind, latest.state, @position, latest.width, latest.height, latest.version + 1, v.body, v.snapshot_id, v.run_id, v.agent_text,
+  first.author_kind, first.author_id, first.author_name, first.origin, first.origin_client, first.created_at
+FROM observation_block_versions v
+JOIN observation_block_versions latest ON latest.block_id = v.block_id
+  AND latest.version = (SELECT max(newest.version) FROM observation_block_versions newest WHERE newest.block_id = v.block_id)
+JOIN observation_block_versions first ON first.block_id = v.block_id
+  AND first.version = (SELECT min(oldest.version) FROM observation_block_versions oldest WHERE oldest.block_id = v.block_id)
+WHERE v.block_id = @block_id AND v.version = @version
+RETURNING *;

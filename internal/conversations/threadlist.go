@@ -11,6 +11,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/revisions"
 )
 
 type ListQuery struct {
@@ -120,6 +121,7 @@ func (s *Service) presentPage(ctx context.Context, by auth.Principal, sc scope, 
 		message.Run = pd.runs[r.ThreadMessage.ID]
 		message.Answer = answerOf(pd.answers, r.ThreadMessage)
 		message.Reactions = pd.reactions[r.ThreadMessage.ID]
+		message.Question = pd.questions[r.ThreadMessage.ID]
 		page.Messages = append(page.Messages, message)
 	}
 	return page, s.withAgents(ctx, s.db.Queries(), by, append(authorsOf(pointers(page.Messages)...), resolversOf(pointers(page.Threads)...)...)...)
@@ -143,6 +145,7 @@ type pageData struct {
 	asking    map[pgtype.UUID]bool
 	answers   map[pgtype.UUID]Answer
 	reactions map[pgtype.UUID][]Reaction
+	questions map[pgtype.UUID]*revisions.QuestionView
 }
 
 func (s *Service) pageDataOf(ctx context.Context, by auth.Principal, sc scope, rows []listedMessage) (pageData, error) {
@@ -176,6 +179,9 @@ func (s *Service) pageDataOf(ctx context.Context, by auth.Principal, sc scope, r
 		return pageData{}, err
 	}
 	if pd.reactions, err = s.reactionsFor(ctx, by, ids); err != nil {
+		return pageData{}, err
+	}
+	if pd.questions, err = s.questionsIn(ctx, by, ids); err != nil {
 		return pageData{}, err
 	}
 	return pd, nil

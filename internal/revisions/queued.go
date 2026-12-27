@@ -211,6 +211,11 @@ func (s *Service) QueueTurn(ctx context.Context, by auth.Principal, id pgtype.UU
 		case err != nil:
 			return fmt.Errorf("queue chat turn: %w", err)
 		}
+		if chat.Archived {
+			if err := bringBackChat(ctx, q, dbsqlc.UnarchiveChatParams{ID: id, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
+				return err
+			}
+		}
 		target := audit.Target{Kind: "chat", ID: id.String(), DashboardID: nullUUID(chat.DashboardID), ObservationID: nullUUID(chat.ObservationID)}
 		return audit.Record(ctx, q, audit.Event{Action: actionChatQueueTurn, Target: target, Chat: uuid.NullUUID{UUID: id.Bytes, Valid: true}, By: columns.AuditBy(), Data: audit.MessageData(prompt, "")})
 	})
@@ -298,18 +303,26 @@ func (s *Service) queuedTurnDue(ctx context.Context, q *dbsqlc.Queries, row Run)
 		scopes = append(scopes, row.ThreadID)
 	}
 	for _, thread := range scopes {
-		marked, err := q.MarkChatQueuedTurnDue(ctx, dbsqlc.MarkChatQueuedTurnDueParams{ChatID: row.ChatID, ThreadID: thread})
-		if err != nil {
-			return fmt.Errorf("mark queued chat turn due: %w", err)
+		if err := s.startQueuedOf(ctx, q, row.ChatID, thread); err != nil {
+			return err
 		}
-		if marked > 0 {
-			start := queuedStart{chat: row.ChatID, thread: thread}
-			start.workspace, _ = workspace.From(ctx)
-			select {
-			case s.queuedKick <- start:
-			default:
-			}
-		}
+	}
+	return nil
+}
+
+func (s *Service) startQueuedOf(ctx context.Context, q *dbsqlc.Queries, chat, thread pgtype.UUID) error {
+	marked, err := q.MarkChatQueuedTurnDue(ctx, dbsqlc.MarkChatQueuedTurnDueParams{ChatID: chat, ThreadID: thread})
+	if err != nil {
+		return fmt.Errorf("mark queued chat turn due: %w", err)
+	}
+	if marked == 0 {
+		return nil
+	}
+	start := queuedStart{chat: chat, thread: thread}
+	start.workspace, _ = workspace.From(ctx)
+	select {
+	case s.queuedKick <- start:
+	default:
 	}
 	return nil
 }
@@ -479,7 +492,7 @@ func (s *Service) queuedStartRequest(ctx context.Context, turn queuedTurnRow, ch
 }
 
 var (
-	queuedForbidden = []error{ErrForbidden, ErrChatReadOnly, folders.ErrProvisioned, folders.ErrRestrictedAnswer}
+	queuedForbidden = []error{ErrForbidden, ErrAssigneeUnavailable, ErrChatReadOnly, folders.ErrProvisioned, folders.ErrRestrictedAnswer}
 	queuedCapped    = []error{ErrTooManyRequests, ErrAgentBusy, ErrTooManyRevisions}
 	queuedInvalid   = []error{ErrClientIDReused, ErrUnknownPanel, ErrFindingApplied}
 )
@@ -487,7 +500,10 @@ var (
 func queuedRefusalOf(err error) (queuedRefusal, bool) {
 	is := func(target error) bool { return errors.Is(err, target) }
 	var invalid *StartError
+	var refused *AgentRefusal
 	switch {
+	case errors.As(err, &refused):
+		return queuedRefusal{failure: FailureInvalidTask, message: "the queued question could not start: " + refused.Message}, true
 	case is(ErrUnavailable):
 		return queuedRefusal{failure: FailureAgentUnavailable, message: ErrUnavailable.Error()}, true
 	case is(ErrModelUnpriced):

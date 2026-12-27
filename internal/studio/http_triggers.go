@@ -59,16 +59,20 @@ type FiringJSON struct {
 }
 
 type TriggerJSON struct {
-	ID              string           `json:"id"`
-	AgentID         string           `json:"agent_id"`
-	Kind            string           `json:"kind"`
+	ID        string        `json:"id"`
+	AgentID   string        `json:"agent_id"`
+	Kind      string        `json:"kind"`
+	Schedule  *scheduleJSON `json:"schedule"`
+	NextDueAt *string       `json:"next_due_at"`
+	*TriggerDetailJSON
+}
+
+type TriggerDetailJSON struct {
 	State           string           `json:"state"`
 	CooldownSeconds int              `json:"cooldown_seconds"`
 	Event           *eventFilterJSON `json:"event"`
 	Rule            *ruleJSON        `json:"rule"`
-	Schedule        *scheduleJSON    `json:"schedule"`
 	RuleStatus      *ruleStatusJSON  `json:"rule_status"`
-	NextDueAt       *string          `json:"next_due_at"`
 	LastWokeAt      *string          `json:"last_woke_at"`
 	LastFiring      *FiringJSON      `json:"last_firing"`
 	CreatedAt       string           `json:"created_at"`
@@ -100,7 +104,7 @@ type BacktestJSON struct {
 	Series        []pointJSON `json:"series"`
 	Threshold     *float64    `json:"threshold"`
 	EstimatedUSD  *float64    `json:"estimated_spend_usd"`
-	UpperBoundUSD float64     `json:"upper_bound_spend_usd"`
+	UpperBoundUSD *float64    `json:"upper_bound_spend_usd"`
 }
 
 type TriggerRequest struct {
@@ -179,9 +183,20 @@ func FiringJSONOf(f Firing) FiringJSON {
 }
 
 func TriggerJSONOf(t Trigger) TriggerJSON {
-	out := TriggerJSON{
-		ID: t.ID, AgentID: t.AgentID, Kind: t.Kind, State: t.State, CooldownSeconds: t.CooldownSeconds,
-		NextDueAt: httpapi.FormatOptionalTime(t.NextDueAt), LastWokeAt: httpapi.FormatOptionalTime(t.LastWokeAt),
+	out := TriggerJSON{ID: t.ID, AgentID: t.AgentID, Kind: t.Kind, NextDueAt: httpapi.FormatOptionalTime(t.NextDueAt)}
+	if s := t.Schedule; s != nil {
+		schedule := scheduleJSON(*s)
+		out.Schedule = &schedule
+	}
+	if !t.Summary {
+		out.TriggerDetailJSON = triggerDetailJSONOf(t)
+	}
+	return out
+}
+
+func triggerDetailJSONOf(t Trigger) *TriggerDetailJSON {
+	out := &TriggerDetailJSON{
+		State: t.State, CooldownSeconds: t.CooldownSeconds, LastWokeAt: httpapi.FormatOptionalTime(t.LastWokeAt),
 		CreatedAt: httpapi.FormatTime(t.CreatedAt), UpdatedAt: httpapi.FormatTime(t.UpdatedAt),
 	}
 	if e := t.Event; e != nil {
@@ -190,10 +205,6 @@ func TriggerJSONOf(t Trigger) TriggerJSON {
 	if r := t.Rule; r != nil {
 		rule := ruleJSON(*r)
 		out.Rule = &rule
-	}
-	if s := t.Schedule; s != nil {
-		schedule := scheduleJSON(*s)
-		out.Schedule = &schedule
 	}
 	if rs := t.RuleStatus; rs != nil {
 		out.RuleStatus = &ruleStatusJSON{State: rs.State, Since: httpapi.FormatOptionalTime(rs.Since), Value: rs.Value, CheckedAt: httpapi.FormatOptionalTime(rs.CheckedAt)}

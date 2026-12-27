@@ -112,7 +112,7 @@ LIMIT 100;
 -- name: AgentRunCosts :many
 SELECT (r.usage->>'cost_usd')::float8 AS cost_usd
 FROM runs r
-WHERE r.agent_id = @agent_id::uuid AND r.usage->>'cost_usd' IS NOT NULL
+WHERE r.agent_id = @agent_id::uuid AND r.usage->>'cost_usd' IS NOT NULL AND r.input #> '{scope,agent,asked}' IS NULL
 ORDER BY r.created_at DESC
 LIMIT 10;
 

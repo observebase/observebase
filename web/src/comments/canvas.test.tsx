@@ -641,6 +641,90 @@ describe("CanvasSpots", () => {
     expect(await within(popup).findByText(noModelAskText)).toBeInTheDocument()
   })
 
+  it.each([
+    ["the reader's own question on the right", mine, true],
+    [
+      "someone else's question on the left",
+      { ...mine, id: "u2", name: "Grace" },
+      false,
+    ],
+  ])("puts %s", async (_, asker, right) => {
+    const asked = fixture(componentSchemas.AgentRequest, {
+      id: "r1",
+      chat_id: "c1",
+      prompt: "Why the spike?",
+      status: "running",
+      state: "running",
+      panel_id: "p1",
+      requested_by: asker,
+    })
+    serveApi({
+      ...baseRoutes,
+      "GET /runs/r1": { request: asked },
+      "GET /chats/c1": {
+        chat: fixture(componentSchemas.Chat, { id: "c1", dashboard_id: "d1" }),
+        turns: [asked],
+      },
+    })
+    renderOnDashboard(<Spots value={host} />)
+    act(() =>
+      useCanvasTool.getState().showTurn({
+        requestId: "r1",
+        chatId: "c1",
+        ownerId: "p1",
+        anchor: null,
+        at: null,
+        surface: null,
+      })
+    )
+    const question = await screen.findByText("Why the spike?")
+    expect(question.closest("[data-own]") !== null).toBe(right)
+  })
+
+  it("shows a question on the spot that the newest turns leave out", async () => {
+    const turn = (id: string) =>
+      fixture(componentSchemas.AgentRequest, {
+        id,
+        chat_id: "c1",
+        prompt: `Why ${id}?`,
+        status: "running",
+        state: "running",
+        panel_id: "p1",
+        anchor: at(0.5, 0.5),
+        retried_by: null,
+        requested_by: mine,
+      })
+    const chat = fixture(componentSchemas.Chat, {
+      id: "c1",
+      dashboard_id: "d1",
+      turns: 2,
+    })
+    serveApi({
+      ...baseRoutes,
+      "GET /runs/r1": { request: turn("r1") },
+      "GET /runs/r2": { request: turn("r2") },
+      "GET /chats/c1": (request: Request) => ({
+        chat,
+        turns: new URL(request.url).searchParams.has("limit")
+          ? [turn("r2")]
+          : [turn("r1"), turn("r2")],
+      }),
+    })
+    renderOnDashboard(<Spots value={host} />)
+    act(() =>
+      useCanvasTool.getState().showTurn({
+        requestId: "r2",
+        chatId: "c1",
+        ownerId: "p1",
+        anchor: at(0.5, 0.5),
+        at: null,
+        surface: null,
+      })
+    )
+    expect(await screen.findByText("Why r2?")).toBeInTheDocument()
+    expect(await screen.findByText("Why r1?")).toBeInTheDocument()
+  })
+
   it("reports a question that cannot be loaded", async () => {
     serveApi({
       ...baseRoutes,

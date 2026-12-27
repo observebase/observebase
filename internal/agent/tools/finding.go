@@ -36,7 +36,7 @@ const (
 
 	defaultWindow = time.Hour
 
-	descFindingBase     = "Save your answer and end the run: markdown of at most 400 words answering with the names and numbers that show it, plus, with counts, 1 to 8 evidence panels whose queries return data. Call it once, after checking each evidence query. Open with a plain sentence, no query jargon. Write times in the context's time zone with its label, else in UTC; never mention another product. Give only counts you read; say what you did not check unless the request names a length or a form; before saying a signal is missing, list its metrics scoped to the service; a failed read is not empty. Reads are refused once the run's model-call limit passes without a save, so batch reads and name a refused read in the finding as not read. Cite an observation as a titled /o/<id> link."
+	descFindingBase     = "Save your answer and end the run: markdown of at most 400 words answering with the names and numbers that show it, plus, with counts, 1 to 8 evidence panels whose queries return data. Call it once, after checking each evidence query. Open with a plain sentence, no query jargon. Write times in the context's time zone with its label, else in UTC; never mention another product. Give only counts you read; say what you did not check unless the request names a length or a form; before saying a signal is missing, list its metrics scoped to the service; a failed read is not empty. Batch your reads, and name a refused read in the finding as not read. Cite an observation as a titled /o/<id> link."
 	descFindingAskOn    = " A request on Home to change an existing dashboard is made from its own chat: find it with list_dashboards; when exactly one matches, say so and pass its id as ask_on_dashboard_id, else list the candidates by title."
 	descFindingExisting = " When find_existing listed a dashboard or observation that already covers the request, answer with it instead of building another: pass up to 5 of them as existing."
 	descFindingFields   = " For an investigation also fill causes, onset (absolute time), impact (with numbers), confidence, ruled_out and next_steps, each in one or two sentences, or set no_incident when nothing was wrong; they must agree with the markdown."
@@ -58,6 +58,8 @@ const (
 	propFindingClaims = `"claims":{"type":"array","maxItems":8,"description":"The answer as claims, one sentence each, in the markdown's order, figures written as in the markdown. evidence lists the panels that show it, evidence-1 being the first you send; a claim with none is shown as Inferred.","items":{"type":"object","properties":{"text":{"type":"string","maxLength":300},"evidence":{"type":"array","maxItems":8,"items":{"type":"string","pattern":"^evidence-[1-8]$"}}{claim_figures_prop}},"required":["text"],"additionalProperties":false}}`
 
 	propFindingNotChecked = `"not_checked":{"type":"array","maxItems":8,"description":"Each store, signal or service the question touches that you did not read, or read without an answer, with why.","items":{"type":"object","properties":{"name":{"type":"string","maxLength":80},"datasource":{"type":"string","maxLength":40},"reason":{"type":"string","enum":["unreachable","no_access","no_match","timed_out","out_of_scope","not_a_source"]},"note":{"type":"string","maxLength":200}},"required":["reason"],"additionalProperties":false}}`
+
+	propFindingThreads = `"threads":{"type":"array","maxItems":10,"items":{"type":"string","format":"uuid"},"description":"In a chat: the ids of the chat's threads whose results this answer uses."}`
 
 	propFindingOnset    = `"onset":{"type":"string","description":"Absolute RFC 3339 time."}`
 	propFindingImpact   = `"impact":{"type":"string","maxLength":300}`
@@ -82,7 +84,7 @@ const (
 	maxSuggestedChangeRunes = 500
 
 	schemaFindingHead       = `{"type":"object","properties":{` + propFindingTitle + `,` + propFindingMarkdown + `,` + propFindingEvidence + `,` + propFindingFrom + `,` + propFindingTo + `,`
-	schemaFindingPlain      = propFindingSuggestedChange + `,` + propFindingObserveWorthy + `,` + propFindingAnswers + `,` + propFindingClaims + `,` + propFindingNotChecked + `{checked_prop}{finding_agent_props}`
+	schemaFindingPlain      = propFindingSuggestedChange + `,` + propFindingObserveWorthy + `,` + propFindingAnswers + `,` + propFindingClaims + `,` + propFindingNotChecked + `,` + propFindingThreads + `{checked_prop}{finding_agent_props}`
 	schemaFindingStructured = `,` + propFindingCauses + `,` + propFindingOnset + `,` + propFindingImpact + `,` + propFindingConf + `,` + propFindingRuledOut + `,` + propFindingNext + `,` + propFindingNoInc + `,` + propFindingHyps
 	schemaFindingEnd        = `},"required":["markdown"],"additionalProperties":false}`
 	schemaFindingEndOnAlert = `},"required":["markdown","verdict"],"additionalProperties":false}`
@@ -135,6 +137,7 @@ type findingInput struct {
 	To       string            `json:"to"`
 	AskOn    string            `json:"ask_on_dashboard_id"`
 	Existing []existingRef     `json:"existing"`
+	Threads  []string          `json:"threads"`
 
 	SuggestedChange string                    `json:"suggested_change"`
 	ObserveWorthy   bool                      `json:"observe_worthy"`
@@ -223,7 +226,7 @@ func (r *Registry) saveFinding(ctx context.Context, input json.RawMessage) (Resu
 		return res, nil
 	}
 	save.AgentRequestID, save.DashboardID, save.AskDashboardID = requestID, dashboardID, extras.askOn
-	save.Existing, save.Verdict = extras.existing, extras.verdict
+	save.Existing, save.Verdict, save.Threads = extras.existing, extras.verdict, extras.threads
 	save.SuggestedChange, save.ObserveWorthy = suggested, in.ObserveWorthy
 	scoreNote := scoredCauses(ctx, &extras.structured, agent)
 	save.Structured = extras.structured
@@ -237,10 +240,7 @@ func (r *Registry) saveFinding(ctx context.Context, input json.RawMessage) (Resu
 	save.AsOf = run.asOf()
 	save.ClaimEpoch = run.ClaimEpoch
 	f, replayed, err := r.deps.Findings.Save(ctx, principal, save)
-	if errors.Is(err, answers.ErrNotFound) {
-		return toolError(codeNotFound, "dashboard not found"), nil
-	}
-	if res, ok := restrictedRefusal(ctx, err); ok {
+	if res, ok := saveRefusal(ctx, err); ok {
 		return res, nil
 	}
 	if err != nil {
@@ -255,6 +255,16 @@ func (r *Registry) saveFinding(ctx context.Context, input json.RawMessage) (Resu
 	res = success(stepSavedAnswer, out)
 	res.Evidence = r.evidenceQueries(ctx, f.Evidence)
 	return res, nil
+}
+
+func saveRefusal(ctx context.Context, err error) (Result, bool) {
+	switch {
+	case errors.Is(err, answers.ErrNotFound):
+		return toolError(codeNotFound, "dashboard not found"), true
+	case errors.Is(err, answers.ErrThreadNotInChat):
+		return invalid("%s", answers.ErrThreadNotInChat), true
+	}
+	return restrictedRefusal(ctx, err)
 }
 
 func (r *Registry) evidenceQueries(ctx context.Context, panels []spec.Panel) []revisions.EvidenceQuery {
@@ -315,6 +325,7 @@ type existingRef struct {
 type findingExtras struct {
 	askOn             pgtype.UUID
 	existing          []answers.ExistingItem
+	threads           []pgtype.UUID
 	suggested         string
 	structured        answers.Structured
 	verdict           *alerts.VerdictOn
@@ -329,6 +340,9 @@ func checkedExtras(in findingInput, run Run) (findingExtras, Result, bool) {
 		return findingExtras{}, res, false
 	}
 	if out.existing, res, ok = existingCited(in.Existing, run); !ok {
+		return findingExtras{}, res, false
+	}
+	if out.threads, res, ok = usedThreads(in.Threads, run); !ok {
 		return findingExtras{}, res, false
 	}
 	if out.suggested, res, ok = suggestedChange(in.SuggestedChange, run); !ok {
@@ -392,6 +406,26 @@ func existingCited(refs []existingRef, run Run) ([]answers.ExistingItem, Result,
 		out = append(out, answers.ExistingItem{Kind: search.Kind(m.Kind), ID: m.ID, Grade: search.Grade(m.Grade), Why: m.Why})
 	}
 	return out, Result{}, true
+}
+
+func usedThreads(raw []string, run Run) ([]pgtype.UUID, Result, bool) {
+	switch {
+	case len(raw) > answers.MaxThreads:
+		return nil, invalid("threads takes at most %d ids", answers.MaxThreads), false
+	case len(raw) > 0 && run.ChatID == "":
+		return nil, invalid("threads applies only to an answer in a chat; leave it out here"), false
+	}
+	ids := make([]pgtype.UUID, 0, len(raw))
+	for _, text := range raw {
+		id, err := db.ParseUUID(text)
+		if err != nil {
+			return nil, invalid("threads takes the ids of threads in this chat"), false
+		}
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, Result{}, true
 }
 
 func suggestedChange(raw string, run Run) (string, Result, bool) {
@@ -525,7 +559,7 @@ func readsCaveat(refused int) string {
 	if refused == 0 {
 		return ""
 	}
-	return fmt.Sprintf("\n\n_Reading stopped early: %s refused after the run reached its limit of model calls, so the counts above may be partial. Ask again about the part that matters to read it fully._", plural(refused, "read was", "reads were"))
+	return fmt.Sprintf("\n\n_Reading stopped early: %s refused because the run was to answer with what it had, so the counts above may be partial. Ask again about the part that matters to read it fully._", plural(refused, "read was", "reads were"))
 }
 
 var uncheckedReasons = map[string]string{
@@ -648,6 +682,13 @@ func (r *Registry) evidenceDashboardWith(ctx context.Context, principal auth.Pri
 	}
 	if issues := importOnlyIssues(d, nil); len(issues) > 0 {
 		return nil, suggestionRejected(issues), false, nil
+	}
+	for _, e := range d.DataPanels() {
+		for _, uid := range panelDatasources(*e.Panel) {
+			if res, refused := datasourceScopeRefusal(ctx, uid); refused {
+				return nil, res, false, nil
+			}
+		}
 	}
 	issues, err := r.checkEvidence(ctx, principal, d, save.Windows, ids, now)
 	if err != nil {

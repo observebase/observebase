@@ -12,6 +12,7 @@ import type { Revision } from "@/revisions/queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { problem, serveApi, type Routes } from "@/test/api-routes"
 import { me, renderAuthed } from "@/test/authed-render"
+import { must } from "@/test/must"
 
 import { ActivityFeed } from "./activity-feed"
 
@@ -755,6 +756,28 @@ describe("running requests", () => {
     ).toHaveAttribute("href", "/c/i1")
   })
 
+  it("names the custom agent that is working and shows its mark", async () => {
+    serveApi(
+      routes({
+        "GET /runs": {
+          requests: [request({})],
+          next_cursor: null,
+          summary: null,
+        },
+        "GET /runs/i1": detail({
+          scope: { custom_agent: { id: "ca1", name: "Checkout watcher" } },
+        }),
+      })
+    )
+    renderFeed()
+    const entry = must(
+      (await screen.findByText("Checkout watcher")).closest("li")
+    ) as HTMLElement
+    expect(entry).toHaveTextContent("is working on it")
+    expect(entry.querySelector(".lucide-bot")).not.toBeNull()
+    expect(within(entry).queryByText("Observer")).toBeNull()
+  })
+
   it("opens the chat of the requester's own build", async () => {
     serveApi(
       routes({
@@ -780,6 +803,32 @@ describe("running requests", () => {
       tab: "chat",
       chat: "chat1",
     })
+  })
+
+  it("puts the reader's own request on the right, and nobody else's", async () => {
+    serveApi(
+      routes({
+        "GET /dashboards/d1/revisions": {
+          revisions: [
+            revision({ id: "r1", prompt: "Mine", requested_by: mine }),
+            revision({ id: "r2", prompt: "From Grace" }),
+            revision({
+              id: "r3",
+              prompt: "From my client",
+              requested_by: mine,
+              origin: "mcp",
+            }),
+          ],
+          next_cursor: null,
+        },
+      })
+    )
+    renderFeed()
+    const own = (text: string) => screen.getByText(text).closest("[data-own]")
+    await screen.findByText("Mine")
+    expect(own("Mine")).toHaveTextContent("asked the agent")
+    expect(own("From Grace")).toBeNull()
+    expect(own("From my client")).toBeNull()
   })
 
   it("links a request that ended in a proposal to it", async () => {

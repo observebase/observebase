@@ -206,6 +206,8 @@ Every path is under `/api/v1`.
 | `GET /blocks/{id}/data` | Planned | Planned |
 | `POST /blocks/{id}/discard` | `discard_block` | `observebase o discard` |
 | `POST /blocks/{id}/keep` | `keep_block` | `observebase o keep` |
+| `POST /blocks/{id}/restore` | Planned | Planned |
+| `POST /blocks/{id}/suggestions` | `suggest_block_change` | Planned |
 | `GET /chats` | `list_chats` | `observebase chats list` |
 | `POST /chats` | `open_chat` | `observebase chats new` |
 | `GET /chats/{id}` | `get_chat` | `observebase chats show` |
@@ -427,10 +429,13 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/blocks` | `add_block` | `observebase o add` |
 | `POST /observations/{id}/blocks/preview` | Planned | Planned |
 | `POST /observations/{id}/dashboard` | `make_dashboard` | `observebase o dashboard` |
+| `POST /observations/{id}/edits` | Planned | Planned |
 | `GET /observations/{id}/follow-ups` | Planned | Planned |
 | `POST /observations/{id}/follow-ups` | Planned | Planned |
 | `DELETE /observations/{id}/follow-ups/{follow_up_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `PATCH /observations/{id}/follow-ups/{follow_up_id}` | Planned | Planned |
+| `GET /observations/{id}/history` | Planned | Planned |
+| `POST /observations/{id}/history/restore` | Planned | Planned |
 | `PUT /observations/{id}/layout` | `arrange_blocks` | `observebase o arrange` |
 | `POST /observations/{id}/move` | `move_observation` | `observebase o move` |
 | `POST /observations/{id}/pin` | `pin_observation` | `observebase o pin` |
@@ -447,6 +452,7 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/reopen` | `reopen_observation` | `observebase o reopen` |
 | `POST /observations/{id}/resolve` | `resolve_observation` | `observebase o resolve` |
 | `POST /observations/{id}/restore` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase trash restore` |
+| `GET /observations/{id}/suggestions` | Planned | Planned |
 | `GET /observations/{id}/timeline` | `get_observation_timeline` | `observebase o timeline` |
 | `GET /outbound-domains` | Human-only: [Administration](#administration) | Planned |
 | `POST /outbound-domains` | Human-only: [Administration](#administration) | Human-only: [Kept in the browser](#kept-in-the-browser) |
@@ -489,6 +495,8 @@ Every path is under `/api/v1`.
 | `POST /runs/{id}/continue` | `continue_run` | `observebase continue` |
 | `GET /runs/{id}/events` | Planned | `observebase status` |
 | `POST /runs/{id}/observation` | `save_run_answer` | `observebase save-answer` |
+| `POST /runs/{id}/proposal` | Planned | Planned |
+| `POST /runs/{id}/question/answer` | `answer_question` | `observebase answer-question` |
 | `POST /runs/{id}/rerun` | `rerun_run` | `observebase rerun` |
 | `POST /runs/{id}/resume` | Planned | `observebase resume` |
 | `POST /runs/{id}/retry` | `retry_run` | `observebase retry` |
@@ -523,6 +531,9 @@ Every path is under `/api/v1`.
 | `GET /signals/suggestions` | Planned | Planned |
 | `GET /snapshots/{id}` | Planned | Planned |
 | `GET /stars` | `list_pinned_dashboards` | `observebase stars` |
+| `POST /suggestions/{id}/accept` | Planned | Planned |
+| `POST /suggestions/{id}/reject` | Planned | Planned |
+| `POST /suggestions/{id}/withdraw` | Planned | Planned |
 | `GET /teams` | Human-only: [Administration](#administration) | `observebase user-groups list` |
 | `POST /teams` | Human-only: [Administration](#administration) | `observebase user-groups create` |
 | `DELETE /teams/{id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | `observebase user-groups delete` |

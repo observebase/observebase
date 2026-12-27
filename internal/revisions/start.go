@@ -87,7 +87,7 @@ func (s *Service) Start(ctx context.Context, by auth.Principal, req StartRequest
 	if err != nil {
 		return Started{}, err
 	}
-	if err := s.inheritChatScope(ctx, by, &req); err != nil {
+	if ctx, err = s.inheritChat(ctx, by, &req); err != nil {
 		return Started{}, err
 	}
 	ctx, prompt, turn, err := s.turnOf(ctx, by, req)
@@ -133,7 +133,8 @@ func (s *Service) turnOf(ctx context.Context, by auth.Principal, req StartReques
 	if err != nil {
 		return ctx, "", turnInput{}, err
 	}
-	if ctx, err = s.WithRequestedChoice(ctx, req.Model, req.Effort); err != nil {
+	model, effort := askedAgentOf(ctx).choice(req.Model, req.Effort)
+	if ctx, err = s.WithRequestedChoice(ctx, model, effort); err != nil {
 		return ctx, "", turnInput{}, err
 	}
 	if req.AsOf != nil {

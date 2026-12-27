@@ -21,13 +21,13 @@ func TestAThreadRunsContextReadsItsChatAndThreadFromTheirLayers(t *testing.T) {
 	root := Message{ID: "m0", Author: "Cy", Body: "checkout looks slow"}
 	in.Layers.Chat = Chat{
 		Root:    &root,
-		Digests: []Digest{{ThreadID: "t9", Text: "is cart slow?", State: "done", ResultKind: "answer", Title: "Cart", LeadingCause: "a cold cache"}, {ThreadID: "t8", Text: "who owns it?"}},
+		Digests: []Digest{{ThreadID: "t9", Text: "is cart slow?", State: "done", ResultKind: "answer", Title: "Cart", LeadingCause: "a cold cache", FirstLine: "The cache was cold after the deploy."}, {ThreadID: "t8", Text: "who owns it?"}},
 	}
 	in.LeftOut.Chat = 2
 
 	want := strings.Join([]string{
 		"The thread is on this message in the chat:\n[m0] Cy: checkout looks slow",
-		"Other threads in this chat:\n- is cart slow? [done, answer] - Cart - leading cause: a cold cache (thread t9)\n- who owns it? (thread t8)\n- ... and 2 more entries left out",
+		"Other threads in this chat:\n- is cart slow? [done, answer] - Cart - leading cause: a cold cache - result: The cache was cold after the deploy. (thread t9)\n- who owns it? (thread t8)\n- ... and 2 more entries left out",
 		"The request was asked in this thread (earlier messages, oldest first):\n\n[m1] Ana: the checkout p99 spiked\n(reactions: +1 2)\n\n[m2] Bo (shortened): since the deploy\n\n... 3 earlier messages left out",
 		"Posted in this thread after the request (oldest first):\n\n[m4] Observer: a rollback",
 	}, "\n\n")

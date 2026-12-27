@@ -41,8 +41,9 @@ var (
 type ObservebaseOptions struct {
 	DashboardURL       func(ctx context.Context, dashboardID, title string) string
 	ObservationURL     func(ctx context.Context, observationID string) string
-	Finding            func(ctx context.Context, by auth.Principal, requestID pgtype.UUID) (json.RawMessage, bool, error)
+	Findings           func(ctx context.Context, by auth.Principal, runs []pgtype.UUID) (map[pgtype.UUID]json.RawMessage, error)
 	SaveAnswer         AnswerSaver
+	ProposeAnswer      AnswerProposer
 	LiveText           func(ctx context.Context, runID pgtype.UUID) (string, bool, error)
 	ShareTitle         TitleSharer
 	ObservationVisible func(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error)
@@ -125,7 +126,6 @@ type agentRequestJSON struct {
 	AllowedActions      []string    `json:"allowed_actions"`
 	ContinuesID         *string     `json:"continues_id"`
 	ContinueNote        *string     `json:"continue_note"`
-	ExtraCalls          int         `json:"extra_calls"`
 	ContinuedBy         *string     `json:"continued_by"`
 	RetriedBy           *string     `json:"retried_by"`
 	ProposalID          *string     `json:"proposal_id"`
@@ -150,6 +150,7 @@ type agentRequestJSON struct {
 	BlockID       *string           `json:"block_id"`
 	Finding       json.RawMessage   `json:"finding"`
 	Results       []json.RawMessage `json:"results,omitempty"`
+	Question      *QuestionView     `json:"question"`
 
 	Settled          *string `json:"settled"`
 	CheckFailures    int     `json:"check_failures"`
@@ -247,8 +248,10 @@ func (h *ObservebaseHandler) Register(api auth.Routes) {
 	api.POST("/runs/:id/build/save", auth.RoleViewer, auth.Write, h.saveBuild)
 	api.DELETE("/runs/:id/build", auth.RoleViewer, auth.Write, h.discardDraft)
 	api.POST("/runs/:id/observation", auth.RoleViewer, auth.Write, h.saveAnswer)
+	api.POST("/runs/:id/proposal", auth.RoleViewer, auth.Write, h.proposeAnswer)
 	api.POST("/runs/:id/cancel", auth.RoleViewer, auth.Write, h.cancelObservebase)
 	api.POST("/runs/:id/conclude", auth.RoleViewer, auth.Write, h.concludeObservebase)
+	api.POST("/runs/:id/question/answer", auth.RoleViewer, auth.Write, h.answerQuestions)
 	api.POST("/runs/:id/continue", auth.RoleViewer, auth.Write, h.continueObservebase)
 	api.POST("/runs/:id/resume", auth.RoleViewer, auth.Write, h.resumeObservebase)
 	api.POST("/runs/:id/retry", auth.RoleViewer, auth.Write, h.retryObservebase)
@@ -320,10 +323,6 @@ func (h *ObservebaseHandler) createObservebase(c *gin.Context) {
 		var agent ChosenAgent
 		var err error
 		if ctx, agent, err = h.service.chooseResponder(ctx, httpapi.Caller(c), *body.Agent); err != nil {
-			if reply, refused := refusalReplyFor(err); refused {
-				httpapi.AbortError(c, reply.Status, reply.Code, reply.Message)
-				return
-			}
 			h.service.fail(c, "choose the agent of an agent request", err, principalAttrs(c)...)
 			return
 		}

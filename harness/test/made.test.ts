@@ -56,6 +56,12 @@ describe("madeBy", () => {
 })
 
 describe("madeAnswer", () => {
+  it("says that the work runs in threads when it only started threads", () => {
+    expect(madeAnswer([{ tool: "start_threads", title: "", url: "" }])).toBe(
+      "The work is running in threads. Each result comes here when its thread ends."
+    )
+  })
+
   it("links what has a title and URL and escapes brackets in titles", () => {
     expect(
       madeAnswer([

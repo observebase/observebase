@@ -17,11 +17,12 @@ import (
 var errNothingToAnswer = errors.New("no run in this thread waits for an answer")
 
 func (a *Asks) answerPrivate(ctx context.Context, by auth.Principal, chat dbsqlc.GetPostConversationRow, pick *dbsqlc.GetResponderAgentRow, in PostInput) (Posted, bool, error) {
-	if in.ThreadID.Valid {
-		replayed, found, err := answerReplayed(ctx, a.service.db.Queries(), by, chat.ID, in)
-		if err != nil || found {
-			return replayed, found, err
-		}
+	replayed, found, err := answerReplayed(ctx, a.service.db.Queries(), by, chat.ID, in)
+	if err != nil || found {
+		return replayed, found, err
+	}
+	if posted, answered, err := a.answerQuestion(ctx, by, chat.ID, pick, in); err != nil || answered {
+		return posted, answered, err
 	}
 	waiting, ok, err := a.waitingAgent(ctx, chat.ID, pick, in)
 	if err != nil || !ok {
@@ -30,7 +31,9 @@ func (a *Asks) answerPrivate(ctx context.Context, by auth.Principal, chat dbsqlc
 	var posted Posted
 	err = a.service.db.InTx(ctx, func(q *dbsqlc.Queries) error {
 		var err error
-		posted, err = a.answerWaiting(ctx, q, by, chat.ID, waiting.AgentID, in)
+		posted, err = answerInChat(ctx, q, by, chat.ID, in, func(q *dbsqlc.Queries) (Posted, error) {
+			return a.resumeAsked(ctx, q, by, chat.ID, waiting.AgentID, in)
+		})
 		return err
 	})
 	switch {
@@ -57,15 +60,15 @@ func (a *Asks) waitingAgent(ctx context.Context, chatID pgtype.UUID, pick *dbsql
 	return waiting, pick == nil || pick.ID == waiting.AgentID, nil
 }
 
-func (a *Asks) answerWaiting(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, chatID, agent pgtype.UUID, in PostInput) (Posted, error) {
+func answerInChat(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, chatID pgtype.UUID, in PostInput, resume func(*dbsqlc.Queries) (Posted, error)) (Posted, error) {
 	ownerID, err := db.ParseUUID(by.ID)
 	if err != nil {
 		return Posted{}, fmt.Errorf("chat owner id: %w", err)
 	}
-	if _, err := q.TouchChat(ctx, dbsqlc.TouchChatParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
+	if _, err := revisions.WriteInChat(ctx, q, dbsqlc.TouchChatParams{ID: chatID, OwnerKind: string(by.Kind), OwnerID: ownerID}); err != nil {
 		return Posted{}, &StartFailure{Err: ownerRefusal(ctx, q, by, chatID, err)}
 	}
-	posted, err := a.resumeAsked(ctx, q, by, chatID, agent, in)
+	posted, err := resume(q)
 	if !errors.Is(err, errReplayed) {
 		return posted, err
 	}
@@ -97,13 +100,17 @@ func (a *Asks) resumeAsked(ctx context.Context, q *dbsqlc.Queries, by auth.Princ
 	case err != nil:
 		return Posted{}, err
 	}
+	return answered(ctx, q, chatID, message, resumed, in)
+}
+
+func answered(ctx context.Context, q *dbsqlc.Queries, chatID, message pgtype.UUID, resumed revisions.Run, in PostInput) (Posted, error) {
 	if err := notifyStored(ctx, q, chatID, message, in.ThreadID); err != nil {
 		return Posted{}, err
 	}
 	return Posted{
 		ChatID:         chatID.String(),
 		MessageID:      message.String(),
-		ThreadID:       in.ThreadID.String(),
+		ThreadID:       optionalID(in.ThreadID),
 		Run:            &PostedRun{ID: resumed.ID.String(), Status: resumed.Status, AssignedKind: resumed.AssignedKind},
 		To:             ToAgent,
 		ContextDropped: len(in.Context),
@@ -140,5 +147,5 @@ func answerReplayed(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, c
 	if row.ThreadID != in.ThreadID || row.Body != in.Body {
 		return Posted{}, false, &StartFailure{Err: revisions.ErrClientIDReused}
 	}
-	return Posted{ChatID: chatID.String(), MessageID: row.ID.String(), ThreadID: in.ThreadID.String(), To: ToAgent, Replayed: true}, true, nil
+	return Posted{ChatID: chatID.String(), MessageID: row.ID.String(), ThreadID: optionalID(in.ThreadID), To: ToAgent, Replayed: true}, true, nil
 }

@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { CircleAlertIcon, MessageCircleIcon } from "lucide-react"
 
+import { AgentAnswerText } from "@/answers/agent-answer-text"
 import { announcePaneOpening } from "@/components/dock/dock-focus"
 import {
   Popover,
@@ -94,9 +95,7 @@ export function ThreadResult({
           {ended}
         </p>
       )}
-      <p className="text-sm leading-[1.55] wrap-anywhere whitespace-pre-wrap">
-        {message.body}
-      </p>
+      <AgentAnswerText markdown={message.body} />
       {request === undefined ? null : (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
           {proposalId == null ? null : (

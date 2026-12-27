@@ -415,7 +415,7 @@ describe.each(places)("The conversation on $name", (place) => {
           chatMessage({
             id: "m3",
             kind: "run",
-            body: "The traces were gone.",
+            body: "The **traces** were gone.",
             actor: observerActor,
             created_at: "2026-11-25T14:03:00Z",
             run: { id: "r8", kind: "investigate", state: "failed" },
@@ -426,8 +426,9 @@ describe.each(places)("The conversation on $name", (place) => {
     )
     await renderSignedIn(place.ui)
     const result = must(
-      (await screen.findByText("The traces were gone.")).closest("article") ??
-        undefined
+      (await screen.findByText("traces", { selector: "strong" })).closest(
+        "article"
+      ) ?? undefined
     )
     const title = within(result).getByRole("link", {
       name: "Open thread: Compare p95 across 5 deploys",

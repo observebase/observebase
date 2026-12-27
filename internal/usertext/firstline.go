@@ -8,9 +8,13 @@ import (
 const FirstLineRunes = 200
 
 func FirstLine(markdown string) string {
+	return cutRunes(strings.TrimLeft(OpeningLine(markdown), "#>-* "), FirstLineRunes)
+}
+
+func OpeningLine(markdown string) string {
 	for line := range strings.Lines(markdown) {
-		if strings.TrimSpace(line) != "" {
-			return cutRunes(strings.TrimLeft(strings.TrimSpace(line), "#>-* "), FirstLineRunes)
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			return trimmed
 		}
 	}
 	return ""

@@ -16,7 +16,9 @@ const headingEnd = /(^|[ \t])(#+[ \t]*)$/
 const beforeAddress = /(?:^|[\s(])$/
 const afterAddress = /^[.,:;!?)]*(?:\s|$)/
 
-function addressAtStart(text: string): { url: string; length: number } | null {
+export function addressAtStart(
+  text: string
+): { url: string; length: number } | null {
   const [block] = parser.parse(text).children
   const first = block?.type === "paragraph" ? block.children[0] : undefined
   const start = first?.position?.start.offset

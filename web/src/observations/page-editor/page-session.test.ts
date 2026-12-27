@@ -292,6 +292,23 @@ describe("a page that nobody edits", () => {
   )
 })
 
+describe("a page with the escapes that were written before", () => {
+  it.each([
+    "http://node\\_exporter:9100 is down",
+    "- https://my\\_host/path\n- postgres\\_db:5432",
+    "| Host |\n| --- |\n| http://node\\_exporter:9100 |",
+    "See https://example.com/a\\_b?x=1&amp;y=2 &gt; 5 \\*",
+  ])("sends no edit by itself: %s", async (markdown) => {
+    const page = open([text("a", markdown), text("b", "Two.")])
+    select(page, find(page, "Two"))
+    page.session.receive(page.server.blocks)
+    await vi.advanceTimersByTimeAsync(60_000)
+    await page.session.flush()
+    expect(page.server.calls).toEqual([])
+    expect(page.server.texts).toEqual([markdown, "Two."])
+  })
+})
+
 describe("typing", () => {
   it.each([...realSamples, ...constructSamples])(
     "changes only the paragraph it is in: $name",

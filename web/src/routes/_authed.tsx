@@ -12,7 +12,7 @@ import { ActivityStreamProvider } from "@/live/activity-stream"
 import { agentInfoQuery } from "@/observebase/queries"
 import { useRunsLive } from "@/observebase/use-runs-live"
 import { auditorMayOpen } from "@/shell/nav"
-import { OutsideWorkspace } from "@/shell/outside-workspace"
+import { OutsideWorkspace } from "@/shell/outside-workspace-error"
 import { SkipLink } from "@/shell/skip-link"
 
 function LiveReads() {

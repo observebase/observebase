@@ -46,7 +46,7 @@ export const Route = createFileRoute("/login")({
       typeof search.return_to === "string" ? search.return_to : undefined,
     error: typeof search.error === "string" ? search.error : undefined,
   }),
-  beforeLoad: async ({ search }) => {
+  beforeLoad: async ({ context, search }) => {
     let options: SignInOptions = {}
     try {
       const session = await getSession()
@@ -58,6 +58,7 @@ export const Route = createFileRoute("/login")({
         })
       }
       forgetHomeChecked()
+      context.queryClient.clear()
       options = await signInOptions(session)
     } catch (error) {
       if (isRedirect(error)) throw error

@@ -1,4 +1,4 @@
-import { useContext, useId, useState, type ReactNode } from "react"
+import { useContext, useId, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -26,6 +26,7 @@ import { RequestedBlock } from "@/observations/requested-block"
 import { PanelHostContext } from "@/shell/side-panel"
 
 import { customAgentQuery, isWholeAgent, type CustomAgent } from "./queries"
+import { useShownObservation } from "./shown-observation"
 
 const panelLabel = "Observation"
 
@@ -171,7 +172,8 @@ export function useAgentObservation(customAgentId: string): {
   panel: ReactNode
 } {
   const agent = useQuery(customAgentQuery(customAgentId)).data
-  const [shown, setShown] = useState(false)
+  const { agentId: shownFor, show, hide } = useShownObservation()
+  const shown = shownFor === customAgentId
   const observationId =
     agent !== undefined && isWholeAgent(agent) ? agent.observation_id : null
   const observation = useQuery({
@@ -186,13 +188,13 @@ export function useAgentObservation(customAgentId: string): {
       label: panelLabel,
       shown,
       count: proposedBlocks(observation).length,
-      onToggle: () => setShown((now) => !now),
+      onToggle: shown ? hide : () => show(customAgentId),
     },
     panel: shown ? (
       <AgentObservationPanel
         agent={agent}
         observation={observation}
-        onClose={() => setShown(false)}
+        onClose={hide}
       />
     ) : null,
   }

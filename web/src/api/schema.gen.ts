@@ -8436,6 +8436,7 @@ export interface components {
             title: string | null;
             request: string;
             run_id: string;
+            parent_id: string | null;
             kind: string;
             state: string;
             step: string | null;

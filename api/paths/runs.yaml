@@ -732,9 +732,11 @@ runs-id-cancel:
       A running one is `canceling` until its worker stops, and still ends `succeeded` if it had already saved its result.
       The build is kept.
       Canceling a canceled run answers 200.
+      Canceling also stops the threads that the run started.
+      When the run has ended and threads it started are still active, those threads stop and the run stays as it is.
     responses:
       "200":
-        description: The request, with `cancel_requested_at` set.
+        description: The request, with `cancel_requested_at` set unless the run had already ended.
         content:
           application/json:
             schema:

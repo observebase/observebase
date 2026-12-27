@@ -641,7 +641,7 @@ WHERE r.id = @run_id::uuid AND r.conversation_id = @chat_id::uuid;
 
 -- name: LockRunsStartedBy :many
 SELECT r.id FROM runs r
-WHERE r.parent_id = @parent_id::uuid AND r.state = ANY(@from_states::text[])
+WHERE r.parent_id = @parent_id::uuid AND r.state = ANY(@from_states::text[]) AND r.cancel_requested_at IS NULL
 ORDER BY r.id
 FOR UPDATE OF r;
 

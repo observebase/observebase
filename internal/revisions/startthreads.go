@@ -233,15 +233,15 @@ func (s *Service) startThread(ctx context.Context, q *dbsqlc.Queries, by auth.Pr
 	})
 }
 
-func (s *Service) cancelStartedThreads(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint, parent pgtype.UUID, by auth.Principal, requesterID pgtype.UUID) error {
+func (s *Service) cancelStartedThreads(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint, parent pgtype.UUID, by auth.Principal, requesterID pgtype.UUID) (int, error) {
 	children, err := q.LockRunsStartedBy(ctx, dbsqlc.LockRunsStartedByParams{ParentID: parent, FromStates: RunMachine.From(ActionCancel)})
 	if err != nil {
-		return fmt.Errorf("lock the threads of a stopped run: %w", err)
+		return 0, fmt.Errorf("lock the threads of a stopped run: %w", err)
 	}
 	for _, child := range children {
 		if _, _, err := s.cancelIn(ctx, q, savepoint, child, by, requesterID); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nil
+	return len(children), nil
 }

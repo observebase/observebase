@@ -9771,7 +9771,7 @@ components:
     ChatThreadRun:
       type: object
       additionalProperties: false
-      required: [thread_id, title, request, run_id, kind, state, step, started_at, finished_at, cost_usd, result]
+      required: [thread_id, title, request, run_id, parent_id, kind, state, step, started_at, finished_at, cost_usd, result]
       properties:
         thread_id:
           type: string
@@ -9785,7 +9785,15 @@ components:
         run_id:
           type: string
           format: uuid
-          description: The latest run in the thread. `POST /runs/{id}/cancel` stops it, and stopping the run that opened the threads stops them all.
+          description: The latest run in the thread. `POST /runs/{id}/cancel` stops it.
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The run in the main chat that started this run.
+            `POST /runs/{id}/cancel` on it stops all active runs with this parent, also after it has ended.
+            Null when a user started the latest run in the thread.
         kind:
           type: string
         state:

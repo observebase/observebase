@@ -125,6 +125,9 @@ func TestAChatListsTheThreadsOfAMessageAndNotTheirOpeners(t *testing.T) {
 	if first.Title != "Checkout errors" || first.CostUSD == nil || *first.CostUSD != 0.25 || first.Result == "" || first.Step != "" || first.FinishedAt == nil {
 		t.Errorf("the ended thread = %+v", first)
 	}
+	if first.ParentID != parent.String() || second.ParentID != parent.String() {
+		t.Errorf("the threads name %s and %s as the run that started them, want %s", first.ParentID, second.ParentID, parent)
+	}
 	if second.State != "running" || second.Step != "Measured p99" || second.Request != "Find out why Payments latency" || second.Result != "" || second.CostUSD != nil {
 		t.Errorf("the running thread = %+v", second)
 	}

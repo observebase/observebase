@@ -2342,7 +2342,7 @@ func (q *Queries) LockRunsOfDeletedDashboards(ctx context.Context, fromStates []
 
 const lockRunsStartedBy = `-- name: LockRunsStartedBy :many
 SELECT r.id FROM runs r
-WHERE r.parent_id = $1::uuid AND r.state = ANY($2::text[])
+WHERE r.parent_id = $1::uuid AND r.state = ANY($2::text[]) AND r.cancel_requested_at IS NULL
 ORDER BY r.id
 FOR UPDATE OF r
 `

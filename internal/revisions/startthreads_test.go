@@ -7,8 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/lifecycle"
 )
 
 func (w *world) startThreads(by auth.Principal, parent Claimed, titles ...string) ([]StartedThread, error) {
@@ -155,6 +158,45 @@ func TestStoppingARunStopsTheThreadsItStarted(t *testing.T) {
 		if got := w.row(started[i].RunID.String()).State; got != string(want) {
 			t.Errorf("thread %q is %s, want %s", started[i].Title, got, want)
 		}
+	}
+}
+
+func TestCancelOnAnEndedRunStopsTheThreadsItLeftRunning(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada, grace := w.user("Ada", auth.RoleEditor), w.user("Grace", auth.RoleEditor)
+	parent := w.mainRun(ada, "Look at checkout")
+	started := w.mustStartThreads(ada, parent, "Running", "Queued")
+	if running := w.claim(builtin); running.Row.ID != started[0].RunID {
+		t.Fatalf("claimed %s first", running.Request.ID)
+	}
+	w.d.Exec(t, `UPDATE runs SET state = 'succeeded', finished_at = now() WHERE id = $1`, parent.Row.ID)
+	before := w.row(parent.Request.ID)
+
+	unknown := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
+	_, missing := w.svc.Cancel(t.Context(), unknown, grace)
+	if _, err := w.svc.Cancel(t.Context(), parent.Row.ID, grace); err == nil || missing == nil || err.Error() != missing.Error() {
+		t.Errorf("someone who can't see the chat gets %v, and %v for an unknown run", err, missing)
+	}
+	if got := w.row(started[1].RunID.String()).State; got != string(StateQueued) {
+		t.Fatalf("a refused cancel left the queued thread %s", got)
+	}
+
+	got, err := w.svc.Cancel(t.Context(), parent.Row.ID, ada)
+	if err != nil || got.ID != parent.Row.ID || got.State != before.State {
+		t.Fatalf("cancel on the ended run = %s, %v, want it as it is", got.State, err)
+	}
+	if after := w.row(parent.Request.ID); after.State != before.State || after.FailureCode != before.FailureCode || !after.FinishedAt.Time.Equal(before.FinishedAt.Time) {
+		t.Errorf("the ended run changed from %+v to %+v", before, after)
+	}
+	for i, want := range []State{StateCanceling, StateCanceled} {
+		if got := w.row(started[i].RunID.String()).State; got != string(want) {
+			t.Errorf("thread %q is %s, want %s", started[i].Title, got, want)
+		}
+	}
+	var refusal *lifecycle.Refusal
+	if _, err := w.svc.Cancel(t.Context(), parent.Row.ID, ada); !errors.As(err, &refusal) {
+		t.Errorf("a second cancel = %v, want today's refusal", err)
 	}
 }
 

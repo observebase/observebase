@@ -447,14 +447,14 @@ func (q *Queries) ListThreadStarters(ctx context.Context, threadIds []pgtype.UUI
 const listThreadsOfMessages = `-- name: ListThreadsOfMessages :many
 SELECT COALESCE((m.refs #>> '{started,message_id}')::uuid, m.id)::uuid AS message_id, m.id AS thread_id,
   COALESCE(m.refs #>> '{started,title}', m.digest #>> '{answer,title}', m.digest #>> '{proposal,title}', '')::text AS title, m.body AS request,
-  latest.id AS run_id, latest.kind, latest.state, latest.started_at, latest.finished_at, latest.step,
+  latest.id AS run_id, latest.parent_id, latest.kind, latest.state, latest.started_at, latest.finished_at, latest.step,
   COALESCE((SELECT sum(COALESCE(r.usage ->> 'cost_usd', r.session #>> '{live,cost_usd}', r.session #>> '{before,cost_usd}')::float8) FROM runs r WHERE r.thread_id = m.id), 0)::float8 AS cost_usd,
   COALESCE((SELECT x.body FROM messages x
     WHERE x.conversation_id = m.conversation_id AND x.thread_id IS NULL AND x.kind = 'run' AND x.refs #>> '{result,thread_id}' = m.id::text
     LIMIT 1), '')::text AS result
 FROM messages m
 JOIN LATERAL (
-  SELECT r.id, r.kind, r.state, r.started_at, r.finished_at,
+  SELECT r.id, r.parent_id, r.kind, r.state, r.started_at, r.finished_at,
     COALESCE((SELECT e.data ->> 'message' FROM run_events e
       WHERE e.run_id = r.id AND e.kind = 'step' AND r.state IN ('queued', 'running', 'canceling')
       ORDER BY e.seq DESC LIMIT 1), '')::text AS step
@@ -478,6 +478,7 @@ type ListThreadsOfMessagesRow struct {
 	Title      string
 	Request    string
 	RunID      pgtype.UUID
+	ParentID   pgtype.UUID
 	Kind       string
 	State      string
 	StartedAt  pgtype.Timestamptz
@@ -502,6 +503,7 @@ func (q *Queries) ListThreadsOfMessages(ctx context.Context, arg ListThreadsOfMe
 			&i.Title,
 			&i.Request,
 			&i.RunID,
+			&i.ParentID,
 			&i.Kind,
 			&i.State,
 			&i.StartedAt,

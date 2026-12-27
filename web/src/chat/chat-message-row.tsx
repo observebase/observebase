@@ -31,6 +31,7 @@ import { chatKeys } from "@/api/keys"
 import { queryText } from "@/conversation/context-refs"
 
 import { isWorking, type ChatMessage } from "./chat-messages"
+import { HiddenRunRow } from "./hidden-run-row"
 import { InlineAnswer } from "./inline-answer"
 import { LiveRun } from "./run-line"
 import { RunMessageActions } from "./run-message-actions"
@@ -270,6 +271,15 @@ function PendingAnswer({
 
 export function ChatMessageRow(props: ChatMessageRowProps) {
   const { message } = props
+  if (message.automated?.result_hidden === true) {
+    return (
+      <HiddenRunRow
+        message={message}
+        automated={message.automated}
+        highlighted={props.highlighted}
+      />
+    )
+  }
   const row = <MessageRow {...props} />
   if (
     props.agent !== undefined ||
@@ -352,9 +362,9 @@ function MessageRow({
         size="icon-sm"
         className={messageActionClass}
       />
-      {threadId !== undefined ? null : (
+      {threadId !== undefined || message.automated !== null ? null : (
         <MessageThreadLink
-          chatId={threadChatId}
+          chatId={chatId}
           messageId={message.id}
           opensIn={opensIn}
           aria-label="Reply in thread"
@@ -370,7 +380,7 @@ function MessageRow({
       <CopyMessageLink
         link={
           threadId === undefined
-            ? chatMessagePath(chatId, message.id)
+            ? chatMessagePath(threadChatId, message.id)
             : threadPath(chatId, threadId)
         }
       />

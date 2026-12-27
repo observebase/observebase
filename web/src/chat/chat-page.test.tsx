@@ -199,6 +199,38 @@ describe("ChatPage", () => {
         name: "Open thread: Deploy raised latency",
       })
     ).toHaveAttribute("href", "/chats/feed1/t/m1")
+    expect(screen.queryByRole("link", { name: "Reply in thread" })).toBeNull()
+  })
+
+  it("shows only the trigger, time and state of a run whose result is hidden", async () => {
+    serve([
+      chatMessage({
+        id: "m1",
+        chat_id: "feed1",
+        kind: "wake",
+        body: "",
+        actor: {
+          ...chatMessage().actor,
+          id: "a1",
+          name: "Watcher",
+          label: "Watcher",
+        },
+        automated: {
+          trigger: "schedule",
+          state: "failed",
+          result_hidden: true,
+        },
+      }),
+    ])
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    const row = await screen.findByRole("article", { name: /^Watcher, / })
+    expect(row).toHaveTextContent("Started on a schedule · Failed")
+    expect(row.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-11-25T14:00:00Z"
+    )
+    expect(within(row).queryByRole("link")).toBeNull()
+    expect(within(row).queryByRole("button")).toBeNull()
   })
 
   it("offers the dashboard a build saved from its digest", async () => {

@@ -427,6 +427,16 @@ func TestAMonthsSpendCountsOnlyWhatRunsSpent(t *testing.T) {
 	}
 }
 
+func TestWhatARunSpentBeforeItsAnswerCountsWhileItWaitsToGoOn(t *testing.T) {
+	e := newEnv(t)
+	e.at(june)
+	agent := e.create("Ed", Input{Name: "Checkout", Instructions: "x", MonthlyCapUSD: LimitOf(ptr(2.0))})
+	e.spend(agent, "queued", "", `{"live":{"cost_usd":0.75,"model_calls":2},"before":{"cost_usd":0.75,"model_calls":2}}`, june.Add(-time.Hour))
+	if got := e.spent(agent); got != 0.75 {
+		t.Errorf("spent %v, want 0.75 once", got)
+	}
+}
+
 func TestRunsStartUntilTheMonthsBudgetIsSpent(t *testing.T) {
 	e := newEnv(t)
 	e.at(june)

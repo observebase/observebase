@@ -177,7 +177,7 @@ SELECT a.id AS agent_id,
         CASE WHEN coalesce((r.usage->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, 0)
       ELSE 0 END
     WHEN r.state IN ('queued', 'running', 'canceling', 'input_required') THEN coalesce((s.state->'live'->>'cost_usd')::float8,
-      CASE WHEN coalesce((s.state->'live'->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, 0)
+      CASE WHEN coalesce((s.state->'live'->>'model_calls')::int, 0) > 0 THEN coalesce(((r.input #>> '{scope,agent,cost_cap_usd}'))::float8, a.cost_cap_usd) END, (r.session->'before'->>'cost_usd')::float8, 0)
     ELSE 0 END), 0)::float8 AS cost_usd
 FROM agents a
 LEFT JOIN runs r ON r.agent_id = a.id AND (r.finished_at IS NULL OR r.finished_at >= $1)

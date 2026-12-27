@@ -31,7 +31,7 @@ func (r *Runs) RunEnded(ctx context.Context, q *dbsqlc.Queries, run revisions.Ru
 func (r *Runs) RetryReplies(ctx context.Context, q *dbsqlc.Queries) ([]revisions.Run, error) {
 	after := r.rounds.start()
 	ids, err := q.ListRunsAwaitingReply(ctx, dbsqlc.ListRunsAwaitingReplyParams{
-		Terminal: terminalStates(), WithinSeconds: revisions.ReplyRetryFor.Seconds(), MaxRows: replyRetryBatch,
+		Terminal: revisions.EndedStates(), WithinSeconds: revisions.ReplyRetryFor.Seconds(), MaxRows: replyRetryBatch,
 		AfterFinishedAt: after.finishedAt, AfterID: after.id,
 	})
 	due, err := revisions.LoadRunsOf(ctx, q, ids, err)
@@ -44,20 +44,12 @@ func (r *Runs) RetryReplies(ctx context.Context, q *dbsqlc.Queries) ([]revisions
 
 func (r *Runs) AbandonReplies(ctx context.Context, q *dbsqlc.Queries) (int64, error) {
 	abandoned, err := q.AbandonThreadReplies(ctx, dbsqlc.AbandonThreadRepliesParams{
-		Terminal: terminalStates(), WithinSeconds: revisions.ReplyRetryFor.Seconds(),
+		Terminal: revisions.EndedStates(), WithinSeconds: revisions.ReplyRetryFor.Seconds(),
 	})
 	if err != nil {
 		return 0, fmt.Errorf("abandon thread replies past their window: %w", err)
 	}
 	return abandoned, nil
-}
-
-func terminalStates() []string {
-	names := make([]string, len(revisions.RunMachine.Terminal))
-	for i, state := range revisions.RunMachine.Terminal {
-		names[i] = string(state)
-	}
-	return names
 }
 
 type replyCursor struct {

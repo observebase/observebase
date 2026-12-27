@@ -604,14 +604,10 @@ function subjectOf(
   return null
 }
 
-function useChatPinsValue(turns: readonly RailTurn[]): ChatPins | null {
-  const first = turns[0]
-  const root = useQuery({
-    ...observebaseRequestQuery(first?.id ?? ""),
-    enabled: first !== undefined,
-    staleTime: 60_000,
-  })
-  const chatId = root.data?.chat_id ?? null
+function useChatPinsValue(
+  chatId: string | null,
+  turns: readonly RailTurn[]
+): ChatPins | null {
   const chat = useChat(chatId ?? undefined).data?.chat
   const pins = useQuery({
     ...chatPinsQuery(chatId ?? ""),
@@ -681,10 +677,12 @@ export function EvidenceToggleLabel({ evidence }: { evidence: number | null }) {
 }
 
 export function EvidenceRail({
+  chatId,
   turns,
   enabled,
   children,
 }: {
+  chatId: string | null
   turns: readonly RailTurn[]
   enabled: boolean
   children: ReactNode
@@ -751,7 +749,7 @@ export function EvidenceRail({
       ? liveView
       : railRun(finished, pickedRun)
   const diff = railDiff(diffs, pickedRun, run?.id ?? null)
-  const chatPins = useChatPinsValue(turns)
+  const chatPins = useChatPinsValue(chatId, turns)
   const hasContent = run !== null || diff !== null
   const offered = enabled && docks && hasContent
   const docked = offered && !closed

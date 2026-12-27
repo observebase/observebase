@@ -21,7 +21,7 @@ import {
   useLoadUntil,
   type ChatMessage,
 } from "./chat-messages"
-import { refreshChat, useChat } from "./chats-queries"
+import { refreshChat, useAllChatTurns, useChat } from "./chats-queries"
 import { useThread } from "./thread/use-thread"
 
 const queryClients: ReturnType<typeof testQueryClient>[] = []
@@ -495,6 +495,38 @@ describe("an event during a read", () => {
     holds = false
     newest.release()
     await waitFor(() => expect(result.current).toBe(true))
+  })
+
+  it("reads all the turns again when a message arrives", async () => {
+    const { api } = serve({
+      "GET /chats/c1": fixture(componentSchemas.ChatDetail, {
+        chat: fixture(componentSchemas.Chat, {
+          id: "c1",
+          visibility: "private",
+          turns: 1,
+          last_turn: null,
+          queued_turn: null,
+        }),
+        turns: [],
+      }),
+    })
+    const wholeReads = () =>
+      api.sent("GET", "/chats/c1").filter((sent) => !sent.search.has("limit"))
+        .length
+    renderHook(
+      () => {
+        useChatMessages("c1")
+        return useAllChatTurns("c1")
+      },
+      { wrapper: wrapper() }
+    )
+    await streamOpens()
+    emit("ready")
+    await settled()
+    const before = wholeReads()
+    expect(before).toBeGreaterThan(0)
+    emit("chat.message", { message_id: "answer" })
+    await waitFor(() => expect(wholeReads()).toBe(before + 1))
   })
 
   it("reads again once a read that began before it lands", async () => {

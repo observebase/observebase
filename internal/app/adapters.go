@@ -40,14 +40,23 @@ func savedFindingURL(base links.Base) func(context.Context, answers.Answer) stri
 	}
 }
 
-func findingOfRequest(service *answers.Service, findingURL func(ctx context.Context, f answers.Answer) string) func(context.Context, auth.Principal, pgtype.UUID) (json.RawMessage, bool, error) {
-	return func(ctx context.Context, by auth.Principal, requestID pgtype.UUID) (json.RawMessage, bool, error) {
-		f, found, err := service.ForRequest(ctx, by, requestID)
-		if err != nil || !found {
-			return nil, found, err
+func findingsOfRuns(service *answers.Service, findingURL func(ctx context.Context, f answers.Answer) string) func(context.Context, auth.Principal, []pgtype.UUID) (map[pgtype.UUID]json.RawMessage, error) {
+	return func(ctx context.Context, by auth.Principal, runs []pgtype.UUID) (map[pgtype.UUID]json.RawMessage, error) {
+		found, err := service.ForRequests(ctx, by, runs)
+		if err != nil {
+			return nil, err
 		}
-		raw, err := json.Marshal(answers.JSONOf(f, findingURL(ctx, f)))
-		return raw, err == nil, err
+		findings := make(map[pgtype.UUID]json.RawMessage, len(found))
+		for _, f := range found {
+			run, err := db.ParseUUID(f.AgentRequestID)
+			if err != nil {
+				return nil, fmt.Errorf("answer run id: %w", err)
+			}
+			if findings[run], err = json.Marshal(answers.JSONOf(f, findingURL(ctx, f))); err != nil {
+				return nil, fmt.Errorf("encode the answer of a run: %w", err)
+			}
+		}
+		return findings, nil
 	}
 }
 

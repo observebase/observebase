@@ -121,7 +121,7 @@ const filesOverBudget: Record<string, number> = {
   "./panels/timeseries/timeseries-panel.tsx": 1200,
   "./panels/traces/traces-panel.tsx": 1478,
   "./panels/xychart/xy-model.ts": 809,
-  "./runs/evidence-rail.tsx": 861,
+  "./runs/evidence-rail.tsx": 859,
   "./traces/trace-page.tsx": 991,
   "./traces/traces-page.tsx": 929,
 }

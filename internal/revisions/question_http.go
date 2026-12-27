@@ -1,7 +1,6 @@
 package revisions
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 
@@ -53,14 +52,6 @@ func (a Asked) View(reader auth.Principal) *QuestionView {
 		view.AnsweredBy = &AnsweredBy{ID: a.AnsweredByID.String(), Name: a.AnsweredByName}
 	}
 	return view
-}
-
-func (s *Service) latestQuestion(ctx context.Context, row Run, reader auth.Principal) (*QuestionView, error) {
-	asked, err := AskedByRun(ctx, s.db.Queries(), row.ID)
-	if err != nil || len(asked) == 0 {
-		return nil, err
-	}
-	return asked[len(asked)-1].View(reader), nil
 }
 
 type answerQuestionsRequest struct {

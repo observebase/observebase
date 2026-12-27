@@ -99,7 +99,7 @@ export function lastRunText(run: LastRun): string {
     case "canceling":
       return "Stopping"
     case "input_required":
-      return "Waiting for input"
+      return "Waiting for an answer"
     case "failed":
       return "Failed"
     case "canceled":

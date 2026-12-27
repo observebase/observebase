@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -45,10 +46,11 @@ func (everyoneMayRun) A2ARunScope(_ context.Context, _ auth.Principal, id pgtype
 
 type commentWorld struct {
 	*world
-	dash *dashboards.Service
-	obs  *observations.Service
-	asks *conversations.Asks
-	by   auth.Principal
+	dash     *dashboards.Service
+	obs      *observations.Service
+	comments *conversations.Service
+	asks     *conversations.Asks
+	by       auth.Principal
 }
 
 func (w *world) withComments() *commentWorld {
@@ -72,7 +74,7 @@ func (w *world) withComments() *commentWorld {
 	starter.A2ARunnersWith(everyoneMayRun{})
 	by := w.owner
 	by.Role = auth.RoleAdmin
-	return &commentWorld{world: w, dash: dash, obs: obs, asks: conversations.NewAsks(svc, starter), by: by}
+	return &commentWorld{world: w, dash: dash, obs: obs, comments: svc, asks: conversations.NewAsks(svc, starter), by: by}
 }
 
 func (c *commentWorld) ctx() context.Context {
@@ -164,24 +166,28 @@ func TestAnA2AAgentAsksInADashboardCommentThreadAndParksItsRun(t *testing.T) {
 	c.requireQuestionPosted(parseID(t, sent.Thread.ID))
 }
 
-func TestAnA2AAgentAsksInAnObservationBlockThreadButNotInItsPageDiscussion(t *testing.T) {
+func TestAnA2AAgentAsksInAnObservationsBlockThreadAndInAMainMessagesThread(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, a2atest.Script{States: []a2a.State{a2a.StateWorking, a2a.StateInputRequired}, Question: question})
 	c := w.withComments()
 	o, block := c.observationWithABlock()
-	page, pageRun := c.open(conversations.OpenInput{Target: conversations.Target{Kind: conversations.KindObservation, ID: parseID(t, o.ID)}})
+	mainSent, mainRun := c.open(conversations.OpenInput{Target: conversations.Target{Kind: conversations.KindObservation, ID: parseID(t, o.ID)}})
 	blockSent, blockRun := c.open(c.blockThread(o, block))
 
-	if got := w.until(blockRun, revisions.StateInputRequired); got.State != string(revisions.StateInputRequired) {
-		t.Fatalf("block thread run %s (%s), want it parked", got.State, got.Error.String)
+	for name, asked := range map[string]struct {
+		sent conversations.Sent
+		run  pgtype.UUID
+	}{"main message": {mainSent, mainRun}, "block": {blockSent, blockRun}} {
+		if got := w.until(asked.run, revisions.StateInputRequired); got.State != string(revisions.StateInputRequired) {
+			t.Fatalf("%s thread run %s (%s), want it parked", name, got.State, got.Error.String)
+		}
+		c.requireQuestionPosted(parseID(t, asked.sent.Thread.ID))
 	}
-	c.requireQuestionPosted(parseID(t, blockSent.Thread.ID))
-
-	failed := w.settled(pageRun)
-	if failed.State != string(revisions.StateFailed) || failed.FailureCode.String != string(revisions.FailureAgentFailed) || failed.Error.String != messageInputRequired {
-		t.Errorf("page discussion run %s with failure %q: %q, want it failed with %q", failed.State, failed.FailureCode.String, failed.Error.String, messageInputRequired)
+	read, err := c.comments.List(c.ctx(), c.by, conversations.ListQuery{Target: conversations.Target{Kind: conversations.KindObservation, ID: parseID(t, o.ID)}, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if n := c.count(`SELECT count(*) FROM messages WHERE body = $1 AND conversation_id = (SELECT conversation_id FROM messages WHERE id = $2)`, question, page.Message.ID); n != 1 {
-		t.Errorf("the observation holds %d copies of the question, want only the block thread's", n)
+	if !slices.ContainsFunc(read.Messages, func(m conversations.Message) bool { return m.ThreadID == mainSent.Thread.ID && m.Body == question }) {
+		t.Errorf("the discussion does not show the question: %+v", read.Messages)
 	}
 }

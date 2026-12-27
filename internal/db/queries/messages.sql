@@ -32,15 +32,6 @@ RETURNING id;
 -- name: GetThreadConversation :one
 SELECT conversation_id FROM messages WHERE id = @thread_id AND thread_id IS NULL;
 
--- name: InsertPageRoot :execrows
-INSERT INTO messages (id, conversation_id, kind, state, author_kind, author_id, author_name, origin, origin_client, body, created_at)
-VALUES (@id::uuid, @conversation_id::uuid, 'page', 'sent', @author_kind::text, @author_id::uuid, @author_name::text,
-  sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, '', @created_at::timestamptz)
-ON CONFLICT (conversation_id) WHERE kind = 'page' DO NOTHING;
-
--- name: GetPageRoot :one
-SELECT id FROM messages WHERE conversation_id = @conversation_id AND kind = 'page';
-
 -- name: InsertThreadMessage :one
 INSERT INTO messages (id, conversation_id, thread_id, reply_to_id, kind, state, author_kind, author_id, author_name, author_email, origin, origin_client,
   body, refs, dashboard_id, dashboard_version, client_id, created_at)

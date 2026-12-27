@@ -36,9 +36,11 @@ FROM messages m
 WHERE m.conversation_id = @conversation_id::uuid AND m.id = @id::uuid AND m.thread_id IS NULL AND m.state = 'sent';
 
 -- name: ListChatLayerDigests :many
-SELECT m.id, m.digest, m.created_at
+SELECT m.id, m.body, m.digest, m.created_at
 FROM messages m
-WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.digest IS NOT NULL AND m.state = 'sent'
+JOIN conversations c ON c.id = m.conversation_id
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.state = 'sent'
+  AND (m.digest IS NOT NULL OR (m.kind = 'message' AND c.subject_kind = 'observation' AND c.visibility = 'shared'))
   AND m.id <> @thread_id::uuid AND m.created_at <= @before::timestamptz
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT @most::int;

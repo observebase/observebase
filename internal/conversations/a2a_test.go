@@ -208,7 +208,7 @@ func TestAnA2AAgentAnswersAnObservationsPageDiscussionAsItsResponderAndRefusesWh
 		return w.text(t, `SELECT coalesce(m.agent_id::text, '-') FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.observation_id = $1 AND c.visibility = 'shared' AND m.kind = 'page'`, o.ID)
 	}
 
-	page := w.open(t, "ada", `{"target":"observation:`+o.ID+`","body":"@[Triage](agent:`+triage.String()+`) what broke?"}`)
+	page := w.reply(t, "ada", w.pageRoot(t, admin, id(t, o.ID)), `{"body":"@[Triage](agent:`+triage.String()+`) what broke?"}`)
 	if page.Message.Run == nil || page.Message.Run.AssignedKind != "a2a" || page.Message.RunRefusal != nil {
 		t.Fatalf("page = %+v", page.Message)
 	}

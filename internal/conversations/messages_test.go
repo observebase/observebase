@@ -316,7 +316,7 @@ func TestReadingAnObservationsPageDiscussionClearsItsUnreadMark(t *testing.T) {
 	ed := w.user(t, "ed", auth.RoleEditor)
 	w.user(t, "co", auth.RoleCommenter)
 	obs := w.observation(t, ed, w.general, "Outage")
-	page := w.open(t, "ed", `{"target":"observation:`+obs.String()+`","body":"Page"}`)
+	page := w.reply(t, "ed", w.pageRoot(t, ed, obs), `{"body":"Page"}`)
 	unread := func() bool {
 		return strings.Contains(string(w.list(t, "co", "target=observation:"+obs.String()).Threads[0]), `"unread":true`)
 	}
@@ -328,8 +328,8 @@ func TestReadingAnObservationsPageDiscussionClearsItsUnreadMark(t *testing.T) {
 	if unread() {
 		t.Error("co still has the page discussion unread")
 	}
-	if n := w.count(t, `SELECT count(*) FROM user_bookmarks WHERE kind = 'read' AND message_id = $1`, id(t, page.Thread.ID)); n != 1 {
-		t.Errorf("%d read rows on the page root, want co's alone", n)
+	if n := w.count(t, `SELECT count(*) FROM user_bookmarks WHERE kind = 'read' AND message_id = $1`, id(t, page.Thread.ID)); n != 2 {
+		t.Errorf("%d read rows on the page root, want one each for ed and co", n)
 	}
 }
 
@@ -449,7 +449,7 @@ func TestThreadsOpenOnAnnotationsObservationsAndProposals(t *testing.T) {
 	}
 }
 
-func TestASecondPageThreadOnAnObservationBecomesAReplyButAnAnchoredOneOpens(t *testing.T) {
+func TestAMainMessageOnABlockOpensAThreadOnThatBlock(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -467,12 +467,12 @@ func TestASecondPageThreadOnAnObservationBecomesAReplyButAnAnchoredOneOpens(t *t
 
 	wantStatus(t, rec, http.StatusCreated)
 	again := decode[opened](t, rec)
-	if again.Thread.ID != page.Thread.ID || again.Message.ID == page.Message.ID || again.Message.BlockID == nil || *again.Message.BlockID != block {
-		t.Errorf("again = %+v, want a reply in the page thread on the block", again)
+	if again.Thread.ID == page.Thread.ID || again.Thread.BlockID == nil || *again.Thread.BlockID != block || again.Message.BlockID == nil || *again.Message.BlockID != block {
+		t.Errorf("again = %+v, want a new thread on the block", again)
 	}
 	anchored := w.open(t, "ed", `{`+target+`,"block_id":"`+block+`","anchor":{"kind":"text","pos":{"x":0.5,"y":0.5},"quote":"checkout"},"body":"This word"}`)
 	if anchored.Thread.ID == page.Thread.ID {
-		t.Error("an anchored thread joined the page thread")
+		t.Error("an anchored thread joined the first thread")
 	}
 	wantError(t, w.api.do(t, "ed", "POST", "/api/v1/threads", `{`+target+`,"block_id":"`+block+`","anchor":{"kind":"variable","pos":{"x":0,"y":0},"id":"env"},"body":"x"}`),
 		http.StatusUnprocessableEntity, "invalid_anchor", "")

@@ -18,6 +18,7 @@ import { SidePanel } from "@/shell/side-panel"
 import { publishProblem, type PublishProblem } from "./publish-problem"
 import { linkFormBlock, RcaLinks } from "./rca-links"
 import { RevisionActions } from "./revision-actions"
+import { unwrittenSections } from "./unwritten-sections"
 import { rcasQuery, usePublishRca, type RcaSummary } from "./queries"
 import { actorText } from "@/lib/author"
 
@@ -47,6 +48,7 @@ export function RcaPanel({
   const [selected, setSelected] = useState<number | null>(null)
   const [problem, setProblem] = useState<PublishProblem | null>(null)
   const failedBlockId = problem?.blockId
+  const unwritten = unwrittenSections(blocks)
   const canPublish = observation.allowed_actions.includes("publish")
   const list = revisions.data
   const next = (list?.[0]?.revision ?? 0) + 1
@@ -77,6 +79,14 @@ export function RcaPanel({
       {canPublish ? (
         list === undefined ? null : (
           <div className="flex flex-col gap-2">
+            {unwritten.length === 0 ? null : (
+              <Alert>
+                <AlertDescription>
+                  Nobody has written these sections yet: {unwritten.join(", ")}.
+                  You can still publish.
+                </AlertDescription>
+              </Alert>
+            )}
             <div>
               <Button
                 focusableWhenDisabled

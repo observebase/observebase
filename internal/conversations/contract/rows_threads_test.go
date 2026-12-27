@@ -206,61 +206,22 @@ func TestADeleteNeverDeadlocksWithThreadWrites(t *testing.T) {
 	})
 }
 
-func TestAnObservationKeepsOnePageDiscussion(t *testing.T) {
+func TestEachMainMessageOnAnObservationIsAThread(t *testing.T) {
 	inBothModes(t, func(t *testing.T, mode agentMode) {
 		w := bootSceneIn(t, mode)
 		observation := w.observation(w.ada, "Checkout latency in eu-west")
 		target := "observation:" + observation
-		pageThreads := func(obs string) int {
-			n := 0
-			for _, th := range itemsOf(w.want(w.bea, "GET", "/threads?target=observation:"+obs, nil, 200), "threads") {
-				if th["block_id"] == nil {
-					n++
-				}
-			}
-			return n
-		}
 
 		first := w.openThread(w.bea, target, "Who is looking at this?", "everyone")
 		second := w.openThread(w.ada, target, "I am.", "everyone")
 		if first.status != 201 || second.status != 201 {
-			t.Fatalf("page threads answered %d and %d, want 201 and 201", first.status, second.status)
+			t.Fatalf("main messages answered %d and %d, want 201 and 201", first.status, second.status)
 		}
-		firstThread, secondThread := id(first.json(t), "thread", "id"), id(second.json(t), "thread", "id")
-		if firstThread != secondThread || id(second.json(t), "message", "thread_id") != firstThread {
-			t.Errorf("the second page thread opened %s, want a reply in %s", secondThread, firstThread)
+		if firstThread := id(first.json(t), "thread", "id"); firstThread == id(second.json(t), "thread", "id") {
+			t.Errorf("both main messages are in thread %s", firstThread)
 		}
-		if n := pageThreads(observation); n != 1 {
-			t.Errorf("page threads after two opens = %d, want 1", n)
-		}
-
-		racing := w.observation(w.ada, "Checkout errors in us-east")
-		answers := make([]reply, 4)
-		var wg sync.WaitGroup
-		for i := range answers {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				p := w.bea
-				if i%2 == 1 {
-					p = w.ada
-				}
-				answers[i] = w.openThread(p, "observation:"+racing, "racing "+itoa(i), "everyone")
-			}()
-		}
-		wg.Wait()
-		threadIDs := map[string]bool{}
-		for i, r := range answers {
-			if r.status != 201 {
-				t.Fatalf("racing open %d = %s", i, statusText(r))
-			}
-			threadIDs[id(r.json(t), "thread", "id")] = true
-		}
-		if len(threadIDs) != 1 || pageThreads(racing) != 1 {
-			t.Errorf("racing opens made %d threads and %d page threads, want 1 and 1", len(threadIDs), pageThreads(racing))
-		}
-		if n := len(itemsOf(w.want(w.bea, "GET", "/threads?target=observation:"+racing, nil, 200), "messages")); n != len(answers) {
-			t.Errorf("messages in the page thread = %d, want %d", n, len(answers))
+		if n := len(itemsOf(w.want(w.bea, "GET", "/threads?target="+target, nil, 200), "threads")); n != 2 {
+			t.Errorf("threads after two main messages = %d, want 2", n)
 		}
 	})
 }

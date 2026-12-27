@@ -107,7 +107,7 @@ describe("message bodies", () => {
     })
   })
 
-  it("renders agent text literally with code spans", async () => {
+  it("renders agent text literally, with code spans and mention names", async () => {
     renderAuthed(
       <MessageBody
         body={`Use \`rate()\` for **this** @observer @[Bot](mcp:${grace})`}
@@ -121,7 +121,7 @@ describe("message bodies", () => {
       "data-mention",
       "agent"
     )
-    expect(screen.getByText(/@\[Bot\]/)).toBeInTheDocument()
+    expect(screen.getByText("@Bot")).toBeInTheDocument()
   })
 
   it("renders plain text without code spans when asked", async () => {

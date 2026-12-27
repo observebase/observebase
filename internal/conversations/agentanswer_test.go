@@ -18,6 +18,7 @@ func (m mayRun) MayRunA2A(_ context.Context, by auth.Principal, _ pgtype.UUID) (
 
 type parked struct {
 	chat, thread, run pgtype.UUID
+	agent             pgtype.UUID
 	path              string
 }
 
@@ -28,10 +29,10 @@ func (w *world) parkedRun(t *testing.T, owner auth.Principal) parked {
 	wake := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body) VALUES (`+workspaceLiteral+`, $1, 'wake', 'agent', $2, 'Remote', 'Run now by Ada') RETURNING id`, chat, agent)
 	run := w.uuid(t, `INSERT INTO runs (workspace_id, conversation_id, message_id, thread_id, kind, intent, requested_by_kind, requested_by_id, requested_by_name, origin, state, agent_id, attempt, claim_epoch)
 		VALUES (`+workspaceLiteral+`, $1, $2, $2, 'ask', 'ask', 'user', $3, 'Ada', 'user', 'input_required', $4, 1, 1) RETURNING id`, chat, wake, owner.ID, agent)
-	return parked{chat: chat, thread: wake, run: run, path: "/api/v1/chats/" + chat.String() + "/messages"}
+	return parked{chat: chat, thread: wake, run: run, agent: agent, path: messagesOf(chat.String())}
 }
 
-func TestAReplyInAnA2AAgentsRunThreadWhileItAsksResumesTheRun(t *testing.T) {
+func TestAReplyFromAPrivateChatToAnA2AAgentsRunThatAsksResumesTheRun(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
@@ -41,13 +42,21 @@ func TestAReplyInAnA2AAgentsRunThreadWhileItAsksResumesTheRun(t *testing.T) {
 	p := w.parkedRun(t, ada)
 	body := `{"body":"eu-west","thread_id":"` + p.thread.String() + `","client_id":"0190a5c0-0000-7000-8000-0000000000c2"}`
 
-	wantCode(t, w, "Root", p.path, body, http.StatusConflict, "assignee_unavailable")
-	wantCode(t, w, "Grace", p.path, body, http.StatusNotFound, "not_found")
+	own := messagesOf(w.ownAgentChat(t, "Ada", p.agent))
+	graceHome := w.observebase.do(t, "Grace", http.MethodPost, "/api/v1/chats", `{"subject":{"kind":"home"}}`)
+	wantStatus(t, graceHome, http.StatusCreated)
+
+	wantCode(t, w, "Ada", p.path, body, http.StatusUnprocessableEntity, "chat_not_postable")
+	wantCode(t, w, "Root", messagesOf(w.ownAgentChat(t, "Root", p.agent)), body, http.StatusConflict, "assignee_unavailable")
+	wantCode(t, w, "Grace", own, body, http.StatusNotFound, "not_found")
+	wantCode(t, w, "Grace", messagesOf(decode[struct {
+		ID string `json:"id"`
+	}](t, graceHome).ID), body, http.StatusBadRequest, "invalid_request")
 	if state, n := w.text(t, `SELECT state FROM runs WHERE id = $1`, p.run), w.count(t, `SELECT count(*) FROM messages WHERE thread_id = $1`, p.thread); state != "input_required" || n != 0 {
 		t.Fatalf("after replies from users who may not run the agent: state %s with %d messages in the thread, want input_required with none", state, n)
 	}
 
-	rec := w.api.do(t, "Ada", http.MethodPost, p.path, body)
+	rec := w.api.do(t, "Ada", http.MethodPost, own, body)
 	wantStatus(t, rec, http.StatusCreated)
 	posted := decode[postedBody](t, rec)
 	if posted.ChatID != p.chat.String() || posted.ThreadID == nil || *posted.ThreadID != p.thread.String() || posted.To != "agent" || posted.Run == nil || posted.Run.ID != p.run.String() || posted.Run.Status != "queued" {
@@ -70,7 +79,7 @@ func TestAReplyInAnA2AAgentsRunThreadWhileItAsksResumesTheRun(t *testing.T) {
 		t.Errorf("runs after the reply = %d, want the resumed one only", n)
 	}
 
-	wantCode(t, w, "Ada", p.path, `{"body":"again","thread_id":"`+p.thread.String()+`"}`, http.StatusUnprocessableEntity, "chat_not_postable")
+	wantCode(t, w, "Ada", own, `{"body":"again","thread_id":"`+p.thread.String()+`"}`, http.StatusUnprocessableEntity, "chat_not_postable")
 	if n := w.count(t, `SELECT count(*) FROM messages WHERE thread_id = $1 AND body = 'again'`, p.thread); n != 0 {
 		t.Errorf("a reply to a thread that asks nothing wrote %d messages", n)
 	}
@@ -84,7 +93,7 @@ func TestAReplyInAnA2AAgentsRunThreadIsRefusedWhenNothingWasAsked(t *testing.T) 
 	p := w.parkedRun(t, ada)
 	w.exec(t, `UPDATE runs SET state = 'running', lease_until = now() + interval '1 minute' WHERE id = $1`, p.run)
 
-	wantCode(t, w, "Ada", p.path, `{"body":"hi","thread_id":"`+p.thread.String()+`"}`, http.StatusUnprocessableEntity, "chat_not_postable")
+	wantCode(t, w, "Ada", messagesOf(w.ownAgentChat(t, "Ada", p.agent)), `{"body":"hi","thread_id":"`+p.thread.String()+`"}`, http.StatusUnprocessableEntity, "chat_not_postable")
 	if state := w.text(t, `SELECT state FROM runs WHERE id = $1`, p.run); state != "running" {
 		t.Errorf("run %s, want it left running", state)
 	}

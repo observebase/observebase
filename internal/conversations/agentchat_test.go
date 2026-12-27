@@ -18,129 +18,97 @@ func (w *world) customAgent(t *testing.T, name string, owner auth.Principal, obs
 	return agent, chat
 }
 
-func TestAnInlineQuestionInACustomAgentsChatRunsAsTheAskerIsBilledToTheAgentAndAnswersInline(t *testing.T) {
+func (w *world) ownAgentChat(t *testing.T, as string, agent pgtype.UUID) string {
+	t.Helper()
+	rec := w.observebase.do(t, as, http.MethodPost, "/api/v1/chats", `{"subject":{"kind":"agent","id":"`+agent.String()+`"}}`)
+	wantStatus(t, rec, http.StatusCreated)
+	return decode[struct {
+		ID string `json:"id"`
+	}](t, rec).ID
+}
+
+func messagesOf(chat string) string { return "/api/v1/chats/" + chat + "/messages" }
+
+func (w *world) wantNothingWritten(t *testing.T) {
+	t.Helper()
+	if n := w.count(t, `SELECT count(*) FROM runs`) + w.count(t, `SELECT count(*) FROM messages WHERE kind = 'message'`); n != 0 {
+		t.Errorf("rows written by refused questions = %d, want 0", n)
+	}
+}
+
+func TestTheAgentAnswersInAPersonsOwnChatWithItAsThatPerson(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
 	grace := w.user(t, "Grace", auth.RoleEditor)
-	w.user(t, "Root", auth.RoleAdmin)
-	agent, chat := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
-	path := "/api/v1/chats/" + chat.String() + "/messages"
+	agent, shared := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
+	chat := w.ownAgentChat(t, "Grace", agent)
 	const body = `{"body":"What moved overnight?","client_id":"0190a5c0-0000-7000-8000-0000000000c1"}`
 
-	rec := w.api.do(t, "Grace", http.MethodPost, path, body)
-	wantStatus(t, rec, http.StatusCreated)
-	posted := decode[postedBody](t, rec)
-	if posted.ChatID != chat.String() || posted.ThreadID != nil || posted.To != "agent" || posted.Run == nil || posted.Run.Status != "queued" || posted.Replayed {
+	posted := w.postTo(t, "Grace", chat, body, http.StatusCreated)
+	if posted.Run == nil || posted.Agent == nil || posted.Agent.ID != agent.String() {
 		t.Fatalf("posted = %+v", posted)
 	}
-	run := id(t, posted.Run.ID)
-	for query, want := range map[string]string{
-		`SELECT requested_by_id::text FROM runs WHERE id = $1`:               grace.ID,
-		`SELECT origin FROM runs WHERE id = $1`:                              "user",
-		`SELECT kind FROM runs WHERE id = $1`:                                "ask",
-		`SELECT conversation_id::text FROM runs WHERE id = $1`:               chat.String(),
-		`SELECT agent_id::text FROM runs WHERE id = $1`:                      agent.String(),
-		`SELECT message_id::text FROM runs WHERE id = $1`:                    posted.MessageID,
-		`SELECT coalesce(thread_id::text, 'inline') FROM runs WHERE id = $1`: "inline",
-	} {
-		if got := w.text(t, query, run); got != want {
-			t.Errorf("%s = %q, want %q", query, got, want)
-		}
-	}
 	w.wantPickedRun(t, posted.Run.ID, agent, grace)
-	if got := w.text(t, `SELECT author_id::text || ' ' || body FROM messages WHERE id = $1`, id(t, posted.MessageID)); got != grace.ID+" What moved overnight?" {
-		t.Errorf("the question = %q", got)
-	}
-	if n := w.count(t, `SELECT count(*) FROM runs WHERE agent_id = $1`, agent); n != 1 {
-		t.Errorf("runs charged to the agent = %d, want the question", n)
-	}
-	if n := w.count(t, `SELECT count(*) FROM conversations WHERE owner_id = $1`, grace.ID); n != 0 {
-		t.Errorf("private chats after the question = %d, want none in anyone's Chats list", n)
-	}
-
-	rec = w.api.do(t, "Grace", http.MethodPost, path, body)
-	wantStatus(t, rec, http.StatusOK)
-	if again := decode[postedBody](t, rec); !again.Replayed || again.Run == nil || again.Run.ID != posted.Run.ID {
+	if again := w.postTo(t, "Grace", chat, body, http.StatusOK); again.Run == nil || again.Run.ID != posted.Run.ID {
 		t.Errorf("replayed = %+v", again)
 	}
-	if n := w.count(t, `SELECT count(*) FROM runs WHERE conversation_id = $1`, chat); n != 1 {
-		t.Errorf("runs after the resend = %d, want 1", n)
+	if n := w.count(t, `SELECT count(*) FROM messages WHERE conversation_id = $1`, shared); n != 0 {
+		t.Errorf("the question left %d messages in the agent's shared chat, want none", n)
 	}
 
-	wantStatus(t, w.api.do(t, "Ada", http.MethodPost, path, `{"body":"And the owner asks","to":"agent"}`), http.StatusCreated)
-	wantStatus(t, w.api.do(t, "Root", http.MethodPost, path, `{"body":"An Admin asks"}`), http.StatusCreated)
+	wantCode(t, w, "Ada", messagesOf(chat), `{"body":"hi"}`, http.StatusNotFound, "not_found")
+	if got := w.api.do(t, "Ada", http.MethodGet, messagesOf(chat), ""); got.Code != http.StatusNotFound {
+		t.Errorf("the agent's owner reads another person's chat with it: %d", got.Code)
+	}
 }
 
-func TestAQuestionInACustomAgentsChatIsRefusedWhileTheAgentIsNotActive(t *testing.T) {
+func TestOnlyItsOwnAgentAnswersInAChatWithAnAgent(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
-	w.user(t, "Grace", auth.RoleEditor)
-	agent, chat := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
-	path := "/api/v1/chats/" + chat.String() + "/messages"
+	agent, _ := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
+	other, _ := w.customAgent(t, "Other", ada, w.observation(t, ada, w.general, "Other"))
+	observer := w.uuid(t, `SELECT id FROM agents WHERE builtin AND owner_id IS NULL`)
+	chat := w.ownAgentChat(t, "Ada", agent)
+
+	wantCode(t, w, "Ada", messagesOf(chat), `{"body":"hi","agent":{"kind":"custom","id":"`+other.String()+`"}}`, http.StatusUnprocessableEntity, "responder_not_allowed")
+	wantCode(t, w, "Ada", messagesOf(chat), `{"body":"hi","agent":{"kind":"builtin","id":"`+observer.String()+`"}}`, http.StatusUnprocessableEntity, "responder_not_allowed")
+	wantError(t, w.setResponder(t, "Ada", chat, agentRefBody("custom", other)), http.StatusUnprocessableEntity, "responder_not_allowed", "")
+	wantError(t, w.setResponder(t, "Ada", chat, `{"responder":null}`), http.StatusUnprocessableEntity, "responder_not_allowed", "")
+	wantStatus(t, w.setResponder(t, "Ada", chat, agentRefBody("custom", agent)), http.StatusOK)
+	w.wantNothingWritten(t)
+	w.wantPickedRun(t, w.postTo(t, "Ada", chat, `{"body":"hi","agent":{"kind":"custom","id":"`+agent.String()+`"}}`, http.StatusCreated).Run.ID, agent, ada)
+}
+
+func TestAQuestionInAChatWithAnAgentIsRefusedWhileTheAgentIsNotActive(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ada := w.user(t, "Ada", auth.RoleEditor)
+	agent, _ := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
+	chat := w.ownAgentChat(t, "Ada", agent)
 	w.exec(t, `UPDATE agents SET state = 'paused' WHERE id = $1`, agent)
 
-	wantCode(t, w, "Grace", path, `{"body":"What moved?"}`, http.StatusUnprocessableEntity, "chat_not_postable")
-	wantCode(t, w, "Ada", path, `{"body":"What moved?"}`, http.StatusUnprocessableEntity, "chat_not_postable")
-	if n := w.count(t, `SELECT count(*) FROM runs`) + w.count(t, `SELECT count(*) FROM messages WHERE kind = 'message'`); n != 0 {
-		t.Errorf("rows written by refused questions = %d, want 0", n)
-	}
+	wantCode(t, w, "Ada", messagesOf(chat), `{"body":"What moved?"}`, http.StatusUnprocessableEntity, "responder_not_allowed")
+	w.wantNothingWritten(t)
 	w.exec(t, `UPDATE agents SET state = 'active' WHERE id = $1`, agent)
-	wantStatus(t, w.api.do(t, "Grace", http.MethodPost, path, `{"body":"What moved?"}`), http.StatusCreated)
+	w.postTo(t, "Ada", chat, `{"body":"What moved?"}`, http.StatusCreated)
 }
 
-func TestAQuestionInACustomAgentsChatNeedsAccessToItsObservation(t *testing.T) {
+func TestACustomAgentsSharedChatIsReadOnly(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
 	w.user(t, "Grace", auth.RoleEditor)
-	w.user(t, "Vic", auth.RoleViewer)
 	root := w.user(t, "Root", auth.RoleAdmin)
-	_, open := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
+	agent, open := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
 	_, hidden := w.customAgent(t, "Hidden watcher", root, w.observation(t, root, w.restricted(t, "Platform", "sre"), "Hidden watcher"))
-	openPath, hiddenPath := "/api/v1/chats/"+open.String()+"/messages", "/api/v1/chats/"+hidden.String()+"/messages"
+	wake := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body) VALUES (`+workspaceLiteral+`, $1, 'wake', 'agent', $2, 'Watcher', 'Woken by its schedule trigger') RETURNING id`, open, agent)
 
-	wantCode(t, w, "Grace", hiddenPath, `{"body":"hi"}`, http.StatusNotFound, "not_found")
-	wantCode(t, w, "Vic", openPath, `{"body":"hi"}`, http.StatusForbidden, "forbidden_role")
-	wantStatus(t, w.api.do(t, "Root", http.MethodPost, hiddenPath, `{"body":"hi"}`), http.StatusCreated)
-	if n := w.count(t, `SELECT count(*) FROM runs`); n != 1 {
-		t.Errorf("runs = %d, want only the Admin's", n)
+	for _, who := range []string{"Ada", "Grace", "Root"} {
+		wantCode(t, w, who, messagesOf(open.String()), `{"body":"What moved?"}`, http.StatusUnprocessableEntity, "chat_not_postable")
 	}
-}
-
-func TestACustomAgentsChatTakesOnlyTopLevelQuestions(t *testing.T) {
-	t.Parallel()
-	w := newWorld(t, true)
-	ada := w.user(t, "Ada", auth.RoleEditor)
-	agent, chat := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
-	path := "/api/v1/chats/" + chat.String() + "/messages"
-	wake := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body) VALUES (`+workspaceLiteral+`, $1, 'wake', 'agent', $2, 'Watcher', 'Woken by its schedule trigger') RETURNING id`, chat, agent)
-
-	wantCode(t, w, "Ada", path, `{"body":"hi","thread_id":"`+wake.String()+`"}`, http.StatusUnprocessableEntity, "chat_not_postable")
-	wantCode(t, w, "Ada", path, `{"body":"hi","to":"everyone"}`, http.StatusUnprocessableEntity, "field_not_allowed")
-	wantCode(t, w, "Ada", path, `{"body":"hi","block_id":"0190a5c0-0000-7000-8000-0000000000b2"}`, http.StatusUnprocessableEntity, "field_not_allowed")
-	wantCode(t, w, "Ada", path, `{"body":"hi","reply_to_id":"0190a5c0-0000-7000-8000-0000000000b2"}`, http.StatusUnprocessableEntity, "field_not_allowed")
-
-	noObservation := w.uuid(t, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind) VALUES (`+workspaceLiteral+`, 'Fresh', 'user', $1, 'x', 1, 'custom') RETURNING id`, ada.ID)
-	fresh := w.uuid(t, `INSERT INTO conversations (workspace_id, subject_kind, agent_id, visibility, responder_id) VALUES (`+workspaceLiteral+`, 'agent', $1, 'shared', $1) RETURNING id`, noObservation)
-	wantCode(t, w, "Ada", "/api/v1/chats/"+fresh.String()+"/messages", `{"body":"hi"}`, http.StatusUnprocessableEntity, "chat_not_postable")
-	remote := w.uuid(t, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, cost_cap_usd, protocol, card_url, endpoint_url, kind) VALUES (`+workspaceLiteral+`, 'Remote', 'user', $1, 1, 'a2a', 'https://a.example', 'https://a.example/a2a', 'a2a') RETURNING id`, ada.ID)
-	remoteChat := w.uuid(t, `INSERT INTO conversations (workspace_id, subject_kind, agent_id, visibility, responder_id) VALUES (`+workspaceLiteral+`, 'agent', $1, 'shared', $1) RETURNING id`, remote)
-	wantCode(t, w, "Ada", "/api/v1/chats/"+remoteChat.String()+"/messages", `{"body":"hi"}`, http.StatusUnprocessableEntity, "chat_not_postable")
-	if n := w.count(t, `SELECT count(*) FROM runs`) + w.count(t, `SELECT count(*) FROM messages WHERE kind = 'message'`); n != 0 {
-		t.Errorf("rows written by refused posts = %d, want 0", n)
-	}
-}
-
-func TestAQuestionInACustomAgentsChatIsRefusedWithTheBuiltInAgentOff(t *testing.T) {
-	t.Parallel()
-	w := newWorld(t, false)
-	ada := w.user(t, "Ada", auth.RoleEditor)
-	_, chat := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
-
-	wantCode(t, w, "Ada", "/api/v1/chats/"+chat.String()+"/messages", `{"body":"What moved?"}`, http.StatusServiceUnavailable, "agent_unavailable")
-	if n := w.count(t, `SELECT count(*) FROM runs`) + w.count(t, `SELECT count(*) FROM messages WHERE conversation_id = $1`, chat); n != 0 {
-		t.Errorf("rows written by a refused question = %d, want 0", n)
-	}
+	wantCode(t, w, "Ada", messagesOf(open.String()), `{"body":"hi","thread_id":"`+wake.String()+`"}`, http.StatusUnprocessableEntity, "chat_not_postable")
+	wantCode(t, w, "Grace", messagesOf(hidden.String()), `{"body":"hi"}`, http.StatusNotFound, "not_found")
+	w.wantNothingWritten(t)
 }

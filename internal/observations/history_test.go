@@ -400,6 +400,118 @@ func TestThePageReturnsToAPointInTime(t *testing.T) {
 	}
 }
 
+func TestARestoredPageHasTheOrderItHad(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	w.user(t, "co", auth.RoleCommenter)
+	type page map[string]blockJSON
+	add := func(t *testing.T, o, markdown string, position int) {
+		t.Helper()
+		w.addBlock(t, "ed", o, fmt.Sprintf(`{"kind":"text","body":{"markdown":%q},"position":%d}`, markdown, position))
+	}
+	for name, c := range map[string]struct {
+		before func(t *testing.T, o string)
+		after  func(t *testing.T, o string, on page)
+		want   string
+	}{
+		"one save removes two blocks from the top down": {
+			after: func(t *testing.T, o string, on page) { w.edits(t, "ed", o, removing(on["a"]), removing(on["c"])) },
+			want:  "a@0,b@1,c@2,d@3",
+		},
+		"one save removes two blocks from the bottom up": {
+			after: func(t *testing.T, o string, on page) { w.edits(t, "ed", o, removing(on["c"]), removing(on["a"])) },
+			want:  "a@0,b@1,c@2,d@3",
+		},
+		"several saves remove blocks": {
+			after: func(t *testing.T, o string, on page) {
+				w.drop(t, "ed", on["b"])
+				w.edits(t, "ed", o, removing(on["a"]), removing(on["d"]))
+				w.drop(t, "ed", on["c"])
+			},
+			want: "a@0,b@1,c@2,d@3",
+		},
+		"the page was put together in several saves": {
+			before: func(t *testing.T, o string) {
+				add(t, o, "x", 0)
+				add(t, o, "y", 2)
+			},
+			after: func(t *testing.T, o string, on page) { w.edits(t, "ed", o, removing(on["a"]), removing(on["y"])) },
+			want:  "x@0,a@1,y@2,b@3,c@4,d@5",
+		},
+		"a block was added above before one was removed": {
+			after: func(t *testing.T, o string, on page) {
+				add(t, o, "new", 0)
+				w.drop(t, "ed", on["b"])
+			},
+			want: "a@0,b@1,c@2,d@3",
+		},
+		"one save adds a block above the one it removes": {
+			after: func(t *testing.T, o string, on page) {
+				w.edits(t, "ed", o, `{"action":"add","temp_id":"n","kind":"text","position":0,"body":{"markdown":"new"}}`, removing(on["c"]))
+			},
+			want: "a@0,b@1,c@2,d@3",
+		},
+		"a block came and went": {
+			after: func(t *testing.T, o string, on page) {
+				add(t, o, "new", 1)
+				w.drop(t, "ed", on["c"])
+				w.drop(t, "ed", w.blocks(t, "ed", o)[1])
+			},
+			want: "a@0,b@1,c@2,d@3",
+		},
+		"a block moved after one was removed": {
+			after: func(t *testing.T, o string, on page) {
+				w.drop(t, "ed", on["b"])
+				wantStatus(t, w.api.do(t, "ed", http.MethodPatch, "/api/v1/blocks/"+on["d"].ID, `{"version":1,"position":0}`), http.StatusOK)
+			},
+			want: "d@0,b@1,a@2,c@3",
+		},
+		"a requested block came between": {
+			after: func(t *testing.T, o string, on page) {
+				w.addBlock(t, "co", o, `{"kind":"text","body":{"markdown":"asked"},"position":2}`)
+				w.edits(t, "ed", o, removing(on["a"]), removing(on["d"]))
+			},
+			want: "a@0,b@1,asked@2,c@3,d@4",
+		},
+		"a removal has a place past the end of the page": {
+			after: func(t *testing.T, o string, on page) {
+				w.drop(t, "ed", on["d"])
+				w.db.Exec(t, `UPDATE observation_block_versions SET position = 40 WHERE observation_id = $1 AND removed`, o)
+			},
+			want: "a@0,b@1,c@2,d@3",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := w.create(t, ed, w.general, name, textBlock("a"), textBlock("b"), textBlock("c"), textBlock("d")).ID
+			if c.before != nil {
+				c.before(t, o)
+			}
+			w.age(t, o, "1 hour")
+			on := page{}
+			for _, block := range w.blocks(t, "ed", o) {
+				on[block.Body["markdown"].(string)] = block
+			}
+			then := w.history(t, "ed", o, "").Versions[0].CreatedAt
+			c.after(t, o, on)
+			changed := kinds(w.blocks(t, "ed", o))
+			restore := func(at string) string {
+				t.Helper()
+				body := fmt.Sprintf(`{"at":%q,"updated_at":%q}`, at, w.history(t, "ed", o, "").UpdatedAt)
+				wantStatus(t, w.api.do(t, "ed", http.MethodPost, "/api/v1/observations/"+o+"/history/restore", body), http.StatusOK)
+				return kinds(w.blocks(t, "ed", o))
+			}
+			latest := w.history(t, "ed", o, "").Versions[0].CreatedAt
+			if got := restore(then); got != c.want {
+				t.Errorf("the restored page = %s, want %s", got, c.want)
+			}
+			if got := restore(latest); got != changed {
+				t.Errorf("the undone restore = %s, want %s", got, changed)
+			}
+		})
+	}
+}
+
 func TestASaveThatWaitedForAnotherIsLaterInTheHistory(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

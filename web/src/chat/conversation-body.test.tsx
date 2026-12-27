@@ -106,7 +106,7 @@ function serve(
 ) {
   const chat = fixture(componentSchemas.Chat, {
     id: "c1",
-    title: place.subject.kind === "agent" ? "Checkout watcher" : "Checkout",
+    title: place.subject.kind === "agent" ? "" : "Checkout",
     visibility: "private",
     subject: place.subject,
     dashboard_id: place.subject.kind === "dashboard" ? "d1" : null,
@@ -134,6 +134,14 @@ function serve(
     "POST /chats": chat,
     "GET /chats/c1": { chat, turns: run === null ? [] : [run] },
     "GET /chats/c1/pins": { pins: [] },
+    "GET /chats/c1/responder": fixture(componentSchemas.ChatResponder, {
+      chat_id: "c1",
+      read_only: false,
+      responder:
+        place.subject.kind === "agent"
+          ? { kind: "custom", id: "a1", name: "Checkout watcher" }
+          : null,
+    }),
     "GET /chats/c1/messages": chatMessages([
       chatMessage(
         run === null

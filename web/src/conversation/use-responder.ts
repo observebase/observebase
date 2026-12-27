@@ -137,13 +137,8 @@ function storedResponder(
     : responderOf(listed)
 }
 
-function agentOfChat({
-  subject,
-  title,
-}: components["schemas"]["Chat"]): Responder | null {
+function isWithAnAgent({ subject }: components["schemas"]["Chat"]): boolean {
   return subject.kind === "agent" && subject.id !== null
-    ? { kind: "custom", id: subject.id, name: title, ownerId: null }
-    : null
 }
 
 export function useResponder(
@@ -157,14 +152,14 @@ export function useResponder(
   const queryClient = useQueryClient()
   const chat = useQuery({ ...chatQuery(chatId ?? ""), enabled: false }).data
     ?.chat
-  const ownAgent = chat === undefined ? null : agentOfChat(chat)
+  const withAgent = chat !== undefined && isWithAnAgent(chat)
   const listed = useQuery({
     ...responderOptionsQuery(subjectParam(subject)),
-    enabled: active && ownAgent === null,
+    enabled: active && !withAgent,
   }).data
   const storedQuery = useQuery({
     ...chatResponderQuery(chatId ?? ""),
-    enabled: active && chatId !== null && ownAgent === null,
+    enabled: active && chatId !== null,
   })
   const stored = storedQuery.data
   const [local, setLocal] = useState<{
@@ -194,9 +189,9 @@ export function useResponder(
     storedQuery.isError &&
     stored === undefined &&
     !(storedQuery.error instanceof ApiError && storedQuery.error.status === 404)
-  const locked = stored?.read_only === true || ownAgent !== null
+  const locked = stored?.read_only === true || withAgent
   const current =
-    ownAgent ?? (resolving || failed ? null : (chosen ?? fallback))
+    resolving || failed ? null : (chosen ?? (withAgent ? null : fallback))
   function choose(agent: AgentListItem) {
     if (locked) return
     const responder = responderOf(agent)

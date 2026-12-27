@@ -24,11 +24,9 @@ func (s *Service) createObservation(ctx context.Context, q *dbsqlc.Queries, para
 	return row, nil
 }
 
-func (s *Service) reindex(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock) error {
-	if k := Kind(changed.Kind); k != KindPanel && k != KindRun && (k != KindText || !changed.RunID.Valid) {
-		return nil
-	}
-	return s.reindexTerms(ctx, q, parent)
+func inTerms(block dbsqlc.ObservationBlock) bool {
+	kind := Kind(block.Kind)
+	return kind == KindPanel || kind == KindRun || kind == KindText && block.RunID.Valid
 }
 
 func (s *Service) reindexTerms(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation) error {

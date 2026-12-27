@@ -248,6 +248,7 @@ var catalog = map[Action]Spec{
 	"observation.version_restore": change(CategoryContent, blockKeys),
 	"observation.follow_up":       change(CategoryContent, followUpKeys),
 	"observation.arrange":         change(CategoryContent, arrangeKeys),
+	"observation.edit":            change(CategoryContent, arrangeKeys),
 	"knowledge.create":            change(CategoryContent, knowledgeKeys),
 	"knowledge.update":            change(CategoryContent, knowledgeKeys),
 	"knowledge.delete":            change(CategoryContent, knowledgeKeys),

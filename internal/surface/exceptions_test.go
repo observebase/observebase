@@ -183,6 +183,7 @@ var exceptions = map[string]missing{
 	"DELETE /observations/{id}/follow-ups/{follow_up_id}":             {mcp: noDelete, cli: notBuilt},
 	"GET /observations/{id}/history":                                  {mcp: notBuilt, cli: notBuilt},
 	"POST /observations/{id}/history/restore":                         {mcp: notBuilt, cli: notBuilt},
+	"POST /observations/{id}/edits":                                   {mcp: notBuilt, cli: notBuilt},
 	"POST /blocks/{id}/restore":                                       {mcp: notBuilt, cli: notBuilt},
 	"GET /observations/{id}/follow-ups":                               {mcp: notBuilt, cli: notBuilt},
 	"PATCH /observations/{id}/follow-ups/{follow_up_id}":              {mcp: notBuilt, cli: notBuilt},

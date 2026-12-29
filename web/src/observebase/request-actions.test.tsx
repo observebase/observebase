@@ -19,7 +19,6 @@ import {
   ConcludeStoppedButton,
   ContinueBuildButton,
   ContinueButton,
-  RerunControl,
   ResumeButton,
   RunStopButton,
   StepRerunButton,
@@ -60,7 +59,6 @@ describe("run controls", () => {
         <ConcludeStoppedButton request={none} onConcluded={onDone} />
         <ContinueButton request={none} onContinued={onDone} />
         <ResumeButton request={none} onResumed={onDone} />
-        <RerunControl request={none} admin onRerun={onDone} />
         <StepRerunButton
           request={none}
           label="Ask again"
@@ -348,47 +346,6 @@ describe("run controls", () => {
     await user.click(screen.getByRole("button", { name: "Re-run" }))
     await waitFor(() => expect(router.state.location.pathname).toBe("/c/r2"))
     expect(onRerun).not.toHaveBeenCalled()
-  })
-
-  it("re-runs a question over a chosen window", async () => {
-    const api = fakeApi({ "POST /runs/r1/rerun": answer({}, 202) })
-    const onRerun = vi.fn()
-    const { user } = await show(
-      <RerunControl
-        request={run({ allowed_actions: ["rerun"], as_of: null })}
-        admin={false}
-        onRerun={onRerun}
-      />
-    )
-    await user.click(screen.getByRole("button", { name: "Re-run" }))
-    await user.click(screen.getByRole("button", { name: "Last 6h" }))
-    await user.click(screen.getByRole("button", { name: "Re-run" }))
-    await waitFor(() => expect(onRerun).toHaveBeenCalled())
-    expect(api.sent("POST", "/runs/r1/rerun")[0]?.body).toMatchObject({
-      from: "now-6h",
-      to: "now",
-    })
-    expect(screen.getByRole("button", { name: "Re-run" })).toHaveAttribute(
-      "aria-expanded",
-      "false"
-    )
-  })
-
-  it("closes the re-run form on Cancel", async () => {
-    fakeApi({})
-    const { user } = await show(
-      <RerunControl
-        request={run({ allowed_actions: ["rerun"] })}
-        admin={false}
-        onRerun={vi.fn()}
-      />
-    )
-    await user.click(screen.getByRole("button", { name: "Re-run" }))
-    await user.click(screen.getByRole("button", { name: "Cancel" }))
-    expect(screen.getByRole("button", { name: "Re-run" })).toHaveAttribute(
-      "aria-expanded",
-      "false"
-    )
   })
 
   it("continues a stopped build with a note for the agent", async () => {

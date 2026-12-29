@@ -1,75 +1,24 @@
 import { describe, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
-import { fixture, type Partially } from "@/test/api-fixtures"
+import { fixture } from "@/test/api-fixtures"
 import { dataPanel } from "@/test/panel-frames"
 
 import {
-  askAboutEvidence,
   evidenceDataPanel,
-  evidenceRead,
-  firstQueryText,
   ledgerRows,
   liveRunId,
-  pickedFirst,
-  railDiff,
-  railDocks,
-  railFigureId,
-  railRun,
-  railTableHeight,
-  readCount,
-  readMeta,
-  shownSidebarWidth,
   slotPanel,
-  sparklineSeries,
-} from "./evidence-rail-model"
+} from "./evidence-model"
 import {
-  callsText,
-  durationText,
-  evidenceLabel,
-  evidenceSoFar,
-  hypothesisLabel,
   isPartialAnswer,
-  leadingHypothesis,
-  ledgerCountsText,
   queryResultText,
   runKindOf,
   runMetaText,
   runStateOf,
   stageMarks,
-  stepTally,
   windowText,
 } from "./run-record"
-
-type Step = ReturnType<typeof componentSchemas.AgentStep.parse>
-type Usage = ReturnType<typeof componentSchemas.AgentUsage.parse>
-
-function step(patch: Partially<Step> = {}): Step {
-  return fixture(componentSchemas.AgentStep, {
-    status: "ok",
-    duration_ms: 120,
-    ...patch,
-  })
-}
-
-function query(
-  patch: Partial<NonNullable<Step["query"]>> = {}
-): NonNullable<Step["query"]> {
-  return {
-    datasource_uid: "p",
-    datasource_name: "Prom",
-    text: "up",
-    rows: 0,
-    series: 2,
-    points: 10,
-    empty: false,
-    ...patch,
-  }
-}
-
-function usage(patch: Partially<Usage>): Usage {
-  return fixture(componentSchemas.AgentUsage, patch)
-}
 
 const now = new Date("2026-12-01T12:00:00Z")
 
@@ -246,13 +195,6 @@ describe("run record", () => {
     }
   )
 
-  it("counts the model calls without a maximum", () => {
-    expect(callsText(usage({ model_calls: 1 }))).toBe("1 model call")
-    expect(callsText(usage({ model_calls: 47, call_limit: 12 }))).toBe(
-      "47 model calls"
-    )
-  })
-
   it.each([
     [
       {
@@ -324,60 +266,6 @@ describe("run record", () => {
     expect(runMetaText(parts)).toBe(text)
   })
 
-  it("tallies steps", () => {
-    const steps = [
-      step(),
-      step({ status: "error" }),
-      step({ query: query({ empty: true }) }),
-      step({ query: query() }),
-    ]
-    expect(stepTally(steps, true, "H2")).toEqual({
-      ticks: ["done", "failed", "empty", "done", "current"],
-      text: "3 done · 1 failed · testing H2 · 1 returned no rows",
-    })
-    expect(stepTally([step()], true, null).text).toBe("1 done · 1 running")
-    expect(stepTally([step()], false, null)).toEqual({
-      ticks: ["done"],
-      text: "1 done",
-    })
-    expect(evidenceSoFar(steps)).toBe(1)
-  })
-
-  it("names hypotheses and the leading one", () => {
-    const hypotheses = [
-      { id: "h1", text: "DNS", status: "ruled_out" as const },
-      { id: "h2", text: "Deploy", status: "supported" as const },
-      { id: "h3", text: "Cache", status: "open" as const },
-      { id: "h4", text: "Disk", status: "open" as const },
-    ]
-    expect(hypothesisLabel(hypotheses, "h3")).toBe("H3")
-    expect(hypothesisLabel(hypotheses, undefined)).toBeNull()
-    expect(leadingHypothesis(usage({ hypotheses, focus: "h4" }))).toEqual({
-      label: "H4",
-      text: "Disk",
-    })
-    expect(leadingHypothesis(usage({ hypotheses }))).toEqual({
-      label: "H2",
-      text: "Deploy",
-    })
-    expect(
-      leadingHypothesis(
-        usage({
-          hypotheses: [hypotheses[2]].filter((item) => item !== undefined),
-        })
-      )
-    ).toEqual({ label: "H1", text: "Cache" })
-    expect(leadingHypothesis(null)).toBeNull()
-    expect(ledgerCountsText(usage({ hypotheses, focus: "h3" }), false)).toEqual(
-      ["1 testing", "1 supported", "1 open", "1 ruled out"]
-    )
-    expect(ledgerCountsText(usage({ hypotheses }), true)).toEqual([
-      "1 confirmed",
-      "2 open",
-      "1 ruled out",
-    ])
-  })
-
   it.each([
     [{ rows: 0, series: 0, points: 0, empty: true }, "no data"],
     [{ rows: 1, series: 0, points: 0, empty: false }, "1 row"],
@@ -387,77 +275,9 @@ describe("run record", () => {
   ])("words a query result %j", (result, text) => {
     expect(queryResultText(result)).toBe(text)
   })
-
-  it("words durations and evidence labels", () => {
-    expect([durationText(20), durationText(1234)]).toEqual(["<0.1s", "1.2s"])
-    expect([evidenceLabel("evidence-4"), evidenceLabel("custom")]).toEqual([
-      "E4",
-      "custom",
-    ])
-  })
 })
 
 describe("evidence rail", () => {
-  it("docks beside the chat column only when it fits", () => {
-    expect(
-      shownSidebarWidth({ width: 240, collapsed: false, folded: false })
-    ).toBe(240)
-    expect(
-      shownSidebarWidth({ width: 240, collapsed: true, folded: false })
-    ).toBeLessThan(240)
-    expect(railDocks(2400, 240)).toBe(true)
-    expect(railDocks(1000, 240)).toBe(false)
-  })
-
-  it("picks the run, diff and item to show", () => {
-    const runs = [
-      { id: "a", evidence: 2 },
-      { id: "b", evidence: 0 },
-      { id: "c", evidence: 1 },
-    ]
-    expect(railRun(runs, "a")?.id).toBe("a")
-    expect(railRun(runs, "b")?.id).toBe("c")
-    expect(railRun([], null)).toBeNull()
-    const diffs = [{ requestId: "a" }, { requestId: "b" }]
-    expect(railDiff(diffs, "b", "a")).toEqual({ requestId: "b" })
-    expect(railDiff(diffs, null, "a")).toEqual({ requestId: "a" })
-    expect(railDiff(diffs, null, null)).toEqual({ requestId: "b" })
-    expect(railDiff([], null, null)).toBeNull()
-    const items = [{ id: "x" }, { id: "y" }]
-    expect(pickedFirst(items, "y").map((item) => item.id)).toEqual(["y", "x"])
-    expect(pickedFirst(items, "z")).toBe(items)
-    expect(railFigureId("r1", "evidence-1")).toBe("rail-run-r1-evidence-1")
-  })
-
-  it("asks about a piece of evidence with its query and window", () => {
-    const panel = dataPanel("timeseries", {
-      queries: [{ query: "hidden", hide: true }, { query: " rate(x[5m]) " }],
-    })
-    expect(firstQueryText(panel)).toBe(" rate(x[5m]) ")
-    expect(
-      firstQueryText(dataPanel("timeseries", { queries: [{ query: "  " }] }))
-    ).toBeNull()
-    expect(
-      firstQueryText({
-        id: "t",
-        type: "text",
-        title: "",
-        content: "",
-        gridPos: { x: 0, y: 0, w: 1, h: 1 },
-      })
-    ).toBeNull()
-    const item = { label: "E1", title: "Errors", from: "a", to: "b" }
-    expect(askAboutEvidence(item, "up", " why? ")).toBe(
-      'About evidence E1 "Errors" of your answer above (a to b, query: up):\nwhy?'
-    )
-    expect(askAboutEvidence(item, null, "why?")).toBe(
-      'About evidence E1 "Errors" of your answer above (a to b):\nwhy?'
-    )
-    expect(askAboutEvidence(item, "x".repeat(1200), "q")).toContain(
-      `query: ${"x".repeat(999)}…)`
-    )
-  })
-
   it("finds an evidence panel and places it in a slot", () => {
     const panels = [
       dataPanel("timeseries", { id: "evidence-1" }),
@@ -479,61 +299,6 @@ describe("evidence rail", () => {
       title: "E1",
       gridPos: { x: 0, y: 4, w: 24, h: 8 },
     })
-  })
-
-  it("describes the read behind a piece of evidence", () => {
-    const steps = [
-      step({ query: query({ evidence_id: "evidence-1", rows: 2 }) }),
-      step({
-        query: query({ evidence_id: "evidence-1", rows: 40, series: 0 }),
-      }),
-      step({ status: "error", query: query({ evidence_id: "evidence-1" }) }),
-      step(),
-    ]
-    expect(evidenceRead(steps, "evidence-1")?.query?.rows).toBe(40)
-    expect(evidenceRead(steps, "evidence-9")).toBeNull()
-    expect(readCount(steps)).toBe(3)
-    expect(readMeta(step(), false, false)).toEqual({
-      text: "0.1s",
-      hiddenRows: null,
-    })
-    expect(readMeta(step({ query: query({ rows: 40 }) }), true, false)).toEqual(
-      { text: "5 of 40 rows · 0.1s", hiddenRows: 40 }
-    )
-    expect(readMeta(step({ query: query({ rows: 40 }) }), true, true)).toEqual({
-      text: "40 rows · 0.1s",
-      hiddenRows: null,
-    })
-    const sizes = { chrome: 10, header: 20, row: 5 }
-    expect([
-      railTableHeight(0, false, sizes),
-      railTableHeight(40, false, sizes),
-      railTableHeight(40, true, sizes),
-    ]).toEqual([35, 55, 155])
-  })
-
-  it("draws a sparkline from the first frame with two points", () => {
-    expect(
-      sparklineSeries([
-        { fields: [{ type: "string", values: ["a"] }] },
-        {
-          fields: [
-            { type: "time", values: [1] },
-            { type: "number", values: [2] },
-          ],
-        },
-        {
-          fields: [
-            { type: "time", values: [1, 2, "x"] },
-            { type: "number", values: [5, 6, 7] },
-          ],
-        },
-      ])
-    ).toEqual([
-      [1, 5],
-      [2, 6],
-    ])
-    expect(sparklineSeries([])).toEqual([])
   })
 
   it("lists live hypotheses, falling back to the saved ones", () => {

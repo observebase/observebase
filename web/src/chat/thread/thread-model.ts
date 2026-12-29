@@ -17,8 +17,6 @@ import {
 
 export const queuedLineText = "Queued: starts when this step ends"
 
-export type ThreadTab = "thread" | "trace" | "evidence"
-
 export function threadWorking(
   request: Pick<ObservebaseRequest, "state"> | undefined
 ): boolean {
@@ -272,21 +270,6 @@ export function liveLineText(request: ObservebaseRequest): string {
   return live ? live : "Thinking"
 }
 
-export function runCardMeta(
-  request: ObservebaseRequest,
-  models: readonly ModelName[] = []
-): string {
-  const steps = request.steps.length
-  return [
-    `${steps} ${steps === 1 ? "step" : "steps"}`,
-    durationText(request.started_at, request.finished_at),
-    costText(request),
-    modelText(request, models),
-  ]
-    .filter((part) => part !== null)
-    .join(" · ")
-}
-
 export function runLineText(
   request: ObservebaseRequest,
   models: readonly ModelName[] = []
@@ -326,33 +309,5 @@ export function threadActions(
     resolve: !working && !resolved && may("resolve"),
     reopen: !working && resolved && may("reopen"),
     rerun: !working && request?.allowed_actions.includes("rerun") === true,
-  }
-}
-
-const countNouns: Record<ThreadTab, readonly [string, string]> = {
-  thread: ["reply", "replies"],
-  trace: ["step", "steps"],
-  evidence: ["item", "items"],
-}
-
-export function tabAriaLabel(
-  label: string,
-  tab: ThreadTab,
-  count: number
-): string {
-  if (count <= 0) return label
-  const [one, many] = countNouns[tab]
-  return `${label}, ${count} ${count === 1 ? one : many}`
-}
-
-export function tabCounts(
-  replies: number,
-  request: ObservebaseRequest | undefined,
-  traced: ObservebaseRequest | undefined
-): Record<ThreadTab, number> {
-  return {
-    thread: replies,
-    trace: traced?.steps.length ?? 0,
-    evidence: request?.finding?.evidence.length ?? 0,
   }
 }

@@ -30,6 +30,7 @@ import {
   type SentRequest,
 } from "@/test/signed-in"
 
+import { useRunTarget } from "../run-panel/run-target"
 import { OpenThread } from "./open-thread"
 import type { ThreadPlacement } from "./thread-placement"
 import { ThreadView } from "./thread-view"
@@ -104,6 +105,13 @@ function pane(props: Partial<ComponentProps<typeof OpenThread>> = {}) {
   )
 }
 
+const onOpenTrace = vi.fn()
+const runLine = /^Investigated for 2 min 10 s/
+
+function answerIn(name: string) {
+  return screen.findByRole("article", { name })
+}
+
 function centre() {
   return (
     <Hosts>
@@ -113,13 +121,14 @@ function centre() {
         placement="centre"
         place={place}
         parentLabel="Checkout incident"
+        onOpenTrace={onOpenTrace}
       />
     </Hosts>
   )
 }
 
 describe("thread in the right pane", () => {
-  it("shows the thread, its run card and its replies under Thread and Evidence tabs", async () => {
+  it("shows the thread's question, answer and replies as plain messages", async () => {
     fakeApi(routes(request()))
     await renderSignedIn(pane())
     expect(
@@ -128,31 +137,54 @@ describe("thread in the right pane", () => {
         name: "payment timed out after its 13:40 deploy",
       })
     ).toBeVisible()
-    expect(
-      await screen.findByRole("tab", { name: "Thread, 1 reply" })
-    ).toBeVisible()
-    expect(
-      await screen.findByRole("tab", { name: "Evidence, 1 item" })
-    ).toBeVisible()
     expect(await screen.findByText("Rolled payment back")).toBeVisible()
-    const answer = await screen.findByRole("region", { name: "Answer" })
-    expect(
-      within(answer).getByText("payment timed out after its 13:40 deploy")
-    ).toBeVisible()
-    expect(within(answer).getByText("High confidence")).toBeVisible()
+    const answer = await answerIn("Observer, 13:41")
+    expect(answer).toHaveTextContent("payment started timing out at 13:42")
+    for (const label of ["Finding", "High confidence", "Ruled out"]) {
+      expect(screen.queryByText(label)).toBeNull()
+    }
+    expect(screen.queryByRole("tab")).toBeNull()
     expect(
       await screen.findByRole("textbox", { name: "Message" })
     ).toBeVisible()
   })
 
-  it("opens the trace of a run in the pane from the line that sums it up", async () => {
+  it("copies, re-runs and reacts from the toolbar of the thread's answer", async () => {
+    const answered = chatMessage({
+      id: "m3",
+      kind: "run",
+      body: "payment timed out",
+      run: { id: "r1", kind: "investigate", state: "succeeded" },
+      reactions: [{ emoji: "👍", count: 2, mine: false, actors: [] }],
+    })
+    fakeApi(
+      routes(request(), {
+        "GET /chats/c1/messages": ({ search }: { search: URLSearchParams }) =>
+          search.get("thread_id") === null
+            ? chatMessages([root()])
+            : chatMessages([chatReply(), answered]),
+      })
+    )
+    await renderSignedIn(pane())
+    const answer = within(await answerIn("Observer, 13:41"))
+    const toolbar = within(
+      await answer.findByRole("toolbar", { name: "Message actions" })
+    )
+    expect(toolbar.getByRole("button", { name: /^Copy/ })).toBeInTheDocument()
+    expect(toolbar.getByRole("button", { name: "Re-run" })).toBeInTheDocument()
+    expect(toolbar.getByRole("button", { name: /eact/ })).toBeInTheDocument()
+    expect(answer.getByRole("button", { name: /👍/ })).toBeVisible()
+  })
+
+  it("opens the trace over the page when there is no room beside the thread", async () => {
     fakeApi(routes(request()))
     const { user } = await renderSignedIn(pane())
-    await user.click(await screen.findByRole("button", { name: /^1 step · / }))
+    await user.click(await screen.findByRole("button", { name: runLine }))
+    const panel = await screen.findByRole("complementary", { name: "Run" })
+    expect(await within(panel).findByLabelText("Run summary")).toBeVisible()
     expect(
-      await screen.findByRole("tab", { name: "Trace, 1 step" })
-    ).toHaveAttribute("aria-selected", "true")
-    expect(await screen.findByLabelText("Run summary")).toBeVisible()
+      within(panel).getByRole("tab", { name: /^Trace/, selected: true })
+    ).toBeVisible()
   })
 
   it("opens the trace in a panel of its own when there is room", async () => {
@@ -165,15 +197,10 @@ describe("thread in the right pane", () => {
         },
       })
     )
-    await user.click(await screen.findByRole("button", { name: /^1 step · / }))
+    await user.click(await screen.findByRole("button", { name: runLine }))
     const panel = await screen.findByRole("complementary", { name: "Run" })
     expect(await within(panel).findByLabelText("Run summary")).toBeVisible()
-    expect(
-      screen.getByRole("tab", { name: "Thread, 1 reply" })
-    ).toHaveAttribute("aria-selected", "true")
-    await user.click(
-      screen.getByRole("button", { name: /^Trace/, pressed: true })
-    )
+    await user.click(within(panel).getByRole("button", { name: "Close" }))
     await waitFor(() =>
       expect(screen.queryByRole("complementary", { name: "Run" })).toBeNull()
     )
@@ -229,14 +256,11 @@ describe("thread in the right pane", () => {
     })
     const { user } = await renderSignedIn(pane())
     await user.click(
-      await screen.findByRole("button", { name: "Add to observation" })
+      await screen.findByRole("button", { name: "Save to observation" })
     )
     await waitFor(() =>
       expect(api.sent("POST", "/runs/r1/observation")).toHaveLength(1)
     )
-    expect(
-      screen.queryByRole("button", { name: "Save as observation" })
-    ).toBeNull()
   })
 
   it("asks the agent from a shared thread when Ask is ticked", async () => {
@@ -418,14 +442,25 @@ describe("thread in the right pane", () => {
     expect(await screen.findByRole("button", { name: "Reopen" })).toBeVisible()
   })
 
-  it("opens the cited evidence in the Evidence tab", async () => {
+  it("opens the cited evidence in the trace panel, again after another tab", async () => {
     fakeApi(routes(request()))
     const { user } = await renderSignedIn(pane())
-    await user.click(await screen.findByRole("button", { name: "Evidence 1" }))
-    expect(screen.getByRole("tab", { name: /^Evidence/ })).toHaveAttribute(
-      "aria-selected",
-      "true"
+    const cite = await screen.findByRole("button", { name: /^Evidence 1/ })
+    await user.click(cite)
+    const panel = within(
+      await screen.findByRole("complementary", { name: "Run" })
     )
+    expect(
+      await panel.findByRole("tab", { name: /^Evidence/, selected: true })
+    ).toBeVisible()
+    expect(
+      panel.getByText("payment request timeouts").closest("li")
+    ).toHaveAttribute("aria-current", "true")
+    await user.click(panel.getByRole("tab", { name: /^Trace/ }))
+    await user.click(cite)
+    expect(
+      panel.getByRole("tab", { name: /^Evidence/, selected: true })
+    ).toBeVisible()
   })
 
   it("says so when the thread is not in the chat", async () => {
@@ -439,7 +474,7 @@ describe("thread in the right pane", () => {
 })
 
 describe("thread in the centre", () => {
-  it("shows the status line, title and the Thread, Steps and Evidence tabs", async () => {
+  it("shows the status line and title, and opens the trace from the run line", async () => {
     fakeApi(routes(request()))
     const { user } = await renderSignedIn(centre())
     expect(
@@ -448,21 +483,9 @@ describe("thread in the centre", () => {
         name: "payment timed out after its 13:40 deploy",
       })
     ).toBeVisible()
-    expect(
-      screen.getByText(/^Run at \d\d:\d\d · Investigation · Finding$/)
-    ).toBeVisible()
-    await waitFor(() =>
-      expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-        "Thread1",
-        expect.stringMatching(/^Trace\d*$/),
-        "Evidence1",
-      ])
-    )
-    await user.click(screen.getByRole("tab", { name: /^Trace/ }))
-    expect(
-      await screen.findByText("Queried checkout 5xx rate by route")
-    ).toBeVisible()
-    expect(screen.getByText("2.1 s")).toBeVisible()
+    expect(screen.getByText(/^Run at \d\d:\d\d · Investigation$/)).toBeVisible()
+    await user.click(await screen.findByRole("button", { name: runLine }))
+    expect(onOpenTrace).toHaveBeenCalledWith("r1")
   })
 
   it("copies the link of the thread from its first message", async () => {
@@ -556,7 +579,7 @@ describe("thread in the centre", () => {
       )
     )
     await renderSignedIn(centre())
-    await screen.findByRole("region", { name: "Answer" })
+    await answerIn("Observer, 13:41")
     expect(screen.queryByRole("link", { name: "Open dashboard" })).toBeNull()
   })
 
@@ -695,6 +718,7 @@ describe("thread in the centre", () => {
           placement="centre"
           place={place}
           parentLabel="Checkout incident"
+          onOpenTrace={onOpenTrace}
           panel={{ label: "Observation", shown: true, onToggle }}
         />
       </Hosts>
@@ -712,13 +736,6 @@ describe("thread in the centre", () => {
     expect(screen.queryByRole("button", { name: /panel, / })).toBeNull()
   })
 
-  it("shows the closing reply count on the Thread tab", async () => {
-    fakeApi(routes(request()))
-    await renderSignedIn(centre())
-    const tab = await screen.findByRole("tab", { name: /^Thread/ })
-    expect(within(tab).getByText("1")).toBeVisible()
-  })
-
   it("shows the replies of a private chat's thread", async () => {
     fakeApi(routes(request()))
     await renderSignedIn(centre())
@@ -726,7 +743,7 @@ describe("thread in the centre", () => {
     expect(screen.getByRole("separator", { name: "1 reply" })).toBeVisible()
   })
 
-  it("shows the answer of the thread's own run once, in its run card", async () => {
+  it("shows the answer of the thread's own run once", async () => {
     const runReply = chatMessage({
       id: "m3",
       kind: "run",
@@ -744,9 +761,9 @@ describe("thread in the centre", () => {
     )
     await renderSignedIn(centre())
     expect(await screen.findByText("Rolled payment back")).toBeVisible()
-    expect(await screen.findByRole("region", { name: "Answer" })).toBeVisible()
+    expect(await answerIn("Observer, 13:41")).toBeVisible()
     expect(
-      screen.getAllByRole("button", { name: "Save as observation" })
+      screen.getAllByRole("button", { name: "Save to observation" })
     ).toHaveLength(1)
     expect(screen.getByRole("separator", { name: "1 reply" })).toBeVisible()
   })
@@ -1035,7 +1052,7 @@ describe("thread in the centre", () => {
     const asked = await screen.findByText(
       "Which service has the most 5xx responses?"
     )
-    const answer = await screen.findByRole("region", { name: "Answer" })
+    const answer = await answerIn("Observer, 13:41")
     expect(
       asked.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
@@ -1070,7 +1087,6 @@ describe("thread in the centre", () => {
       id: "f2",
       agent_request_id: "r2",
       title: "Checkout error count per minute panel proposal",
-      markdown: "Add a panel with the error count per minute",
       claims: [
         {
           text: "checkout errors are counted per minute by status",
@@ -1078,6 +1094,7 @@ describe("thread in the centre", () => {
           inferred: false,
         },
       ],
+      markdown: "checkout errors are counted per minute by status",
       evidence: [
         { id: "evidence-2", title: "checkout errors per minute" },
         { id: "evidence-3", title: "checkout errors by status" },
@@ -1134,36 +1151,33 @@ describe("thread in the centre", () => {
       "GET /runs/r2": { request: second },
     })
     const { user } = await renderSignedIn(centre())
-    const answers = await screen.findAllByRole("region", { name: "Answer" })
-    expect(answers).toHaveLength(2)
-    expect(
-      within(must(answers[0])).getByText(
-        "payment timed out after its 13:40 deploy"
-      )
-    ).toBeVisible()
-    expect(
-      within(must(answers[1])).getByText(
-        "Checkout error count per minute panel proposal"
-      )
-    ).toBeVisible()
+    const firstAnswer = await screen.findByText(
+      /payment started timing out at 13:42/
+    )
+    const secondAnswer = await screen.findByText(
+      /checkout errors are counted per minute by status/
+    )
     const asked = screen.getByText(
       "Add a panel with the checkout error count per minute"
     )
     expect(
-      asked.compareDocumentPosition(must(answers[1])) &
+      asked.compareDocumentPosition(secondAnswer) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
     expect(screen.queryByText("Answered.")).not.toBeInTheDocument()
     await user.click(
-      within(must(answers[0])).getByRole("button", { name: "Evidence 1" })
+      within(must(firstAnswer.closest("article") ?? undefined)).getByRole(
+        "button",
+        {
+          name: /^Evidence 1/,
+        }
+      )
     )
-    const evidence = await screen.findByRole("list", { name: "Evidence" })
-    expect(
-      await within(evidence).findAllByText("payment request timeouts")
-    ).not.toHaveLength(0)
-    expect(
-      within(evidence).queryAllByText("checkout errors per minute")
-    ).toHaveLength(0)
+    expect(onOpenTrace).toHaveBeenLastCalledWith("r1")
+    expect(useRunTarget.getState().target).toEqual({
+      id: "r1",
+      evidenceId: "evidence-1",
+    })
   })
 
   it("shows a thread that is missing", async () => {
@@ -1179,6 +1193,7 @@ describe("thread in the centre", () => {
           placement="centre"
           place={place}
           parentLabel="Checkout incident"
+          onOpenTrace={onOpenTrace}
         />
       </Hosts>
     )
@@ -1187,7 +1202,7 @@ describe("thread in the centre", () => {
 })
 
 describe("thread on a phone", () => {
-  it("is its own page with the back button and the Thread, Trace and Evidence tabs", async () => {
+  it("is its own page with the back button", async () => {
     const real = window.matchMedia.bind(window)
     vi.spyOn(window, "matchMedia").mockImplementation((query) =>
       Object.defineProperty(real(query), "matches", {
@@ -1203,6 +1218,7 @@ describe("thread on a phone", () => {
           placement="phone"
           place={place}
           parentLabel="Checkout incident"
+          onOpenTrace={onOpenTrace}
         />
       </Hosts>
     )
@@ -1211,12 +1227,5 @@ describe("thread on a phone", () => {
     })
     expect(link).toHaveAttribute("href", "/chats/c1?message=m1")
     expect(screen.getByText("in Checkout incident")).toBeVisible()
-    await waitFor(() =>
-      expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-        "Thread1",
-        "Trace1",
-        "Evidence1",
-      ])
-    )
   })
 })

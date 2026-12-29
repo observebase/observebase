@@ -16,11 +16,11 @@ import { useChatScroll } from "@/chat/chat-scroll"
 import { useAllChatTurns, useChat } from "@/chat/chats-queries"
 import { useLatestDashboardChat } from "@/chat/dashboard-chat"
 import { OwnMessage } from "@/chat/own-message"
-import { ChatAnswer } from "@/chat/request-turn"
+import { placeInChat } from "@/chat/answer-place"
+import { isTraceBeside } from "@/chat/run-panel/trace-holder"
+import { RecordedAnswer } from "@/chat/recorded-answer"
 import { TurnFailure } from "@/chat/turn-failure"
 import { noFindingText } from "@/chat/turn-model"
-import { AuthorMark } from "@/components/author-mark"
-import { observebaseAgentMark } from "@/lib/author"
 import { StatusIcon } from "@/components/status-label"
 import { Button } from "@/components/ui/button"
 import { Composer } from "@/conversation/composer"
@@ -51,7 +51,12 @@ import {
   spotLabel,
   spotTurnIds,
 } from "./ask-spot"
-import { CanvasPopover, keepsTyping, panelTitleOf } from "./canvas-composer"
+import {
+  CanvasPopover,
+  keepsTyping,
+  leavingReasons,
+  panelTitleOf,
+} from "./canvas-composer"
 import { useBoxSized } from "./canvas-box-grip"
 import {
   isAbout,
@@ -71,8 +76,6 @@ type AskSpot = {
 type AskedTurn = { requestId: string; chatId: string }
 
 export const privateText = "Only you and Superusers can see this."
-const reviseDraftText =
-  "A change you ask for is kept as your unsaved draft until you save it; a saved version is visible to everyone who can see the dashboard."
 export const noModelAskText = `${noModelText}, so the agent cannot answer.`
 
 type Props = {
@@ -198,6 +201,7 @@ function closeAsk() {
 
 function leaveAsk(reason: string) {
   const store = useCanvasTool.getState()
+  if (leavingReasons.has(reason) && isTraceBeside()) return
   if (keepsTyping(reason, store.text)) return
   store.leave("close")
 }
@@ -279,7 +283,6 @@ function AgentPart({
   arrived: boolean
   onAsked: (request: ObservebaseRequest) => void
 }) {
-  const { principal } = useRouteContext({ from: "/_authed" })
   if (request.status === "queued" || request.status === "running") {
     return (
       <p
@@ -301,16 +304,13 @@ function AgentPart({
   }
   return (
     <div className={cn(arrived && arrivingClass)}>
-      <ChatAnswer
-        request={request}
+      <RecordedAnswer
         finding={request.finding}
-        own={request.requested_by.id === principal.id}
-        about={subject}
-        onRevised={(next) => {
-          onAsked(next)
-          return Promise.resolve()
+        request={request}
+        at={{
+          ...placeInChat(request.chat_id, undefined, subject),
+          onRevised: onAsked,
         }}
-        reviseNote={reviseDraftText}
       />
     </div>
   )
@@ -354,7 +354,6 @@ function AskTurn({
         </div>
       )}
       <div className="flex gap-2.5">
-        <AuthorMark mark={observebaseAgentMark} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <AgentPart
             request={request}

@@ -21,6 +21,6 @@ export function useFoldedByWidth(): boolean {
 
 export function useSidebarFolded(): boolean {
   const byWidth = useFoldedByWidth()
-  const forPanels = useSidebarStore((state) => state.foldedForPanels)
+  const forPanels = useSidebarStore((state) => state.panelFolds > 0)
   return byWidth || forPanels
 }

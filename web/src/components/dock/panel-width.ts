@@ -5,7 +5,6 @@ import { scopedKey } from "@/lib/scoped-storage"
 import { storedWidth, type WidthBounds } from "./card-width"
 
 export const rightPanelWidth = 520
-export const railPanelWidth = 384
 export const rightPanelMin = 360
 export const dashboardColumnMin = 560
 const rightPanelShare = 0.6

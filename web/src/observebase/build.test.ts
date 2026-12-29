@@ -15,7 +15,6 @@ import {
   continueErrorText,
   continueNoteError,
   newPanelIds,
-  planChangeText,
   readBuild,
   saveBuildErrorText,
 } from "./build"
@@ -29,11 +28,9 @@ import {
   costText,
   joinNames,
   latestTurn,
-  orderTurns,
   holdsChat,
   runningOwnTurnId,
   shortRequestId,
-  stepSummary,
 } from "./conversation"
 import {
   describeSubmitError,
@@ -84,22 +81,6 @@ describe("build status text", () => {
     expect(buildStatusText({ build: null, failureCode: null, ...input })).toBe(
       text
     )
-  })
-
-  it.each([
-    [[], null],
-    [[{ message: "saved (planned 6 -> 4)" }], "Planned 6 panels, built 4."],
-    [
-      [
-        { message: "a (planned 6 -> 5)" },
-        { message: "b" },
-        { message: "c (planned 5 -> 1)" },
-      ],
-      "Planned 6 panels, built 1.",
-    ],
-    [[{ message: "a (planned 1 -> 3)" }], null],
-  ])("explains a lowered plan in %j", (steps, text) => {
-    expect(planChangeText(steps)).toBe(text)
   })
 
   it("finds panels and nested panels that are new", () => {
@@ -304,21 +285,6 @@ describe("build page model", () => {
 })
 
 describe("conversation helpers", () => {
-  it("orders turns by time and keeps the root first when it is missing", () => {
-    expect(orderTurns("r0", undefined)).toEqual(["r0"])
-    expect(
-      orderTurns("r0", [
-        { id: "b", created_at: "2026-01-02" },
-        { id: "a", created_at: "2026-01-02" },
-        { id: "z", created_at: "2026-01-01" },
-        { id: "z", created_at: "2026-01-01" },
-      ])
-    ).toEqual(["r0", "z", "a", "b"])
-    expect(orderTurns("a", [{ id: "a", created_at: "2026-01-01" }])).toEqual([
-      "a",
-    ])
-  })
-
   it("finds the viewer's newest running turn", () => {
     const turn = (id: string, status: string, owner: string) => ({
       id,
@@ -380,25 +346,6 @@ describe("conversation helpers", () => {
     [1.234, "about $1.23"],
   ])("states the cost %s", (cost, text) => {
     expect(costText(cost)).toBe(text)
-  })
-
-  it.each([
-    [[], undefined, undefined, "No steps recorded"],
-    [[{ phase: "query" }], undefined, undefined, "Ran 1 step"],
-    [
-      [{ phase: "query" }, { phase: "repair" }],
-      "4s",
-      "$0.10",
-      "Ran 2 steps in 4s for $0.10, retried 1 time",
-    ],
-    [
-      [{ phase: "repair" }, { phase: "repair" }],
-      undefined,
-      undefined,
-      "Ran 2 steps, retried 2 times",
-    ],
-  ])("summarises steps %#", (steps, took, cost, text) => {
-    expect(stepSummary(steps, took, cost)).toBe(text)
   })
 
   it("shortens ids and joins names", () => {

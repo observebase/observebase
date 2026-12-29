@@ -344,6 +344,7 @@ export function ActivityCard({
             <DashboardChat
               dashboardId={apiId}
               dashboardTitle={spec.title}
+              hidden={hidden}
               chatId={chatId}
               onOpenChat={onOpenChat}
               panel={chatPanel}

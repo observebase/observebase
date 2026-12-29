@@ -98,7 +98,7 @@ export function spotAnchor(
   }
 }
 
-const leavingReasons: ReadonlySet<string> = new Set([
+export const leavingReasons: ReadonlySet<string> = new Set([
   "outside-press",
   "focus-out",
 ])

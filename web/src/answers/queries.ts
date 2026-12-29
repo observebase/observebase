@@ -1,17 +1,15 @@
 import { useMemo } from "react"
 import {
   queryOptions,
-  useMutation,
   useInfiniteQuery,
   useQueries,
   useQuery,
-  useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query"
 
 import { api } from "@/api/client"
 import { ApiError, unwrap } from "@/api/errors"
-import { answerKeys, chatKeys, dashboardKeys } from "@/api/keys"
+import { answerKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
 import { panelRequestLimiter } from "@/dashboards/limiter"
 import { asDashboardSpec } from "@/dashboards/queries"
@@ -185,21 +183,5 @@ export function useAnswerPanelData({
     enabled,
     retry: panelRetry,
     staleTime: 0,
-  })
-}
-
-export function useMakeDashboard(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      api
-        .POST("/runs/{id}/answer/dashboard", { params: { path: { id } } })
-        .then(unwrap),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: dashboardKeys.list() })
-      void queryClient.invalidateQueries({ queryKey: dashboardKeys.titles() })
-      void queryClient.invalidateQueries({ queryKey: chatKeys.lists() })
-      void queryClient.invalidateQueries({ queryKey: chatKeys.details() })
-    },
   })
 }

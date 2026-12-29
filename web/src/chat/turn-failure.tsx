@@ -54,7 +54,7 @@ export function RetryButton({
   )
 }
 
-export function OpenDashboardLink({
+function OpenDashboardLink({
   dashboardId,
   title,
   variant,
@@ -113,7 +113,7 @@ function newRunPage(
   return null
 }
 
-export function useOpenNewRun(
+function useOpenNewRun(
   request: OriginFields & Pick<ObservebaseRequest, "dashboard_id">,
   onRevised: (request: ObservebaseRequest) => void,
   opens: RunOpens = "chat"
@@ -386,30 +386,6 @@ export function TurnFailure({
           )}
         </div>
       ) : null}
-    </div>
-  )
-}
-
-export function Stalled({
-  message,
-  retrying,
-  onRetry,
-}: {
-  message: string
-  retrying: boolean
-  onRetry: () => void
-}) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 text-13 text-destructive"
-    >
-      <p className="min-w-0 wrap-anywhere">
-        Progress stopped updating. {sentence(message)}
-      </p>
-      <RetryButton busy={retrying} onClick={onRetry}>
-        Retry
-      </RetryButton>
     </div>
   )
 }

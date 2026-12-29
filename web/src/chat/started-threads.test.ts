@@ -65,11 +65,23 @@ describe("the agent's reply that starts a thread", () => {
     expect(agentReplyOf([question, reply], question)).toEqual({
       openedMessage: undefined,
       hasAgentReply: true,
+      hasPostedResult: false,
     })
     expect(agentReplyOf([question, reply], reply)).toEqual({
       openedMessage: question,
       hasAgentReply: false,
+      hasPostedResult: false,
     })
+  })
+
+  it("knows when the thread's result was posted", () => {
+    const posted = chatMessage({
+      id: "m3",
+      result: { thread_id: question.id, title: "Slow cart" },
+    })
+    expect(agentReplyOf([question, reply, posted], reply).hasPostedResult).toBe(
+      true
+    )
   })
 
   it("waits for the answer of a run that still writes it", () => {

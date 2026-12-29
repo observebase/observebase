@@ -125,7 +125,6 @@ describe("test files", () => {
 const lineBudget = 800
 
 const filesOverBudget: Record<string, number> = {
-  "./chat/request-turn.tsx": 912,
   "./conversation/use-composer.ts": 1099,
   "./lib/units.ts": 831,
   "./panels/barchart/barchart-model.ts": 1097,
@@ -138,9 +137,8 @@ const filesOverBudget: Record<string, number> = {
   "./panels/timeseries/timeseries-panel.tsx": 1193,
   "./panels/traces/traces-panel.tsx": 1478,
   "./panels/xychart/xy-model.ts": 809,
-  "./runs/evidence-rail.tsx": 859,
   "./traces/trace-page.tsx": 991,
-  "./traces/traces-page.tsx": 929,
+  "./traces/traces-page.tsx": 924,
 }
 
 const shippedSources = { ...sources, ...textsOf(isShipped, "../../ee/web/src") }

@@ -73,7 +73,6 @@ describe("the Run panel", () => {
       "1"
     )
     const summary = screen.getByLabelText("Run summary")
-    expect(summary).toHaveTextContent("Done")
     expect(summary).toHaveTextContent("3 steps")
     const steps = within(screen.getByRole("list", { name: "Steps" }))
     expect(steps.getAllByRole("listitem")).toHaveLength(3)
@@ -252,12 +251,11 @@ describe("the Run panel", () => {
     expect(screen.queryByRole("tab", { name: /^Hypotheses/ })).toBeNull()
   })
 
-  it("says when no step produced an evidence item", async () => {
+  it("shows evidence that no recorded step produced", async () => {
     const { user } = openRun(runWithSteps({ steps: [] }))
     await user.click(await screen.findByRole("tab", { name: /^Evidence/ }))
-    expect(
-      await screen.findByText("No step recorded for this evidence")
-    ).toBeVisible()
+    expect(await screen.findByText("payment request timeouts")).toBeVisible()
+    expect(screen.queryByRole("button", { name: /^From step/ })).toBeNull()
   })
 
   it("shows a Working row with the live text while the run works", async () => {

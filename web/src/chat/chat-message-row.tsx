@@ -22,10 +22,8 @@ import {
 } from "@/comments/comment-markdown"
 import { MentionChip } from "@/comments/message-body"
 import { MessageReactions, ReactButton } from "@/comments/message-reactions"
-import { AuthorMark } from "@/components/author-mark"
-import { BylineName } from "@/components/byline-name"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { actingLine, namedAgentMark, markOf } from "@/lib/author"
+import { namedAgentMark } from "@/lib/author"
 import { chatMessagePath, threadPath } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { focusReplyIn } from "./thread/reply-focus"
@@ -40,6 +38,8 @@ import { QuestionSlot } from "@/question/question-slot"
 import type { ChatMessage } from "./chat-messages"
 import { AutomatedRunRow } from "./automated-run-row"
 import { HiddenRunRow } from "./hidden-run-row"
+import { placeInChat } from "./answer-place"
+import { useChat } from "./chats-queries"
 import { InlineAnswer } from "./inline-answer"
 import { LiveRun } from "./run-line"
 import { RunMessageActions } from "./run-message-actions"
@@ -56,6 +56,7 @@ import { MessageThreadLine } from "./message-thread-line"
 import { MessageThreadLink, type ThreadOpensIn } from "./message-thread-link"
 import { ThreadResult, UsedThreads } from "./message-threads"
 import { OwnMessage } from "./own-message"
+import { SaidBy, speakerOf } from "./said-by"
 import { StartedThreadLines } from "./started-thread-lines"
 import type { StartedThread } from "./started-threads"
 import { useRunUntilEnded } from "./use-run-until-ended"
@@ -259,12 +260,14 @@ type ChatMessageRowProps = {
   chatId: string
   message: ChatMessage
   highlighted: boolean
+  group?: boolean
   threadId?: string | undefined
   threadOpen?: boolean
   openThreadId?: string | undefined
   startedThreads?: readonly StartedThread[] | undefined
   openedMessage?: ChatMessage | undefined
   hasAgentReply?: boolean
+  hasPostedResult?: boolean
   opensIn?: ThreadOpensIn | undefined
   onOpenRun?: ((runId: string) => void) | undefined
   onReuse?: ((text: string) => void) | undefined
@@ -277,11 +280,13 @@ function PendingAnswer({
   chatId,
   runId,
   stoppable,
+  group,
   onOpenRun,
 }: {
   chatId: string
   runId: string
   stoppable: boolean
+  group: boolean
   onOpenRun?: ((runId: string) => void) | undefined
 }) {
   const request = useRunUntilEnded(chatId, runId)
@@ -299,13 +304,9 @@ function PendingAnswer({
   const label = `${name}, ${clockTime(request.created_at)}`
   return (
     <article aria-label={label} className="flex gap-2.5 pt-1.5 pb-1">
-      <div className="pt-px">
-        <AuthorMark mark={namedAgentMark(name)} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-13 font-semibold">{name}</div>
+      <SaidBy speaker={{ mark: namedAgentMark(name), name }} group={group}>
         {live}
-      </div>
+      </SaidBy>
     </article>
   )
 }
@@ -342,6 +343,7 @@ export function ChatMessageRow(props: ChatMessageRowProps) {
         chatId={props.chatId}
         runId={liveRunId}
         stoppable={props.stoppedByComposer !== liveRunId}
+        group={props.group ?? false}
         onOpenRun={props.onOpenRun}
       />
     </>
@@ -352,12 +354,14 @@ function MessageRow({
   chatId,
   message,
   highlighted,
+  group = false,
   threadId,
   threadOpen = false,
   openThreadId,
   startedThreads,
   openedMessage,
   hasAgentReply = false,
+  hasPostedResult = false,
   opensIn = opensInChat,
   onOpenRun,
   onReuse,
@@ -370,6 +374,7 @@ function MessageRow({
   const answer = result === null && messageKind(message) === "answer"
   const own = !answer && isOwnMessage(message.actor, principal.id)
   const run = message.run
+  const chat = useChat(answer ? chatId : undefined).data?.chat
   const queryClient = useQueryClient()
   const queryKey = chatKeys.messages(chatId)
   const [pick, setPick] = useState<VersionPick | null>(null)
@@ -446,6 +451,7 @@ function MessageRow({
             : openedMessage.id === openThreadId
         }
         opensIn={opensIn}
+        offersActions={!hasPostedResult}
       />
     )
   const started =
@@ -506,17 +512,7 @@ function MessageRow({
         picking && "bg-muted"
       )}
     >
-      <div className="pt-px">
-        <AuthorMark mark={markOf(message.actor)} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <BylineName
-            name={message.actor.label}
-            acting={actingLine(message.actor)}
-            className="text-13 font-semibold"
-          />
-        </div>
+      <SaidBy speaker={speakerOf(message.actor)} group={group}>
         {usedThreads.length === 0 ? null : (
           <UsedThreads
             chatId={chatId}
@@ -539,6 +535,7 @@ function MessageRow({
             runKind={run.kind}
             origin={{ chat: chatId, message: message.id }}
             body={message.body}
+            at={placeInChat(chatId, threadId, chat?.subject)}
             startedThreads={startedThreads !== undefined}
             onRetried={() => void queryClient.invalidateQueries({ queryKey })}
             stoppable={stoppedByComposer !== shownRunId}
@@ -581,7 +578,7 @@ function MessageRow({
             {clockTime(message.created_at)}
           </time>
         </div>
-      </div>
+      </SaidBy>
     </article>
   )
 }

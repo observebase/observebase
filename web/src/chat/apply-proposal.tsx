@@ -20,9 +20,11 @@ const proposalEvents = [
 
 export function ApplyProposal({
   proposalId,
+  look = "text",
   className,
 }: {
   proposalId: string
+  look?: "text" | "button"
   className?: string
 }) {
   const queryClient = useQueryClient()
@@ -49,7 +51,11 @@ export function ApplyProposal({
         <Link
           {...proposalLink(proposalId)}
           className={cn(
-            buttonVariants({ variant: "ghost", size: "xs" }),
+            buttonVariants(
+              look === "text"
+                ? { variant: "ghost", size: "xs" }
+                : { variant: "outline", size: "sm" }
+            ),
             className
           )}
         >
@@ -60,8 +66,8 @@ export function ApplyProposal({
       return (
         <Button
           type="button"
-          variant="ghost"
-          size="xs"
+          variant={look === "text" ? "ghost" : "default"}
+          size={look === "text" ? "xs" : "sm"}
           className={className}
           disabled={merge.isPending}
           onClick={() =>

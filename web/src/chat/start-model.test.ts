@@ -1,24 +1,16 @@
 import { describe, expect, it } from "vitest"
-
-import { componentSchemas } from "@/api/schema.zod.gen"
-import { must } from "@/panels/must"
 import type { ScopeDraft } from "@/scope/scope"
-import { fixture } from "@/test/api-fixtures"
 
 import {
   chatKind,
   chatStatus,
   chatWindow,
   changedCaption,
-  followUpQuestions,
   movePrompts,
   moveSpark,
   moveTone,
   scopePlaceholder,
   signalCaption,
-  signalReadOf,
-  suggestedCaption,
-  suggestionStart,
 } from "./start-model"
 
 const now = new Date("2026-12-01T12:00:00Z")
@@ -36,32 +28,6 @@ function draft(patch: Partial<ScopeDraft> = {}): ScopeDraft {
 }
 
 describe("start page", () => {
-  it("reads signals only over short windows, and replays only for admins", () => {
-    expect(
-      signalReadOf(draft({ services: ["api"], datasourceUids: ["a"] }), false)
-    ).toEqual({
-      window: "1h",
-      services: ["api"],
-      datasources: ["a"],
-      tz: "UTC",
-    })
-    expect(signalReadOf(draft({ asOf: "1" }), false)).toBeNull()
-    expect(signalReadOf(draft({ asOf: "1" }), true)).toMatchObject({
-      asOf: "1",
-    })
-    expect(signalReadOf(draft({ from: "now-2m" }), false)).toBeNull()
-    expect(signalReadOf(draft({ from: "now-2d" }), false)).toBeNull()
-    expect(signalReadOf(draft({ to: "now-1m" }), false)).toBeNull()
-    expect(suggestedCaption(draft())).toBe(
-      "Built from the services and signals it found"
-    )
-    expect(
-      suggestedCaption(
-        draft({ asOf: String(Date.parse("2026-11-14T09:00:00Z")) })
-      )
-    ).toBe("Built from what the data held as of 14 Nov 09:00 UTC")
-  })
-
   it("turns a signal move into questions, a sparkline and a tone", () => {
     expect(
       movePrompts(
@@ -117,33 +83,6 @@ describe("start page", () => {
       moveTone({ measure: "requests_per_second", direction: "down" }),
       moveTone({ measure: "requests_per_second", direction: "up" }),
     ]).toEqual(["critical", "none", "warning", "none", "warning", "none"])
-  })
-
-  it("starts suggestions in their own mode", () => {
-    const suggestions = [
-      { kind: "ask" as const, text: "How busy?" },
-      { kind: "investigate" as const, text: "Why slow?" },
-    ]
-    expect(followUpQuestions(suggestions)).toEqual([
-      { label: "How busy?", prompt: "How busy?" },
-    ])
-    const suggested = (patch: object) =>
-      fixture(componentSchemas.SuggestedQuestions, {
-        suggestions: [{ kind: "revise", text: "Fix it", ...patch }],
-      }).suggestions[0]
-    expect(
-      suggestionStart(
-        must(suggested({ dashboard: { id: "d1", title: "API" } }))
-      )
-    ).toEqual({ kind: "revise", prompt: "Fix it", dashboardId: "d1" })
-    expect(suggestionStart(must(suggested({})))).toEqual({
-      kind: "ask",
-      prompt: "Fix it",
-    })
-    expect(suggestionStart(must(suggested({ kind: "investigate" })))).toEqual({
-      kind: "investigate",
-      prompt: "Fix it",
-    })
   })
 
   it("captions a signal home's moves with the sources read and the refresh", () => {
@@ -205,21 +144,22 @@ describe("start page", () => {
   })
 
   it.each([
-    ["queued", "ask", "Running"],
-    ["canceling", "ask", "Running"],
-    ["input_required", "ask", "Waiting on you"],
-    ["succeeded", "ask", "Answered"],
-    ["succeeded", "investigate", "Answered"],
-    ["succeeded", "dashboard", "Done"],
-    ["failed", "ask", "Failed"],
-    ["canceled", "dashboard", "Stopped"],
-  ] as const)("words a %s run of a %s chat", (state, kind, word) => {
-    expect(chatStatus(state, kind).word).toBe(word)
-  })
+    ["queued", "Running"],
+    ["canceling", "Running"],
+    ["input_required", "Waiting on you"],
+    ["succeeded", undefined],
+    ["failed", "Failed"],
+    ["canceled", "Stopped"],
+  ] as const)(
+    "words a %s run of a chat only when it needs attention",
+    (state, word) => {
+      expect(chatStatus(state)?.word).toBe(word)
+    }
+  )
 
   it("marks a failed run apart from a stopped one", () => {
-    expect(chatStatus("failed", "ask").tone).toBe("critical")
-    expect(chatStatus("canceled", "ask").tone).toBe("warning")
+    expect(chatStatus("failed")?.tone).toBe("critical")
+    expect(chatStatus("canceled")?.tone).toBe("warning")
   })
 
   it.each([

@@ -237,13 +237,6 @@ export function useObservebaseRequest(id: string) {
   return useQuery(observebaseRequestQuery(id))
 }
 
-export function usePollFailures(id: string): number {
-  const query = useQueryClient()
-    .getQueryCache()
-    .find({ queryKey: observebaseKeys.request(id), exact: true })
-  return query === undefined ? 0 : pollFailures(query)
-}
-
 type ObservebaseKind = NonNullable<
   paths["/runs"]["post"]["requestBody"]["content"]["application/json"]["kind"]
 >

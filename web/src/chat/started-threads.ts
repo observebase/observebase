@@ -65,10 +65,18 @@ function answers(
 export function agentReplyOf(
   messages: readonly ChatMessage[],
   message: ChatMessage
-): { openedMessage: ChatMessage | undefined; hasAgentReply: boolean } {
+): {
+  openedMessage: ChatMessage | undefined
+  hasAgentReply: boolean
+  hasPostedResult: boolean
+} {
+  const threadId = message.opens_thread ?? message.id
   return {
     openedMessage: messages.find(({ id }) => id === message.opens_thread),
     hasAgentReply: messages.some((each) => each.opens_thread === message.id),
+    hasPostedResult: messages.some(
+      ({ result }) => result?.thread_id === threadId
+    ),
   }
 }
 

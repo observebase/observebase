@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
 import { ApiError, problemText } from "@/api/errors"
-import { RerunForm } from "@/runs/rerun-form"
 import type { RerunWindow } from "@/runs/step-model"
 import { runLink } from "@/lib/links"
 import { agentZone } from "@/lib/preferences"
@@ -52,7 +51,7 @@ export function ConcludeButton({
   return (
     <Button
       variant="outline"
-      size="xs"
+      size="sm"
       disabled={asked || conclude.isPending}
       aria-busy={conclude.isPending}
       onClick={() =>
@@ -175,56 +174,6 @@ export function ResumeButton({
       <PlayIcon aria-hidden="true" />
       Resume
     </Button>
-  )
-}
-
-export function RerunControl({
-  request,
-  admin,
-  onRerun,
-}: {
-  request: Pick<
-    ObservebaseRequest,
-    "id" | "allowed_actions" | "from" | "to" | "as_of" | "scope"
-  >
-  admin: boolean
-  onRerun: (next: ObservebaseRequest) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const rerun = useRerunRequest(request.id)
-  if (!request.allowed_actions.includes("rerun")) return null
-  if (!open) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        aria-expanded={false}
-        onClick={() => {
-          rerun.reset()
-          setOpen(true)
-        }}
-      >
-        Re-run
-      </Button>
-    )
-  }
-  return (
-    <RerunForm
-      request={request}
-      admin={admin}
-      pending={rerun.isPending}
-      problem={rerun.error}
-      onCancel={() => setOpen(false)}
-      onSubmit={(input) =>
-        rerun.mutate(input, {
-          onSuccess: (next) => {
-            setOpen(false)
-            onRerun(next)
-          },
-        })
-      }
-    />
   )
 }
 

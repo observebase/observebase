@@ -18,14 +18,11 @@ import { FigureText } from "@/answers/figure-text"
 import { stepExploreKind, stepExploreTarget } from "@/runs/step-explore"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { CopyButton } from "@/components/copy-button"
-import { StatusIcon, StatusLabel } from "@/components/status-label"
+import { StatusIcon } from "@/components/status-label"
 import { datasourceTypeOf, useDatasources } from "@/datasources/queries"
 import type { ExploreKind, exploreLink } from "@/datasources/sources"
 import { cn } from "@/lib/utils"
-import {
-  useModelCatalogue,
-  type ObservebaseRequest,
-} from "@/observebase/queries"
+import type { ObservebaseRequest } from "@/observebase/queries"
 import type { Step } from "@/observebase/request-model"
 import { useRunEvents } from "@/observebase/use-run-events"
 
@@ -37,7 +34,6 @@ import {
   codeGroupMetaText,
   evidenceNumber,
   runRange,
-  runSummary,
   stepBar,
   stepCallBlocks,
   stepCallCutText,
@@ -53,24 +49,6 @@ import {
 } from "./run-trace-model"
 
 type ExploreTarget = ReturnType<typeof exploreLink>
-
-function Summary({ request }: { request: ObservebaseRequest }) {
-  const models = useModelCatalogue().data?.models ?? []
-  const { state, parts } = runSummary(request, models)
-  return (
-    <p
-      aria-label="Run summary"
-      className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-b pb-2.5 text-xs text-muted-foreground"
-    >
-      <StatusLabel tone={state.tone}>
-        <span className="font-medium text-foreground">{state.word}</span>
-      </StatusLabel>
-      {parts.map((part, index) => (
-        <span key={index}>{part}</span>
-      ))}
-    </p>
-  )
-}
 
 const stepIcons: Record<StepIconKind, LucideIcon> = {
   failed: XIcon,
@@ -440,40 +418,34 @@ export function RunTrace({
 
   const state = runStateWord(request)
   return (
-    <div className="flex flex-col gap-3">
-      <Summary request={request} />
-      <ol
-        aria-label="Steps"
-        className="m-0 flex list-none flex-col gap-0.5 p-0"
-      >
-        {rows.map((row) =>
-          row.kind === "step" ? (
-            stepRow(row.step, row.index)
-          ) : (
-            <CodeGroupRow
-              key={row.key}
-              group={row}
-              expanded={groupExpanded(row)}
-              onToggle={() => toggleGroup(row)}
-            >
-              {row.steps.map(({ step, index }) => stepRow(step, index))}
-            </CodeGroupRow>
-          )
-        )}
-        {isWorking(request.state) ? (
-          <li role="status" className="flex flex-col gap-0.5 px-2 py-2">
-            <span className="flex items-center gap-2 text-13">
-              <StatusIcon tone={state.tone} />
-              {state.word}
+    <ol aria-label="Steps" className="m-0 flex list-none flex-col gap-0.5 p-0">
+      {rows.map((row) =>
+        row.kind === "step" ? (
+          stepRow(row.step, row.index)
+        ) : (
+          <CodeGroupRow
+            key={row.key}
+            group={row}
+            expanded={groupExpanded(row)}
+            onToggle={() => toggleGroup(row)}
+          >
+            {row.steps.map(({ step, index }) => stepRow(step, index))}
+          </CodeGroupRow>
+        )
+      )}
+      {isWorking(request.state) ? (
+        <li role="status" className="flex flex-col gap-0.5 px-2 py-2">
+          <span className="flex items-center gap-2 text-13">
+            <StatusIcon tone={state.tone} />
+            {state.word}
+          </span>
+          {request.live_text === null || request.live_text === "" ? null : (
+            <span className="pl-6 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">
+              {request.live_text}
             </span>
-            {request.live_text === null || request.live_text === "" ? null : (
-              <span className="pl-6 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">
-                {request.live_text}
-              </span>
-            )}
-          </li>
-        ) : null}
-      </ol>
-    </div>
+          )}
+        </li>
+      ) : null}
+    </ol>
   )
 }

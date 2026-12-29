@@ -152,8 +152,9 @@ export function DockPanel({
       )
     : 0
   useLayoutEffect(() => {
-    if (claimsRoom) claimRoom({ id: roomId, min: bounds.min, wanted })
-  }, [claimsRoom, roomId, bounds.min, wanted])
+    if (claimsRoom)
+      claimRoom({ id: roomId, min: bounds.min, wanted, kind: size.kind })
+  }, [claimsRoom, roomId, bounds.min, wanted, size.kind])
   useLayoutEffect(() => {
     if (!claimsRoom) return
     return () => releaseRoom(roomId)

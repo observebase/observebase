@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from "react"
 import { useNavigate, useRouteContext } from "@tanstack/react-router"
 import { BookmarkPlusIcon, HistoryIcon } from "lucide-react"
 
-import { chatKind, chatStatus } from "./start-model"
+import { chatStatus } from "./start-model"
 import { RelativeTime } from "@/components/relative-time"
 import { StatusLabel } from "@/components/status-label"
 import { Button } from "@/components/ui/button"
@@ -366,9 +366,7 @@ function HistoryRow({
 
 function HistoryMeta({ chat }: { chat: Chat }) {
   const state =
-    chat.last_turn === null
-      ? null
-      : chatStatus(chat.last_turn.state, chatKind(chat))
+    chat.last_turn === null ? null : chatStatus(chat.last_turn.state)
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
       {state === null ? null : (

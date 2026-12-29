@@ -1,5 +1,4 @@
 import { roleLabels } from "@/lib/roles"
-import { answerOutcome } from "@/observebase/run-words"
 import { customAgentLink, usdText } from "@/studio/state"
 import { triggerSentence } from "@/studio/trigger-text"
 
@@ -79,17 +78,6 @@ export function agentSummary(
   }
 }
 
-const resultText: Record<LastRun["result_kind"], string> = {
-  none: "Took a run",
-  version: "New version",
-  partial_version: "Partial version",
-  proposal: "Proposal",
-  suggestion: "Suggestion",
-  observation: answerOutcome(),
-  answer: answerOutcome(),
-  draft: "Unsaved changes",
-}
-
 export function lastRunText(run: LastRun): string {
   switch (run.state) {
     case "queued":
@@ -105,7 +93,7 @@ export function lastRunText(run: LastRun): string {
     case "canceled":
       return "Canceled"
     case "succeeded":
-      return resultText[run.result_kind]
+      return run.result_kind === "proposal" ? "Proposal ready" : "Finished"
   }
 }
 

@@ -27,7 +27,6 @@ import { isMissing, useChat } from "../chats-queries"
 import { openerOf, threadOfLastRun, withThreadState } from "../started-threads"
 import { useChatPollMs } from "../use-chat-events"
 import {
-  answeredRun,
   repliesBesideRunCard,
   replyRunStatus,
   runCardId,
@@ -199,20 +198,23 @@ export function useThread(chatId: string, threadId: string) {
     wasWorking.current = working
   }, [working, queryClient, chatId, threadId])
   const cardId = runCardId(root, runId)
+  const sharedPosted = uniqueById(
+    sharedReplies.data?.pages,
+    (page) => page.messages
+  ).filter((message) => !message.is_root)
+  const chatReplies = oldestFirst(privateReplies.data?.pages ?? [])
   const posted = sharedRepliesBesideRunCard(
-    uniqueById(sharedReplies.data?.pages, (page) => page.messages).filter(
-      (message) => !message.is_root
-    ),
+    sharedPosted,
     request === undefined ? null : cardId
   )
   const { messages: chatPosted, total: chatPostedTotal } = repliesBesideRunCard(
-    oldestFirst(privateReplies.data?.pages ?? []),
+    chatReplies,
     privateReplies.data?.pages[0]?.total_count ?? 0,
     cardId
   )
-  const answered = posted
-    .map(answeredRun)
-    .filter((run): run is string => run !== null)
+  const cardMessage =
+    chatReplies.find((reply) => reply.run?.id === cardId) ??
+    sharedPosted.find((reply) => reply.actor.run_id === cardId)
   return {
     query: messages.query,
     readOnly: messages.readOnly,
@@ -230,7 +232,7 @@ export function useThread(chatId: string, threadId: string) {
     rootRequest,
     replies,
     posted,
-    answered,
+    cardMessage: cardId === null ? undefined : cardMessage,
     chatPosted,
     chatPostedTotal,
     sharedThread: sharedReplies.data?.pages[0]?.threads[0],

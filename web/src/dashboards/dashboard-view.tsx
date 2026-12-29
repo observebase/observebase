@@ -15,6 +15,7 @@ import { ActionProvider } from "@/panels/actions/action-context"
 import { PinItem, PinToggle } from "@/pins/pin-toggle"
 import { ShareItem, ShareToggle } from "@/share/share-pane"
 import { InboxPanel } from "@/inbox/inbox-panel"
+import { TraceHost } from "@/chat/run-panel/trace-host"
 import { PanelHostContext } from "@/shell/side-panel"
 import { ShortcutsHost } from "@/shortcuts/shortcuts-dialog"
 import { useShortcutsStore } from "@/shortcuts/shortcuts-store"
@@ -586,176 +587,181 @@ export function DashboardView({
 
   return (
     <PanelHostContext value={panelHost}>
-      <CanvasHostProvider value={canvasHost}>
-        <AnnotationActionsProvider {...annotationActions}>
-          <DashboardFrame
-            title={spec.title}
-            kiosk={kiosk}
-            stacked={
-              (cardVisible && cardStacked) ||
-              (inspecting && inspectStacked) ||
-              (specShown && inspectStacked)
-            }
-          >
-            <div className="@container/dash flex min-h-0 min-w-0 flex-[1_1_560px] flex-col">
-              {kiosk ? null : (
-                <DashboardTopRow
-                  title={spec.title}
-                  folder={access.folder}
-                  madeBy={madeByBreadcrumb(envelope.dashboard.creator)}
-                  views={viewsText}
-                  versionControl={
-                    <StatusChip
-                      dashboardId={dashboardId}
-                      version={version}
-                      latest={latestVersion}
-                      current={envelope.version}
-                      pinned={pinned}
-                      editing={editing}
-                      status={liveStatus}
-                      back={backFromSearch(search)}
-                    />
-                  }
-                  presence={<ViewerNames dashboardId={dashboardId} />}
-                  tools={tools}
-                />
-              )}
-              {kiosk || draft === null ? null : (
-                <DraftBar
-                  draft={draft}
-                  latestVersion={latestVersion}
-                  titles={draftTitles}
-                  view={draftView}
-                  onView={setDraftView}
-                />
-              )}
-              {kiosk || draftShown ? null : (
-                <>
-                  <VariablesBar
-                    states={states}
-                    unverified={unverified.variables}
-                    onSelect={select}
+      <TraceHost>
+        <CanvasHostProvider value={canvasHost}>
+          <AnnotationActionsProvider {...annotationActions}>
+            <DashboardFrame
+              title={spec.title}
+              kiosk={kiosk}
+              stacked={
+                (cardVisible && cardStacked) ||
+                (inspecting && inspectStacked) ||
+                (specShown && inspectStacked)
+              }
+            >
+              <div className="@container/dash flex min-h-0 min-w-0 flex-[1_1_560px] flex-col">
+                {kiosk ? null : (
+                  <DashboardTopRow
+                    title={spec.title}
+                    folder={access.folder}
+                    madeBy={madeByBreadcrumb(envelope.dashboard.creator)}
+                    views={viewsText}
+                    versionControl={
+                      <StatusChip
+                        dashboardId={dashboardId}
+                        version={version}
+                        latest={latestVersion}
+                        current={envelope.version}
+                        pinned={pinned}
+                        editing={editing}
+                        status={liveStatus}
+                        back={backFromSearch(search)}
+                      />
+                    }
+                    presence={<ViewerNames dashboardId={dashboardId} />}
+                    tools={tools}
                   />
-                  <DashboardLinks
-                    links={spec.links}
-                    dashboardId={dashboardId}
-                    timeOptions={timeOptions}
-                    scope={{
-                      vars: selections,
-                      from: effectiveFrom,
-                      to: effectiveTo,
-                    }}
-                  />
-                </>
-              )}
-              {range.tooLong && !kiosk ? (
-                <p
-                  role="alert"
-                  className="pr-2.5 pb-2.5 pl-4 text-13 text-destructive"
-                >
-                  The time range is longer than {maxRangeDays} days, so panels
-                  cannot load. Choose a shorter range.
-                </p>
-              ) : null}
-              <LayoutAnnouncer />
-              <main
-                ref={gridBox}
-                data-export-pane=""
-                className={cn(
-                  "min-h-0 flex-1 overflow-auto pt-1 pr-2.5 pb-2.5 pl-4",
-                  toolsShown && !kiosk && !editingPanel && "pb-16 narrow:pb-2.5"
                 )}
-              >
-                <ActionProvider value={actionContext}>
-                  {draftShown ? (
-                    <DraftGrid draft={draft} />
-                  ) : viewed ? (
-                    <ViewedPanel
-                      panel={viewed}
-                      selections={selections}
-                      renderPanel={renderPanel}
-                      onBack={closeView}
+                {kiosk || draft === null ? null : (
+                  <DraftBar
+                    draft={draft}
+                    latestVersion={latestVersion}
+                    titles={draftTitles}
+                    view={draftView}
+                    onView={setDraftView}
+                  />
+                )}
+                {kiosk || draftShown ? null : (
+                  <>
+                    <VariablesBar
+                      states={states}
+                      unverified={unverified.variables}
+                      onSelect={select}
                     />
-                  ) : isBlankDashboard(spec) ? (
-                    <NoPanels
-                      mayEdit={permissions.edit}
-                      onAddPanel={addPanel}
-                      blockedBy={detailsBlockedBy}
-                    />
-                  ) : (
-                    <DashboardGrid
+                    <DashboardLinks
+                      links={spec.links}
                       dashboardId={dashboardId}
-                      spec={spec}
-                      selections={selections}
-                      values={values}
-                      editable={pressArranges && layout !== undefined}
-                      layout={layout}
-                      onLayoutChange={layout ? setLayout : undefined}
-                      selectedId={selectedId}
-                      newPanelIds={editing ? undefined : freshPanels}
-                      renderPanel={renderPanel}
+                      timeOptions={timeOptions}
+                      scope={{
+                        vars: selections,
+                        from: effectiveFrom,
+                        to: effectiveTo,
+                      }}
                     />
+                  </>
+                )}
+                {range.tooLong && !kiosk ? (
+                  <p
+                    role="alert"
+                    className="pr-2.5 pb-2.5 pl-4 text-13 text-destructive"
+                  >
+                    The time range is longer than {maxRangeDays} days, so panels
+                    cannot load. Choose a shorter range.
+                  </p>
+                ) : null}
+                <LayoutAnnouncer />
+                <main
+                  ref={gridBox}
+                  data-export-pane=""
+                  className={cn(
+                    "min-h-0 flex-1 overflow-auto pt-1 pr-2.5 pb-2.5 pl-4",
+                    toolsShown &&
+                      !kiosk &&
+                      !editingPanel &&
+                      "pb-16 narrow:pb-2.5"
                   )}
-                </ActionProvider>
-              </main>
-              {kiosk || editingPanel ? null : (
-                <CanvasTools permissions={permissions} idle={!editing} />
-              )}
-            </div>
-            {mountedCard !== null ? (
-              <ActivityCard
-                view={mountedCard}
-                hidden={cardView === null}
-                dashboardId={dashboardId}
-                apiId={envelope.dashboard.id}
-                spec={savedSpec}
-                version={version}
-                latestVersion={latestVersion}
-                pinned={pinned}
-                canEdit={mayOpenEditor}
-                folder={access.folder}
-                canManage={permissions.manage}
-                madeBy={madeByBreadcrumb(envelope.dashboard.creator)}
-                back={backFromSearch(search)}
-                timeRange={range.chosen}
-                selections={ready ? selections : null}
-                composerRef={composerRef}
-                guardRef={editGuard}
-                onSelectPanel={flashPanel}
-                onClose={closeCard}
-              />
-            ) : null}
-            {inspecting && inspectPanel !== undefined ? (
-              <PublishedInspectPane
-                store={inspectTargets}
-                panelId={inspectPanel.id}
-                title={panelTitle(inspectPanel)}
-                tab={search.inspectTab ?? "data"}
-                variables={variables}
-                zone={displayZone(inspectPanel.timezone, viewZone)}
-                onClose={closeInspect}
-                wide={inspectWide}
-              />
-            ) : null}
-            <div ref={setPanelHost} data-panel-host="" className="contents">
-              {kiosk ? null : <InboxPanel />}
-            </div>
-            {specOpen ? (
-              <SpecJsonPane
-                dashboardId={dashboardId}
-                spec={envelopeSpec}
-                version={envelopeVersion}
-                hidden={!specShown}
-                opener={findMoreMenuButton}
-                onClose={closeSpec}
-              />
-            ) : null}
-            {kiosk ? <ShortcutsHost /> : null}
-            <UnsavedBar dashboardId={dashboardId} />
-            {dialogs}
-          </DashboardFrame>
-        </AnnotationActionsProvider>
-      </CanvasHostProvider>
+                >
+                  <ActionProvider value={actionContext}>
+                    {draftShown ? (
+                      <DraftGrid draft={draft} />
+                    ) : viewed ? (
+                      <ViewedPanel
+                        panel={viewed}
+                        selections={selections}
+                        renderPanel={renderPanel}
+                        onBack={closeView}
+                      />
+                    ) : isBlankDashboard(spec) ? (
+                      <NoPanels
+                        mayEdit={permissions.edit}
+                        onAddPanel={addPanel}
+                        blockedBy={detailsBlockedBy}
+                      />
+                    ) : (
+                      <DashboardGrid
+                        dashboardId={dashboardId}
+                        spec={spec}
+                        selections={selections}
+                        values={values}
+                        editable={pressArranges && layout !== undefined}
+                        layout={layout}
+                        onLayoutChange={layout ? setLayout : undefined}
+                        selectedId={selectedId}
+                        newPanelIds={editing ? undefined : freshPanels}
+                        renderPanel={renderPanel}
+                      />
+                    )}
+                  </ActionProvider>
+                </main>
+                {kiosk || editingPanel ? null : (
+                  <CanvasTools permissions={permissions} idle={!editing} />
+                )}
+              </div>
+              {mountedCard !== null ? (
+                <ActivityCard
+                  view={mountedCard}
+                  hidden={cardView === null}
+                  dashboardId={dashboardId}
+                  apiId={envelope.dashboard.id}
+                  spec={savedSpec}
+                  version={version}
+                  latestVersion={latestVersion}
+                  pinned={pinned}
+                  canEdit={mayOpenEditor}
+                  folder={access.folder}
+                  canManage={permissions.manage}
+                  madeBy={madeByBreadcrumb(envelope.dashboard.creator)}
+                  back={backFromSearch(search)}
+                  timeRange={range.chosen}
+                  selections={ready ? selections : null}
+                  composerRef={composerRef}
+                  guardRef={editGuard}
+                  onSelectPanel={flashPanel}
+                  onClose={closeCard}
+                />
+              ) : null}
+              {inspecting && inspectPanel !== undefined ? (
+                <PublishedInspectPane
+                  store={inspectTargets}
+                  panelId={inspectPanel.id}
+                  title={panelTitle(inspectPanel)}
+                  tab={search.inspectTab ?? "data"}
+                  variables={variables}
+                  zone={displayZone(inspectPanel.timezone, viewZone)}
+                  onClose={closeInspect}
+                  wide={inspectWide}
+                />
+              ) : null}
+              <div ref={setPanelHost} data-panel-host="" className="contents">
+                {kiosk ? null : <InboxPanel />}
+              </div>
+              {specOpen ? (
+                <SpecJsonPane
+                  dashboardId={dashboardId}
+                  spec={envelopeSpec}
+                  version={envelopeVersion}
+                  hidden={!specShown}
+                  opener={findMoreMenuButton}
+                  onClose={closeSpec}
+                />
+              ) : null}
+              {kiosk ? <ShortcutsHost /> : null}
+              <UnsavedBar dashboardId={dashboardId} />
+              {dialogs}
+            </DashboardFrame>
+          </AnnotationActionsProvider>
+        </CanvasHostProvider>
+      </TraceHost>
     </PanelHostContext>
   )
 }

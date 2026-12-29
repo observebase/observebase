@@ -4,7 +4,8 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 
 import { ApiError } from "@/api/errors"
 import { answerQuery, type Answer } from "@/answers/queries"
-import { SavedAnswerCard } from "@/answers/saved-answer-card"
+import { placeInRecord } from "@/chat/answer-place"
+import { RecordedAnswer } from "@/chat/recorded-answer"
 import { AuthorMark } from "@/components/author-mark"
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/chat/step-timeline"
@@ -98,15 +99,31 @@ function Cites({
   )
 }
 
-function AnswerCard({ answer }: { answer: Answer }) {
-  return <SavedAnswerCard finding={answer} showOpenLink={false} />
+function answerPlaceOf({ observation_id }: Answer) {
+  return placeInRecord({ kind: "observation", id: observation_id })
 }
 
-function RunAnswerCard({ runId }: { runId: string }) {
-  const answer = useQuery(answerQuery(runId)).data?.finding
+function AnswerCard({ answer }: { answer: Answer }) {
+  return (
+    <div className="rounded-card border px-3.5 py-3">
+      <RecordedAnswer
+        finding={answer}
+        runId={answer.agent_request_id}
+        at={answerPlaceOf(answer)}
+      />
+    </div>
+  )
+}
+
+function RunAnswerCard({ request }: { request: ObservebaseRequest }) {
+  const answer = useQuery(answerQuery(request.id)).data?.finding
   if (answer === undefined) return null
   return (
-    <SavedAnswerCard finding={answer} showOpenLink={false} variant="inset" />
+    <RecordedAnswer
+      finding={answer}
+      request={request}
+      at={answerPlaceOf(answer)}
+    />
   )
 }
 
@@ -208,7 +225,7 @@ function RunProgress({
       request.state === "succeeded" &&
       cites.length === 0 &&
       (!quiet || open) ? (
-        <RunAnswerCard runId={runId} />
+        <RunAnswerCard request={request} />
       ) : null}
       {finished ? (
         expanded ? (

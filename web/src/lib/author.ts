@@ -36,6 +36,10 @@ export const observebaseAgentMark: AuthorMarkModel = {
   tint: null,
 }
 
+export function isChatAgentMark({ kind }: AuthorMarkModel): boolean {
+  return kind === "observebase-agent" || kind === "custom-agent"
+}
+
 export function clientMark(
   client: string,
   tint: UserTint | null

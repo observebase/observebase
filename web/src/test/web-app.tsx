@@ -19,6 +19,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { invalidateSession, leaveSession } from "@/lib/auth"
 import { parseSearch, stringifySearch } from "@/lib/search"
 import { routeTree } from "@/routeTree.gen"
+import { TraceHost } from "@/chat/run-panel/trace-host"
 import { PanelHostContext } from "@/shell/side-panel"
 
 import { completing } from "./api-fixtures"
@@ -162,7 +163,7 @@ export function renderApp(url: string, options: AppOptions = {}) {
 function PanelHost({ children }: { children: ReactNode }) {
   return (
     <PanelHostContext value={document.body}>
-      {children}
+      <TraceHost>{children}</TraceHost>
       <Toaster />
     </PanelHostContext>
   )

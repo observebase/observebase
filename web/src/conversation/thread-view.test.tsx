@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react"
+import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
@@ -11,7 +12,6 @@ import { created, fakeApi, problem, renderSignedIn } from "@/test/signed-in"
 
 import type { AgentGate } from "./delivery"
 import { useRevisionsAsked } from "./revisions-asked"
-import { ThreadAnswer } from "./thread-answer"
 import { ThreadView } from "./thread-view"
 import { pageOf } from "@/test/paged"
 import { observerActor, runQuestion } from "@/test/run-question"
@@ -329,6 +329,7 @@ describe("ThreadView", () => {
         steps: [fixture(componentSchemas.AgentStep, {})],
         started_at: "2026-11-25T14:00:00Z",
         finished_at: "2026-11-25T14:00:04Z",
+        finding: finding({ evidence: [evidence] }),
       }),
       "GET /datasources": pageOf("datasources", []),
       "GET /runs/f1/answer/panels/E1/data":
@@ -367,26 +368,76 @@ describe("ThreadView", () => {
     )
 
     expect(screen.queryByText("Answered.")).toBeNull()
-    expect(screen.getByText("Errors rose after the deploy.")).toBeVisible()
-    expect(screen.getByText("Inferred")).toBeVisible()
-    expect(await screen.findByTitle("Open the run")).toHaveTextContent("1 step")
+    expect(screen.getByText(/Checkout fails since the deploy\./)).toBeVisible()
+    expect(screen.queryByText("Inferred")).toBeNull()
+    expect(await screen.findByText(/1 step/)).toBeVisible()
     expect(
-      screen.getByRole("button", { name: "Create observation" })
+      screen.getByRole("button", { name: "Save to observation" })
     ).toBeVisible()
+    expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull()
+    expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(0)
 
+    await user.click(screen.getByRole("button", { name: /^Evidence 1/ }))
+    const panel = within(
+      await screen.findByRole("complementary", { name: "Run" })
+    )
+    const shown = await panel.findByRole("list", { name: "Evidence" })
+    expect(within(shown).getByRole("listitem")).toHaveAttribute(
+      "aria-current",
+      "true"
+    )
     await waitFor(() =>
       expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(1)
     )
-    const openEvidence = screen.getByRole("list", { name: "Evidence" })
-    const fold = within(openEvidence).getByRole("button", {
-      expanded: true,
+  })
+
+  it.each([
+    ["an outside agent's answer", null, "Answer"],
+    ["an answer whose run cannot be read", "r1", "Run"],
+  ])("opens the evidence of %s without a run", async (_, runId, title) => {
+    fakeApi({
+      "GET /runs/r1": problem(404, "not_found"),
+      "GET /datasources": pageOf("datasources", []),
+      "GET /runs/f1/answer/panels/E1/data":
+        showPanelResult.structuredContent.data,
     })
-    await user.click(fold)
-    expect(fold).toHaveAttribute("aria-expanded", "false")
-    const chip = screen.getByRole("button", { name: /^Evidence 1/ })
-    await user.click(chip)
-    expect(chip).toHaveAttribute("aria-pressed", "true")
-    expect(fold).toHaveAttribute("aria-expanded", "true")
+    const { user } = await view(
+      entry([
+        message(),
+        message({
+          id: "m2",
+          actor: actor({
+            kind: "service_account",
+            run_id: runId,
+            label: "Claude",
+          }),
+          answer: {
+            finding: finding({
+              evidence: [evidence],
+              checked: ["prom"],
+              checked_datasources: [{ uid: "prom", name: "Prometheus" }],
+            }),
+            can_save: false,
+            run: {
+              calls: 3,
+              assigned_kind: "service_account",
+              tools: [{ name: "search", source: "github" }],
+            },
+          },
+        }),
+      ])
+    )
+    await user.click(
+      screen.getByRole("button", { name: "3 MCP calls · service account" })
+    )
+    const panel = within(
+      await screen.findByRole("complementary", { name: title })
+    )
+    expect(await panel.findByRole("list", { name: "Evidence" })).toBeVisible()
+    expect(panel.getByText("search (github)")).toBeVisible()
+    expect(panel.getByText("Prometheus")).toBeVisible()
+    await user.click(panel.getByRole("button", { name: "Close" }))
+    expect(screen.queryByRole("complementary")).toBeNull()
   })
 
   it.each([
@@ -421,6 +472,7 @@ describe("ThreadView", () => {
         }),
         "POST /threads/t1/apply": answer,
       })
+      const refused = vi.spyOn(toast, "error")
       const { user } = await view(
         entry([
           message(),
@@ -446,14 +498,14 @@ describe("ThreadView", () => {
       expect(screen.getByText("2 MCP calls · connected agent")).toBeVisible()
       expect(screen.queryByTitle("Open the run")).toBeNull()
       await user.click(
-        await screen.findByRole("button", { name: "Revise the dashboard" })
+        await screen.findByRole("button", { name: "Revise dashboard" })
       )
       if (refusal === null) {
         expect(
           await screen.findByRole("button", { name: "Revision asked for" })
         ).toHaveAttribute("aria-disabled", "true")
       } else {
-        expect(await screen.findByRole("alert")).toHaveTextContent(refusal)
+        await waitFor(() => expect(refused).toHaveBeenCalledWith(refusal))
       }
       expect(api.sent("POST", "/threads/t1/apply")[0]?.body).toEqual({
         finding_id: "f1",
@@ -462,154 +514,65 @@ describe("ThreadView", () => {
   )
 })
 
-describe("ThreadAnswer", () => {
-  const revise = (onRevise: () => Promise<boolean | string>) => ({
-    onRevise,
-    pending: false,
-    blocked: null,
-    dashboardId: "d1",
-  })
+describe("an answer's buttons", () => {
+  function answered(
+    patch: Partially<Answer>,
+    canSave = false
+  ): ThreadWithMessages {
+    return entry([
+      message(),
+      message({
+        id: "m2",
+        actor: actor({
+          kind: "service_account",
+          run_id: null,
+          label: "Claude",
+        }),
+        answer: { finding: finding(patch), can_save: canSave, run: null },
+      }),
+    ])
+  }
 
-  function dashboard(provisioned: boolean, edit: boolean) {
+  function dashboard(edit: boolean) {
     return fixture(componentSchemas.DashboardWithVersion, {
       dashboard: {
         id: "d1",
-        provisioned,
+        provisioned: false,
         permissions: { comment: edit, edit, manage: false, create: false },
       },
     })
   }
 
-  it("lists the MCP tools the run read through and what it checked", async () => {
-    fakeApi({})
-    await renderSignedIn(
-      <ThreadAnswer
-        finding={finding({
-          checked: ["prom"],
-          checked_datasources: [{ uid: "prom", name: "Prometheus" }],
-          not_checked: [],
-        })}
-        requestId="r1"
-        run={undefined}
-        summary={{
-          calls: 3,
-          assigned_kind: "service_account",
-          tools: [{ name: "search", source: "github" }],
-        }}
-        openable={false}
-        canSave={false}
-      />
-    )
-    expect(screen.getByText("3 MCP calls · service account")).toBeVisible()
-    expect(screen.getByText("Read through MCP: search (github)")).toBeVisible()
-    expect(screen.getByText(/Checked Prometheus/)).toBeVisible()
-  })
-
-  it("shows the refusal when a revision cannot be asked for", async () => {
-    fakeApi({ "GET /dashboards/d1": dashboard(false, true) })
-    const { user } = await renderSignedIn(
-      <ThreadAnswer
-        finding={finding({ suggested_change: "Add a panel" })}
-        requestId="r1"
-        run={undefined}
-        openable={false}
-        canSave={false}
-        revise={revise(() => Promise.resolve("The agent is busy."))}
-      />
-    )
-    await user.click(
-      screen.getByRole("button", { name: "Revise the dashboard" })
-    )
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The agent is busy."
-    )
-    expect(
-      screen.getByRole("button", { name: "Revise the dashboard" })
-    ).toBeEnabled()
-  })
-
-  it("explains why a blocked revision waits", async () => {
-    fakeApi({ "GET /dashboards/d1": dashboard(false, true) })
-    await renderSignedIn(
-      <ThreadAnswer
-        finding={finding({ suggested_change: "Add a panel" })}
-        requestId="r1"
-        run={undefined}
-        openable={false}
-        canSave={false}
-        revise={{
-          ...revise(() => Promise.resolve(true)),
-          blocked: "Agent off",
-        }}
-      />
-    )
-    expect(screen.getByText("Agent off")).toBeVisible()
-    expect(
-      screen.getByRole("button", { name: "Revise the dashboard" })
-    ).toHaveAttribute("aria-disabled", "true")
-  })
-
   it.each([
-    [true, true],
-    [false, false],
-  ])(
-    "offers a copy instead of a revision on a dashboard nobody can change (starter %s)",
-    async (provisioned, offersCopy) => {
-      fakeApi({ "GET /dashboards/d1": dashboard(provisioned, false) })
-      await renderSignedIn(
-        <ThreadAnswer
-          finding={finding({ suggested_change: "Add a panel" })}
-          requestId="r1"
-          run={undefined}
-          openable={false}
-          canSave={false}
-          revise={revise(() => Promise.resolve(true))}
-        />
-      )
-      await waitFor(() =>
-        expect(
-          screen.queryByRole("button", { name: "Revise the dashboard" })
-        ).toBeNull()
-      )
-      expect(screen.queryByText(/starter dashboard/) !== null).toBe(offersCopy)
-    }
-  )
+    ["the dashboard cannot be changed", false, allowed],
+    ["the thread cannot ask the agent", true, { kind: "no-model" } as const],
+  ])("offers no revision when %s", async (_, edit, gate) => {
+    const api = fakeApi({ "GET /dashboards/d1": dashboard(edit) })
+    await view(answered({ suggested_change: "Add a panel" }), { gate })
+    expect(screen.getByText("Suggested change: Add a panel")).toBeVisible()
+    await waitFor(() => expect(api.requests).not.toHaveLength(0))
+    expect(
+      screen.queryByRole("button", { name: "Revise dashboard" })
+    ).toBeNull()
+  })
 
   it("renders agent markdown as text, never as HTML", async () => {
     fakeApi({})
-    await renderSignedIn(
-      <ThreadAnswer
-        finding={finding({
-          markdown: 'Look <img src="x" onerror="alert(1)"> `rate()`',
-        })}
-        requestId="r1"
-        run={undefined}
-        openable={false}
-        canSave={false}
-      />
+    await view(
+      answered({
+        markdown: 'Look <img src="x" onerror="alert(1)"> `rate()`',
+      })
     )
-    const card = await screen.findByText("rate()")
-    expect(card.tagName).toBe("CODE")
+    const code = await screen.findByText("rate()")
+    expect(code.tagName).toBe("CODE")
     expect(document.querySelector("img")).toBeNull()
-    expect(within(card.parentElement ?? card).queryByRole("img")).toBeNull()
   })
 
-  it("reports a refused observation", async () => {
+  it("can be saved again after a refusal", async () => {
     fakeApi({ "POST /runs/r1/observation": problem(403, "forbidden") })
-    const { user } = await renderSignedIn(
-      <ThreadAnswer
-        finding={finding()}
-        requestId="r1"
-        run={undefined}
-        openable={false}
-        canSave
-      />
-    )
-    await user.click(screen.getByRole("button", { name: "Create observation" }))
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "Create observation" })
-      ).toBeEnabled()
-    )
+    const { user } = await view(answered({ evidence: [evidence] }, true))
+    const save = screen.getByRole("button", { name: "Save to observation" })
+    await user.click(save)
+    await waitFor(() => expect(save).toBeEnabled())
   })
 })

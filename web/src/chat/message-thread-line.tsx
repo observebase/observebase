@@ -20,11 +20,13 @@ export function MessageThreadLine({
   message,
   open,
   opensIn,
+  offersActions = true,
 }: {
   chatId: string
   message: ChatMessage
   open: boolean
   opensIn: ThreadOpensIn
+  offersActions?: boolean
 }) {
   const now = useNow()
   const thread = threadOfLastRun(message)
@@ -80,7 +82,8 @@ export function MessageThreadLine({
           thread={title}
         />
       )}
-      {proposalId === null && request === undefined ? null : (
+      {!offersActions ||
+      (proposalId === null && request === undefined) ? null : (
         <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
           {proposalId === null ? null : (
             <ApplyProposal proposalId={proposalId} />

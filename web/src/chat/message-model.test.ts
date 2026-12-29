@@ -67,14 +67,14 @@ describe("digestMood and outcomeWord", () => {
     ["input_required", "answer", "waiting", null],
     ["failed", "none", "failed", "Failed"],
     ["canceled", "none", "failed", "Stopped"],
-    ["succeeded", "answer", "done", "Finding"],
-    ["succeeded", "observation", "done", "Finding"],
+    ["succeeded", "answer", "done", null],
+    ["succeeded", "observation", "done", null],
     ["succeeded", "proposal", "proposal", "Proposal ready"],
-    ["succeeded", "draft", "done", "Changed"],
-    ["succeeded", "version", "done", "Saved"],
-    ["succeeded", "partial_version", "done", "Saved"],
-    ["succeeded", "suggestion", "done", "Suggestion"],
-    ["succeeded", "none", "done", "Done"],
+    ["succeeded", "draft", "done", null],
+    ["succeeded", "version", "done", null],
+    ["succeeded", "partial_version", "done", null],
+    ["succeeded", "suggestion", "done", null],
+    ["succeeded", "none", "done", null],
   ])("reads a %s run ending in %s as %s", (state, kind, mood, word) => {
     const shown = withRun(state, kind)
     expect(digestMood(shown)).toBe(mood)

@@ -121,7 +121,7 @@ describe("result cards in a chat", () => {
     await renderSignedIn(<ChatPage chatId="c1" />)
     const cards = await screen.findAllByRole("region", { name: "LogQL result" })
     expect(cards).toHaveLength(2)
-    const prose = screen.getByText("The deploy raised latency.")
+    const prose = await screen.findByText("The deploy raised latency.")
     expect(
       prose.compareDocumentPosition(cards[0] as HTMLElement) &
         Node.DOCUMENT_POSITION_FOLLOWING

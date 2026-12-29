@@ -37,13 +37,13 @@ type SidebarState = {
   collapsed: boolean
   closed: readonly string[]
   sheetOpen: boolean
-  foldedForPanels: boolean
+  panelFolds: number
   setWidth: (width: number) => void
   resetWidth: () => void
   setCollapsed: (collapsed: boolean) => void
   toggleClosed: (part: string) => void
   setSheetOpen: (open: boolean) => void
-  setFoldedForPanels: (folded: boolean) => void
+  foldForPanels: () => () => void
 }
 
 export const useSidebarStore = create<SidebarState>((set, get) => ({
@@ -51,7 +51,7 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
   collapsed: read(collapsedKey) === "true",
   closed: parseJson(storedClosed, read(closedKey), []),
   sheetOpen: false,
-  foldedForPanels: false,
+  panelFolds: 0,
   setWidth: (width) => {
     const next = clampSidebarWidth(width)
     write(widthKey, String(next))
@@ -70,5 +70,8 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
     set({ closed })
   },
   setSheetOpen: (sheetOpen) => set({ sheetOpen }),
-  setFoldedForPanels: (foldedForPanels) => set({ foldedForPanels }),
+  foldForPanels: () => {
+    set((state) => ({ panelFolds: state.panelFolds + 1 }))
+    return () => set((state) => ({ panelFolds: state.panelFolds - 1 }))
+  },
 }))

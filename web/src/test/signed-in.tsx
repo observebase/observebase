@@ -14,6 +14,7 @@ import { vi } from "vitest"
 
 import { getSession, type Principal } from "@/lib/auth"
 import { parseSearch, stringifySearch } from "@/lib/search"
+import { TraceHost } from "@/chat/run-panel/trace-host"
 import { PanelHostContext } from "@/shell/side-panel"
 import { ActionsHostContext } from "@/shell/top-row-actions"
 import { LeadHostContext } from "@/shell/top-row-lead"
@@ -102,7 +103,7 @@ export function PanelHost({ children }: { children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null)
   return (
     <PanelHostContext value={host}>
-      {children}
+      <TraceHost>{children}</TraceHost>
       <div ref={setHost} />
     </PanelHostContext>
   )

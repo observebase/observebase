@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Outlet, useRouteContext } from "@tanstack/react-router"
 
 import { narrowQuery } from "@/lib/use-narrow"
+import { TraceHost } from "@/chat/run-panel/trace-host"
 import { edition } from "@/edition"
 import { InboxPanel } from "@/inbox/inbox-panel"
 import { isModChord } from "@/lib/shortcuts"
@@ -60,44 +61,46 @@ export function AppShell() {
   const [crumbHidden, setCrumbHidden] = useState(false)
   return (
     <PanelHostContext value={panelHost}>
-      <ActionsHostContext value={actionsHost}>
-        <TitleHostContext value={titleHost}>
-          <LeadHostContext value={leadHost}>
-            <PhoneHeaderHostContext value={phoneHost}>
-              <HideCrumbContext value={setCrumbHidden}>
-                <div
-                  className={cn(
-                    "flex h-svh bg-chrome text-foreground",
-                    auditor && "flex-col"
-                  )}
-                >
-                  {auditor ? <AuditorBar /> : <Sidebar />}
-                  <div className="group/shell @container flex min-w-0 flex-1 flex-wrap overflow-x-hidden overflow-y-auto bg-background">
-                    <main className="flex max-h-full min-h-0 min-w-0 flex-[1_1_560px] flex-col overflow-hidden @max-[1000px]:group-has-[aside[data-drops]]/shell:max-h-none">
-                      <div ref={setPhoneHost} className="contents" />
-                      {auditor ? null : <PhoneBar />}
-                      <TopRow
-                        setActionsHost={setActionsHost}
-                        setTitleHost={setTitleHost}
-                        setLeadHost={setLeadHost}
-                        crumbHidden={crumbHidden}
-                        inbox={!auditor}
-                      />
-                      {edition.Notice ? <edition.Notice /> : null}
-                      <div className="relative min-h-0 flex-1 overflow-auto px-6 pt-3.5 pb-7 narrow:px-4">
-                        <Outlet />
-                      </div>
-                    </main>
-                    <div ref={setPanelHost} className="contents" />
-                    {auditor ? null : <InboxPanel />}
+      <TraceHost>
+        <ActionsHostContext value={actionsHost}>
+          <TitleHostContext value={titleHost}>
+            <LeadHostContext value={leadHost}>
+              <PhoneHeaderHostContext value={phoneHost}>
+                <HideCrumbContext value={setCrumbHidden}>
+                  <div
+                    className={cn(
+                      "flex h-svh bg-chrome text-foreground",
+                      auditor && "flex-col"
+                    )}
+                  >
+                    {auditor ? <AuditorBar /> : <Sidebar />}
+                    <div className="group/shell @container flex min-w-0 flex-1 flex-wrap overflow-x-hidden overflow-y-auto bg-background">
+                      <main className="flex max-h-full min-h-0 min-w-0 flex-[1_1_560px] flex-col overflow-hidden @max-[1000px]:group-has-[aside[data-drops]]/shell:max-h-none">
+                        <div ref={setPhoneHost} className="contents" />
+                        {auditor ? null : <PhoneBar />}
+                        <TopRow
+                          setActionsHost={setActionsHost}
+                          setTitleHost={setTitleHost}
+                          setLeadHost={setLeadHost}
+                          crumbHidden={crumbHidden}
+                          inbox={!auditor}
+                        />
+                        {edition.Notice ? <edition.Notice /> : null}
+                        <div className="relative min-h-0 flex-1 overflow-auto px-6 pt-3.5 pb-7 narrow:px-4">
+                          <Outlet />
+                        </div>
+                      </main>
+                      <div ref={setPanelHost} className="contents" />
+                      {auditor ? null : <InboxPanel />}
+                    </div>
+                    {auditor ? null : <CommandPalette />}
                   </div>
-                  {auditor ? null : <CommandPalette />}
-                </div>
-              </HideCrumbContext>
-            </PhoneHeaderHostContext>
-          </LeadHostContext>
-        </TitleHostContext>
-      </ActionsHostContext>
+                </HideCrumbContext>
+              </PhoneHeaderHostContext>
+            </LeadHostContext>
+          </TitleHostContext>
+        </ActionsHostContext>
+      </TraceHost>
     </PanelHostContext>
   )
 }

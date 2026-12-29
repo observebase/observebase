@@ -148,7 +148,9 @@ export function ResponderPicker({
           !comment && "h-7 px-1.5 text-muted-foreground hover:text-foreground"
         )}
       >
-        {current === null ? null : <ResponderMark responder={current} />}
+        {current === null || !comment ? null : (
+          <ResponderMark responder={current} />
+        )}
         <span
           className={cn(
             "truncate",

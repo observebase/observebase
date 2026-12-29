@@ -10,6 +10,7 @@ import { RunEvidence } from "./run-evidence"
 import { useRunTarget, type RunTarget } from "./run-target"
 import { evidenceRows, factsOfAnswer } from "./run-trace-model"
 import type { TracedAnswer } from "./trace-context"
+import { useReportTraceBeside } from "./trace-holder"
 import { useDatasourceNames } from "./use-datasource-names"
 import { TracePanel } from "./use-trace-panel"
 
@@ -61,6 +62,7 @@ export function AnswerTracePanel({
     inPlace: true,
   }).trace
   useFoldSidebar(beside && foldsSidebar)
+  useReportTraceBeside(beside)
   const alone = (
     <AnswerBody id={runId ?? answer.id} answer={answer} summary={summary} />
   )

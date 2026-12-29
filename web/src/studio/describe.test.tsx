@@ -202,9 +202,7 @@ describe("Describe on the new agent page", () => {
     const reply = await screen.findByText(
       "Drafted Checkout watcher. In the last 7 days it would have woken 4 times, for about $1.40."
     )
-    expect(reply.previousElementSibling).toHaveTextContent(
-      /^Observer\d{2}:\d{2}$/
-    )
+    expect(reply.nextElementSibling).toHaveTextContent(/^\d{2}:\d{2}$/)
   })
 
   it("replays each rule over seven days without starting a run", async () => {

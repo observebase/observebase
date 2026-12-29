@@ -63,25 +63,23 @@ function plainLine(line: string): string {
     .trim()
 }
 
-function sameText(a: string, b: string): boolean {
-  const flat = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase()
-  return flat(a) === flat(b)
-}
-
 export function firstLine(markdown: string): string {
   const lines = markdown.split("\n").map((line) => line.trim())
   return plainLine(lines.find((line) => line !== "") ?? "")
 }
 
-export function leadSentence(
-  finding: Pick<Finding, "markdown" | "claims">
-): string | null {
-  const claims = finding.claims ?? []
-  if (claims.length === 0) return null
-  const line = firstLine(finding.markdown)
-  if (line === "" || claims.some((claim) => sameText(claim.text, line)))
-    return null
-  return line
+const plainParagraph = /^(?![#>|\-*+]\s|\||```|~~~|\d+[.)]\s|!\[)[^\n`[\]*<]+$/
+
+export function splitLead(markdown: string): {
+  lead: string | null
+  rest: string
+} {
+  const whole = markdown.trim()
+  const [first = ""] = whole.split(/\n[ \t]*\n/)
+  const lead = first.trim()
+  return plainParagraph.test(lead)
+    ? { lead, rest: whole.slice(first.length).trim() }
+    : { lead: null, rest: whole }
 }
 
 export function panelDatasource(panel: unknown): string | null {

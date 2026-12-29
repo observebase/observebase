@@ -52,6 +52,7 @@ export type OpenChat = (chatId: string, options?: { replace?: boolean }) => void
 type Props = {
   dashboardId: string
   dashboardTitle: string
+  hidden?: boolean
   chatId: string | undefined
   onOpenChat: OpenChat
   panel?: ChatPanel | null
@@ -76,6 +77,7 @@ export function useLatestDashboardChat(
 export function DashboardChat({
   dashboardId,
   dashboardTitle,
+  hidden = false,
   chatId,
   onOpenChat,
   panel = null,
@@ -185,6 +187,7 @@ export function DashboardChat({
                 key={openId}
                 chatId={openId}
                 size="panel"
+                hidden={hidden}
                 asks={!elsewhere && mayAsk}
                 panel={elsewhere ? null : panel}
                 justStarted={openId === startedId}

@@ -100,7 +100,7 @@ export function AnswerButtons({
   const requestId = request?.id ?? finding?.agent_request_id ?? null
   const buttons = answerButtons({
     proposalId:
-      own && request.result_kind === "proposal" ? request.proposal_id : null,
+      request?.result_kind === "proposal" ? request.proposal_id : null,
     revises: useRevisedDashboard(finding, request, at, own),
     savedDashboardId: onSaved ? null : saved,
     observationId: finding?.observation_id ?? null,

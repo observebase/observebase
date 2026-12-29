@@ -173,14 +173,10 @@ export function chatKind(chat: {
   return chat.dashboard_id === null ? "ask" : "dashboard"
 }
 
-export function chatStatus(
-  state: RunState,
-  kind: ChatKind
-): {
-  word:
-    "Answered" | "Done" | "Running" | "Waiting on you" | "Stopped" | "Failed"
-  tone: "ok" | "running" | "warning" | "critical"
-} {
+export function chatStatus(state: RunState): {
+  word: "Running" | "Waiting on you" | "Stopped" | "Failed"
+  tone: "running" | "warning" | "critical"
+} | null {
   switch (state) {
     case "queued":
     case "running":
@@ -189,7 +185,7 @@ export function chatStatus(
     case "input_required":
       return { word: "Waiting on you", tone: "warning" }
     case "succeeded":
-      return { word: kind === "dashboard" ? "Done" : "Answered", tone: "ok" }
+      return null
     case "failed":
       return { word: "Failed", tone: "critical" }
     case "canceled":

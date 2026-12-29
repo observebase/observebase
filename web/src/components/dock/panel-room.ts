@@ -2,7 +2,12 @@ import { useSyncExternalStore } from "react"
 
 import { dashboardColumnMin } from "./panel-width"
 
-export type RoomClaim = { id: string; min: number; wanted: number }
+export type RoomClaim = {
+  id: string
+  min: number
+  wanted: number
+  kind?: string
+}
 
 export function pageAndPanelsFit(
   room: number,
@@ -63,8 +68,10 @@ export function useRoomClaims(): readonly RoomClaim[] {
   return useSyncExternalStore(subscribe, () => latestFirst)
 }
 
-export function openPanelMins(): readonly number[] {
-  return latestFirst.map(({ min }) => min)
+export function openPanelMins(exceptKind: string): readonly number[] {
+  return latestFirst
+    .filter(({ kind }) => kind !== exceptKind)
+    .map(({ min }) => min)
 }
 
 export function claimRoom(claim: RoomClaim): void {

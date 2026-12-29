@@ -28,7 +28,7 @@ function RecentChatRow({ chat }: { chat: Chat }) {
   const { Icon, label } = kindIcons[kind]
   const window = chatWindow(chat.scope)
   const state =
-    chat.last_turn === null ? null : chatStatus(chat.last_turn.state, kind)
+    chat.last_turn === null ? null : chatStatus(chat.last_turn.state)
   return (
     <Link
       {...chatLink(chat.id)}

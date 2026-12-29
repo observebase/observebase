@@ -40,7 +40,7 @@ export function request(
     finding: fixture(componentSchemas.Finding, {
       id: "f1",
       title: "payment timed out after its 13:40 deploy",
-      markdown: "payment timed out",
+      markdown: "payment started timing out at 13:42",
       claims: [
         {
           text: "payment started timing out at 13:42",

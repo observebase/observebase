@@ -3,6 +3,7 @@ import { useLocation } from "@tanstack/react-router"
 
 import { openPanelMins } from "@/components/dock/panel-room"
 
+import { useHoldTrace } from "./trace-holder"
 import { OpenTraceContext, type TracedAnswer } from "./trace-context"
 
 const AnswerTracePanel = lazy(() =>
@@ -19,16 +20,15 @@ type Opened = TracedAnswer & {
 export function TraceHost({ children }: { children: ReactNode }) {
   const path = useLocation({ select: (location) => location.pathname })
   const [opened, setOpened] = useState<Opened | null>(null)
-  const shown = opened !== null && opened.path === path
+  const { held, hold } = useHoldTrace()
+  if (opened !== null && opened.path !== path) setOpened(null)
+  const shown = held && opened !== null && opened.path === path
   const open = useCallback(
-    (traced: TracedAnswer) =>
-      setOpened((current) => ({
-        ...traced,
-        path,
-        otherPanels:
-          current?.path === path ? current.otherPanels : openPanelMins(),
-      })),
-    [path]
+    (traced: TracedAnswer) => {
+      hold()
+      setOpened({ ...traced, path, otherPanels: openPanelMins("run") })
+    },
+    [path, hold]
   )
   return (
     <OpenTraceContext value={open}>

@@ -8,7 +8,19 @@
           "input": {
             "title": "No p99 latency panel yet",
             "markdown": "The dashboard has no latency panel, so p99 latency is not shown anywhere.\n\nThe request duration histogram is there to compute it from.",
-            "suggested_change": "Add a p99 latency panel"
+            "suggested_change": "Add a p99 latency panel",
+            "evidence": [
+              {
+                "type": "timeseries",
+                "title": "Request durations counted",
+                "datasource": "prom",
+                "queries": [
+                  { "query": "sum(rate(traces_span_metrics_duration_milliseconds_count[5m]))" }
+                ]
+              }
+            ],
+            "from": "now-15m",
+            "to": "now"
           }
         }
       ],

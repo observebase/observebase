@@ -1,8 +1,6 @@
 import { clockTime } from "@/chat/message-model"
 import { MessageBody, noMentions } from "@/comments/message-body"
-import { AuthorMark } from "@/components/author-mark"
 import { Button } from "@/components/ui/button"
-import { observebaseAgentMark } from "@/lib/author"
 
 import { changedLine } from "./describe-state"
 import type { CustomAgentDraft } from "./queries"
@@ -47,19 +45,13 @@ export function ObserverSays({
   at?: string | undefined
 }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <AuthorMark mark={observebaseAgentMark} />
-      <div className="flex min-w-0 flex-col gap-0.5 text-13">
-        <div className="flex items-baseline gap-2">
-          <span className="font-semibold">Observer</span>
-          {at === undefined ? null : (
-            <time dateTime={at} className="text-xs text-muted-foreground">
-              {clockTime(at)}
-            </time>
-          )}
-        </div>
-        <p className="wrap-anywhere">{children}</p>
-      </div>
+    <div className="flex min-w-0 flex-col gap-0.5 text-13">
+      <p className="wrap-anywhere">{children}</p>
+      {at === undefined ? null : (
+        <time dateTime={at} className="text-11 text-muted-foreground">
+          {clockTime(at)}
+        </time>
+      )}
     </div>
   )
 }

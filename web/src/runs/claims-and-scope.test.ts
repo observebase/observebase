@@ -24,41 +24,21 @@ import {
 } from "@/scope/scope"
 import { fixture, type Partially } from "@/test/api-fixtures"
 
-import { leadSentence, panelDatasource } from "./claims-model"
-
-type Finding = ReturnType<typeof componentSchemas.Finding.parse>
-
-function finding(patch: Partially<Finding>): Finding {
-  return fixture(componentSchemas.Finding, {
-    from: "2026-12-01T10:00:00Z",
-    to: "2026-12-01T11:00:00Z",
-    markdown: "",
-    evidence: [],
-    ...patch,
-  })
-}
+import { splitLead, panelDatasource } from "./claims-model"
 
 const now = new Date("2026-12-01T12:00:00Z")
 
 describe("claims", () => {
-  it("leads with the first line unless a claim repeats it", () => {
-    const claims = [
-      { text: "Errors rose", figures: [], evidence: [], inferred: false },
-    ]
-    expect(
-      leadSentence(
-        finding({ markdown: "\n## **Checkout broke**\nmore", claims })
-      )
-    ).toBe("Checkout broke")
-    expect(
-      leadSentence(finding({ markdown: "errors  ROSE", claims }))
-    ).toBeNull()
-    expect(leadSentence(finding({ markdown: "text", claims: [] }))).toBeNull()
-    expect(leadSentence(finding({ markdown: "\n\n", claims }))).toBeNull()
-    expect(leadSentence(finding({ markdown: "#", claims }))).toBeNull()
-    expect(
-      leadSentence(finding({ markdown: "x".repeat(250), claims }))
-    ).toHaveLength(250)
+  it.each([
+    ["Errors rose to 5%.", { lead: "Errors rose to 5%.", rest: "" }],
+    ["Errors rose.\n\n- a\n- b", { lead: "Errors rose.", rest: "- a\n- b" }],
+    ["# Title\n\ntext", { lead: null, rest: "# Title\n\ntext" }],
+    ["- a\n- b", { lead: null, rest: "- a\n- b" }],
+    ["**Errors** rose.", { lead: null, rest: "**Errors** rose." }],
+    ["Errors:\n- a", { lead: null, rest: "Errors:\n- a" }],
+    ["", { lead: null, rest: "" }],
+  ])("splits the opening line from %j", (markdown, parts) => {
+    expect(splitLead(markdown)).toEqual(parts)
   })
 
   it("finds the datasource of an evidence panel", () => {

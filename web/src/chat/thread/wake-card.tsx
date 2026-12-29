@@ -1,7 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 
-import { AuthorMark } from "@/components/author-mark"
-import { customAgentMark } from "@/lib/author"
 import {
   useModelCatalogue,
   type ObservebaseRequest,
@@ -64,11 +62,9 @@ export function WakeCard({
   )
   return (
     <article className="flex gap-2.5 py-2.5">
-      <AuthorMark mark={customAgentMark(agent.name)} />
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex items-center gap-2 text-13">
-          <span className="font-semibold">{agent.name}</span>
-          <span className="text-muted-foreground">woke</span>
+          <span className="font-semibold">Woke</span>
           {wake === undefined ? null : (
             <time
               dateTime={wake.at}

@@ -22,7 +22,6 @@ import {
   type Delivery,
 } from "@/conversation/delivery"
 import { agentFailedText } from "@/conversation/use-composer"
-import { observebaseAgentMark } from "@/lib/author"
 
 type Props = {
   revising: boolean
@@ -169,11 +168,7 @@ export function DescribeComposer({
           heightClassName="max-h-60"
         />
         <div className="flex items-center justify-between gap-2 pt-1 pr-2 pb-2 pl-3">
-          <RecipientLine
-            recipient="Observer"
-            mark={observebaseAgentMark}
-            onlyYou
-          />
+          <RecipientLine recipient={null} onlyYou />
           <ComposerSendButton
             label={words.send}
             empty={text.trim() === ""}

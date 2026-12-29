@@ -44,6 +44,7 @@ import { QueuedTurnRow } from "../queued-row"
 import type { QueuedTurn } from "../queued-turn"
 import { clockTime, isOwnMessage, liveRuns } from "../message-model"
 import { OwnMessage } from "../own-message"
+import { SaidBy } from "../said-by"
 import { QuestionSlot } from "@/question/question-slot"
 import type { ExplorerOrigin } from "@/signals/result-model"
 
@@ -84,6 +85,7 @@ function RunRow({
   chatId,
   wokenAgent,
   at,
+  group,
   origin,
   message,
   queryKey,
@@ -94,6 +96,7 @@ function RunRow({
   chatId: string
   wokenAgent: string | null
   at: AnswerPlace
+  group: boolean
   origin: ExplorerOrigin
   message: ReactedMessage | undefined
   queryKey: readonly unknown[]
@@ -108,25 +111,19 @@ function RunRow({
   if (request === undefined) return null
   const customAgent = request.scope?.custom_agent?.name ?? wokenAgent
   const name = runAuthorName(request.assigned_to?.name, customAgent)
+  const mark =
+    request.assigned_to !== null
+      ? keyAgentMark(name)
+      : customAgent === null
+        ? observebaseAgentMark
+        : customAgentMark(name)
   const startedAt = request.started_at ?? request.created_at
   return (
     <article
       aria-label={`${name}, ${clockTime(startedAt)}`}
       className="group/message -mx-3 flex gap-2.5 rounded-card px-3 pt-1.5 pb-1"
     >
-      <div className="pt-px">
-        <AuthorMark
-          mark={
-            request.assigned_to !== null
-              ? keyAgentMark(name)
-              : customAgent === null
-                ? observebaseAgentMark
-                : customAgentMark(name)
-          }
-        />
-      </div>
-      <div className="min-w-0 flex-1">
-        <span className="text-13 font-semibold">{name}</span>
+      <SaidBy speaker={{ mark, name }} group={group}>
         <InlineAnswer
           runId={runId}
           runKind={request.kind}
@@ -183,7 +180,7 @@ function RunRow({
             </time>
           </div>
         )}
-      </div>
+      </SaidBy>
     </article>
   )
 }
@@ -306,6 +303,7 @@ function PostedReply({
       chatId={chatId}
       wokenAgent={answeringAgent(message)}
       at={at}
+      group
       origin={origin}
       message={answer}
       queryKey={queryKey}
@@ -397,6 +395,7 @@ export function ThreadFeed({
     )
   )
   const origin = { chat: chatId, message: root.id }
+  const group = state.sharedThread !== undefined
   const at =
     state.sharedThread === undefined
       ? placeInChat(chatId, threadId, state.chat?.subject)
@@ -408,6 +407,7 @@ export function ThreadFeed({
         chatId={chatId}
         wokenAgent={root.actor.kind === "agent" ? root.actor.label : null}
         at={at}
+        group={group}
         origin={origin}
         message={state.cardMessage}
         queryKey={queryKey}
@@ -424,6 +424,7 @@ export function ThreadFeed({
           chatId={chatId}
           message={root}
           highlighted={false}
+          group={group}
           liveRunId={undefined}
           threadId={threadId}
           onOpenRun={onOpenTrace}
@@ -447,6 +448,7 @@ export function ThreadFeed({
             chatId={chatId}
             message={message}
             highlighted={false}
+            group={group}
             threadId={threadId}
             liveRunId={live.get(message.id)}
             stoppedByComposer={running}

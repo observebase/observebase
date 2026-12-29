@@ -277,7 +277,7 @@ describe("Custom agent page", () => {
     expect(screen.queryByRole("tab")).toBeNull()
     expect(rows[0]).toHaveTextContent("Mei")
     expect(rows[0]).toHaveTextContent("Run now by Mei")
-    expect(rows[1]).toHaveTextContent("Checkout watcher")
+    expect(rows[1]).not.toHaveTextContent("Checkout watcher")
     expect(rows[1]).toHaveTextContent('Woke on Annotation added "Deploy v2"')
   })
 
@@ -679,7 +679,7 @@ describe("Custom agent page", () => {
     })
     const box = await screen.findByPlaceholderText("Message Checkout watcher")
     const form = box.closest("form") as HTMLElement
-    expect(form).toHaveTextContent("Checkout watcher")
+    expect(form).not.toHaveTextContent("Checkout watcher")
     expect(form).toHaveTextContent("Only you")
     expect(within(form).queryByRole("combobox", { name: /^To/ })).toBeNull()
     await user.type(box, "Is this the same pattern?{Enter}")

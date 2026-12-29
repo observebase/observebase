@@ -1,9 +1,6 @@
-import { AuthorMark } from "@/components/author-mark"
 import { StatusLabel } from "@/components/status-label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-
-import { observebaseAgentMark } from "@/lib/author"
 
 import type { AskState } from "./use-ask"
 
@@ -15,10 +12,7 @@ export function AskAnswer({
   return (
     <div className="flex flex-col gap-1">
       {answer.explanation !== "" ? (
-        <p className="flex items-start gap-2 text-13 text-muted-foreground">
-          <AuthorMark mark={observebaseAgentMark} size={20} />
-          <span className="min-w-0">{answer.explanation}</span>
-        </p>
+        <p className="text-13 text-muted-foreground">{answer.explanation}</p>
       ) : null}
       {answer.warnings.map((warning) => (
         <p key={warning} className="text-xs">

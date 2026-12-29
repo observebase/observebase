@@ -144,21 +144,22 @@ describe("start page", () => {
   })
 
   it.each([
-    ["queued", "ask", "Running"],
-    ["canceling", "ask", "Running"],
-    ["input_required", "ask", "Waiting on you"],
-    ["succeeded", "ask", "Answered"],
-    ["succeeded", "investigate", "Answered"],
-    ["succeeded", "dashboard", "Done"],
-    ["failed", "ask", "Failed"],
-    ["canceled", "dashboard", "Stopped"],
-  ] as const)("words a %s run of a %s chat", (state, kind, word) => {
-    expect(chatStatus(state, kind).word).toBe(word)
-  })
+    ["queued", "Running"],
+    ["canceling", "Running"],
+    ["input_required", "Waiting on you"],
+    ["succeeded", undefined],
+    ["failed", "Failed"],
+    ["canceled", "Stopped"],
+  ] as const)(
+    "words a %s run of a chat only when it needs attention",
+    (state, word) => {
+      expect(chatStatus(state)?.word).toBe(word)
+    }
+  )
 
   it("marks a failed run apart from a stopped one", () => {
-    expect(chatStatus("failed", "ask").tone).toBe("critical")
-    expect(chatStatus("canceled", "ask").tone).toBe("warning")
+    expect(chatStatus("failed")?.tone).toBe("critical")
+    expect(chatStatus("canceled")?.tone).toBe("warning")
   })
 
   it.each([

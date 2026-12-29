@@ -1,4 +1,9 @@
-import { mergeAttributes, Node, type JSONContent } from "@tiptap/core"
+import {
+  Extension,
+  mergeAttributes,
+  Node,
+  type JSONContent,
+} from "@tiptap/core"
 import Code from "@tiptap/extension-code"
 import CodeBlock from "@tiptap/extension-code-block"
 import {
@@ -12,6 +17,8 @@ import { TableKit } from "@tiptap/extension-table"
 import StarterKit from "@tiptap/starter-kit"
 
 import { safeUrl } from "@/panels/text/safe-url"
+
+import { addressAtStart } from "./plain-words"
 
 const mentionToken =
   /^@\[([^\]\n]*)\]\((user|mcp|service_account|agent):([0-9a-fA-F-]{36})\)/
@@ -45,6 +52,26 @@ const Mention = Node.create({
     attrs: { name: String(token.name), token: token.raw },
   }),
   renderMarkdown: (node) => String(node.attrs?.token),
+})
+
+const addressStart = /https?:\/\/|www\./i
+const wholeAddress = /^(https?:\/\/|www\.)[^\s<]*/i
+
+const AddressWithoutLink = Extension.create({
+  name: "addressWithoutLink",
+  markdownTokenName: "addressWithoutLink",
+  markdownTokenizer: {
+    name: "addressWithoutLink",
+    level: "inline",
+    start: (source) => source.search(addressStart),
+    tokenize: (source) => {
+      const [address, opening] = wholeAddress.exec(source) ?? []
+      if (address === undefined || opening === undefined) return undefined
+      if (addressAtStart(address) !== null) return undefined
+      return { type: "addressWithoutLink", raw: opening, text: opening }
+    },
+  },
+  parseMarkdown: (token, helpers) => helpers.createTextNode(token.text ?? ""),
 })
 
 const spacing = () => ({
@@ -179,4 +206,5 @@ export const textExtensions = [
   }).configure({ nested: true }),
   TableKit.configure({ table: { resizable: false } }),
   Mention,
+  AddressWithoutLink,
 ]

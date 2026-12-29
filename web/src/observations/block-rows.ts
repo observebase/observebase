@@ -126,6 +126,7 @@ const textTitleLength = 48
 const ellipsis = "\u2026"
 const thematicBreak = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/
 const htmlTag = /<\/?[a-z][^<>]*>/gi
+const escape = /\\([!-/:-@[-`{-~])/g
 const tableLine = /^\s*\|(.*)\|\s*$/
 const markersOnly = /^(?:(?:#{1,6}|>|[-*+]|\d+[.)])\s*)+$/
 
@@ -133,7 +134,7 @@ function lineText(line: string): string {
   const cells = tableLine.exec(line)?.[1]
   const text =
     cells === undefined ? line : cells.split("|").map(trimmed).join(", ")
-  return plainText(text.replace(htmlTag, "")).trim()
+  return plainText(text.replace(htmlTag, "")).replace(escape, "$1").trim()
 }
 
 function trimmed(text: string): string {

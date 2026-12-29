@@ -19,8 +19,12 @@ import {
   type SentRequest,
 } from "@/test/signed-in"
 
+import showPanelResult from "@/mcp-panel/fixtures/show-panel-result.json"
+
 import type { AgentEdit } from "../margin/agent-edits"
+import type { Reveal } from "../block-list"
 import { observationQuery, type Block } from "../queries"
+import { findQuotes } from "../text-quote"
 import { findRow } from "./page-commands"
 import PageEditor from "./page-editor"
 
@@ -59,6 +63,14 @@ function run(id: string): Block {
   })
 }
 
+function panel(id: string, patch: Partially<Block> = {}): Block {
+  return text(id, "", {
+    kind: "panel",
+    body: { panel: showPanelResult.structuredContent.panel },
+    ...patch,
+  })
+}
+
 type EditBody = {
   changes: {
     action: string
@@ -70,7 +82,8 @@ type EditBody = {
 
 function server(
   initial: Block[],
-  edit?: (request: SentRequest) => Response | undefined
+  edit?: (request: SentRequest) => Response | undefined,
+  beforeRead?: () => Promise<void>
 ) {
   let blocks = initial.map((block, position) => ({ ...block, position }))
   const envelope = () =>
@@ -85,7 +98,10 @@ function server(
     })
   const api = fakeApi({
     "GET /auth/session": { authenticated: true, principal: editorPrincipal },
-    "GET /observations/o1": envelope,
+    "GET /observations/o1": async () => {
+      await beforeRead?.()
+      return envelope()
+    },
     "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
     "GET /threads/mentionable": {
       users: [
@@ -105,10 +121,21 @@ function server(
       )
       return { blocks }
     },
+    "POST /observations/o1/blocks": (request: SentRequest) => {
+      const { position = blocks.length } = request.body as {
+        position?: number
+      }
+      const added = panel("frozen", { kind: "snapshot" })
+      blocks = blocks
+        .toSpliced(position, 0, { ...added, position })
+        .map((block, index) => ({ ...block, position: index }))
+      return respond(201, { block: { ...added, position } })
+    },
     "POST /observations/o1/edits": (request: SentRequest) => {
       const refusal = edit?.(request)
       if (refusal !== undefined) return refusal
       const ids: Record<string, string> = {}
+      const changed = new Set<string | undefined>()
       for (const change of (request.body as EditBody).changes) {
         const { markdown = "" } = change.body ?? {}
         if (change.action === "remove") {
@@ -116,11 +143,13 @@ function server(
         } else if (change.temp_id !== undefined) {
           const id = `made-${blocks.length}`
           ids[change.temp_id] = id
+          changed.add(id)
           blocks = [
             ...blocks,
             { ...text(id, markdown), position: blocks.length },
           ]
         } else {
+          changed.add(change.id)
           blocks = blocks.map((block) =>
             block.id === change.id
               ? { ...block, version: block.version + 1, body: { markdown } }
@@ -128,7 +157,11 @@ function server(
           )
         }
       }
-      return { blocks, ids, updated_at: "2026-12-04T12:00:00Z" }
+      return {
+        blocks: blocks.filter(({ id }) => changed.has(id)),
+        ids,
+        updated_at: "2026-12-04T12:00:00Z",
+      }
     },
   })
   return {
@@ -146,6 +179,7 @@ const noEdits: readonly AgentEdit[] = []
 
 function Page() {
   const { data } = useQuery(observationQuery("o1"))
+  const [reveal, setReveal] = useState<Reveal | null>(null)
   const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   return (
@@ -162,8 +196,9 @@ function Page() {
           threads={new Map()}
           highlightedBlockId={null}
           onOpenThread={vi.fn()}
-          reveal={null}
-          onRevealed={vi.fn()}
+          reveal={reveal}
+          onRevealed={() => setReveal(null)}
+          onAdded={(id) => setReveal({ id, focus: true })}
           panels={{ onNewQuery: null, onFromDashboard: vi.fn() }}
           onAsk={onAsk}
           saveSlot={saveSlot}
@@ -226,6 +261,38 @@ beforeEach(() => {
 })
 
 describe("the page editor", () => {
+  it("keeps the other blocks while it saves one of them", async () => {
+    let answerRead = () => {}
+    let read = Promise.resolve()
+    const { edits } = server(
+      [text("a", "Errors rose"), text("b", "Second"), text("c", "Third")],
+      undefined,
+      () => read
+    )
+    const { editor, unmount } = await open()
+    const rows = () => editor.state.doc.children.map((row) => row.textContent)
+    let fewest = rows().length
+    editor.on("transaction", () => {
+      fewest = Math.min(fewest, rows().length)
+    })
+    read = new Promise((resolve) => {
+      answerRead = resolve
+    })
+    type(editor, "a", " at noon")
+    await waitFor(() => expect(edits()).toHaveLength(1), { timeout: 3000 })
+    type(editor, "b", " line")
+    await waitFor(() => expect(edits()).toHaveLength(2), { timeout: 3000 })
+    answerRead()
+    await screen.findByText("Saved")
+
+    expect(rows()).toEqual(["Errors rose at noon", "Second line", "Third"])
+    expect(fewest).toBe(3)
+    expect(
+      screen.queryByRole("group", { name: "This text is not saved" })
+    ).toBeNull()
+    unmount()
+  })
+
   it("saves what a person types without a button", async () => {
     const { edits } = server([text("a", "Errors rose")])
     const { editor, unmount } = await open()
@@ -303,6 +370,16 @@ describe("the page editor", () => {
     )
     expect(await screen.findByText("Run: position 2 of 2")).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "Run" })).toBe(before)
+    unmount()
+  })
+
+  it("shows one hint on an empty page", async () => {
+    server([])
+    const { field, unmount } = await open()
+    expect(
+      screen.getByText("Write what you see, or add a panel below")
+    ).toBeVisible()
+    expect(field.querySelector("[data-hint]")).toBeNull()
     unmount()
   })
 
@@ -459,6 +536,34 @@ describe("the bar over selected text", () => {
     unmount()
   })
 
+  it("quotes a mention as it stands on the page", async () => {
+    server([
+      text(
+        "a",
+        "Ask @[Priya Shah](user:0b7a7a52-7d43-4c5c-9d6b-0f1f5b5f0001) today"
+      ),
+    ])
+    const { user, field, editor, unmount } = await open()
+    act(() => {
+      editor.view.dom.focus()
+      const { state, view } = editor
+      const end = state.doc.child(0).nodeSize - 2
+      view.dispatch(
+        state.tr.setSelection(TextSelection.create(state.doc, 2, end))
+      )
+    })
+    await user.click(await screen.findByRole("button", { name: "Comment" }))
+    await waitFor(() =>
+      expect(useCanvasTool.getState().draft?.anchor?.quote).toBe(
+        "Ask @Priya Shah today"
+      )
+    )
+    expect(findQuotes(field, "Ask @Priya Shah today").map(String)).toEqual([
+      "Ask @Priya Shah today",
+    ])
+    unmount()
+  })
+
   it("closes with Escape until the selection changes", async () => {
     server([text("a", "Errors rose")])
     const { user, editor, unmount } = await open()
@@ -486,6 +591,64 @@ describe("leaving the selected text", () => {
     expect(screen.queryByRole("toolbar", { name: "Selected text" })).toBeNull()
     unmount()
   })
+})
+
+describe("freezing a panel", () => {
+  async function freezeFrom(
+    start: (user: Awaited<ReturnType<typeof open>>["user"]) => Promise<void>
+  ) {
+    let answerRead = () => {}
+    let read = Promise.resolve()
+    const { api } = server(
+      [panel("p"), text("a", "Below")],
+      undefined,
+      () => read
+    )
+    const scrolled: string[] = []
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element
+    ) {
+      const block = this.querySelector("[data-block-id]")
+      scrolled.push(block?.getAttribute("data-block-id") ?? "")
+    })
+    const { user, unmount } = await open()
+    read = new Promise((resolve) => {
+      answerRead = resolve
+    })
+    await start(user)
+    await waitFor(() =>
+      expect(api.sent("POST", "/observations/o1/blocks")).toHaveLength(1)
+    )
+    expect(scrolled).toEqual([])
+    answerRead()
+    const frozen = await screen.findByRole("region", { name: "Snapshot" })
+    await waitFor(() => expect(scrolled).toEqual(["frozen"]))
+    expect(frozen).toHaveFocus()
+    unmount()
+  }
+
+  it("scrolls to the new block from the menu of the panel", () =>
+    freezeFrom(async (user) => {
+      await user.click(
+        await screen.findByRole("button", { name: /^Panel menu/ })
+      )
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Freeze as snapshot" })
+      )
+    }))
+
+  it("scrolls to the new block from the bar at the bottom", () =>
+    freezeFrom(async (user) => {
+      await user.click(await screen.findByRole("button", { name: "Panel" }))
+      await user.click(
+        await screen.findByRole("menuitem", { name: /^Snapshot/ })
+      )
+      fireEvent.click(
+        await screen.findByRole("menuitem", {
+          name: showPanelResult.structuredContent.title,
+        })
+      )
+    }))
 })
 
 describe("the bar at the bottom", () => {

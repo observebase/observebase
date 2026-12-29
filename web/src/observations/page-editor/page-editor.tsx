@@ -128,24 +128,55 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
-function goToRow({ session }: KeptPage, blockId: string, focus: boolean) {
+function goToRow(
+  { session }: KeptPage,
+  blockId: string,
+  focus: boolean
+): boolean {
   const { editor } = session
   const found = findRow(editor.state.doc, session.rowIdFor(blockId))
   const element = found === null ? null : editor.view.nodeDOM(found.pos)
-  if (found === null || !(element instanceof HTMLElement)) return
+  if (found === null || !(element instanceof HTMLElement)) return false
+  const content = isTextRow(found.row)
+    ? element
+    : element.querySelector<HTMLElement>("[data-block-id]")
+  if (content === null) return false
   element.scrollIntoView({
     block: "start",
     behavior: prefersReducedMotion() ? "auto" : "smooth",
   })
-  if (!focus) return
+  if (!focus) return true
   if (isTextRow(found.row)) {
     editor.view.dispatch(caretNear(editor.state, found.pos + 1))
     editor.view.focus()
-  } else {
-    element
-      .querySelector<HTMLElement>("[data-block-id]")
-      ?.focus({ preventScroll: true })
-  }
+  } else content.focus({ preventScroll: true })
+  return true
+}
+
+function RevealRow({
+  page,
+  reveal,
+  onRevealed,
+}: {
+  page: KeptPage
+  reveal: Reveal
+  onRevealed: () => void
+}) {
+  useEffect(() => {
+    const showWhenRendered = () => {
+      if (!goToRow(page, reveal.id, reveal.focus)) return
+      rendering.disconnect()
+      onRevealed()
+    }
+    const rendering = new MutationObserver(showWhenRendered)
+    rendering.observe(page.session.editor.view.dom, {
+      childList: true,
+      subtree: true,
+    })
+    showWhenRendered()
+    return () => rendering.disconnect()
+  }, [page, reveal, onRevealed])
+  return null
 }
 
 function EmptyHint({ editor }: { editor: Editor }) {
@@ -231,6 +262,7 @@ export type PageEditorProps = {
   onOpenThread: (threadId: string) => void
   reveal: Reveal | null
   onRevealed: () => void
+  onAdded: (blockId: string) => void
   panels: PanelSources
   onAsk: (about: AskedAbout | null) => void
   saveSlot: HTMLElement | null
@@ -250,6 +282,7 @@ export default function PageEditor({
   onOpenThread,
   reveal,
   onRevealed,
+  onAdded,
   panels,
   onAsk,
   saveSlot,
@@ -272,7 +305,9 @@ export default function PageEditor({
     [blocks, observation.findings]
   )
   const showBlock = useCallback(
-    (blockId: string, focus: boolean) => goToRow(page, blockId, focus),
+    (blockId: string, focus: boolean) => {
+      goToRow(page, blockId, focus)
+    },
     [page]
   )
   const canvasHost = useObservationCanvas({
@@ -296,6 +331,7 @@ export default function PageEditor({
       suggestions,
       onSuggest,
       onOpenThread,
+      onAdded,
       showBlock,
     }),
     [
@@ -310,6 +346,7 @@ export default function PageEditor({
       suggestions,
       onSuggest,
       onOpenThread,
+      onAdded,
       showBlock,
     ]
   )
@@ -317,13 +354,6 @@ export default function PageEditor({
   useEffect(() => {
     showChanges(editor.view, rowChanges(page, blocks, suggestions, edits))
   }, [editor, page, blocks, suggestions, edits])
-
-  useEffect(() => {
-    if (reveal === null) return
-    if (findRow(editor.state.doc, session.rowIdFor(reveal.id)) === null) return
-    showBlock(reveal.id, reveal.focus)
-    onRevealed()
-  }, [reveal, blocks, editor, session, showBlock, onRevealed])
 
   const line = arrange.dragging?.drop?.line
   return (
@@ -339,6 +369,9 @@ export default function PageEditor({
             <SelectionBar />
           </div>
           <ObjectRows editor={editor} hostOf={hostOf} />
+          {reveal === null ? null : (
+            <RevealRow page={page} reveal={reveal} onRevealed={onRevealed} />
+          )}
         </ObjectHostContext>
         <RemovalQuestion page={page} />
         <MentionList

@@ -569,6 +569,7 @@ function LoadedObservation({
                             onOpenThread={openThread}
                             reveal={reveal}
                             onRevealed={revealed}
+                            onAdded={added}
                             panels={panels}
                             onAsk={askObserver}
                             saveSlot={saveSlot}

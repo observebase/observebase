@@ -348,6 +348,7 @@ describe("block rows", () => {
     ["#\n>", "Text"],
     ["| Service | Errors |\n| --- | --- |\n| cart | 3 |", "Service, Errors"],
     ["Written <u>by hand</u>", "Written by hand"],
+    ["1\\) Read \\[x\\] in C:\\\\logs", "1) Read [x] in C:\\logs"],
   ])("titles a text block %j", (markdown, title) => {
     expect(blockTitle(block({ body: { markdown } }))).toBe(title)
   })

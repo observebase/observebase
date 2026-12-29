@@ -8,6 +8,7 @@ import {
   type MouseEvent,
 } from "react"
 
+import { axisTicks } from "@/lib/axis-ticks"
 import { useElementSize } from "@/lib/use-element-size"
 import { axisFormat } from "@/lib/units"
 import { useTheme } from "@/lib/theme"
@@ -21,7 +22,6 @@ import type { PanelRenderer } from "../types"
 import { areaOpacity } from "../timeseries/threshold-style"
 import { logTicks, scalePosition, symlogTicks } from "../value-axis"
 import {
-  axisTicks,
   barOptions,
   barRect,
   barSource,

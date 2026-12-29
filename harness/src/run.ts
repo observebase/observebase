@@ -721,9 +721,6 @@ class RunLoop {
       case "suggest":
         throw new Failure("no_tool_call")
       case "investigate":
-        if (this.claimed.run.kind === "search") {
-          throw new Failure("no_finding")
-        }
         return this.unanswered("no_finding", "no_finding")
     }
     if (this.inWriteWindow) {

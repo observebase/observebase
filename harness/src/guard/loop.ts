@@ -47,6 +47,13 @@ export function sameLedger(
   )
 }
 
+export const stageSteps: Record<Stage, string> = {
+  orient: "Looking at what the data shows",
+  hypothesize: "Working out possible causes",
+  test: "Testing the possible causes",
+  conclude: "Writing the answer",
+}
+
 export function baseStage(ledger: readonly Hypothesis[]): Stage {
   if (ledger.length === 0) {
     return "orient"

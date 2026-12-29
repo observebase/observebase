@@ -13,7 +13,6 @@ import type { Annotation } from "@/annotations/queries"
 import type { PanelDataMeta, WireFrame } from "@/dashboards/queries"
 import { stableJson } from "@/lib/json"
 import { zonedDateTime } from "@/lib/time"
-import { timeLabel } from "@/lib/time-ticks"
 import { useTheme } from "@/lib/theme"
 import { axisFormat } from "@/lib/units"
 import { cn } from "@/lib/utils"
@@ -74,6 +73,7 @@ import { pairedAt } from "./paired"
 import { zonedPlotDate } from "./plot-zone"
 import { isolatedPoints, squarePoints } from "./points"
 import { thresholdParts } from "./threshold-style"
+import { minTickSpace, timeLabels, timeTickSpace } from "./time-axis"
 import {
   autoPointSize,
   axesInUse,
@@ -173,17 +173,6 @@ function samePlace(a: PlotPlace | null, b: PlotPlace | null): boolean {
       a.height === b.height &&
       a.fromMs === b.fromMs &&
       a.toMs === b.toMs)
-  )
-}
-
-function timeLabels(
-  splits: (number | null)[],
-  spanSeconds: number,
-  zone: string | undefined
-): string[] {
-  const spanMs = spanSeconds * 1000
-  return splits.map((seconds) =>
-    seconds === null ? "" : timeLabel(seconds * 1000, spanMs, zone)
   )
 }
 
@@ -497,6 +486,10 @@ function createPlot(container: HTMLElement, config: PlotConfig): uPlot {
         grid: { stroke: colors.grid, width: 1, filter: dropEdgeTicks },
         ticks: { show: false },
         filter: dropEdgeTicks,
+        space: (_u, _axis, min, max) =>
+          xAxis.kind === "time"
+            ? timeTickSpace(max, max - min, zone)
+            : minTickSpace,
         values: (u, splits) =>
           xAxis.kind === "time"
             ? timeLabels(

@@ -581,5 +581,12 @@ func formatP95(p *float64) string {
 	if p == nil {
 		return "n/a"
 	}
-	return strconv.FormatFloat(*p, 'f', 1, 64) + " ms"
+	value, unit := *p, " ms"
+	switch {
+	case value >= 60_000:
+		value, unit = value/60_000, " min"
+	case value >= 1000:
+		value, unit = value/1000, " s"
+	}
+	return strconv.FormatFloat(value, 'f', 1, 64) + unit
 }

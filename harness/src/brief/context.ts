@@ -303,11 +303,14 @@ export type InvestigateContextInput = {
   current: Revision | null
   seed: Seed
   triage: string
+  search: boolean
 }
 
 export function investigateContext(input: InvestigateContextInput): string {
   let out = writeDatasources(input.statuses)
-  out += "\nInvestigate the question and save one finding."
+  out += input.search
+    ? "\nFind what the request names and save the query of each source with save_result."
+    : "\nInvestigate the question and save one finding."
   if (input.from && input.to) {
     out += `\nWindow: ${formatRFC3339(unixSeconds(input.from))} to ${formatRFC3339(unixSeconds(input.to))}`
   } else {

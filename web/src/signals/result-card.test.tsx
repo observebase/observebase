@@ -184,6 +184,43 @@ describe("ResultCard", () => {
     ).toBeNull()
   })
 
+  it("labels the values and the times of a metrics chart", async () => {
+    serve()
+    const minute = 60_000
+    const start = Date.parse("2026-12-12T13:00:00Z")
+    const points = Array.from({ length: 61 }, (_, index) => [
+      start + index * minute,
+      index / 40,
+    ])
+    await renderSignedIn(
+      <ResultCard
+        result={{ ...metrics, snapshot: { series: [{ name: "a", points }] } }}
+        origin={null}
+      />
+    )
+    for (const label of ["0.0", "0.5", "1.0", "1.5"]) {
+      expect(screen.getByText(label)).toBeVisible()
+    }
+    expect(screen.getAllByText(/^\d\d:(00|15|30|45)$/)).toHaveLength(3)
+  })
+
+  it("draws a metric that stays at zero", async () => {
+    serve()
+    const points = [
+      [1_000, 0],
+      [2_000, 0],
+    ]
+    await renderSignedIn(
+      <ResultCard
+        result={{ ...metrics, snapshot: { series: [{ name: "a", points }] } }}
+        origin={null}
+      />
+    )
+    expect(screen.getByRole("img", { name: "a" }).innerHTML).not.toContain(
+      "NaN"
+    )
+  })
+
   it("starts a revise run on the picked dashboard with the query", async () => {
     const api = serve()
     const { user } = await renderSignedIn(

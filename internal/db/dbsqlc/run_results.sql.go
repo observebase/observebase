@@ -116,6 +116,21 @@ func (q *Queries) LockRunForResult(ctx context.Context, arg LockRunForResultPara
 	return id, err
 }
 
+const runFoundRows = `-- name: RunFoundRows :one
+SELECT EXISTS (
+  SELECT 1 FROM run_outputs
+  WHERE run_id = $1 AND kind = 'result'
+    AND body->'snapshot' @? '$ ? (exists(@.lines[*]) || exists(@.traces[*]) || exists(@.series[*]) || exists(@.histogram[*] ? (@.count > 0)))'
+)
+`
+
+func (q *Queries) RunFoundRows(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, runFoundRows, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const runHasResult = `-- name: RunHasResult :one
 SELECT EXISTS (SELECT 1 FROM run_outputs WHERE run_id = $1 AND kind = 'result')
 `

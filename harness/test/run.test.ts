@@ -447,6 +447,12 @@ describe("a build run", () => {
       [undefined, "no_finding"],
       "no_finding",
     ],
+    [
+      "model says nothing",
+      { kind: "search" },
+      [undefined, "no_finding"],
+      "no_finding",
+    ],
     ["a prompt with no fixture", {}, [undefined], "no_fixture"],
   ] satisfies Array<[string, Extra, unknown[], string]>)(
     "fails %j %j with briefs %j and %s",

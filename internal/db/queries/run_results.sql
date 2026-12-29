@@ -41,3 +41,10 @@ WHERE runs.id = @id AND runs.state = ANY(@from_states::text[]) AND runs.claim_ep
   AND runs.kind = 'search'
   AND EXISTS (SELECT 1 FROM run_outputs o WHERE o.run_id = runs.id AND o.kind = 'result')
 RETURNING id;
+
+-- name: RunFoundRows :one
+SELECT EXISTS (
+  SELECT 1 FROM run_outputs
+  WHERE run_id = @id AND kind = 'result'
+    AND body->'snapshot' @? '$ ? (exists(@.lines[*]) || exists(@.traces[*]) || exists(@.series[*]) || exists(@.histogram[*] ? (@.count > 0)))'
+);

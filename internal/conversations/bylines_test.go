@@ -44,17 +44,6 @@ func (w *world) agentOfKind(t *testing.T, owner auth.Principal, c bylineCase) pg
 	return w.uuid(t, `INSERT INTO agents (workspace_id, name, owner_kind, cost_cap_usd, grant_id, kind) VALUES (`+workspaceLiteral+`, $1, 'user', 1, $2, 'mcp') RETURNING id`, c.agent, grant)
 }
 
-func (c bylineCase) private() bool {
-	return c.kind == "custom" || c.kind == "a2a"
-}
-
-func (c bylineCase) generic() string {
-	if c.kind == "a2a" {
-		return "A2A agent"
-	}
-	return "Custom agent"
-}
-
 func wantByline(t *testing.T, site string, c bylineCase, got actorOut) {
 	t.Helper()
 	switch {
@@ -150,7 +139,7 @@ func (w *world) replyBy(t *testing.T, as string, board pgtype.UUID, replyID stri
 	return actorOut{}
 }
 
-func TestAPrivateAgentIsNamedInASharedThreadOnlyToWhoMaySeeIt(t *testing.T) {
+func TestASharedThreadNamesACustomAgentToEveryoneAndAnA2AAgentToWhoMaySeeIt(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -161,13 +150,13 @@ func TestAPrivateAgentIsNamedInASharedThreadOnlyToWhoMaySeeIt(t *testing.T) {
 
 	for _, c := range []struct {
 		bylineCase
-		generic string
+		outsider string
 	}{
-		{bylineCases[1], "Custom agent"},
+		{bylineCases[1], "Checkout watcher"},
 		{bylineCases[2], "A2A agent"},
 	} {
 		w.exec(t, `UPDATE runs SET agent_id = $2 WHERE id = $1`, run, w.agentOfKind(t, ed, c.bylineCase))
-		for as, want := range map[string]string{"ed": c.wantName, "ad": c.wantName, "bo": c.generic} {
+		for as, want := range map[string]string{"ed": c.wantName, "ad": c.wantName, "bo": c.outsider} {
 			got := w.replyBy(t, as, board, replyID)
 			if got.Agent == nil || got.Agent.Kind != c.wantKind || got.Agent.Name != want || got.Label != want {
 				t.Errorf("%s reads the %s run as %+v (label %q), want %s %q", as, c.kind, got.Agent, got.Label, c.wantKind, want)
@@ -228,8 +217,8 @@ func TestAThreadNamesTheAgentThatResolvedItToWhoMaySeeIt(t *testing.T) {
 			id(t, thread), id(t, ed.ID), run, c.origin, c.client)
 		for as, sees := range map[string]bool{"ed": true, "ad": true, "bo": false} {
 			want := c
-			if c.private() && !sees {
-				want.wantName, want.wantLabel = c.generic(), c.generic()
+			if c.kind == "a2a" && !sees {
+				want.wantName, want.wantLabel = "A2A agent", "A2A agent"
 			}
 			wantByline(t, as+" reading the threads of the target", want, w.resolverOf(t, as, "/api/v1/threads?status=all&target=dashboard:"+board.String()))
 			wantByline(t, as+" reading the thread", want, w.resolverOf(t, as, "/api/v1/threads/"+thread+"/messages"))

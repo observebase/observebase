@@ -7,6 +7,7 @@ import { fixture, type Partially } from "@/test/api-fixtures"
 import { ApiError } from "@/api/errors"
 
 import { planRevise, planSend } from "./send-plan"
+import type { Place } from "./delivery"
 import {
   answersOutside,
   choosesResponder,
@@ -125,9 +126,16 @@ describe("responder rules", () => {
   })
 
   it("asks the placeholder of an outside responder only", () => {
-    expect(placeholderFor(responderOf(claude))).toBe("Message Claude Code")
-    expect(placeholderFor(observerResponder)).toBeNull()
-    expect(placeholderFor(null)).toBeNull()
+    const chat: Place = { kind: "chat", chatId: "c1" }
+    const watcher = { kind: "custom", id: "a1", name: "Watcher" } as const
+    const own = { ...watcher, ownerId: null }
+    expect(placeholderFor(responderOf(claude), chat, false)).toBe(
+      "Message Claude Code"
+    )
+    expect(placeholderFor(observerResponder, chat, false)).toBeNull()
+    expect(placeholderFor(null, chat, false)).toBeNull()
+    expect(placeholderFor(own, chat, true)).toBe("Message Watcher")
+    expect(placeholderFor(own, { ...chat, threadId: "m1" }, true)).toBeNull()
   })
 
   it("picks a responder in private chats and the canvas ask only", () => {

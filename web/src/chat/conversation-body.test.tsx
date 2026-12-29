@@ -1,0 +1,364 @@
+import type { ReactNode } from "react"
+import { screen, waitFor, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { componentSchemas } from "@/api/schema.zod.gen"
+import { AgentChat } from "@/studio/agent-chat"
+import { fixture, type Partially } from "@/test/api-fixtures"
+import { chatMessage, chatMessages } from "@/test/chat-messages"
+import { envelopeFixture } from "@/test/fake-server"
+import { must } from "@/test/must"
+import { pageOf } from "@/test/paged"
+import { editor, fakeApi, renderSignedIn } from "@/test/signed-in"
+import type { ObservebaseRequest } from "@/observebase/queries"
+
+import { ChatPage } from "./chat-page"
+import type { Chat } from "./chats-queries"
+import { DashboardChat } from "./dashboard-chat"
+
+const agent = fixture(componentSchemas.CustomAgent, {
+  id: "a1",
+  name: "Checkout watcher",
+  chat_id: "feed1",
+  state: "active",
+  observation_id: null,
+  allowed_actions: [],
+  may_ask: true,
+  runs: null,
+})
+
+type Place = {
+  name: string
+  ui: ReactNode
+  subject: Chat["subject"]
+  answeredBy: string
+  replyHref: string
+}
+
+const places: Place[] = [
+  {
+    name: "Home",
+    ui: <ChatPage chatId="c1" />,
+    subject: { kind: "home", id: null },
+    answeredBy: "Observer",
+    replyHref: "/chats/c1/t/m1",
+  },
+  {
+    name: "the dashboard panel",
+    ui: (
+      <DashboardChat
+        dashboardId="d1"
+        dashboardTitle="Checkout"
+        chatId="c1"
+        onOpenChat={vi.fn()}
+      />
+    ),
+    subject: { kind: "dashboard", id: "d1" },
+    answeredBy: "Observer",
+    replyHref: "?tab=chat&chat=c1&open=m1",
+  },
+  {
+    name: "the agent page",
+    ui: <AgentChat agent={agent} about={[null, vi.fn()]} />,
+    subject: { kind: "agent", id: "a1" },
+    answeredBy: "Checkout watcher",
+    replyHref: "/agents/custom/a1?thread=m1&chat=c1",
+  },
+]
+
+function runOf(
+  place: Place,
+  patch: Partially<ObservebaseRequest> = {}
+): ObservebaseRequest {
+  return fixture(componentSchemas.AgentRequest, {
+    id: "r1",
+    kind: "investigate",
+    chat_id: "c1",
+    prompt: "Why is checkout slow?",
+    state: "running",
+    status: "running",
+    result_kind: "none",
+    can_cancel: true,
+    read_only: false,
+    redacted: false,
+    requested_by: { kind: "user", id: editor.id, name: editor.name },
+    created_at: "2026-11-25T14:00:00Z",
+    started_at: "2026-11-25T14:00:00Z",
+    finished_at: null,
+    steps: [
+      fixture(componentSchemas.AgentStep, {
+        message: "Reading checkout error logs",
+      }),
+    ],
+    scope:
+      place.subject.kind === "agent"
+        ? { custom_agent: { id: "a1", name: "Checkout watcher" } }
+        : null,
+    ...patch,
+  })
+}
+
+function serve(
+  place: Place,
+  run: ObservebaseRequest | null = null,
+  chatPatch: Partially<Chat> = {},
+  routes: Record<string, unknown> = {}
+) {
+  const chat = fixture(componentSchemas.Chat, {
+    id: "c1",
+    title: place.subject.kind === "agent" ? "Checkout watcher" : "Checkout",
+    visibility: "private",
+    subject: place.subject,
+    dashboard_id: place.subject.kind === "dashboard" ? "d1" : null,
+    read_only: false,
+    queued_turn: null,
+    ...chatPatch,
+  })
+  return fakeApi({
+    "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
+    "GET /datasources": pageOf("datasources", []),
+    "GET /dashboards/d1": envelopeFixture(
+      {
+        specVersion: "0",
+        title: "Checkout",
+        time: { from: "now-1h", to: "now" },
+        panels: [],
+      },
+      { id: "d1", role: "commenter" }
+    ),
+    "GET /chats": fixture(componentSchemas.ChatList, {
+      chats: [chat],
+      next_cursor: null,
+      total_count: 1,
+    }),
+    "POST /chats": chat,
+    "GET /chats/c1": { chat, turns: run === null ? [] : [run] },
+    "GET /chats/c1/pins": { pins: [] },
+    "GET /chats/c1/messages": chatMessages([
+      chatMessage(
+        run === null
+          ? {}
+          : {
+              kind: run.state === "failed" ? "run" : "message",
+              run: { id: run.id, kind: "ask", state: run.state },
+            }
+      ),
+    ]),
+    "GET /runs/r1": { request: run },
+    "POST /runs/r1/cancel": { request: { ...run, state: "canceling" } },
+    "POST /runs": Response.json(
+      { request: runOf(place, { id: "r2", state: "queued" }) },
+      { status: 202 }
+    ),
+    ...routes,
+  })
+}
+
+afterEach(() => {
+  sessionStorage.clear()
+  localStorage.clear()
+})
+
+describe.each(places)("The conversation on $name", (place) => {
+  it("shows the live step under the name of who answers", async () => {
+    serve(place, runOf(place))
+    await renderSignedIn(place.ui)
+    const answer = await screen.findByRole("article", {
+      name: new RegExp(`^${place.answeredBy}, `),
+    })
+    expect(
+      await within(answer).findByText(/Reading checkout error logs/)
+    ).toBeVisible()
+  })
+
+  it("stops the run", async () => {
+    const api = serve(place, runOf(place))
+    const { user } = await renderSignedIn(place.ui)
+    await user.click(await screen.findByRole("button", { name: /^Stop/ }))
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs/r1/cancel")).toHaveLength(1)
+    )
+  })
+
+  it("shows a second message that waits for the run", async () => {
+    serve(place, runOf(place), {
+      queued_turn: fixture(componentSchemas.QueuedTurn, {
+        thread_id: null,
+        prompt: "And the cart?",
+        kind: "ask",
+        state: "waiting",
+        context: [],
+      }),
+    })
+    await renderSignedIn(place.ui)
+    const queued = await screen.findByRole("region", {
+      name: "Queued message",
+    })
+    expect(queued).toHaveTextContent("And the cart?")
+    expect(within(queued).getByRole("button", { name: "Remove" })).toBeVisible()
+  })
+
+  it("sends a message to this chat", async () => {
+    const api = serve(place)
+    const { user } = await renderSignedIn(place.ui)
+    await screen.findByText("Why is checkout slow?")
+    await user.type(await screen.findByRole("textbox"), "And the cart?{Enter}")
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs")[0]?.body).toMatchObject({
+        chat_id: "c1",
+        prompt: "And the cart?",
+      })
+    )
+  })
+
+  it("opens a reply in a thread without leaving the place", async () => {
+    serve(place)
+    await renderSignedIn(place.ui)
+    const reply = await screen.findByRole("link", { name: "Reply in thread" })
+    expect(must(reply.getAttribute("href"))).toContain(place.replyHref)
+  })
+
+  it("says that a run failed", async () => {
+    serve(
+      place,
+      runOf(place, {
+        state: "failed",
+        status: "failed",
+        can_cancel: false,
+        finished_at: "2026-11-25T14:01:00Z",
+        error: "The model did not answer.",
+      })
+    )
+    await renderSignedIn(place.ui)
+    expect(await screen.findByText("The model did not answer.")).toBeVisible()
+    expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull()
+  })
+})
+
+describe("An agent's own runs in the chat with it", () => {
+  const place = must(places[2])
+  const watcher = {
+    ...chatMessage().actor,
+    id: "a1",
+    name: "Checkout watcher",
+    label: "Checkout watcher",
+    agent: { kind: "custom" as const, name: "Checkout watcher", client: null },
+  }
+
+  function wake(id: string, minute: number, title: string) {
+    const runId = `run-${id}`
+    return chatMessage({
+      id,
+      chat_id: "feed1",
+      kind: "wake",
+      body: "Every hour",
+      actor: watcher,
+      created_at: `2026-11-25T14:${String(minute).padStart(2, "0")}:00Z`,
+      wake: {
+        trigger_id: "t1",
+        trigger_kind: "schedule",
+        trigger_text: "Every hour",
+        value: "",
+      },
+      automated: {
+        trigger: "schedule",
+        state: "succeeded",
+        result_hidden: false,
+      },
+      run: { id: runId, kind: "investigate", state: "succeeded" },
+      thread: {
+        replies: 0,
+        last_reply_at: null,
+        resolved_at: null,
+        queued_turn: null,
+        question: null,
+        digest: fixture(componentSchemas.ThreadDigest, {
+          v: 1,
+          root: "Every hour",
+          run: { id: runId, state: "succeeded", result_kind: "answer" },
+          answer: { title, leading_cause: "The deploy set a short timeout." },
+        }),
+      },
+    })
+  }
+
+  function runThread(id: string, quiet: boolean) {
+    return fixture(componentSchemas.CustomAgentRunThread, {
+      kind: "thread",
+      thread_id: id,
+      root_kind: "wake",
+      run: { id: `run-${id}`, state: "succeeded" },
+      finding: { title: "Checked", no_incident: quiet },
+      replies: 0,
+      question: null,
+    })
+  }
+
+  function serveRuns() {
+    return serve(
+      place,
+      null,
+      {},
+      {
+        "GET /chats/c1/messages": chatMessages([
+          wake("w4", 40, "The deploy broke payments"),
+          wake("w3", 30, "All fine again"),
+          wake("w2", 20, "All fine"),
+        ]),
+        "GET /custom-agents/a1/threads": {
+          threads: [
+            runThread("w4", false),
+            runThread("w3", true),
+            runThread("w2", true),
+          ],
+          next_cursor: null,
+        },
+      }
+    )
+  }
+
+  it("shows a run under its trigger with its result, and folds the ones that found nothing new", async () => {
+    serveRuns()
+    const { user } = await renderSignedIn(place.ui)
+    const fold = await screen.findByRole("button", {
+      name: "2 scheduled runs found nothing new",
+    })
+    const rows = screen.getAllByRole("article")
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent("Every hour")
+    expect(rows[0]).toHaveTextContent("The deploy set a short timeout.")
+    expect(
+      screen.getByRole("link", {
+        name: "Open thread: The deploy broke payments",
+      })
+    ).toHaveAttribute("href", "/agents/custom/a1?thread=w4&chat=feed1")
+    expect(screen.queryByRole("link", { name: "Reply in thread" })).toBeNull()
+    await user.click(fold)
+    expect(screen.getAllByRole("article")).toHaveLength(3)
+  })
+
+  it("asks about a run in this chat with the run as context", async () => {
+    const api = serveRuns()
+    const { user } = await renderSignedIn(<ChatPage chatId="c1" />)
+    await user.click(
+      await screen.findByRole("button", { name: "Ask about this" })
+    )
+    const chips = await screen.findByRole("list", { name: "Context" })
+    expect(chips).toHaveTextContent("The deploy broke payments")
+    const box = screen.getByRole("textbox")
+    expect(box).toHaveFocus()
+    await user.type(box, "Is it over?{Enter}")
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs")[0]?.body).toMatchObject({
+        chat_id: "c1",
+        prompt: "Is it over?",
+        context: [{ kind: "run", id: "run-w4" }],
+      })
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByText("The deploy broke payments", { selector: "li *" })
+      ).toBeNull()
+    )
+  })
+})

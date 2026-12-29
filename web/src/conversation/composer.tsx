@@ -678,7 +678,7 @@ function ComposerBox({
                   picker={recipientPicker(model, full)}
                   landing={model.landing}
                   onlyYou={
-                    full && model.landing !== null
+                    full && (model.landing !== null || model.responder.locked)
                       ? model.delivery.visibleTo === "me"
                       : null
                   }

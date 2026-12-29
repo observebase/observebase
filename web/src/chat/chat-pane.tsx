@@ -12,7 +12,7 @@ import { useRevisions } from "@/revisions/queries"
 
 import { useChat } from "./chats-queries"
 import { Conversation } from "./conversation"
-import { PanelChat } from "./panel-chat"
+import { ConversationBody } from "./conversation-body"
 import { threadWorking } from "./thread/thread-model"
 
 export function ChatPane({
@@ -60,12 +60,11 @@ export function ChatPane({
         ) : chat === undefined ? (
           <Skeleton aria-busy="true" className="h-24 rounded-card" />
         ) : (
-          <PanelChat
+          <ConversationBody
             key={chatId}
             chatId={chatId}
-            chat={chat}
+            size="panel"
             asks={request?.read_only !== true}
-            panel={null}
           />
         )}
       </div>

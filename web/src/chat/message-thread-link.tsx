@@ -14,7 +14,9 @@ type Props = {
   opensIn: ThreadOpensIn
   className?: string
   "aria-label"?: string
+  "aria-current"?: "true" | undefined
   title?: string
+  onClick?: () => void
   children?: ReactNode
 }
 
@@ -32,7 +34,7 @@ export function MessageThreadLink({
         <Link
           to="/agents/custom/$customAgentId"
           params={{ customAgentId: opensIn.customAgentId }}
-          search={{ thread: messageId }}
+          search={{ thread: messageId, chat: chatId }}
           {...rest}
         />
       )

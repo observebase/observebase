@@ -3,7 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { observationKeys } from "@/api/keys"
+import { AuthorMark } from "@/components/author-mark"
+import { RelativeTime } from "@/components/relative-time"
 import { Button } from "@/components/ui/button"
+import { markOf } from "@/lib/author"
 import { formatDate } from "@/lib/date-format"
 import { observebaseRequestQuery } from "@/observebase/queries"
 
@@ -29,6 +32,25 @@ function requestedCaption(
   return Number.isNaN(ms)
     ? `Requested by ${asker}`
     : `Requested by ${asker} · from the run at ${formatDate(ms, "HH:mm")}`
+}
+
+function isAnswerFromChat(block: Block): boolean {
+  return block.kind === "run" && block.created_by.run_id === null
+}
+
+function AnswerProposer({ block }: { block: Block }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+      <AuthorMark mark={markOf(block.created_by)} />
+      <span className="text-13 font-semibold text-foreground">
+        {block.created_by.label}
+      </span>
+      <span>proposes from their chat</span>
+      <span className="ml-auto">
+        <RelativeTime iso={block.created_at} />
+      </span>
+    </div>
+  )
 }
 
 export function RequestedBlock({
@@ -89,7 +111,11 @@ export function RequestedBlock({
 
   return (
     <div className="flex flex-col gap-3 rounded-card border border-dashed border-primary p-3">
-      <p className="text-xs text-muted-foreground">{caption}</p>
+      {isAnswerFromChat(block) ? (
+        <AnswerProposer block={block} />
+      ) : (
+        <p className="text-xs text-muted-foreground">{caption}</p>
+      )}
       {children}
       {canKeep || canDiscard ? (
         <div className="flex flex-wrap items-center gap-2">

@@ -101,7 +101,7 @@ func TestARunBlockNamesTheAgentOfItsRunWhereverTheBlockIsRead(t *testing.T) {
 	}
 }
 
-func TestARunBlockNamesAPrivateAgentOnlyToWhoMaySeeIt(t *testing.T) {
+func TestARunBlockNamesACustomAgentToEveryoneAndAnA2AAgentToWhoMaySeeIt(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -114,13 +114,13 @@ func TestARunBlockNamesAPrivateAgentOnlyToWhoMaySeeIt(t *testing.T) {
 
 	for _, c := range []struct {
 		bylineCase
-		generic string
+		outsider string
 	}{
-		{bylineCases[1], "Custom agent"},
+		{bylineCases[1], "Checkout watcher"},
 		{bylineCases[2], "A2A agent"},
 	} {
 		w.db.Exec(t, `UPDATE runs SET agent_id = $2 WHERE id = $1`, run, w.agentOfKind(t, ed, c.bylineCase))
-		for as, want := range map[string]string{"ed": c.wantName, "ad": c.wantName, "bo": c.generic} {
+		for as, want := range map[string]string{"ed": c.wantName, "ad": c.wantName, "bo": c.outsider} {
 			read := decode[struct {
 				Observation struct {
 					Blocks []struct {

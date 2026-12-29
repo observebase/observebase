@@ -60,6 +60,7 @@ type Props = {
   quote?: ReactNode
   panel?: PanelToggle | undefined
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
+  ask?: ((runId: string) => ReactNode) | undefined
   phoneBar?: boolean
   card?: {
     home: HTMLElement

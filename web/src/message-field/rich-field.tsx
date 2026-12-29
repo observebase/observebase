@@ -2,6 +2,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
   type RefObject,
 } from "react"
 import { history, historyKeymap, standardKeymap } from "@codemirror/commands"
@@ -143,9 +144,11 @@ export function RichField(
   const { field, value, marks, textClassName, heightClassName, fill } = props
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const accessPart = useRef(new Compartment())
-  const attributesPart = useRef(new Compartment())
-  const placeholderPart = useRef(new Compartment())
+  const [parts] = useState(() => ({
+    access: new Compartment(),
+    attributes: new Compartment(),
+    placeholder: new Compartment(),
+  }))
   const latest = useRef(props)
   useLayoutEffect(() => {
     latest.current = props
@@ -202,11 +205,9 @@ export function RichField(
           EditorView.lineWrapping,
           appearance,
           liveMarkdown,
-          accessPart.current.of(access(latest.current)),
-          attributesPart.current.of(contentAttributes(latest.current)),
-          placeholderPart.current.of(
-            placeholder(latest.current.placeholder ?? "")
-          ),
+          parts.access.of(access(latest.current)),
+          parts.attributes.of(contentAttributes(latest.current)),
+          parts.placeholder.of(placeholder(latest.current.placeholder ?? "")),
           EditorView.updateListener.of((update) => {
             const caret = update.state.selection.main.to
             if (update.docChanged) {
@@ -228,7 +229,7 @@ export function RichField(
       view.destroy()
       viewRef.current = null
     }
-  }, [])
+  }, [parts])
 
   useImperativeHandle<TextField | null, TextField | null>(
     field,
@@ -264,14 +265,14 @@ export function RichField(
   useLayoutEffect(() => {
     viewRef.current?.dispatch({
       effects: [
-        accessPart.current.reconfigure(access(latest.current)),
-        attributesPart.current.reconfigure(contentAttributes(latest.current)),
-        placeholderPart.current.reconfigure(
+        parts.access.reconfigure(access(latest.current)),
+        parts.attributes.reconfigure(contentAttributes(latest.current)),
+        parts.placeholder.reconfigure(
           placeholder(latest.current.placeholder ?? "")
         ),
       ],
     })
-  }, [attributeKey])
+  }, [attributeKey, parts])
 
   return (
     <div

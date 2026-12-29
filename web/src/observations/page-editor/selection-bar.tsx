@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -131,13 +132,16 @@ function OpenBar({
   const bar = usePlaceAbove(editor, selection)
   const [isLinking, setIsLinking] = useState(false)
 
+  const dismiss = useEffectEvent(onDismiss)
+  const leave = useEffectEvent(onLeave)
+
   useEffect(() => {
     const field = editor.view.dom
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault()
         event.stopPropagation()
-        onDismiss()
+        dismiss()
       }
       if (event.key === "F10" && event.altKey) {
         event.preventDefault()
@@ -146,17 +150,17 @@ function OpenBar({
     }
     field.addEventListener("keydown", onKey)
     return () => field.removeEventListener("keydown", onKey)
-  }, [editor, bar, onDismiss])
+  }, [editor, bar])
 
   useEffect(() => {
     const onFocus = ({ target }: FocusEvent) => {
       if (!(target instanceof Node)) return
       if (editor.view.dom.contains(target)) return
-      if (bar.current?.contains(target) !== true) onLeave()
+      if (bar.current?.contains(target) !== true) leave()
     }
     document.addEventListener("focusin", onFocus)
     return () => document.removeEventListener("focusin", onFocus)
-  }, [editor, bar, onLeave])
+  }, [editor, bar])
 
   async function openSpot(tool: DraftTool) {
     const words = await wordsOnBlock(page)

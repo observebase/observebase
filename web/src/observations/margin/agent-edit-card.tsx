@@ -15,6 +15,14 @@ import {
 import { useMarginHost } from "./margin-context"
 import { NoteByline } from "./note-byline"
 
+function askerName(
+  askedBy: AgentEdit["askedBy"],
+  readerId: string
+): string | null {
+  if (askedBy === null) return null
+  return askedBy.id === readerId ? "you" : askedBy.name
+}
+
 export function AgentEditCard({
   edit,
   block,
@@ -27,8 +35,7 @@ export function AgentEditCard({
   const undo = useUndoAgentEdit(block.observation_id)
   const { version, before, askedBy } = edit
   const runId = version.author.run_id ?? ""
-  const asker =
-    askedBy === null ? null : askedBy.id === principal.id ? "you" : askedBy.name
+  const asker = askerName(askedBy, principal.id)
   const isNew = before.kind === "nothing"
   const mayUndo =
     mayChangePage &&

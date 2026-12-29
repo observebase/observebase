@@ -28,8 +28,9 @@ export function keyBlockOf<T extends Placed>(
   candidates: readonly (string | null | undefined)[],
   takes: (block: T) => boolean
 ): T | undefined {
+  const blocksById = new Map(blocks.map((block) => [block.id, block]))
   for (const id of candidates) {
-    const block = blocks.find((each) => each.id === id)
+    const block = id == null ? undefined : blocksById.get(id)
     if (block !== undefined && takes(block)) return block
   }
   return undefined

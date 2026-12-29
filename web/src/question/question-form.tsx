@@ -115,6 +115,7 @@ function OneClickOptions({
   labelledBy: string
   onPick: (label: string) => void
 }) {
+  const picked = new Set(draft.picked)
   return (
     <div
       role="group"
@@ -129,7 +130,7 @@ function OneClickOptions({
           className={cn(
             rowClass,
             focusRing,
-            rowState(draft.picked.includes(option.label))
+            rowState(picked.has(option.label))
           )}
         >
           <OptionWords option={option} />
@@ -192,6 +193,7 @@ function CheckboxOptions({
   ...field
 }: FieldProps & { labelledBy: string }) {
   const { item, draft, onDraft } = field
+  const picked = new Set(draft.picked)
   return (
     <div
       role="group"
@@ -199,7 +201,7 @@ function CheckboxOptions({
       className="flex flex-col gap-1.5"
     >
       {item.options.map((option) => {
-        const selected = !draft.decided && draft.picked.includes(option.label)
+        const selected = !draft.decided && picked.has(option.label)
         return (
           <label
             key={option.label}
@@ -225,6 +227,73 @@ function CheckboxOptions({
           />
         }
       />
+    </div>
+  )
+}
+
+function FormButtons({
+  at,
+  count,
+  decided,
+  sends,
+  onDecide,
+  onGoTo,
+  onSend,
+}: {
+  at: number
+  count: number
+  decided: boolean
+  sends: boolean
+  onDecide: () => void
+  onGoTo: (index: number) => void
+  onSend: () => void
+}) {
+  const several = count > 1
+  const last = at === count - 1
+  return (
+    <div className="flex items-center gap-1.5">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="-ml-2.5 text-muted-foreground narrow:h-11"
+        aria-pressed={several ? decided : undefined}
+        onClick={onDecide}
+      >
+        {decideWords}
+      </Button>
+      <span className="ml-auto" />
+      {several && at > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="narrow:h-11"
+          onClick={() => onGoTo(at - 1)}
+        >
+          Back
+        </Button>
+      ) : null}
+      {several && !last ? (
+        <Button
+          type="button"
+          size="sm"
+          className="narrow:h-11"
+          onClick={() => onGoTo(at + 1)}
+        >
+          Next
+        </Button>
+      ) : null}
+      {sends ? (
+        <Button
+          type="button"
+          size="sm"
+          className="narrow:h-11"
+          onClick={onSend}
+        >
+          {several ? "Send answers" : "Send answer"}
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -381,50 +450,15 @@ export function QuestionForm({
           {note}
         </p>
       )}
-      <div className="flex items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-2.5 text-muted-foreground narrow:h-11"
-          aria-pressed={several ? draft.decided : undefined}
-          onClick={decide}
-        >
-          {decideWords}
-        </Button>
-        <span className="ml-auto" />
-        {several && at > 0 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="narrow:h-11"
-            onClick={() => goTo(at - 1)}
-          >
-            Back
-          </Button>
-        ) : null}
-        {several && !last ? (
-          <Button
-            type="button"
-            size="sm"
-            className="narrow:h-11"
-            onClick={() => goTo(at + 1)}
-          >
-            Next
-          </Button>
-        ) : null}
-        {sends ? (
-          <Button
-            type="button"
-            size="sm"
-            className="narrow:h-11"
-            onClick={send}
-          >
-            {several ? "Send answers" : "Send answer"}
-          </Button>
-        ) : null}
-      </div>
+      <FormButtons
+        at={at}
+        count={questions.length}
+        decided={draft.decided}
+        sends={sends}
+        onDecide={decide}
+        onGoTo={goTo}
+        onSend={send}
+      />
     </div>
   )
 }

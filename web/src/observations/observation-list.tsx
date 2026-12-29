@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
+import { useQuery, type UseQueryResult } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { EllipsisIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
@@ -98,23 +106,26 @@ function TitleSearch({
   onSearch: (q: string) => void
 }) {
   const [text, setText] = useState(value)
-  const emitted = useRef(value)
+  const [emitted, setEmitted] = useState(value)
+  const [shownValue, setShownValue] = useState(value)
+  if (value !== shownValue) {
+    setShownValue(value)
+    if (value !== emitted) {
+      setEmitted(value)
+      setText(value)
+    }
+  }
   const typed = text.trim()
-
-  useEffect(() => {
-    if (value === emitted.current) return
-    emitted.current = value
-    setText(value)
-  }, [value])
+  const search = useEffectEvent(onSearch)
 
   useEffect(() => {
     if (typed === value) return
     const timer = setTimeout(() => {
-      emitted.current = typed
-      onSearch(typed)
+      setEmitted(typed)
+      search(typed)
     }, searchDelayMs)
     return () => clearTimeout(timer)
-  }, [typed, value, onSearch])
+  }, [typed, value])
 
   return (
     <label className="flex h-8 w-[260px] max-w-full items-center gap-2 rounded-control border bg-background px-2.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
@@ -135,8 +146,184 @@ function TitleSearch({
   )
 }
 
-export function ObservationList({ view, creating, onChange }: Props) {
-  const newButton = useRef<HTMLButtonElement>(null)
+function ListFilters({
+  view,
+  onChange,
+}: {
+  view: ObservationListView
+  onChange: (next: Partial<ObservationListView>) => void
+}) {
+  return (
+    <>
+      <Tabs
+        value={view.state}
+        onValueChange={(next) => {
+          if (isStateFilter(next)) onChange({ state: next })
+        }}
+      >
+        <TabsList aria-label="State">
+          {stateItems.map((item) => (
+            <TabsTrigger key={item.value} value={item.value}>
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <TitleSearch value={view.q} onSearch={(q) => onChange({ q })} />
+      <Button
+        variant="outline"
+        aria-pressed={view.mine}
+        className={view.mine ? "border-primary text-primary" : undefined}
+        onClick={() => onChange({ mine: !view.mine })}
+      >
+        Opened by me
+      </Button>
+      <Select
+        items={sortChoices}
+        value={sortValue(view)}
+        onValueChange={(next) => {
+          const choice = sortChoices.find((c) => c.value === next)
+          if (choice !== undefined) {
+            onChange({ sort: choice.sort, order: choice.order })
+          }
+        }}
+      >
+        <SelectTrigger size="sm" aria-label="Sort observations">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="start">
+          {sortChoices.map((choice) => (
+            <SelectItem key={choice.value} value={choice.value}>
+              {choice.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  )
+}
+
+function SelectionActions({
+  chosen,
+  onResolve,
+  onDelete,
+  onClear,
+}: {
+  chosen: readonly Observation[]
+  onResolve: (targets: readonly Observation[]) => void
+  onDelete: (targets: readonly Observation[]) => void
+  onClear: () => void
+}) {
+  const resolvable = chosen.filter((o) => mayDo(o, "resolve"))
+  const deletable = chosen.filter((o) => mayDo(o, "delete"))
+  return (
+    <div
+      role="group"
+      aria-label="Selected observations"
+      className="ml-auto flex flex-wrap items-center gap-2 text-13"
+    >
+      <span className="font-medium tabular-nums">{chosen.length} selected</span>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={resolvable.length === 0}
+        onClick={() => onResolve(resolvable)}
+      >
+        Resolve {resolvable.length}
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={deletable.length === 0}
+        onClick={() => onDelete(deletable)}
+      >
+        <Trash2Icon aria-hidden="true" />
+        Delete {deletable.length}
+      </Button>
+      <Button variant="ghost" size="sm" onClick={onClear}>
+        Clear selection
+      </Button>
+    </div>
+  )
+}
+
+function NothingListed({
+  reason,
+  newObservation,
+  onClearFilters,
+}: {
+  reason: ReturnType<typeof emptyReason>
+  newObservation: ReactNode
+  onClearFilters: () => void
+}) {
+  if (reason === "search") {
+    return (
+      <EmptyState
+        framed
+        title="No observations match these filters."
+        action={
+          <Button variant="ghost" size="sm" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        }
+      />
+    )
+  }
+  if (reason === "resolved") {
+    return <EmptyState framed title="No resolved observations yet." />
+  }
+  return (
+    <EmptyState framed title="No observations yet" action={newObservation} />
+  )
+}
+
+function useSelection(viewKey: string) {
+  const [selection, setSelection] = useState<{
+    key: string
+    ids: ReadonlySet<string>
+  }>({ key: viewKey, ids: new Set() })
+  const selected = selection.key === viewKey ? selection.ids : noneSelected
+  const setSelected = useCallback(
+    (next: ReadonlySet<string>) => setSelection({ key: viewKey, ids: next }),
+    [viewKey]
+  )
+  const toggle = useCallback(
+    (id: string, on: boolean) => {
+      const next = new Set(selected)
+      if (on) next.add(id)
+      else next.delete(id)
+      setSelected(next)
+    },
+    [selected, setSelected]
+  )
+
+  function forget(ids: readonly string[]) {
+    const next = new Set(selected)
+    for (const id of ids) next.delete(id)
+    setSelected(next)
+  }
+
+  return { selected, setSelected, toggle, forget }
+}
+
+function useReopenRow() {
+  const { mutate } = useReopenObservationRow()
+  return useCallback(
+    (observation: Observation) => {
+      mutate(observation.id, {
+        onError: (error) =>
+          toast.error(
+            error instanceof Error && error.message !== ""
+              ? error.message
+              : "It could not be reopened. Try again."
+          ),
+      })
+    },
+    [mutate]
+  )
+}
+
+function useListPage(view: ObservationListView) {
   const list = useQuery(
     observationsPageQuery({
       ...(view.state === "all" ? {} : { state: view.state }),
@@ -148,33 +335,60 @@ export function ObservationList({ view, creating, onChange }: Props) {
       size: view.size,
     })
   )
-  const folderResult = useQuery(foldersQuery())
   const items = list.data?.observations ?? emptyList
   const total = list.data?.total_count ?? 0
   const settled = list.data !== undefined && !list.isPlaceholderData
   const pageCount = pageCountOf(total, view.size)
   const clampTo = settled && view.page > pageCount ? pageCount : null
+  return { list, items, total, clampTo }
+}
+
+function UnreadList({ list }: { list: UseQueryResult }) {
+  return list.isError ? (
+    <LoadProblem
+      title={couldNotLoad("observations")}
+      detail={loadProblemText(list.error)}
+      retrying={list.isFetching}
+      onRetry={() => void list.refetch()}
+    />
+  ) : (
+    <ObservationSkeleton />
+  )
+}
+
+function FoldersProblem({
+  folders,
+}: {
+  folders: UseQueryResult<readonly Folder[]>
+}) {
+  return (
+    <div className="mb-3">
+      <LoadProblem
+        title={couldNotLoad("folders")}
+        detail={loadProblemText(folders.error)}
+        retrying={folders.isFetching}
+        onRetry={() => void folders.refetch()}
+      />
+    </div>
+  )
+}
+
+export function ObservationList({ view, creating, onChange }: Props) {
+  const newButton = useRef<HTMLButtonElement>(null)
+  const { list, items, total, clampTo } = useListPage(view)
+  const folderResult = useQuery(foldersQuery())
   const folderOf = useMemo(
     () => new Map((folderResult.data ?? []).map((f) => [f.id, f])),
     [folderResult.data]
   )
-  const reason = emptyReason(view)
-
-  const viewKey = JSON.stringify(view)
-  const [selection, setSelection] = useState<{
-    key: string
-    ids: ReadonlySet<string>
-  }>({ key: viewKey, ids: new Set() })
-  const selected = selection.key === viewKey ? selection.ids : noneSelected
-  const setSelected = useCallback(
-    (next: ReadonlySet<string>) => setSelection({ key: viewKey, ids: next }),
-    [viewKey]
+  const { selected, setSelected, toggle, forget } = useSelection(
+    JSON.stringify(view)
   )
   const [deleting, setDeleting] = useState<readonly Observation[] | null>(null)
   const [resolving, setResolving] = useState<readonly Observation[] | null>(
     null
   )
-  const reopen = useReopenObservationRow()
+  const reopenRow = useReopenRow()
 
   const shown = useMemo(() => new Set(items.map((o) => o.id)), [items])
   const rows = useMemo<Row[]>(
@@ -194,36 +408,6 @@ export function ObservationList({ view, creating, onChange }: Props) {
     onChange({ ...view, page: 1, ...next }, creating)
   }
 
-  const toggle = useCallback(
-    (id: string, on: boolean) => {
-      const next = new Set(selected)
-      if (on) next.add(id)
-      else next.delete(id)
-      setSelected(next)
-    },
-    [selected, setSelected]
-  )
-
-  function forget(ids: readonly string[]) {
-    const next = new Set(selected)
-    for (const id of ids) next.delete(id)
-    setSelected(next)
-  }
-
-  const { mutate: reopenMutate } = reopen
-  const reopenRow = useCallback(
-    (observation: Observation) => {
-      reopenMutate(observation.id, {
-        onError: (error) =>
-          toast.error(
-            error instanceof Error && error.message !== ""
-              ? error.message
-              : "It could not be reopened. Try again."
-          ),
-      })
-    },
-    [reopenMutate]
-  )
   const selectPage = useCallback(
     (on: boolean) => setSelected(on ? new Set(shown) : new Set()),
     [setSelected, shown]
@@ -239,9 +423,6 @@ export function ObservationList({ view, creating, onChange }: Props) {
 
   const allShown = items.length > 0 && items.every((o) => selected.has(o.id))
   const someShown = items.some((o) => selected.has(o.id))
-  const resolvable = chosen.filter((o) => mayDo(o, "resolve"))
-  const deletable = chosen.filter((o) => mayDo(o, "delete"))
-
   const columns = useMemo(
     () =>
       observationColumns({
@@ -279,141 +460,28 @@ export function ObservationList({ view, creating, onChange }: Props) {
     <>
       <PageHeader title="Observations" actions={newObservation} />
       <FilterToolbar label="Observation filters">
-        <Tabs
-          value={view.state}
-          onValueChange={(next) => {
-            if (isStateFilter(next)) change({ state: next })
-          }}
-        >
-          <TabsList aria-label="State">
-            {stateItems.map((item) => (
-              <TabsTrigger key={item.value} value={item.value}>
-                {item.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <TitleSearch value={view.q} onSearch={(q) => change({ q })} />
-        <Button
-          variant="outline"
-          aria-pressed={view.mine}
-          className={view.mine ? "border-primary text-primary" : undefined}
-          onClick={() => change({ mine: !view.mine })}
-        >
-          Opened by me
-        </Button>
-        <Select
-          items={sortChoices}
-          value={sortValue(view)}
-          onValueChange={(next) => {
-            const choice = sortChoices.find((c) => c.value === next)
-            if (choice !== undefined) {
-              change({ sort: choice.sort, order: choice.order })
-            }
-          }}
-        >
-          <SelectTrigger size="sm" aria-label="Sort observations">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="start">
-            {sortChoices.map((choice) => (
-              <SelectItem key={choice.value} value={choice.value}>
-                {choice.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ListFilters view={view} onChange={change} />
         {chosen.length === 0 ? null : (
-          <div
-            role="group"
-            aria-label="Selected observations"
-            className="ml-auto flex flex-wrap items-center gap-2 text-13"
-          >
-            <span className="font-medium tabular-nums">
-              {chosen.length} selected
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={resolvable.length === 0}
-              onClick={() => setResolving(resolvable)}
-            >
-              Resolve {resolvable.length}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={deletable.length === 0}
-              onClick={() => setDeleting(deletable)}
-            >
-              <Trash2Icon aria-hidden="true" />
-              Delete {deletable.length}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelected(new Set())}
-            >
-              Clear selection
-            </Button>
-          </div>
+          <SelectionActions
+            chosen={chosen}
+            onResolve={setResolving}
+            onDelete={setDeleting}
+            onClear={() => setSelected(new Set())}
+          />
         )}
       </FilterToolbar>
-      {list.isError && list.data === undefined ? (
-        <LoadProblem
-          title={couldNotLoad("observations")}
-          detail={loadProblemText(list.error)}
-          retrying={list.isFetching}
-          onRetry={() => void list.refetch()}
-        />
-      ) : list.data === undefined ? (
-        <ObservationSkeleton />
+      {list.data === undefined ? (
+        <UnreadList list={list} />
       ) : items.length === 0 && clampTo === null ? (
-        reason === "search" ? (
-          <EmptyState
-            framed
-            title="No observations match these filters."
-            action={
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  onChange(
-                    {
-                      ...view,
-                      state: "open",
-                      q: "",
-                      mine: false,
-                      page: 1,
-                    },
-                    creating
-                  )
-                }
-              >
-                Clear filters
-              </Button>
-            }
-          />
-        ) : reason === "resolved" ? (
-          <EmptyState framed title="No resolved observations yet." />
-        ) : (
-          <EmptyState
-            framed
-            title="No observations yet"
-            action={newObservation}
-          />
-        )
+        <NothingListed
+          reason={emptyReason(view)}
+          newObservation={newObservation}
+          onClearFilters={() => change({ state: "open", q: "", mine: false })}
+        />
       ) : (
         <>
           {folderResult.isError ? (
-            <div className="mb-3">
-              <LoadProblem
-                title={couldNotLoad("folders")}
-                detail={loadProblemText(folderResult.error)}
-                retrying={folderResult.isFetching}
-                onRetry={() => void folderResult.refetch()}
-              />
-            </div>
+            <FoldersProblem folders={folderResult} />
           ) : null}
           <DataGrid
             label={tableLabel}

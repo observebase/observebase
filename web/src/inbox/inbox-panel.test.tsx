@@ -347,6 +347,20 @@ describe("InboxPanel", () => {
     ).toBeInTheDocument()
   })
 
+  it("does not call a linked item gone once it was shown", async () => {
+    const items = [mention]
+    serveInbox(items)
+    act(() => useInboxPanelStore.getState().show({ item: 5 }))
+    renderAuthed(<InboxPanel />)
+    await screen.findByRole("link", { name: /mentioned you on Outage/ })
+    items.pop()
+    act(() => useInboxPanelStore.getState().setView("mentions"))
+    expect(
+      await screen.findByText("No mentions or replies.")
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/not in this list any more/)).toBeNull()
+  })
+
   it("switches views and filters and explains empty lists", async () => {
     const api = serveInbox([], 0)
     act(() => useInboxPanelStore.getState().show())

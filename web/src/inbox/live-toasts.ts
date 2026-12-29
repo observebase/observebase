@@ -1,3 +1,5 @@
+import { chatPath } from "@/lib/links"
+
 import type { InboxItem } from "./inbox-item"
 
 const maxLiveToasts = 3
@@ -24,13 +26,29 @@ export function gateLiveToasts(
   return { seen, fresh: !hidden && newest > seen }
 }
 
+export type Screen = {
+  path: string
+  showsThread: (threadId: string) => boolean
+}
+
+function isOnScreen(item: InboxItem, { path, showsThread }: Screen): boolean {
+  if (item.thread_id !== null && showsThread(item.thread_id)) return true
+  if (item.target.kind !== "run" || item.chat_id === null) return false
+  const chat = chatPath(item.chat_id)
+  return path === chat || path.startsWith(`${chat}/`)
+}
+
 export function planLiveToasts(
   items: readonly InboxItem[],
-  seen: number
+  seen: number,
+  screen: Screen
 ): LiveToastPlan {
   const next = items.reduce((top, item) => Math.max(top, item.seq), seen)
   const fresh = items
-    .filter((item) => item.seq > seen && item.reason !== null)
+    .filter(
+      (item) =>
+        item.seq > seen && item.reason !== null && !isOnScreen(item, screen)
+    )
     .sort((a, b) => a.seq - b.seq)
   if (fresh.length > maxLiveToasts) {
     return { seen: next, items: [], overflow: fresh.length }

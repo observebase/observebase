@@ -37,6 +37,16 @@
   }
 }
 
+@keyframes point-out {
+  from {
+    background-color: var(--color-accent);
+  }
+}
+
+@utility point-out {
+  animation: point-out 1.2s ease-out 1.2s backwards;
+}
+
 @utility appear-late {
   animation: appear-late 1ms 250ms backwards;
 }
@@ -167,6 +177,7 @@
 }
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #0d0d12;
   --card: #ffffff;
@@ -263,6 +274,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: #131417;
   --foreground: #ececf1;
   --card: #1a1b1f;

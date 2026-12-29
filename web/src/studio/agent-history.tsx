@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { loadProblemText, problemText } from "@/api/errors"
@@ -13,7 +12,6 @@ import { datasourcesQuery } from "@/datasources/queries"
 import { foldersQuery } from "@/folders/queries"
 import { markOfAuthor } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
-import { runLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { useModelCatalogue } from "@/observebase/queries"
 import { usersQuery } from "@/users/queries"
@@ -84,7 +82,6 @@ function Entry({
   markId,
   at,
   how,
-  runId,
   rows,
   onRestore,
 }: {
@@ -95,7 +92,6 @@ function Entry({
   markId: string
   at: string
   how: string | null
-  runId: CustomAgentVersion["run_id"]
   rows: readonly VersionRow[]
   onRestore?: (() => void) | undefined
 }) {
@@ -132,14 +128,6 @@ function Entry({
           >
             Restore
           </Button>
-        )}
-        {runId === null ? null : (
-          <Link
-            {...runLink(runId)}
-            className="rounded-chip text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Open run
-          </Link>
         )}
       </div>
       {rows.map((row) => (
@@ -205,7 +193,6 @@ function HistoryBody({ agent }: { agent: CustomAgent }) {
             markId={version.actor.id}
             at={version.at}
             how={howWords(version)}
-            runId={version.run_id}
             rows={
               version.before === null
                 ? [{ mark: "+", text: "Created" }]

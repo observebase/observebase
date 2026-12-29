@@ -1,0 +1,61 @@
+import { useState } from "react"
+import { screen } from "@testing-library/react"
+import { expect, it, vi } from "vitest"
+
+import { componentSchemas } from "@/api/schema.zod.gen"
+import { fixture } from "@/test/api-fixtures"
+import { renderAuthed } from "@/test/authed-render"
+
+import { QueuedTurnRow } from "./queued-row"
+
+const queued = fixture(componentSchemas.QueuedTurn, {
+  thread_id: null,
+  prompt: "And the cart?",
+  kind: "ask",
+  state: "waiting",
+  context: [],
+})
+
+function Row({ onHandBack }: { onHandBack: (text: string) => void }) {
+  const [waits, setWaits] = useState(true)
+  return (
+    <>
+      <button onMouseDown={() => setWaits(false)}>Start it</button>
+      {waits ? (
+        <QueuedTurnRow
+          chatId="c1"
+          queued={queued}
+          onHandBack={onHandBack}
+          sendNow={<button>Send now</button>}
+        />
+      ) : null}
+    </>
+  )
+}
+
+it("hands over an unsaved edit when the message starts", async () => {
+  const onHandBack = vi.fn()
+  const { user } = renderAuthed(<Row onHandBack={onHandBack} />)
+  await user.click(await screen.findByRole("button", { name: "Edit" }))
+  await user.keyboard(" With counts")
+  await user.click(screen.getByRole("button", { name: "Start it" }))
+  expect(onHandBack.mock.calls).toEqual([["And the cart? With counts"]])
+})
+
+it("drops an edit that the person cancels", async () => {
+  const onHandBack = vi.fn()
+  const { user } = renderAuthed(<Row onHandBack={onHandBack} />)
+  await user.click(await screen.findByRole("button", { name: "Edit" }))
+  await user.keyboard(" With counts")
+  await user.click(screen.getByRole("button", { name: "Cancel" }))
+  await user.click(screen.getByRole("button", { name: "Start it" }))
+  expect(onHandBack).not.toHaveBeenCalled()
+})
+
+it("gives the message box the focus back after Send now", async () => {
+  const onHandBack = vi.fn()
+  const { user } = renderAuthed(<Row onHandBack={onHandBack} />)
+  await user.click(await screen.findByRole("button", { name: "Send now" }))
+  await user.click(screen.getByRole("button", { name: "Start it" }))
+  expect(onHandBack.mock.calls).toEqual([[""]])
+})

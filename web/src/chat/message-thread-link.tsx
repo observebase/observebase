@@ -7,6 +7,7 @@ export type ThreadOpensIn =
   | { kind: "chat" }
   | { kind: "agent"; customAgentId: string }
   | { kind: "dashboard" }
+  | { kind: "explorer" }
 
 type Props = {
   chatId: string
@@ -39,6 +40,14 @@ export function MessageThreadLink({
             thread: messageId,
             chat: chatId,
           })}
+          {...rest}
+        />
+      )
+    case "explorer":
+      return (
+        <Link
+          to="."
+          search={(prev) => ({ ...prev, chat: chatId, thread: messageId })}
           {...rest}
         />
       )

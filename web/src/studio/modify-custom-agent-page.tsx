@@ -18,7 +18,12 @@ import { SidePanel } from "@/shell/side-panel"
 import { ChangeCard } from "./change-card"
 import { DescribeComposer } from "./describe-composer"
 import { versionConflictCode } from "./describe-state"
-import { Drafting, Request } from "./describe-transcript"
+import {
+  Drafting,
+  ObserverSays,
+  Request,
+  replyText,
+} from "./describe-transcript"
 import {
   customAgentProblems,
   customAgentQuery,
@@ -165,8 +170,13 @@ export function ModifyBody({
           What should change?
         </h2>
       ) : null}
-      {turns.map((turn) => (
-        <Request key={turn.draft.number} text={turn.request} />
+      {turns.map((turn, index) => (
+        <div key={turn.draft.number} className="flex flex-col gap-3">
+          <Request text={turn.request} />
+          <ObserverSays at={turn.at}>
+            {replyText(turn.draft, index === 0, turn.backtest)}
+          </ObserverSays>
+        </div>
       ))}
       {session.resumed === null ? null : <Request text={session.resumed} />}
       {session.stale ? (

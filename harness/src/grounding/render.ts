@@ -44,7 +44,7 @@ export class Ledger {
 
   render(text: string): { text: string; problems: Problem[] } {
     const problems: Problem[] = []
-    const out = text.replace(placeholder(), (match) => {
+    const out = text.replace(placeholder(), (match, ...groups) => {
       const c = at(citations(match), 0)
       const f = this.fact(c.id)
       if (!f) {
@@ -55,16 +55,28 @@ export class Ledger {
         })
         return unreadMarker
       }
-      const shown = format(f, c.options)
-      if ("error" in shown) {
-        problems.push({ kind: kinds.fact, text: c.text, fix: shown.error })
+      const figure = shown(f, c.options)
+      if ("error" in figure) {
+        problems.push({ kind: kinds.fact, text: c.text, fix: figure.error })
         const plain = format(f, [])
         return "text" in plain ? plain.text : ""
       }
-      return shown.text
+      const offset = groups.find((group) => typeof group === "number") ?? 0
+      return startsWithUnit(text.slice(offset + match.length), figure.unit)
+        ? figure.text.slice(0, -figure.unit.length).trimEnd()
+        : figure.text
     })
     return { text: out, problems }
   }
+}
+
+function startsWithUnit(text: string, unit: string): boolean {
+  const next = text.trimStart()
+  return (
+    unit !== "" &&
+    next.startsWith(unit) &&
+    !/^[\p{L}\p{N}]/u.test(next.slice(unit.length))
+  )
 }
 
 export function render(

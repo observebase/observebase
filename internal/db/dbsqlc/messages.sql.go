@@ -164,14 +164,16 @@ func (q *Queries) InsertChatTurnMessage(ctx context.Context, arg InsertChatTurnM
 
 const insertRunReplyMessage = `-- name: InsertRunReplyMessage :one
 WITH posted AS (
-INSERT INTO messages (id, conversation_id, thread_id, kind, state, run_id, author_kind, author_id, author_name, origin, origin_client, body, created_at)
+INSERT INTO messages (id, conversation_id, thread_id, kind, state, run_id, author_kind, author_id, author_name, origin, origin_client, body, refs, created_at)
 SELECT $1::uuid, $2::uuid, $3::uuid, 'run', 'sent', $4::uuid, $5::text, $6::uuid, $7::text,
-  $8::text, $9::text, $10::text, clock_timestamp()
-WHERE NOT EXISTS (
+  $8::text, $9::text, $10::text,
+  CASE WHEN $3::uuid IS NULL AND r.input ? 'reply_thread_title' THEN jsonb_build_object('thread_title', r.input -> 'reply_thread_title') ELSE '{}'::jsonb END,
+  clock_timestamp()
+FROM runs r
+WHERE r.id = $4::uuid AND NOT EXISTS (
     SELECT 1 FROM messages WHERE run_id = $4::uuid AND kind = 'run'
       AND conversation_id = $2::uuid AND thread_id IS NOT DISTINCT FROM $3::uuid
   )
-  AND EXISTS (SELECT 1 FROM runs WHERE id = $4::uuid)
 RETURNING run_id, thread_id, created_at
 ), replied AS (
   UPDATE runs r SET thread_replied_at = p.created_at
@@ -288,6 +290,35 @@ func (q *Queries) InsertThreadMessage(ctx context.Context, arg InsertThreadMessa
 	var created_at pgtype.Timestamptz
 	err := row.Scan(&created_at)
 	return created_at, err
+}
+
+const insertThreadOpener = `-- name: InsertThreadOpener :one
+INSERT INTO messages (id, conversation_id, kind, state, author_kind, author_id, author_name, body, refs, created_at)
+SELECT gen_random_uuid(), m.conversation_id, 'message', 'sent', 'agent', $1::uuid, $2::text, $3::text, jsonb_build_object('opens_thread', m.id), clock_timestamp()
+FROM messages m
+JOIN conversations c ON c.id = m.conversation_id AND c.visibility = 'private'
+WHERE m.id = $4::uuid AND m.thread_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation_id AND x.thread_id IS NULL AND x.refs ->> 'opens_thread' = m.id::text)
+RETURNING id
+`
+
+type InsertThreadOpenerParams struct {
+	AgentID   pgtype.UUID
+	AgentName string
+	Body      string
+	ThreadID  pgtype.UUID
+}
+
+func (q *Queries) InsertThreadOpener(ctx context.Context, arg InsertThreadOpenerParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertThreadOpener,
+		arg.AgentID,
+		arg.AgentName,
+		arg.Body,
+		arg.ThreadID,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertThreadResult = `-- name: InsertThreadResult :exec
@@ -746,6 +777,20 @@ func (q *Queries) SetThreadRootStatus(ctx context.Context, arg SetThreadRootStat
 	return id, err
 }
 
+const setThreadTitle = `-- name: SetThreadTitle :exec
+UPDATE messages SET refs = refs || jsonb_build_object('thread_title', $1::text) WHERE id = $2::uuid
+`
+
+type SetThreadTitleParams struct {
+	Title    string
+	ThreadID pgtype.UUID
+}
+
+func (q *Queries) SetThreadTitle(ctx context.Context, arg SetThreadTitleParams) error {
+	_, err := q.db.Exec(ctx, setThreadTitle, arg.Title, arg.ThreadID)
+	return err
+}
+
 const threadMessageIDByClient = `-- name: ThreadMessageIDByClient :one
 SELECT m.id FROM messages m
 JOIN conversations v ON v.workspace_id = m.workspace_id AND v.id = m.conversation_id
@@ -851,21 +896,23 @@ func (q *Queries) UpdateRerunAnswerMessage(ctx context.Context, arg UpdateRerunA
 }
 
 const updateThreadResult = `-- name: UpdateThreadResult :exec
-UPDATE messages SET run_id = $1::uuid, body = $2::text, refs = $3::jsonb WHERE id = $4::uuid
+UPDATE messages SET body = $1::text, refs = $2::jsonb, run_id = $3::uuid,
+  created_at = CASE WHEN run_id IS DISTINCT FROM $3::uuid THEN clock_timestamp() ELSE created_at END
+WHERE id = $4::uuid
 `
 
 type UpdateThreadResultParams struct {
-	RunID pgtype.UUID
 	Body  string
 	Refs  []byte
+	RunID pgtype.UUID
 	ID    pgtype.UUID
 }
 
 func (q *Queries) UpdateThreadResult(ctx context.Context, arg UpdateThreadResultParams) error {
 	_, err := q.db.Exec(ctx, updateThreadResult,
-		arg.RunID,
 		arg.Body,
 		arg.Refs,
+		arg.RunID,
 		arg.ID,
 	)
 	return err

@@ -28,7 +28,7 @@ export function ArchivedChatMenu({
     unarchive.mutate(undefined, {
       onSuccess: () => {
         toast.success(`Unarchived ${chat.title}`)
-        afterUnarchive.current?.focus()
+        afterUnarchive.current?.focus({ preventScroll: true })
       },
       onError: (error) =>
         toast.error(

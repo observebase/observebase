@@ -1,6 +1,7 @@
 {
   "chats": [
     {
+      "archived": false,
       "created_at": "<time>",
       "dashboard_id": "4ca0a321-6a8b-4123-a889-9b901b979994",
       "dashboard_title": "Checkout",
@@ -37,6 +38,7 @@
         "id": "4ca0a321-6a8b-4123-a889-9b901b979994",
         "kind": "dashboard"
       },
+      "subject_title": "Checkout",
       "threads": {
         "open": 0,
         "resolved": 0,

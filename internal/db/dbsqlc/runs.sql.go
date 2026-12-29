@@ -2459,6 +2459,25 @@ func (q *Queries) MarkRunReadRestricted(ctx context.Context, id pgtype.UUID) (in
 	return result.RowsAffected(), nil
 }
 
+const nameThreadOfReply = `-- name: NameThreadOfReply :execrows
+UPDATE runs SET input = input || jsonb_build_object('reply_thread_title', $1::text)
+WHERE id = $2 AND state = 'running' AND claim_epoch = $3 AND cancel_requested_at IS NULL
+`
+
+type NameThreadOfReplyParams struct {
+	Title      string
+	ID         pgtype.UUID
+	ClaimEpoch int32
+}
+
+func (q *Queries) NameThreadOfReply(ctx context.Context, arg NameThreadOfReplyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, nameThreadOfReply, arg.Title, arg.ID, arg.ClaimEpoch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const observerAgent = `-- name: ObserverAgent :one
 SELECT id FROM agents WHERE builtin AND owner_id IS NULL
 `

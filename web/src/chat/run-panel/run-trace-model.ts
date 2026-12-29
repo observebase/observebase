@@ -7,9 +7,9 @@ import type { ObservebaseRequest } from "@/observebase/queries"
 import type { Step } from "@/observebase/request-model"
 
 import { isWorking } from "../chat-messages"
-import { clockTime, durationText, runKindWord } from "../message-model"
+import { clockTime, durationText } from "../message-model"
 import {
-  answeredKind,
+  requestKindWord,
   costText,
   modelLabel,
   runAuthorName,
@@ -49,7 +49,7 @@ export function runStateWord(
 }
 
 export function runSubline(request: ObservebaseRequest): string {
-  const kind = runKindWord(answeredKind(request.kind, request)) ?? "Run"
+  const kind = requestKindWord(request) ?? "Run"
   const by = `${kind} by ${runAuthorName(request.assigned_to?.name, request.scope?.custom_agent?.name)}`
   if (request.started_at === null) return by
   const from = clockTime(request.started_at)

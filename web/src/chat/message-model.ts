@@ -4,6 +4,7 @@ import type { components } from "@/api/schema.gen"
 import { mentionSegments, type MentionSegment } from "@/comments/mentions"
 import { plainTitle } from "@/comments/plain-title"
 import { formatRunDuration, turnDurationMs } from "@/chat/turn-model"
+import { wholeNameSpans } from "@/conversation/tokens"
 import { formatShortRelative } from "@/lib/time"
 import { answerOutcome } from "@/observebase/run-words"
 
@@ -110,17 +111,30 @@ export function repliesText(
     : `${replies} ${noun} · last ${formatShortRelative(lastReplyAt, now).toLowerCase()}`
 }
 
+export function hasOwnTitle(message: ChatMessage): boolean {
+  const digest = message.thread?.digest
+  return (
+    messageKind(message) !== "answer" ||
+    Boolean(digest?.title || digest?.answer?.title || digest?.proposal?.title)
+  )
+}
+
 export function digestTitle(
   message: ChatMessage,
   request?: Pick<ObservebaseRequest, "finding">
 ): string {
   const digest = message.thread?.digest
+  const named = message.threads.find(
+    (thread) => thread.thread_id === message.id
+  )?.title
   const found =
     messageKind(message) === "answer" ? request?.finding?.title : undefined
   return (
+    digest?.title ||
     digest?.answer?.title ||
     digest?.proposal?.title ||
     found ||
+    named ||
     rootTitle(message, digest?.root || message.body)
   )
 }
@@ -175,15 +189,17 @@ export function bodyParts(
       unplaced.push(ref)
       continue
     }
-    const from = body.indexOf(ref.name)
-    const to = from + ref.name.length
-    if (from < 0 || found.some((each) => from < each.end && to > each.at)) {
+    const [span] = wholeNameSpans(body, ref.name)
+    if (
+      span === undefined ||
+      found.some((each) => span.start < each.end && span.end > each.at)
+    ) {
       unplaced.push(ref)
       continue
     }
     found.push({
-      at: from,
-      end: to,
+      at: span.start,
+      end: span.end,
       part: { kind: "ref", ref, text: ref.name },
     })
   }

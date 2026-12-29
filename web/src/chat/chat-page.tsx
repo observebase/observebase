@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { EvidenceRail } from "@/runs/evidence-rail"
@@ -10,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { chatWorks, isMissing, useChat, useChatName } from "./chats-queries"
 import { useChatMessages } from "./chat-messages"
 import { ConversationBody } from "./conversation-body"
+import { wasJustStarted } from "./open-sent"
 import { RunPanel } from "./run-panel/run-panel"
 import { useOpenRun } from "./run-panel/use-open-run"
 import { useFollowBuild } from "./use-follow-build"
@@ -48,6 +50,7 @@ export function ChatPage({
   run?: string | undefined
 }) {
   const openRun = useOpenRun()
+  const [justStarted] = useState(() => wasJustStarted(chatId))
   const chat = useChat(chatId)
   const { query, messages } = useChatMessages(
     chatId,
@@ -77,6 +80,7 @@ export function ChatPage({
         highlight={highlight}
         openThreadId={openThreadId}
         place={place}
+        justStarted={justStarted}
         onOpenRun={openRun}
       />
       {run === undefined ? null : (

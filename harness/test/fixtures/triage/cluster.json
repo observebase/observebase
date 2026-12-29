@@ -125,7 +125,7 @@
         {
           "id": "c1",
           "service": "ad",
-          "text": "ad: latency 2.5e+03 ms from 90 ms (1h); onset 2026-11-20T10:10:00Z",
+          "text": "ad: latency 2500 ms from 90 ms (1h); onset 2026-11-20T10:10:00Z",
           "next": "Read ad latency before and after the onset, then close it as cause, knock_on, background, transient or unrelated"
         },
         {
@@ -986,7 +986,7 @@
         {
           "id": "c1",
           "service": "payment",
-          "text": "payment: errors 20% from 1% (1h); latency 2.5e+03 ms from 90 ms (1h); onset 2026-11-20T10:15:00Z",
+          "text": "payment: errors 20% from 1% (1h); latency 2500 ms from 90 ms (1h); onset 2026-11-20T10:15:00Z",
           "next": "Read payment errors and latency before and after the onset, then close it as cause, knock_on, background, transient or unrelated"
         }
       ]
@@ -1526,13 +1526,13 @@
         {
           "id": "c1",
           "service": "s1",
-          "text": "s1: errors 50% from 1% (1h); latency 2.5e+03 ms from 90 ms (6h); onset 2026-11-20T10:01:00Z",
+          "text": "s1: errors 50% from 1% (1h); latency 2500 ms from 90 ms (6h); onset 2026-11-20T10:01:00Z",
           "next": "Read s1 errors and latency before and after the onset, then close it as cause, knock_on, background, transient or unrelated"
         },
         {
           "id": "c2",
           "service": "s2ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
-          "text": "s2ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss: errors 50% from 1% (1h); latency 2.5e+03 ms from 90 ms (1h);…",
+          "text": "s2ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss: errors 50% from 1% (1h); latency 2500 ms from 90 ms (1h); ons…",
           "next": "Read s2ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss errors and latency before and after the onset, then close…"
         },
         {

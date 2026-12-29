@@ -25,17 +25,16 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { threadParticipants } from "@/comments/mentions"
 import { useThreads, type Message } from "@/comments/thread-queries"
+import { isOwnMessage } from "@/chat/message-model"
 import { useCommentAsk } from "@/conversation/comment-ask"
 import { Composer } from "@/conversation/composer"
 import { composerChipSelectClass } from "@/conversation/composer-parts"
 import { threadPlace, ungated, type GateInput } from "@/conversation/delivery"
-import { shownAnswer } from "@/conversation/run-answer"
 import { subjectOf, type SpotTarget } from "@/conversation/send-plan"
 import {
   participantsLabel,
   threadParticipantsOf,
 } from "@/conversation/thread-participants"
-import { unansweredRun } from "@/conversation/thread-state"
 import { useComposer } from "@/conversation/use-composer"
 import { actorText } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
@@ -57,7 +56,6 @@ import {
   type DiscussionBlocks,
   type MessageActions,
 } from "./discussion-message"
-import { threadDigest } from "./thread-digest"
 
 type DiscussionFeedProps = {
   target: string
@@ -144,7 +142,7 @@ export function DiscussionFeed({
   const [replyingTo, setReplyingTo] = useState<Message | null>(null)
   const today = useToday()
   const subject = subjectOf(target)
-  const threadCards = subject?.kind === "dashboard"
+  const quotesFocused = subject?.kind === "dashboard"
   const replying =
     replyingTo !== null && threadAllowsReply(threads, replyingTo.thread_id)
       ? replyingTo
@@ -161,7 +159,7 @@ export function DiscussionFeed({
   )
   const [repliedFocus, setRepliedFocus] = useState<string | undefined>()
   if (
-    threadCards &&
+    quotesFocused &&
     !isPending &&
     focusedThreadId !== undefined &&
     focusedThreadId !== repliedFocus
@@ -222,45 +220,17 @@ export function DiscussionFeed({
       ),
     [threads, focusedHome]
   )
-  const digests = useMemo(
-    () =>
-      new Map(
-        threadCards
-          ? threads.map(
-              (entry) => [entry.thread.id, threadDigest(entry)] as const
-            )
-          : []
-      ),
-    [threads, threadCards]
-  )
-  const answersInCards = useMemo(
-    () =>
-      new Set(
-        threads
-          .filter((entry) => digests.get(entry.thread.id) != null)
-          .flatMap((entry) =>
-            entry.messages
-              .filter(
-                (message) =>
-                  !message.is_root &&
-                  shownAnswer(message, entry.thread) !== null
-              )
-              .map((message) => message.id)
-          )
-      ),
-    [threads, digests]
-  )
   const shown = useMemo(
     () =>
       foldPageEdits(
         entries.filter(
           (entry) =>
             entry.kind !== "message" ||
-            ((resolvedShown || !foldedThreads.has(entry.message.thread_id)) &&
-              !answersInCards.has(entry.message.id))
+            resolvedShown ||
+            !foldedThreads.has(entry.message.thread_id)
         )
       ),
-    [entries, resolvedShown, foldedThreads, answersInCards]
+    [entries, resolvedShown, foldedThreads]
   )
   const anchor =
     blocks?.items.find((block) => block.id === blocks.anchor)?.id ?? null
@@ -268,7 +238,9 @@ export function DiscussionFeed({
   const stickRef = useStickToBottom(
     `${shown.length}:${shown.at(-1)?.key ?? ""}`,
     list,
-    place
+    place,
+    messages.findLast((message) => isOwnMessage(message.actor, principal.id))
+      ?.id
   )
 
   const seen = useRef<Set<string> | null>(null)
@@ -402,11 +374,6 @@ export function DiscussionFeed({
                   target={target}
                   blocks={blocks}
                   zone={zone}
-                  digest={
-                    message.is_root
-                      ? (digests.get(message.thread_id) ?? null)
-                      : null
-                  }
                   focusedThreadId={focusedThreadId}
                   openThreadId={openThreadId}
                   onOpenThread={onOpenThread}
@@ -528,7 +495,8 @@ export function DiscussionFeed({
         entries.some(
           (entry) =>
             entry.kind === "message" &&
-            unansweredRun(entry.message, messages)?.id === runId
+            (entry.message.run?.id === runId ||
+              entry.message.actor.run_id === runId)
         )
       }
     />

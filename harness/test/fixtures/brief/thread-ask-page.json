@@ -55,7 +55,7 @@
     "digest": null
   },
   "want": {
-    "context": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request was asked on observation obs3; 'this' means that page.",
-    "user": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request was asked on observation obs3; 'this' means that page.\n\n<request>\nsummarize this\n</request>"
+    "context": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request was asked on observation obs3; 'this' means that page. When it asks to change the page, change it with update_block or add_block; the answer then says in one sentence what you changed.",
+    "user": "Configured datasources:\n- prom (prometheus): healthy\n\nInvestigate the question and save one finding.\nWindow: the last hour (a default the question may need to exceed)\n\nIt is now 2026-11-25 05:29 UTC; take your window from that time and state the window you queried.\n\nThe request was asked on observation obs3; 'this' means that page. When it asks to change the page, change it with update_block or add_block; the answer then says in one sentence what you changed.\n\n<request>\nsummarize this\n</request>"
   }
 }

@@ -35,7 +35,7 @@ export function threadLineWords(
   if (thread.resolved_at !== null) return "Resolved"
   if (state === "idle") {
     return thread.replies === 0
-      ? null
+      ? "No messages yet"
       : repliesText(thread.replies, thread.last_reply_at, now)
   }
   const word = outcomeWord(thread.digest)

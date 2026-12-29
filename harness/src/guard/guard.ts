@@ -6,6 +6,7 @@ import { type Churn, noteChurn } from "./churn"
 import { callKey } from "./key"
 import {
   baseStage,
+  stageSteps,
   focusOf,
   type Loop,
   sameLedger,
@@ -1071,15 +1072,10 @@ export class Guard {
   private stageChange(): string {
     const s = this.state
     const stage = this.stage()
-    if (
-      s.loop === null ||
-      s.turn.progress ||
-      stage === "" ||
-      s.loop.shown === stage
-    ) {
+    if (s.loop === null || stage === "" || s.loop.shown === stage) {
       return ""
     }
     s.loop.shown = stage
-    return `Stage: ${stage}`
+    return stageSteps[stage]
   }
 }

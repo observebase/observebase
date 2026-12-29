@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 
 import { EntryAction, EntryFrame, EntryMeta } from "@/activity/entry-frame"
@@ -7,7 +7,7 @@ import { AgentAnswerText } from "@/answers/agent-answer-text"
 import { threadKeys } from "@/api/keys"
 import { isOwnMessage } from "@/chat/message-model"
 import type { MentionUser } from "@/comments/mentions"
-import { MessageReactions } from "@/comments/message-reactions"
+import { MessageReactions, ReactButton } from "@/comments/message-reactions"
 import { MessageText } from "@/comments/message-text"
 import { QuestionSlot } from "@/question/question-slot"
 import type {
@@ -15,24 +15,30 @@ import type {
   Thread,
   ThreadWithMessages,
 } from "@/comments/thread-queries"
+import { RunAnswer, shownAnswer } from "@/conversation/run-answer"
+import { subjectOf } from "@/conversation/send-plan"
 import {
   answerCoversBody,
-  RunAnswer,
-  shownAnswer,
-} from "@/conversation/run-answer"
-import { subjectOf } from "@/conversation/send-plan"
-import { askedAgentName, unansweredRun } from "@/conversation/thread-state"
+  askedAgentName,
+  unansweredRun,
+} from "@/conversation/thread-state"
 import { actingLine, markOf } from "@/lib/author"
 
 import { AnchorChip } from "./anchor-chip"
-import { openingLine, quotedText, type BlockRef } from "./discussion-model"
+import {
+  askedAgent,
+  askedTitle,
+  openingLine,
+  quotedText,
+  type BlockRef,
+} from "./discussion-model"
 import {
   BlockThreadLine,
   DashboardThreadLine,
   DiscussionThreadLine,
 } from "./discussion-thread-line"
-import { FailedRun, WaitingRun } from "./run-state"
-import type { threadDigest } from "./thread-digest"
+import { FailedRun, RefreshWhenEnded, WaitingRun } from "./run-state"
+import { threadDigest } from "./thread-digest"
 
 export type DiscussionBlocks = {
   items: readonly BlockRef[]
@@ -61,7 +67,6 @@ type Props = {
   target: string
   blocks: DiscussionBlocks | undefined
   zone: string | undefined
-  digest: ReturnType<typeof threadDigest>
   focusedThreadId: string | undefined
   openThreadId: string | undefined
   onOpenThread: ((threadId: string) => void) | undefined
@@ -83,7 +88,6 @@ export function DiscussionMessage({
   target,
   blocks,
   zone,
-  digest,
   focusedThreadId,
   openThreadId,
   onOpenThread,
@@ -91,6 +95,7 @@ export function DiscussionMessage({
   messageActions,
 }: Props) {
   const { principal } = useRouteContext({ from: "/_authed" })
+  const addReaction = useRef<HTMLButtonElement>(null)
   const queryKey = threadKeys.list(target)
   const onDashboard = subjectOf(target)?.kind === "dashboard"
   const thread = home?.thread
@@ -106,13 +111,50 @@ export function DiscussionMessage({
   const blockThread =
     message.is_root && thread?.block_id != null ? blocks?.thread : undefined
 
+  const openHere = blocks?.thread?.onOpen ?? onOpenThread
+  const HomeThreadLine = onDashboard
+    ? DashboardThreadLine
+    : DiscussionThreadLine
   const waiting =
-    waitingOn === null ? null : (
+    waitingOn === null ? null : blockThread !== undefined ? (
+      <RefreshWhenEnded run={waitingOn} />
+    ) : (
       <WaitingRun
         run={waitingOn}
         agentName={askedAgentName(message, waitingOn)}
+        thread={
+          home === undefined || openHere === undefined ? null : (
+            <HomeThreadLine
+              entry={home}
+              title={askedTitle(message.body)}
+              label={`Open thread: ${askedTitle(message.body)}`}
+              state={threadDigest(home)?.state ?? "working"}
+              runId={waitingOn.id}
+              open={openThreadId === home.thread.id}
+              onOpen={openHere}
+              onHover={blocks?.thread?.onHover}
+            />
+          )
+        }
       />
     )
+  const react = (
+    <ReactButton
+      messageId={message.id}
+      reactions={message.reactions}
+      queryKey={queryKey}
+      label="Add a reaction"
+      buttonRef={addReaction}
+      className="text-muted-foreground hover:text-foreground"
+    />
+  )
+  const own = isOwnMessage(message.actor, principal.id)
+  const tools = own ? undefined : (
+    <>
+      {react}
+      {actions}
+    </>
+  )
   const said = (
     <>
       {message.reply_to === null ? null : (
@@ -138,26 +180,21 @@ export function DiscussionMessage({
           queryKey={queryKey}
           root={message.is_root}
           bodyHidden={answerCoversBody(message, answer)}
+          tools={tools}
         />
       )}
     </>
   )
   const attached = (
     <>
-      {digest === null || home === undefined ? null : (
-        <DashboardThreadLine
-          entry={home}
-          label={`Open thread: ${digest.title}`}
-          open={openThreadId === home.thread.id}
-          onOpen={onOpenThread}
-          {...digest}
+      {message.reactions.length === 0 ? null : (
+        <MessageReactions
+          messageId={message.id}
+          reactions={message.reactions}
+          queryKey={queryKey}
+          addButton={addReaction}
         />
       )}
-      <MessageReactions
-        messageId={message.id}
-        reactions={message.reactions}
-        queryKey={queryKey}
-      />
       {blockThread === undefined || home === undefined ? null : (
         <BlockThreadLine
           entry={home}
@@ -182,19 +219,33 @@ export function DiscussionMessage({
       )}
     </>
   )
+  const holdsOpenThread = message.is_root && message.thread_id === openThreadId
   const about = {
     verb,
     at: message.created_at,
     edited: message.edited_at !== null,
+    shownThreadId: blockThread === undefined ? message.thread_id : undefined,
     focused:
+      !holdsOpenThread &&
       focusedThreadId !== undefined &&
       (message.id === focusedThreadId ||
         (message.is_root && message.thread_id === focusedThreadId)),
   }
 
-  if (isOwnMessage(message.actor, principal.id)) {
+  if (own) {
     return (
-      <OwnEntry {...about} actions={actions} after={attached} below={waiting}>
+      <OwnEntry
+        {...about}
+        verb={verb === askedAgent ? undefined : verb}
+        actions={
+          <>
+            {react}
+            {actions}
+          </>
+        }
+        after={attached}
+        below={waiting}
+      >
         {said}
       </OwnEntry>
     )
@@ -209,10 +260,12 @@ export function DiscussionMessage({
       {said}
       {answer === null ||
       home === undefined ||
-      thread === undefined ? null : blocks?.thread !== undefined &&
-        runId !== null ? (
+      thread === undefined ? null : openHere !== undefined && runId !== null ? (
         <>
-          <DiscussionThreadLine
+          <div className="text-sm leading-[1.55]">
+            <AgentAnswerText markdown={openingLine(answer.finding.markdown)} />
+          </div>
+          <HomeThreadLine
             entry={home}
             title={answer.finding.title}
             label={`Open thread: ${answer.finding.title}`}
@@ -220,11 +273,9 @@ export function DiscussionMessage({
             runId={runId}
             added={answer.finding.observation_id !== null}
             open={openThreadId === home.thread.id}
-            {...blocks.thread}
+            onOpen={openHere}
+            onHover={blocks?.thread?.onHover}
           />
-          <div className="text-sm leading-[1.55]">
-            <AgentAnswerText markdown={openingLine(answer.finding.markdown)} />
-          </div>
         </>
       ) : (
         <RunAnswer
@@ -233,7 +284,6 @@ export function DiscussionMessage({
           thread={thread}
           gate={{ kind: "allowed" }}
           builtinRunId={message.actor.run_id ?? null}
-          actions={actions}
         />
       )}
       {waiting}
@@ -243,9 +293,6 @@ export function DiscussionMessage({
         <FailedRun runId={message.actor.run_id} />
       )}
       {attached}
-      {actions && (answer === null || thread === undefined) ? (
-        <span className="flex flex-wrap items-center gap-0.5">{actions}</span>
-      ) : null}
     </EntryFrame>
   )
 }

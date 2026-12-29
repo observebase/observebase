@@ -21,6 +21,7 @@ type chatMessagesJSON struct {
 	Messages   []chatMessageJSON `json:"messages"`
 	NextCursor *string           `json:"next_cursor"`
 	TotalCount *int              `json:"total_count"`
+	QueuedTurn any               `json:"queued_turn"`
 }
 
 type chatMessageJSON struct {
@@ -39,6 +40,7 @@ type chatMessageJSON struct {
 	Thread    *chatMessageThreadJSON  `json:"thread"`
 	Threads   []chatThreadRunJSON     `json:"threads"`
 	Result    *threadResultRef        `json:"result"`
+	Opens     *string                 `json:"opens_thread"`
 	Reactions []reactionJSON          `json:"reactions"`
 	Question  *revisions.QuestionView `json:"question"`
 }
@@ -129,10 +131,13 @@ func optionalThreadParam(c *gin.Context) (pgtype.UUID, bool) {
 
 func NewChatMessagesJSON(p ChatMessagesPage) any {
 	out := chatMessagesJSON{ChatID: p.ChatID, ReadOnly: p.ReadOnly, Messages: make([]chatMessageJSON, 0, len(p.Messages)), NextCursor: httpapi.OptionalString(p.NextCursor), TotalCount: p.Total}
+	if p.QueuedTurn != nil {
+		out.QueuedTurn = p.QueuedTurn.JSON()
+	}
 	for _, m := range p.Messages {
 		j := chatMessageJSON{
 			ID: m.ID, ChatID: m.ChatID, Kind: m.Kind, Body: m.Body, Actor: m.Author.JSON(), CreatedAt: httpapi.FormatTime(m.CreatedAt),
-			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
+			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Opens: m.Opens, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
 		}
 		if a := m.Automated; a != nil {
 			j.Automated = &automatedRunJSON{Trigger: a.Trigger, State: httpapi.OptionalString(a.State), ResultHidden: a.ResultHidden}

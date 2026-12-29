@@ -1,7 +1,8 @@
-import { useRef, useState, type Ref } from "react"
+import { useRef, useState, type Ref, type RefObject } from "react"
 import { SmilePlusIcon } from "lucide-react"
 import type { QueryKey } from "@tanstack/react-query"
 
+import { shownOnHoverClass } from "@/chat/message-action-class"
 import { AuthorMark } from "@/components/author-mark"
 import { Button } from "@/components/ui/button"
 import {
@@ -140,14 +141,18 @@ export function MessageReactions({
   messageId,
   reactions,
   queryKey,
+  addButton,
+  atEnd = false,
 }: {
   messageId: string
   reactions: readonly Reaction[]
   queryKey: QueryKey
+  atEnd?: boolean
+  addButton?: RefObject<HTMLButtonElement | null>
 }) {
-  const add = useRef<HTMLButtonElement>(null)
+  const ownButton = useRef<HTMLButtonElement>(null)
   const { set } = useReactions(messageId, reactions, queryKey, () =>
-    add.current?.focus()
+    (addButton ?? ownButton).current?.focus()
   )
 
   return (
@@ -179,13 +184,16 @@ export function MessageReactions({
           </TooltipContent>
         </Tooltip>
       ))}
-      <ReactButton
-        messageId={messageId}
-        reactions={reactions}
-        queryKey={queryKey}
-        label="Add a reaction"
-        buttonRef={add}
-      />
+      {addButton === undefined ? (
+        <ReactButton
+          messageId={messageId}
+          reactions={reactions}
+          queryKey={queryKey}
+          label="Add a reaction"
+          buttonRef={ownButton}
+          className={cn(shownOnHoverClass, atEnd && "order-first")}
+        />
+      ) : null}
     </span>
   )
 }

@@ -30,7 +30,7 @@ describe("threadPlacement", () => {
         otherPanels,
         layout: "split",
       })
-    ).toEqual({ at, foldsSidebar: folds, canSwitch: at === "beside" })
+    ).toMatchObject({ at, foldsSidebar: folds, canSwitch: at === "beside" })
   })
 
   it("fills the screen on a phone", () => {
@@ -42,7 +42,12 @@ describe("threadPlacement", () => {
         otherPanels: [],
         layout: "split",
       })
-    ).toEqual({ at: "phone", foldsSidebar: false, canSwitch: false })
+    ).toEqual({
+      at: "phone",
+      foldsSidebar: false,
+      canSwitch: false,
+      trace: { beside: false, foldsSidebar: false },
+    })
   })
 
   it.each([
@@ -60,7 +65,45 @@ describe("threadPlacement", () => {
           otherPanels: [],
           layout: "same",
         })
-      ).toEqual({ at: "instead", foldsSidebar: false, canSwitch })
+      ).toMatchObject({ at: "instead", foldsSidebar: false, canSwitch })
     }
   )
+
+  it.each([
+    ["a third panel fits", 1528, [], "split", true, false],
+    ["it fits only without the sidebar", 1527, [], "split", true, true],
+    ["it does not fit", 1331, [], "split", false, false],
+    ["the discussion is open too", 1888, [360], "split", true, false],
+    ["the thread has the page to itself", 1168, [], "same", true, false],
+  ] as const)(
+    "opens the trace next to the thread when %s",
+    (_when, viewport, otherPanels, layout, beside, foldsSidebar) => {
+      expect(
+        threadPlacement({
+          phone: false,
+          viewport,
+          sidebar: open,
+          otherPanels,
+          layout,
+        }).trace
+      ).toEqual({ beside, foldsSidebar })
+    }
+  )
+
+  it("keeps a thread in its place when it has a panel or page of its own", () => {
+    expect(
+      threadPlacement({
+        phone: false,
+        viewport: 2300,
+        sidebar: folded,
+        otherPanels: [360],
+        layout: "split",
+        inPlace: true,
+      })
+    ).toMatchObject({
+      at: "instead",
+      canSwitch: false,
+      trace: { beside: true },
+    })
+  })
 })

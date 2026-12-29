@@ -137,10 +137,12 @@ describe("the explorer's chat", () => {
     await user.click(
       await screen.findByRole("button", { name: "Chat panel, hidden" })
     )
-    await user.type(
-      await screen.findByRole("textbox", { name: "Message the agent" }),
-      "What changed?{Enter}"
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: "Message the agent" })
+      ).toHaveFocus()
     )
+    await user.keyboard("What changed?{Enter}")
     await waitFor(() => expect(api.sent("POST", "/runs")).toHaveLength(1))
     expect(api.sent("POST", "/runs")[0]?.body).toMatchObject({
       datasource_uids: ["loki"],

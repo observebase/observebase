@@ -111,6 +111,19 @@ func (q *Queries) ObservationHasActiveRun(ctx context.Context, observationID pgt
 	return exists, err
 }
 
+const observationRunIsAskedIn = `-- name: ObservationRunIsAskedIn :one
+SELECT c.observation_id::uuid FROM runs r
+JOIN conversations c ON c.id = r.conversation_id
+WHERE r.id = $1 AND c.subject_kind = 'observation' AND c.observation_id IS NOT NULL
+`
+
+func (q *Queries) ObservationRunIsAskedIn(ctx context.Context, runID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, observationRunIsAskedIn, runID)
+	var c_observation_id pgtype.UUID
+	err := row.Scan(&c_observation_id)
+	return c_observation_id, err
+}
+
 const proposedRunBlocks = `-- name: ProposedRunBlocks :many
 SELECT r.id AS run_id, o.folder_id, (b.state = 'live')::boolean AS kept
 FROM observation_blocks b

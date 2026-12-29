@@ -93,7 +93,7 @@ function answered(kind: string) {
   return chatMessage({
     id: "m1",
     kind: "run",
-    body: "Here are the matching lines.",
+    body: "Here is what matched.",
     run: { id: "r1", kind, state: "succeeded" },
   })
 }
@@ -137,9 +137,7 @@ describe("result cards in a chat", () => {
     expect(
       await screen.findAllByRole("region", { name: "LogQL result" })
     ).toHaveLength(3)
-    const row = screen
-      .getByText("Here are the matching lines.")
-      .closest("article")
+    const row = screen.getByText("Here is what matched.").closest("article")
     expect(row).toHaveTextContent("Search")
   })
 

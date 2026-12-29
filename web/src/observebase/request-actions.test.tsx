@@ -245,8 +245,8 @@ describe("run controls", () => {
     [
       "Cancel run",
       "POST /runs/r1/cancel",
-      problem(409, "request_finished"),
-      "The run already finished.",
+      problem(403, "forbidden"),
+      "Only the user who asked or a Superuser can do this.",
       <CancelRequestButton key="x" request={run({ can_cancel: true })} />,
     ],
   ])("toasts why %s was refused", async (name, route, refusal, text, ui) => {
@@ -254,6 +254,23 @@ describe("run controls", () => {
     const { user } = await show(ui)
     await user.click(screen.getByRole("button", { name }))
     expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
+  it("says nothing when the run to cancel already finished", async () => {
+    const api = fakeApi({
+      "POST /runs/r1/cancel": problem(409, "request_finished"),
+    })
+    const { user } = await show(
+      <CancelRequestButton request={run({ can_cancel: true })} />
+    )
+    await user.click(screen.getByRole("button", { name: "Cancel run" }))
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs/r1/cancel")).toHaveLength(1)
+    )
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel run" })).toBeEnabled()
+    )
+    expect(screen.queryByText("The run already finished.")).toBeNull()
   })
 
   it("cancels and stops a run while it can be canceled", async () => {

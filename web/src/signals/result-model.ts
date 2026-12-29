@@ -123,3 +123,18 @@ export function durationText(ms: number): string {
   if (ms >= 1000) return `${(ms / 1000).toFixed(1)} s`
   return `${Math.round(ms)} ms`
 }
+
+export function seriesNames(series: MetricsSnapshot["series"]): string[] {
+  const keys = new Set(
+    series.flatMap(({ labels }) => Object.keys(labels ?? {}))
+  )
+  const telling = [...keys]
+    .sort()
+    .filter(
+      (key) => new Set(series.map(({ labels }) => labels?.[key])).size > 1
+    )
+  return series.map(({ name, labels }) => {
+    const values = telling.flatMap((key) => labels?.[key] ?? [])
+    return values.length === 0 ? name : values.join(", ")
+  })
+}

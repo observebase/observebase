@@ -1,5 +1,5 @@
 import type { ObservebaseInput, ObservebaseTurn } from "@/observebase/queries"
-import type { SlashCommand } from "@/chat/slash-commands"
+import { commandProblem, type SlashCommand } from "@/chat/slash-commands"
 
 import type { Anchor } from "./anchor"
 import { withContext, type ContextRef } from "./context-refs"
@@ -146,6 +146,14 @@ function freeKind(place: Place): "auto" | "ask" {
   return place.kind === "chat" ? "auto" : "ask"
 }
 
+function importsApart(
+  chatId: string | null,
+  subject: Subject | null,
+  draft: Draft
+): boolean {
+  return chatId === null || subject !== null || draft.outside === true
+}
+
 function turnInput(place: Place, subject: Subject | null, draft: Draft): Send {
   const chatId = chatOf(place)
   const threadId = threadOf(place)
@@ -156,12 +164,13 @@ function turnInput(place: Place, subject: Subject | null, draft: Draft): Send {
   const opens: Opens = chatId === null && subject === null ? "chat" : "same"
   const base = { prompt: draft.body, clientId: draft.clientId }
   const scope = chatId === null ? (draft.scope ?? {}) : {}
+  const importsHere = !importsApart(chatId, subject, draft)
   switch (draft.command ?? null) {
     case "import":
       return {
         via: "chat.turn",
-        input: { ...base, kind: "ask" },
-        opens: "chat",
+        input: { ...base, kind: "ask", ...(importsHere ? chat : {}) },
+        opens: importsHere ? "same" : "chat",
       }
     case "investigate": {
       const input: ObservebaseInput = {
@@ -233,12 +242,13 @@ function postTarget(
 }
 
 function chatTurn(place: Place, subject: Subject | null, draft: Draft): Send {
-  const command = draft.command ?? null
   const send = turnInput(place, subject, draft)
   const chatId = chatOf(place)
+  const apart =
+    draft.command === "import" && importsApart(chatId, subject, draft)
   const kind = postedKind(send)
   const target = postTarget(place, subject, draft)
-  if (target !== null && command !== "import" && kind !== null) {
+  if (target !== null && !apart && kind !== null) {
     return {
       via: "chat.post",
       target,
@@ -252,13 +262,11 @@ function chatTurn(place: Place, subject: Subject | null, draft: Draft): Send {
   if (
     draft.queues !== true ||
     chatId === null ||
-    command === "import" ||
+    apart ||
     send.via !== "chat.turn" ||
     send.input.kind === "search"
   ) {
-    return chatId === null && command !== "import"
-      ? withPick(send, draft.pick ?? null)
-      : send
+    return chatId === null && !apart ? withPick(send, draft.pick ?? null) : send
   }
   return {
     via: "chat.queue",
@@ -330,8 +338,12 @@ export function planSend(
       return { error: noteToSelfText }
     case "thread":
       return threadSend(place, subject, delivery, draft)
-    case "chat":
-      return chatTurn(place, subject, draft)
+    case "chat": {
+      const problem = commandProblem(draft.command ?? null, draft.body)
+      return problem === null
+        ? chatTurn(place, subject, draft)
+        : { error: problem }
+    }
   }
 }
 

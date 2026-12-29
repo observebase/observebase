@@ -24,6 +24,9 @@ type threadResultRef struct {
 }
 
 func postResult(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, d digest.Digest, hidden bool) error {
+	if revisions.State(run.State) == revisions.StateCanceled {
+		return nil
+	}
 	posted, err := q.GetThreadResult(ctx, dbsqlc.GetThreadResultParams{RunID: run.ID, ThreadID: run.ThreadID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -92,18 +95,27 @@ func resultLine(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, d dig
 	return replyBody(ctx, q, run)
 }
 
-func startedOf(refs []byte) startedRef {
+func threadTitleOf(refs []byte) string {
 	var parsed struct {
-		Started startedRef `json:"started"`
+		Started struct {
+			Title string `json:"title"`
+		} `json:"started"`
+		Title string `json:"thread_title"`
 	}
 	if json.Unmarshal(refs, &parsed) != nil {
-		return startedRef{}
+		return ""
 	}
-	return parsed.Started
+	return cmp.Or(parsed.Started.Title, parsed.Title)
 }
 
-type startedRef struct {
-	Title string `json:"title"`
+func openedThreadOf(refs []byte) *string {
+	var parsed struct {
+		OpensThread *string `json:"opens_thread"`
+	}
+	if json.Unmarshal(refs, &parsed) != nil {
+		return nil
+	}
+	return parsed.OpensThread
 }
 
 func resultOf(refs []byte) *threadResultRef {

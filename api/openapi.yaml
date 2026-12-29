@@ -9330,7 +9330,7 @@ components:
     Chat:
       type: object
       additionalProperties: false
-      required: [id, title, visibility, subject, dashboard_id, dashboard_title, observation_id, pinned_at, created_at, last_turn_at, turns, last_turn, owner, read_only, scope, queued_turn, threads, participants]
+      required: [id, title, visibility, subject, subject_title, dashboard_id, dashboard_title, observation_id, pinned_at, created_at, last_turn_at, turns, last_turn, owner, read_only, archived, scope, queued_turn, threads, participants]
       properties:
         id:
           type: string
@@ -9358,6 +9358,10 @@ components:
               format: uuid
               nullable: true
               description: Null for a home chat.
+        subject_title:
+          type: string
+          nullable: true
+          description: The name of what the chat is about, given in the list of chats. Null for a home chat, for a single chat and when the caller can't see the subject.
         dashboard_id:
           type: string
           format: uuid
@@ -9403,6 +9407,9 @@ components:
         read_only:
           type: boolean
           description: True when the caller only reads the chat as a Superuser.
+        archived:
+          type: boolean
+          description: True when its owner archived the chat. An archived chat can be read, and takes messages again after it is unarchived. A chat with a custom agent never says so, because a message there takes it out of the archive.
         scope:
           nullable: true
           allOf:
@@ -9728,10 +9735,15 @@ components:
           minimum: 0
           nullable: true
           description: Set on the first page only.
+        queued_turn:
+          allOf:
+            - $ref: "#/components/schemas/QueuedTurn"
+          nullable: true
+          description: With thread_id, the caller's question waiting for that thread's turns to end. Null otherwise.
     ChatMessage:
       type: object
       additionalProperties: false
-      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, threads, result, reactions]
+      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, threads, result, opens_thread, reactions]
       properties:
         id:
           type: string
@@ -9804,6 +9816,11 @@ components:
               format: uuid
             title:
               type: string
+        opens_thread:
+          type: string
+          format: uuid
+          nullable: true
+          description: In a private chat, the thread that this reply of the agent starts. The body says what the thread is for.
         reactions:
           type: array
           description: One entry for each emoji, in the order of first use.

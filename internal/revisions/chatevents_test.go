@@ -93,7 +93,10 @@ func TestOnlyAChatsOwnerOrAnAdminMayStreamIt(t *testing.T) {
 		t.Errorf("another user: CanReadChat = %v, want ErrChatNotFound", err)
 	}
 	w.want(ada, http.MethodPost, "/chats/"+chat.String()+"/archive", nil, http.StatusNoContent)
-	if err := w.svc.CanReadChat(t.Context(), ada, chat); !errors.Is(err, ErrChatNotFound) {
-		t.Errorf("archived chat: CanReadChat = %v, want ErrChatNotFound", err)
+	if err := w.svc.CanReadChat(t.Context(), ada, chat); err != nil {
+		t.Errorf("owner of an archived chat: CanReadChat = %v", err)
+	}
+	if err := w.svc.CanReadChat(t.Context(), root, chat); !errors.Is(err, ErrChatNotFound) {
+		t.Errorf("admin of an archived chat: CanReadChat = %v, want ErrChatNotFound", err)
 	}
 }

@@ -164,13 +164,15 @@ describe("thread model", () => {
   })
 
   it("counts the replies, the steps and the evidence", () => {
-    const req = request()
-    expect(tabCounts(2, req)).toEqual({
+    const traced = request({
+      steps: [fixture(componentSchemas.AgentStep, { message: "Read" })],
+    })
+    expect(tabCounts(2, request(), traced)).toEqual({
       thread: 2,
-      trace: req.steps.length,
+      trace: 1,
       evidence: 0,
     })
-    expect(tabCounts(0, undefined).trace).toBe(0)
+    expect(tabCounts(0, undefined, undefined).trace).toBe(0)
     expect(queuedLineText).toBe("Queued: starts when this step ends")
   })
 

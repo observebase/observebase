@@ -630,7 +630,8 @@ runs-id-observation:
     summary: Save the answer of an agent request as an observation.
     description: >-
       Requester only, or a Superuser when the question was about a dashboard.
-      The observation goes to that dashboard's folder, else the requester's My Dashboards (General for a key), and its readers can then read the answer.
+      An answer given in an observation's discussion is added to that observation.
+      Any other becomes an observation of its own, which goes to that dashboard's folder, else the requester's My Dashboards (General for a key), and its readers can then read the answer.
       An answer from Admin-only data goes to an Admins-only folder, else to the Audit folder.
       A repeat answers 200 with `replayed` true.
     responses:
@@ -641,7 +642,7 @@ runs-id-observation:
             schema:
               $ref: "../openapi.yaml#/components/schemas/AnswerSaved"
       "201":
-        description: The answer became an observation.
+        description: The answer became an observation, or a block of the one it was asked in.
         content:
           application/json:
             schema:

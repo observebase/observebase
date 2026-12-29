@@ -197,18 +197,16 @@ func (s *Service) SaveAsObservation(ctx context.Context, by auth.Principal, requ
 		}
 		return Answer{}, "", ErrRequesterOnly
 	}
-	conclusion := Conclusion{RunID: requestID, Title: f.Title, Markdown: f.Markdown, Evidence: f.Evidence, From: f.From, To: f.To, Windows: f.Windows, Causes: f.Structured.Causes}
-	if f.DashboardID != "" {
-		if conclusion.DashboardID, err = db.ParseUUID(f.DashboardID); err != nil {
-			return Answer{}, "", err
-		}
+	conclusion, err := s.conclusionOf(ctx, f, requestID)
+	if err != nil {
+		return Answer{}, "", err
 	}
 	outcome, err := s.store.keepInObservation(ctx, id, requestID, func(q *dbsqlc.Queries) (pgtype.UUID, bool, error) {
 		kept, err := folders.RunAnswerKeptWithAdmins(ctx, q, requestID)
 		if err != nil {
 			return pgtype.UUID{}, false, err
 		}
-		if kept {
+		if kept && !conclusion.Into.Valid {
 			if conclusion.FolderID, err = restrictedAnswerFolder(ctx, q, requestID); err != nil {
 				return pgtype.UUID{}, false, err
 			}
@@ -220,6 +218,20 @@ func (s *Service) SaveAsObservation(ctx context.Context, by auth.Principal, requ
 	}
 	f, err = s.Get(ctx, by, public)
 	return f, outcome, err
+}
+
+func (s *Service) conclusionOf(ctx context.Context, f Answer, requestID pgtype.UUID) (Conclusion, error) {
+	conclusion := Conclusion{RunID: requestID, Title: f.Title, Markdown: f.Markdown, Evidence: f.Evidence, From: f.From, To: f.To, Windows: f.Windows, Causes: f.Structured.Causes}
+	var err error
+	if f.DashboardID != "" {
+		if conclusion.DashboardID, err = db.ParseUUID(f.DashboardID); err != nil {
+			return Conclusion{}, err
+		}
+	}
+	if conclusion.Into, err = s.store.observationAskedIn(ctx, requestID); err != nil {
+		return Conclusion{}, err
+	}
+	return conclusion, nil
 }
 
 func restrictedAnswerFolder(ctx context.Context, q *dbsqlc.Queries, runID pgtype.UUID) (pgtype.UUID, error) {

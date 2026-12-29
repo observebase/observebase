@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { axisTicks } from "@/lib/axis-ticks"
 import type { WireFrame } from "@/dashboards/queries"
 import type { DataPanel } from "@/spec"
 import {
@@ -19,7 +20,6 @@ import {
   barchartModel,
   barOptions,
   barRect,
-  axisTicks,
   barSource,
   categoryBand,
   categoryLabelFit,

@@ -219,3 +219,11 @@ func TestAnAggregateIsPlannedForItsStore(t *testing.T) {
 		t.Errorf("aggregatedValues kept %d", len(got))
 	}
 }
+
+func TestALongP95ReadsInSecondsOrMinutes(t *testing.T) {
+	for ms, want := range map[float64]string{999.9: "999.9 ms", 1500: "1.5 s", 599999.2: "10.0 min"} {
+		if got := formatP95(&ms); got != want {
+			t.Errorf("formatP95(%v) = %q, want %q", ms, got, want)
+		}
+	}
+}

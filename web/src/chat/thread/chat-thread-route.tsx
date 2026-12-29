@@ -11,7 +11,7 @@ import { RunPanel } from "../run-panel/run-panel"
 import { OpenThread } from "./open-thread"
 import { OpenThreadList } from "./open-thread-list"
 import { useThreadListEndsWith, useThreadListOf } from "./thread-list-store"
-import { useThreadPlacement, type ThreadPlacement } from "./thread-placement"
+import { useThreadPlacement } from "./thread-placement"
 
 export type ThreadViewSearch = { view?: "page" }
 
@@ -98,14 +98,11 @@ export function ChatThreadRoute({
   view: ThreadViewSearch["view"]
   run: string | undefined
 }) {
-  const fitted = useThreadPlacement()
+  const placement = useThreadPlacement({ inPlace: view === "page" })
   const navigate = useNavigate()
   const title = useChatName(chatId).title ?? "Chat"
-  const placement: ThreadPlacement =
-    view === "page" && fitted.at !== "phone"
-      ? { at: "instead", foldsSidebar: false, canSwitch: false }
-      : fitted
-  if (run !== undefined && view !== "page" && fitted.at !== "phone") return null
+  if (run !== undefined && view !== "page" && placement.at !== "phone")
+    return null
   return (
     <OpenThread
       chatId={chatId}

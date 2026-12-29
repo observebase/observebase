@@ -122,9 +122,22 @@ func TestLogLinesTakeTheirTimeAndTheirBody(t *testing.T) {
 		{Name: datasource.TimeNsFieldName, Type: datasource.FieldString, Values: []any{"1000000000"}},
 		{Name: "other", Type: datasource.FieldString, Values: []any{"plain text"}},
 	}}}
-	rows := logRowsOf(frames)
-	if len(rows) != 2 || rows[0].text != "upstream timeout" || !rows[0].at.Equal(at) || rows[1].text != "plain text" || rows[1].at.UnixNano() != 1000000000 {
+	rows, ok := logRowsOf(frames)
+	if !ok || len(rows) != 2 || rows[0].text != "upstream timeout" || !rows[0].at.Equal(at) || rows[1].text != "plain text" || rows[1].at.UnixNano() != 1000000000 {
 		t.Errorf("rows = %+v", rows)
+	}
+}
+
+func TestATableWithoutATimeIsNotLogLines(t *testing.T) {
+	t.Parallel()
+	table := func(values ...any) []datasource.Frame {
+		return []datasource.Frame{{Fields: []datasource.Field{{Name: "ServiceName", Type: datasource.FieldString, Values: values}}}}
+	}
+	if rows, ok := logRowsOf(table("checkout", "cart")); ok {
+		t.Errorf("a table of services was read as log lines %+v", rows)
+	}
+	if rows, ok := logRowsOf(table()); !ok || len(rows) != 0 {
+		t.Errorf("an empty read gave %+v, %v", rows, ok)
 	}
 }
 
@@ -133,15 +146,15 @@ func TestTraceRowsReadTheTraceColumns(t *testing.T) {
 	frame := datasource.Frame{Fields: []datasource.Field{
 		{Name: "TraceId", Type: datasource.FieldString, Values: []any{"abc", "def"}},
 		{Name: "SpanName", Type: datasource.FieldString, Values: []any{"GET /cart", "POST /pay"}},
-		{Name: "Duration", Type: datasource.FieldNumber, Values: []any{12.5e6, 3e6}},
-		{Name: "Spans", Type: datasource.FieldNumber, Values: []any{4.0, 2.0}},
-		{Name: "Errors", Type: datasource.FieldNumber, Values: []any{0.0, 1.0}},
+		{Name: "Duration", Type: datasource.FieldNumber, Values: []any{int64(12_500_000), 3e6}},
+		{Name: "Spans", Type: datasource.FieldNumber, Values: []any{4, 2.0}},
+		{Name: "Errors", Type: datasource.FieldNumber, Values: []any{0, uint64(1)}},
 	}}
 	rows, ok := traceRowsOf([]datasource.Frame{frame})
 	if !ok || len(rows) != 2 {
 		t.Fatalf("rows = %+v, ok = %v", rows, ok)
 	}
-	if rows[0] != (runresults.TraceRow{ID: "abc", RootSpan: "GET /cart", DurationMS: 12.5, Spans: 4}) || !rows[1].Error {
+	if rows[0] != (runresults.TraceRow{ID: "abc", RootSpan: "GET /cart", DurationMS: 12.5, Spans: 4}) || rows[1].DurationMS != 3 || !rows[1].Error {
 		t.Errorf("rows = %+v", rows)
 	}
 	if _, ok := traceRowsOf([]datasource.Frame{{Fields: []datasource.Field{{Name: "x", Type: datasource.FieldString, Values: []any{"a"}}}}}); ok {

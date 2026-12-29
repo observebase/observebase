@@ -283,14 +283,14 @@ function Setup({
           <span aria-hidden="true" className="text-muted-foreground">
             ·
           </span>
-          <span className="flex w-full max-w-36 flex-col gap-1">
-            <span className="text-xs whitespace-nowrap">
+          <span className="relative">
+            <span className="whitespace-nowrap">
               {monthText(agent.spent_this_month_usd, agent.monthly_cap_usd)}
             </span>
             {spentPart === null ? null : (
               <span
                 aria-hidden="true"
-                className="h-1 overflow-hidden rounded-full bg-muted"
+                className="absolute inset-x-0 top-full h-1 overflow-hidden rounded-full bg-muted"
               >
                 <span
                   className="block h-full bg-primary"

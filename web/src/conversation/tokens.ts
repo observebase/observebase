@@ -196,6 +196,25 @@ export function withoutSpan(
 
 const nameRune = /[\p{L}\p{Nd}_-]/u
 
+export function wholeNameSpans(text: string, name: string): Span[] {
+  const spans: Span[] = []
+  if (name === "") return spans
+  let start = text.indexOf(name)
+  while (start >= 0) {
+    const end = start + name.length
+    const before = text[start - 1]
+    const after = text[end]
+    if (
+      (before === undefined || !nameRune.test(before)) &&
+      (after === undefined || !nameRune.test(after))
+    ) {
+      spans.push({ start, end })
+    }
+    start = text.indexOf(name, end)
+  }
+  return spans
+}
+
 export function mentionSpans(
   text: string,
   displays: readonly string[]
@@ -203,19 +222,10 @@ export function mentionSpans(
   const spans: Span[] = []
   const names = [...displays, "@observer"].sort((a, b) => b.length - a.length)
   for (const name of names) {
-    if (name === "") continue
-    let from = text.indexOf(name)
-    while (from >= 0) {
-      const end = from + name.length
-      const before = text[from - 1]
-      const after = text[end]
-      const bounded =
-        (before === undefined || !nameRune.test(before)) &&
-        (after === undefined || !nameRune.test(after))
-      if (bounded && !spans.some((s) => from < s.end && s.start < end)) {
-        spans.push({ start: from, end })
+    for (const found of wholeNameSpans(text, name)) {
+      if (!spans.some((s) => found.start < s.end && s.start < found.end)) {
+        spans.push(found)
       }
-      from = text.indexOf(name, end)
     }
   }
   return spans.sort((a, b) => a.start - b.start)

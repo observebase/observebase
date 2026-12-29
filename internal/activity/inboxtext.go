@@ -250,6 +250,19 @@ func (t inboxTexts) addRuns(rows []dbsqlc.InboxRunTextsRow, refs inboxRefs) {
 	}
 }
 
+func (t inboxTexts) addThreads(rows []dbsqlc.InboxThreadTextsRow) {
+	for _, r := range rows {
+		id := r.ID.String()
+		t.bodies[id] = r.Body
+		if r.Answer.Valid {
+			t.bodies[id] = usertext.FirstLine(r.Answer.String)
+		}
+		if r.Question.Valid {
+			t.questions[id] = r.Question.String
+		}
+	}
+}
+
 func (s *Store) loadInboxTexts(ctx context.Context, a folders.Audience, items []InboxItem) (inboxTexts, error) {
 	q := s.db.Queries()
 	refs := inboxRefsOf(items)
@@ -277,12 +290,7 @@ func (s *Store) loadInboxTexts(ctx context.Context, a folders.Audience, items []
 	if err != nil {
 		return inboxTexts{}, fmt.Errorf("list inbox thread texts: %w", err)
 	}
-	for _, r := range threadRows {
-		texts.bodies[r.ID.String()] = r.Body
-		if r.Question.Valid {
-			texts.questions[r.ID.String()] = r.Question.String
-		}
-	}
+	texts.addThreads(threadRows)
 	questionRows, err := q.InboxAgentQuestions(ctx, dbsqlc.InboxAgentQuestionsParams{RunIds: uuidsOf(refs.waiting), ReaderID: a.ReaderID, ReadsPrivate: a.ReadsPrivate, Folders: visibleFolders(a)})
 	if err != nil {
 		return inboxTexts{}, fmt.Errorf("list inbox questions: %w", err)

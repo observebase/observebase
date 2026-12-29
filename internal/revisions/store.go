@@ -70,6 +70,17 @@ func runOrigin(trigger string, input Input) string {
 	return runOriginUser
 }
 
+func checkAgentQueue(ctx context.Context, q *dbsqlc.Queries, agentID pgtype.UUID) error {
+	waiting, err := q.CountRunsWaitingForAgent(ctx, agentID)
+	if err != nil {
+		return fmt.Errorf("count the runs waiting for the agent: %w", err)
+	}
+	if waiting >= MaxWaitingForAgent {
+		return ErrAgentQueueFull
+	}
+	return nil
+}
+
 func insertRun(ctx context.Context, q *dbsqlc.Queries, p newRun) (Run, error) {
 	requesterID, err := db.ParseUUID(p.by.ID)
 	if err != nil {
@@ -80,12 +91,8 @@ func insertRun(ctx context.Context, q *dbsqlc.Queries, p newRun) (Run, error) {
 		return Run{}, err
 	}
 	if !p.assignee.builtin() {
-		waiting, err := q.CountRunsWaitingForAgent(ctx, agentID)
-		if err != nil {
-			return Run{}, fmt.Errorf("count the runs waiting for the agent: %w", err)
-		}
-		if waiting >= MaxWaitingForAgent {
-			return Run{}, ErrAgentQueueFull
+		if err := checkAgentQueue(ctx, q, agentID); err != nil {
+			return Run{}, err
 		}
 	}
 	id := p.id
@@ -145,7 +152,11 @@ func insertRun(ctx context.Context, q *dbsqlc.Queries, p newRun) (Run, error) {
 	}); err != nil {
 		return Run{}, err
 	}
-	return LoadRun(ctx, q, id)
+	run, err := LoadRun(ctx, q, id)
+	if err != nil {
+		return Run{}, err
+	}
+	return run, openThread(ctx, q, run, ThreadOpener{})
 }
 
 func insertChatTurn(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, p newRun, requesterID pgtype.UUID) (pgtype.UUID, error) {

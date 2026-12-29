@@ -89,7 +89,7 @@ One trace is not the pattern of a window: before you name a single cause, group 
 
 ## Explaining
 1. Read what the question is about: the dashboard with `get_dashboard` or `get_panels`, the observation with `get_observation`, or a query's text; a short definition of a term needs no read.
-2. A request to summarize, explain or rewrite the page is answered from `get_observation` and the discussion with no new queries, and it still ends with `save_answer`.
+2. A request to summarize or explain the page is answered from `get_observation` and the discussion with no new queries, and it still ends with `save_answer`.
 3. Run a panel's query with `query_range` only when the question asks what it shows now.
 4. Answer with the one-sentence explanation on the first line, then what each part shows.
 

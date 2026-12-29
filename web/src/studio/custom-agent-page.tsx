@@ -59,7 +59,7 @@ const dotClass = {
 } as const
 
 const panelLabelWhenRoomy = "@max-[40rem]/top:sr-only"
-const panelIconWhenTight = "@max-[40rem]/top:min-w-7 @max-[40rem]/top:px-1.5"
+const panelIconWhenTight = "@max-[40rem]/top:min-w-8 @max-[40rem]/top:px-1.5"
 
 function StateDot({ state }: { state: CustomAgent["state"] }) {
   const text = customAgentStateText[state]
@@ -84,8 +84,8 @@ function PauseOrResume({ agent }: { agent: CustomAgentSummary }) {
   if (mayDo(agent, "pause")) {
     return (
       <Button
-        variant="ghost"
-        size="icon-sm"
+        variant="outline"
+        size="icon"
         aria-label="Pause"
         title="Pause"
         disabled={pause.isPending}
@@ -98,8 +98,8 @@ function PauseOrResume({ agent }: { agent: CustomAgentSummary }) {
   if (mayDo(agent, "resume")) {
     return (
       <Button
-        variant="ghost"
-        size="icon-sm"
+        variant="outline"
+        size="icon"
         aria-label="Resume"
         title="Resume"
         disabled={resume.isPending}
@@ -146,7 +146,7 @@ function AgentTopBar({
           <Link
             to="/agents/custom/$customAgentId/setup"
             params={{ customAgentId: agent.id }}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            className={cn(buttonVariants({ variant: "outline" }))}
           >
             <SlidersHorizontalIcon aria-hidden="true" />
             Setup
@@ -157,8 +157,7 @@ function AgentTopBar({
         {panel === undefined ? null : (
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="outline"
             aria-pressed={panel.shown}
             aria-label={`${panel.label} panel, ${panel.shown ? "shown" : "hidden"}`}
             title={panel.label}
@@ -170,9 +169,7 @@ function AgentTopBar({
             {panel.count ? <Count value={panel.count} /> : null}
           </Button>
         )}
-        {mayDo(agent, "delete") ? (
-          <DeleteAgentMenu agent={agent} size="icon-sm" />
-        ) : null}
+        {mayDo(agent, "delete") ? <DeleteAgentMenu agent={agent} /> : null}
       </TopRowActions>
     </>
   )

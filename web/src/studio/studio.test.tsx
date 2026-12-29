@@ -541,7 +541,6 @@ describe("Custom agent page", () => {
         "Timeouts began at 13:42 after the deploy."
       )
     ).toBeVisible()
-    expect(within(panel).queryByRole("link", { name: "Open run" })).toBeNull()
     expect(within(panel).queryByRole("button", { name: "Keep" })).toBeNull()
     await user.click(
       screen.getByRole("button", { name: "Observation panel, shown" })
@@ -1124,7 +1123,7 @@ describe("Custom agent setup", () => {
     const items = list.getAllByRole("listitem")
     expect(items.map((item) => item.textContent)).toEqual([
       expect.stringMatching(
-        /Version 3Current.*Grace Hopper · asked ObserverOpen run~Budget per run: \$1\.50 to \$2\.00$/
+        /Version 3Current.*Grace Hopper · asked Observer~Budget per run: \$1\.50 to \$2\.00$/
       ),
       expect.stringMatching(
         /Version 2.*Ada Lovelace · edited by handRestore~Name: Checkout to Checkout watcher$/
@@ -1132,12 +1131,6 @@ describe("Custom agent setup", () => {
       expect.stringMatching(/Version 1.*Ada LovelaceRestore\+Created$/),
     ])
     expect(calls("GET", `/custom-agents/${agentId}/versions`)).toHaveLength(1)
-    const runs = list.getAllByRole("link", { name: "Open run" })
-    expect(runs).toHaveLength(1)
-    expect(runs[0]).toHaveAttribute(
-      "href",
-      "/c/0a1b2c3d-0000-4000-8000-0000000000a1"
-    )
   })
 
   it("reads a restore in History as the version it restored", async () => {
@@ -1162,7 +1155,6 @@ describe("Custom agent setup", () => {
     expect(list.getByRole("listitem")).toHaveTextContent(
       "Ada Lovelace · restored version 1"
     )
-    expect(list.queryByRole("link", { name: "Open run" })).toBeNull()
   })
 
   it("offers Resume on a stopped agent and no Run now", async () => {

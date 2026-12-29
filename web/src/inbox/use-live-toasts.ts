@@ -21,6 +21,13 @@ const freshCursor: Cursor = { principal: null, seen: null }
 
 let cursor: Cursor = freshCursor
 
+function isThreadShown(threadId: string): boolean {
+  return (
+    document.querySelector(`[data-shown-thread="${CSS.escape(threadId)}"]`) !==
+    null
+  )
+}
+
 export function resetLiveToasts(): void {
   cursor = freshCursor
 }
@@ -64,7 +71,10 @@ export function useLiveInboxToasts(): void {
     })
     current.seen = gate.seen
     if (!gate.fresh) return
-    const plan = planLiveToasts(items, gate.seen)
+    const plan = planLiveToasts(items, gate.seen, {
+      path: window.location.pathname,
+      showsThread: isThreadShown,
+    })
     current.seen = plan.seen
 
     function open(item: InboxItem) {

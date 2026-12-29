@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/datasource"
 	"github.com/observebase/observebase/internal/folders"
@@ -22,6 +23,13 @@ var alwaysAllowed = []string{nameSaveAnswer, nameNoteHypotheses, nameListMoreToo
 var mcpSourceTools = map[string]bool{nameListMCPSources: true, nameFindMCPTools: true, nameCallMCPTool: true, nameProposeAction: true, nameGetActionRequest: true}
 
 func (run Run) forCustomAgent() bool { return run.CustomAgent != "" }
+
+func (run Run) titleSource(answer string) string {
+	if run.forCustomAgent() {
+		return answers.FirstLine(answer)
+	}
+	return run.Prompt
+}
 
 func (t Tool) OnAllowlist(run Run) bool {
 	return !run.forCustomAgent() || slices.Contains(alwaysAllowed, t.Name) || slices.Contains(run.Tools, t.Name) || t.readsItsChat(run)

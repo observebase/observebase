@@ -1,9 +1,10 @@
+import { firstLine } from "@/runs/claims-model"
 import type { ThreadWithMessages } from "@/comments/thread-queries"
 import { plainTitle } from "@/comments/plain-title"
 import { threadDigest } from "@/discussion/thread-digest"
 
 import type { ChatMessage } from "../chat-messages"
-import { digestTitle, outcomeWord } from "../message-model"
+import { digestTitle, hasOwnTitle, outcomeWord } from "../message-model"
 import {
   startedDigest,
   startedMood,
@@ -24,6 +25,7 @@ export type ListedThread = {
   answerable: boolean
   resolved: boolean
   waitingRunId: string | null
+  titleRunId: string | null
 }
 
 export type ThreadGroup = { label: string; threads: ListedThread[] }
@@ -78,12 +80,15 @@ function fromStarted(
         ? thread.step
         : state === "failed"
           ? outcomeWord(startedDigest(thread))
-          : thread.result,
+          : thread.result === null
+            ? null
+            : firstLine(thread.result),
     at: thread.finished_at ?? thread.started_at ?? message.created_at,
     state,
     answerable,
     resolved: thread.resolved_at !== null,
     waitingRunId: state === "waiting" ? thread.run_id : null,
+    titleRunId: null,
   }
 }
 
@@ -118,6 +123,7 @@ function fromMessage(
       state === "waiting" && thread.question === null
         ? (digest?.run?.id ?? null)
         : null,
+    titleRunId: hasOwnTitle(message) ? null : (message.run?.id ?? null),
   }
 }
 
@@ -157,10 +163,10 @@ export function discussionThreads(
 ): ListedThread[] {
   return threads.flatMap((entry) => {
     const { thread, messages } = entry
-    const root = messages.find((message) => message.is_root)
+    const [first] = messages
     const last = messages.findLast((message) => !message.is_root)
     const digest = threadDigest(entry)
-    if (root === undefined || !countsAsThread(entry)) return []
+    if (first === undefined || !countsAsThread(entry)) return []
     const question = messages.find(
       (each) => each.question?.state === "open"
     )?.question
@@ -168,17 +174,18 @@ export function discussionThreads(
       {
         id: thread.id,
         otherChatId: null,
-        title: digest?.title ?? plainTitle(root.body),
+        title: digest?.title ?? plainTitle(first.body),
         detail:
           question?.questions[0]?.question ??
           (last === undefined
             ? null
             : `${last.actor.label}: ${plainTitle(last.body)}`),
-        at: (last ?? root).created_at,
+        at: (last ?? first).created_at,
         state: digest?.state ?? "idle",
         answerable: question?.can_answer === true,
         resolved: thread.status === "resolved",
         waitingRunId: null,
+        titleRunId: null,
       },
     ]
   })

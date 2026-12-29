@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
-import { problemText } from "@/api/errors"
+import { ApiError, problemText } from "@/api/errors"
 import { RerunForm } from "@/runs/rerun-form"
 import type { RerunWindow } from "@/runs/step-model"
 import { runLink } from "@/lib/links"
@@ -293,7 +293,11 @@ function useCancelRun(id: string) {
   const cancel = useCancelRequest(id)
   function run() {
     cancel.mutate(undefined, {
-      onError: (error) => toast.error(cancelErrorText(error)),
+      onError: (error) => {
+        const finished =
+          error instanceof ApiError && error.code === "request_finished"
+        if (!finished) toast.error(cancelErrorText(error))
+      },
     })
   }
   return { pending: cancel.isPending, run }

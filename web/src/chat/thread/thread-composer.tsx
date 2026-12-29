@@ -1,3 +1,4 @@
+import type { RefObject } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 
@@ -11,6 +12,8 @@ import type { Subject } from "@/conversation/send-plan"
 import { useComposer, type SentResult } from "@/conversation/use-composer"
 
 import { chatSubject } from "../conversation"
+import { useReuseText, type ReuseText } from "../reuse-text"
+import { useFocusReply } from "./reply-focus"
 import { threadWorking } from "./thread-model"
 import type { ThreadPlace } from "./thread-place"
 import type { ThreadState } from "./use-thread"
@@ -22,6 +25,7 @@ type ThreadComposerProps = {
   state: ThreadState
   size: ComposerSize
   placeholder: string
+  reuse: RefObject<ReuseText | null>
 }
 
 function chatThreadPlace(
@@ -111,6 +115,7 @@ function SharedThreadComposer({
     runningRequestId: useOwnRunningRequest(state.request),
     onSent: useRefreshThread(chatId, threadId),
   })
+  useFocusReply(threadId, model.field)
   return (
     <Composer
       model={model}
@@ -129,6 +134,7 @@ function ChatThreadComposer({
   state,
   size,
   placeholder,
+  reuse,
 }: ThreadComposerProps) {
   const { chat, request } = state
   const question = state.root?.thread?.question ?? null
@@ -138,10 +144,12 @@ function ChatThreadComposer({
     place: chatThreadPlace(chatId, threadId, place, question),
     gate: ungated,
     queues,
-    queued: state.root?.thread?.queued_turn,
+    queued: state.queued,
     runningRequestId: useOwnRunningRequest(request),
     onSent: useRefreshThread(chatId, threadId),
   })
+  useFocusReply(threadId, model.field)
+  useReuseText(reuse, model)
   return (
     <Composer
       model={model}

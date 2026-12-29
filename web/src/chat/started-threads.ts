@@ -1,6 +1,6 @@
 import { plainTitle } from "@/comments/plain-title"
 
-import type { ChatMessage } from "./chat-messages"
+import { isWorking, type ChatMessage } from "./chat-messages"
 import { digestMood, messageKind, type DigestMood } from "./message-model"
 
 export type StartedThread = ChatMessage["threads"][number]
@@ -61,6 +61,16 @@ function answers(
   )
 }
 
+export function agentReplyOf(
+  messages: readonly ChatMessage[],
+  message: ChatMessage
+): { openedMessage: ChatMessage | undefined; hasAgentReply: boolean } {
+  return {
+    openedMessage: messages.find(({ id }) => id === message.opens_thread),
+    hasAgentReply: messages.some((each) => each.opens_thread === message.id),
+  }
+}
+
 export function threadsByMessage(
   messages: readonly ChatMessage[]
 ): ReadonlyMap<string, readonly StartedThread[]> {
@@ -75,11 +85,13 @@ export function threadsByMessage(
     )
     if (message.thread === null) {
       add(
-        message.id,
+        messages.find((each) => each.opens_thread === message.id)?.id ??
+          message.id,
         message.threads.filter((thread) => thread.thread_id === message.id)
       )
     }
     const answer = messages.find((each) => answers(each, message, started))
+    if (answer === undefined && isWorking(message.run?.state)) continue
     add(answer?.id ?? message.id, started)
   }
   return shown
@@ -160,17 +172,13 @@ export function openerOf(
   return undefined
 }
 
-type Thread = NonNullable<ChatMessage["thread"]>
-
 export function withThreadState(
   opener: ChatMessage,
   {
     replies,
-    queued,
     question,
   }: {
     replies: number
-    queued: Thread["queued_turn"]
     question: ChatMessage["question"]
   }
 ): ChatMessage {
@@ -181,7 +189,6 @@ export function withThreadState(
     thread: {
       ...opener.thread,
       replies,
-      queued_turn: queued?.thread_id === opener.id ? queued : null,
       question: waits
         ? {
             agent: { kind: "builtin", id: "", name: opener.actor.label },

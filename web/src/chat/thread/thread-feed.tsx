@@ -29,26 +29,23 @@ import { SendQueuedNowButton } from "@/observebase/request-actions"
 import { ChatMessageRow } from "../chat-message-row"
 import { QueuedTurnRow } from "../queued-row"
 import type { QueuedTurn } from "../queued-turn"
-import {
-  clockTime,
-  isOwnMessage,
-  liveRuns,
-  runKindWord,
-} from "../message-model"
+import { clockTime, isOwnMessage, liveRuns } from "../message-model"
 import { OwnMessage } from "../own-message"
 import { QuestionSlot } from "@/question/question-slot"
 import type { ExplorerOrigin } from "@/signals/result-model"
 
-import { RunCard } from "./run-card"
+import { RunCard, type ThreadSubject } from "./run-card"
 import {
   answeredRun,
   answeringAgent,
   queuedLineText,
   replyRunStatus,
+  requestKindWord,
   runAuthorName,
   runCardAfter,
   threadWorking,
 } from "./thread-model"
+import { isLongTask, ThreadTask } from "./thread-task"
 import {
   repliesUnreadable,
   type ThreadReply,
@@ -76,14 +73,18 @@ function RunRow({
   kind,
   wokenAgent,
   origin,
+  subject,
   onCite,
+  onOpenTrace,
   onRerun,
 }: {
   runId: string
   kind: string | undefined
   wokenAgent: string | null
   origin: ExplorerOrigin
+  subject: ThreadSubject
   onCite: CiteEvidence
+  onOpenTrace: (runId: string) => void
   onRerun: (next: ObservebaseRequest) => void
 }) {
   const request = useQuery({
@@ -94,7 +95,7 @@ function RunRow({
   const customAgent = request.scope?.custom_agent?.name ?? wokenAgent
   const name = runAuthorName(request.assigned_to?.name, customAgent)
   const at = clockTime(request.started_at ?? request.created_at)
-  const word = runKindWord(kind ?? request.kind)
+  const word = requestKindWord(request, kind)
   return (
     <article
       aria-label={`${name}, ${at}`}
@@ -127,7 +128,9 @@ function RunRow({
         <RunCard
           runId={runId}
           origin={origin}
+          subject={subject}
           onCite={(evidenceId) => onCite(runId, evidenceId)}
+          onOpenTrace={() => onOpenTrace(runId)}
           onRerun={onRerun}
         />
       </div>
@@ -137,16 +140,15 @@ function RunRow({
 
 function Reply({
   message,
-  paused,
+  queued,
   queryKey,
 }: {
   message: ThreadReply
-  paused: boolean
+  queued: boolean
   queryKey: readonly unknown[]
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const question = message.question ?? null
-  const status = paused || question !== null ? null : replyRunStatus(message)
   const reactions =
     message.reactions.length === 0 ? null : (
       <div className="mt-1.5">
@@ -157,12 +159,11 @@ function Reply({
         />
       </div>
     )
-  const statusLine =
-    status === null ? null : (
-      <p role="status" className="mt-1 text-13 text-muted-foreground">
-        {status === "queued" ? queuedLineText : "Working"}
-      </p>
-    )
+  const statusLine = queued ? (
+    <p role="status" className="mt-1 text-13 text-muted-foreground">
+      {queuedLineText}
+    </p>
+  ) : null
   if (isOwnMessage(message.actor, principal.id)) {
     return (
       <OwnMessage
@@ -225,16 +226,22 @@ function Reply({
 function PostedReply({
   message,
   paused,
+  shownRunId,
   queryKey,
   origin,
+  subject,
   onCite,
+  onOpenTrace,
   onRerun,
 }: {
   message: ThreadReply
   paused: boolean
+  shownRunId: string | null
   queryKey: readonly unknown[]
   origin: ExplorerOrigin
+  subject: ThreadSubject
   onCite: CiteEvidence
+  onOpenTrace: (runId: string) => void
   onRerun: (next: ObservebaseRequest) => void
 }) {
   const runId = answeredRun(message)
@@ -243,17 +250,36 @@ function PostedReply({
     enabled: runId !== null,
     retry: false,
   }).data
-  if (runId === null || request === undefined)
-    return <Reply message={message} paused={paused} queryKey={queryKey} />
-  return (
+  const runRow = (rowRunId: string, kind: string | undefined) => (
     <RunRow
-      runId={runId}
-      kind={request.kind}
+      runId={rowRunId}
+      kind={kind}
       wokenAgent={answeringAgent(message)}
       origin={origin}
+      subject={subject}
       onCite={onCite}
+      onOpenTrace={onOpenTrace}
       onRerun={onRerun}
     />
+  )
+  if (runId !== null && request !== undefined) {
+    return runRow(runId, request.kind)
+  }
+  const status =
+    paused || message.question != null ? null : replyRunStatus(message)
+  return (
+    <>
+      <Reply
+        message={message}
+        queued={status === "queued"}
+        queryKey={queryKey}
+      />
+      {status === "running" &&
+      message.run != null &&
+      message.run.id !== shownRunId
+        ? runRow(message.run.id, undefined)
+        : null}
+    </>
   )
 }
 
@@ -263,7 +289,9 @@ export function ThreadFeed({
   layout,
   state,
   queued,
+  onHandBack,
   onCite,
+  onOpenTrace,
   onRerun,
 }: {
   chatId: string
@@ -271,7 +299,9 @@ export function ThreadFeed({
   layout: string
   state: ThreadState
   queued: QueuedTurn | null
+  onHandBack: (text: string) => void
   onCite: CiteEvidence
+  onOpenTrace: (runId: string) => void
   onRerun: (next: ObservebaseRequest) => void
 }) {
   const {
@@ -318,6 +348,7 @@ export function ThreadFeed({
     )
   )
   const origin = { chat: chatId, message: root.id }
+  const subject = state.sharedThread?.target ?? state.chat?.subject
   const runCard =
     cardId === null ? null : (
       <RunRow
@@ -325,19 +356,26 @@ export function ThreadFeed({
         kind={root.run?.kind}
         wokenAgent={root.actor.kind === "agent" ? root.actor.label : null}
         origin={origin}
+        subject={subject}
         onCite={onCite}
+        onOpenTrace={onOpenTrace}
         onRerun={onRerun}
       />
     )
   return (
     <div ref={list} className="flex flex-col">
-      <ChatMessageRow
-        chatId={chatId}
-        message={root}
-        highlighted={false}
-        liveRunId={undefined}
-        threadId={threadId}
-      />
+      {isLongTask(root) ? (
+        <ThreadTask message={root} />
+      ) : (
+        <ChatMessageRow
+          chatId={chatId}
+          message={root}
+          highlighted={false}
+          liveRunId={undefined}
+          threadId={threadId}
+          onOpenRun={onOpenTrace}
+        />
+      )}
       {cardAfter === null ? runCard : null}
       {repliesUnreadable(replies) ? (
         <LoadProblem
@@ -357,9 +395,9 @@ export function ThreadFeed({
             message={message}
             highlighted={false}
             threadId={threadId}
-            latest={message === chatPosted.at(-1)}
             liveRunId={live.get(message.id)}
             stoppedByComposer={running}
+            onOpenRun={onOpenTrace}
           />
           {message.id === cardAfter ? runCard : null}
         </Fragment>
@@ -369,9 +407,12 @@ export function ThreadFeed({
           <PostedReply
             message={message}
             paused={message.run != null && paused.has(message.run.id)}
+            shownRunId={cardId}
             queryKey={queryKey}
             origin={origin}
+            subject={subject}
             onCite={onCite}
+            onOpenTrace={onOpenTrace}
             onRerun={onRerun}
           />
           {message.id === cardAfter ? runCard : null}
@@ -381,6 +422,7 @@ export function ThreadFeed({
         <QueuedTurnRow
           chatId={chatId}
           queued={queued}
+          onHandBack={onHandBack}
           sendNow={
             running === undefined ? null : (
               <SendQueuedNowButton requestId={running} />

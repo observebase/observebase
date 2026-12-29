@@ -105,6 +105,63 @@ describe("the list of threads in a chat", () => {
     expect(screen.queryByRole("complementary")).toBeNull()
   })
 
+  it("names the thread of an answer by the answer while its reply still runs", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    screenWidth(1440)
+    const answered = request()
+    const { user } = renderApp("/chats/c1", {
+      routes: {
+        ...chatRoutes(),
+        "GET /chats/c1/messages": chatMessages([
+          chatMessage({
+            id: "m2",
+            kind: "run",
+            body: "Answered.",
+            run: { id: answered.id, kind: "ask", state: "succeeded" },
+            thread: fixture(componentSchemas.ChatMessage.shape.thread, {
+              replies: 1,
+              digest: null,
+              question: null,
+              resolved_at: null,
+            }),
+            threads: [
+              startedThread({
+                thread_id: "m2",
+                title: "",
+                request: "Answered.",
+                run_id: "r9",
+                parent_id: null,
+              }),
+            ],
+          }),
+        ]),
+      },
+    })
+    await user.click(await screen.findByRole("button", threadsButton))
+    const pane = await screen.findByRole("complementary", { name: "Threads" })
+    expect(
+      await within(pane).findByRole("link", {
+        name: new RegExp(must(answered.finding?.title)),
+      })
+    ).toBeVisible()
+    expect(within(pane).getByText("Working")).toBeVisible()
+  })
+
+  it("takes the place of an open thread", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    screenWidth(1440)
+    const { user, router } = renderApp("/chats/c1/t/t1", {
+      routes: chatRoutes(),
+    })
+    await screen.findByRole("complementary", { name: title })
+    await user.click(await screen.findByRole("button", threadsButton))
+    expect(
+      await screen.findByRole("complementary", { name: "Threads" })
+    ).toBeVisible()
+    expect(screen.queryByRole("complementary", { name: title })).toBeNull()
+    expect(router.state.location.pathname).toBe("/chats/c1")
+  })
+
   it("is not offered in a shared chat, where every message counts as a thread", async () => {
     renderApp("/chats/c1", {
       routes: {

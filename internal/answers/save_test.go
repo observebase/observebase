@@ -321,6 +321,27 @@ func TestSaveAsObservationTurnsAChatAnswerIntoAnObservationOnce(t *testing.T) {
 	}
 }
 
+func TestAnAnswerGivenInAnObservationIsAddedToThatObservation(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	page := w.observation(t, ed, w.general, "Checkout incident")
+	run := w.chatRun(t, ed)
+	w.save(t, ed, answers.SaveInput{AgentRequestID: run, Title: "Why checkout failed"})
+	w.exec(t, `UPDATE conversations SET subject_kind = 'observation', observation_id = $2 WHERE id = (SELECT conversation_id FROM runs WHERE id = $1)`, run, page)
+
+	f, outcome, err := w.svc.SaveAsObservation(ctxAs(t, ed), ed, run)
+	if err != nil || outcome != answers.SaveCreated || f.ObservationID != page.String() {
+		t.Fatalf("save = %+v %q %v, want it in %s", f, outcome, err, page)
+	}
+	if n := w.count(t, `SELECT count(*) FROM observations`); n != 1 {
+		t.Errorf("observations = %d, want the one it was asked in", n)
+	}
+	if n := w.count(t, `SELECT count(*) FROM observation_blocks WHERE observation_id = $1 AND run_id = $2 AND kind = 'run'`, page, run); n != 1 {
+		t.Errorf("blocks of the run = %d, want 1", n)
+	}
+}
+
 func TestOnlyTheRequesterSavesAnUnsavedAnswer(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

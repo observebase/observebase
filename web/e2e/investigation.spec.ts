@@ -9,6 +9,7 @@ async function openThread(page: Page, title: string) {
   await page
     .getByRole("article", { name: /^Observer,/ })
     .getByRole("link", { name: `Open thread: ${title}` })
+    .last()
     .click()
 }
 
@@ -52,7 +53,7 @@ test("a question that needs an investigation becomes one", async ({ page }) => {
       .getByRole("article", { name: /^Observer,/ })
       .getByText("The shop has no data from last week")
   ).toBeVisible({ timeout: 60_000 })
-  await openThread(page, "Checkout traffic cannot be compared yet")
+  await openThread(page, "Replayed work")
   await page.getByRole("button", { name: /^\d+ steps?\b/ }).click()
   await expect(page.getByText("Changed to an investigation")).toBeVisible()
 })

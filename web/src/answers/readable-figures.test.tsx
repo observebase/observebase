@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { AnswerMarkdown } from "./answer-markdown"
-import { figureParts } from "./readable-figures"
+import { figureParts, pageParts } from "./readable-figures"
 
 function shown(text: string): string {
   return figureParts(text)
@@ -42,5 +42,25 @@ describe("figures in an agent's answer", () => {
   it("leaves a user's own figures alone", () => {
     render(<AnswerMarkdown agent={false} markdown="0.29912428161289256" />)
     expect(screen.getByText("0.29912428161289256")).toBeInTheDocument()
+  })
+})
+
+describe("pageParts", () => {
+  const id = "271be47c-0d7f-43a8-abeb-c8655a103eef"
+
+  it("links a bare or titled observation", () => {
+    expect(pageParts(`Per /o/${id} (Checkout).`)).toEqual([
+      { text: "Per " },
+      { text: "observation", href: `/o/${id}` },
+      { text: " (Checkout)." },
+    ])
+    expect(pageParts(`[Checkout](/o/${id})`)).toEqual([
+      { text: "Checkout", href: `/o/${id}` },
+    ])
+  })
+
+  it("leaves other addresses alone", () => {
+    const text = `https://example.com/o/${id} and /o/none`
+    expect(pageParts(text)).toEqual([{ text }])
   })
 })

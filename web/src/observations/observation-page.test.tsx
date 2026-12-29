@@ -924,6 +924,37 @@ describe("block threads on the observation page", () => {
     expect(screen.getByRole("list", { name: "Discussion" })).toBeVisible()
   })
 
+  it("hides a thread with its discussion behind another panel, and brings both back", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const held = envelope({ allowed_actions: ["move"] }, undefined, "c1")
+    fakeApi({ ...heldThread, "GET /observations/o1": held })
+    const { user } = await renderSignedIn(
+      <ActionsHost>
+        <HeldThreadPage />
+      </ActionsHost>,
+      { url: "/o/o1" }
+    )
+    await openDiscussion(user)
+    await user.click(
+      await screen.findByRole("button", {
+        name: `Open the thread on ${title}`,
+      })
+    )
+    expect(await screen.findByText("Rolled payment back")).toBeVisible()
+
+    await user.click(screen.getByRole("button", { name: "More actions" }))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Move to folder" })
+    )
+    await waitFor(() =>
+      expect(screen.getByText("Rolled payment back")).not.toBeVisible()
+    )
+    const button = screen.getByRole("button", { name: /^Discussion/ })
+    await user.click(button)
+    expect(screen.getByText("Rolled payment back")).toBeVisible()
+    expect(screen.getByRole("list", { name: "Discussion" })).toBeVisible()
+  })
+
   it.each([1000, 1440])(
     "lists the threads of the discussion and comes back to the list, %i px wide",
     async (width) => {

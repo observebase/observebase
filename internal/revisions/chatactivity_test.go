@@ -132,6 +132,12 @@ func TestAPrivateChatCountsOnlyTheTurnsThatBecameThreads(t *testing.T) {
 	if got := counts(); got["total"] != 0.0 {
 		t.Errorf("a message with no reply and no run is no thread, got %v", got)
 	}
+	empty := w.author(chatID, "agent", me, "Observer")
+	w.d.Exec(t, `UPDATE messages SET kind = 'run', refs = '{"thread_title": "Cart checks"}' WHERE id = $1`, empty)
+	if got := counts(); got["total"] != 1.0 || got["open"] != 1.0 {
+		t.Errorf("an empty thread counts %v", got)
+	}
+	w.d.Exec(t, `DELETE FROM messages WHERE id = $1`, empty)
 	root := w.author(chatID, "user", me, "Ada")
 	w.reply(chatID, root, ada)
 	w.d.Exec(t, `UPDATE runs SET state = 'succeeded', finished_at = now() WHERE id = $1`, mustUUID(t, started["id"].(string)))

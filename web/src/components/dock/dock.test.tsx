@@ -1,12 +1,5 @@
 import { createRef, useRef, useState } from "react"
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-} from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -35,12 +28,7 @@ import {
   useDockFocus,
 } from "./dock-focus"
 import { DockToggle } from "./dock-toggle"
-import {
-  panelLeft,
-  panelShown,
-  resetOpenPanels,
-  useDockPanelShown,
-} from "./open-panels"
+import { panelLeft, panelShown, resetOpenPanels } from "./open-panels"
 import {
   panelWidthKey,
   rememberedWidth,
@@ -143,24 +131,11 @@ describe("card width", () => {
 
 describe("open panels", () => {
   it("knows a panel is new only the first time it shows", () => {
-    const { result } = renderHook(() => useDockPanelShown())
-    expect(result.current).toBe(false)
-    act(() => {
-      expect(panelShown("a")).toBe(true)
-    })
-    expect(result.current).toBe(true)
-    act(() => {
-      expect(panelShown("a")).toBe(false)
-      panelLeft("a", false)
-    })
-    expect(result.current).toBe(true)
-    act(() => {
-      panelLeft("a", false)
-    })
-    expect(result.current).toBe(false)
-    act(() => {
-      expect(panelShown("a")).toBe(true)
-    })
+    expect(panelShown("a")).toBe(true)
+    expect(panelShown("a")).toBe(false)
+    panelLeft("a", false)
+    panelLeft("a", false)
+    expect(panelShown("a")).toBe(true)
   })
 
   it("keeps a panel open while the inbox covers it, until the inbox closes", () => {
@@ -527,6 +502,31 @@ describe("two panels side by side", () => {
       .style.getPropertyValue("--dock-w")
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it("puts a thread straight after its chat, and other panels outside the two", () => {
+    render(
+      <>
+        <Panel kind="observation" />
+        <Panel kind="thread" beside />
+        <DockPanel
+          panelKey="chat"
+          labelledBy="chat"
+          size={{ kind: "chat", name: "chat" }}
+          stacked="container"
+          isConversation
+        >
+          <h2 id="chat">chat</h2>
+        </DockPanel>
+      </>
+    )
+    const panel = (name: string) => screen.getByRole("complementary", { name })
+    expect(panel("chat")).toHaveClass("order-2")
+    expect(panel("thread")).toHaveClass("order-3")
+    expect(panel("observation")).toHaveClass(
+      "order-4",
+      "[body:has(aside[data-conversation]:not([hidden]))_&]:order-1"
+    )
+  })
 
   it("shares the room beside the page, and gives a panel its own width back", () => {
     vi.stubGlobal("innerWidth", 1440)

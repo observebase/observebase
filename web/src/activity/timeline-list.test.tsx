@@ -60,12 +60,19 @@ function keeper(): FeedKeeper {
 function Feed({
   heights,
   place,
+  ownKey,
 }: {
   heights: readonly number[] | null
   place: FeedKeeper
+  ownKey?: string
 }) {
   const list = useRef<HTMLOListElement>(null)
-  const stick = useStickToBottom(String(heights?.length ?? 0), list, place)
+  const stick = useStickToBottom(
+    String(heights?.length ?? 0),
+    list,
+    place,
+    ownKey
+  )
   return (
     <div ref={stick} data-testid="pane">
       {heights === null ? (
@@ -117,6 +124,19 @@ describe("the reading place of a feed", () => {
     expect(pane().scrollTop).toBe(200)
     again.rerender(<Feed heights={[...messages, 100]} place={place} />)
     expect(pane().scrollTop).toBe(200)
+  })
+
+  it("goes to the end when a person sends a message", () => {
+    const place = keeper()
+    const view = render(
+      <Feed heights={messages} place={place} ownKey="first" />
+    )
+    readTo(1000)
+    readTo(200)
+    view.rerender(
+      <Feed heights={[...messages, 100]} place={place} ownKey="second" />
+    )
+    expect(pane().scrollTop).toBe(1400)
   })
 
   it("follows new messages for a person who was at the end", () => {

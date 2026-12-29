@@ -142,4 +142,14 @@ describe("the threads of a discussion", () => {
     ])
     expect(discussionCounts(threads)).toEqual({ total: 2, unresolved: 2 })
   })
+
+  it("count an old thread whose main messages have no first message", () => {
+    const old = entry("t4", { is_root: false, body: "Is this new?" }, [
+      { body: "Yes, since noon" },
+    ])
+    expect(discussionThreads([old])).toMatchObject([
+      { id: "t4", title: "Is this new?", state: "idle" },
+    ])
+    expect(discussionCounts([old])).toEqual({ total: 1, unresolved: 1 })
+  })
 })

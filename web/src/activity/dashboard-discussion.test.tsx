@@ -646,7 +646,7 @@ describe("DashboardDiscussion", () => {
       ).toBeNull()
     })
 
-    it("shows an asked thread as one line named by the answer, never by the comment", async () => {
+    it("shows an answer as a reply above the line of its thread", async () => {
       serveApi(threadRoutes(() => false))
       const onOpen = vi.fn()
       const { user } = renderDiscussion({
@@ -661,8 +661,8 @@ describe("DashboardDiscussion", () => {
         within(list).getAllByText("Why did checkout 5xx jump?")
       ).toHaveLength(1)
       expect(
-        within(list).queryByText("The payment service timed out.")
-      ).toBeNull()
+        await within(list).findByText("The payment service timed out.")
+      ).toBeVisible()
       await user.click(card)
       expect(onOpen).toHaveBeenCalledWith("m1")
     })

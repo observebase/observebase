@@ -32,14 +32,9 @@ import { actingLine, markOf } from "@/lib/author"
 import { arrivingClass, Fold } from "@/components/motion"
 
 import type { AgentGate } from "./delivery"
+import { RunAnswer, RunLine, RunLink, shownAnswer } from "./run-answer"
 import {
   answerCoversBody,
-  RunAnswer,
-  RunLine,
-  RunLink,
-  shownAnswer,
-} from "./run-answer"
-import {
   askedAgentName,
   panelText,
   replyCountText,

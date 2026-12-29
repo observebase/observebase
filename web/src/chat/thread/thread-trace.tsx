@@ -1,10 +1,14 @@
 import { useCallback, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 
-import type { ObservebaseRequest } from "@/observebase/queries"
+import {
+  observebaseRequestQuery,
+  type ObservebaseRequest,
+} from "@/observebase/queries"
 
 import { RunTrace } from "../run-panel/run-trace"
 
-export function ThreadTrace({
+export function OneRunTrace({
   request,
   onCite,
 }: {
@@ -29,6 +33,31 @@ export function ThreadTrace({
       onToggle={toggle}
       onCite={onCite}
       onRevealed={revealed}
+    />
+  )
+}
+
+export function ThreadTrace({
+  latest,
+  runId,
+  onCite,
+}: {
+  latest: ObservebaseRequest | undefined
+  runId: string | null
+  onCite: (runId: string, evidenceId: string) => void
+}) {
+  const picked = useQuery({
+    ...observebaseRequestQuery(runId ?? ""),
+    enabled: runId !== null,
+    retry: false,
+  }).data
+  const request = runId === null ? latest : picked
+  if (request === undefined) return null
+  return (
+    <OneRunTrace
+      key={request.id}
+      request={request}
+      onCite={(evidenceId) => onCite(request.id, evidenceId)}
     />
   )
 }

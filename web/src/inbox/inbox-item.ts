@@ -115,7 +115,7 @@ function repliedText(item: InboxItem): ItemText {
     return {
       actor: item.actor.label,
       verb: "answered",
-      object: item.question,
+      object: `"${item.question}"`,
     }
   }
   if (answeredByRun(item.actor)) {

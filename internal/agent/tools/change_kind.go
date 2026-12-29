@@ -20,17 +20,19 @@ const (
 
 	codeKindRefused = "kind_refused"
 
-	descChangeKind = "Turn this request into an investigation, a build of a new dashboard or a change of the dashboard it is about, once, before you read data or save anything. The run stops here and starts again as that kind with the same request, so call it alone and write nothing after it. When it is refused, go on and answer the request as a question."
+	descChangeKind = "Turn this request into an investigation, a build of a new dashboard or a change of the dashboard it is about, once, before you read data or save anything. The run stops here and starts again as that kind with the same request, so call it alone and write nothing after it. It opens one thread for one job; several independent jobs go to start_threads. In the main chat the work moves into a thread: the user reads message as your reply, with the thread below it. When it is refused, go on and answer the request as a question."
 
 	schemaChangeKind = `{"type":"object","properties":{` +
-		`"kind":{"type":"string","enum":["investigate","build","revise"],"description":"investigate finds the cause of something that happened in the systems; build makes a new dashboard; revise changes the dashboard this chat is about."}` +
-		`},"required":["kind"],"additionalProperties":false}`
+		`"kind":{"type":"string","enum":["investigate","build","revise"],"description":"investigate finds the cause of something that happened in the systems; build makes a new dashboard; revise changes the dashboard this chat is about."},` +
+		`"title":{"type":"string","minLength":1,"maxLength":80,"description":"Three to eight words naming the job, such as Checkout errors since 14:00. Never the user's own words."},` +
+		`"message":{"type":"string","minLength":1,"maxLength":600,"description":"Your reply to the user, one or two sentences: that you are starting a thread, what it is to find out or make, and what you will look at first."}` +
+		`},"required":["kind","title","message"],"additionalProperties":false}`
 )
 
 var errRunKindsNotConfigured = errors.New("run kinds are not configured")
 
 type RunKinds interface {
-	ChangeKind(ctx context.Context, by auth.Principal, id pgtype.UUID, claimEpoch int, kind string) error
+	ChangeKind(ctx context.Context, by auth.Principal, id pgtype.UUID, claimEpoch int, kind string, opener revisions.ThreadOpener) error
 }
 
 func init() { registerEntries((*Registry).changeKindEntries) }
@@ -47,7 +49,9 @@ type changeKindOut struct {
 
 func (r *Registry) changeKind(ctx context.Context, input json.RawMessage) (Result, error) {
 	var in struct {
-		Kind string `json:"kind"`
+		Kind    string `json:"kind"`
+		Title   string `json:"title"`
+		Message string `json:"message"`
 	}
 	if res, ok := decodeInput(input, &in); !ok {
 		return res, nil
@@ -66,10 +70,10 @@ func (r *Registry) changeKind(ctx context.Context, input json.RawMessage) (Resul
 		return Result{}, err
 	}
 	by, _ := auth.FromContext(ctx)
-	if err := r.deps.RunKinds.ChangeKind(ctx, by, id, run.ClaimEpoch, in.Kind); err != nil {
+	if err := r.deps.RunKinds.ChangeKind(ctx, by, id, run.ClaimEpoch, in.Kind, revisions.ThreadOpener{Title: in.Title, Message: in.Message}); err != nil {
 		return kindRefusal(err)
 	}
-	return success("Changed the kind of the run", changeKindOut(in)), nil
+	return success("Changed the kind of the run", changeKindOut{Kind: in.Kind}), nil
 }
 
 var kindRefusals = []error{
@@ -78,6 +82,10 @@ var kindRefusals = []error{
 }
 
 func kindRefusal(err error) (Result, error) {
+	var invalidOpener *revisions.StartError
+	if errors.As(err, &invalidOpener) {
+		return invalid("%s", invalidOpener.Error()), nil
+	}
 	if slices.ContainsFunc(kindRefusals, func(target error) bool { return errors.Is(err, target) }) {
 		return toolError(codeKindRefused, err.Error()+"; answer the request as a question and say what you could not do"), nil
 	}

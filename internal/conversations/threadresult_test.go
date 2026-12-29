@@ -54,8 +54,8 @@ func TestAnEndedThreadPutsItsOneLineResultInThePrivateChat(t *testing.T) {
 	stopped := w.startedThread(t, ed, parent, "Search")
 	w.exec(t, `UPDATE runs SET state = 'canceled', failure_code = 'canceled', finished_at = now() WHERE id = $1`, stopped)
 	w.ended(t, stopped)
-	if got := w.results(t, stopped); got != "Search|The run was stopped before it finished." {
-		t.Errorf("a stopped thread left %q", got)
+	if got := w.results(t, stopped); got != "" {
+		t.Errorf("a stopped thread left %q, want nothing", got)
 	}
 }
 
@@ -106,8 +106,14 @@ func TestAReRunReplacesTheResultAndAReplyDoesNot(t *testing.T) {
 		t.Errorf("after a reply the result is %q", got)
 	}
 	w.ended(t, inThread(thread))
-	if got := w.results(t, thread); got != "Checkout errors|The run was stopped before it finished." {
-		t.Errorf("after a re-run the result is %q", got)
+	if got := w.results(t, thread); got != "Checkout errors|Model prose that stays out of the digest." {
+		t.Errorf("after a stopped re-run the result is %q", got)
+	}
+	failed := inThread(thread)
+	w.exec(t, `UPDATE runs SET state = 'failed', failure_code = 'agent_failed' WHERE id = $1`, failed)
+	w.ended(t, failed)
+	if got := w.results(t, thread); got != "Checkout errors|The run failed: the agent reported that it could not finish." {
+		t.Errorf("after a failed re-run the result is %q", got)
 	}
 }
 
@@ -149,5 +155,46 @@ func TestAChatListsTheThreadsOfAMessageAndNotTheirOpeners(t *testing.T) {
 	}
 	if second.State != "running" || second.Step != "Measured p99" || second.Request != "Find out why Payments latency" || second.Result != "" || second.CostUSD != nil {
 		t.Errorf("the running thread = %+v", second)
+	}
+}
+
+func TestAnAnswerListsTheThreadOfAFollowUpThatStillRuns(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	asked := w.chatAsk(t, ed, nil, nil)
+	w.succeed(t, asked, ed, "Cache is cold", "")
+	answer := w.uuid(t, `SELECT id FROM messages WHERE run_id = $1 AND kind = 'run'`, asked)
+	reply := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, thread_id, author_kind, author_id, author_name, body)
+		SELECT workspace_id, conversation_id, id, 'user', $2, 'ed', 'Since when?' FROM messages WHERE id = $1 RETURNING id`, answer, ed.ID)
+	w.exec(t, `INSERT INTO runs (workspace_id, conversation_id, message_id, thread_id, kind, intent, input, requested_by_kind, requested_by_id, requested_by_name, origin, state, lease_until, started_at)
+		SELECT workspace_id, conversation_id, $2, $3, 'ask', 'ask', '{}', requested_by_kind, requested_by_id, requested_by_name, origin, 'running', now() + interval '1 minute', now() FROM runs WHERE id = $1`, asked, reply, answer)
+
+	page, err := w.svc.ChatMessages(ctxAs(t, ed), ed, w.uuid(t, `SELECT conversation_id FROM runs WHERE id = $1`, asked), 50, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if threads := page.Messages[0].Threads; len(threads) != 1 || threads[0].ThreadID != answer.String() || threads[0].State != "running" {
+		t.Errorf("the answer's threads = %+v, want its own with a running run", threads)
+	}
+}
+
+func TestAReplyThatOpensAnEmptyThreadCarriesItUntilSomeoneWritesInIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	run := w.chatAsk(t, ed, nil, nil)
+	w.exec(t, `UPDATE runs SET input = '{"reply_thread_title": "Cart checks"}' WHERE id = $1`, run)
+	w.succeed(t, run, ed, "Opened a thread", "")
+	page, err := w.svc.ChatMessages(ctxAs(t, ed), ed, w.uuid(t, `SELECT conversation_id FROM runs WHERE id = $1`, run), 50, "")
+	if err != nil || len(page.Messages) != 2 {
+		t.Fatalf("messages = %+v, %v", page.Messages, err)
+	}
+	reply, question := page.Messages[0], page.Messages[1]
+	if reply.Thread == nil || reply.Thread.Digest == nil || reply.Thread.Digest.Title != "Cart checks" || reply.Thread.Digest.Run != nil || reply.Thread.Replies != 0 {
+		t.Errorf("the reply carries the thread %+v", reply.Thread)
+	}
+	if question.Thread != nil || len(question.Threads) != 0 {
+		t.Errorf("the question carries the thread %+v, %+v", question.Thread, question.Threads)
 	}
 }

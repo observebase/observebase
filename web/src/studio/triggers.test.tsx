@@ -181,9 +181,7 @@ describe("Triggers on the custom agent page", () => {
 
     const schedule = await rowOf("Every 10 minutes")
     expect(schedule.getByText("Not fired yet")).toBeInTheDocument()
-    expect(
-      schedule.getByText("wakes every time it matches")
-    ).toBeInTheDocument()
+    expect(schedule.queryByText("wakes every time it matches")).toBeNull()
   })
 
   it("shows why a wake was refused, in the server's words", async () => {

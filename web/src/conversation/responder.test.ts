@@ -315,13 +315,41 @@ describe("where a send goes", () => {
     expect(plan).toMatchObject({ via: "chat.turn" })
   })
 
-  it("keeps an import on the observebase path", () => {
+  const source = "https://grafana.example.com/d/abc"
+
+  it("imports in the open chat", () => {
     const imported = planSend({ kind: "chat", chatId: "c1" }, null, delivery, {
       ...draft,
+      body: source,
+      command: "import",
+    })
+    expect(imported).toMatchObject({
+      via: "chat.turn",
+      input: { kind: "ask", chatId: "c1" },
+      opens: "same",
+    })
+  })
+
+  it("imports in a chat of its own when another agent answers here", () => {
+    const imported = planSend({ kind: "chat", chatId: "c1" }, null, delivery, {
+      ...draft,
+      body: source,
       outside: true,
       command: "import",
     })
-    expect(imported).toMatchObject({ via: "chat.turn" })
+    expect(imported).toMatchObject({ via: "chat.turn", opens: "chat" })
+    expect(imported).not.toHaveProperty("input.chatId")
+  })
+
+  it("asks for a link or JSON when an import has neither", () => {
+    const imported = planSend({ kind: "chat", chatId: "c1" }, null, delivery, {
+      ...draft,
+      body: "not a dashboard",
+      command: "import",
+    })
+    expect(imported).toEqual({
+      error: "Paste the link of a Grafana dashboard, or its JSON.",
+    })
   })
 
   it("sends no pick with an import", () => {

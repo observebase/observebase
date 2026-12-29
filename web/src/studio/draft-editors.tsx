@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { LoaderCircleIcon } from "lucide-react"
 
@@ -60,8 +60,14 @@ export function EditorFrame({
   onDone: () => void
   onCancel: () => void
 }) {
+  const frame = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    frame.current
+      ?.querySelector<HTMLElement>("input, textarea, button")
+      ?.focus()
+  }, [])
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div ref={frame} className="flex w-full flex-col gap-2">
       {children}
       {problem === null ? null : (
         <p role="alert" className="text-xs text-status-critical">

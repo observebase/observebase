@@ -252,6 +252,71 @@ function RunPage({
   )
 }
 
+function useRunBody(runId: string): {
+  request: ObservebaseRequest | undefined
+  description: string | undefined
+  body: ReactNode
+} {
+  const query = useObservebaseRequest(runId)
+  const request = query.data
+  if (request !== undefined) {
+    return {
+      request,
+      description: runSubline(request),
+      body: <RunBody key={request.id} request={request} />,
+    }
+  }
+  const missing = query.error instanceof ApiError && query.error.status === 404
+  return {
+    request,
+    description: undefined,
+    body: query.isError ? (
+      <LoadProblem
+        title={missing ? "Run not found" : couldNotLoad("this run")}
+        detail={loadProblemText(query.error)}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    ) : (
+      <div aria-busy="true">
+        <Skeleton className="h-24 w-full rounded-card" />
+      </div>
+    ),
+  }
+}
+
+function useHeldRail() {
+  const hold = useRailStore((state) => state.hold)
+  const release = useRailStore((state) => state.release)
+  useEffect(() => {
+    hold()
+    return release
+  }, [hold, release])
+}
+
+export function TracePanel({
+  runId,
+  onClose,
+}: {
+  runId: string
+  onClose: () => void
+}) {
+  const { description, body } = useRunBody(runId)
+  useHeldRail()
+  return (
+    <SidePanel
+      title="Run"
+      kind="run"
+      panelKey="run"
+      stacked="beside"
+      description={description}
+      onClose={onClose}
+    >
+      {body}
+    </SidePanel>
+  )
+}
+
 export function RunPanel({
   chatId,
   runId,
@@ -262,38 +327,10 @@ export function RunPanel({
   page?: boolean
 }) {
   const narrow = useNarrow()
-  const query = useObservebaseRequest(runId)
+  const { request, description, body } = useRunBody(runId)
   const close = useCloseRun()
   const view = useRunPageView()
-  const hold = useRailStore((state) => state.hold)
-  const release = useRailStore((state) => state.release)
-  useEffect(() => {
-    hold()
-    return release
-  }, [hold, release])
-  const request = query.data
-
-  let body = (
-    <div aria-busy="true">
-      <Skeleton className="h-24 w-full rounded-card" />
-    </div>
-  )
-  if (request !== undefined) {
-    body = <RunBody key={request.id} request={request} />
-  } else if (query.isError) {
-    const missing =
-      query.error instanceof ApiError && query.error.status === 404
-    body = (
-      <LoadProblem
-        title={missing ? "Run not found" : couldNotLoad("this run")}
-        detail={loadProblemText(query.error)}
-        retrying={query.isFetching}
-        onRetry={() => void query.refetch()}
-      />
-    )
-  }
-
-  const description = request === undefined ? undefined : runSubline(request)
+  useHeldRail()
   if (page && !narrow) {
     return (
       <RunPage

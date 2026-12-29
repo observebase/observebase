@@ -104,6 +104,19 @@ test("names the knowledge that fits, without letting a title close a tag", () =>
   expect(user.split("</request>")).toHaveLength(2)
 })
 
+test("tells a search to save results, never an answer", () => {
+  const golden = goldens.find(({ golden: g }) => g.name === "ask-with-context")
+  if (golden === undefined) throw new Error("the golden is gone")
+  const { context } = rendered({
+    ...golden.golden,
+    reason: "no_finding",
+    state: { ...golden.golden.state, task: "search" },
+  })
+  expect(context).toContain("save_result")
+  expect(context).not.toContain("save_answer")
+  expect(context).not.toContain("save one finding")
+})
+
 describe("the clock note", () => {
   const at = Date.UTC(2026, 10, 25, 5, 29) / 1000
 
@@ -414,7 +427,7 @@ describe("a build brief", () => {
     brief.request["services"] = ["cart"]
     const { context } = rendered({ ...golden, brief })
     expect(context).toContain(
-      "Window: the user asked about 2026-11-25T04:00:00Z to 2026-11-25T05:00:00Z; read data in this window"
+      "Window: the user asked about 2026-11-25T04:00:00Z to 2026-11-25T05:00:00Z (05:00 to 06:00 CET); read data in this window"
     )
     expect(context).toContain(
       "Scope: the user limited this run to the datasources prom;"

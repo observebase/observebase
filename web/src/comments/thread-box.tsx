@@ -52,6 +52,7 @@ export function ThreadBox({
   const sized = useBoxSized()
   return (
     <div
+      data-shown-thread={thread.id}
       className={cn(
         "flex flex-col gap-2 overflow-y-auto",
         sized ? "min-h-0 flex-auto" : "max-h-[min(32rem,70vh)]"
@@ -76,6 +77,11 @@ export function ThreadBox({
             label="Reply"
             formLabel="Reply in this thread"
             placeholder="Reply in this thread"
+            runShown={(runId) =>
+              messages.some(
+                ({ run, actor }) => run?.id === runId || actor.run_id === runId
+              )
+            }
           />
         </div>
       ) : null}

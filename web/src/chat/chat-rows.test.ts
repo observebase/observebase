@@ -27,11 +27,11 @@ function participant(patch: Partial<Participant>): Participant {
 describe("threadsText", () => {
   it.each([
     [{ total: 4, running: 1, open: 3, resolved: 1 }, "4 · 1 running"],
-    [{ total: 1, running: 1, open: 1, resolved: 0 }, "1 · running"],
+    [{ total: 1, running: 1, open: 1, resolved: 0 }, "1 running"],
     [{ total: 3, running: 0, open: 1, resolved: 2 }, "3 · 1 open"],
-    [{ total: 1, running: 0, open: 0, resolved: 1 }, "1 · resolved"],
-    [{ total: 3, running: 0, open: 0, resolved: 3 }, "3 · resolved"],
-    [{ total: 2, running: 0, open: 2, resolved: 0 }, "2 · 2 open"],
+    [{ total: 1, running: 0, open: 0, resolved: 1 }, "1 resolved"],
+    [{ total: 3, running: 0, open: 0, resolved: 3 }, "3 resolved"],
+    [{ total: 2, running: 0, open: 2, resolved: 0 }, "2 open"],
     [{ total: 0, running: 0, open: 0, resolved: 0 }, "0"],
   ])("writes %j as %s", (threads, text) => {
     expect(threadsText(threads)).toBe(text)

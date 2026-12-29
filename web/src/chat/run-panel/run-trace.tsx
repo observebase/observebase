@@ -117,7 +117,7 @@ function Row({
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onToggle}
-      className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-card px-2 py-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted"
+      className="relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-card px-2 py-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted"
     >
       <Chevron
         aria-hidden="true"

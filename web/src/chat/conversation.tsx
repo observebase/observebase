@@ -1,12 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useRouteContext } from "@tanstack/react-router"
-import {
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from "react"
+import { useMemo, useRef, useState, type RefObject } from "react"
 
 import { ApiError, sentence } from "@/api/errors"
 import { ScrollPane } from "@/components/scroll-pane"
@@ -48,6 +42,7 @@ import { CollapsedRun } from "./collapsed-run"
 import { useOpenSent } from "./open-sent"
 import { useChatScroll } from "./chat-scroll"
 import { QueuedTurnRow } from "./queued-row"
+import { useReuseText, type ReuseText } from "./reuse-text"
 import type { QueuedTurn } from "./queued-turn"
 import { RequestNotFound } from "./request-not-found"
 import { RequestTurn, type TurnSummary } from "./request-turn"
@@ -156,8 +151,6 @@ export type ComposerState = {
   queued: boolean
 }
 
-export type ReuseText = (text: string) => void
-
 export function ConversationComposer({
   chatId,
   subject,
@@ -219,16 +212,7 @@ export function ConversationComposer({
   })
   useFocusOnPanel(panel, model.field)
   useFocusOnPanel(run, model.field)
-  useImperativeHandle(reuse, () => (text: string) => {
-    const typed = model.text.trim()
-    model.replaceText(typed === "" ? text : `${typed}\n${text}`)
-    requestAnimationFrame(() => {
-      const field = model.field.current
-      if (field === null) return
-      field.focus()
-      field.setSelectionRange(field.value.length, field.value.length)
-    })
-  })
+  useReuseText(reuse, model)
   const things = usePanelThings(dashboardId)
   const about =
     subject?.kind === "dashboard" || subject?.kind === "observation"

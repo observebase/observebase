@@ -16,24 +16,22 @@ import type { FeedKeeper } from "@/lib/feed-place"
 import { holdsChat, runningOwnTurnId } from "@/observebase/conversation"
 import { SendQueuedNowButton } from "@/observebase/request-actions"
 
+import { ArchivedNote } from "./archived-note"
 import { ChatMessageRow } from "./chat-message-row"
 import { foldQuiet, runIdOf, useQuietRuns } from "./automated-run"
 import { QuietRuns } from "./automated-run-row"
 import { useChatMessages, type ChatMessage } from "./chat-messages"
 import { useChatScroll } from "./chat-scroll"
 import { chatWorks, isMissing, useChat } from "./chats-queries"
-import {
-  ConversationComposer,
-  chatSubject,
-  type ReuseText,
-} from "./conversation"
+import { ConversationComposer, chatSubject } from "./conversation"
 import { JumpToLatest } from "./jump-to-latest"
 import { digestTitle, liveRuns } from "./message-model"
 import type { ThreadOpensIn } from "./message-thread-link"
 import { useOpenSent } from "./open-sent"
 import type { ChatPanel } from "./panel-target"
 import { QueuedTurnRow } from "./queued-row"
-import { threadsByMessage } from "./started-threads"
+import type { ReuseText } from "./reuse-text"
+import { agentReplyOf, threadsByMessage } from "./started-threads"
 import { SharedChatComposer } from "./thread/thread-composer"
 
 type Size = "page" | "panel"
@@ -95,7 +93,7 @@ function Frame({
 
 const listClass: Record<Size, string> = {
   page: "flex w-full max-w-[820px] flex-1 flex-col pt-2 pb-6 outline-none",
-  panel: "flex flex-col pb-4 outline-none",
+  panel: "flex flex-col overflow-x-clip pr-2 pb-4 outline-none",
 }
 
 export function ConversationBody({
@@ -216,10 +214,11 @@ export function ConversationBody({
       key={message.id}
       chatId={chatId}
       message={message}
-      highlighted={message.id === highlight}
+      highlighted={message.id === highlight && message.id !== openThreadId}
       threadOpen={message.id === openThreadId}
       openThreadId={openThreadId}
       startedThreads={started.get(message.id)}
+      {...agentReplyOf(messages, message)}
       opensIn={
         message.automated === null || agentId === null
           ? opensIn
@@ -228,7 +227,6 @@ export function ConversationBody({
       onAskAboutRun={
         writes && insteadOfBox === undefined ? askAbout : undefined
       }
-      latest={message === messages.at(-1)}
       liveRunId={live.get(message.id)}
       stoppedByComposer={writes ? running : undefined}
       onReuse={writes ? (text) => reuse.current?.(text) : undefined}
@@ -287,6 +285,7 @@ export function ConversationBody({
             <QueuedTurnRow
               chatId={chatId}
               queued={queued}
+              onHandBack={(text) => reuse.current?.(text)}
               sendNow={
                 running === undefined ? undefined : (
                   <SendQueuedNowButton requestId={running} />
@@ -299,6 +298,8 @@ export function ConversationBody({
       dock={
         insteadOfBox !== undefined ? (
           insteadOfBox
+        ) : chat?.archived === true ? (
+          <ArchivedNote chatId={chatId} />
         ) : !writes ? null : (
           <>
             <JumpToLatest shown={away} onJump={pinToEnd} />

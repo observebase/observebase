@@ -17,6 +17,7 @@ export function OwnEntry({
   edited = false,
   focused,
   unread,
+  shownThreadId,
   className,
   status,
   actions,
@@ -33,6 +34,7 @@ export function OwnEntry({
     <EntryItem
       focused={focused}
       unread={unread}
+      shownThreadId={shownThreadId}
       className={cn("flex-col gap-1", className)}
     >
       <OwnMessage

@@ -35,6 +35,10 @@ type Props = {
   renderEntry: (entry: TimelineEntry) => ReactNode
 }
 
+function scrollState(element: HTMLElement) {
+  return { top: element.scrollTop, height: element.scrollHeight }
+}
+
 function scrollToEnd(element: HTMLElement) {
   element.scrollTop = element.scrollHeight
 }
@@ -42,25 +46,35 @@ function scrollToEnd(element: HTMLElement) {
 export function useStickToBottom(
   depsKey: string,
   list?: RefObject<HTMLElement | null>,
-  place?: FeedKeeper
+  place?: FeedKeeper,
+  ownKey?: string
 ) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const nearBottom = useRef(true)
   const placedFeed = useRef<HTMLElement | null>(null)
+  const last = useRef({ top: 0, height: 0 })
+  const lastOwn = useRef(ownKey)
 
   useLayoutEffect(() => {
     if (element === null) return
     nearBottom.current = true
     placedFeed.current = null
+    last.current = scrollState(element)
     const onScroll = () => {
-      if (list !== undefined) {
-        const feed = list.current
-        if (feed === null || !element.contains(feed)) return
-        place?.keep(feedPlace(element, feed))
+      const feed = list?.current ?? null
+      if (list !== undefined && (feed === null || !element.contains(feed))) {
+        return
       }
+      const { top, height } = scrollState(element)
+      const personMovedUp =
+        top < last.current.top && height === last.current.height
+      last.current = { top, height }
       nearBottom.current =
-        element.scrollHeight - element.scrollTop - element.clientHeight <=
-        stickThresholdPx
+        height - top - element.clientHeight <= stickThresholdPx ||
+        (nearBottom.current && !personMovedUp)
+      if (feed !== null) {
+        place?.keep(nearBottom.current ? "end" : feedPlace(element, feed))
+      }
     }
     element.addEventListener("scroll", onScroll, { passive: true })
     return () => element.removeEventListener("scroll", onScroll)
@@ -77,8 +91,24 @@ export function useStickToBottom(
         nearBottom.current = kept === "end"
       }
     }
+    if (lastOwn.current !== undefined && lastOwn.current !== ownKey) {
+      nearBottom.current = true
+    }
+    lastOwn.current = ownKey
     if (nearBottom.current) scrollToEnd(element)
-  }, [element, depsKey, list, place])
+    last.current = scrollState(element)
+  }, [element, depsKey, list, place, ownKey])
+
+  useEffect(() => {
+    if (element === null) return
+    const resized = new ResizeObserver(() => {
+      if (nearBottom.current) scrollToEnd(element)
+    })
+    resized.observe(element)
+    const feed = list?.current ?? null
+    if (feed !== null) resized.observe(feed)
+    return () => resized.disconnect()
+  }, [element, depsKey, list])
 
   return setElement
 }

@@ -25,6 +25,7 @@ export type EntryProps = {
   nested?: boolean
   focused?: boolean | undefined
   unread?: { onRead: () => void } | undefined
+  shownThreadId?: string | undefined
   className?: string | undefined
   children?: ReactNode
 }
@@ -36,10 +37,16 @@ export const panelLinkClass =
 
 type ItemProps = Pick<
   EntryProps,
-  "focused" | "unread" | "className" | "children"
+  "focused" | "unread" | "shownThreadId" | "className" | "children"
 >
 
-export function EntryItem({ focused, unread, className, children }: ItemProps) {
+export function EntryItem({
+  focused,
+  unread,
+  shownThreadId,
+  className,
+  children,
+}: ItemProps) {
   const item = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (focused) item.current?.scrollIntoView({ block: "nearest" })
@@ -47,6 +54,7 @@ export function EntryItem({ focused, unread, className, children }: ItemProps) {
   return (
     <li
       ref={item}
+      data-shown-thread={shownThreadId}
       aria-current={focused ? "true" : undefined}
       onClickCapture={unread?.onRead}
       onFocusCapture={unread?.onRead}
@@ -110,6 +118,7 @@ export function EntryFrame({
   nested,
   focused,
   unread,
+  shownThreadId,
   className,
   children,
 }: EntryProps) {
@@ -117,6 +126,7 @@ export function EntryFrame({
     <EntryItem
       focused={focused}
       unread={unread}
+      shownThreadId={shownThreadId}
       className={cn("gap-2.5", nested ? "py-1.5" : "py-2", className)}
     >
       {nested ? null : (

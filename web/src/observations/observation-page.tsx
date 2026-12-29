@@ -9,10 +9,10 @@ import {
   useState,
 } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 
 import { EditorBoundary } from "@/activity/editor-boundary"
 import { loadProblemText } from "@/api/errors"
+import { KeptAnswerContext } from "@/chat/kept-answer-context"
 import { OpenThread, useThreadHome } from "@/chat/thread/open-thread"
 import { threadLineOf } from "@/chat/thread/thread-line-element"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
@@ -21,15 +21,12 @@ import { useThreads, type ThreadWithMessages } from "@/comments/thread-queries"
 import { editWidth, isNarrow } from "@/components/dock/card-width"
 import { rightPanelMin } from "@/components/dock/panel-width"
 import { LoadProblem } from "@/components/load-problem"
-import { buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useDatasources } from "@/datasources/queries"
 import { couldNotLoad } from "@/lib/copy"
 import { useMeasuredWidth } from "@/lib/use-measured-width"
 import { useAgentInfo } from "@/observebase/queries"
 import { useDocumentTitle } from "@/lib/document-title"
 import { useFeedKeeper } from "@/lib/feed-place"
-import { observationsLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { guardLoad } from "@/panels/renderer-load"
 import { RcaPanel } from "@/rca/rca-panel"
@@ -62,6 +59,12 @@ import { PageMargin } from "./margin/page-margin"
 import { MovePanel } from "./move-panel"
 import { ObservationDiscussion } from "./observation-discussion"
 import {
+  BlocksSkeleton,
+  columnClass,
+  ObservationNotFound,
+  ObservationSkeleton,
+} from "./observation-empty"
+import {
   HistoryHeader,
   ObservationHeader,
   ObservationTitle,
@@ -87,7 +90,6 @@ import { usePersonId } from "./unsent-text"
 const PageEditor = lazy(guardLoad(() => import("./page-editor/page-editor")))
 const PageHistory = lazy(guardLoad(() => import("./page-editor/page-history")))
 
-const columnClass = "mx-auto flex w-full max-w-[720px] flex-col"
 const columnWithMarginClass = "max-w-[1046px] pr-[326px]"
 const roomForMargin = 1046
 
@@ -95,42 +97,6 @@ const noThreads: readonly ThreadWithMessages[] = []
 const noKeys: readonly string[] = []
 
 const askObserverText = "@observer "
-
-function BlocksSkeleton() {
-  return (
-    <div aria-busy="true" className="flex flex-col gap-6">
-      {[0, 1, 2].map((row) => (
-        <Skeleton key={row} className="h-40 rounded-card" />
-      ))}
-    </div>
-  )
-}
-
-function ObservationSkeleton() {
-  return (
-    <div aria-busy="true" className={cn(columnClass, "gap-8")}>
-      <Skeleton className="h-7 w-1/2" />
-      <BlocksSkeleton />
-    </div>
-  )
-}
-
-function ObservationNotFound() {
-  return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-4 text-center">
-      <h1 className="text-2xl font-semibold">Observation not found</h1>
-      <p className="text-sm text-muted-foreground">
-        This observation does not exist or you cannot see it
-      </p>
-      <Link
-        {...observationsLink()}
-        className={cn(buttonVariants({ variant: "outline" }))}
-      >
-        Back to Observations
-      </Link>
-    </div>
-  )
-}
 
 function withoutDecisions(block: Block): Block {
   return {
@@ -257,9 +223,9 @@ function LoadedObservation({
   )
   const inspecting = inspect.block !== undefined
   const discussionShown = discussionOpen || focusedThreadId !== undefined
-  const placement = useThreadPlacement({
-    otherPanels: [editing === null ? rightPanelMin : editWidth.min],
-  })
+  const otherPanels = [editing === null ? rightPanelMin : editWidth.min]
+  const placement = useThreadPlacement({ otherPanels })
+  const placementInPanel = useThreadPlacement({ otherPanels, inPlace: true })
   const thread =
     chatId === null || focusedThreadId === undefined || historyOpen
       ? null
@@ -326,18 +292,25 @@ function LoadedObservation({
   }, [discussionShown, historyOpen, threadInPanel])
 
   const revealed = useCallback(() => setReveal(null), [])
-  const showBlock = useCallback(
-    (blockId: string, focus: boolean) =>
+  const replaceSidePanel = useCallback(
+    (replace: () => void) =>
       replaceEditor(() => {
         setEditing(null)
         setPicking(false)
         setMoving(false)
         closeInspect()
         setRcaOpen(false)
+        replace()
+      }),
+    [replaceEditor, closeInspect, setRcaOpen]
+  )
+  const showBlock = useCallback(
+    (blockId: string, focus: boolean) =>
+      replaceSidePanel(() => {
         if (isNarrow(window.innerWidth)) setDiscussionOpen(false)
         setReveal({ id: blockId, focus })
       }),
-    [replaceEditor, closeInspect, setRcaOpen]
+    [replaceSidePanel]
   )
   const onShowBlock = useCallback(
     (blockId: string) => showBlock(blockId, true),
@@ -348,18 +321,29 @@ function LoadedObservation({
     [showBlock]
   )
 
+  const [keptRunId, setKeptRunId] = useState<string | null>(null)
+  const keptBlockId =
+    keptRunId === null
+      ? undefined
+      : observation.blocks?.find((block) => block.run_id === keptRunId)?.id
+  if (keptBlockId !== undefined) {
+    setKeptRunId(null)
+    setReveal({ id: keptBlockId, focus: false })
+  }
+
   const openThread = useCallback(
-    (threadId: string) => {
-      const blockId = threads.find((entry) => entry.thread.id === threadId)
-        ?.thread.block_id
-      setHoveredThread(null)
-      if (!threadBeside) focusNext.current = "discussion"
-      if (blockId !== null && blockId !== undefined) {
-        setReveal({ id: blockId, focus: false })
-      }
-      onThreadChange(threadId)
-    },
-    [threads, threadBeside, onThreadChange]
+    (threadId: string) =>
+      replaceSidePanel(() => {
+        const blockId = threads.find((entry) => entry.thread.id === threadId)
+          ?.thread.block_id
+        setHoveredThread(null)
+        if (!threadBeside) focusNext.current = "discussion"
+        if (blockId !== null && blockId !== undefined) {
+          setReveal({ id: blockId, focus: false })
+        }
+        onThreadChange(threadId)
+      }),
+    [threads, threadBeside, onThreadChange, replaceSidePanel]
   )
 
   const marginHost = useMemo<MarginHost>(
@@ -422,14 +406,16 @@ function LoadedObservation({
   }
 
   function toggleDiscussion() {
-    if (discussionShown) {
+    if (discussionShown && !sideHidden) {
       focusNext.current = "discussion-button"
       setDiscussionOpen(false)
       if (focusedThreadId !== undefined) onThreadChange(null)
       return
     }
-    focusNext.current = "discussion"
-    setDiscussionOpen(true)
+    replaceSidePanel(() => {
+      focusNext.current = "discussion"
+      setDiscussionOpen(true)
+    })
   }
 
   function askObserver(subject: AskedAbout | null) {
@@ -503,7 +489,7 @@ function LoadedObservation({
             <PageModeMenu mode={mode} allowed={modes} onChange={changeMode} />
           }
           saveRef={setSaveSlot}
-          discussionShown={discussionShown}
+          discussionShown={discussionShown && !sideHidden}
           threadCount={threads.length}
           discussionButtonRef={discussionButton}
           onToggleDiscussion={toggleDiscussion}
@@ -653,34 +639,29 @@ function LoadedObservation({
         </DiscussionPanel>
       ) : null}
       {thread === null ? null : (
-        <OpenThread
-          {...thread}
-          place={{
-            kind: "observation",
-            observationId: observation.id,
-            ...thread,
-          }}
-          placement={
-            discussionOpen
-              ? placement
-              : {
-                  at: placement.at === "phone" ? "phone" : "instead",
-                  foldsSidebar: false,
-                  canSwitch: false,
-                }
-          }
-          parentLabel={plainTitle(observation.title)}
-          quote={
-            openBlock === undefined ? null : <BlockQuote block={openBlock} />
-          }
-          card={{
-            home: threadHome,
-            back: { label: "Back to discussion", onBack: backToDiscussion },
-            headingId: discussionHeadingId,
-            headingRef: discussionHeading,
-          }}
-          onClose={() => onThreadChange(null)}
-        />
+        <KeptAnswerContext value={setKeptRunId}>
+          <OpenThread
+            {...thread}
+            place={{
+              kind: "observation",
+              observationId: observation.id,
+              ...thread,
+            }}
+            placement={discussionOpen ? placement : placementInPanel}
+            hidden={sideHidden}
+            parentLabel={plainTitle(observation.title)}
+            quote={
+              openBlock === undefined ? null : <BlockQuote block={openBlock} />
+            }
+            card={{
+              home: threadHome,
+              back: { label: "Back to discussion", onBack: backToDiscussion },
+              headingId: discussionHeadingId,
+              headingRef: discussionHeading,
+            }}
+            onClose={() => onThreadChange(null)}
+          />
+        </KeptAnswerContext>
       )}
       {picking ? (
         <PanelPicker

@@ -1,6 +1,7 @@
 import type { components } from "@/api/schema.gen"
 import type { ContextChip } from "@/chat/context-chips"
 import { mentionSegments } from "@/comments/mentions"
+import { describeRange } from "@/lib/time"
 
 import type { Subject } from "./send-plan"
 import type { Thing, ThingToken } from "./tokens"
@@ -154,7 +155,7 @@ export function contextLabel(ref: components["schemas"]["ContextRef"]): {
 } {
   const label =
     ref.kind === "time_range"
-      ? `${ref.from ?? ""} to ${ref.to ?? ""}`
+      ? describeRange(ref.from ?? "", ref.to ?? "")
       : ref.kind === "query"
         ? queryText(ref.query ?? "")
         : ref.name === ""

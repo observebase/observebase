@@ -139,6 +139,14 @@ describe("citations", () => {
       expect(ledger.render(c.text)).toEqual(c.want)
     }
   )
+  test.each([
+    ["took {{f2}} ms.", "took 1312.75 ms."],
+    ["took {{f2:s}}s, then more", "took 1.31275s, then more"],
+    ["a share of {{f3:%}}%", "a share of 41.67%"],
+    ["{{f2}} msgs", "1312.75 ms msgs"],
+  ])("a unit written after its figure shows once: %s", (text, want) => {
+    expect(ledger.render(text)).toEqual({ text: want, problems: [] })
+  })
   test("render without a ledger marks every citation unread", () => {
     expect(render(undefined, "{{f1}}").text).toBe("[figure not read]")
   })

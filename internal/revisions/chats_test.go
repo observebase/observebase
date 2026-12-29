@@ -105,7 +105,10 @@ func TestAChatHoldsItsOwnersTurnsAndIsReadOnlyToAdmins(t *testing.T) {
 	}
 
 	w.want(ada, http.MethodPost, "/chats/"+chat+"/archive", nil, http.StatusNoContent)
-	w.want(ada, http.MethodGet, "/chats/"+chat, nil, http.StatusNotFound)
+	if got := w.want(ada, http.MethodGet, "/chats/"+chat, nil, http.StatusOK)["chat"].(map[string]any); got["archived"] != true || got["read_only"] != false {
+		t.Errorf("the owner reads the archived chat as %v", got)
+	}
+	w.want(root, http.MethodGet, "/chats/"+chat, nil, http.StatusNotFound)
 	w.want(ada, http.MethodPost, "/chats/"+chat+"/archive", nil, http.StatusNoContent)
 	w.want(root, http.MethodPost, "/chats/"+chat+"/archive", nil, http.StatusNotFound)
 	w.want(ada, http.MethodGet, "/chats/nope", nil, http.StatusBadRequest)

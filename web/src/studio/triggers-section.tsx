@@ -196,8 +196,13 @@ function TriggerRow({
           <span>
             <LastFiring wake={last} />
           </span>
-          <span aria-hidden="true">·</span>
-          <span>{quietText(trigger.cooldown_seconds)}</span>
+          {trigger.kind === "schedule" &&
+          trigger.cooldown_seconds === 0 ? null : (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{quietText(trigger.cooldown_seconds)}</span>
+            </>
+          )}
         </p>
         {last !== null &&
         last.outcome === "refused" &&

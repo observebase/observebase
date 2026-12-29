@@ -254,7 +254,11 @@ class ReplaySession implements Session {
     const index = this.index
     if (this.changesKind(io)) {
       this.kindAsked = true
-      const input = JSON.stringify({ kind: this.fixture.changeKind })
+      const input = JSON.stringify({
+        kind: this.fixture.changeKind,
+        title: "Replayed work",
+        message: "I'm starting a thread for this.",
+      })
       this.previous = [{ id: "replay_kind", name: changeKindTool, input }]
       return answer({
         text: "",

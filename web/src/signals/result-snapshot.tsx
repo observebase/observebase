@@ -8,10 +8,10 @@ import {
   isTraces,
   patternShare,
   type LogsSnapshot,
-  type MetricsSnapshot,
   type RunResult,
   type TracesSnapshot,
 } from "./result-model"
+import { SeriesChart } from "./series-chart"
 
 const lineClock = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
@@ -163,89 +163,6 @@ function TraceRows({ traces }: { traces: TracesSnapshot["traces"] }) {
         </li>
       ))}
     </ul>
-  )
-}
-
-const seriesColors = [
-  { line: "stroke-series-1", swatch: "bg-series-1" },
-  { line: "stroke-series-2", swatch: "bg-series-2" },
-  { line: "stroke-series-3", swatch: "bg-series-3" },
-  { line: "stroke-series-4", swatch: "bg-series-4" },
-] as const
-
-function colorOf(index: number) {
-  return seriesColors[index % seriesColors.length] ?? seriesColors[0]
-}
-const chartWidth = 700
-const chartHeight = 120
-
-type Point = readonly [number, number]
-
-function pointsOf(series: MetricsSnapshot["series"][number]): Point[] {
-  return series.points.flatMap((point): Point[] => {
-    const [at, value] = point
-    return at === undefined || value === undefined ? [] : [[at, value]]
-  })
-}
-
-function chartPaths(series: MetricsSnapshot["series"]): string[] {
-  const all = series.map(pointsOf)
-  const flat = all.flat()
-  if (flat.length === 0) return []
-  const times = flat.map(([at]) => at)
-  const values = flat.map(([, value]) => value)
-  const left = Math.min(...times)
-  const span = Math.max(1, Math.max(...times) - left)
-  const low = Math.min(0, ...values)
-  const range = Math.max(Number.EPSILON, Math.max(...values) - low)
-  return all.map((points) =>
-    points
-      .map(([at, value]) => {
-        const x = ((at - left) / span) * chartWidth
-        const y = 6 + (1 - (value - low) / range) * (chartHeight - 12)
-        return `${x.toFixed(1)},${y.toFixed(1)}`
-      })
-      .join(" ")
-  )
-}
-
-function SeriesChart({ series }: { series: MetricsSnapshot["series"] }) {
-  const paths = chartPaths(series)
-  return (
-    <div className="px-3 pt-1 pb-2.5">
-      <svg
-        role="img"
-        aria-label={series.map((entry) => entry.name).join(", ")}
-        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-        preserveAspectRatio="none"
-        className="block h-[120px] w-full"
-      >
-        {paths.map((points, index) => (
-          <polyline
-            key={series[index]?.name ?? index}
-            points={points}
-            fill="none"
-            strokeWidth={1.6}
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-            className={colorOf(index).line}
-          />
-        ))}
-      </svg>
-      {series.length > 1 ? (
-        <ul className="m-0 mt-1.5 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs text-muted-foreground">
-          {series.map((entry, index) => (
-            <li key={entry.name} className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className={cn("h-0.5 w-3 rounded-full", colorOf(index).swatch)}
-              />
-              {entry.name}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
   )
 }
 

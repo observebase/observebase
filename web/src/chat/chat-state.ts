@@ -28,9 +28,9 @@ function removedText(observations: readonly SavedObservation[]): string {
   )
   const [subject, their] =
     observations.length === 1
-      ? [`The observation ${names} is`, "its"]
-      : [`The observations ${names} are`, "their"]
-  return `${subject} deleted for everyone, with ${their} blocks, discussion and published RCA revisions, and this cannot be undone.`
+      ? [`The observation ${names} moves`, "its"]
+      : [`The observations ${names} move`, "their"]
+  return `${subject} to the trash for everyone, with ${their} blocks, discussion and published RCA revisions.`
 }
 
 export function deleteChatText(

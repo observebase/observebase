@@ -223,7 +223,7 @@ const withoutBuild: Record<string, string> = {
   run_timeout: "Try again with a narrower prompt.",
   budget_exhausted: "Ask an admin about the limit, or try again.",
   model_call_limit: "Ask an admin about the limit, or try again.",
-  canceled: "Try again.",
+  canceled: "",
 }
 
 export function failureText(

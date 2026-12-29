@@ -40,7 +40,7 @@ export function PhoneBar({ title: pageTitle }: { title?: string } = {}) {
       </span>
     )
   return (
-    <header className="sticky top-0 z-10 hidden h-14 flex-none items-center gap-0.5 border-b bg-background px-1 narrow:flex">
+    <header className="sticky top-0 z-10 hidden h-header-phone flex-none items-center gap-0.5 bg-background px-1 narrow:flex">
       <Button
         ref={menuRef}
         size="icon-touch"

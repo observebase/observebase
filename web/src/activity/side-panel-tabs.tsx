@@ -39,7 +39,7 @@ export function SidePanelTabs({
     >
       <div
         data-slot="dock-header"
-        className="visible flex flex-none items-center justify-between gap-2 px-4 py-3"
+        className="visible flex h-header flex-none items-center justify-between gap-2 pr-3 pl-4 narrow:h-header-phone"
       >
         <h2
           id={headingId}

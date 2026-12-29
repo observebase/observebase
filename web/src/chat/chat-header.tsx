@@ -64,7 +64,7 @@ function ChatTopBar({
         </TopRowActions>
       )}
       <PhoneHeader>
-        <header className="sticky top-0 z-10 hidden h-14 flex-none items-center gap-0.5 border-b bg-background px-1 narrow:flex">
+        <header className="sticky top-0 z-10 hidden h-header-phone flex-none items-center gap-0.5 bg-background px-1 narrow:flex">
           <Link
             to="/chats"
             aria-label="Back to chats"

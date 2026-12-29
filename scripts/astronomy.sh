@@ -116,6 +116,10 @@ fetch_upstream() {
     die "the upstream checkout is not at $UPSTREAM_COMMIT"
 }
 
+has_valid_key() {
+  [[ "$(cat "$KEY_FILE")" =~ ^obk_[A-Za-z0-9_-]{43}$ ]]
+}
+
 prepare_state() {
   local gid
   gid="$(id -g)"
@@ -123,6 +127,10 @@ prepare_state() {
   chgrp "$gid" "$STATE_DIR/keys"
   chmod 750 "$STATE_DIR/keys"
   chmod 755 "$STATE_DIR/flagd"
+  if [[ -f "$KEY_FILE" ]] && ! has_valid_key; then
+    printf 'astronomy: %s does not hold a valid key; making a new one\n' "$KEY_FILE" >&2
+    rm "$KEY_FILE"
+  fi
   if [[ ! -f "$KEY_FILE" ]]; then
     printf 'obk_%s\n' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')" >"$KEY_FILE"
   fi

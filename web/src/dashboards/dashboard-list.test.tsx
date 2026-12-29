@@ -2,8 +2,6 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { pinKeys } from "@/api/keys"
-
 import {
   envelopeFixture,
   fakeServer,
@@ -507,13 +505,19 @@ describe("the dashboard list", () => {
   })
 
   it("reloads the pins when a dashboard goes to the trash", async () => {
-    const { user, queryClient } = list({ "DELETE /dashboards/{id}": null })
-    queryClient.setQueryData(pinKeys.list(), [])
+    const { server, user } = list({
+      "GET /stars": { items: [] },
+      "DELETE /dashboards/{id}": null,
+    })
+    await screen.findByRole("button", { name: "More for Checkout" })
+    const before = server.calls("GET", "/stars").length
     await deleteCheckout(user)
     expect(
       await screen.findByText("Moved Checkout to the trash")
     ).toBeInTheDocument()
-    expect(queryClient.getQueryState(pinKeys.list())?.isInvalidated).toBe(true)
+    await waitFor(() =>
+      expect(server.calls("GET", "/stars").length).toBeGreaterThan(before)
+    )
   })
 
   it("says a deleted dashboard goes to the trash and undoes it", async () => {

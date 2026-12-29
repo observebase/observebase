@@ -6,8 +6,7 @@ import { StatusIcon } from "@/components/status-label"
 import { cn } from "@/lib/utils"
 
 import { countLabel, type NavItem, type ParentState } from "./nav"
-import { navIcons } from "./rail"
-import { useSidebarStore } from "./sidebar-store"
+import { navIcons } from "./nav-icons"
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
@@ -38,7 +37,10 @@ function ChildrenToggle({
   problem,
   open,
   onToggle,
-}: Omit<NavChildren, "list"> & { open: boolean; onToggle: () => void }) {
+}: Omit<NavChildren, "list"> & {
+  open: boolean
+  onToggle: () => void
+}) {
   const shownCount = countLabel(count, more)
   return (
     <button
@@ -111,15 +113,17 @@ export function NavRow({
   item,
   state,
   nested,
+  open,
+  onToggle,
   onNavigate,
 }: {
   item: NavItem
   state: ParentState
   nested: NavChildren | undefined
+  open: boolean
+  onToggle: () => void
   onNavigate?: (() => void) | undefined
 }) {
-  const closed = useSidebarStore((store) => store.closed.includes(item.to))
-  const toggleClosed = useSidebarStore((store) => store.toggleClosed)
   const collapsible = nested !== undefined && nested.count > 0
   return (
     <>
@@ -127,8 +131,8 @@ export function NavRow({
         <NavLink
           item={item}
           state={state}
-          highlighted={collapsible && closed && state === "contains-current"}
-          className={collapsible ? (closed ? "pr-18" : "pr-9") : undefined}
+          highlighted={collapsible && !open && state === "contains-current"}
+          className={collapsible ? (open ? "pr-9" : "pr-18") : undefined}
           onNavigate={onNavigate}
         />
         {collapsible ? (
@@ -137,12 +141,12 @@ export function NavRow({
             count={nested.count}
             more={nested.more}
             problem={nested.problem}
-            open={!closed}
-            onToggle={() => toggleClosed(item.to)}
+            open={open}
+            onToggle={onToggle}
           />
         ) : null}
       </div>
-      {closed ? null : nested?.list}
+      {open ? nested?.list : null}
     </>
   )
 }

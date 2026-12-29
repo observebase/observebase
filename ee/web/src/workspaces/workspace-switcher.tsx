@@ -6,7 +6,6 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { RailFlyout } from "@/shell/rail-flyout"
 import { useWorkspaces } from "@/workspaces/use-workspaces"
 import { WorkspaceMark } from "@/workspaces/workspace-mark"
 
@@ -55,25 +54,5 @@ export function WorkspaceSwitcher() {
         />
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-export function RailWorkspaceSwitcher() {
-  const { multi, current, all } = useWorkspaces()
-  const manage = useManagesInstall()
-  if (!multi || current === undefined) return null
-  return (
-    <RailFlyout
-      label={`Workspace: ${current.name}`}
-      menuLabel="Workspaces"
-      icon={<WorkspaceMark name={current.name} />}
-      active={false}
-    >
-      <WorkspaceList
-        workspaces={all}
-        currentSlug={current.slug}
-        manage={manage}
-      />
-    </RailFlyout>
   )
 }

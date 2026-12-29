@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { StatusLabel } from "@/components/status-label"
 import { roleLabels } from "@/lib/roles"
-import { railFlyoutLabelClass } from "@/shell/rail-flyout"
 
 import { workspaceHome, type MemberWorkspace } from "@/workspaces/queries"
 import { WorkspaceMark } from "@/workspaces/workspace-mark"
@@ -28,7 +27,7 @@ export function WorkspaceList({
   return (
     <>
       <DropdownMenuGroup>
-        <DropdownMenuLabel className={railFlyoutLabelClass}>
+        <DropdownMenuLabel className="px-2 pt-2 pb-1 text-xs font-normal text-muted-foreground">
           Workspaces
         </DropdownMenuLabel>
         {workspaces.map((workspace) => {

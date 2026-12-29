@@ -1,11 +1,9 @@
 import { Link } from "@tanstack/react-router"
 
 import { auditDatasourceUid } from "@/audit/audit-source"
-import { DropdownMenuLinkItem } from "@/components/ui/dropdown-menu"
 import { logsPath } from "@/lib/links"
 
 import type { SubNavRow } from "./nav"
-import { railFlyoutItemClass } from "./rail-flyout"
 import { SubNavList, subNavLinkClass } from "./sub-nav"
 
 const pages = [
@@ -57,21 +55,5 @@ export function AuditList({
         </li>
       ))}
     </SubNavList>
-  )
-}
-
-export function AuditFlyoutItems() {
-  return (
-    <>
-      {pages.map((page) => (
-        <DropdownMenuLinkItem
-          key={page.id}
-          render={<Link to={page.to} />}
-          className={railFlyoutItemClass}
-        >
-          {page.label}
-        </DropdownMenuLinkItem>
-      ))}
-    </>
   )
 }

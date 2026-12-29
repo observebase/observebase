@@ -32,17 +32,25 @@ function write(key: string, value: string | null) {
   }
 }
 
+function toggled(parts: readonly string[], part: string): string[] {
+  return parts.includes(part)
+    ? parts.filter((other) => other !== part)
+    : [...parts, part]
+}
+
 type SidebarState = {
   width: number
   collapsed: boolean
   closed: readonly string[]
-  sheetOpen: boolean
+  peeking: boolean
+  peekOpened: readonly string[]
   panelFolds: number
   setWidth: (width: number) => void
   resetWidth: () => void
   setCollapsed: (collapsed: boolean) => void
   toggleClosed: (part: string) => void
-  setSheetOpen: (open: boolean) => void
+  togglePeekOpened: (part: string) => void
+  setPeeking: (peeking: boolean) => void
   foldForPanels: () => () => void
 }
 
@@ -50,7 +58,8 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
   width: parseStoredWidth(read(widthKey)),
   collapsed: read(collapsedKey) === "true",
   closed: parseJson(storedClosed, read(closedKey), []),
-  sheetOpen: false,
+  peeking: false,
+  peekOpened: [],
   panelFolds: 0,
   setWidth: (width) => {
     const next = clampSidebarWidth(width)
@@ -63,13 +72,14 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
     set({ collapsed })
   },
   toggleClosed: (part) => {
-    const closed = get().closed.includes(part)
-      ? get().closed.filter((other) => other !== part)
-      : [...get().closed, part]
+    const closed = toggled(get().closed, part)
     write(closedKey, closed.length === 0 ? null : JSON.stringify(closed))
     set({ closed })
   },
-  setSheetOpen: (sheetOpen) => set({ sheetOpen }),
+  togglePeekOpened: (part) =>
+    set(({ peekOpened }) => ({ peekOpened: toggled(peekOpened, part) })),
+  setPeeking: (peeking) =>
+    set(peeking ? { peeking } : { peeking, peekOpened: [] }),
   foldForPanels: () => {
     set((state) => ({ panelFolds: state.panelFolds + 1 }))
     return () => set((state) => ({ panelFolds: state.panelFolds - 1 }))

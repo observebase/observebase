@@ -6,9 +6,10 @@ import {
   useState,
   type PointerEvent,
   type ReactNode,
+  type Ref,
 } from "react"
 import { useLinkProps, useRouteContext } from "@tanstack/react-router"
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
+import { PanelLeftIcon } from "lucide-react"
 
 import { useServerOffers } from "@/api/me"
 import { Wordmark } from "@/components/brand/wordmark"
@@ -44,6 +45,7 @@ import {
   OpenObservations,
   observationRows,
   useOpenObservationsPage,
+  useUnreadOpenCount,
 } from "./open-observations"
 import {
   NavHeading,
@@ -51,7 +53,6 @@ import {
   NavRow,
   type NavChildren,
 } from "./nav-row"
-import { RailContent } from "./rail"
 import { ScrollWithMoreCue } from "./scroll-with-more-cue"
 import { sidebarChordKey, sidebarKeyShortcuts } from "./sidebar-shortcut"
 import { useSidebarStore } from "./sidebar-store"
@@ -59,12 +60,12 @@ import { SourceList } from "./source-list"
 import {
   clampSidebarWidth,
   keyboardWidth,
-  sidebarCollapsedWidth,
   sidebarMaxWidth,
   sidebarMinWidth,
 } from "./sidebar-width"
 import { useSidebarFolded } from "./use-folded"
 import { usePeek } from "./use-peek"
+import { useSidebarShortcut } from "./use-sidebar-shortcut"
 
 type SubList = Omit<NavChildren, "count" | "list"> & {
   rows: readonly SubNavRow[]
@@ -73,7 +74,13 @@ type SubList = Omit<NavChildren, "count" | "list"> & {
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-function HomeLink({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
+function HomeLink({
+  className,
+  onNavigate,
+}: {
+  className: string
+  onNavigate?: (() => void) | undefined
+}) {
   const linkProps = useLinkProps({ to: "/", onClick: onNavigate })
   return (
     <a
@@ -81,8 +88,9 @@ function HomeLink({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
       aria-label="Observebase home"
       aria-current={undefined}
       className={cn(
-        "flex min-h-[34px] items-center rounded-control px-2.5 no-underline",
-        focusRing
+        "flex min-h-[34px] items-center rounded-control no-underline",
+        focusRing,
+        className
       )}
     >
       <Wordmark size={17} />
@@ -189,32 +197,72 @@ function ResizeGrip({
   )
 }
 
-function CollapseToggle({ collapsed }: { collapsed: boolean }) {
+type SidebarView = "open" | "peek" | "hidden"
+
+function SidebarToggle({
+  ref,
+  view,
+  pins,
+}: {
+  ref: Ref<HTMLButtonElement>
+  view: SidebarView
+  pins: boolean
+}) {
   const setCollapsed = useSidebarStore((state) => state.setCollapsed)
-  const label = collapsed ? "Keep sidebar open" : "Collapse sidebar"
-  const Icon = collapsed ? PanelLeftOpenIcon : PanelLeftCloseIcon
+  const setPeeking = useSidebarStore((state) => state.setPeeking)
+  const unread = useUnreadOpenCount(useOpenObservationsPage().observations)
+  const showsUnread = view === "hidden" && unread > 0
+  const label =
+    view === "open"
+      ? "Collapse sidebar"
+      : view === "peek" && pins
+        ? "Keep sidebar open"
+        : "Expand sidebar"
   return (
     <button
+      ref={ref}
       type="button"
-      aria-label={label}
+      aria-label={showsUnread ? `${label}, ${unread} unread` : label}
       title={`${label}  ${modChordLabel(navigator.userAgent, sidebarChordKey)}`}
       aria-keyshortcuts={sidebarKeyShortcuts}
-      aria-expanded={!collapsed}
+      aria-expanded={view !== "hidden"}
       aria-controls="app-sidebar"
-      onClick={() => setCollapsed(!collapsed)}
-      className="grid size-8 flex-none place-items-center rounded-control text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={({ nativeEvent }) => {
+        const hovers =
+          nativeEvent instanceof PointerEvent &&
+          nativeEvent.pointerType === "mouse"
+        if (pins) setCollapsed(view === "open")
+        else if (view === "hidden" || !hovers) {
+          setPeeking(view === "hidden")
+        }
+      }}
+      className={cn(
+        "absolute left-2.5 z-10 grid size-8 place-items-center rounded-control text-muted-foreground hover:bg-nav-active hover:text-foreground",
+        view === "hidden"
+          ? "top-[calc(9px-var(--page-scrolled,0px))] bg-background hover:bg-muted"
+          : "top-[9px]",
+        focusRing
+      )}
     >
-      <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+      <PanelLeftIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+      {showsUnread ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 right-1 size-2 rounded-full border-2 border-background bg-primary"
+        />
+      ) : null}
     </button>
   )
 }
 
 export function SidebarContent({
+  top,
+  view = "open",
   onNavigate,
-  footerAction,
 }: {
+  top?: ReactNode
+  view?: SidebarView
   onNavigate?: () => void
-  footerAction?: ReactNode
 }) {
   const pathname = useNavPathname()
   const headingId = useId()
@@ -222,10 +270,14 @@ export function SidebarContent({
   const offers = useServerOffers()
   const items = visibleNavItems(principal.role, offers)
   const manage = items.filter((item) => item.group === "manage")
-  const manageOpen = useSidebarStore(
-    (state) => !state.closed.includes("manage")
-  )
+  const closed = useSidebarStore((state) => state.closed)
+  const peekOpened = useSidebarStore((state) => state.peekOpened)
   const toggleClosed = useSidebarStore((state) => state.toggleClosed)
+  const togglePeekOpened = useSidebarStore((state) => state.togglePeekOpened)
+  const manageOpen = !closed.includes("manage")
+  const listOpen = (part: string) =>
+    view === "open" ? !closed.includes(part) : peekOpened.includes(part)
+  const toggleList = view === "open" ? toggleClosed : togglePeekOpened
 
   const openObservations = useOpenObservationsPage()
   const pinned = useVisiblePins()
@@ -320,6 +372,8 @@ export function SidebarContent({
           item={item}
           state={parent}
           nested={shown}
+          open={listOpen(item.to)}
+          onToggle={() => toggleList(item.to)}
           onNavigate={onNavigate}
         />
       )
@@ -328,9 +382,11 @@ export function SidebarContent({
 
   return (
     <>
-      <div className="mb-2.5 flex items-center">
-        <HomeLink onNavigate={onNavigate} />
-      </div>
+      {top ?? (
+        <div className="mb-2.5 flex items-center">
+          <HomeLink className="px-2.5" onNavigate={onNavigate} />
+        </div>
+      )}
       {edition.SidebarWorkspace ? (
         <div className="mb-2 empty:hidden">
           <edition.SidebarWorkspace />
@@ -370,56 +426,65 @@ export function SidebarContent({
         </NavHeadingToggle>
         {manageOpen ? renderItems(manage) : null}
       </ScrollWithMoreCue>
-      <div className="flex items-center gap-1">
-        <AccountMenu collapsed={false} />
-        {footerAction}
+      <div className="flex items-center">
+        <AccountMenu />
       </div>
     </>
   )
 }
 
-export function Sidebar({ rail = false }: { rail?: boolean }) {
+export function Sidebar({ alwaysHidden = false }: { alwaysHidden?: boolean }) {
   const width = useSidebarStore((state) => state.width)
   const storedCollapsed = useSidebarStore((state) => state.collapsed)
+  const peeking = useSidebarStore((state) => state.peeking)
   const folded = useSidebarFolded()
-  const forced = rail || folded
+  const forced = alwaysHidden || folded
   const collapsed = forced || storedCollapsed
+  const view = collapsed ? (peeking ? "peek" : "hidden") : "open"
   const [dragWidth, setDragWidth] = useState<number | null>(null)
-  const shown = collapsed ? sidebarCollapsedWidth : (dragWidth ?? width)
-  const sheetOpen = useSidebarStore((state) => state.sheetOpen)
-  const { peeking, sidebar, onPointerOver } = usePeek(collapsed && !sheetOpen)
+  const full = dragWidth ?? width
+  const sidebar = useRef<HTMLElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const { onPointerOver, onNavigate } = usePeek(sidebar, toggle, collapsed)
+  useSidebarShortcut(toggle, forced)
 
   return (
     <nav
       ref={sidebar}
       id="app-sidebar"
       aria-label="Main"
+      data-hidden={collapsed || undefined}
       onPointerOver={onPointerOver}
-      className={cn(
-        "relative flex flex-none flex-col narrow:hidden",
-        collapsed ? "items-center gap-1 px-2 py-3" : "gap-0.5 pt-3.5 pb-3",
-        rail && "sticky top-0 h-svh self-start bg-chrome",
-        peeking && "z-40"
-      )}
-      style={collapsed ? { width: shown } : { width: shown, paddingInline: 10 }}
+      className={cn("relative flex-none narrow:hidden", collapsed && "z-40")}
+      style={{ width: collapsed ? 0 : full }}
     >
-      {peeking ? (
+      <SidebarToggle ref={toggle} view={view} pins={!forced} />
+      <div className="sticky top-0 h-svh">
+        {collapsed ? (
+          <div aria-hidden="true" className="absolute inset-y-0 left-0 w-2" />
+        ) : null}
         <div
-          className="absolute inset-y-0 left-0 flex animate-in flex-col gap-0.5 border-r bg-chrome px-2.5 pt-3.5 pb-3 ease-out animation-duration-(--duration-fast) fade-in-0 motion-safe:slide-in-from-left-2"
-          style={{ width }}
+          data-panel=""
+          className={cn(
+            "absolute inset-y-0 left-0 flex flex-col gap-0.5 bg-chrome px-2.5 pt-2 pb-3",
+            "motion-safe:transition-[translate,visibility] motion-safe:duration-(--duration-fast) motion-safe:ease-out",
+            collapsed && "border-r",
+            view === "hidden" && "invisible -translate-x-full"
+          )}
+          style={{ width: full }}
         >
           <SidebarContent
-            footerAction={forced ? undefined : <CollapseToggle collapsed />}
+            view={view}
+            top={
+              <div className="mb-4 ml-8 flex items-center">
+                <HomeLink className="px-2" onNavigate={onNavigate} />
+              </div>
+            }
+            onNavigate={onNavigate}
           />
         </div>
-      ) : collapsed ? (
-        <RailContent forced={forced} />
-      ) : (
-        <>
-          <SidebarContent footerAction={<CollapseToggle collapsed={false} />} />
-          <ResizeGrip shown={shown} onDrag={setDragWidth} />
-        </>
-      )}
+      </div>
+      {collapsed ? null : <ResizeGrip shown={full} onDrag={setDragWidth} />}
     </nav>
   )
 }

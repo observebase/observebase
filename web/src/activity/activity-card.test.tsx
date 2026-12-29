@@ -746,7 +746,7 @@ describe("activity hooks", () => {
       activity: false,
       edit: true,
       chat: true,
-      width: 412,
+      width: 454,
     })
     const width = window.innerWidth
     act(() => {

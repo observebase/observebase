@@ -4,7 +4,6 @@ import { rightPanelMin } from "@/components/dock/panel-width"
 import { useNarrow } from "@/lib/use-narrow"
 import { shownSidebarWidth } from "@/runs/evidence-model"
 import { useSidebarStore } from "@/shell/sidebar-store"
-import { sidebarCollapsedWidth } from "@/shell/sidebar-width"
 import { useFoldedByWidth } from "@/shell/use-folded"
 
 import { useThreadLayout, type ThreadLayout } from "./thread-layout"
@@ -56,8 +55,7 @@ export function threadPlacement({
   const room = (panels: readonly number[]) => {
     const fits = pageAndPanelsFit(viewport - sidebar, panels)
     return {
-      beside:
-        fits || pageAndPanelsFit(viewport - sidebarCollapsedWidth, panels),
+      beside: fits || pageAndPanelsFit(viewport, panels),
       foldsSidebar: !fits,
     }
   }
@@ -91,12 +89,12 @@ export function threadPlacement({
 
 export function useThreadPlacement({
   otherPanels = [],
-  rail = false,
+  sidebarHidden = false,
   inPlace = false,
   besideThread = false,
 }: {
   otherPanels?: readonly number[]
-  rail?: boolean
+  sidebarHidden?: boolean
   inPlace?: boolean
   besideThread?: boolean
 } = {}): ThreadPlacement {
@@ -112,7 +110,7 @@ export function useThreadPlacement({
     sidebar: shownSidebarWidth({
       width,
       collapsed,
-      folded: rail || foldedByWidth,
+      folded: sidebarHidden || foldedByWidth,
     }),
     otherPanels,
     layout,

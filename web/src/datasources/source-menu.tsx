@@ -3,14 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { ChevronDownIcon } from "lucide-react"
 
 import { StatusIcon } from "@/components/status-label"
-import {
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuLinkItem,
-} from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { cn } from "@/lib/utils"
-import { railFlyoutItemClass, railFlyoutLabelClass } from "@/shell/rail-flyout"
 
 import { AudienceBadge } from "./audience-badge"
 import { DatasourceLogo } from "./datasource-logo"
@@ -23,7 +16,6 @@ import {
   type ExploreKind,
 } from "./sources"
 import {
-  useBrowsableSources,
   useExploreSources,
   useRouteSource,
   useSourceSwitchSearch,
@@ -81,51 +73,6 @@ export function SourceLink({
     >
       <SourceRowContent source={source} />
     </Link>
-  )
-}
-
-function SourceFlyoutItem({
-  kind,
-  source,
-}: {
-  kind: ExploreKind
-  source: DatasourceStatus
-}) {
-  const target = useSourceTarget(kind, source)
-  const { current } = useRouteSource(kind)
-  return (
-    <DropdownMenuLinkItem
-      render={<Link {...target} />}
-      title={sourceTitle(kind, source)}
-      aria-current={current?.uid === source.uid ? "page" : undefined}
-      className={railFlyoutItemClass}
-    >
-      <SourceRowContent source={source} />
-    </DropdownMenuLinkItem>
-  )
-}
-
-export function SourceFlyoutItems({ kind }: { kind: ExploreKind }) {
-  const { sources } = useBrowsableSources(kind)
-  return (
-    <>
-      <DropdownMenuLinkItem
-        render={<Link to={exploreText[kind].path} />}
-        className={cn(railFlyoutItemClass, "font-semibold")}
-      >
-        {exploreText[kind].page}
-      </DropdownMenuLinkItem>
-      <DropdownMenuGroup>
-        <DropdownMenuLabel className={railFlyoutLabelClass}>
-          {exploreText[kind].sources}
-        </DropdownMenuLabel>
-        <div className="max-h-80 overflow-y-auto">
-          {sources.map((source) => (
-            <SourceFlyoutItem key={source.uid} kind={kind} source={source} />
-          ))}
-        </div>
-      </DropdownMenuGroup>
-    </>
   )
 }
 

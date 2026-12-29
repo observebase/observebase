@@ -115,7 +115,7 @@ describe("the workspace switcher", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("shows the workspace mark in the rail and opens the list beside it", async () => {
+  it("opens the list from the sidebar in a small window", async () => {
     screenWidth(1000)
     const { user } = inPayments()
     const nav = await mainNav()

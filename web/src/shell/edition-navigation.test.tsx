@@ -8,7 +8,6 @@ import { ada, renderApp } from "@/test/web-app"
 vi.mock("@/edition", (): { edition: Edition } => ({
   edition: {
     SidebarWorkspace: () => <p>sidebar slot</p>,
-    RailWorkspace: () => <p>rail slot</p>,
   },
 }))
 
@@ -49,8 +48,8 @@ describe("an edition's navigation slots", () => {
     expect(nav.getByText("sidebar slot")).toBeVisible()
   })
 
-  it("adds its own to the rail", async () => {
+  it("adds its own to the collapsed sidebar", async () => {
     screenWidth(1000)
-    expect((await openNav()).getByText("rail slot")).toBeVisible()
+    expect((await openNav()).getByText("sidebar slot")).toBeVisible()
   })
 })

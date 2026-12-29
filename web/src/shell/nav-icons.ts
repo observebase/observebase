@@ -1,0 +1,42 @@
+import {
+  BookMarkedIcon,
+  BotIcon,
+  ChartGanttIcon,
+  ChartLineIcon,
+  DatabaseIcon,
+  HouseIcon,
+  KeyIcon,
+  LayoutDashboardIcon,
+  LogsIcon,
+  NotebookTextIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+  SirenIcon,
+  ShieldCheckIcon,
+  Trash2Icon,
+  UsersIcon,
+  WaypointsIcon,
+  type LucideIcon,
+} from "lucide-react"
+
+import type { NavPath } from "./nav"
+
+export const navIcons: Record<NavPath, LucideIcon> = {
+  "/": HouseIcon,
+  "/observations": NotebookTextIcon,
+  "/alerts": SirenIcon,
+  "/dashboards": LayoutDashboardIcon,
+  "/knowledge": BookMarkedIcon,
+  "/logs": LogsIcon,
+  "/traces": ChartGanttIcon,
+  "/explore/metrics": ChartLineIcon,
+  "/services": WaypointsIcon,
+  "/agents": BotIcon,
+  "/action-requests": ShieldCheckIcon,
+  "/datasources": DatabaseIcon,
+  "/keys": KeyIcon,
+  "/users": UsersIcon,
+  "/audit": ScrollTextIcon,
+  "/trash": Trash2Icon,
+  "/settings": SettingsIcon,
+}

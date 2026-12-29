@@ -172,7 +172,7 @@ func TestARunRenamedAgentReadsLiveAndARunWithNoAgentIsTheObserver(t *testing.T) 
 	}
 }
 
-func TestAPrivateAgentIsNamedOnlyToItsOwnerAdminsAndReadersOfItsObservationsFolder(t *testing.T) {
+func TestACustomAgentIsNamedToEveryoneAndAnA2AAgentToItsOwnerAdminsAndReadersOfItsFolder(t *testing.T) {
 	t.Parallel()
 	w := newAgentWorld(t)
 	agents := w.agentsOfEachKind(t)
@@ -191,11 +191,11 @@ func TestAPrivateAgentIsNamedOnlyToItsOwnerAdminsAndReadersOfItsObservationsFold
 		want   string
 	}{
 		{"the owner", actor.Reader{Kind: "user", ID: w.owner}, agents.byKind["custom"], "Checkout watcher"},
-		{"an outsider", actor.Reader{Kind: "user", ID: outsider.ID}, agents.byKind["custom"], "Custom agent"},
+		{"an outsider", actor.Reader{Kind: "user", ID: outsider.ID}, agents.byKind["custom"], "Checkout watcher"},
 		{"an outsider of an A2A agent", actor.Reader{Kind: "user", ID: outsider.ID}, agents.byKind["a2a"], "A2A agent"},
 		{"an admin", actor.Reader{Kind: "user", ID: outsider.ID, Admin: true}, agents.byKind["a2a"], "Incident bot"},
 		{"a reader of the observation's folder", actor.Reader{Kind: "user", ID: outsider.ID, Folders: []pgtype.UUID{folder}}, watching, "Folder watcher"},
-		{"an outsider of the observation's folder", actor.Reader{Kind: "user", ID: outsider.ID}, watching, "Custom agent"},
+		{"an outsider of the observation's folder", actor.Reader{Kind: "user", ID: outsider.ID}, watching, "Folder watcher"},
 		{"an outsider of a service account agent", actor.Reader{Kind: "user", ID: outsider.ID}, agents.byKind["service_account"], "pager"},
 	}
 	for _, c := range cases {
@@ -239,7 +239,7 @@ func TestReadingNoRunsAsksNothingAndAFailedReadIsReported(t *testing.T) {
 func TestResolveReportsAReaderThatCannotBeRead(t *testing.T) {
 	t.Parallel()
 	w := newAgentWorld(t)
-	saved := w.uuid(t, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind) VALUES (`+workspace+`, 'Checkout watcher', 'user', $1, 'x', 1, 'custom') RETURNING id`, w.owner)
+	saved := w.uuid(t, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, protocol, card_url, endpoint_url, kind) VALUES (`+workspace+`, 'Incident bot', 'user', $1, '', 1, 'a2a', 'https://bot.example/card', 'https://bot.example/a2a', 'a2a') RETURNING id`, w.owner)
 	a := actor.Actor{RunID: w.runOf(t, saved).String()}
 	broken := actor.NewSight(func(context.Context) (actor.Reader, error) { return actor.Reader{}, context.Canceled })
 	if err := actor.Resolve(t.Context(), w.d.Queries(), broken, &a); !errors.Is(err, context.Canceled) {
@@ -250,17 +250,17 @@ func TestResolveReportsAReaderThatCannotBeRead(t *testing.T) {
 func TestAContextWithoutPrivateNamesReadsEveryReaderAsAnOutsider(t *testing.T) {
 	t.Parallel()
 	w := newAgentWorld(t)
-	saved := w.uuid(t, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind) VALUES (`+workspace+`, 'Checkout watcher', 'user', $1, 'x', 1, 'custom') RETURNING id`, w.owner)
+	saved := w.uuid(t, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, protocol, card_url, endpoint_url, kind) VALUES (`+workspace+`, 'Incident bot', 'user', $1, '', 1, 'a2a', 'https://bot.example/card', 'https://bot.example/a2a', 'a2a') RETURNING id`, w.owner)
 	a := actor.Actor{RunID: w.runOf(t, saved).String()}
 	if err := actor.Resolve(actor.WithoutPrivateNames(t.Context()), w.d.Queries(), admin(), &a); err != nil {
 		t.Fatal(err)
 	}
-	if a.Agent.Name != "Custom agent" {
+	if a.Agent.Name != "A2A agent" {
 		t.Errorf("an admin reading in a context without private names sees %q", a.Agent.Name)
 	}
 	broken := actor.NewSight(func(context.Context) (actor.Reader, error) { return actor.Reader{}, context.Canceled })
 	b := actor.Actor{RunID: a.RunID}
-	if err := actor.Resolve(actor.WithoutPrivateNames(t.Context()), w.d.Queries(), broken, &b); err != nil || b.Agent.Name != "Custom agent" {
+	if err := actor.Resolve(actor.WithoutPrivateNames(t.Context()), w.d.Queries(), broken, &b); err != nil || b.Agent.Name != "A2A agent" {
 		t.Errorf("the reader was loaded anyway: %q, %v", b.Agent.Name, err)
 	}
 }

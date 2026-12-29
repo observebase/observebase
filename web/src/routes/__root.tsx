@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { lazy, Suspense, type ReactNode } from "react"
 import type { QueryClient } from "@tanstack/react-query"
 import {
   Link,
@@ -15,8 +15,13 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
 import { useFocusAfterNavigation } from "@/shell/focus-after-navigation"
-import { OutsideWorkspace } from "@/shell/outside-workspace"
-import { WorkspaceUnavailablePage } from "@/shell/suspended-workspace"
+import { OutsideWorkspace } from "@/shell/outside-workspace-error"
+
+const WorkspaceUnavailablePage = lazy(() =>
+  import("@/shell/suspended-workspace").then((screen) => ({
+    default: screen.WorkspaceUnavailablePage,
+  }))
+)
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -76,7 +81,9 @@ function RootError({ error, reset }: ErrorComponentProps) {
   if (error instanceof OutsideWorkspace) {
     return (
       <Shell>
-        <WorkspaceUnavailablePage />
+        <Suspense>
+          <WorkspaceUnavailablePage />
+        </Suspense>
       </Shell>
     )
   }

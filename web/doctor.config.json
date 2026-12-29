@@ -1,0 +1,11 @@
+{
+  "$schema": "https://react.doctor/schema/config.json",
+  "noScore": true,
+  "share": false,
+  "blocking": "warning",
+  "supplyChain": { "enabled": false },
+  "rules": {
+    "react-doctor/prefer-dynamic-import": "off",
+    "react-doctor/query-mutation-missing-invalidation": "off"
+  }
+}

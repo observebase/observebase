@@ -22,7 +22,7 @@ import { useChat } from "../chats-queries"
 import { useThreadPlacement } from "../thread/thread-placement"
 import { rerunWindow } from "./run-trace-model"
 import { TraceFrame } from "./trace-frame"
-import { useHoldTraceWhileOpen } from "./trace-holder"
+import { useGivesWayToThread, useHoldTraceWhileOpen } from "./trace-holder"
 import { useCloseRun, useOpenRun, useRunPageView } from "./use-open-run"
 import { useRunBody } from "./use-run-body"
 
@@ -173,7 +173,9 @@ function RunBesideChat({
   const view = useRunPageView()
   const place = useThreadPlacement({ inPlace: true, besideThread }).trace
   useHoldTraceWhileOpen(close)
-  useFoldSidebar(place.beside && place.foldsSidebar)
+  const givesWay = useGivesWayToThread(place)
+  useFoldSidebar(!givesWay && place.beside && place.foldsSidebar)
+  if (givesWay) return null
   return (
     <TraceFrame
       id={runId}

@@ -7,6 +7,10 @@ import { chatLink } from "@/lib/links"
 
 import { ChatPage } from "../chat-page"
 import { useChatName } from "../chats-queries"
+import {
+  bringTraceForward,
+  useIsThreadOpenedLast,
+} from "../run-panel/trace-holder"
 import { RunPanel } from "../run-panel/run-panel"
 import { OpenThread } from "./open-thread"
 import { OpenThreadList } from "./open-thread-list"
@@ -20,9 +24,9 @@ const threadRouteId = "/_authed/_shell/_chat/chats/$chatId/t/$threadId"
 function threadOwnsPage(
   at: ThreadPlacement["at"],
   view: ThreadViewSearch["view"],
-  runOpen: boolean
+  runForward: boolean
 ): boolean {
-  return at === "phone" || view === "page" || (at === "instead" && !runOpen)
+  return at === "phone" || view === "page" || (at === "instead" && !runForward)
 }
 
 function ChatBehind({
@@ -67,11 +71,15 @@ export function ChatLayout({
   const { at, foldsSidebar } = useThreadPlacement()
   const thread = useMatch({ from: threadRouteId, shouldThrow: false })
   const threadId = thread?.params.threadId
+  const runForward = !useIsThreadOpenedLast() && run !== undefined
   const place = useFeedKeeper(chatId)
   useThreadListEndsWith(chatId)
   const parentLabel = useChatName(chatId).title ?? "Chat"
   const listShown =
     useThreadListOf(chatId) && thread === undefined && run === undefined
+  useLayoutEffect(() => {
+    if (run !== undefined) bringTraceForward()
+  }, [run])
   const lastThread = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
     if (threadId !== undefined) lastThread.current = threadId
@@ -81,8 +89,7 @@ export function ChatLayout({
   }, [threadId, message, place])
   const ownsPage =
     (listShown && at !== "beside") ||
-    (thread !== undefined &&
-      threadOwnsPage(at, thread.search.view, run !== undefined))
+    (thread !== undefined && threadOwnsPage(at, thread.search.view, runForward))
   const runShownAsPage = run !== undefined && runPage && at !== "phone"
   return (
     <>
@@ -126,9 +133,10 @@ export function ChatThreadRoute({
   run: string | undefined
 }) {
   const placement = useThreadPlacement({ inPlace: view === "page" })
+  const runForward = !useIsThreadOpenedLast() && run !== undefined
   const navigate = useNavigate()
   const title = useChatName(chatId).title ?? "Chat"
-  if (run !== undefined && view !== "page" && placement.at === "instead") {
+  if (runForward && view !== "page" && placement.at === "instead") {
     return null
   }
   return (

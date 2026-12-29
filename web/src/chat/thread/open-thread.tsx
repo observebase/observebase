@@ -16,7 +16,10 @@ import { DockPanel } from "@/components/dock/dock-panel"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { PanelHostContext } from "@/shell/side-panel"
 
-import { useThreadBehindTrace } from "../run-panel/trace-holder"
+import {
+  useReportThread,
+  useThreadBehindTrace,
+} from "../run-panel/trace-holder"
 import { useTracePanel } from "../run-panel/use-trace-panel"
 import { threadLineOf } from "./thread-line-element"
 import {
@@ -115,6 +118,7 @@ export function OpenThread({
   const beside = at === "beside"
   const listed = useIsThreadListOpen()
   useCoversThreadList(onClose)
+  useReportThread(threadId)
   const backLabel = listed ? "Back to threads" : undefined
   const { openTrace, tracePanel } = useTracePanel(trace, threadId, {
     foldsSidebar,
@@ -146,7 +150,6 @@ export function OpenThread({
         host === null ? null : (
           createPortal(
             <ThreadDock
-              threadId={threadId}
               home={home}
               headingId={dockHeadingId}
               pane={pane}
@@ -176,19 +179,17 @@ export function OpenThread({
 }
 
 function ThreadDock({
-  threadId,
   home,
   headingId,
   pane,
   hidden,
 }: {
-  threadId: string
   home: HTMLElement
   headingId: string
   pane: RefObject<HTMLElement | null>
   hidden: boolean
 }) {
-  const behindTrace = useThreadBehindTrace(threadId)
+  const behindTrace = useThreadBehindTrace()
   return (
     <DockPanel
       ref={pane}

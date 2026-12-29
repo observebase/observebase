@@ -321,7 +321,10 @@ export const components: Components = {
   pre: styled("pre", cn(block, "overflow-auto rounded-control border p-2")),
   table: (props) => (
     <div className={cn(block, "overflow-x-auto")}>
-      <table {...withoutNode(props)} className="border-collapse text-13" />
+      <table
+        {...withoutNode(props)}
+        className="border-collapse text-13 wrap-break-word"
+      />
     </div>
   ),
   th: styled("th", "border px-2 py-1 text-left font-semibold"),

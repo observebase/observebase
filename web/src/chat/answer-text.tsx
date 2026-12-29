@@ -51,7 +51,7 @@ function Said({
   return (
     <>
       {lead === null ? null : (
-        <p>
+        <p className="max-w-message">
           <ClaimText text={lead} />
           {listed ? null : (
             <Cites ids={allCited} items={items} onPick={onPick} />
@@ -60,12 +60,12 @@ function Said({
       )}
       {rest === "" ? null : <AgentAnswerText markdown={rest} />}
       {lead === null && !listed ? (
-        <p>
+        <p className="max-w-message">
           <Cites ids={allCited} items={items} onPick={onPick} />
         </p>
       ) : null}
       {listed ? (
-        <ul className="m-0 flex list-disc flex-col gap-1.5 pl-[18px]">
+        <ul className="m-0 flex max-w-message list-disc flex-col gap-1.5 pl-[18px]">
           {cited.map(({ text, ids }, index) => (
             <li key={index}>
               <ClaimText text={text} />
@@ -92,7 +92,7 @@ export function AnswerText({
         <Said finding={finding} items={items} onPick={onPick} />
       </div>
       {finding.suggested_change === null ? null : (
-        <p className="text-sm leading-[1.6] wrap-anywhere">
+        <p className="max-w-message text-sm leading-[1.6] wrap-anywhere">
           Suggested change: {finding.suggested_change}
         </p>
       )}

@@ -1,5 +1,7 @@
 import { useNavigate } from "@tanstack/react-router"
 
+import { bringTraceForward } from "./trace-holder"
+
 type RunSearch = { run?: string | undefined; runView?: "page" | undefined }
 
 function useRunSearch(): (patch: RunSearch) => void {
@@ -13,7 +15,10 @@ function useRunSearch(): (patch: RunSearch) => void {
 
 export function useOpenRun(): (runId: string) => void {
   const update = useRunSearch()
-  return (runId) => update({ run: runId })
+  return (runId) => {
+    bringTraceForward()
+    update({ run: runId })
+  }
 }
 
 export function useCloseRun(): () => void {

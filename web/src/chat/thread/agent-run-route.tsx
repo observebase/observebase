@@ -5,7 +5,9 @@ import { LoadProblem } from "@/components/load-problem"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import { AgentDeleted } from "@/studio/agent-deleted"
+import { AskAboutRun } from "@/studio/ask-about-run"
 import { customAgentQuery, isWholeAgent } from "@/studio/queries"
+import { takesQuestions } from "@/studio/state"
 
 import type { ThreadTab } from "./thread-model"
 import { ThreadView, type PanelToggle } from "./thread-view"
@@ -63,6 +65,11 @@ export function AgentRunRoute({
         panel={panel}
         tab={tab}
         onTab={onTab}
+        ask={
+          takesQuestions(whole)
+            ? (runId) => <AskAboutRun agentId={customAgentId} runId={runId} />
+            : undefined
+        }
         wake={(request) => (
           <WakeCard agent={whole} threadId={threadId} request={request} />
         )}

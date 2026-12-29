@@ -17,7 +17,12 @@ import { MessageReactions, ReactButton } from "@/comments/message-reactions"
 import { AuthorMark } from "@/components/author-mark"
 import { BylineName } from "@/components/byline-name"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { actingLine, isObserverActor, markOf } from "@/lib/author"
+import {
+  actingLine,
+  customAgentMark,
+  isObserverActor,
+  markOf,
+} from "@/lib/author"
 import { chatMessagePath, threadPath } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import {
@@ -31,6 +36,7 @@ import { chatKeys } from "@/api/keys"
 import { queryText } from "@/conversation/context-refs"
 
 import { isWorking, type ChatMessage } from "./chat-messages"
+import { AutomatedRunRow } from "./automated-run-row"
 import { HiddenRunRow } from "./hidden-run-row"
 import { InlineAnswer } from "./inline-answer"
 import { LiveRun } from "./run-line"
@@ -55,11 +61,7 @@ import { messageActionClass, messageActionsClass } from "./message-action-class"
 type ContextRef = components["schemas"]["ContextRef"]
 
 const holdMs = 450
-
-type AgentOfMessage = {
-  customAgentId: string
-  trigger: string | null
-}
+const opensInChat: ThreadOpensIn = { kind: "chat" }
 
 function ContextIcon({ kind }: { kind: ContextRef["kind"] }) {
   switch (kind) {
@@ -156,17 +158,11 @@ function WakeBody({ wake }: { wake: NonNullable<ChatMessage["wake"]> }) {
   )
 }
 
-function MessageBody({
-  message,
-  agent,
-}: {
-  message: ChatMessage
-  agent: AgentOfMessage | undefined
-}) {
+function MessageBody({ message }: { message: ChatMessage }) {
   if (message.wake !== null) {
     return <WakeBody wake={message.wake} />
   }
-  if (agent !== undefined && message.run_now) {
+  if (message.run_now) {
     return (
       <div className="text-sm leading-[1.55]">
         Run now by {message.actor.label}
@@ -222,10 +218,10 @@ type ChatMessageRowProps = {
   highlighted: boolean
   threadId?: string | undefined
   threadOpen?: boolean
-  inDashboard?: boolean
-  agent?: AgentOfMessage | undefined
+  opensIn?: ThreadOpensIn | undefined
   onOpenRun?: ((runId: string) => void) | undefined
   onReuse?: ((text: string) => void) | undefined
+  onAskAboutRun?: ((runId: string) => void) | undefined
   latest?: boolean
   stoppedByComposer?: string | undefined
 }
@@ -255,16 +251,31 @@ function PendingAnswer({
   if (request === undefined || ended || request.assigned_to !== null) {
     return null
   }
+  const live = (
+    <LiveRun
+      request={request}
+      stoppable={stoppable}
+      onOpen={onOpenRun === undefined ? undefined : () => onOpenRun(runId)}
+    />
+  )
+  const customName = request.scope?.custom_agent?.name
+  const label = `${customName ?? "Observer"}, ${clockTime(request.created_at)}`
+  if (customName === undefined) {
+    return (
+      <article aria-label={label} className="pt-1.5 pb-1">
+        {live}
+      </article>
+    )
+  }
   return (
-    <article
-      aria-label={`Observer, ${clockTime(request.created_at)}`}
-      className="pt-1.5 pb-1"
-    >
-      <LiveRun
-        request={request}
-        stoppable={stoppable}
-        onOpen={onOpenRun === undefined ? undefined : () => onOpenRun(runId)}
-      />
+    <article aria-label={label} className="flex gap-2.5 pt-1.5 pb-1">
+      <div className="pt-px">
+        <AuthorMark mark={customAgentMark(customName)} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-13 font-semibold">{customName}</div>
+        {live}
+      </div>
     </article>
   )
 }
@@ -280,14 +291,20 @@ export function ChatMessageRow(props: ChatMessageRowProps) {
       />
     )
   }
-  const row = <MessageRow {...props} />
-  if (
-    props.agent !== undefined ||
-    message.run === null ||
-    !awaitsAnswer(message)
-  ) {
-    return row
-  }
+  const row =
+    message.automated === null ? (
+      <MessageRow {...props} />
+    ) : (
+      <AutomatedRunRow
+        message={message}
+        automated={message.automated}
+        highlighted={props.highlighted}
+        threadOpen={props.threadOpen ?? false}
+        opensIn={props.opensIn ?? opensInChat}
+        onAsk={props.onAskAboutRun}
+      />
+    )
+  if (message.run === null || !awaitsAnswer(message)) return row
   return (
     <>
       {row}
@@ -307,8 +324,7 @@ function MessageRow({
   highlighted,
   threadId,
   threadOpen = false,
-  inDashboard = false,
-  agent,
+  opensIn = opensInChat,
   onOpenRun,
   onReuse,
   latest = false,
@@ -319,15 +335,9 @@ function MessageRow({
   const hold = useHold(() => setPicking(true))
   const answer = messageKind(message) === "answer"
   const own = !answer && isOwnMessage(message.actor, principal.id)
-  const named = agent !== undefined || !isObserverActor(message.actor)
-  const opensIn: ThreadOpensIn = inDashboard
-    ? { kind: "dashboard" }
-    : agent === undefined
-      ? { kind: "chat" }
-      : { kind: "agent", customAgentId: agent.customAgentId }
+  const named = !isObserverActor(message.actor)
   const run = message.run
   const queryKey = chatKeys.messages(chatId)
-  const threadChatId = message.automated === null ? chatId : message.chat_id
   const [pick, setPick] = useState<VersionPick | null>(null)
   const newest = useQuery({
     ...observebaseRequestQuery(run?.id ?? ""),
@@ -362,7 +372,7 @@ function MessageRow({
         size="icon-sm"
         className={messageActionClass}
       />
-      {threadId !== undefined || message.automated !== null ? null : (
+      {threadId !== undefined ? null : (
         <MessageThreadLink
           chatId={chatId}
           messageId={message.id}
@@ -380,7 +390,7 @@ function MessageRow({
       <CopyMessageLink
         link={
           threadId === undefined
-            ? chatMessagePath(threadChatId, message.id)
+            ? chatMessagePath(chatId, message.id)
             : threadPath(chatId, threadId)
         }
       />
@@ -389,7 +399,7 @@ function MessageRow({
   const digest =
     message.thread === null || threadId !== undefined ? null : (
       <MessageThreadLine
-        chatId={threadChatId}
+        chatId={chatId}
         message={message}
         open={threadOpen}
         opensIn={opensIn}
@@ -426,7 +436,7 @@ function MessageRow({
         }
         {...hold}
       >
-        <MessageBody message={message} agent={agent} />
+        <MessageBody message={message} />
       </OwnMessage>
     )
   }
@@ -453,11 +463,6 @@ function MessageRow({
               acting={actingLine(message.actor)}
               className="text-13 font-semibold"
             />
-            {agent?.trigger == null ? null : (
-              <span className="text-xs text-muted-foreground">
-                {agent.trigger}
-              </span>
-            )}
           </div>
         ) : null}
         {answer && run !== null && shownRunId !== null ? (
@@ -482,7 +487,7 @@ function MessageRow({
             }
           />
         ) : (
-          <MessageBody message={message} agent={agent} />
+          <MessageBody message={message} />
         )}
         {message.run !== null && !answer ? (
           <WaitingForAgent runId={message.run.id} />

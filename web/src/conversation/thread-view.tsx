@@ -1,5 +1,6 @@
 import { threadStatusChange } from "@/comments/thread-status"
 import { useCallback, useRef, useState } from "react"
+import { useRouteContext } from "@tanstack/react-router"
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -15,7 +16,9 @@ import {
   MetaState,
   ResolvedState,
 } from "@/activity/entry-frame"
+import { OwnEntry } from "@/activity/own-entry"
 import { threadKeys } from "@/api/keys"
+import { isOwnMessage } from "@/chat/message-model"
 import { MessageText } from "@/comments/message-text"
 import { threadParticipants, type MentionUser } from "@/comments/mentions"
 import {
@@ -58,9 +61,35 @@ function MessageRow({
   arriving: boolean
   gate: AgentGate
 }) {
+  const { principal } = useRouteContext({ from: "/_authed" })
   const answer = shownAnswer(message, entry.thread)
   const builtinRunId = message.actor.run_id ?? null
   const pending = unansweredRun(message, entry.messages)
+  const waiting =
+    pending === null ? null : (
+      <RunLine run={pending} agentName={askedAgentName(message, pending)} />
+    )
+  const text = (
+    <MessageText
+      message={message}
+      users={users}
+      target={target}
+      queryKey={threadKeys.list(target)}
+      bodyHidden={answerCoversBody(message, answer)}
+    />
+  )
+  if (isOwnMessage(message.actor, principal.id)) {
+    return (
+      <OwnEntry
+        at={message.created_at}
+        edited={message.edited_at !== null}
+        className={arriving ? arrivingClass : undefined}
+        below={waiting}
+      >
+        {text}
+      </OwnEntry>
+    )
+  }
   return (
     <EntryFrame
       nested
@@ -71,13 +100,7 @@ function MessageRow({
       edited={message.edited_at !== null}
       className={arriving ? arrivingClass : undefined}
     >
-      <MessageText
-        message={message}
-        users={users}
-        target={target}
-        queryKey={threadKeys.list(target)}
-        bodyHidden={answerCoversBody(message, answer)}
-      />
+      {text}
       {builtinRunId === null || answer !== null ? null : (
         <p className="text-xs text-muted-foreground">
           <RunLink runId={builtinRunId} />
@@ -92,9 +115,7 @@ function MessageRow({
           builtinRunId={builtinRunId}
         />
       )}
-      {pending === null ? null : (
-        <RunLine run={pending} agentName={askedAgentName(message, pending)} />
-      )}
+      {waiting}
     </EntryFrame>
   )
 }
@@ -116,6 +137,7 @@ export function ThreadView({
   clientName,
   onReplyHere,
 }: Props) {
+  const { principal } = useRouteContext({ from: "/_authed" })
   const { thread, messages } = entry
   const root = messages[0]
   const replies = messages.slice(1)
@@ -191,25 +213,18 @@ export function ThreadView({
   const status = threadStatus(thread, gate, clientName)
   const pending = unansweredRun(root, messages)
 
-  return (
-    <EntryFrame
-      avatar={markOf(root.actor)}
-      who={root.actor.label}
-      acting={actingLine(root.actor)}
-      verb={panelText(panelId, panelTitle)}
-      panel={panel}
-      at={root.created_at}
-      edited={root.edited_at !== null}
-      unread={thread.unread ? { onRead: readThread } : undefined}
-    >
-      <MessageText
-        message={root}
-        users={users}
-        target={target}
-        queryKey={threadKeys.list(target)}
-        root
-        folded={folded}
-      />
+  const text = (
+    <MessageText
+      message={root}
+      users={users}
+      target={target}
+      queryKey={threadKeys.list(target)}
+      root
+      folded={folded}
+    />
+  )
+  const below = (
+    <>
       {folded || pending === null ? null : (
         <RunLine run={pending} agentName={askedAgentName(root, pending)} />
       )}
@@ -284,6 +299,32 @@ export function ThreadView({
           ) : null}
         </span>
       </EntryMeta>
+    </>
+  )
+  const about = {
+    verb: panelText(panelId, panelTitle),
+    panel,
+    at: root.created_at,
+    edited: root.edited_at !== null,
+    unread: thread.unread ? { onRead: readThread } : undefined,
+  }
+
+  if (isOwnMessage(root.actor, principal.id)) {
+    return (
+      <OwnEntry {...about} below={below}>
+        {text}
+      </OwnEntry>
+    )
+  }
+  return (
+    <EntryFrame
+      avatar={markOf(root.actor)}
+      who={root.actor.label}
+      acting={actingLine(root.actor)}
+      {...about}
+    >
+      {text}
+      {below}
     </EntryFrame>
   )
 }

@@ -118,12 +118,12 @@ function AgentObservationPanel({
       size={{ kind: "observation", name: "the observation" }}
       stacked="container"
     >
-      <header className="flex h-[52px] flex-none items-center gap-2 border-b pr-3 pl-6">
+      <header className="flex h-header flex-none items-center gap-2 pr-3 pl-6 narrow:h-header-phone">
         <FileIcon
           aria-hidden="true"
           className="size-4 flex-none text-muted-foreground"
         />
-        <h2 id={headingId} className="truncate text-[15px] font-semibold">
+        <h2 id={headingId} className="truncate text-sm font-semibold">
           {agent.name}
         </h2>
         <span className="text-xs text-muted-foreground">{panelLabel}</span>

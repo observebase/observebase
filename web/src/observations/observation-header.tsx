@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
-import { ArrowLeftIcon, HistoryIcon } from "lucide-react"
+import { ArrowLeftIcon, HistoryIcon, MessageSquareIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -187,7 +187,11 @@ export function ObservationHeader({
         aria-pressed={discussionShown}
         onClick={onToggleDiscussion}
       >
-        Discussion
+        <MessageSquareIcon
+          aria-hidden="true"
+          className="hidden @max-[40rem]/top:block"
+        />
+        <span className="@max-[40rem]/top:sr-only">Discussion</span>
         {threadCount > 0 ? <Count value={threadCount} /> : null}
       </Button>
       <Button

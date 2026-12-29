@@ -239,7 +239,7 @@ function PaneHeader({
   return (
     <header
       className={cn(
-        "mb-2.5 flex min-h-[50px] flex-none items-center gap-2 border-b pr-3",
+        "mb-2.5 flex h-header flex-none items-center gap-2 pr-3 narrow:h-header-phone",
         back === undefined ? "pl-5" : "pl-3"
       )}
     >
@@ -381,7 +381,7 @@ function PhoneBar({
   const { actions } = controls
   return (
     <PhoneHeader>
-      <header className="sticky top-0 z-10 hidden h-[52px] flex-none items-center gap-1 border-b bg-background px-2 narrow:flex">
+      <header className="sticky top-0 z-10 hidden h-header-phone flex-none items-center gap-1 bg-background px-2 narrow:flex">
         <PlaceLink
           place={place}
           to="back"

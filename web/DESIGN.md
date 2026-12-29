@@ -174,6 +174,8 @@ spacing:
   container-doc: 1040px
   container-reading: 720px
   side-panel: 384px
+  header: 50px
+  header-phone: 56px
   rail: 248px
   rail-collapsed: 52px
 components:
@@ -720,6 +722,7 @@ A 4px base. The spacing scale is 4, 8, 12, 16, 24, 32.
 - **Gutters.** The page gutter is `gutter` (24px), and `gutter-phone` (16px) under 900px. The top bar, the page title and the content share that left edge. Inside cards and panels the gutter is `gutter-card` (16px).
 - **Widths.** Pages whose content is a table, a list or an explorer fill the content width, as the dashboards list does. A form or a single tool centres its column instead of leaving the right side empty: Preferences at 860px, Settings (its section menu with the form) and Import at 1080px. The shell's scroll area clips sideways, so a side panel sliding in never shows a horizontal scrollbar. Home and the chat pages centre a `container-reading` (720px) column. The side panel is always `side-panel` (384px). On Home the headings, row text and card edges all start on the column's left edge: a hover row outdents by its own 12px padding (`-mx-3`) so its fill reaches past the edge and its text does not.
 - **Shell.** A grey sidebar (`rail`, 248px) and a white page. The page has a top bar with the breadcrumb on the left and page actions on the right.
+- **Headers.** The header of a page and of every panel beside it is `header` high (50px), or `header-phone` (56px) under 900px, so their contents line up. It has no line under it. Use `h-header` and `narrow:h-header-phone`, never a padding or a height of your own. `DockHeader` does it for a panel: a 14px title, an optional 12px line under it and icon buttons, each cut with an ellipsis instead of wrapping.
 - **Page title.** Every page's title sits in one place: the top row, after its parent links, in 14px semibold (`topRowTitleClass`), never repeated as a heading in the content. `PageHeader` puts it there and keeps an `sr-only` `h1`, visible only on a phone when the phone bar does not already show it. The title carries no tag or badge, such as a query language; the input-mode switch names the language.
 - **Page header.** A page has a title and its actions, and no intro paragraph under the title. `PageHeader` takes no description, so a page cannot add one back. The docs explain the feature; the page shows the data. State the page needs, such as a count or a status, goes in a `Count` or a status label beside the title, the actions or the filter row. Context a user must know before acting, such as who can see the page or that nothing runs until they confirm, goes in one or two sentences in `PageHeader`'s `about`, an info button beside the title that opens on hover, focus or tap; never a description of what the feature is.
 - **Control heights.** 32px for page actions, 28px inside cards and panels, 24px for dense icon buttons, 44px for touch targets on phones. Controls that share a row share one height: the time range, Refresh, Share, Activity, the proposals, Pin and More in a dashboard toolbar are all 32px, and their text sits on one line. A select inside a panel editor card, such as the datasource select of a query, is 28px.

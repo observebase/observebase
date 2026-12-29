@@ -26,6 +26,18 @@ export class BlockVersionConflict extends ApiError {
   }
 }
 
+export class PageEditRefused extends ApiError {
+  readonly change: number
+  readonly current: Block | undefined
+
+  constructor(error: ApiError, change: number, current: Block | undefined) {
+    super(error.status, error.code, error.message)
+    this.name = "PageEditRefused"
+    this.change = change
+    this.current = current
+  }
+}
+
 const conflictText =
   "Someone changed this block. The latest is shown; your change was not saved."
 const otherText = "The change could not be saved. Try again."
@@ -50,6 +62,22 @@ export function unwrapBlockWrite<T>(result: {
     if (error.code === "version_conflict" && current !== undefined) {
       throw new BlockVersionConflict(error, current)
     }
+  }
+  return unwrap(result)
+}
+
+export function unwrapPageEdit<T>(result: {
+  data?: T
+  error?: unknown
+  response: Response
+}): T {
+  const { response, error } = result
+  if (isRecord(error) && typeof error.change === "number") {
+    throw new PageEditRefused(
+      toApiError(response, error),
+      error.change,
+      currentBlock(error)
+    )
   }
   return unwrap(result)
 }

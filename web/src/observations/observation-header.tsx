@@ -5,32 +5,45 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react"
-import { PanelRightIcon } from "lucide-react"
+import { ArrowLeftIcon, HistoryIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { DockToggle } from "@/components/dock/dock-toggle"
+import { Button } from "@/components/ui/button"
+import { Count } from "@/components/ui/count"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { TopRowActions } from "@/shell/top-row-actions"
 
 import { blockWriteProblem } from "./errors"
 import {
+  ObservationMenu,
+  ShareButton,
+  type RcaAction,
+} from "./observation-menu"
+import {
   useUpdateObservation,
   type Observation,
   type ObservationEnvelope,
 } from "./queries"
-import { ObservationByline } from "./state-control"
+import { ObservationByline, StateAction } from "./state-control"
 import { plainTitle } from "@/comments/plain-title"
 import { keptTitleNote } from "@/chat/shared-title"
 
-const titleType = "text-[28px] leading-9 font-semibold tracking-[-0.01em]"
+export const titleType =
+  "text-[28px] leading-9 font-semibold tracking-[-0.01em]"
 
-type Props = {
-  panel: {
-    shown: boolean
-    onToggle: () => void
-    toggleRef: RefObject<HTMLButtonElement | null>
-  }
+type HeaderProps = {
+  observation: Observation
+  saveRef: (node: HTMLElement | null) => void
+  discussionShown: boolean
+  threadCount: number
+  discussionButtonRef: RefObject<HTMLButtonElement | null>
+  onToggleDiscussion: () => void
+  historyButtonRef: RefObject<HTMLButtonElement | null>
+  onOpenHistory: () => void
+  onMove: () => void
+  moreButtonRef: RefObject<HTMLButtonElement | null>
+  rca: RcaAction | null
 }
 
 function EditableTitle({ observation }: { observation: Observation }) {
@@ -142,18 +155,66 @@ function EditableTitle({ observation }: { observation: Observation }) {
 }
 
 export function ObservationHeader({
-  panel: { shown, onToggle, toggleRef },
-}: Props) {
+  observation,
+  saveRef,
+  discussionShown,
+  threadCount,
+  discussionButtonRef,
+  onToggleDiscussion,
+  historyButtonRef,
+  onOpenHistory,
+  onMove,
+  moreButtonRef,
+  rca,
+}: HeaderProps) {
   return (
     <TopRowActions>
-      <DockToggle
-        ref={toggleRef}
-        icon={PanelRightIcon}
-        label="Observation"
-        count={0}
-        pressed={shown}
-        onToggle={onToggle}
+      <span ref={saveRef} className="empty:hidden" />
+      <Button
+        ref={discussionButtonRef}
+        variant="ghost"
+        size="sm"
+        className="aria-pressed:bg-muted narrow:h-11"
+        aria-pressed={discussionShown}
+        onClick={onToggleDiscussion}
+      >
+        Discussion
+        {threadCount > 0 ? <Count value={threadCount} /> : null}
+      </Button>
+      <Button
+        ref={historyButtonRef}
+        size="icon-sm"
+        className="narrow:size-11"
+        aria-label="Version history"
+        title="Version history"
+        onClick={onOpenHistory}
+      >
+        <HistoryIcon aria-hidden="true" />
+      </Button>
+      <StateAction observation={observation} />
+      <ShareButton observationId={observation.id} />
+      <ObservationMenu
+        observation={observation}
+        onMove={onMove}
+        moreButtonRef={moreButtonRef}
+        rca={rca}
       />
+    </TopRowActions>
+  )
+}
+
+export function HistoryHeader({ onBack }: { onBack: () => void }) {
+  return (
+    <TopRowActions>
+      <Button
+        variant="outline"
+        size="sm"
+        className="narrow:h-11"
+        onClick={onBack}
+      >
+        <ArrowLeftIcon aria-hidden="true" />
+        Back to the page
+      </Button>
     </TopRowActions>
   )
 }

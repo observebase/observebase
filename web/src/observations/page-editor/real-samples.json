@@ -1,0 +1,326 @@
+[
+  {
+    "from": "benchmarks/fixtures/orca-answer.json",
+    "markdown": "This answer comes from the replay model provider, so it holds no analysis of the data.\nIt exists to prove that an ORCA-bench task runs end to end and that a report reaches the main container."
+  },
+  {
+    "from": "benchmarks/fixtures/sregym-answer.json",
+    "markdown": "This answer comes from the replay model provider, so it holds no analysis of the cluster.\nIt exists to prove that a SREGym problem runs end to end and that a diagnosis reaches the conductor."
+  },
+  {
+    "from": "benchmarks/fixtures/store-answer.json",
+    "markdown": "This answer comes from the replay model provider, so it holds no analysis of the data.\nIt exists to prove that a benchmark task runs end to end and that the answer reaches the trajectory."
+  },
+  {
+    "from": "deploy/compose/dashboards/Demo/astronomy-overview.json",
+    "markdown": "From **How are requests and load spread out?** down, this dashboard shows one panel of every type Observebase draws, on the Astronomy Shop's own data.\n\nThe news panel needs github.com on the outbound allowlist in Settings, and it says so until an Admin allows it.\n\nPick **Edit** on a panel to see its query and change its type."
+  },
+  {
+    "from": "e2e/fixtures/llm/ask-p99.json",
+    "markdown": "The dashboard has no latency panel, so p99 latency is not shown anywhere.\n\nThe request duration histogram is there to compute it from."
+  },
+  {
+    "from": "e2e/fixtures/llm/ask-per-route.json",
+    "markdown": "The panel sums requests per second over every route, so one route cannot be told apart from another.\n\nGrouping the query by route would draw one series per route."
+  },
+  {
+    "from": "e2e/fixtures/llm/observebase-already-exists.json",
+    "markdown": "A dashboard already covers payment gateway latency."
+  },
+  {
+    "from": "e2e/fixtures/llm/observebase-compare-weeks.json",
+    "markdown": "The shop has no data from last week, so there is nothing to compare with."
+  },
+  {
+    "from": "e2e/fixtures/llm/observebase-red-metrics-ask.json",
+    "markdown": "The dashboard shows requests by route and status, not by service.\n\nA panel that groups the request rate by service would show it."
+  },
+  {
+    "from": "e2e/fixtures/llm/repair-after-import.json",
+    "markdown": "The Missing panel queries observebase_e2e_missing_metric_total, which Prometheus does not have, so it returns no data.\n\nsum(traces_span_metrics_calls_total) returns data from the same datasource."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/render.json",
+    "markdown": "p99 was 523 ms."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/render.json",
+    "markdown": "p99 was {{f3}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/render.json",
+    "markdown": "Fine."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/render.json",
+    "markdown": "  Checkout p99 was 523 ms.\nSecond line"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/render.json",
+    "markdown": "Checkout is healthy."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/render.json",
+    "markdown": "The last 15 minutes look fine."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "Checkout p99 latency rose to 523 ms at 10:05 UTC, up from 287 ms (+82%), a rise of 236 ms.\n\nAbout 4.1% of requests failed (1,284 of 31.2K), and payment calls timed out after 2.4 s, with retries every 0.25 s.\n\nTrace p99 was 812 ms and p50 143 ms over 4.5K traces, so the slow tail is 5.7x the median. 3 pods restarted.\n\nSee [the dashboard](/o/abc123) and `rate(http_requests_total[5m])`."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "Checkout p99 reached 9.3 s and 2,950 orders failed."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "Nothing numeric."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "Checkout p99 reached 9.3 s."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "4.1% of requests failed"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "latency rose 82%"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "latency is 45% lower"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "7.5% of requests failed"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "latency rose 140 percent"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "the share is 0.041 of all"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "100% of requests"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "1,000 errors"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "orders rose 82%"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "there were 82 more orders"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "the share grew by 2 percent"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "m"
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "Cart errors peaked at {{f1}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "p99 peaked at {{f1}}, then {{f7}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "p99 was {{f1:ms}} and {{f1:s}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/scenarios.json",
+    "markdown": "Checkout p99 was 9.3 s for 2,950 orders."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 peaked at {{f1:ms}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 peaked at 523.4123 ms."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 peaked at {{f12}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 peaked at [figure not read]."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 peaked at {{f2:ms}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 peaked at 610 ms."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 peaked at 0.5 s, and 2,950 orders failed over the last 6 hours on HTTP 503."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 rose to 9.3 s and 2,950 orders failed."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout p99 rose to 523 ms, up from 287 ms."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Checkout is fine."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Traces took {{f3}} over 640 metrics, not 9.3 s, 2,950, 4,321 or 7,700 ms; the match is at line 4,821."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Traces took [figure not read] over 640 metrics, not 9.3 s, 2,950, 4,321 or 7,700 ms; the match is at line 4,821."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "paymentFailure is off."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "GET /cart had 7 slow traces, such as 4bf92f35, which took {{f8}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "GET /cart had 7 slow traces, such as 4bf92f35, which took [figure not read]."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "GET /cart had {{f3}} slow traces, such as {{f5}}, which took {{f6:s}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "GET /cart had 7 slow traces, such as 4bf92f3577b34da6a3ce929d0e0e4736, which took 1.31275 s."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Cart logged {{f2}} errors."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Cart logged at least 37 errors."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Cart stopped answering."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Cart errors peaked at {{f1:%}}."
+  },
+  {
+    "from": "harness/test/fixtures/grounding/sessions.json",
+    "markdown": "Cart errors peaked at 52%."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "x"
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "Prometheus has no checkout metrics."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "There was no deploy of checkout today."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "No checkout deploy exists."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "Checkout errors rose at 14:22 UTC on checkout-0."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "Checkout had 46 error spans in the last hour."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "Checkout had 46 error spans."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "The flag most likely matches; its variant was not read."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "The deploy at 14:02 UTC introduced the error."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "This probably started with the deploy."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "46 error spans, most likely shipping."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "46 error spans."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "47 error spans."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "There was no deploy today, and checkout had 46 error spans."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "The metric is missing for checkout."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "There was no deploy; 46 error spans, most likely shipping."
+  },
+  {
+    "from": "harness/test/fixtures/guard/answers.json",
+    "markdown": "There was no deploy; 46 error spans."
+  },
+  {
+    "from": "harness/test/fixtures/guard/cases.json",
+    "markdown": "Pool exhausted."
+  },
+  {
+    "from": "harness/test/fixtures/guard/cases.json",
+    "markdown": "Not the deploy."
+  },
+  {
+    "from": "harness/test/fixtures/guard/cases.json",
+    "markdown": "Nothing found."
+  },
+  {
+    "from": "harness/test/fixtures/guard/grounding.json",
+    "markdown": "523 ms"
+  },
+  {
+    "from": "harness/test/fixtures/harness-investigate.json",
+    "markdown": "Checkout p95 latency is 2.1 s."
+  },
+  {
+    "from": "harness/test/fixtures/harness-investigate.json",
+    "markdown": "Checkout p95 latency is 2.1 s over the hour."
+  }
+]

@@ -1,0 +1,17 @@
+export const textClass = [
+  "min-w-0 wrap-anywhere",
+  "[&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
+  "[&_:is(h1,h2,h3,h4,h5,h6)]:mt-2 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold",
+  "[&_h1]:text-[18px] [&_h2]:text-[16px] [&_:is(h3,h4,h5,h6)]:text-[14px]",
+  "[&_:is(ul,ol,pre,table,blockquote)]:my-2 [&_:is(ul,ol)]:pl-[18px]",
+  "[&_ul]:list-disc [&_ol]:list-decimal",
+  "[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0",
+  "[&_li[data-checked]]:flex [&_li[data-checked]]:gap-2 [&_li[data-checked]>div]:min-w-0 [&_li[data-checked]>div]:flex-1",
+  "[&_a]:underline [&_a]:underline-offset-2",
+  "[&_code]:font-mono [&_code]:text-xs",
+  "[&_pre]:overflow-auto [&_pre]:rounded-control [&_pre]:border [&_pre]:p-2",
+  "[&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
+  "[&_table]:block [&_table]:max-w-full [&_table]:border-collapse [&_table]:overflow-x-auto [&_table]:text-13",
+  "[&_:is(th,td)]:border [&_:is(th,td)]:px-2 [&_:is(th,td)]:py-1 [&_th]:text-left [&_th]:font-semibold",
+  "[&_[data-mention]]:text-primary",
+].join(" ")

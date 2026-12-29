@@ -217,7 +217,7 @@ function writeBlock(queryClient: QueryClient, id: string, block: Block) {
   )
 }
 
-function writeLayout(
+export function writeLayout(
   queryClient: QueryClient,
   id: string,
   blocks: readonly Block[]
@@ -241,11 +241,11 @@ function removeBlockFromCache(
   )
 }
 
-function refreshLists(queryClient: QueryClient) {
+export function refreshLists(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: observationKeys.lists() })
 }
 
-function refetchObservation(queryClient: QueryClient, id: string) {
+export function refetchObservation(queryClient: QueryClient, id: string) {
   return queryClient.invalidateQueries({
     queryKey: observationKeys.one(id),
     exact: true,
@@ -478,10 +478,18 @@ function postBlock(id: string, input: AddBlockInput) {
     .then(unwrap)
 }
 
-export function useAddBlock(id: string) {
+export type FindPlace = () => Promise<number | undefined>
+
+export function useAddBlock(id: string, findPlace?: FindPlace) {
   return useBlockMutation(
     id,
-    (input: AddBlockInput) => postBlock(id, input),
+    async (input: AddBlockInput) => {
+      const position = input.position ?? (await findPlace?.())
+      return postBlock(id, {
+        ...input,
+        ...(position === undefined ? {} : { position }),
+      })
+    },
     () => {}
   )
 }
@@ -526,36 +534,6 @@ export function useUpdateBlock(id: string) {
         .PATCH("/blocks/{id}", { params: { path: { id: blockId } }, body })
         .then(unwrapBlockWrite),
     (queryClient, { block }) => writeBlock(queryClient, id, block)
-  )
-}
-
-export type ArrangeBody = components["schemas"]["ObservationLayoutRequest"]
-
-export function useArrangeBlocks(id: string) {
-  return useBlockMutation(
-    id,
-    (body: ArrangeBody) =>
-      api
-        .PUT("/observations/{id}/layout", {
-          params: { path: { id } },
-          body,
-        })
-        .then(unwrap),
-    (queryClient, { blocks }) => writeLayout(queryClient, id, blocks)
-  )
-}
-
-export function useRemoveBlock(id: string) {
-  return useBlockMutation(
-    id,
-    ({ blockId, version }: { blockId: string; version: number }) =>
-      api
-        .DELETE("/blocks/{id}", {
-          params: { path: { id: blockId }, query: { version } },
-        })
-        .then(unwrapBlockWrite),
-    (queryClient, _, { blockId }) =>
-      removeBlockFromCache(queryClient, id, blockId)
   )
 }
 
@@ -612,6 +590,7 @@ export function useObservationLive(
   const discussion = threadKeys.list(`observation:${observation.id}`)
   const timeline = observationKeys.timeline(observation.id)
   const followUps = observationKeys.followUps(observation.id)
+  const history = observationKeys.history(observation.id)
   useActivitySubscription({
     folderId: observation.folder_id,
     onEvent: (event) => {
@@ -625,6 +604,7 @@ export function useObservationLive(
           exact: true,
         })
         void queryClient.invalidateQueries({ queryKey: followUps })
+        void queryClient.invalidateQueries({ queryKey: history })
       }
       if (touched === "discussion" || touched === "both") {
         void queryClient.invalidateQueries({ queryKey: discussion })
@@ -637,6 +617,7 @@ export function useObservationLive(
         exact: true,
       })
       void queryClient.invalidateQueries({ queryKey: followUps })
+      void queryClient.invalidateQueries({ queryKey: history })
       void queryClient.invalidateQueries({ queryKey: discussion })
     },
   })

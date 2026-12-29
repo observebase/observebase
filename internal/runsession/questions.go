@@ -51,8 +51,8 @@ func (sess *session) savedConversation(ctx context.Context, why brief.Reason) (*
 	return &tools.BriefResume{Conversation: saved}, nil
 }
 
-func (sess *session) noteResumed(ctx context.Context) error {
-	if !sess.state.Resumes {
+func (sess *session) dropUsedConversation(ctx context.Context) error {
+	if !sess.state.Resumes || sess.state.Usage.ModelCalls == 0 {
 		return nil
 	}
 	sess.state.Resumes = false

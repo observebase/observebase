@@ -32,7 +32,7 @@ func TestARunAssignedToAnA2AAgentIsNeverTreatedAsABuiltInRun(t *testing.T) {
 
 	w.noClaim(builtin)
 	if err := w.d.InTxWithSavepoints(t.Context(), func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
-		return w.svc.RefuseQueuedBuiltIn(t.Context(), q, savepoint)
+		return w.svc.RefuseUnheldBuiltIn(t.Context(), q, savepoint)
 	}); err != nil {
 		t.Fatal(err)
 	}

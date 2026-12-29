@@ -93,6 +93,15 @@ func (a *Asks) Reply(ctx context.Context, by auth.Principal, threadID pgtype.UUI
 	if err := req.precheck(threadOf(row, nil, rights{}).recipientState(), in.Body); err != nil {
 		return Sent{}, err
 	}
+	if req.agentOff {
+		place, err := a.service.db.Queries().GetMessagePlace(ctx, row.ID)
+		if err != nil {
+			return Sent{}, fmt.Errorf("read the thread's chat: %w", err)
+		}
+		if err := a.endAskingWhileOff(ctx, by, place.ConversationID, row.ID); err != nil && !errors.Is(err, revisions.ErrUnavailable) {
+			return Sent{}, err
+		}
+	}
 	w, err := a.service.reply(ctx, by, row, sc, in, req.options())
 	if err != nil {
 		return Sent{}, err
@@ -108,6 +117,7 @@ type ask struct {
 	to        To
 	checked   bool
 	checkErr  error
+	agentOff  bool
 	denied    *RunRefusal
 	refusal   *RunRefusal
 	queuedRun *StartedRun
@@ -177,6 +187,7 @@ func (r *ask) precheck(state threadAgent, body string) error {
 		return err
 	}
 	recipient, err := recipientOf(state, mentions, r.to, r.asks.queue.BuiltIn(r.ctx))
+	r.agentOff = recipient.Unavailable
 	if err != nil || recipient.Agent == nil {
 		return err
 	}

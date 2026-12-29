@@ -13,6 +13,8 @@ import (
 )
 
 type Run struct {
+	proposed bool
+
 	ID                     pgtype.UUID
 	WorkspaceID            pgtype.UUID
 	DashboardID            pgtype.UUID

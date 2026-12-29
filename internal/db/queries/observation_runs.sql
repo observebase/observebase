@@ -33,6 +33,14 @@ WHERE observation_id = @observation_id AND run_id = @run_id AND kind = 'run'
 ORDER BY position
 LIMIT 1;
 
+-- name: ProposedRunBlocks :many
+SELECT r.id AS run_id, o.folder_id, (b.state = 'live')::boolean AS kept
+FROM observation_blocks b
+JOIN live_observations o ON o.id = b.observation_id
+JOIN runs r ON r.id = b.run_id AND r.requested_by_kind = b.created_by_kind AND r.requested_by_id = b.created_by_id
+WHERE b.kind = 'run' AND b.run_id = ANY(@run_ids::uuid[]) AND r.observation_id IS DISTINCT FROM b.observation_id
+  AND NOT EXISTS (SELECT 1 FROM answers f WHERE f.run_id = r.id AND f.observation_id = b.observation_id);
+
 -- name: ChatObservations :many
 SELECT chat.id AS chat_id, chat.requested_by_kind, chat.requested_by_id, o.id AS observation_id
 FROM runs chat

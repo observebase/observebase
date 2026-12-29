@@ -223,6 +223,32 @@ func TestCreateMakesOneObservationNamedAfterTheAgent(t *testing.T) {
 	}
 }
 
+func (e *env) folderOf(observation string) string {
+	e.t.Helper()
+	return e.scalar(`SELECT folder_id::text FROM observations WHERE id = $1`, observation)
+}
+
+func TestCreatePutsTheObservationInTheFolderItIsGiven(t *testing.T) {
+	e := newEnv(t)
+	shared := foldertest.Open(t, e.d, "Payments")
+	in := basic("Checkout watcher")
+	in.ObservationFolderID = shared
+	if got := e.create("Ed", in); e.folderOf(got.ObservationID) != shared.String() {
+		t.Errorf("the observation is in %s, want %s", e.folderOf(got.ObservationID), shared)
+	}
+	if got := e.create("Ed", basic("Private watcher")); e.folderOf(got.ObservationID) == shared.String() {
+		t.Error("an agent without a folder got the shared one")
+	}
+
+	in = basic("Security watcher")
+	in.ObservationFolderID = foldertest.AdminsOnly(t, e.d, "Security")
+	_, err := e.service.Create(t.Context(), e.users["Ed"], in)
+	wantInvalid(t, err, CodeScopeNotRead)
+	if got := e.scalar(`SELECT count(*)::text FROM observations`); got != "2" {
+		t.Errorf("%s observations, want none for the refused agent", got)
+	}
+}
+
 func TestCreateRefusesWhatCannotBeSaved(t *testing.T) {
 	e := newEnv(t)
 	long := strings.Repeat("x", MaxNameRunes+1)

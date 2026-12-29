@@ -5,7 +5,7 @@ import { LoadProblem } from "@/components/load-problem"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import { AgentDeleted } from "@/studio/agent-deleted"
-import { customAgentQuery } from "@/studio/queries"
+import { customAgentQuery, isWholeAgent } from "@/studio/queries"
 
 import type { ThreadTab } from "./thread-model"
 import { ThreadView, type PanelToggle } from "./thread-view"
@@ -45,25 +45,26 @@ export function AgentRunRoute({
       </div>
     )
   }
-  if (agent.data.chat_id === null) {
+  const whole = isWholeAgent(agent.data) ? agent.data : null
+  if (whole === null || whole.chat_id === null) {
     return <p className="pt-4 text-sm">Thread not found</p>
   }
-  const deleted = agent.data.deleted_at !== undefined
+  const deleted = whole.deleted_at !== undefined
   return (
     <>
       {deleted ? <AgentDeleted kept /> : null}
       <ThreadView
         key={threadId}
-        chatId={agent.data.chat_id}
+        chatId={whole.chat_id}
         threadId={threadId}
         placement="centre"
         place={{ kind: "agent", customAgentId, threadId }}
-        parentLabel={agent.data.name}
+        parentLabel={whole.name}
         panel={panel}
         tab={tab}
         onTab={onTab}
         wake={(request) => (
-          <WakeCard agent={agent.data} threadId={threadId} request={request} />
+          <WakeCard agent={whole} threadId={threadId} request={request} />
         )}
       />
     </>

@@ -121,6 +121,8 @@ func (a threadAnswers) RunAnswers(ctx context.Context, by auth.Principal, runs [
 }
 
 type world struct {
+	custom      *studio.Service
+	choices     *agentsview.Handler
 	db          *dbtest.Database
 	access      *folders.Access
 	dash        *dashboards.Service
@@ -180,12 +182,13 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.queue.ReadSharedChatsWith(w.svc.SharedChatAgent)
 	w.svc.ReadAnswersWith(w.queue, threadAnswers{findings: w.answers})
 	w.svc.ReadChatsWith(w.queue)
-	w.svc.AgentChoicesWith(agentsview.NewHandler(d.DB, agentsview.Observebase{Enabled: w.queue.BuiltIn, Default: func(context.Context) (string, string) { return "anthropic", "claude" }}, workspacesettings.New(d.DB, quiet, nil), quiet))
+	w.choices = agentsview.NewHandler(d.DB, agentsview.Observebase{Enabled: w.queue.BuiltIn, Default: func(context.Context) (string, string) { return "anthropic", "claude" }}, workspacesettings.New(d.DB, quiet, nil), quiet)
+	w.svc.AgentChoicesWith(w.choices)
 	w.asks = conversations.NewAsks(w.svc, w.queue)
 	w.general = w.uuid(t, `SELECT general_folder_id()`)
 	w.api = newClient(conversations.NewThreads(w.svc, w.asks).Register)
 	w.queue.RespondersWith(w.svc)
-	custom := studio.New(studio.Config{
+	w.custom = studio.New(studio.Config{
 		DB: d.DB, Access: access, Observations: w.obs, Runs: w.queue, Logger: quiet,
 		DatasourceReadable: func(ctx context.Context, by auth.Principal, uid string) bool {
 			_, err := registry.Describe(datasource.WithAccess(ctx, datasource.Access{By: by}), uid)
@@ -193,8 +196,8 @@ func newWorld(t testing.TB, builtin bool) *world {
 		},
 		Priced: func(context.Context, *string) (bool, error) { return true, nil },
 	})
-	w.svc.CustomAgentsWith(custom)
-	w.queue.CustomAgentsWith(custom)
+	w.svc.CustomAgentsWith(w.custom)
+	w.queue.CustomAgentsWith(w.custom)
 	w.observebase = newClient(revisions.NewObservebaseHandler(w.queue, revisions.ObservebaseOptions{}).Register)
 	return w
 }

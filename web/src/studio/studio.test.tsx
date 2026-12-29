@@ -556,11 +556,17 @@ describe("Custom agent page", () => {
     })
   })
 
-  it("reads Everyone with access with the agent as responder, asks at the top level and recalls the question", async () => {
-    const { user, calls } = app(`/agents/custom/${agentId}`, {
+  it("asks in the reader's own chat with the agent and opens it", async () => {
+    const own = "0a1b2c3d-0000-4000-8000-0000000000e7"
+    const { user, calls, router } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
-      [`POST ${messagesPath}`]: fixture(componentSchemas.ChatPosted, {
-        chat_id: chatId,
+      "POST /chats": fixture(componentSchemas.Chat, {
+        id: own,
+        title: "Checkout watcher",
+        queued_turn: null,
+      }),
+      [`POST /chats/${own}/messages`]: fixture(componentSchemas.ChatPosted, {
+        chat_id: own,
         message_id: "m9",
         thread_id: null,
         to: "agent",
@@ -572,28 +578,58 @@ describe("Custom agent page", () => {
       }),
     })
     const box = await screen.findByRole("textbox", {
-      name: "Ask Checkout watcher, or write to everyone here",
+      name: "Ask Checkout watcher",
     })
     const form = must(box.closest("form"))
     expect(form).toHaveTextContent("Checkout watcher")
-    expect(form).toHaveTextContent("Everyone with access")
+    expect(form).toHaveTextContent("Only you")
     await user.type(box, "Is this the same pattern?{Enter}")
-    await waitFor(() => expect(box).toHaveValue(""))
-    const [sent] = calls("POST", messagesPath)
-    expect(sent?.body).toMatchObject({ body: "Is this the same pattern?" })
-    expect(sent?.body).not.toHaveProperty("thread_id")
-    expect(sent?.body).not.toHaveProperty("kind")
-    await user.keyboard("{ArrowUp}")
-    expect(box).toHaveValue("Is this the same pattern?")
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/chats/${own}`)
+    )
+    expect(calls("POST", "/chats")[0]?.body).toEqual({
+      subject: { kind: "agent", id: agentId },
+    })
+    expect(calls("POST", `/chats/${own}/messages`)[0]?.body).toMatchObject({
+      body: "Is this the same pattern?",
+    })
+    expect(Object.values(sessionStorage)).not.toContain(
+      "Is this the same pattern?"
+    )
+  })
+
+  it("lets a member who cannot view the observation ask, and offers nothing else", async () => {
+    const summary = fixture(componentSchemas.CustomAgentSummary, {
+      id: agentId,
+      name: "Checkout watcher",
+      state: "active",
+      allowed_actions: [],
+      may_ask: true,
+    })
+    const { calls } = app(
+      `/agents/custom/${agentId}`,
+      {
+        [`GET /custom-agents/${agentId}`]: summary,
+        "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
+      },
+      asRole("viewer")
+    )
+    expect(
+      await screen.findByRole("textbox", { name: "Ask Checkout watcher" })
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText("Active")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Setup" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /panel/ })).toBeNull()
+    expect(calls("GET", `/custom-agents/${agentId}/threads`)).toHaveLength(0)
   })
 
   it("says why a question was refused and keeps the text", async () => {
     const { user } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
-      [`POST ${messagesPath}`]: () => problem(403, "forbidden"),
+      "POST /chats": () => problem(403, "forbidden"),
     })
     const box = await screen.findByRole("textbox", {
-      name: "Ask Checkout watcher, or write to everyone here",
+      name: "Ask Checkout watcher",
     })
     await user.type(box, "Hello")
     await user.click(screen.getByRole("button", { name: "Send" }))
@@ -664,7 +700,7 @@ describe("Custom agent page", () => {
     app(`/agents/custom/${agentId}`, pageRoutes(), asRole("viewer"))
     expect(
       await screen.findByRole("textbox", {
-        name: "Ask Checkout watcher, or write to everyone here",
+        name: "Ask Checkout watcher",
       })
     ).toBeInTheDocument()
   })
@@ -769,7 +805,7 @@ describe("Custom agent page", () => {
   it("puts no explanatory text around the composer", async () => {
     app(`/agents/custom/${agentId}`, pageRoutes())
     await screen.findByRole("textbox", {
-      name: "Ask Checkout watcher, or write to everyone here",
+      name: "Ask Checkout watcher",
     })
     const dock = document.querySelector('[data-slot="composer-dock"]')
     expect(dock).not.toBeNull()
@@ -779,6 +815,18 @@ describe("Custom agent page", () => {
   it("says when the agent is not found", async () => {
     app(`/agents/custom/${agentId}`, {
       [`GET /custom-agents/${agentId}`]: problem(404, "not_found", "Not found"),
+    })
+    expect(
+      await screen.findByRole("heading", { name: "Custom agent not found" })
+    ).toBeInTheDocument()
+  })
+
+  it("answers the setup page like a missing agent to a member who cannot view the observation", async () => {
+    app(`/agents/custom/${agentId}/setup`, {
+      [`GET /custom-agents/${agentId}`]: fixture(
+        componentSchemas.CustomAgentSummary,
+        { id: agentId, name: "Checkout watcher", allowed_actions: [] }
+      ),
     })
     expect(
       await screen.findByRole("heading", { name: "Custom agent not found" })

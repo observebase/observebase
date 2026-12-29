@@ -210,10 +210,14 @@ function withPick(send: Send, pick: AgentRef | null): Send {
 }
 
 function postTarget(
-  chatId: string | null,
+  place: Place,
   subject: Subject | null,
   draft: Draft
 ): ChatTarget | null {
+  if (place.kind === "chat" && place.ownChatWith !== undefined) {
+    return { subject: { kind: "agent", id: place.ownChatWith } }
+  }
+  const chatId = chatOf(place)
   if (chatId !== null) {
     return draft.outside === true ||
       draft.unrun === true ||
@@ -233,7 +237,7 @@ function chatTurn(place: Place, subject: Subject | null, draft: Draft): Send {
   const send = turnInput(place, subject, draft)
   const chatId = chatOf(place)
   const kind = postedKind(send)
-  const target = postTarget(chatId, subject, draft)
+  const target = postTarget(place, subject, draft)
   if (target !== null && command !== "import" && kind !== null) {
     return {
       via: "chat.post",

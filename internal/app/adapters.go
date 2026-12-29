@@ -253,6 +253,9 @@ func agentChatPlace(agents *studio.Service, places *observations.Service) conver
 		if err != nil {
 			return conversations.Place{}, err
 		}
+		if found.Summary {
+			return conversations.Place{}, conversations.ErrNotFound
+		}
 		deleted := found.DeletedAt != nil
 		observation, err := db.ParseUUID(found.ObservationID)
 		if err != nil {

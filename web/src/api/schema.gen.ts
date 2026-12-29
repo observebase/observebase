@@ -6046,16 +6046,16 @@ export interface components {
                 id: string;
                 name: string;
             } | null;
-            last_run: {
+            last_run?: {
                 id: string;
                 state: components["schemas"]["RunState"];
                 result_kind: components["schemas"]["RunResultKind"];
                 investigation: boolean;
                 created_at: string;
             } | null;
-            month_cost_usd: number | null;
-            month_unpriced_runs: number;
-            monthly_cap_usd: number | null;
+            month_cost_usd?: number | null;
+            month_unpriced_runs?: number;
+            monthly_cap_usd?: number | null;
             triggers: components["schemas"]["AgentListTrigger"][];
             trigger_count: number;
             role: "superuser" | "admin" | "editor" | "commenter" | "viewer" | null;
@@ -6074,8 +6074,8 @@ export interface components {
         };
         AgentListTrigger: {
             kind: "event" | "rule" | "schedule";
-            event: components["schemas"]["CustomAgentEventFilter"] | null;
-            rule: components["schemas"]["CustomAgentRuleFilter"] | null;
+            event?: components["schemas"]["CustomAgentEventFilter"] | null;
+            rule?: components["schemas"]["CustomAgentRuleFilter"] | null;
             schedule: components["schemas"]["CustomAgentScheduleFilter"] | null;
         };
         AgentConnectedList: {
@@ -8692,6 +8692,20 @@ export interface components {
             a2a: components["schemas"]["CustomAgentA2A"];
             deleted_at?: string;
         };
+        CustomAgentSummary: {
+            id: string;
+            name: string;
+            owner: components["schemas"]["CustomAgentOwner"];
+            state: "active" | "paused" | "paused_budget" | "paused_admin" | "stopped_lost_access" | "unreachable";
+            state_reason: "builtin_agent_off" | null;
+            state_changed_at: string;
+            allowed_actions: ("update" | "pause" | "resume" | "run" | "delete")[];
+            may_ask: boolean | null;
+            created_at: string;
+            updated_at: string;
+            protocol: "mcp" | "a2a";
+        };
+        CustomAgentView: components["schemas"]["CustomAgent"] | components["schemas"]["CustomAgentSummary"];
         PreviewA2ACardRequest: {
             card_url: string;
             allow_private: boolean;
@@ -8725,7 +8739,7 @@ export interface components {
             card_fetched_at: string;
         } | null;
         CustomAgentList: {
-            custom_agents: components["schemas"]["CustomAgent"][];
+            custom_agents: components["schemas"]["CustomAgentView"][];
             next_cursor: components["schemas"]["NextCursor"];
             total_count: components["schemas"]["TotalCount"];
         };
@@ -8919,8 +8933,16 @@ export interface components {
             created_at: string;
             updated_at: string;
         };
+        CustomAgentTriggerSummary: {
+            id: string;
+            agent_id: string;
+            kind: "event" | "rule" | "schedule";
+            schedule: components["schemas"]["CustomAgentScheduleFilter"] | null;
+            next_due_at: string | null;
+        };
+        CustomAgentTriggerView: components["schemas"]["CustomAgentTrigger"] | components["schemas"]["CustomAgentTriggerSummary"];
         CustomAgentTriggers: {
-            triggers: components["schemas"]["CustomAgentTrigger"][];
+            triggers: components["schemas"]["CustomAgentTriggerView"][];
         };
         CreateCustomAgentTriggerRequest: {
             kind: "event" | "rule" | "schedule";
@@ -19466,6 +19488,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -22666,7 +22696,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomAgent"];
+                    "application/json": components["schemas"]["CustomAgentView"];
                 };
             };
             400: components["responses"]["BadRequest"];

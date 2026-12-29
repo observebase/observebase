@@ -106,17 +106,18 @@ func readMentionedAgent(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, 
 	return mentionedAgentRow{name: row.Name, a2a: row.A2a, saved: row.Saved}, err
 }
 
-func (s *Service) mentionableA2A(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, m Mention, lock bool) (string, error) {
+func (s *Service) mayRunA2A(ctx context.Context, by auth.Principal, agent pgtype.UUID) (bool, error) {
 	if s.a2a == nil {
-		return "", errInvalidMention
+		return false, nil
 	}
-	may, err := s.a2a.MayRunA2A(ctx, by, m.A2AAgentID)
+	may, err := s.a2a.MayRunA2A(ctx, by, agent)
 	if err != nil {
-		return "", fmt.Errorf("check who may run the mentioned A2A agent: %w", err)
+		return false, fmt.Errorf("check who may run the A2A agent: %w", err)
 	}
-	if !may {
-		return "", errInvalidMention
-	}
+	return may, nil
+}
+
+func mentionableA2A(ctx context.Context, q *dbsqlc.Queries, m Mention, lock bool) (string, error) {
 	row, err := readMentionedAgent(ctx, q, m.A2AAgentID, lock)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !row.a2a {
 		return "", errInvalidMention
@@ -125,13 +126,6 @@ func (s *Service) mentionableA2A(ctx context.Context, q *dbsqlc.Queries, by auth
 		return "", fmt.Errorf("read the mentioned A2A agent: %w", err)
 	}
 	return row.name, nil
-}
-
-func (r *ask) withA2AScope(agent revisions.Assignee) (context.Context, error) {
-	if agent.Kind != revisions.AssignA2A {
-		return r.ctx, nil
-	}
-	return r.asks.service.withA2AScope(r.ctx, r.by, agent.ID)
 }
 
 func (s *Service) withA2AScope(ctx context.Context, by auth.Principal, agent pgtype.UUID) (context.Context, error) {

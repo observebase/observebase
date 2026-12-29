@@ -18,6 +18,7 @@ export type Place =
       chatId: string | null
       threadId?: string
       asking?: { name: string }
+      ownChatWith?: string
     }
   | {
       kind: "thread"

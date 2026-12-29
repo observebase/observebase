@@ -83,6 +83,9 @@ func (s *Service) SetChatResponder(ctx context.Context, by auth.Principal, chatI
 	if chat.readOnly {
 		return ChatResponder{}, revisions.ErrChatReadOnly
 	}
+	if chat.row.AgentID.Valid && (ref == nil || ref.ID != chat.row.AgentID) {
+		return ChatResponder{}, errOnlyTheChatsAgent
+	}
 	var agent dbsqlc.GetResponderAgentRow
 	if ref != nil {
 		if agent, err = s.chosenAgent(ctx, by, *ref, agentsview.PurposePrivateResponder); err != nil {
@@ -158,14 +161,7 @@ func (s *Service) mayChooseResponder(ctx context.Context, by auth.Principal, age
 	if agent.Kind != AgentKindA2A {
 		return true, nil
 	}
-	if s.a2a == nil {
-		return false, nil
-	}
-	may, err = s.a2a.MayRunA2A(ctx, by, agent.ID)
-	if err != nil {
-		return false, fmt.Errorf("check who may run the A2A agent: %w", err)
-	}
-	return may, nil
+	return s.mayRunA2A(ctx, by, agent.ID)
 }
 
 func (s *Service) responderAgent(ctx context.Context, id pgtype.UUID) (dbsqlc.GetResponderAgentRow, error) {

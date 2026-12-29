@@ -151,7 +151,7 @@ func TestEachKindIsListedOnlyToThoseWhoMaySeeIt(t *testing.T) {
 		want []string
 	}{
 		{ada, []string{"Ada's agent", "Claude", "Hidden agent", "Observer", "Remote", "ci"}},
-		{bob, []string{"Ada's agent", "Observer", "ci"}},
+		{bob, []string{"Ada's agent", "Hidden agent", "Observer", "ci"}},
 		{root, []string{"Ada's agent", "Hidden agent", "Observer", "Remote", "ci"}},
 	}
 	for _, c := range cases {
@@ -336,7 +336,7 @@ func TestAServiceAccountsRunsAreShownToAnAdminOnly(t *testing.T) {
 	}
 }
 
-func TestAKeyListsAgentsWithoutObservebaseAgentAndSeesTheCustomAgentsItOwns(t *testing.T) {
+func TestAKeyListsAgentsWithoutObservebaseAgentAndSeesEveryCustomAgent(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	ada := f.user("ada", auth.RoleEditor)
@@ -352,8 +352,8 @@ func TestAKeyListsAgentsWithoutObservebaseAgentAndSeesTheCustomAgentsItOwns(t *t
 	if code := get(t, router(f.d, editor, Observebase{}), "/api/v1/agents", &asEditor); code != http.StatusOK || asEditor["observebase_agent"] != nil {
 		t.Fatalf("an Editor key: %d %v, want 200 and a null observebase_agent", code, asEditor["observebase_agent"])
 	}
-	if got := names(agentList(t, router(f.d, editor, Observebase{}), "")); !slices.Equal(got, []string{"Key-owned", "Observer", "ci"}) {
-		t.Errorf("an Editor key sees %v, want Observer, the account and the custom agent it owns outside every folder", got)
+	if got := names(agentList(t, router(f.d, editor, Observebase{}), "")); !slices.Equal(got, []string{"Ada's agent", "Key-owned", "Observer", "ci"}) {
+		t.Errorf("an Editor key sees %v, want every custom agent", got)
 	}
 	if got := agentList(t, router(f.d, editor, Observebase{}), "?owner="+account); len(got.Agents) != 1 || got.Agents[0].ID != owned {
 		t.Errorf("owner filter for the key = %+v", got.Agents)
@@ -477,5 +477,47 @@ func TestEachRowCarriesWhatItsKindShows(t *testing.T) {
 	}
 	if observer.LastRun == nil || observer.LastRun.ResultKind != "none" || observer.LastRun.Investigation {
 		t.Errorf("Observer's last run = %+v", observer.LastRun)
+	}
+}
+
+func TestACustomAgentWhoseObservationIsClosedListsWithoutItsUseOrWhatItWatches(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	ada := f.user("ada", auth.RoleEditor)
+	bob := f.user("bob", auth.RoleEditor)
+	agent := f.customAgentWatching(ada, "Hidden agent", foldertest.AdminsOnly(f.t, f.d, "Private").String())
+	for kind, filter := range map[string]string{"schedule": `{"interval_seconds": 3600}`, "event": `{"types": ["dashboard.version"]}`, "rule": `{"service": "payroll"}`} {
+		f.d.Exec(t, `INSERT INTO agent_triggers (workspace_id, agent_id, kind, filter, cooldown_seconds, state) VALUES ($1, $2, $3, $4::jsonb, 0, 'active')`, workspaceID, agent, kind, filter)
+	}
+	f.run(run{by: ada, state: "succeeded", cost: "0.5", origin: "agent", saved: agent})
+
+	row := func(who auth.Principal) map[string]any {
+		var got struct {
+			Agents []map[string]any `json:"agents"`
+		}
+		if code := get(t, router(f.d, who, Observebase{}), "/api/v1/agents?kind=custom", &got); code != http.StatusOK || len(got.Agents) != 1 {
+			t.Fatalf("%s lists %d %+v", who.Name, code, got)
+		}
+		return got.Agents[0]
+	}
+	whole, summary := row(ada), row(bob)
+	for _, field := range []string{"last_run", "month_cost_usd", "month_unpriced_runs", "monthly_cap_usd"} {
+		if whole[field] == nil {
+			t.Errorf("the owner reads no %s", field)
+		}
+		if got, sent := summary[field]; sent {
+			t.Errorf("a member who cannot view the observation reads %s = %v", field, got)
+		}
+	}
+	if len(summary["triggers"].([]any)) != 3 {
+		t.Fatalf("triggers = %v, want the three", summary["triggers"])
+	}
+	for _, trigger := range summary["triggers"].([]any) {
+		sent := trigger.(map[string]any)
+		_, event := sent["event"]
+		_, rule := sent["rule"]
+		if event || rule || (sent["kind"] == "schedule") != (sent["schedule"] != nil) {
+			t.Errorf("trigger = %v, want its kind and a schedule's times only", sent)
+		}
 	}
 }

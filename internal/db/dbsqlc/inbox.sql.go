@@ -285,7 +285,7 @@ FROM (
     AND a.created_at >= now() - interval '30 days'
     AND (a.folder_id = ANY($4::uuid[])
       OR (a.folder_id IS NULL AND ($5::boolean OR (a.actor_kind = $6::text AND a.actor_id = $1::uuid))))
-    AND a.type IN ('proposal.opened', 'observation.block_added', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found')
+    AND a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found')
     AND n.reason IS NOT NULL
     AND NOT coalesce(st.done, false)
     AND coalesce(st.unread, ic.user_id IS NULL OR (a.xid, a.seq) > (ic.read_xid, ic.read_seq))
@@ -332,7 +332,7 @@ WHERE NOT inbox_superseded(a, $1::uuid)
   AND a.created_at >= now() - interval '30 days'
   AND (a.folder_id = ANY($4::uuid[])
     OR (a.folder_id IS NULL AND ($5::boolean OR (a.actor_kind = $6::text AND a.actor_id = $1::uuid))))
-  AND ($7::boolean OR a.type IN ('proposal.opened', 'observation.block_added', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found'))
+  AND ($7::boolean OR a.type IN ('proposal.opened', 'observation.block_added', 'observation.change_suggested', 'thread.mentioned', 'thread.replied', 'run.failed', 'run.succeeded', 'proposal.merged', 'proposal.discarded', 'access_request.opened', 'datasource_access.requested', 'custom_agent.woke', 'custom_agent.wake_refused', 'custom_agent.found'))
   AND (CASE WHEN $7::boolean
          THEN n.reason IS NOT NULL OR NOT (a.actor_kind = $6::text AND a.actor_id = $1::uuid)
          ELSE n.reason = ANY($8::text[])

@@ -52,6 +52,7 @@ type Reason string
 const (
 	ReasonProposal         Reason = "proposal"
 	ReasonRequestedBlock   Reason = "requested_block"
+	ReasonSuggestedChange  Reason = "suggested_change"
 	ReasonMention          Reason = "mention"
 	ReasonReply            Reason = "reply"
 	ReasonRunFailed        Reason = "run_failed"
@@ -63,7 +64,7 @@ const (
 	ReasonCustomAgentFound Reason = "custom_agent_finding"
 )
 
-var Reasons = []Reason{ReasonProposal, ReasonRequestedBlock, ReasonMention, ReasonReply, ReasonRunFailed, ReasonRepaired, ReasonProposalClosed, ReasonAccessRequest, ReasonDatasourceAccess, ReasonCustomAgentWake, ReasonCustomAgentFound}
+var Reasons = []Reason{ReasonProposal, ReasonRequestedBlock, ReasonSuggestedChange, ReasonMention, ReasonReply, ReasonRunFailed, ReasonRepaired, ReasonProposalClosed, ReasonAccessRequest, ReasonDatasourceAccess, ReasonCustomAgentWake, ReasonCustomAgentFound}
 
 const (
 	UnreadCap = 100

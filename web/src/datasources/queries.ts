@@ -125,14 +125,14 @@ function pollWhileUnhealthy(
 
 export function useDatasources() {
   const provided = useContext(ProvidedDatasources)
-  const query = useQuery({
+  const { data, isPending, isError, error, refetch } = useQuery({
     ...datasourcesQuery(),
     staleTime: 60_000,
     refetchInterval: (current) => pollWhileUnhealthy(current.state.data),
     enabled: provided === undefined,
   })
   const listed = useMemo(() => provided?.map(listedOnly), [provided])
-  return listed === undefined ? query : { ...query, data: listed }
+  return { data: listed ?? data, isPending, isError, error, refetch }
 }
 
 function listedOnly(ref: DatasourceRef): DatasourceStatus {

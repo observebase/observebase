@@ -45,18 +45,12 @@ function promptProblem(prompt: string): string | null {
   return null
 }
 
-export function AskAgent({
+function useSuggestion({
   dashboardId,
   version,
   draft,
-  dispatch,
-  blockedReason,
-}: AskAgentProps) {
-  const inputId = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const agent = useAgentInfo()
+}: Pick<AskAgentProps, "dashboardId" | "version" | "draft">) {
   const create = useCreateSuggestion(dashboardId)
-  const [prompt, setPrompt] = useState("")
   const [phase, act] = useReducer(reduceAsk, askIdle)
   const creating = useRef(false)
   const started = phase.kind === "tracking" ? phase.started : null
@@ -77,10 +71,6 @@ export function AskAgent({
       error: describeSuggestionError(tracked.error),
     })
   }
-
-  if (agent.data?.available === false) return null
-
-  const error = phase.kind === "failed" ? phase.error : null
 
   async function send(text: string) {
     if (creating.current) return
@@ -107,6 +97,29 @@ export function AskAgent({
       creating.current = false
     }
   }
+
+  return { phase, act, started, busy, send }
+}
+
+export function AskAgent({
+  dashboardId,
+  version,
+  draft,
+  dispatch,
+  blockedReason,
+}: AskAgentProps) {
+  const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const agent = useAgentInfo()
+  const [prompt, setPrompt] = useState("")
+  const { phase, act, started, busy, send } = useSuggestion({
+    dashboardId,
+    version,
+    draft,
+  })
+  if (agent.data?.available === false) return null
+
+  const error = phase.kind === "failed" ? phase.error : null
 
   function submit(event: SubmitEvent) {
     event.preventDefault()

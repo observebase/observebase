@@ -162,7 +162,9 @@ export function FilterForm({
   const { datasource, range } = useLogsWorkspace()
   const operators = offeredOperators(datasource.type)
   const [field, setField] = useState(initial?.field ?? "")
-  const [operator, setOperator] = useState<FormOperator>(operatorOf(initial))
+  const [operator, setOperator] = useState<FormOperator>(() =>
+    operatorOf(initial)
+  )
   const [value, setValue] = useState(
     initial?.kind === "is" ? (initial.value ?? "") : ""
   )

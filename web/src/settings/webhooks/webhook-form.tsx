@@ -94,6 +94,7 @@ export function WebhookForm({
   const allowButton = useRef<HTMLButtonElement>(null)
   const domainBlocked = isDomainNotAllowed(serverError)
   const [values, setValues] = useState(initial)
+  const chosenEvents = new Set(values.events)
   const [sentUrl, setSentUrl] = useState(initial.url)
   const [problems, setProblems] = useState<WebhookProblems>({})
   const [open, setOpen] = useState(
@@ -235,9 +236,7 @@ export function WebhookForm({
         <legend className="mb-1.5 text-13 font-medium">Events to send</legend>
         <div className="flex flex-col divide-y rounded-control border">
           {eventTypeGroups.map((group) => {
-            const chosen = group.types.filter((type) =>
-              values.events.includes(type)
-            )
+            const chosen = group.types.filter((type) => chosenEvents.has(type))
             const all = chosen.length === group.types.length
             const expanded = open.has(group.prefix)
             const listId = `${baseId}-list-${group.prefix}`
@@ -288,7 +287,7 @@ export function WebhookForm({
                       >
                         <Checkbox
                           id={`${baseId}-${type}`}
-                          checked={values.events.includes(type)}
+                          checked={chosenEvents.has(type)}
                           onCheckedChange={(on) =>
                             change({
                               events: toggleEventType(values.events, type, on),

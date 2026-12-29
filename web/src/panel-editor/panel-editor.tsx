@@ -1,90 +1,40 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useImperativeHandle,
   useMemo,
   useReducer,
   useRef,
   useState,
   type Ref,
+  type RefObject,
 } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { SearchIcon } from "lucide-react"
 
 import type { Selections } from "@/api/keys"
-import { ApiError } from "@/api/errors"
-import { isTransient } from "@/api/issues"
 import { ScrollPane } from "@/components/scroll-pane"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import {
-  asDashboardSpec,
-  latestDashboardQuery,
-  type PanelPatch,
-} from "@/dashboards/queries"
-import { MergeConflicts } from "@/dashboards/edit/merge-conflicts"
 import { datasourceTypeOf, useDatasources } from "@/datasources/queries"
-import { panelTitles } from "@/history/diff-groups"
-import { couldNotLoad } from "@/lib/copy"
-import { useSpecValidator } from "@/lib/use-spec-validator"
-import type { CodeEditorHandle } from "@/query-editor/code-editor"
-import {
-  datasourceRefType,
-  findPanel,
-  isDataPanel,
-  isPanelQuery,
-  panelTitle,
-  queryRef,
-  resolveDatasourceRef,
-  reusesPanel,
-  type Dashboard,
-  type DatasourceVariable,
-} from "@/spec"
+import { datasourceRefType, resolveDatasourceRef, type Dashboard } from "@/spec"
 
 import { AskAgent } from "./ask-agent"
-import {
-  changeSummary,
-  defaultSaveSummary,
-  normalisePanel,
-  overlappingChanges,
-  panelChanges,
-  rebasePanel,
-} from "./changes"
-import { DatasourceSelect } from "./datasource-select"
-import {
-  activeQueryIndex,
-  draftReducer,
-  isEditablePanel,
-  startDraft,
-  type EditablePanel,
-} from "./draft"
+import { changeSummary, panelChanges } from "./changes"
+import { draftReducer, startDraft, type EditablePanel } from "./draft"
 import { restoreBackup, useDraftBackup } from "./draft-backup"
 import { useDraftTitles } from "./draft-title"
 import { EditorFooter } from "./editor-footer"
 import { JsonView, type LeaveGuard } from "./json-view"
-import { MetricsBrowser } from "./metrics-browser"
-import { NewerVersionNotice, newerVersionAuthor } from "./newer-version-notice"
-import { withNewPanel } from "./new-panel"
-import { parsePanelJson } from "./panel-json"
 import { PreviewSection, type PreviewTarget } from "./preview-section"
 import { saveBlockedText } from "./save-blocked"
-import { maxQueryLength } from "./query-row"
 import type { ResolveDatasource } from "./query-row"
-import { QueryRows, maxContentLength } from "./query-rows"
-import {
-  onlyEmptyResult,
-  onlyGridOverlap,
-  SaveProblem,
-  rejectedQueryLines,
-  showsProblem,
-  querySources,
-  transientLines,
-  withoutQuery,
-  type Problem,
-} from "./save-problem"
+import { rejectedQueryLines, type Problem } from "./save-problem"
 import { SettingsColumn } from "./settings-column"
+
+import type { EditorTarget } from "./editor-target"
+import { KeptChanges, SaveNotices } from "./editor-notices"
+import { QueriesColumn, useMetricsBrowser } from "./queries-column"
+import { useNewerVersion } from "./use-newer-version"
+import { usePanelSave } from "./use-panel-save"
+
+export type { BlockTarget, DashboardTarget, PanelsSave } from "./editor-target"
 
 export type EditorView = "editor" | "json"
 
@@ -92,37 +42,6 @@ export type ViewGuard = {
   request: (view: EditorView) => void
   guardLeave: (leave: () => void, stay?: () => void) => void
 }
-
-export type PanelsSave = {
-  patch: PanelPatch
-  summary: string
-  parent_version: number
-  propose: boolean
-  acceptEmpty: boolean
-}
-
-export type DashboardTarget = {
-  kind: "dashboard"
-  dashboardId: string
-  latestVersion: number
-  adding: boolean
-  propose: boolean
-  deleted: boolean
-  save: (input: PanelsSave) => Promise<unknown>
-}
-
-export type BlockTarget = {
-  kind: "block"
-  observationId: string
-  blockId: string | null
-  saveLabel: string
-  outcome: string | null
-  save: (panel: EditablePanel) => Promise<unknown>
-}
-
-type EditorTarget = DashboardTarget | BlockTarget
-
-const blockIssuePointer = "/panel"
 
 type Props = {
   target: EditorTarget
@@ -145,17 +64,153 @@ type Props = {
 const savingText = "Saving and running this panel's queries."
 const readOnlyAskReason = "Open the latest version to ask the agent."
 
-function focusIsFree() {
-  const active = document.activeElement
-  return !active || active === document.body
-}
-
 const leaveNow: LeaveGuard = (leave) => leave()
 
 function scopeOf(target: EditorTarget): string {
   return target.kind === "dashboard"
     ? target.dashboardId
     : `observation:${target.observationId}:${target.blockId ?? "new"}`
+}
+
+function usePreviewTarget(target: EditorTarget, version: number) {
+  const onBlock = target.kind === "block"
+  const dashboardId = onBlock ? "" : target.dashboardId
+  const observationId = onBlock ? target.observationId : ""
+  const blockId = onBlock ? target.blockId : null
+  return useMemo<PreviewTarget>(
+    () =>
+      onBlock
+        ? { kind: "block", observationId, blockId }
+        : { kind: "dashboard", dashboardId, version },
+    [onBlock, observationId, blockId, dashboardId, version]
+  )
+}
+
+function useDatasourceResolver(
+  spec: Dashboard,
+  selections: Selections | null
+): ResolveDatasource {
+  const datasources = useDatasources()
+  return useMemo<ResolveDatasource>(
+    () => (ref) => ({
+      uid: resolveDatasourceRef(ref, selections ?? {}) ?? ref,
+      type: datasourceRefType(ref, spec.variables ?? [], (uid) =>
+        datasourceTypeOf(datasources.data, uid)
+      ),
+    }),
+    [selections, spec.variables, datasources.data]
+  )
+}
+
+function useInlineErrors() {
+  const [refs, setRefs] = useState<ReadonlySet<string>>(() => new Set())
+  const setInlineError = useCallback((ref: string, shown: boolean) => {
+    setRefs((current) => {
+      if (current.has(ref) === shown) return current
+      const next = new Set(current)
+      if (shown) next.add(ref)
+      else next.delete(ref)
+      return next
+    })
+  }, [])
+  return { refs, setInlineError }
+}
+
+function useShownDraftTitle({ id, title }: EditablePanel) {
+  const showDraftTitle = useDraftTitles((state) => state.show)
+  useEffect(() => {
+    showDraftTitle(id, title)
+  }, [showDraftTitle, id, title])
+  useEffect(() => () => showDraftTitle(id, undefined), [showDraftTitle, id])
+}
+
+function usePanelDraft({
+  target,
+  panel,
+  version,
+  onDirtyChange,
+}: Pick<Props, "target" | "panel" | "version" | "onDirtyChange">) {
+  const [draft, dispatch] = useReducer(draftReducer, undefined, () =>
+    startDraft(version, panel)
+  )
+  const changes = useMemo(
+    () => panelChanges(draft.base, draft.panel),
+    [draft.base, draft.panel]
+  )
+  const dirty = changes.length > 0
+  const backup = useDraftBackup(scopeOf(target), draft, dirty)
+
+  if (!dirty && version !== draft.baseVersion) {
+    dispatch({ type: "rebase", version, panel })
+  }
+
+  useEffect(() => {
+    onDirtyChange(dirty)
+  }, [dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
+
+  return { draft, dispatch, changes, backup }
+}
+
+function useViewGuard(
+  viewGuardRef: Ref<ViewGuard>,
+  view: EditorView,
+  onViewChange: (view: EditorView) => void
+) {
+  const jsonGuard = useRef<LeaveGuard>(null)
+  useImperativeHandle(viewGuardRef, () => {
+    const guarded = (leave: () => void, stay?: () => void) =>
+      view === "json" ? (jsonGuard.current ?? leaveNow)(leave, stay) : leave()
+    return {
+      request: (next) => {
+        if (next !== view) guarded(() => onViewChange(next))
+      },
+      guardLeave: guarded,
+    }
+  }, [view, onViewChange])
+  return jsonGuard
+}
+
+function useRejectedQueries(
+  problem: Problem | null,
+  bodyRef: RefObject<HTMLDivElement | null>
+) {
+  const issuesByQuery = useMemo(() => rejectedQueryLines(problem), [problem])
+  useEffect(() => {
+    if (issuesByQuery.size === 0) return
+    bodyRef.current
+      ?.querySelector('[role="alert"]')
+      ?.scrollIntoView({ block: "nearest" })
+  }, [issuesByQuery, bodyRef])
+  return issuesByQuery
+}
+
+function askBlockedReason(readOnly: boolean, busy: boolean): string | null {
+  if (readOnly) return readOnlyAskReason
+  return busy ? savingText : null
+}
+
+function footerSummaryOf(
+  target: EditorTarget,
+  blocked: string | null,
+  changes: ReturnType<typeof panelChanges>
+): string {
+  if (blocked !== null) return blocked
+  const summary = changeSummary(changes)
+  const outcome =
+    target.kind === "block"
+      ? target.outcome
+      : target.propose
+        ? "An editor merges your change"
+        : null
+  return outcome === null ? summary : `${summary}. ${outcome}`
+}
+
+function saveLabelOf(target: EditorTarget, newer: number): string {
+  if (target.kind === "block") return target.saveLabel
+  if (target.propose) return "Propose change"
+  if (newer > 0) return `Save my changes as version ${newer + 1}`
+  return `Save as version ${target.latestVersion + 1}`
 }
 
 export default function PanelEditor({
@@ -175,429 +230,66 @@ export default function PanelEditor({
   onOpenLatest,
   onDiscard,
 }: Props) {
-  const datasourceId = useId()
-  const queryClient = useQueryClient()
   const dashboard = target.kind === "dashboard" ? target : null
-  const dashboardId = dashboard?.dashboardId ?? ""
-  const adding = dashboard?.adding ?? false
-  const propose = dashboard?.propose ?? false
-  const latestVersion = dashboard?.latestVersion ?? version
-  const [saveState, setSaveState] = useState<"idle" | "pending" | "saved">(
-    "idle"
-  )
-  const observationId = target.kind === "block" ? target.observationId : ""
-  const blockId = target.kind === "block" ? target.blockId : null
-  const onBlock = dashboard === null
-  const previewTarget = useMemo<PreviewTarget>(
-    () =>
-      onBlock
-        ? { kind: "block", observationId, blockId }
-        : { kind: "dashboard", dashboardId, version },
-    [onBlock, observationId, blockId, dashboardId, version]
-  )
-  const datasources = useDatasources()
-  const [draft, dispatch] = useReducer(draftReducer, undefined, () =>
-    startDraft(version, panel)
-  )
-  const datasourceVariables = useMemo(
-    () =>
-      (spec.variables ?? []).filter(
-        (variable): variable is DatasourceVariable =>
-          variable.type === "datasource"
-      ),
-    [spec.variables]
-  )
-  const sourceTitle = useCallback(
-    (panelId: string) => {
-      const found = findPanel(spec, panelId)
-      return found ? panelTitle(found.panel) : panelId
-    },
-    [spec]
-  )
-  const resolveDatasource = useMemo<ResolveDatasource>(
-    () => (ref) => ({
-      uid: resolveDatasourceRef(ref, selections ?? {}) ?? ref,
-      type: datasourceRefType(ref, spec.variables ?? [], (uid) =>
-        datasourceTypeOf(datasources.data, uid)
-      ),
-    }),
-    [selections, spec.variables, datasources.data]
-  )
-  const changes = useMemo(
-    () => panelChanges(draft.base, draft.panel),
-    [draft.base, draft.panel]
-  )
-  const dirty = changes.length > 0
-  const backup = useDraftBackup(scopeOf(target), draft, dirty)
+  const previewTarget = usePreviewTarget(target, version)
+  const { draft, dispatch, changes, backup } = usePanelDraft({
+    target,
+    panel,
+    version,
+    onDirtyChange,
+  })
+  const resolveDatasource = useDatasourceResolver(spec, selections)
   const [jsonValid, setJsonValid] = useState(true)
-  const [metricsOpen, setMetricsOpen] = useState(false)
-  const [activeRef, setActiveRef] = useState("")
   const [note, setNote] = useState("")
   const [noteOpen, setNoteOpen] = useState(false)
-  const [problem, setProblem] = useState<Problem | null>(null)
-  const [applying, setApplying] = useState(false)
-  const validate = useSpecValidator()
-  const editorRefs = useRef<(CodeEditorHandle | null)[]>([])
-  const jsonGuard = useRef<LeaveGuard>(leaveNow)
+  const browser = useMetricsBrowser()
+  const { problem, forgetQuery, saving, busy, ready, save, reload } =
+    usePanelSave({
+      target,
+      spec,
+      version,
+      panel,
+      draft,
+      dispatch,
+      note,
+      resolveDatasource,
+      onSaved,
+    })
+  const jsonGuard = useViewGuard(viewGuardRef, view, onViewChange)
   const noticeRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
 
-  if (!dirty && version !== draft.baseVersion) {
-    dispatch({ type: "rebase", version, panel })
-  }
+  const newest = useNewerVersion({
+    target,
+    version,
+    draft,
+    problem,
+    saving,
+    readOnly,
+    noticeRef,
+  })
 
-  useEffect(() => {
-    onDirtyChange(dirty)
-  }, [dirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
-  useEffect(() => {
-    if (view !== "json") jsonGuard.current = leaveNow
-  }, [view])
-
-  useImperativeHandle(viewGuardRef, () => {
-    const guarded = (leave: () => void, stay?: () => void) =>
-      view === "json" ? jsonGuard.current(leave, stay) : leave()
-    return {
-      request: (next) => {
-        if (next !== view) guarded(() => onViewChange(next))
-      },
-      guardLeave: guarded,
-    }
-  }, [view, onViewChange])
-
-  const saving = saveState !== "idle"
-  const newer = saving
-    ? 0
-    : Math.max(
-        version > draft.baseVersion ? version : 0,
-        latestVersion > draft.baseVersion ? latestVersion : 0,
-        problem?.kind === "conflict" ? problem.latest : 0
-      )
-  const conflicted = problem?.kind === "conflict"
-  const newestBody = useQuery({
-    ...latestDashboardQuery(queryClient, dashboardId),
-    enabled: dashboard !== null && newer > 0 && !readOnly,
-  }).data
-  const newestPanel =
-    newestBody && newestBody.version.version >= newer
-      ? findPanel(asDashboardSpec(newestBody.version.spec), draft.panel.id)
-          ?.panel
-      : undefined
-  const newerAuthor = newerVersionAuthor(newestBody, newer)
-  const overlaps = useMemo(
-    () =>
-      newestPanel && isEditablePanel(newestPanel)
-        ? overlappingChanges(draft.base, draft.panel, newestPanel)
-        : [],
-    [newestPanel, draft.base, draft.panel]
-  )
-  const hadNewer = useRef(false)
-  useEffect(() => {
-    if (conflicted) noticeRef.current?.focus()
-  }, [conflicted])
-  useEffect(() => {
-    if (newer > 0 && !hadNewer.current && !conflicted && focusIsFree()) {
-      noticeRef.current?.focus()
-    }
-    hadNewer.current = newer > 0
-  }, [newer, conflicted])
-
-  const issuesByQuery = useMemo(() => rejectedQueryLines(problem), [problem])
-  useEffect(() => {
-    if (issuesByQuery.size === 0) return
-    bodyRef.current
-      ?.querySelector('[role="alert"]')
-      ?.scrollIntoView({ block: "nearest" })
-  }, [issuesByQuery])
-
+  const issuesByQuery = useRejectedQueries(problem, bodyRef)
   const [runBlocked, setRunBlocked] = useState(false)
-  const [inlineErrorRefs, setInlineErrorRefs] = useState<ReadonlySet<string>>(
-    () => new Set()
-  )
-  const setInlineError = useCallback((ref: string, shown: boolean) => {
-    setInlineErrorRefs((current) => {
-      if (current.has(ref) === shown) return current
-      const next = new Set(current)
-      if (shown) next.add(ref)
-      else next.delete(ref)
-      return next
-    })
-  }, [])
-  const showDraftTitle = useDraftTitles((state) => state.show)
-  const draftPanelId = draft.panel.id
-  const draftTitle = draft.panel.title
-  useEffect(() => {
-    showDraftTitle(draftPanelId, draftTitle)
-  }, [showDraftTitle, draftPanelId, draftTitle])
-  useEffect(
-    () => () => showDraftTitle(draftPanelId, undefined),
-    [showDraftTitle, draftPanelId]
-  )
-  const conflictTitles = useMemo(() => panelTitles(spec), [spec])
-  const current = draft.panel
-  const jsonBlocked = view === "json" && !jsonValid
-  const deleted = dashboard?.deleted ?? false
-  const blockedText = saveBlockedText({ deleted, jsonBlocked, runBlocked })
-  const titleOk = current.title === undefined || current.title.trim() !== ""
-  const queriesOk = isDataPanel(current)
-    ? current.queries.every(
-        (query) =>
-          !isPanelQuery(query) ||
-          (query.query.trim() !== "" &&
-            Array.from(query.query).length <= maxQueryLength)
-      )
-    : current.type !== "text" ||
-      Array.from(current.content).length <= maxContentLength
-  const locked = readOnly || saving || applying
-  const canSave =
-    validate !== undefined &&
-    dirty &&
-    !locked &&
-    blockedText === null &&
-    queriesOk &&
-    titleOk
+  const inlineErrors = useInlineErrors()
+  useShownDraftTitle(draft.panel)
 
-  function failed(
-    error: unknown,
-    pointer: string,
-    normalised: EditablePanel,
-    retryOnLatest: (() => void) | null
-  ) {
-    if (error instanceof ApiError) {
-      if (error.status === 409 && error.latestVersion !== undefined) {
-        setProblem({
-          kind: "conflict",
-          latest: error.latestVersion,
-          conflicts: error.conflicts,
-        })
-        return
-      }
-      if (error.status === 409 && dashboard === null) {
-        setProblem(null)
-        return
-      }
-      if (
-        error.status === 422 &&
-        retryOnLatest !== null &&
-        onlyGridOverlap(error.issues)
-      ) {
-        retryOnLatest()
-        return
-      }
-      if (
-        error.status === 422 &&
-        (dashboard !== null || error.issues.length > 0)
-      ) {
-        if (error.issues.length > 0 && error.issues.every(isTransient)) {
-          setProblem({
-            kind: "transient",
-            lines: transientLines(
-              error.issues,
-              pointer,
-              querySources(normalised, (ref) => resolveDatasource(ref).uid)
-            ),
-          })
-          return
-        }
-        const [firstIssue] = error.issues
-        if (firstIssue !== undefined && onlyEmptyResult(error.issues)) {
-          setProblem({ kind: "empty", message: firstIssue.message })
-          return
-        }
-        setProblem({
-          kind: "rejected",
-          issues: error.issues,
-          pointer,
-          refs: isDataPanel(normalised) ? normalised.queries.map(queryRef) : [],
-        })
-        return
-      }
-    }
-    setProblem({
-      kind: "failed",
-      message: error instanceof Error ? error.message : "The save failed.",
-    })
-  }
+  const blockedText = saveBlockedText({
+    deleted: dashboard?.deleted ?? false,
+    jsonBlocked: view === "json" && !jsonValid,
+    runBlocked,
+  })
+  const locked = readOnly || busy
+  const canSave = ready && changes.length > 0 && !locked && blockedText === null
+  const onLatest = newest.newer > 0
 
-  function submit(
-    source: Dashboard,
-    parent: number,
-    panelToSave: EditablePanel,
-    acceptEmpty = false,
-    replaced = false
-  ) {
-    if (!validate) return
-    const entry = findPanel(source, panelToSave.id)
-    if (!entry) {
-      setProblem({ kind: "gone" })
-      return
-    }
-    const normalised = normalisePanel(panelToSave)
-    const parsed = parsePanelJson(
-      JSON.stringify(normalised),
-      source,
-      normalised.id,
-      validate
-    )
-    if (!parsed.ok) {
-      setProblem(
-        parent === draft.baseVersion
-          ? { kind: "invalid", issues: parsed.issues }
-          : { kind: "clash", version: parent, issues: parsed.issues }
-      )
-      return
-    }
-    setProblem(null)
-    setSaveState("pending")
-    const title = normalised.title || normalised.id
-    const saved =
-      target.kind === "block"
-        ? target.save(parsed.panel)
-        : target.save({
-            patch: { upsert: [{ ...parsed.panel }] },
-            summary:
-              note.trim() ||
-              (adding
-                ? `Add "${title}"`
-                : defaultSaveSummary(
-                    changes,
-                    entry.panel.title || entry.panel.id
-                  )),
-            parent_version: parent,
-            propose,
-            acceptEmpty,
-          })
-    saved.then(
-      () => {
-        setSaveState("saved")
-        onSaved()
-      },
-      (error: unknown) => {
-        setSaveState("idle")
-        failed(
-          error,
-          dashboard === null ? blockIssuePointer : entry.pointer,
-          normalised,
-          adding && !replaced
-            ? () => void applyToLatest(acceptEmpty, true)
-            : null
-        )
-      }
-    )
-  }
-
-  async function withLatestPanel(
-    onLatest: (latest: {
-      spec: Dashboard
-      version: number
-      panel: EditablePanel
-    }) => void
-  ) {
-    if (dashboard === null) {
-      setProblem(null)
-      onLatest({ spec, version, panel })
-      return
-    }
-    setApplying(true)
-    setProblem(null)
-    try {
-      const latest = await queryClient.query({
-        ...latestDashboardQuery(queryClient, dashboardId),
-        staleTime: 0,
-      })
-      const savedSpec = asDashboardSpec(latest.version.spec)
-      const latestSpec =
-        adding &&
-        isDataPanel(draft.base) &&
-        findPanel(savedSpec, draft.base.id) === undefined
-          ? withNewPanel(savedSpec, draft.base)
-          : savedSpec
-      const entry = findPanel(latestSpec, draft.panel.id)
-      if (!entry) {
-        setProblem({ kind: "gone" })
-        return
-      }
-      if (!isEditablePanel(entry.panel)) {
-        setProblem({
-          kind: "failed",
-          message: "This panel can no longer be edited in the latest version.",
-        })
-        return
-      }
-      onLatest({
-        spec: latestSpec,
-        version: latest.version.version,
-        panel: entry.panel,
-      })
-    } catch (error) {
-      setProblem({
-        kind: "failed",
-        message:
-          error instanceof Error
-            ? error.message
-            : `${couldNotLoad("the latest version")}.`,
-      })
-    } finally {
-      setApplying(false)
+  function restoreKept() {
+    const { kept } = backup
+    backup.drop()
+    if (kept) {
+      dispatch({ type: "replace", panel: restoreBackup(kept, draft.panel) })
     }
   }
-
-  function applyToLatest(acceptEmpty = false, replaced = false) {
-    return withLatestPanel(({ spec: latestSpec, version: latestOf, panel }) =>
-      submit(
-        latestSpec,
-        latestOf,
-        rebasePanel(draft.base, draft.panel, panel),
-        acceptEmpty,
-        replaced
-      )
-    )
-  }
-
-  function reload() {
-    return withLatestPanel(({ version: latestOf, panel }) =>
-      dispatch({ type: "rebase", version: latestOf, panel })
-    )
-  }
-
-  function saveDraft() {
-    if (newer > 0) void applyToLatest()
-    else submit(spec, draft.baseVersion, draft.panel)
-  }
-
-  function saveAnyway() {
-    if (newer > 0) void applyToLatest(true)
-    else submit(spec, draft.baseVersion, draft.panel, true)
-  }
-
-  const registerJsonGuard = useCallback((guard: LeaveGuard) => {
-    jsonGuard.current = guard
-  }, [])
-
-  const outcome =
-    target.kind === "block"
-      ? target.outcome
-      : propose
-        ? "An editor merges your change"
-        : null
-  const footerSummary =
-    blockedText ??
-    (outcome === null
-      ? changeSummary(changes)
-      : `${changeSummary(changes)}. ${outcome}`)
-  let saveLabel = `Save as version ${latestVersion + 1}`
-  if (target.kind === "block") saveLabel = target.saveLabel
-  else if (propose) saveLabel = "Propose change"
-  else if (newer > 0) saveLabel = `Save my changes as version ${newer + 1}`
-
-  const data = isDataPanel(current) ? current : null
-  const activeQuery = data ? activeQueryIndex(data.queries, activeRef) : 0
-  const active = data?.queries[activeQuery]
-  const activeDatasource = resolveDatasource(
-    (active && isPanelQuery(active) ? active.datasource : undefined) ??
-      data?.datasource ??
-      ""
-  )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -606,32 +298,7 @@ export default function PanelEditor({
         className="@container flex flex-1 flex-col gap-4 px-4 py-3.5"
       >
         {backup.kept ? (
-          <Alert>
-            <AlertTitle>Your unsaved changes were kept.</AlertTitle>
-            <AlertDescription>
-              <p>They were still open when your session ended.</p>
-              <div className="mt-2 flex gap-2">
-                <Button
-                  size="xs"
-                  onClick={() => {
-                    const kept = backup.kept
-                    backup.drop()
-                    if (kept) {
-                      dispatch({
-                        type: "replace",
-                        panel: restoreBackup(kept, draft.panel),
-                      })
-                    }
-                  }}
-                >
-                  Restore my changes
-                </Button>
-                <Button size="xs" variant="outline" onClick={backup.drop}>
-                  Discard them
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
+          <KeptChanges onRestore={restoreKept} onDrop={backup.drop} />
         ) : null}
         <PreviewSection
           target={previewTarget}
@@ -642,90 +309,40 @@ export default function PanelEditor({
           timeRange={timeRange}
           selections={selections}
           onSaveBlockedChange={setRunBlocked}
-          inlineErrorRefs={inlineErrorRefs}
+          inlineErrorRefs={inlineErrors.refs}
         />
         {dashboard === null ? null : (
           <div className={view === "editor" ? "contents" : "hidden"}>
             <AskAgent
-              dashboardId={dashboardId}
+              dashboardId={dashboard.dashboardId}
               version={draft.baseVersion}
               draft={draft.panel}
               dispatch={dispatch}
-              blockedReason={
-                readOnly ? readOnlyAskReason : locked ? savingText : null
-              }
+              blockedReason={askBlockedReason(readOnly, busy)}
             />
           </div>
         )}
         {view === "editor" ? (
-          <>
-            <div className="grid grid-cols-[minmax(0,1fr)_220px] items-start gap-5 @max-[34rem]:grid-cols-1">
-              <div className="flex min-w-0 flex-col gap-3">
-                {data && !reusesPanel(data) ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor={datasourceId} className="text-13">
-                        Datasource
-                      </Label>
-                      <DatasourceSelect
-                        id={datasourceId}
-                        value={data.datasource ?? ""}
-                        variables={datasourceVariables}
-                        disabled={locked}
-                        onChange={(uid) =>
-                          dispatch({ type: "setPanelDatasource", uid })
-                        }
-                      />
-                    </div>
-                    <Button
-                      variant="outline"
-                      aria-expanded={metricsOpen}
-                      onClick={() => setMetricsOpen((open) => !open)}
-                    >
-                      <SearchIcon aria-hidden="true" className="size-[13px]" />
-                      Metrics and labels
-                    </Button>
-                  </div>
-                ) : null}
-                <QueryRows
-                  draft={draft.panel}
-                  base={draft.base}
-                  dispatch={dispatch}
-                  readOnly={locked}
-                  datasourceVariables={datasourceVariables}
-                  resolveDatasource={resolveDatasource}
-                  issuesByQuery={issuesByQuery}
-                  sourceTitle={sourceTitle}
-                  onActiveChange={setActiveRef}
-                  onRemoved={(ref) =>
-                    setProblem((current) => withoutQuery(current, ref))
-                  }
-                  onInlineErrorChange={setInlineError}
-                  focusFirst={focusFirstQuery}
-                  editorRefs={editorRefs}
-                  beforeAdd={
-                    metricsOpen && data ? (
-                      <MetricsBrowser
-                        datasourceUid={activeDatasource.uid}
-                        datasourceType={activeDatasource.type}
-                        onInsert={(plan) => {
-                          if (!locked) {
-                            editorRefs.current[activeQuery]?.editAtCursor(plan)
-                          }
-                        }}
-                      />
-                    ) : null
-                  }
-                />
-              </div>
-              <SettingsColumn
-                draft={draft.panel}
-                dispatch={dispatch}
-                readOnly={locked}
-                onOpenJson={() => onViewChange("json")}
-              />
-            </div>
-          </>
+          <div className="grid grid-cols-[minmax(0,1fr)_220px] items-start gap-5 @max-[34rem]:grid-cols-1">
+            <QueriesColumn
+              spec={spec}
+              draft={draft}
+              dispatch={dispatch}
+              locked={locked}
+              resolveDatasource={resolveDatasource}
+              issuesByQuery={issuesByQuery}
+              onQueryRemoved={forgetQuery}
+              onInlineErrorChange={inlineErrors.setInlineError}
+              focusFirst={focusFirstQuery}
+              browser={browser}
+            />
+            <SettingsColumn
+              draft={draft.panel}
+              dispatch={dispatch}
+              readOnly={locked}
+              onOpenJson={() => onViewChange("json")}
+            />
+          </div>
         ) : (
           <JsonView
             spec={spec}
@@ -733,58 +350,36 @@ export default function PanelEditor({
             dispatch={dispatch}
             readOnly={locked}
             onValidityChange={setJsonValid}
-            onLeaveRequest={registerJsonGuard}
+            leaveGuardRef={jsonGuard}
           />
         )}
       </ScrollPane>
-      {readOnly || (newer === 0 && !showsProblem(problem)) ? null : (
-        <div className="flex max-h-[40%] flex-col gap-2 overflow-auto px-4 pb-3">
-          {newer > 0 ? (
-            <Alert
-              ref={noticeRef}
-              tabIndex={-1}
-              className="outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {problem?.kind === "conflict" ? (
-                <MergeConflicts
-                  conflicts={problem.conflicts}
-                  titles={conflictTitles}
-                  latest={problem.latest}
-                  onReload={() => void reload()}
-                />
-              ) : (
-                <NewerVersionNotice
-                  version={newestBody?.version.version ?? newer}
-                  author={newerAuthor}
-                  overlaps={overlaps}
-                />
-              )}
-            </Alert>
-          ) : null}
-          {problem ? (
-            <SaveProblem
-              problem={problem}
-              panelId={current.id}
-              onRetry={saveDraft}
-              onSaveAnyway={saveAnyway}
-            />
-          ) : null}
-        </div>
+      {readOnly ? null : (
+        <SaveNotices
+          problem={problem}
+          newest={newest}
+          noticeRef={noticeRef}
+          spec={spec}
+          panelId={draft.panel.id}
+          onReload={() => void reload()}
+          onRetry={() => save(onLatest)}
+          onSaveAnyway={() => save(onLatest, true)}
+        />
       )}
       <EditorFooter
-        summary={footerSummary}
+        summary={footerSummaryOf(target, blockedText, changes)}
         noteOpen={noteOpen}
         note={note}
         onNoteOpen={dashboard === null ? undefined : () => setNoteOpen(true)}
         onNoteChange={setNote}
-        saving={saving || applying}
+        saving={busy}
         canSave={canSave}
-        saveLabel={saveLabel}
-        onSave={saveDraft}
+        saveLabel={saveLabelOf(target, newest.newer)}
+        onSave={() => save(onLatest)}
         onDiscard={onDiscard}
         readOnly={readOnly}
         onOpenLatest={onOpenLatest}
-        status={saving || applying ? savingText : null}
+        status={busy ? savingText : null}
       />
     </div>
   )

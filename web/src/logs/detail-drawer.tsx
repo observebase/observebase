@@ -16,6 +16,7 @@ import {
 import { useDatasources } from "@/datasources/queries"
 import { zonedDateTimeMs } from "@/lib/time"
 import { cn } from "@/lib/utils"
+import { keyed } from "@/panel-editor/keyed"
 import { labelNamesQuery } from "@/panel-editor/queries"
 import { detailText, levelName, type LogDetail } from "@/panels/logs/logs-model"
 import type { LogSelection } from "@/panels/logs/logs-panel"
@@ -338,9 +339,9 @@ function Group({
         )}
       </h3>
       <dl className="flex flex-col text-xs">
-        {rows.map((row, index) => (
+        {keyed(rows, (row) => row.name).map(({ key, item: row }) => (
           <FieldRow
-            key={`${index}:${row.name}`}
+            key={key}
             row={row}
             searchFamily={searchFamily}
             filterFor={filterFor}

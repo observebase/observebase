@@ -14,18 +14,21 @@ export function reducerChoices(
   selected: readonly string[],
   pool: readonly AnyReducer[]
 ): { shown: Option[]; offered: AnyReducer[] } {
+  const known = new Map<string, AnyReducer>(pool.map((id) => [id, id]))
   const shown = [...curated]
+  const shownValues = new Set(curated.map((option) => option.value))
   for (const value of selected) {
-    if (value === "" || shown.some((option) => option.value === value)) continue
-    const known = pool.find((id) => id === value)
+    if (value === "" || shownValues.has(value)) continue
+    const reducer = known.get(value)
+    shownValues.add(value)
     shown.push({
       value,
-      label: known === undefined ? value : reducerLabel(known),
+      label: reducer === undefined ? value : reducerLabel(reducer),
     })
   }
   return {
     shown,
-    offered: pool.filter((id) => !shown.some((option) => option.value === id)),
+    offered: pool.filter((id) => !shownValues.has(id)),
   }
 }
 

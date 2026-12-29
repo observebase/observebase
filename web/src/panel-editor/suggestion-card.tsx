@@ -8,6 +8,7 @@ import { isDataPanel, isPanelQuery, queryRef, type DataQuery } from "@/spec"
 
 import { changeSummary, panelChanges } from "./changes"
 import { isEditableShape, type EditablePanel } from "./draft"
+import { keyed } from "./keyed"
 import { lineDiff, type DiffLine } from "./line-diff"
 import { describeSuggestionError, suggestionQuery } from "./queries"
 
@@ -166,17 +167,19 @@ export function SuggestionCard({
               <div key={ref} className="flex flex-col gap-1">
                 <p className="text-xs text-muted-foreground">Query {ref}</p>
                 <div className="overflow-x-auto rounded-control border font-mono text-xs">
-                  {lines.map((line, index) => (
-                    <div
-                      key={index}
-                      className={cn(
-                        "px-2 py-px break-all whitespace-pre-wrap",
-                        lineStyles[line.kind]
-                      )}
-                    >
-                      {linePrefixes[line.kind]} {line.text}
-                    </div>
-                  ))}
+                  {keyed(lines, (line) => `${line.kind} ${line.text}`).map(
+                    ({ key, item: line }) => (
+                      <div
+                        key={key}
+                        className={cn(
+                          "px-2 py-px break-all whitespace-pre-wrap",
+                          lineStyles[line.kind]
+                        )}
+                      >
+                        {linePrefixes[line.kind]} {line.text}
+                      </div>
+                    )
+                  )}
                 </div>
               </div>
             ))}
@@ -209,8 +212,11 @@ export function SuggestionCard({
         aria-relevant="additions"
         className="flex flex-col gap-1.5 empty:hidden"
       >
-        {suggestion.steps.map((step, index) => (
-          <li key={index} className="flex items-start gap-2">
+        {keyed(
+          suggestion.steps,
+          (step) => `${step.status} ${step.message}`
+        ).map(({ key, item: step }) => (
+          <li key={key} className="flex items-start gap-2">
             <span className="flex h-[1.45em] items-center">
               <StatusIcon tone={step.status === "error" ? "critical" : "ok"} />
               {step.status === "error" ? (

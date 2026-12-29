@@ -19,6 +19,10 @@ const closePanels = (prev: { connection?: string; sync?: string }) => ({
   webhook: undefined,
 })
 
+function groupKey(group: SettingsGroup): string {
+  return group.label ?? group.sections.map((section) => section.id).join(" ")
+}
+
 export function SettingsNav({
   groups,
   selected,
@@ -33,7 +37,7 @@ export function SettingsNav({
     >
       {groups.map((group, index) => (
         <div
-          key={group.label ?? `group-${String(index)}`}
+          key={groupKey(group)}
           role={group.label === null ? undefined : "group"}
           aria-labelledby={
             group.label === null ? undefined : `settings-group-${String(index)}`
@@ -103,8 +107,8 @@ export function SettingsSectionSelect({
         <SelectValue className="flex-1 text-left font-medium" />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} align="start">
-        {groups.map((group, index) => (
-          <SelectGroup key={group.label ?? `group-${String(index)}`}>
+        {groups.map((group) => (
+          <SelectGroup key={groupKey(group)}>
             {group.label === null ? null : (
               <SelectLabel>{group.label}</SelectLabel>
             )}

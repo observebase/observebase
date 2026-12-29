@@ -1,4 +1,10 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react"
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react"
 import { closeCompletion, completionStatus } from "@codemirror/autocomplete"
 import { Compartment, EditorState, Prec } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
@@ -80,9 +86,9 @@ export function CodeEditor({
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const access = useRef(new Compartment())
-  const label = useRef(new Compartment())
-  const names = useRef(new Compartment())
+  const [access] = useState(() => new Compartment())
+  const [label] = useState(() => new Compartment())
+  const [names] = useState(() => new Compartment())
   const initialNames = useRef(completionNames)
   const refocus = useRef(autoFocus)
   const latest = useRef({
@@ -135,9 +141,9 @@ export function CodeEditor({
             })
           ),
           appearance,
-          access.current.of(accessMode(current.readOnly)),
-          label.current.of(labelAttributes(current.ariaLabel)),
-          names.current.of(nameCompletions(initialNames.current ?? [])),
+          access.of(accessMode(current.readOnly)),
+          label.of(labelAttributes(current.ariaLabel)),
+          names.of(nameCompletions(initialNames.current ?? [])),
           EditorView.domEventHandlers({
             focus: () => {
               latest.current.onFocus?.()
@@ -164,28 +170,26 @@ export function CodeEditor({
       view.destroy()
       viewRef.current = null
     }
-  }, [datasource.type, datasource.uid])
+  }, [datasource.type, datasource.uid, access, label, names])
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: access.current.reconfigure(accessMode(readOnly)),
+      effects: access.reconfigure(accessMode(readOnly)),
     })
-  }, [readOnly])
+  }, [readOnly, access])
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: label.current.reconfigure(labelAttributes(ariaLabel)),
+      effects: label.reconfigure(labelAttributes(ariaLabel)),
     })
-  }, [ariaLabel])
+  }, [ariaLabel, label])
 
   useEffect(() => {
     initialNames.current = completionNames
     viewRef.current?.dispatch({
-      effects: names.current.reconfigure(
-        nameCompletions(completionNames ?? [])
-      ),
+      effects: names.reconfigure(nameCompletions(completionNames ?? [])),
     })
-  }, [completionNames])
+  }, [completionNames, names])
 
   useEffect(() => {
     const view = viewRef.current

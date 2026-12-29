@@ -315,9 +315,10 @@ export function recheckProblems(
   mode: "create" | "edit"
 ): Problems {
   const fresh = validate(values, mode)
+  const changedFields = new Set(changed)
   const kept: Problems = {}
   for (const [path, text] of Object.entries(problems)) {
-    if (!changed.includes(fieldOf(path))) kept[path] = text
+    if (!changedFields.has(fieldOf(path))) kept[path] = text
     else if (fresh[path] !== undefined) kept[path] = fresh[path]
   }
   return kept

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { json, jsonParseLinter } from "@codemirror/lang-json"
 import { syntaxHighlighting } from "@codemirror/language"
@@ -42,8 +42,8 @@ function labelAttributes(ariaLabel: string) {
 export function JsonEditor({ value, onChange, readOnly, ariaLabel }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const access = useRef(new Compartment())
-  const label = useRef(new Compartment())
+  const [access] = useState(() => new Compartment())
+  const [label] = useState(() => new Compartment())
   const latest = useRef({ value, onChange, readOnly, ariaLabel })
   useEffect(() => {
     latest.current = { value, onChange, readOnly, ariaLabel }
@@ -66,8 +66,8 @@ export function JsonEditor({ value, onChange, readOnly, ariaLabel }: Props) {
           EditorView.lineWrapping,
           theme,
           appearance,
-          access.current.of(accessMode(current.readOnly)),
-          label.current.of(labelAttributes(current.ariaLabel)),
+          access.of(accessMode(current.readOnly)),
+          label.of(labelAttributes(current.ariaLabel)),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               latest.current.onChange(update.state.doc.toString())
@@ -81,19 +81,19 @@ export function JsonEditor({ value, onChange, readOnly, ariaLabel }: Props) {
       view.destroy()
       viewRef.current = null
     }
-  }, [])
+  }, [access, label])
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: access.current.reconfigure(accessMode(readOnly)),
+      effects: access.reconfigure(accessMode(readOnly)),
     })
-  }, [readOnly])
+  }, [readOnly, access])
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: label.current.reconfigure(labelAttributes(ariaLabel)),
+      effects: label.reconfigure(labelAttributes(ariaLabel)),
     })
-  }, [ariaLabel])
+  }, [ariaLabel, label])
 
   useEffect(() => {
     const view = viewRef.current

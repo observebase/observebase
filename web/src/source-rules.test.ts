@@ -131,8 +131,6 @@ const filesOverBudget: Record<string, number> = {
   "./panels/geomap/geo-model.ts": 1430,
   "./panels/heatmap/heatmap-model.ts": 1002,
   "./panels/xychart/xy-model.ts": 810,
-  "./traces/trace-page.tsx": 983,
-  "./traces/traces-page.tsx": 924,
 }
 
 const shippedSources = { ...sources, ...textsOf(isShipped, "../../ee/web/src") }

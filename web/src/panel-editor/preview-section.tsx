@@ -181,6 +181,114 @@ type DataPreviewProps = Omit<PreviewSectionProps, "draft"> & {
   width: number
 }
 
+type RunInput = Pick<
+  PreviewSectionProps,
+  "target" | "spec" | "baseVersion" | "timeRange"
+> & {
+  panel: DataPanel
+  vars: Selections
+  maxDataPoints: ReturnType<typeof maxDataPointsFor>
+  enabled: boolean
+}
+
+function useDraftPreview({
+  target,
+  spec,
+  baseVersion,
+  panel,
+  timeRange,
+  vars,
+  maxDataPoints,
+  enabled,
+}: RunInput) {
+  const request = {
+    panel,
+    from: timeRange.from,
+    to: timeRange.to,
+    timezone: spec.timezone,
+    selections: vars,
+    maxDataPoints,
+  }
+  return useQuery({
+    ...(target.kind === "dashboard"
+      ? previewQuery({
+          ...request,
+          dashboardId: target.dashboardId,
+          version: target.version,
+        })
+      : blockPreviewQuery({
+          ...request,
+          observationId: target.observationId,
+          blockId: target.blockId,
+          version: baseVersion,
+        })),
+    enabled,
+  })
+}
+
+function useSavedResults({
+  target,
+  spec,
+  baseVersion,
+  base,
+  panel,
+  timeRange,
+  vars,
+  maxDataPoints,
+  enabled,
+}: RunInput & { base: EditablePanel }) {
+  const savedSource = useMemo(
+    () => savedSourceOf(target, baseVersion),
+    [target, baseVersion]
+  )
+  const changed =
+    savedSource !== null &&
+    isDataPanel(base) &&
+    (!sameJson(base.queries, panel.queries) ||
+      base.datasource !== panel.datasource)
+  const saved = usePanelData({
+    source: savedSource ?? noSource,
+    panel: base,
+    from: timeRange.from,
+    to: timeRange.to,
+    timezone: spec.timezone,
+    vars,
+    maxDataPoints,
+    refreshMs: null,
+    enabled: changed && enabled,
+    inView: true,
+  })
+  return changed ? saved.data : undefined
+}
+
+function PreviewPlaceholder({
+  status,
+  height,
+}: {
+  status: PreviewStatus
+  height: number
+}) {
+  switch (status.kind) {
+    case "error":
+      return status.inlineRef === undefined ? (
+        <div
+          role="alert"
+          className="flex items-center justify-center px-4 text-center text-13 text-status-critical"
+          style={{ height }}
+        >
+          {status.text}
+        </div>
+      ) : (
+        <div style={{ height }} />
+      )
+    case "invalid":
+    case "empty":
+      return <div style={{ height }} />
+    default:
+      return <Skeleton style={{ height }} />
+  }
+}
+
 function DataPreview({
   target,
   spec,
@@ -206,30 +314,16 @@ function DataPreview({
   const chartHeight = chartHeightFor(width)
   const ready = selections !== null && width > 0
 
-  const request = {
+  const preview = useDraftPreview({
+    target,
+    spec,
+    baseVersion,
     panel: debounced,
-    from: timeRange.from,
-    to: timeRange.to,
-    timezone: spec.timezone,
-    selections: vars,
+    timeRange,
+    vars,
     maxDataPoints,
-  }
-  const preview = useQuery({
-    ...(target.kind === "dashboard"
-      ? previewQuery({
-          ...request,
-          dashboardId: target.dashboardId,
-          version: target.version,
-        })
-      : blockPreviewQuery({
-          ...request,
-          observationId: target.observationId,
-          blockId: target.blockId,
-          version: baseVersion,
-        })),
     enabled: valid && ready,
   })
-
   const blocksSave =
     preview.isError &&
     previewBlocksSave(preview.error) &&
@@ -239,26 +333,16 @@ function DataPreview({
   }, [blocksSave, onSaveBlockedChange])
   useEffect(() => () => onSaveBlockedChange(false), [onSaveBlockedChange])
 
-  const savedSource = useMemo(
-    () => savedSourceOf(target, baseVersion),
-    [target, baseVersion]
-  )
-  const showGhost =
-    savedSource !== null &&
-    isDataPanel(base) &&
-    (!sameJson(base.queries, debounced.queries) ||
-      base.datasource !== debounced.datasource)
-  const saved = usePanelData({
-    source: savedSource ?? noSource,
-    panel: base,
-    from: timeRange.from,
-    to: timeRange.to,
-    timezone: spec.timezone,
+  const ghost = useSavedResults({
+    target,
+    spec,
+    baseVersion,
+    base,
+    panel: debounced,
+    timeRange,
     vars,
     maxDataPoints,
-    refreshMs: null,
-    enabled: showGhost && ready,
-    inView: true,
+    enabled: ready,
   })
 
   const data = preview.data
@@ -294,44 +378,6 @@ function DataPreview({
     vars,
   ])
 
-  let body
-  if (data) {
-    body = (
-      <PanelBody
-        panel={debounced}
-        data={data}
-        {...(showGhost && saved.data !== undefined
-          ? { ghost: saved.data }
-          : {})}
-        width={width}
-        height={chartHeight}
-        stateScope={`preview:${previewScope(target)}`}
-        cursor={noSharedCursor}
-        onTimeRangeSelect={ignoreSelection}
-        vars={vars}
-        timezone={spec.timezone}
-        from={timeRange.from}
-        to={timeRange.to}
-      />
-    )
-  } else if (status.kind === "error" && status.inlineRef !== undefined) {
-    body = <div style={{ height: chartHeight }} />
-  } else if (status.kind === "error") {
-    body = (
-      <div
-        role="alert"
-        className="flex items-center justify-center px-4 text-center text-13 text-status-critical"
-        style={{ height: chartHeight }}
-      >
-        {status.text}
-      </div>
-    )
-  } else if (status.kind === "invalid" || status.kind === "empty") {
-    body = <div style={{ height: chartHeight }} />
-  } else {
-    body = <Skeleton style={{ height: chartHeight }} />
-  }
-
   return (
     <>
       <PreviewHeader
@@ -343,8 +389,25 @@ function DataPreview({
           displayZone(undefined, spec.timezone)
         )}
       />
-      {body}
-      {data && showGhost && saved.data ? (
+      {data ? (
+        <PanelBody
+          panel={debounced}
+          data={data}
+          {...(ghost === undefined ? {} : { ghost })}
+          width={width}
+          height={chartHeight}
+          stateScope={`preview:${previewScope(target)}`}
+          cursor={noSharedCursor}
+          onTimeRangeSelect={ignoreSelection}
+          vars={vars}
+          timezone={spec.timezone}
+          from={timeRange.from}
+          to={timeRange.to}
+        />
+      ) : (
+        <PreviewPlaceholder status={status} height={chartHeight} />
+      )}
+      {data && ghost ? (
         <div className="flex flex-wrap gap-x-4 gap-y-0.5 pt-2 pl-[52px] text-xs">
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <span

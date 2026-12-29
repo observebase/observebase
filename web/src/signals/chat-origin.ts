@@ -3,6 +3,7 @@ import { firstString } from "@/lib/search"
 export type ChatOrigin = {
   chat?: string | undefined
   message?: string | undefined
+  thread?: string | undefined
   chat_panel?: "open" | "closed" | undefined
 }
 
@@ -21,12 +22,14 @@ export function validChatOrigin(raw: Record<string, unknown>): ChatOrigin {
     return {
       chat: undefined,
       message: undefined,
+      thread: undefined,
       chat_panel: panel === "open" ? "open" : undefined,
     }
   }
   return {
     chat,
     message: validId(raw.message),
+    thread: validId(raw.thread),
     chat_panel: panel === "closed" ? "closed" : undefined,
   }
 }
@@ -38,6 +41,9 @@ export function chatPanelOpen(origin: ChatOrigin): boolean {
 }
 
 export function chatPanelPatch(origin: ChatOrigin, open: boolean): ChatOrigin {
-  if (open === (origin.chat !== undefined)) return { chat_panel: undefined }
-  return { chat_panel: open ? "open" : "closed" }
+  const thread = open ? {} : { thread: undefined }
+  if (open === (origin.chat !== undefined)) {
+    return { ...thread, chat_panel: undefined }
+  }
+  return { ...thread, chat_panel: open ? "open" : "closed" }
 }

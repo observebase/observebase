@@ -216,12 +216,12 @@ export function useThread(chatId: string, threadId: string) {
   return {
     query: messages.query,
     readOnly: messages.readOnly,
+    queued: privateReplies.data?.pages[0]?.queued_turn ?? null,
     root:
       opener === undefined
         ? root
         : withThreadState(opener, {
             replies: chatPostedTotal,
-            queued: chat.data?.chat.queued_turn ?? null,
             question: request?.question ?? null,
           }),
     runId,

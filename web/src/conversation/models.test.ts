@@ -153,6 +153,13 @@ describe("anchors", () => {
       chipParts({ kind: "range", pos, from: at, to: later }, "UTC").subject
     ).toBe("range 25 Nov 14:05 to 14:35:30 UTC")
     expect(chipParts({ kind: "position", pos }, "UTC").subject).toBe("spot")
+    const window = {
+      from: "2026-12-28T06:44:53.65536Z",
+      to: "2026-12-28T07:44:53.65536Z",
+    }
+    expect(chipParts({ kind: "position", pos, window }, "UTC").window).toBe(
+      "28 Dec 06:44:53 to 07:44:53 UTC"
+    )
   })
 
   it("writes a chip in the zone of the panel and names it only when it is not the browser's", () => {

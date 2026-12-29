@@ -18,7 +18,10 @@ type chatMessagesBody struct {
 	ReadOnly   bool    `json:"read_only"`
 	NextCursor *string `json:"next_cursor"`
 	TotalCount *int    `json:"total_count"`
-	Messages   []struct {
+	QueuedTurn *struct {
+		Prompt string `json:"prompt"`
+	} `json:"queued_turn"`
+	Messages []struct {
 		ID      string            `json:"id"`
 		Kind    string            `json:"kind"`
 		Body    string            `json:"body"`
@@ -140,7 +143,10 @@ func TestAChatReadsAsItsMessagesNewestFirstWithEachThreadsCount(t *testing.T) {
 	if err := w.queue.ArchiveChat(ctxAs(t, ada), ada, first.ChatID); err != nil {
 		t.Fatal(err)
 	}
-	wantError(t, w.api.do(t, "Ada", http.MethodGet, path, ""), http.StatusNotFound, "not_found", "")
+	if got := decode[chatMessagesBody](t, w.api.do(t, "Ada", http.MethodGet, path, "")); !got.ReadOnly || len(got.Messages) != 2 {
+		t.Errorf("the owner reads the archived chat as %+v", got)
+	}
+	wantError(t, w.api.do(t, "Root", http.MethodGet, path, ""), http.StatusNotFound, "not_found", "")
 }
 
 func TestChatMessagesNeedAChatGate(t *testing.T) {
@@ -157,7 +163,7 @@ func TestAnAdminReadsTheQueuedTurnOfAThreadInSomeoneElsesPrivateChatAsTheChatSho
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
-	w.user(t, "Grace", auth.RoleEditor)
+	grace := w.user(t, "Grace", auth.RoleEditor)
 	w.superuser(t, "Root")
 	first, err := w.queue.Start(ctxAs(t, ada), ada, revisions.StartRequest{Prompt: new("Why is checkout slow?"), NewChat: new(true)})
 	if err != nil {
@@ -169,6 +175,18 @@ func TestAnAdminReadsTheQueuedTurnOfAThreadInSomeoneElsesPrivateChatAsTheChatSho
 	path := "/api/v1/chats/" + first.ChatID.String() + "/messages"
 	if got := decode[chatMessagesBody](t, w.api.do(t, "Ada", http.MethodGet, path, "")); got.Messages[0].Thread != nil {
 		t.Fatalf("a root with no thread is given one by its queued turn: %+v", got.Messages[0].Thread)
+	}
+	inThread := decode[chatMessagesBody](t, w.api.do(t, "Ada", http.MethodGet, path+"?thread_id="+root.String(), ""))
+	if inThread.QueuedTurn == nil || inThread.QueuedTurn.Prompt != "Then check payments" {
+		t.Errorf("a thread without replies hides its queued turn: %+v", inThread.QueuedTurn)
+	}
+	own, err := w.queue.Start(ctxAs(t, grace), grace, revisions.StartRequest{Prompt: new("Why is cart slow?"), NewChat: new(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := decode[chatMessagesBody](t, w.api.do(t, "Grace", http.MethodGet, "/api/v1/chats/"+own.ChatID.String()+"/messages?thread_id="+root.String(), ""))
+	if foreign.QueuedTurn != nil {
+		t.Errorf("a chat shows the queued turn of a thread in someone else's chat: %+v", foreign.QueuedTurn)
 	}
 	w.exec(t, `UPDATE messages SET digest = '{"v":1,"root":"Why is checkout slow?"}' WHERE id = $1`, root)
 

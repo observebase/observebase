@@ -11,6 +11,12 @@ import {
   type ObservebaseRequest,
 } from "@/observebase/queries"
 
+let startedChat: string | null = null
+
+export function wasJustStarted(chatId: string): boolean {
+  return startedChat === chatId
+}
+
 export function useOpenSent(append?: (request: ObservebaseRequest) => void) {
   const navigate = useNavigate()
   return async (request: ObservebaseRequest, opens: Opens) => {
@@ -18,7 +24,9 @@ export function useOpenSent(append?: (request: ObservebaseRequest) => void) {
       append(request)
       return
     }
-    await navigate(chatLink(request.chat_id ?? request.id))
+    const chatId = request.chat_id ?? request.id
+    startedChat = chatId
+    await navigate(chatLink(chatId))
   }
 }
 

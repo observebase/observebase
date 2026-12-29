@@ -43,6 +43,7 @@ type chatJSON struct {
 	Title          string            `json:"title"`
 	Visibility     string            `json:"visibility"`
 	Subject        chatSubjectJSON   `json:"subject"`
+	SubjectTitle   *string           `json:"subject_title"`
 	DashboardID    *string           `json:"dashboard_id"`
 	DashboardTitle *string           `json:"dashboard_title"`
 	ObservationID  *string           `json:"observation_id"`
@@ -53,6 +54,7 @@ type chatJSON struct {
 	LastTurn       *chatTurnJSON     `json:"last_turn"`
 	Owner          chatOwnerJSON     `json:"owner"`
 	ReadOnly       bool              `json:"read_only"`
+	Archived       bool              `json:"archived"`
 	Scope          *scopeJSON        `json:"scope"`
 	QueuedTurn     *queuedTurnJSON   `json:"queued_turn"`
 	Threads        chatThreadsJSON   `json:"threads"`
@@ -145,6 +147,7 @@ func newChatJSON(c Chat) chatJSON {
 		Title:          c.Title,
 		Visibility:     c.Visibility,
 		Subject:        chatSubjectJSON{Kind: c.Subject.Kind, ID: optionalUUID(c.Subject.ID)},
+		SubjectTitle:   c.SubjectTitle,
 		DashboardID:    optionalUUID(c.DashboardID),
 		DashboardTitle: c.DashboardTitle,
 		ObservationID:  optionalUUID(c.ObservationID),
@@ -154,6 +157,7 @@ func newChatJSON(c Chat) chatJSON {
 		Turns:          c.Turns,
 		Owner:          chatOwnerJSON{Kind: c.Owner.Kind, Name: c.Owner.Name},
 		ReadOnly:       c.ReadOnly,
+		Archived:       c.Archived,
 		Scope:          chatScopeJSON(c.Scope),
 		Threads:        chatThreadsJSON(c.Threads),
 		Participants:   newParticipantsJSON(c.Participants),

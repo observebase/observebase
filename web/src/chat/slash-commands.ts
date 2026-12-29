@@ -10,6 +10,17 @@ export const commandHints: Record<SlashCommand, string> = {
   import: "Import a Grafana dashboard from a link or its JSON",
 }
 
+const dashboardSource = /https?:\/\/|\{/
+
+export function commandProblem(
+  command: SlashCommand | null,
+  text: string
+): string | null {
+  return command === "import" && !dashboardSource.test(text)
+    ? "Paste the link of a Grafana dashboard, or its JSON."
+    : null
+}
+
 function isAvailable(
   name: string,
   available: readonly SlashCommand[]

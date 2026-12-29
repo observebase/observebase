@@ -118,7 +118,10 @@ export function messagesRoute(rootOf: () => ReturnType<typeof root>) {
   return ({ search }: { search: URLSearchParams }) =>
     search.get("thread_id") === null
       ? chatMessages([rootOf()])
-      : chatMessages([chatReply()])
+      : {
+          ...chatMessages([chatReply()]),
+          queued_turn: rootOf().thread?.queued_turn ?? null,
+        }
 }
 
 function chatDetail(visibility: "private" | "shared") {

@@ -115,7 +115,6 @@ describe("the message that opens a started thread", () => {
     const asked = (canAnswer: boolean) =>
       withThreadState(opener, {
         replies: 1,
-        queued: null,
         question: runQuestion({ can_answer: canAnswer }),
       }).thread?.question
     expect(asked(true)).toMatchObject({ agent: { name: "Observer" } })

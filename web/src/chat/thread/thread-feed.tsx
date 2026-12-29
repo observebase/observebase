@@ -289,6 +289,7 @@ export function ThreadFeed({
   layout,
   state,
   queued,
+  onHandBack,
   onCite,
   onOpenTrace,
   onRerun,
@@ -298,6 +299,7 @@ export function ThreadFeed({
   layout: string
   state: ThreadState
   queued: QueuedTurn | null
+  onHandBack: (text: string) => void
   onCite: CiteEvidence
   onOpenTrace: (runId: string) => void
   onRerun: (next: ObservebaseRequest) => void
@@ -420,6 +422,7 @@ export function ThreadFeed({
         <QueuedTurnRow
           chatId={chatId}
           queued={queued}
+          onHandBack={onHandBack}
           sendNow={
             running === undefined ? null : (
               <SendQueuedNowButton requestId={running} />

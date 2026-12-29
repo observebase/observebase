@@ -511,7 +511,7 @@ describe("chat states and outcomes", () => {
         new Set(["o1"])
       )
     ).toBe(
-      `${left} The observation "Slow" is deleted for everyone, with its blocks, discussion and published RCA revisions, and this cannot be undone.`
+      `${left} The observation "Slow" moves to the trash for everyone, with its blocks, discussion and published RCA revisions.`
     )
   })
 
@@ -559,7 +559,7 @@ describe("chat states and outcomes", () => {
         new Set(["o1", "o2"])
       )
     ).toBe(
-      'All 2 messages in this chat move to Archived, where you can bring them back. The observations "Slow" and "Fast" are deleted for everyone, with their blocks, discussion and published RCA revisions, and this cannot be undone.'
+      'All 2 messages in this chat move to Archived, where you can bring them back. The observations "Slow" and "Fast" move to the trash for everyone, with their blocks, discussion and published RCA revisions.'
     )
     expect(
       deleteTurnsText([
@@ -738,7 +738,7 @@ describe("failure texts", () => {
     expect(failureText("canceled")?.next).toBe(
       "Save what was built, continue it, or try again."
     )
-    expect(failureText("canceled", false)?.next).toBe("Try again.")
+    expect(failureText("canceled", false)?.next).toBe("")
     expect(failureText("refused", false)?.next).toBe("Rephrase the prompt.")
   })
 

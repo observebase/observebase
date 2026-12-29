@@ -8310,6 +8310,7 @@ export interface components {
                 kind: "home" | "dashboard" | "observation" | "proposal" | "agent";
                 id: string | null;
             };
+            subject_title: string | null;
             dashboard_id: string | null;
             dashboard_title: string | null;
             observation_id: string | null;
@@ -8323,6 +8324,7 @@ export interface components {
                 name: string;
             };
             read_only: boolean;
+            archived: boolean;
             scope: components["schemas"]["Scope"] | null;
             queued_turn: components["schemas"]["QueuedTurn"] | null;
             threads: {
@@ -8422,6 +8424,7 @@ export interface components {
             messages: components["schemas"]["ChatMessage"][];
             next_cursor: components["schemas"]["NextCursor"];
             total_count: number | null;
+            queued_turn?: components["schemas"]["QueuedTurn"] | null;
         };
         ChatMessage: {
             id: string;

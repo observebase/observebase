@@ -34,6 +34,7 @@ type Props = {
   titleRef?: RefObject<HTMLHeadingElement | null>
   headless?: boolean
   stacked?: "container" | "beside"
+  isConversation?: boolean
   children: ReactNode
 }
 
@@ -60,6 +61,7 @@ function PanelCard({
   titleRef: titleRefProp,
   headless = false,
   stacked = "container",
+  isConversation = false,
   children,
 }: Props) {
   const titleId = useId()
@@ -107,6 +109,7 @@ function PanelCard({
       onKeyDown={onKeyDown}
       size={{ kind, name: title, initial: initialWidth }}
       stacked={stacked}
+      isConversation={isConversation}
     >
       {headless ? (
         <div className="sr-only">

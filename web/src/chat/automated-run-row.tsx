@@ -12,6 +12,7 @@ import { customAgentMark, markOf } from "@/lib/author"
 import { cn } from "@/lib/utils"
 import { waitingWords } from "@/question/question-model"
 import { observebaseRequestQuery } from "@/observebase/queries"
+import { FigureText } from "@/answers/figure-text"
 import { firstLine } from "@/runs/claims-model"
 import { customAgentQuery } from "@/studio/queries"
 
@@ -139,7 +140,9 @@ function Result({
   return (
     <>
       {said === "" ? null : (
-        <p className="text-sm leading-[1.55] wrap-anywhere">{said}</p>
+        <p className="text-sm leading-[1.55] wrap-anywhere">
+          <FigureText text={said} />
+        </p>
       )}
       <MessageThreadLine
         chatId={message.chat_id}

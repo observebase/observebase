@@ -9,7 +9,6 @@ import {
 } from "@tanstack/react-router"
 
 import { Button, buttonVariants } from "@/components/ui/button"
-import { useDockPanelShown } from "@/components/dock/open-panels"
 import { LiveToaster, Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { couldNotLoad } from "@/lib/copy"
@@ -39,21 +38,17 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-const dockFooterClearance = 80
-
 function RootLayout() {
   useFocusAfterNavigation()
-  const dockShown = useDockPanelShown()
-  const bottom = dockShown ? dockFooterClearance : 16
   return (
     <Shell>
       <TooltipProvider>
         <Outlet />
       </TooltipProvider>
       <Toaster
-        position="bottom-right"
-        offset={{ right: 16, bottom }}
-        mobileOffset={{ right: 16, left: 16, bottom }}
+        position="top-center"
+        offset={{ top: 76 }}
+        mobileOffset={{ top: 76, right: 16, left: 16 }}
         duration={5000}
         closeButton
       />

@@ -61,11 +61,12 @@ SELECT 'proposal', p.id, p.title FROM proposals p
 WHERE p.id = ANY(@proposal_ids::uuid[]) AND p.subject_kind = 'knowledge' AND (@reads_private::boolean OR general_folder_id() = ANY(@folders::uuid[]));
 
 -- name: InboxThreadTexts :many
-SELECT m.id, m.body, q.body AS question
+SELECT m.id, m.body, q.body AS question, a.markdown AS answer
 FROM messages m
 JOIN conversations c ON c.id = m.conversation_id
 LEFT JOIN messages root ON root.id = coalesce(m.thread_id, m.id)
 LEFT JOIN runs r ON r.id = m.run_id
+LEFT JOIN answers a ON a.run_id = r.id AND m.body = 'Answered.'
 LEFT JOIN messages q ON q.id = run_thread_message_id(r.input) AND q.conversation_id = m.conversation_id
   AND (q.thread_id IS NOT DISTINCT FROM m.thread_id OR q.id = m.thread_id OR q.thread_id = m.id)
 WHERE m.id = ANY(@ids::uuid[])

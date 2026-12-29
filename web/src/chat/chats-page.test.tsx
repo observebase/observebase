@@ -207,7 +207,7 @@ describe("ChatsPage", () => {
     })
   })
 
-  it("lists only archived chats, with plain titles, and goes back to the open ones", async () => {
+  it("lists only archived chats, which still open, and goes back to the open ones", async () => {
     const api = fakeApi({
       "GET /chats": list([
         chat(),
@@ -223,7 +223,10 @@ describe("ChatsPage", () => {
     const { user } = await renderSignedIn(ui)
 
     expect(await screen.findByText("Slow checkout")).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: "Slow checkout" })).toBeNull()
+    expect(screen.getByRole("link", { name: "Slow checkout" })).toHaveAttribute(
+      "href",
+      "/chats/c1"
+    )
     expect(
       screen.getByRole("link", { name: "Checkout discussion" })
     ).toBeInTheDocument()
@@ -563,10 +566,10 @@ describe("ChatsPage", () => {
     await user.click(
       await screen.findByRole("button", { name: "Chat actions: Slow checkout" })
     )
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }))
 
     const dialog = await screen.findByRole("alertdialog", {
-      name: "Delete this chat?",
+      name: "Archive this chat?",
     })
     expect(
       await within(dialog).findByText(
@@ -580,7 +583,7 @@ describe("ChatsPage", () => {
     )
     await user.click(
       within(dialog).getByRole("button", {
-        name: "Delete chat and observation",
+        name: "Archive chat and delete observation",
       })
     )
     await waitFor(() =>
@@ -615,11 +618,11 @@ describe("ChatsPage", () => {
     await user.click(
       await screen.findByRole("button", { name: "Chat actions: Slow checkout" })
     )
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }))
     const dialog = await screen.findByRole("alertdialog")
     await user.click(await within(dialog).findByRole("checkbox"))
     await user.click(
-      within(dialog).getByRole("button", { name: /Delete chat/ })
+      within(dialog).getByRole("button", { name: /Archive chat/ })
     )
     expect(await within(dialog).findByText(text)).toBeVisible()
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))

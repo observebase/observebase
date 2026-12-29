@@ -66,12 +66,17 @@ const rowClass =
   "flex w-full min-w-0 items-start gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 
 function RowText({ thread, now }: { thread: ListedThread; now: number }) {
-  const { state, waitingRunId } = thread
+  const { state, waitingRunId, titleRunId } = thread
   const question = useQuery({
     ...observebaseRequestQuery(waitingRunId ?? ""),
     enabled: waitingRunId !== null,
     retry: false,
   }).data?.question
+  const titleRun = useQuery({
+    ...observebaseRequestQuery(titleRunId ?? ""),
+    enabled: titleRunId !== null,
+    retry: false,
+  }).data
   const detail =
     waitingRunId === null
       ? thread.detail
@@ -87,7 +92,7 @@ function RowText({ thread, now }: { thread: ListedThread; now: number }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[13.5px] leading-5 font-medium">
-          {thread.title}
+          {titleRun?.finding?.title ?? thread.title}
         </span>
         <span className="truncate text-[12.5px] text-muted-foreground empty:hidden">
           {detail}

@@ -158,6 +158,27 @@ func TestAChatListsTheThreadsOfAMessageAndNotTheirOpeners(t *testing.T) {
 	}
 }
 
+func TestAnAnswerListsTheThreadOfAFollowUpThatStillRuns(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	asked := w.chatAsk(t, ed, nil, nil)
+	w.succeed(t, asked, ed, "Cache is cold", "")
+	answer := w.uuid(t, `SELECT id FROM messages WHERE run_id = $1 AND kind = 'run'`, asked)
+	reply := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, thread_id, author_kind, author_id, author_name, body)
+		SELECT workspace_id, conversation_id, id, 'user', $2, 'ed', 'Since when?' FROM messages WHERE id = $1 RETURNING id`, answer, ed.ID)
+	w.exec(t, `INSERT INTO runs (workspace_id, conversation_id, message_id, thread_id, kind, intent, input, requested_by_kind, requested_by_id, requested_by_name, origin, state, lease_until, started_at)
+		SELECT workspace_id, conversation_id, $2, $3, 'ask', 'ask', '{}', requested_by_kind, requested_by_id, requested_by_name, origin, 'running', now() + interval '1 minute', now() FROM runs WHERE id = $1`, asked, reply, answer)
+
+	page, err := w.svc.ChatMessages(ctxAs(t, ed), ed, w.uuid(t, `SELECT conversation_id FROM runs WHERE id = $1`, asked), 50, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if threads := page.Messages[0].Threads; len(threads) != 1 || threads[0].ThreadID != answer.String() || threads[0].State != "running" {
+		t.Errorf("the answer's threads = %+v, want its own with a running run", threads)
+	}
+}
+
 func TestAReplyThatOpensAnEmptyThreadCarriesItUntilSomeoneWritesInIt(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)

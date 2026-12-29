@@ -13,10 +13,14 @@ import { useChatMessages } from "@/chat/chat-messages"
 import { liveRuns } from "@/chat/message-model"
 import { useChat } from "@/chat/chats-queries"
 import { agentReplyOf, threadsByMessage } from "@/chat/started-threads"
+import type { ThreadOpensIn } from "@/chat/message-thread-link"
+import { OpenThread } from "@/chat/thread/open-thread"
+import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { ContextChip } from "@/chat/context-chips"
 import { Composer } from "@/conversation/composer"
 import { ungated } from "@/conversation/delivery"
 import { useComposer, type SentResult } from "@/conversation/use-composer"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { chatLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
@@ -80,9 +84,13 @@ function ChatToggle({
 function Messages({
   chat,
   message,
+  thread,
+  opensIn,
 }: {
   chat: string
   message: string | undefined
+  thread: string | undefined
+  opensIn: ThreadOpensIn
 }) {
   const { messages } = useChatMessages(chat)
   const end = useRef<HTMLDivElement>(null)
@@ -99,7 +107,10 @@ function Messages({
           key={entry.id}
           chatId={chat}
           message={entry}
-          highlighted={entry.id === message}
+          highlighted={entry.id === message && entry.id !== thread}
+          threadOpen={entry.id === thread}
+          openThreadId={thread}
+          opensIn={opensIn}
           liveRunId={live.get(entry.id)}
           startedThreads={started.get(entry.id)}
           {...agentReplyOf(messages, entry)}
@@ -115,10 +126,12 @@ const queryTooLongLabel = "Query too long"
 function PanelComposer({
   chat,
   view,
+  autoFocus,
   onChat,
 }: {
   chat: string | undefined
   view: ExplorerView
+  autoFocus: boolean
   onChat: (id: string) => void
 }) {
   const queryClient = useQueryClient()
@@ -166,6 +179,7 @@ function PanelComposer({
       <Composer
         model={model}
         size="line"
+        autoFocus={autoFocus}
         placeholder="Ask about these results"
         contextChips={chipShown ? [chip] : []}
       />
@@ -176,23 +190,31 @@ function PanelComposer({
 function ExplorerChatPanel({
   chat,
   message,
+  thread,
+  opensIn,
+  title,
   view,
+  autoFocus,
   onClose,
   onChat,
 }: {
   chat: string | undefined
   message: string | undefined
+  thread: string | undefined
+  opensIn: ThreadOpensIn
+  title: string
   view: ExplorerView
+  autoFocus: boolean
   onClose: () => void
   onChat: (id: string) => void
 }) {
-  const title = useChat(chat).data?.chat.title ?? "Chat"
   return (
     <SidePanel
       title={title}
       panelKey="explorer-chat"
       kind="explorer-chat"
       takesFocus={false}
+      isConversation
       onClose={onClose}
       controls={
         chat === undefined ? undefined : (
@@ -206,12 +228,28 @@ function ExplorerChatPanel({
           </Link>
         )
       }
-      footer={<PanelComposer chat={chat} view={view} onChat={onChat} />}
+      footer={
+        <PanelComposer
+          chat={chat}
+          view={view}
+          autoFocus={autoFocus}
+          onChat={onChat}
+        />
+      }
     >
-      {chat === undefined ? null : <Messages chat={chat} message={message} />}
+      {chat === undefined ? null : (
+        <Messages
+          chat={chat}
+          message={message}
+          thread={thread}
+          opensIn={opensIn}
+        />
+      )}
     </SidePanel>
   )
 }
+
+const besideChat = { otherPanels: [rightPanelMin] }
 
 export function ExplorerChat({
   search,
@@ -223,7 +261,15 @@ export function ExplorerChat({
   view: ExplorerView
 }) {
   const open = chatPanelOpen(search)
-  const setOpen = (next: boolean) => update(chatPanelPatch(search, next))
+  const title = useChat(search.chat).data?.chat.title ?? "Chat"
+  const placement = useThreadPlacement(besideChat)
+  const beside = placement.at === "beside"
+  const thread = open && beside ? search.thread : undefined
+  const [openedHere, setOpenedHere] = useState(false)
+  const setOpen = (next: boolean) => {
+    setOpenedHere(next)
+    update(chatPanelPatch(search, next))
+  }
   return (
     <>
       {search.chat === undefined ? null : (
@@ -234,13 +280,32 @@ export function ExplorerChat({
         <ExplorerChatPanel
           chat={search.chat}
           message={search.message}
+          thread={thread}
+          opensIn={beside ? { kind: "explorer" } : { kind: "chat" }}
+          title={title}
           view={view}
+          autoFocus={openedHere}
           onClose={() => setOpen(false)}
           onChat={(chat) =>
-            update({ chat, message: undefined, chat_panel: undefined })
+            update({
+              chat,
+              message: undefined,
+              thread: undefined,
+              chat_panel: undefined,
+            })
           }
         />
       ) : null}
+      {search.chat === undefined || thread === undefined ? null : (
+        <OpenThread
+          chatId={search.chat}
+          threadId={thread}
+          place={{ kind: "chat", chatId: search.chat, threadId: thread }}
+          placement={placement}
+          parentLabel={title}
+          onClose={() => update({ thread: undefined })}
+        />
+      )}
     </>
   )
 }

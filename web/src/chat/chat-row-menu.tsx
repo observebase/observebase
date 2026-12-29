@@ -1,13 +1,20 @@
-import { useId, useState, type SubmitEvent, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type SubmitEvent,
+  type RefObject,
+} from "react"
 import { useQueries } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import {
+  ArchiveIcon,
   EllipsisIcon,
   LoaderCircleIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
-  Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -39,6 +46,7 @@ import {
   useRenameChat,
   type RequestSummary,
 } from "@/observebase/queries"
+import { cn } from "@/lib/utils"
 import { observationQuery, useDeleteObservation } from "@/observations/queries"
 
 import {
@@ -171,7 +179,7 @@ export function ChatRowMenu({
       return
     }
     setConfirming(false)
-    afterDelete.current?.focus()
+    afterDelete.current?.focus({ preventScroll: true })
     if (current) void navigate({ to: "/ask" })
   }
 
@@ -202,19 +210,16 @@ export function ChatRowMenu({
             )}
             {pinned ? "Unpin" : "Pin"}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => setConfirming(true)}
-          >
-            <Trash2Icon aria-hidden="true" />
-            Delete
+          <DropdownMenuItem onClick={() => setConfirming(true)}>
+            <ArchiveIcon aria-hidden="true" />
+            Archive
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={confirming} onOpenChange={changeConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this chat?</AlertDialogTitle>
+            <AlertDialogTitle>Archive this chat?</AlertDialogTitle>
             <AlertDialogDescription>
               {turns.length === 0
                 ? archiveText
@@ -250,7 +255,7 @@ export function ChatRowMenu({
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant={removing.size === 0 ? "default" : "destructive"}
               disabled={pending}
               focusableWhenDisabled
               aria-busy={pending}
@@ -263,10 +268,10 @@ export function ChatRowMenu({
                 />
               ) : null}
               {removing.size === 0
-                ? "Delete chat"
+                ? "Archive chat"
                 : removing.size === 1
-                  ? "Delete chat and observation"
-                  : "Delete chat and observations"}
+                  ? "Archive chat and delete observation"
+                  : "Archive chat and delete observations"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -279,9 +284,11 @@ export function ChatRenameForm({
   request,
   rowId = request.id,
   onDone,
+  className,
 }: {
   request: ChatRef
   rowId?: string
+  className?: string
   onDone: () => void
 }) {
   const rename = useRenameChat(request.id)
@@ -291,6 +298,12 @@ export function ChatRenameForm({
   const alsoRenames =
     request.dashboard_id === null ? alsoRenamed(turns.requests) : null
   const hintId = useId()
+  const field = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const afterMenuCloses = requestAnimationFrame(() => field.current?.focus())
+    return () => cancelAnimationFrame(afterMenuCloses)
+  }, [])
 
   function finish() {
     onDone()
@@ -315,8 +328,12 @@ export function ChatRenameForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-1 px-2 py-2">
+    <form
+      onSubmit={onSubmit}
+      className={cn("flex flex-1 flex-col gap-1 px-2 py-2", className)}
+    >
       <Input
+        ref={field}
         aria-label="Chat title"
         aria-describedby={alsoRenames === null ? undefined : hintId}
         maxLength={maxTitleLength}

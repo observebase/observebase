@@ -142,10 +142,12 @@ export function MessageReactions({
   reactions,
   queryKey,
   addButton,
+  atEnd = false,
 }: {
   messageId: string
   reactions: readonly Reaction[]
   queryKey: QueryKey
+  atEnd?: boolean
   addButton?: RefObject<HTMLButtonElement | null>
 }) {
   const ownButton = useRef<HTMLButtonElement>(null)
@@ -189,7 +191,7 @@ export function MessageReactions({
           queryKey={queryKey}
           label="Add a reaction"
           buttonRef={ownButton}
-          className={shownOnHoverClass}
+          className={cn(shownOnHoverClass, atEnd && "order-first")}
         />
       ) : null}
     </span>

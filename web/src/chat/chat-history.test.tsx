@@ -218,10 +218,10 @@ describe("ChatHistory", () => {
     await user.click(
       await screen.findByRole("button", { name: "Chat actions: Slow checkout" })
     )
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }))
     const dialog = await screen.findByRole("alertdialog")
     await user.click(
-      await within(dialog).findByRole("button", { name: "Delete chat" })
+      await within(dialog).findByRole("button", { name: "Archive chat" })
     )
     await waitFor(() => expect(router.state.location.pathname).toBe("/ask"))
     expect(api.sent("POST", "/chats/c1/archive")).toHaveLength(1)

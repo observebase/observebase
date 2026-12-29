@@ -260,7 +260,7 @@ describe("the references a message carries", () => {
         from: "now-6h",
         to: "now",
       })
-    ).toEqual({ label: "now-6h to now", title: "Time range: now-6h to now" })
+    ).toEqual({ label: "Last 6 hours", title: "Time range: Last 6 hours" })
     expect(
       contextLabel({
         kind: "user",

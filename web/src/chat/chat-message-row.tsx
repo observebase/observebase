@@ -21,6 +21,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { actingLine, namedAgentMark, markOf } from "@/lib/author"
 import { chatMessagePath, threadPath } from "@/lib/links"
 import { cn } from "@/lib/utils"
+import { focusReplyIn } from "./thread/reply-focus"
 import { observebaseRequestQuery } from "@/observebase/queries"
 import { CancelWaitingButton } from "@/observebase/request-actions"
 import type { components } from "@/api/schema.gen"
@@ -92,9 +93,14 @@ function ContextToken({
   kind: ContextRef["kind"]
 }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-control bg-primary-container px-1.5 font-medium whitespace-nowrap text-on-primary-container">
-      <ContextIcon kind={kind} />
-      {text}
+    <span
+      title={text}
+      className="inline-flex max-w-full items-center gap-1 rounded-control bg-primary-container px-1.5 align-bottom font-medium text-on-primary-container"
+    >
+      <span className="flex-none">
+        <ContextIcon kind={kind} />
+      </span>
+      <span className="truncate">{text}</span>
     </span>
   )
 }
@@ -127,7 +133,10 @@ function MessageBodyText({ message }: { message: ChatMessage }) {
           className="mt-1 flex list-none flex-wrap gap-1.5 p-0 text-xs"
         >
           {tokens.map((ref) => (
-            <li key={`${ref.kind}:${ref.id ?? ""}:${ref.parent_id ?? ""}`}>
+            <li
+              key={`${ref.kind}:${ref.id ?? ""}:${ref.parent_id ?? ""}`}
+              className="flex max-w-full min-w-0"
+            >
               <ContextToken text={tokenText(ref)} kind={ref.kind} />
             </li>
           ))}
@@ -345,6 +354,7 @@ function MessageRow({
   }).data
   const ids = versionIds(newest?.versions)
   const shownRunId = run === null ? null : shownVersionId(run.id, pick)
+  const replyThreadId = result?.thread_id ?? message.opens_thread ?? message.id
   const actions = (
     <>
       <CopyMessage body={message.body} />
@@ -375,8 +385,9 @@ function MessageRow({
       {threadId !== undefined ? null : (
         <MessageThreadLink
           chatId={chatId}
-          messageId={result?.thread_id ?? message.opens_thread ?? message.id}
+          messageId={replyThreadId}
           opensIn={opensIn}
+          onClick={() => focusReplyIn(replyThreadId)}
           aria-label="Reply in thread"
           title="Reply in thread"
           className={cn(
@@ -426,6 +437,7 @@ function MessageRow({
     message.reactions.length === 0 ? null : (
       <div className="mt-1.5">
         <MessageReactions
+          atEnd={own}
           messageId={message.id}
           reactions={message.reactions}
           queryKey={queryKey}

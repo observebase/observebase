@@ -67,14 +67,19 @@ const windowUnits: Record<string, string> = {
   w: "week",
 }
 
-function describeWindow(window: AnchorWindow): string {
+function describeWindow(window: AnchorWindow, times: TimeStyle): string {
   const match = /^now-([1-9][0-9]*)([smhdw])$/.exec(window.from)
   if (match && window.to === "now") {
     const [, count, letter = ""] = match
     const unit = windowUnits[letter]
     return count === "1" ? `last ${unit}` : `last ${count} ${unit}s`
   }
-  return `${window.from} to ${window.to}`
+  const instants = [window.from, window.to].every(
+    (value) => !Number.isNaN(Date.parse(value))
+  )
+  return instants
+    ? times.span(window.from, window.to)
+    : `${window.from} to ${window.to}`
 }
 
 type TimeStyle = {
@@ -219,7 +224,7 @@ function partsOf(anchor: Anchor, times: TimeStyle): AnchorParts {
   return {
     subject: subject(anchor, times),
     shown: anchor.shown ? anchor.shown : null,
-    window: anchor.window ? describeWindow(anchor.window) : null,
+    window: anchor.window ? describeWindow(anchor.window, times) : null,
   }
 }
 

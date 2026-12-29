@@ -17,7 +17,7 @@ var pinnedBy = map[string][]string{
 	"R5":  {"TestAMentionRunRepliesOnceAndNeverResolvesItsThread", "internal/conversations/runreply_test.go:TestAMentionRunPostsOneServerWrittenReplyThatSaysHowItEnded"},
 	"R6":  {"TestResendingWithTheSameClientIDStoresNothingNewAndStartsNothing"},
 	"R7":  {"TestADeleteNeverDeadlocksWithThreadWrites"},
-	"R8":  {"TestAnObservationKeepsOnePageDiscussion"},
+	"R8":  {"TestEachMainMessageOnAnObservationIsAThread"},
 	"R9":  {"TestADashboardChatReusesTheUsersLatestChatThereAndRefusesAnotherSubject"},
 	"R10": {"TestAChatHoldsOneQueuedFollowUpThatStartsWhenTheRunningTurnEnds"},
 	"R11": {"TestRetryAndRerunKeepTheChatModelAndEffortOfTheRequestTheyRepeat", "internal/revisions/control_test.go:TestAnInvestigationConcludesContinuesAndResumesOnlyAfterTheRightFailure", "internal/revisions/fences_test.go:TestARunTakesOneSuccessorWhetherItWasRetriedOrContinued"},

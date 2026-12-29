@@ -110,6 +110,25 @@ func TestRunPanelRunsInstantPanelsWithTheMinInterval(t *testing.T) {
 	}
 }
 
+func TestRunPanelAsksForLogLinesOnALogsPanel(t *testing.T) {
+	t.Parallel()
+	source := &fakeDS{typ: "clickhouse"}
+	r := newRunner(t, nil, inst("ch", source))
+	table := q("B", "SELECT 2")
+	table.Format = "table"
+	p := panel("p", spec.Logs, "ch", q("A", "SELECT 1"), table)
+	if _, err := run(t, r, Request{Dashboard: dash([]spec.Panel{p}), PanelID: "p"}); err != nil {
+		t.Fatal(err)
+	}
+	formats := map[string]string{}
+	for _, c := range source.seen() {
+		formats[c.Text] = c.Format
+	}
+	if formats["SELECT 1"] != "logs" || formats["SELECT 2"] != "table" {
+		t.Errorf("formats = %v", formats)
+	}
+}
+
 func TestRunPanelReadsTheMinStepFromAnIntervalVariable(t *testing.T) {
 	t.Parallel()
 	prom := &fakeDS{typ: "prometheus"}

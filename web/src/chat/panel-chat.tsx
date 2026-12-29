@@ -45,11 +45,13 @@ export function PanelChat({
   chat,
   asks,
   panel,
+  justStarted = false,
 }: {
   chatId: string
   chat: OpenChatData
   asks: boolean
   panel: ChatPanel | null
+  justStarted?: boolean
 }) {
   const queryClient = useQueryClient()
   const { query, messages, readOnly } = useChatMessages(
@@ -140,6 +142,7 @@ export function PanelChat({
             panel={panel}
             state={composerState(chat)}
             size="line"
+            autoFocus={justStarted}
             onSent={openSent}
           />
         </div>

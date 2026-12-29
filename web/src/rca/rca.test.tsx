@@ -171,6 +171,43 @@ describe("RcaPanel", () => {
     expect(api.sent("POST", "/observations/o1/rcas")).toHaveLength(1)
   })
 
+  it("names the sections nobody has written and still publishes", async () => {
+    const text = (id: string, markdown: string) =>
+      fixture(componentSchemas.ObservationBlock, {
+        id,
+        kind: "text",
+        body: { markdown },
+      })
+    const api = fakeApi({
+      "GET /observations/o1/rcas": { rcas: [] },
+      "POST /observations/o1/rcas": created({
+        rca: fixture(componentSchemas.ObservationRCA, { revision: 1 }),
+      }),
+      "GET /observations/o1/rcas/1/public-links": { public_links: [] },
+    })
+    const { result } = panel({
+      blocks: [
+        text(
+          "b1",
+          "## Impact\n\n_Say who was affected, how, and for how long._"
+        ),
+        text("b2", "## Root cause\n\nThe _new_ deploy."),
+        text("b3", "## Follow-ups\n\n_List what to do next._"),
+      ],
+    })
+    const { user } = await result
+
+    expect(
+      await screen.findByText(
+        /Nobody has written these sections yet: Impact, Follow-ups\./
+      )
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Publish revision 1" }))
+    await waitFor(() =>
+      expect(api.sent("POST", "/observations/o1/rcas")).toHaveLength(1)
+    )
+  })
+
   it("names the panel that could not be frozen and shows it", async () => {
     const block = fixture(componentSchemas.ObservationBlock, {
       id: "b0",

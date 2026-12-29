@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, type RefObject } from "react"
 import { ChartLineIcon } from "lucide-react"
 
 import { Checkbox } from "@/components/ui/checkbox"
@@ -18,7 +18,9 @@ export function CommentContext({ text }: { text: string }) {
   )
 }
 
-function AskControls({ ask }: { ask: CommentAsk }) {
+type FieldRef = RefObject<HTMLTextAreaElement | null>
+
+function AskControls({ ask, field }: { ask: CommentAsk; field: FieldRef }) {
   const id = useId()
   return (
     <span
@@ -37,7 +39,7 @@ function AskControls({ ask }: { ask: CommentAsk }) {
         Ask
       </Label>
       {ask.picker.current === null ? null : (
-        <ResponderPicker state={ask.picker} variant="comment" />
+        <ResponderPicker state={ask.picker} field={field} variant="comment" />
       )}
     </span>
   )
@@ -45,14 +47,16 @@ function AskControls({ ask }: { ask: CommentAsk }) {
 
 export function CommentFooter({
   ask,
+  field,
   onlyYou,
 }: {
   ask: CommentAsk | null
+  field: FieldRef
   onlyYou?: boolean | undefined
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1">
-      {ask?.shown === true ? <AskControls ask={ask} /> : null}
+      {ask?.shown === true ? <AskControls ask={ask} field={field} /> : null}
       {ask?.state === "failed" ? (
         <ResponderPicker state={ask.picker} variant="comment" />
       ) : null}

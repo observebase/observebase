@@ -2,6 +2,7 @@ package clickhouse
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 const (
 	variableMaxRows = 10000
+	maxLogLines     = 5000
 	maxResultBytes  = 32 << 20
 )
 
@@ -21,12 +23,12 @@ func (d *Datasource) QueryRange(ctx context.Context, q datasource.Query, r datas
 	if step < time.Second {
 		return nil, datasource.Errorf(datasource.ErrInvalidQuery, "step must be at least 1s")
 	}
+	if q.Format == "table" || q.Format == datasource.FormatLogs {
+		return d.rawQuery(ctx, q, r, step)
+	}
 	rs, lim, unapplied, err := d.run(ctx, q, r, step, d.limits.Tighten(q.Limits))
 	if err != nil {
 		return nil, err
-	}
-	if q.Format == "table" || q.Format == "logs" {
-		return rawFrames(rs, lim, unapplied)
 	}
 	frames := rs.seriesFrames()
 	if len(frames) > lim.MaxSeries {
@@ -40,11 +42,21 @@ func (d *Datasource) QueryRange(ctx context.Context, q datasource.Query, r datas
 }
 
 func (d *Datasource) QueryInstant(ctx context.Context, q datasource.Query, r datasource.TimeRange) ([]datasource.Frame, error) {
-	rs, lim, unapplied, err := d.run(ctx, q, r, max(instantInterval(r), q.MinInterval), d.limits.Tighten(q.Limits))
-	if err != nil {
-		return nil, err
+	return d.rawQuery(ctx, q, r, max(instantInterval(r), q.MinInterval))
+}
+
+func (d *Datasource) rawQuery(ctx context.Context, q datasource.Query, r datasource.TimeRange, interval time.Duration) ([]datasource.Frame, error) {
+	rs, lim, unapplied, err := d.run(ctx, q, r, interval, d.limits.Tighten(q.Limits))
+	var frames []datasource.Frame
+	if err == nil {
+		frames, err = rawFrames(rs, lim, unapplied)
 	}
-	return rawFrames(rs, lim, unapplied)
+	if q.Format == datasource.FormatLogs && errors.Is(err, datasource.ErrLimitExceeded) {
+		if newest, linesErr := d.Lines(ctx, datasource.LinesRequest{Query: q, Range: r, Limit: min(lim.MaxPoints, maxLogLines)}); linesErr == nil {
+			return newest, nil
+		}
+	}
+	return frames, err
 }
 
 func (d *Datasource) VariableValues(ctx context.Context, q datasource.Query, r datasource.TimeRange) ([]string, error) {

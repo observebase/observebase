@@ -73,6 +73,8 @@ type QueryUser struct {
 	Name  string
 }
 
+const FormatLogs = "logs"
+
 type Query struct {
 	Text      string
 	Format    string

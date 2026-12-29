@@ -66,6 +66,68 @@ type ControlProps = {
   zoneControl?: ReactNode
 }
 
+function sameRange(a: TimeRangeValue, b: TimeRangeValue): boolean {
+  return a.from === b.from && a.to === b.to
+}
+
+function QuickRanges({
+  ranges,
+  value,
+  onChoose,
+}: {
+  ranges: readonly QuickRange[]
+  value: TimeRangeValue
+  onChoose: (from: string, to: string) => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Quick ranges"
+      className="grid grid-cols-2 gap-1 sm:flex sm:w-44 sm:shrink-0 sm:flex-col sm:gap-0 sm:border-r sm:pr-2"
+    >
+      {ranges.map((range) => (
+        <Button
+          key={range.label}
+          variant="ghost"
+          size="sm"
+          className="justify-start aria-pressed:bg-muted"
+          aria-pressed={sameRange(range, value)}
+          onClick={() => onChoose(range.from, range.to)}
+        >
+          {range.label}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function SaveDefaultButton({
+  pending,
+  alreadyDefault,
+  onSave,
+}: {
+  pending: boolean
+  alreadyDefault: boolean
+  onSave: () => void
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={pending || alreadyDefault}
+      aria-busy={pending}
+      title={
+        alreadyDefault
+          ? "This is already the dashboard's default range"
+          : "Apply this range and save it as the dashboard's default in a new version"
+      }
+      onClick={onSave}
+    >
+      Save as default
+    </Button>
+  )
+}
+
 export function TimeRangeControl({
   value,
   onChange,
@@ -164,8 +226,7 @@ export function TimeRangeControl({
   const alreadyDefault =
     saveDefault !== undefined &&
     parsed !== undefined &&
-    parsed.from === saveDefault.saved.from &&
-    parsed.to === saveDefault.saved.to
+    sameRange(parsed, saveDefault.saved)
 
   const fieldProblem = (field: DraftField) =>
     shownProblem?.field === field ? shownProblem.message : null
@@ -198,26 +259,7 @@ export function TimeRangeControl({
       >
         <PopoverTitle className="sr-only">Time range</PopoverTitle>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <div
-            role="group"
-            aria-label="Quick ranges"
-            className="grid grid-cols-2 gap-1 sm:flex sm:w-44 sm:shrink-0 sm:flex-col sm:gap-0 sm:border-r sm:pr-2"
-          >
-            {quickRanges.map((range) => (
-              <Button
-                key={range.label}
-                variant="ghost"
-                size="sm"
-                className="justify-start aria-pressed:bg-muted"
-                aria-pressed={
-                  range.from === value.from && range.to === value.to
-                }
-                onClick={() => choose(range.from, range.to)}
-              >
-                {range.label}
-              </Button>
-            ))}
-          </div>
+          <QuickRanges ranges={quickRanges} value={value} onChoose={choose} />
           <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-2">
             <TimeField
               id={fromId}
@@ -256,20 +298,11 @@ export function TimeRangeControl({
             <div className="flex flex-wrap gap-2">
               <Button type="submit">Apply</Button>
               {saveDefault === undefined ? null : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saveDefault.pending || alreadyDefault}
-                  aria-busy={saveDefault.pending}
-                  title={
-                    alreadyDefault
-                      ? "This is already the dashboard's default range"
-                      : "Apply this range and save it as the dashboard's default in a new version"
-                  }
-                  onClick={onSaveDefault}
-                >
-                  Save as default
-                </Button>
+                <SaveDefaultButton
+                  pending={saveDefault.pending}
+                  alreadyDefault={alreadyDefault}
+                  onSave={onSaveDefault}
+                />
               )}
             </div>
           </form>

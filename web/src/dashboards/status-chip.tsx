@@ -134,6 +134,20 @@ function Mark({ mark, status }: { mark: ChipMark; status: LiveStatus }) {
   }
 }
 
+function useConnectionAnnouncement(status: LiveStatus): string {
+  const [seenStatus, setSeenStatus] = useState(status)
+  const [announcement, setAnnouncement] = useState("")
+  if (status !== seenStatus) {
+    setSeenStatus(status)
+    if (status === "reconnecting") {
+      setAnnouncement(reconnectingText)
+    } else if (status === "live" && announcement === reconnectingText) {
+      setAnnouncement("Live updates restored")
+    }
+  }
+  return announcement
+}
+
 export function StatusChip({
   dashboardId,
   version,
@@ -164,17 +178,7 @@ export function StatusChip({
     failing: health.item === null ? 0 : failingQueryCount(health.item),
   })
 
-  const [seenStatus, setSeenStatus] = useState(status)
-  const [announcement, setAnnouncement] = useState("")
-  if (status !== seenStatus) {
-    setSeenStatus(status)
-    if (status === "reconnecting") {
-      setAnnouncement(reconnectingText)
-    } else if (status === "live" && announcement === reconnectingText) {
-      setAnnouncement("Live updates restored")
-    }
-  }
-
+  const announcement = useConnectionAnnouncement(status)
   const shown = pinned ? version : 0
   const focusAt = useLocation({
     select: (location) => location.state.focusVersionButtonAt,

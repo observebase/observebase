@@ -11,6 +11,7 @@ import { createPortal } from "react-dom"
 import { ArrowUpRightIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 import { zonedDateTime } from "@/lib/time"
 
 import { useAnnotationActions } from "./actions"
@@ -247,7 +248,10 @@ function Entry({
   onAct: () => void
 }) {
   const actions = useAnnotationActions()
-  const parts = linkParts(annotation.text, window.location.origin)
+  const parts = withOccurrenceKeys(
+    linkParts(annotation.text, window.location.origin),
+    (part) => part.text
+  )
   return (
     <div className="flex flex-col gap-1">
       <div className="text-muted-foreground tabular-nums">
@@ -258,16 +262,16 @@ function Entry({
         {annotation.dashboard_id === null ? " · Every dashboard" : null}
       </div>
       <p className="text-13 break-words whitespace-pre-wrap">
-        {parts.map((part, i) =>
+        {parts.map(({ key, item: part }) =>
           part.href === undefined ? (
-            <span key={i}>{part.text}</span>
+            <span key={key}>{part.text}</span>
           ) : part.href.startsWith("/") ? (
-            <a key={i} href={part.href} className={textLinkClass}>
+            <a key={key} href={part.href} className={textLinkClass}>
               {part.text}
             </a>
           ) : (
             <a
-              key={i}
+              key={key}
               href={part.href}
               target="_blank"
               rel="noopener noreferrer"

@@ -86,6 +86,7 @@ export function ExportSheet({
   useEffect(() => {
     const root = sheet.current
     if (!root || mode === null) return
+    const { finish } = useExportStore.getState()
     let active = true
     const printing = mode === "print"
     if (printing) window.addEventListener("afterprint", finish)
@@ -106,7 +107,7 @@ export function ExportSheet({
       active = false
       window.removeEventListener("afterprint", finish)
     }
-  }, [finish, mode, imageName, timeoutMs])
+  }, [mode, imageName, timeoutMs])
 
   return (
     <div className="export-sheet min-h-svh bg-chrome px-4 pb-8">

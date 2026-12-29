@@ -93,14 +93,14 @@ function stringList(value: unknown): string[] {
 export function parseAnnotationTags(raw: unknown): string[] | undefined {
   const text = firstText(raw)
   if (text === undefined) return undefined
-  const tags: string[] = []
+  const tags = new Set<string>()
   for (const part of text.split(",")) {
     const tag = part.trim()
-    if (!annotationTagPattern.test(tag) || tags.includes(tag)) continue
-    tags.push(tag)
-    if (tags.length === maxAnnotationTags) break
+    if (!annotationTagPattern.test(tag)) continue
+    tags.add(tag)
+    if (tags.size === maxAnnotationTags) break
   }
-  return tags.length > 0 ? tags : undefined
+  return tags.size > 0 ? [...tags] : undefined
 }
 
 export function validateDashboardSearch(

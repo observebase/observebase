@@ -6,7 +6,7 @@ const maxTags = 10
 const maxQueryLength = 200
 
 export function parseHomeQuery(text: string): HomeSearch {
-  const tag: string[] = []
+  const tags = new Set<string>()
   const words: string[] = []
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const value = word.toLowerCase().startsWith(tagPrefix)
@@ -14,10 +14,11 @@ export function parseHomeQuery(text: string): HomeSearch {
       : undefined
     if (value === undefined || !tagPattern.test(value)) {
       words.push(word)
-    } else if (!tag.includes(value) && tag.length < maxTags) {
-      tag.push(value)
+    } else if (tags.size < maxTags) {
+      tags.add(value)
     }
   }
+  const tag = [...tags]
   const q = words.join(" ").slice(0, maxQueryLength).trim()
   return q === "" ? { tag } : { q, tag }
 }

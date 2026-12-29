@@ -58,6 +58,12 @@ const title = "Who can see this folder"
 
 type Access = "everyone" | "listed" | "admins"
 
+const accessLabels: Record<Access, string> = {
+  everyone: "Everyone, by role",
+  listed: "Only the users and groups below",
+  admins: "Admins only",
+}
+
 function isAccess(value: unknown): value is Access {
   return value === "everyone" || value === "listed" || value === "admins"
 }
@@ -132,6 +138,106 @@ export function FolderAccessCard({
   )
 }
 
+function AccessChoice({
+  access,
+  mayChooseAdminsOnly,
+  disabled,
+  onChoose,
+}: {
+  access: Access
+  mayChooseAdminsOnly: boolean
+  disabled: boolean
+  onChoose: (next: Access) => void
+}) {
+  const offered: Access[] = mayChooseAdminsOnly
+    ? ["everyone", "listed", "admins"]
+    : ["everyone", "listed"]
+  return (
+    <fieldset className="border-b px-4 py-3">
+      <legend className="sr-only">Folder access</legend>
+      <RadioGroup
+        value={access}
+        disabled={disabled}
+        onValueChange={(next) => {
+          if (isAccess(next)) onChoose(next)
+        }}
+      >
+        {offered.map((value) => (
+          <label key={value} className="flex items-start gap-2 text-13">
+            <RadioGroupItem value={value} className="mt-0.5" />
+            <span>{accessLabels[value]}</span>
+          </label>
+        ))}
+      </RadioGroup>
+    </fieldset>
+  )
+}
+
+function ConfirmAccessDialog({
+  confirming,
+  count,
+  problem,
+  pending,
+  onOpenChange,
+  onConfirm,
+}: {
+  confirming: Confirming | null
+  count: number
+  problem: string | null
+  pending: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: (target: Confirming) => void
+}) {
+  const target = confirming ?? "clear"
+  return (
+    <AlertDialog open={confirming !== null} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{confirmTitle(target, count)}</AlertDialogTitle>
+          {confirming === "clear" ? (
+            <AlertDialogDescription>
+              This folder then opens to everyone, by role.
+            </AlertDialogDescription>
+          ) : null}
+        </AlertDialogHeader>
+        {problem !== null ? (
+          <Alert variant="destructive">
+            <AlertDescription>{problem}</AlertDescription>
+          </Alert>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel aria-disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={pending}
+            focusableWhenDisabled
+            aria-busy={pending}
+            onClick={() => onConfirm(target)}
+          >
+            {pending ? (
+              <LoaderCircleIcon
+                aria-hidden="true"
+                className="motion-safe:animate-spin"
+              />
+            ) : null}
+            {confirmAction[target]}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function NobodyListed({ adminsOnly }: { adminsOnly: boolean }) {
+  return (
+    <p role="status" className="border-b px-4 py-3 text-13">
+      {adminsOnly
+        ? "Nobody is listed yet, so this folder is still Admins only."
+        : "Nobody is listed yet, so this folder is still open to everyone, by role."}
+    </p>
+  )
+}
+
 function AccessCard({
   folderId,
   permissions,
@@ -143,7 +249,6 @@ function AccessCard({
 }) {
   const save = useSetFolderPermissions(folderId)
   const { principal } = useRouteContext({ from: "/_authed" })
-  const mayChooseAdminsOnly = roleAtLeast(principal.role, "admin")
   const addInput = useRef<HTMLInputElement>(null)
   const [revealed, setRevealed] = useState(false)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
@@ -214,39 +319,14 @@ function AccessCard({
   return (
     <SettingsCard title={title}>
       {readOnly ? (
-        <p className="border-b px-4 py-3 text-13">
-          {adminsOnly
-            ? "Admins only"
-            : listed
-              ? "Only the users and groups below"
-              : "Everyone, by role"}
-        </p>
+        <p className="border-b px-4 py-3 text-13">{accessLabels[access]}</p>
       ) : (
-        <fieldset className="border-b px-4 py-3">
-          <legend className="sr-only">Folder access</legend>
-          <RadioGroup
-            value={access}
-            disabled={pending}
-            onValueChange={(next) => {
-              if (isAccess(next)) chooseAccess(next)
-            }}
-          >
-            <label className="flex items-start gap-2 text-13">
-              <RadioGroupItem value="everyone" className="mt-0.5" />
-              <span>Everyone, by role</span>
-            </label>
-            <label className="flex items-start gap-2 text-13">
-              <RadioGroupItem value="listed" className="mt-0.5" />
-              <span>Only the users and groups below</span>
-            </label>
-            {mayChooseAdminsOnly ? (
-              <label className="flex items-start gap-2 text-13">
-                <RadioGroupItem value="admins" className="mt-0.5" />
-                <span>Admins only</span>
-              </label>
-            ) : null}
-          </RadioGroup>
-        </fieldset>
+        <AccessChoice
+          access={access}
+          mayChooseAdminsOnly={roleAtLeast(principal.role, "admin")}
+          disabled={pending}
+          onChoose={chooseAccess}
+        />
       )}
       {listed ? (
         <GrantTable
@@ -260,11 +340,7 @@ function AccessCard({
         />
       ) : null}
       {listed && entries.length === 0 ? (
-        <p role="status" className="border-b px-4 py-3 text-13">
-          {permissions.admins_only
-            ? "Nobody is listed yet, so this folder is still Admins only."
-            : "Nobody is listed yet, so this folder is still open to everyone, by role."}
-        </p>
+        <NobodyListed adminsOnly={permissions.admins_only} />
       ) : null}
       {listed && !readOnly ? (
         <AddGrantForm
@@ -281,45 +357,14 @@ function AccessCard({
           </Alert>
         </div>
       ) : null}
-      <AlertDialog open={confirming !== null} onOpenChange={changeConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmTitle(confirming ?? "clear", entries.length)}
-            </AlertDialogTitle>
-            {confirming === "clear" ? (
-              <AlertDialogDescription>
-                This folder then opens to everyone, by role.
-              </AlertDialogDescription>
-            ) : null}
-          </AlertDialogHeader>
-          {problem !== null ? (
-            <Alert variant="destructive">
-              <AlertDescription>{problem}</AlertDescription>
-            </Alert>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel aria-disabled={pending}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={pending}
-              focusableWhenDisabled
-              aria-busy={pending}
-              onClick={() => confirm(confirming ?? "clear")}
-            >
-              {pending ? (
-                <LoaderCircleIcon
-                  aria-hidden="true"
-                  className="motion-safe:animate-spin"
-                />
-              ) : null}
-              {confirmAction[confirming ?? "clear"]}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAccessDialog
+        confirming={confirming}
+        count={entries.length}
+        problem={problem}
+        pending={pending}
+        onOpenChange={changeConfirmOpen}
+        onConfirm={confirm}
+      />
     </SettingsCard>
   )
 }

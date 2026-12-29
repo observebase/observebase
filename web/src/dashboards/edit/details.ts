@@ -20,9 +20,7 @@ export function detailsOf(spec: Dashboard): Details {
   }
 }
 
-export function parseTags(
-  text: string
-): { tags: string[] } | { error: string } {
+function parseTags(text: string): { tags: string[] } | { error: string } {
   const tags = [
     ...new Set(
       text
@@ -45,11 +43,41 @@ export function titleError(title: string): string | null {
   return textError("title", title, lineRule(maxTitleLength))
 }
 
-export function descriptionError(text: string): string | null {
+function descriptionError(text: string): string | null {
   if (length(text) > maxDescriptionLength) {
     return `Use at most ${maxDescriptionLength} characters.`
   }
   return null
+}
+
+export type DetailProblems = Record<keyof Details, string | null>
+
+export function readDetails(
+  title: string,
+  description: string,
+  tagsText: string
+): { details: Details | null; problems: DetailProblems } {
+  const parsed = parseTags(tagsText)
+  const problems = {
+    title: titleError(title),
+    description: descriptionError(description),
+    tags: "error" in parsed ? parsed.error : null,
+  }
+  if (
+    "error" in parsed ||
+    problems.title !== null ||
+    problems.description !== null
+  ) {
+    return { details: null, problems }
+  }
+  return {
+    details: {
+      title: cleanText(title),
+      description: description.trim(),
+      tags: parsed.tags,
+    },
+    problems,
+  }
 }
 
 export function applyDetails(spec: Dashboard, details: Details): Dashboard {

@@ -6,6 +6,7 @@ import { StatusLabel } from "@/components/status-label"
 import { Count } from "@/components/ui/count"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { importedFilter } from "@/health/health-labels"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 import { isOneOf } from "@/lib/parse"
 import { useButtonPaging } from "@/components/use-button-paging"
 
@@ -107,14 +108,16 @@ export function ReportCard({ report, imported, busy }: Props) {
                           </span>
                         ) : null}
                       </span>
-                      {line.reasons.map((reason, index) => (
-                        <span
-                          key={index}
-                          className="text-xs text-muted-foreground"
-                        >
-                          {reason}
-                        </span>
-                      ))}
+                      {withOccurrenceKeys(line.reasons, (reason) => reason).map(
+                        ({ key, item: reason }) => (
+                          <span
+                            key={key}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {reason}
+                          </span>
+                        )
+                      )}
                       {line.paths ? (
                         <span className="font-mono text-11 break-words text-muted-foreground">
                           {line.paths}

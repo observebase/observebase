@@ -73,6 +73,75 @@ export const Route = createFileRoute("/login")({
   component: Login,
 })
 
+function SignInNotice({
+  code,
+  sessionEnded,
+}: {
+  code: string | undefined
+  sessionEnded: boolean
+}) {
+  if (code) {
+    const signInOffOnly = code === "sign_in_off"
+    return (
+      <p
+        role={signInOffOnly ? undefined : "alert"}
+        className={cn(
+          "text-sm text-balance",
+          !signInOffOnly && "text-destructive"
+        )}
+      >
+        {signInMessage(code)}
+      </p>
+    )
+  }
+  return sessionEnded ? (
+    <p role="status" className="text-sm">
+      Your session was ended, so you were signed out. Sign in again to carry on.
+    </p>
+  ) : null
+}
+
+function SignInButtons({
+  action,
+  ssoLabel,
+  ssoOnly,
+  returnTo,
+}: {
+  action: ReturnType<typeof signInAction>
+  ssoLabel: string | undefined
+  ssoOnly: boolean
+  returnTo: string
+}) {
+  const docs = action.kind === "docs"
+  const oneButton = ssoOnly && !docs
+  return (
+    <>
+      {oneButton ? null : (
+        <a
+          href={docs ? action.href : loginHref(returnTo)}
+          className={cn(
+            buttonVariants(docs ? { variant: "outline" } : {}),
+            "w-full"
+          )}
+        >
+          {action.label}
+        </a>
+      )}
+      {ssoLabel === undefined ? null : (
+        <a
+          href={ssoHref(returnTo)}
+          className={cn(
+            buttonVariants(oneButton ? {} : { variant: "outline" }),
+            "w-full"
+          )}
+        >
+          Continue with {ssoLabel}
+        </a>
+      )}
+    </>
+  )
+}
+
 function Login() {
   const { return_to, error } = Route.useSearch()
   const { sessionUnavailable, sessionEnded, options } = Route.useRouteContext()
@@ -87,9 +156,6 @@ function Login() {
       : signInOff
         ? "sign_in_off"
         : undefined)
-  const signInOffOnly = code === "sign_in_off"
-  const action = signInAction(code)
-  const oneButton = ssoOnly === true && action.kind === "sign-in"
   const signInOffered = !sessionUnavailable && !signInOff
 
   useEffect(() => {
@@ -122,51 +188,13 @@ function Login() {
         </p>
         {link === null || signInOffered ? (
           <>
-            {sessionEnded && !code ? (
-              <p role="status" className="text-sm">
-                Your session was ended, so you were signed out. Sign in again to
-                carry on.
-              </p>
-            ) : null}
-            {code ? (
-              <p
-                role={signInOffOnly ? undefined : "alert"}
-                className={cn(
-                  "text-sm text-balance",
-                  !signInOffOnly && "text-destructive"
-                )}
-              >
-                {signInMessage(code)}
-              </p>
-            ) : null}
-            {oneButton ? null : (
-              <a
-                href={
-                  action.kind === "docs"
-                    ? action.href
-                    : loginHref(localPath(return_to))
-                }
-                className={cn(
-                  buttonVariants(
-                    action.kind === "docs" ? { variant: "outline" } : {}
-                  ),
-                  "w-full"
-                )}
-              >
-                {action.label}
-              </a>
-            )}
-            {ssoLabel === undefined ? null : (
-              <a
-                href={ssoHref(localPath(return_to))}
-                className={cn(
-                  buttonVariants(oneButton ? {} : { variant: "outline" }),
-                  "w-full"
-                )}
-              >
-                Continue with {ssoLabel}
-              </a>
-            )}
+            <SignInNotice code={code} sessionEnded={sessionEnded} />
+            <SignInButtons
+              action={signInAction(code)}
+              ssoLabel={ssoLabel}
+              ssoOnly={ssoOnly === true}
+              returnTo={localPath(return_to)}
+            />
           </>
         ) : (
           <LinkSignIn link={link} onSignedIn={signedIn} />

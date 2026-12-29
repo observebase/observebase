@@ -27,10 +27,10 @@ export function pageClass(stacked: boolean) {
 }
 
 const skeletonPanels = [
-  "min-[800px]:col-span-12 row-span-8",
-  "min-[800px]:col-span-6 row-span-4",
-  "min-[800px]:col-span-6 row-span-4",
-  "min-[800px]:col-span-24 row-span-8",
+  { place: "large", span: "min-[800px]:col-span-12 row-span-8" },
+  { place: "small left", span: "min-[800px]:col-span-6 row-span-4" },
+  { place: "small right", span: "min-[800px]:col-span-6 row-span-4" },
+  { place: "full width", span: "min-[800px]:col-span-24 row-span-8" },
 ]
 
 export function DashboardPageSkeleton() {
@@ -54,9 +54,9 @@ export function DashboardPageSkeleton() {
               className="grid grid-cols-1 min-[800px]:grid-cols-24"
               style={{ gridAutoRows: gridRowHeight, gap: gridMargin }}
             >
-              {skeletonPanels.map((span, index) => (
+              {skeletonPanels.map(({ place, span }) => (
                 <Skeleton
-                  key={index}
+                  key={place}
                   className={`${span} animate-none motion-safe:animate-pulse`}
                 />
               ))}

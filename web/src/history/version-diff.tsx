@@ -25,6 +25,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { dashboardVersionQuery } from "@/dashboards/queries"
 import { couldNotLoad } from "@/lib/copy"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 import { cn } from "@/lib/utils"
 
 import {
@@ -228,9 +229,11 @@ function ValueBox({
       )}
     >
       <p className="px-2.5 pt-1.5 text-xs font-medium">{caption}</p>
-      {shown.map((block, index) => (
-        <BlockView key={index} block={block} />
-      ))}
+      {withOccurrenceKeys(shown, (block) => block.label ?? "").map(
+        ({ key, item: block }) => (
+          <BlockView key={key} block={block} />
+        )
+      )}
       {cutAll ? (
         <Button
           variant="ghost"
@@ -359,8 +362,11 @@ function GroupSection({
         {group.label}
       </h3>
       <ul className="divide-y">
-        {group.changes.map((change, index) => (
-          <ChangeRow key={index} change={change} titles={titles} />
+        {withOccurrenceKeys(
+          group.changes,
+          (change) => `${change.op}:${change.field}`
+        ).map(({ key, item: change }) => (
+          <ChangeRow key={key} change={change} titles={titles} />
         ))}
       </ul>
     </section>

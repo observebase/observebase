@@ -6,6 +6,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 
 import {
   kindLabels,
@@ -60,10 +61,13 @@ export function PanelHealthBadge({
       <PopoverContent align="end" className="w-80">
         <PopoverTitle>{title}</PopoverTitle>
         <ul className="flex flex-col gap-1.5">
-          {sortProblems(problems).map((problem, index) => {
+          {withOccurrenceKeys(
+            sortProblems(problems),
+            (problem) => `${problem.kind}:${problemText(problem) ?? ""}`
+          ).map(({ key, item: problem }) => {
             const text = problemText(problem)
             return (
-              <li key={index} className="flex flex-col items-start gap-0.5">
+              <li key={key} className="flex flex-col items-start gap-0.5">
                 <StatusLabel tone={kindTones[problem.kind]}>
                   {kindLabels[problem.kind]}
                 </StatusLabel>

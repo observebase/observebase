@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useId, useMemo, useState } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { LoaderCircleIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -49,7 +49,13 @@ export default function SpecJsonEditor({
   const [text, setText] = useState(() => formatSpec(spec))
   const [note, setNote] = useState("")
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [reloading, setReloading] = useState(false)
+  const fetchLatest = useMutation({
+    mutationFn: () =>
+      queryClient.query({
+        ...latestDashboardQuery(queryClient, dashboardId),
+        staleTime: 0,
+      }),
+  })
   const result = useMemo(
     () =>
       validate === undefined
@@ -59,11 +65,12 @@ export default function SpecJsonEditor({
   )
   const dirty = text !== formatSpec(base.spec)
   const titles = useMemo(() => panelTitles(base.spec), [base.spec])
-  const pending = save.isPending || reloading
+  const pending = save.isPending || fetchLatest.isPending
 
-  useEffect(() => {
-    onDirtyChange(dirty)
-  }, [dirty, onDirtyChange])
+  function changeText(next: string) {
+    setText(next)
+    onDirtyChange(next !== formatSpec(base.spec))
+  }
 
   let summary = "Checking the JSON."
   if (result?.kind === "unchanged") summary = "No changes"
@@ -92,22 +99,18 @@ export default function SpecJsonEditor({
     )
   }
 
-  async function reload() {
-    setReloading(true)
-    try {
-      const latest = await queryClient.query({
-        ...latestDashboardQuery(queryClient, dashboardId),
-        staleTime: 0,
-      })
-      const latestSpec = asDashboardSpec(latest.version.spec)
-      setBase({ spec: latestSpec, version: latest.version.version })
-      setText(formatSpec(latestSpec))
-      setProblem(null)
-    } catch (failure) {
-      setProblem(saveProblemFrom(failure, rejectedHeading))
-    } finally {
-      setReloading(false)
-    }
+  function reload() {
+    fetchLatest.mutate(undefined, {
+      onSuccess: (latest) => {
+        const latestSpec = asDashboardSpec(latest.version.spec)
+        setBase({ spec: latestSpec, version: latest.version.version })
+        setText(formatSpec(latestSpec))
+        onDirtyChange(false)
+        setProblem(null)
+      },
+      onError: (failure) =>
+        setProblem(saveProblemFrom(failure, rejectedHeading)),
+    })
   }
 
   return (
@@ -124,7 +127,7 @@ export default function SpecJsonEditor({
         ) : null}
         <JsonEditor
           value={text}
-          onChange={setText}
+          onChange={changeText}
           readOnly={pending}
           ariaLabel="Dashboard Spec JSON"
         />
@@ -133,7 +136,7 @@ export default function SpecJsonEditor({
             conflicts={problem.conflicts}
             titles={titles}
             latest={problem.latest}
-            onReload={() => void reload()}
+            onReload={reload}
           />
         ) : null}
         {problem?.kind === "invalid" ? (
@@ -173,7 +176,7 @@ export default function SpecJsonEditor({
           variant="outline"
           disabled={pending || !dirty}
           onClick={() => {
-            setText(formatSpec(base.spec))
+            changeText(formatSpec(base.spec))
             setProblem(null)
           }}
         >

@@ -101,9 +101,8 @@ export function datasourcesInScope<T extends { uid: string }>(
   all: readonly T[]
 ): T[] {
   if (draft.datasourceUids.length === 0) return [...all]
-  return all.filter((datasource) =>
-    draft.datasourceUids.includes(datasource.uid)
-  )
+  const uids = new Set(draft.datasourceUids)
+  return all.filter((datasource) => uids.has(datasource.uid))
 }
 
 function isHealthy(

@@ -229,12 +229,12 @@ export function MoreMenu({
               href={docsPageUrl("use/dashboards-as-code")}
               target="_blank"
               rel="noreferrer"
-            />
+            >
+              <BookOpenIcon aria-hidden="true" />
+              Dashboards as code
+            </a>
           }
-        >
-          <BookOpenIcon aria-hidden="true" />
-          Dashboards as code
-        </DropdownMenuItem>
+        />
       </Submenu>
       {mayDelete ? (
         <>

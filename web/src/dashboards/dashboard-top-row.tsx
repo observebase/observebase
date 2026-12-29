@@ -181,14 +181,14 @@ function useToolsStep(
     const observer = new ResizeObserver(settle)
     const observed = new Set<Element>()
     observeNewItems.current = () => {
-      const present = [
+      const present = new Set<Element>([
         row,
         ...crumbs.children,
         ...group.children,
         ...items.children,
-      ]
+      ])
       for (const item of observed) {
-        if (present.includes(item)) continue
+        if (present.has(item)) continue
         observer.unobserve(item)
         observed.delete(item)
       }
@@ -299,8 +299,9 @@ export function DashboardTopRow({
   )
   const lastStep = step === stepCount(movable) - 1
   const wraps = lastStep && !narrow
+  const movedKeys = new Set(moved)
   const movedTools: MovedTool[] = tools.flatMap((tool) =>
-    "menu" in tool && moved.includes(tool.key)
+    "menu" in tool && movedKeys.has(tool.key)
       ? [{ key: tool.key, item: tool.menu }]
       : []
   )

@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 import { cn } from "@/lib/utils"
 
 import {
@@ -99,17 +100,19 @@ function PatternRows({ patterns }: { patterns: LogsSnapshot["patterns"] }) {
 function LineRows({ lines }: { lines: LogsSnapshot["lines"] }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0">
-      {lines.map((line, index) => (
-        <li
-          key={`${line.at}-${index}`}
-          className="flex items-center gap-2.5 px-3 py-[5px] font-mono text-xs"
-        >
-          <span className="flex-none text-muted-foreground">
-            {lineTime(line.at)}
-          </span>
-          <span className="min-w-0 flex-1 truncate">{line.text}</span>
-        </li>
-      ))}
+      {withOccurrenceKeys(lines, (line) => line.at).map(
+        ({ key, item: line }) => (
+          <li
+            key={key}
+            className="flex items-center gap-2.5 px-3 py-[5px] font-mono text-xs"
+          >
+            <span className="flex-none text-muted-foreground">
+              {lineTime(line.at)}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{line.text}</span>
+          </li>
+        )
+      )}
     </ul>
   )
 }

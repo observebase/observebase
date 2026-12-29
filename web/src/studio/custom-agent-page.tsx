@@ -1,14 +1,6 @@
 import { Link } from "@tanstack/react-router"
-import {
-  ArrowLeftIcon,
-  PanelRightIcon,
-  PauseIcon,
-  PlayIcon,
-  SlidersHorizontalIcon,
-} from "lucide-react"
-import { toast } from "sonner"
+import { ArrowLeftIcon, SlidersHorizontalIcon } from "lucide-react"
 
-import { problemText } from "@/api/errors"
 import type { AskedAbout } from "@/chat/conversation-body"
 import { OpenThread } from "@/chat/thread/open-thread"
 import { OpenThreadList } from "@/chat/thread/open-thread-list"
@@ -17,11 +9,15 @@ import {
   useThreadListEndsWith,
 } from "@/chat/thread/thread-list-store"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
-import type { PanelToggle } from "@/chat/thread/thread-view"
+import { PanelItem, type PanelToggle } from "@/chat/thread/thread-menu"
+import {
+  ChatThreadsButton,
+  ChatThreadsItem,
+} from "@/chat/thread/threads-button"
 import { WakeCard } from "@/chat/thread/wake-card"
 import { rightPanelMin } from "@/components/dock/panel-width"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { Count } from "@/components/ui/count"
+import { buttonVariants } from "@/components/ui/button"
+import { DropdownMenuLinkItem } from "@/components/ui/dropdown-menu"
 import { useFeedKeeper } from "@/lib/feed-place"
 import { cn } from "@/lib/utils"
 import { TopRowActions } from "@/shell/top-row-actions"
@@ -33,16 +29,15 @@ import { AgentDeleted } from "./agent-deleted"
 import { AskAboutRun } from "./ask-about-run"
 import { useAgentObservation } from "./agent-observation-panel"
 import {
-  customAgentProblems,
   isWholeAgent,
-  usePauseCustomAgent,
-  useResumeCustomAgent,
+  useShownAgentChat,
   type CustomAgent,
   type CustomAgentSummary,
 } from "./queries"
 import { RunNowButton } from "./run-now-button"
 import { CustomAgentGate } from "./custom-agent-gate"
-import { DeleteAgentMenu } from "./delete-agent"
+import { AgentMenu } from "./agent-menu"
+import { PauseOrResume } from "./pause-or-resume"
 import {
   customAgentStateText,
   customAgentTone,
@@ -57,9 +52,6 @@ const dotClass = {
   running: "bg-primary",
   none: "bg-muted-foreground",
 } as const
-
-const panelLabelWhenRoomy = "@max-[40rem]/top:sr-only"
-const panelIconWhenTight = "@max-[40rem]/top:min-w-8 @max-[40rem]/top:px-1.5"
 
 function StateDot({ state }: { state: CustomAgent["state"] }) {
   const text = customAgentStateText[state]
@@ -76,42 +68,6 @@ function StateDot({ state }: { state: CustomAgent["state"] }) {
   )
 }
 
-function PauseOrResume({ agent }: { agent: CustomAgentSummary }) {
-  const pause = usePauseCustomAgent()
-  const resume = useResumeCustomAgent()
-  const fail = (error: unknown) =>
-    toast.error(problemText(error, customAgentProblems))
-  if (mayDo(agent, "pause")) {
-    return (
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Pause"
-        title="Pause"
-        disabled={pause.isPending}
-        onClick={() => pause.mutate(agent.id, { onError: fail })}
-      >
-        <PauseIcon aria-hidden="true" />
-      </Button>
-    )
-  }
-  if (mayDo(agent, "resume")) {
-    return (
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Resume"
-        title="Resume"
-        disabled={resume.isPending}
-        onClick={() => resume.mutate(agent.id, { onError: fail })}
-      >
-        <PlayIcon aria-hidden="true" />
-      </Button>
-    )
-  }
-  return null
-}
-
 function AgentTopBar({
   agent,
   panel,
@@ -119,8 +75,9 @@ function AgentTopBar({
   agent: CustomAgent | CustomAgentSummary
   panel: PanelToggle | undefined
 }) {
-  const whole = isWholeAgent(agent)
-  const deleted = whole && agent.deleted_at !== undefined
+  const { deleted, chatId } = useShownAgentChat(agent)
+  const hasSetup = isWholeAgent(agent) && !deleted
+  const hasMenu = panel !== undefined || hasSetup || mayDo(agent, "delete")
   return (
     <>
       <TopRowLead>
@@ -142,39 +99,29 @@ function AgentTopBar({
         {deleted ? null : <StateDot state={agent.state} />}
       </TopRowTitle>
       <TopRowActions>
-        {deleted || !whole ? null : (
-          <Link
-            to="/agents/custom/$customAgentId/setup"
-            params={{ customAgentId: agent.id }}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "narrow:w-8 narrow:px-0"
-            )}
-          >
-            <SlidersHorizontalIcon aria-hidden="true" />
-            <span className="narrow:sr-only">Setup</span>
-          </Link>
-        )}
         <PauseOrResume agent={agent} />
         {mayDo(agent, "run") ? <RunNowButton agent={agent} /> : null}
-        {panel === undefined ? null : (
-          <Button
-            type="button"
-            variant="outline"
-            aria-pressed={panel.shown}
-            aria-label={`${panel.label} panel, ${panel.shown ? "shown" : "hidden"}`}
-            title={panel.label}
-            className={cn(panelIconWhenTight, panel.shown && "bg-muted")}
-            onClick={panel.onToggle}
-          >
-            <PanelRightIcon aria-hidden="true" />
-            <span className={panelLabelWhenRoomy}>{panel.label}</span>
-            {panel.count ? (
-              <Count value={panel.count} className="narrow:hidden" />
+        {hasMenu ? (
+          <AgentMenu agent={agent} waiting={panel?.count ?? 0}>
+            {panel === undefined ? null : <PanelItem panel={panel} />}
+            {chatId == null ? null : <ChatThreadsItem chatId={chatId} />}
+            {hasSetup ? (
+              <DropdownMenuLinkItem
+                render={
+                  <Link
+                    to="/agents/custom/$customAgentId/setup"
+                    params={{ customAgentId: agent.id }}
+                  />
+                }
+              >
+                <SlidersHorizontalIcon aria-hidden="true" />
+                Setup
+              </DropdownMenuLinkItem>
             ) : null}
-          </Button>
+          </AgentMenu>
+        ) : chatId == null ? null : (
+          <ChatThreadsButton chatId={chatId} />
         )}
-        {mayDo(agent, "delete") ? <DeleteAgentMenu agent={agent} /> : null}
       </TopRowActions>
     </>
   )
@@ -214,22 +161,24 @@ export function CustomAgentPage({
     return (
       <>
         {chatShown ? <AgentTopBar agent={agent} panel={toggle} /> : null}
-        {whole?.deleted_at !== undefined ? (
-          <AgentDeleted kept />
-        ) : chatShown ? (
-          <h1 className="sr-only narrow:not-sr-only narrow:px-4 narrow:text-xl/8 narrow:font-semibold">
-            {agent.name}
-          </h1>
-        ) : null}
-        {chatShown ? (
-          <AgentChat
-            agent={agent}
-            message={message}
-            about={about}
-            openThreadId={threadId}
-            place={feedPlace}
-          />
-        ) : null}
+        <div className="flex min-h-full flex-col empty:hidden">
+          {whole?.deleted_at !== undefined ? (
+            <AgentDeleted kept />
+          ) : chatShown ? (
+            <h1 className="sr-only narrow:not-sr-only narrow:px-4 narrow:text-xl/8 narrow:font-semibold">
+              {agent.name}
+            </h1>
+          ) : null}
+          {chatShown ? (
+            <AgentChat
+              agent={agent}
+              message={message}
+              about={about}
+              openThreadId={threadId}
+              place={feedPlace}
+            />
+          ) : null}
+        </div>
         {thread === null ? null : (
           <OpenThread
             {...thread}

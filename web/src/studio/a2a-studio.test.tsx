@@ -7,6 +7,7 @@ import { fixture } from "@/test/api-fixtures"
 import { chatMessages } from "@/test/chat-messages"
 import { pageOf } from "@/test/paged"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
+import { openMenu, pickAction } from "@/test/menus"
 
 import type { CustomAgent } from "./queries"
 
@@ -326,7 +327,7 @@ describe("A2A agents in Agent Studio", () => {
 
 describe("A2A agent page", () => {
   it("opens as the agent's chat with no box to ask it", async () => {
-    app(`/agents/custom/${agentId}`, {
+    const { user } = app(`/agents/custom/${agentId}`, {
       [`GET /custom-agents/${agentId}`]: a2aAgent({ chat_id: "c1" }),
       "POST /chats": fixture(componentSchemas.Chat, {
         id: "c2",
@@ -343,7 +344,8 @@ describe("A2A agent page", () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole("tab")).toBeNull()
     expect(screen.queryByRole("textbox")).toBeNull()
-    expect(screen.getByRole("link", { name: "Setup" })).toHaveAttribute(
+    await openMenu(user)
+    expect(screen.getByRole("menuitem", { name: "Setup" })).toHaveAttribute(
       "href",
       `/agents/custom/${agentId}/setup`
     )
@@ -362,7 +364,7 @@ describe("A2A agent page", () => {
     ).toBeInTheDocument()
     expect(screen.getByText("Proposed for a user to apply")).toBeInTheDocument()
     expect(screen.queryByText("Instructions")).toBeNull()
-    await user.click(screen.getByRole("button", { name: "Edit" }))
+    await pickAction(user, "Edit")
     const panel = await screen.findByRole("complementary", {
       name: "Edit Incident bot",
     })
@@ -384,7 +386,7 @@ describe("A2A agent page", () => {
       [`GET /custom-agents/${agentId}`]: a2aAgent(),
       [`PATCH /custom-agents/${agentId}`]: problem(422, "a2a_secret_needed"),
     })
-    await user.click(await screen.findByRole("button", { name: "Edit" }))
+    await pickAction(user, "Edit")
     const panel = await screen.findByRole("complementary", {
       name: "Edit Incident bot",
     })

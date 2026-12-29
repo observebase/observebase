@@ -1,15 +1,13 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useRouteContext } from "@tanstack/react-router"
-import { BotIcon, FileIcon, PauseIcon, PlayIcon } from "lucide-react"
-import { toast } from "sonner"
+import { BotIcon, FileIcon, PencilIcon } from "lucide-react"
 
 import { RunWaitSelect } from "@/agents/run-wait-select"
-import { problemText } from "@/api/errors"
 import { AuthorMark } from "@/components/author-mark"
 import { RelativeTime } from "@/components/relative-time"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { datasourcesQuery } from "@/datasources/queries"
 import { foldersQuery } from "@/folders/queries"
 import { markOfAuthor } from "@/lib/author"
@@ -23,12 +21,7 @@ import {
   topRowTitleClass,
 } from "@/shell/top-row-title"
 
-import {
-  customAgentProblems,
-  usePauseCustomAgent,
-  useResumeCustomAgent,
-  type CustomAgent,
-} from "./queries"
+import { type CustomAgent } from "./queries"
 import {
   authKindText,
   roleText,
@@ -36,7 +29,7 @@ import {
   type A2AConnection,
 } from "./a2a"
 import { A2ACardSummary } from "./a2a-card"
-import { EditA2AButton } from "./a2a-edit"
+import { EditA2APanel } from "./a2a-edit"
 import { ModifyButton, type ModifyRequest } from "./modify-panel"
 import { RunNowButton } from "./run-now-button"
 import { AgentHistory } from "./agent-history"
@@ -44,7 +37,8 @@ import { AgentDeleted } from "./agent-deleted"
 import { CustomAgentGate } from "./custom-agent-gate"
 import { spentShare } from "@/agents/agent-rows"
 
-import { DeleteAgentMenu } from "./delete-agent"
+import { AgentMenu } from "./agent-menu"
+import { PauseOrResume } from "./pause-or-resume"
 import { Card, CardRow, Muted, Section } from "./section"
 import {
   mayDo,
@@ -74,37 +68,36 @@ function Chips({
   ))
 }
 
-function A2AActions({ agent }: { agent: CustomAgent }) {
-  const pause = usePauseCustomAgent()
-  const resume = useResumeCustomAgent()
-  const fail = (error: unknown) =>
-    toast.error(problemText(error, customAgentProblems))
+function A2AActions({
+  agent,
+  a2a,
+}: {
+  agent: CustomAgent
+  a2a: A2AConnection
+}) {
+  const menu = useRef<HTMLButtonElement>(null)
+  const [editing, setEditing] = useState(false)
   return (
     <>
       <CustomAgentStatus state={agent.state} />
-      {mayDo(agent, "update") ? <EditA2AButton agent={agent} /> : null}
-      {mayDo(agent, "pause") ? (
-        <Button
-          variant="outline"
-          disabled={pause.isPending}
-          onClick={() => pause.mutate(agent.id, { onError: fail })}
-        >
-          <PauseIcon aria-hidden="true" />
-          Pause
-        </Button>
-      ) : null}
-      {mayDo(agent, "resume") ? (
-        <Button
-          variant="outline"
-          disabled={resume.isPending}
-          onClick={() => resume.mutate(agent.id, { onError: fail })}
-        >
-          <PlayIcon aria-hidden="true" />
-          Resume
-        </Button>
-      ) : null}
+      <PauseOrResume agent={agent} />
       {mayDo(agent, "run") ? <RunNowButton agent={agent} /> : null}
-      {mayDo(agent, "delete") ? <DeleteAgentMenu agent={agent} /> : null}
+      <AgentMenu agent={agent} trigger={menu}>
+        {mayDo(agent, "update") ? (
+          <DropdownMenuItem onClick={() => setEditing(true)}>
+            <PencilIcon aria-hidden="true" />
+            Edit
+          </DropdownMenuItem>
+        ) : null}
+      </AgentMenu>
+      {editing ? (
+        <EditA2APanel
+          agent={agent}
+          a2a={a2a}
+          onClose={() => setEditing(false)}
+          trigger={menu}
+        />
+      ) : null}
     </>
   )
 }
@@ -127,7 +120,7 @@ function ScopedActions({
           onRequestChange={onModifyChange}
         />
       ) : null}
-      {mayDo(agent, "delete") ? <DeleteAgentMenu agent={agent} /> : null}
+      <AgentMenu agent={agent} />
     </>
   )
 }
@@ -354,7 +347,7 @@ function SetupBody({ agent }: { agent: CustomAgent }) {
             onModifyChange={setModify}
           />
         ) : (
-          <A2AActions agent={agent} />
+          <A2AActions agent={agent} a2a={agent.a2a} />
         )}
       </TopRowActions>
       {agent.a2a === null ? (

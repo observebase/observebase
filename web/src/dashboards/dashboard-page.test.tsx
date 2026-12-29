@@ -22,6 +22,7 @@ import { useCanvasTool } from "./canvas-tools"
 import { useLayoutStore } from "./edit/layout-store"
 import { useRowStore } from "./rows/row-store"
 import { pageOf } from "@/test/paged"
+import { pickFromSubmenu } from "@/test/menus"
 
 const spec: Dashboard = {
   specVersion: "0",
@@ -232,7 +233,7 @@ describe("the dashboard page", () => {
       within(menu).queryByRole("menuitem", { name: /Edit details/ })
     ).toBeNull()
     expect(
-      within(menu).getByRole("menuitem", { name: "Export spec JSON" })
+      within(menu).getByRole("menuitem", { name: "Export" })
     ).toBeInTheDocument()
     await user.keyboard("{Escape}")
     await panelMenu(user, "Errors in prod")
@@ -565,7 +566,7 @@ describe("the More menu", () => {
     const { server, user } = open({
       routes: { "POST /dashboards/{id}/versions": saved(4, "Edited") },
     })
-    await more(user, "Edit Spec JSON")
+    await pickFromSubmenu(user, "Code", "Edit Spec JSON")
     await screen.findByRole("textbox", { name: "Dashboard Spec JSON" })
     await setEditorText("Dashboard Spec JSON", "{")
     expect(await screen.findByText("Fix the JSON to save.")).toBeInTheDocument()
@@ -588,14 +589,11 @@ describe("the More menu", () => {
 
   it("enters TV mode and changes chart hover in the address", async () => {
     const { user, router } = open()
-    await user.click(await screen.findByRole("button", { name: /^More/ }))
-    await user.click(
-      await screen.findByRole("menuitemradio", { name: "Shared crosshair" })
-    )
+    await pickFromSubmenu(user, "Display", "Shared crosshair", "menuitemradio")
     await waitFor(() =>
       expect(router.state.location.search).toHaveProperty("cursor")
     )
-    await more(user, "TV mode")
+    await pickFromSubmenu(user, "Display", "TV mode")
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Checkout" })).toBeNull()
     )

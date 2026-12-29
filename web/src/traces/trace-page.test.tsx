@@ -15,6 +15,7 @@ import {
 import { frame, num, other, str, t0 } from "@/test/panel-frames"
 import { panelData, stubLayout } from "@/test/panel-render"
 import { pageOf } from "@/test/paged"
+import { pickAction } from "@/test/menus"
 
 function status(patch: Partially<DatasourceStatus>): DatasourceStatus {
   return fixture(componentSchemas.DatasourceStatus, {
@@ -354,7 +355,7 @@ describe("trace page", () => {
     )
     const { user } = openTrace(`/t/${traceId}?ds=tempo`)
     await screen.findByRole("tree")
-    await user.click(screen.getByRole("button", { name: "Download JSON" }))
+    await pickAction(user, "Download JSON")
     expect(click).toHaveBeenCalled()
   })
 })

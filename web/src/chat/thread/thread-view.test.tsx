@@ -29,6 +29,7 @@ import {
   renderSignedIn,
   type SentRequest,
 } from "@/test/signed-in"
+import { openMenu, pickAction } from "@/test/menus"
 
 import { useRunTarget } from "../run-panel/run-target"
 import { OpenThread } from "./open-thread"
@@ -88,7 +89,7 @@ const besideTheChat: ThreadPlacement = {
   at: "beside",
   foldsSidebar: false,
   canSwitch: true,
-  trace: { beside: false, foldsSidebar: false },
+  trace: { beside: false, foldsSidebar: false, insteadOfThread: false },
 }
 
 function pane(props: Partial<ComponentProps<typeof OpenThread>> = {}) {
@@ -180,7 +181,7 @@ describe("thread in the right pane", () => {
     fakeApi(routes(request()))
     const { user } = await renderSignedIn(pane())
     await user.click(await screen.findByRole("button", { name: runLine }))
-    const panel = await screen.findByRole("complementary", { name: "Run" })
+    const panel = await screen.findByRole("complementary", { name: /^Run:/ })
     expect(await within(panel).findByLabelText("Run summary")).toBeVisible()
     expect(
       within(panel).getByRole("tab", { name: /^Trace/, selected: true })
@@ -193,16 +194,16 @@ describe("thread in the right pane", () => {
       pane({
         placement: {
           ...besideTheChat,
-          trace: { beside: true, foldsSidebar: false },
+          trace: { beside: true, foldsSidebar: false, insteadOfThread: false },
         },
       })
     )
     await user.click(await screen.findByRole("button", { name: runLine }))
-    const panel = await screen.findByRole("complementary", { name: "Run" })
+    const panel = await screen.findByRole("complementary", { name: /^Run:/ })
     expect(await within(panel).findByLabelText("Run summary")).toBeVisible()
     await user.click(within(panel).getByRole("button", { name: "Close" }))
     await waitFor(() =>
-      expect(screen.queryByRole("complementary", { name: "Run" })).toBeNull()
+      expect(screen.queryByRole("complementary", { name: /^Run:/ })).toBeNull()
     )
   })
 
@@ -391,9 +392,12 @@ describe("thread in the right pane", () => {
     fakeApi(routes(request()))
     const onClose = vi.fn()
     const { user } = await renderSignedIn(pane({ onClose }))
+    await openMenu(user, "Thread menu")
     expect(
-      await screen.findByRole("link", { name: "Open as a page" })
+      screen.getByRole("menuitem", { name: "Open as a page" })
     ).toHaveAttribute("href", "/chats/c1/t/m1?view=page")
+    await user.keyboard("{Escape}")
+    expect(onClose).not.toHaveBeenCalled()
     await user.click(screen.getByRole("button", { name: "Close thread" }))
     expect(onClose).toHaveBeenCalledOnce()
     await user.click(screen.getByRole("textbox", { name: "Message" }))
@@ -417,9 +421,10 @@ describe("thread in the right pane", () => {
     ],
   ] as const)("opens as a page from %j", async (from, href) => {
     fakeApi(routes(request()))
-    await renderSignedIn(pane({ place: from }))
+    const { user } = await renderSignedIn(pane({ place: from }))
+    await openMenu(user, "Thread menu")
     expect(
-      await screen.findByRole("link", { name: "Open as a page" })
+      screen.getByRole("menuitem", { name: "Open as a page" })
     ).toHaveAttribute("href", href)
   })
 
@@ -448,7 +453,7 @@ describe("thread in the right pane", () => {
     const cite = await screen.findByRole("button", { name: /^Evidence 1/ })
     await user.click(cite)
     const panel = within(
-      await screen.findByRole("complementary", { name: "Run" })
+      await screen.findByRole("complementary", { name: /^Run:/ })
     )
     expect(
       await panel.findByRole("tab", { name: /^Evidence/, selected: true })
@@ -485,7 +490,7 @@ describe("thread in the centre", () => {
     ).toBeVisible()
     expect(screen.getByText(/^Run at \d\d:\d\d · Investigation$/)).toBeVisible()
     await user.click(await screen.findByRole("button", { name: runLine }))
-    expect(onOpenTrace).toHaveBeenCalledWith("r1")
+    expect(onOpenTrace).toHaveBeenCalledWith("r1", expect.any(String))
   })
 
   it("copies the link of the thread from its first message", async () => {
@@ -723,9 +728,7 @@ describe("thread in the centre", () => {
         />
       </Hosts>
     )
-    await user.click(
-      await screen.findByRole("button", { name: "Observation panel, shown" })
-    )
+    await pickAction(user, "Hide observation", "Thread menu")
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
@@ -733,7 +736,7 @@ describe("thread in the centre", () => {
     fakeApi(routes(request()))
     await renderSignedIn(centre())
     await screen.findByRole("heading", { level: 1 })
-    expect(screen.queryByRole("button", { name: /panel, / })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Thread menu" })).toBeNull()
   })
 
   it("shows the replies of a private chat's thread", async () => {
@@ -1173,7 +1176,7 @@ describe("thread in the centre", () => {
         }
       )
     )
-    expect(onOpenTrace).toHaveBeenLastCalledWith("r1")
+    expect(onOpenTrace).toHaveBeenLastCalledWith("r1", expect.any(String))
     expect(useRunTarget.getState().target).toEqual({
       id: "r1",
       evidenceId: "evidence-1",

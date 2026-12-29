@@ -17,7 +17,7 @@ import {
 import { A2AFormFields } from "./a2a-form"
 import { useChangeA2AAgent, type CustomAgent } from "./queries"
 
-function EditPanel({
+export function EditA2APanel({
   agent,
   a2a,
   onClose,
@@ -101,26 +101,5 @@ function EditPanel({
         </label>
       </A2AFormFields>
     </SidePanel>
-  )
-}
-
-export function EditA2AButton({ agent }: { agent: CustomAgent }) {
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
-  if (agent.a2a === null) return null
-  return (
-    <>
-      <Button ref={trigger} variant="outline" onClick={() => setOpen(true)}>
-        Edit
-      </Button>
-      {open ? (
-        <EditPanel
-          agent={agent}
-          a2a={agent.a2a}
-          onClose={() => setOpen(false)}
-          trigger={trigger}
-        />
-      ) : null}
-    </>
   )
 }

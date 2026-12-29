@@ -306,6 +306,7 @@ function AgentPart({
     <div className={cn(arrived && arrivingClass)}>
       <RecordedAnswer
         finding={request.finding}
+        from="from your question"
         request={request}
         at={{
           ...placeInChat(request.chat_id, undefined, subject),
@@ -443,7 +444,7 @@ function AskThread({
       </div>
       <div
         className={cn(
-          "flex min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_transparent] flex-col overflow-y-auto",
+          "flex min-h-0 flex-col overflow-y-auto",
           sized ? "flex-auto" : "max-h-[min(28rem,60vh)]"
         )}
       >

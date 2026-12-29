@@ -68,9 +68,11 @@ export function useRoomClaims(): readonly RoomClaim[] {
   return useSyncExternalStore(subscribe, () => latestFirst)
 }
 
-export function openPanelMins(exceptKind: string): readonly number[] {
+export function openPanelMins(
+  exceptKinds: readonly string[]
+): readonly number[] {
   return latestFirst
-    .filter(({ kind }) => kind !== exceptKind)
+    .filter(({ kind }) => kind === undefined || !exceptKinds.includes(kind))
     .map(({ min }) => min)
 }
 

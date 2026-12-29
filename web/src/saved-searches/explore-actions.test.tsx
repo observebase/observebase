@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { ActionsHostContext } from "@/shell/top-row-actions"
 import { fixture } from "@/test/api-fixtures"
+import { openMenu, pickAction } from "@/test/menus"
 import { problem, renderPage, type Routes } from "@/test/web-app"
 
 import type { SearchDraft } from "./draft"
@@ -104,13 +105,6 @@ function renderActions(routes: Routes = {}, saveBlocked?: string) {
   )
 }
 
-function phone(matches: boolean) {
-  const real = window.matchMedia.bind(window)
-  vi.spyOn(window, "matchMedia").mockImplementation((query) =>
-    Object.defineProperty(real(query), "matches", { value: matches })
-  )
-}
-
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -121,7 +115,7 @@ describe("Save search", () => {
     const { user, calls } = renderActions({
       "POST /saved-searches": savedSearch("s2", '{app="cart"} |= "error"'),
     })
-    await user.click(await screen.findByRole("button", { name: "Save search" }))
+    await pickAction(user, "Save search")
     const dialog = await screen.findByRole("dialog", { name: "Save search" })
     expect(within(dialog).getByLabelText("Title")).toHaveValue(
       '{app="cart"} |= "error"'
@@ -148,7 +142,7 @@ describe("Save search", () => {
     const { user, calls } = renderActions({
       "POST /saved-searches": savedSearch("s2", "Cart errors"),
     })
-    await user.click(await screen.findByRole("button", { name: "Save search" }))
+    await pickAction(user, "Save search")
     const dialog = await screen.findByRole("dialog")
     const title = within(dialog).getByLabelText("Title")
     await user.clear(title)
@@ -177,7 +171,7 @@ describe("Save search", () => {
     const { user } = renderActions({
       "POST /saved-searches": problem(400, "invalid", "Query too long"),
     })
-    await user.click(await screen.findByRole("button", { name: "Save search" }))
+    await pickAction(user, "Save search")
     const dialog = await screen.findByRole("dialog")
     await waitFor(() => {
       expect(within(dialog).getByRole("combobox")).toHaveTextContent(
@@ -195,78 +189,19 @@ describe("Save search", () => {
   })
 
   it("disables saving with the reason", async () => {
-    renderActions({}, "You cannot create in any folder.")
-    const save = await screen.findByRole("button", { name: "Save search" })
-    expect(save).toBeDisabled()
+    const { user } = renderActions({}, "You cannot create in any folder.")
+    await openMenu(user)
+    const save = await screen.findByRole("menuitem", { name: "Save search" })
+    expect(save).toHaveAttribute("aria-disabled", "true")
     expect(save).toHaveAttribute("title", "You cannot create in any folder.")
   })
 })
 
 describe("Explore actions", () => {
-  it("opens a saved search from the saved searches list", async () => {
+  it("keeps the saved searches, the save and the link in one menu", async () => {
     const { user, router } = renderActions()
     const before = useSavedOpens.getState().count
-    await user.click(
-      await screen.findByRole("button", { name: "Show saved searches" })
-    )
-    await user.click(
-      await screen.findByRole("option", { name: /Checkout errors/ })
-    )
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/logs/loki")
-    })
-    expect(router.state.location.search).toMatchObject({
-      saved: "s1",
-      from: "now-1h",
-    })
-    expect(useSavedOpens.getState().count).toBe(before + 1)
-    await waitFor(() => {
-      expect(
-        screen.getByRole("combobox", { name: "Saved searches" })
-      ).toHaveValue("Checkout errors")
-    })
-  })
-
-  it.each([
-    [{ saved_searches: [], next_cursor: null }, "No saved searches yet."],
-    [problem(500, "internal", "Store down"), /Store down/],
-  ])("says what the saved searches list holds", async (answer, text) => {
-    const { user } = renderActions({ "GET /saved-searches": answer })
-    const input = await screen.findByRole("combobox", {
-      name: "Saved searches",
-    })
-    await waitFor(() => {
-      expect(screen.queryByText("Loading...")).not.toBeInTheDocument()
-    })
-    await user.click(input)
-    expect(await screen.findByText(text)).toBeInTheDocument()
-  })
-
-  it("filters saved searches by title or folder", async () => {
-    const { user } = renderActions()
-    await user.type(
-      await screen.findByRole("combobox", { name: "Saved searches" }),
-      "zzz"
-    )
-    expect(
-      await screen.findByText("No saved searches match.")
-    ).toBeInTheDocument()
-    await user.clear(screen.getByRole("combobox", { name: "Saved searches" }))
-    await user.type(
-      screen.getByRole("combobox", { name: "Saved searches" }),
-      "payments"
-    )
-    expect(
-      await screen.findByRole("option", { name: /Checkout errors/ })
-    ).toBeInTheDocument()
-  })
-
-  it("puts every action in one menu on a phone", async () => {
-    phone(true)
-    const { user, router } = renderActions()
-    await user.click(
-      await screen.findByRole("button", { name: "More actions" })
-    )
+    await openMenu(user)
     expect(
       await screen.findByRole("menuitem", { name: "Save search" })
     ).toBeInTheDocument()
@@ -275,7 +210,7 @@ describe("Explore actions", () => {
     ).toBeInTheDocument()
     await user.click(screen.getByRole("menuitem", { name: "Saved searches" }))
     const item = await screen.findByRole("menuitem", {
-      name: "Checkout errors",
+      name: /^Checkout errors/,
     })
     act(() => {
       item.focus()
@@ -284,10 +219,14 @@ describe("Explore actions", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/logs/loki")
     })
+    expect(router.state.location.search).toMatchObject({
+      saved: "s1",
+      from: "now-1h",
+    })
+    expect(useSavedOpens.getState().count).toBe(before + 1)
   })
 
-  it("copies the link from the phone menu", async () => {
-    phone(true)
+  it("copies the link", async () => {
     const { user } = renderActions()
     await user.click(
       await screen.findByRole("button", { name: "More actions" })
@@ -300,7 +239,6 @@ describe("Explore actions", () => {
   })
 
   it("says when the link cannot be copied", async () => {
-    phone(true)
     const { user } = renderActions()
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
       new Error("denied")
@@ -315,8 +253,7 @@ describe("Explore actions", () => {
   it.each([
     [{ saved_searches: [], next_cursor: null }, "No saved searches yet."],
     [problem(500, "internal", "Store down"), /Store down/],
-  ])("says what the phone's saved searches hold", async (answer, text) => {
-    phone(true)
+  ])("says what the saved searches hold", async (answer, text) => {
     const { user } = renderActions({ "GET /saved-searches": answer })
     await user.click(
       await screen.findByRole("button", { name: "More actions" })

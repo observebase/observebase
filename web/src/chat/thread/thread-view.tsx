@@ -1,17 +1,10 @@
 import { useEffect, useRef, type ReactNode, type Ref } from "react"
-import {
-  ArrowLeftIcon,
-  EllipsisIcon,
-  Maximize2Icon,
-  PanelRightIcon,
-  XIcon,
-} from "lucide-react"
+import { ArrowLeftIcon, EllipsisIcon, XIcon } from "lucide-react"
 
 import { loadProblemText } from "@/api/errors"
 import { ComposerDock } from "@/components/composer-dock"
 import { LoadProblem } from "@/components/load-problem"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Count } from "@/components/ui/count"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,10 +25,10 @@ import {
   topRowTitleClass,
 } from "@/shell/top-row-title"
 
-import { LayoutSwitch } from "./layout-switch"
 import { PlaceLink, type ThreadPlace } from "./thread-place"
 import type { ReuseText } from "../reuse-text"
 import { aimRun } from "../run-panel/run-target"
+import { ThreadMenu, type PanelToggle } from "./thread-menu"
 import { ThreadFeed } from "./thread-feed"
 import { ThreadComposer } from "./thread-composer"
 import {
@@ -57,13 +50,6 @@ type Placement = "pane" | "centre" | "phone"
 
 export type TraceOpening = "trace" | "evidence"
 
-export type PanelToggle = {
-  label: string
-  shown: boolean
-  count?: number
-  onToggle: () => void
-}
-
 type ViewProps = {
   chatId: string
   threadId: string
@@ -77,7 +63,7 @@ type ViewProps = {
   headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
   split?: boolean | undefined
-  onOpenTrace: (runId: string) => void
+  onOpenTrace: (runId: string, threadTitle: string) => void
   opensAt?: TraceOpening | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
@@ -148,14 +134,9 @@ function ThreadBody({
   place,
 }: Pick<
   ViewProps,
-  | "ask"
-  | "chatId"
-  | "threadId"
-  | "placement"
-  | "place"
-  | "onOpenTrace"
-  | "opensAt"
+  "ask" | "chatId" | "threadId" | "placement" | "place" | "opensAt"
 > & {
+  onOpenTrace: (runId: string) => void
   wake: ReactNode
   state: ThreadState
   controls: ThreadControls
@@ -239,7 +220,7 @@ function PaneHeader({
   return (
     <header
       className={cn(
-        "mb-2.5 flex min-h-[50px] flex-none items-center gap-2 border-b pr-3",
+        "mb-2.5 flex h-header flex-none items-center gap-2 pr-3 narrow:h-header-phone",
         back === undefined ? "pl-5" : "pl-3"
       )}
     >
@@ -265,16 +246,7 @@ function PaneHeader({
         {title}
       </h2>
       <ResolveButton controls={controls} size="sm" />
-      {split === undefined ? null : <LayoutSwitch split={split} />}
-      <PlaceLink
-        place={place}
-        to="expand"
-        aria-label="Open as a page"
-        title="Open as a page"
-        className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))}
-      >
-        <Maximize2Icon aria-hidden="true" />
-      </PlaceLink>
+      <ThreadMenu split={split} place={place} size="icon-sm" />
       {onClose === undefined ? null : (
         <Button
           type="button"
@@ -346,22 +318,7 @@ function CentreHeader({
       </TopRowTitle>
       <TopRowActions>
         <ThreadActionButtons request={request} controls={controls} />
-        {split === undefined ? null : <LayoutSwitch split={split} />}
-        {panel === undefined ? null : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-pressed={panel.shown}
-            aria-label={`${panel.label} panel, ${panel.shown ? "shown" : "hidden"}`}
-            className={cn(panel.shown && "bg-muted")}
-            onClick={panel.onToggle}
-          >
-            <PanelRightIcon aria-hidden="true" />
-            {panel.label}
-            {panel.count ? <Count value={panel.count} /> : null}
-          </Button>
-        )}
+        <ThreadMenu split={split} panel={panel} size="icon" />
       </TopRowActions>
     </>
   )
@@ -381,7 +338,7 @@ function PhoneBar({
   const { actions } = controls
   return (
     <PhoneHeader>
-      <header className="sticky top-0 z-10 hidden h-[52px] flex-none items-center gap-1 border-b bg-background px-2 narrow:flex">
+      <header className="sticky top-0 z-10 hidden h-header-phone flex-none items-center gap-1 bg-background px-2 narrow:flex">
         <PlaceLink
           place={place}
           to="back"
@@ -449,6 +406,7 @@ export function ThreadView({
   const state = useThread(chatId, threadId)
   const controls = useThreadControls(chatId, threadId, state)
   const { root, request } = state
+  const title = root === undefined ? "" : threadTitle(root, state.rootRequest)
   const body: ReactNode =
     root === undefined ? (
       <ThreadMissing state={state} threadId={threadId} />
@@ -460,14 +418,13 @@ export function ThreadView({
         place={place}
         state={state}
         controls={controls}
-        onOpenTrace={onOpenTrace}
+        onOpenTrace={(runId) => onOpenTrace(runId, title || "from thread")}
         opensAt={opensAt}
         wake={placement === "centre" ? wake?.(request) : null}
         ask={ask}
       />
     )
   const centre = placement === "centre"
-  const title = root === undefined ? "" : threadTitle(root, state.rootRequest)
   return (
     <div data-shown-thread={threadId} className={frameClass[placement]}>
       {placement === "pane" ? (

@@ -2,6 +2,13 @@ import { useCallback, useEffect, useRef, type RefObject } from "react"
 
 const transientLayer = '[role="menu"], [role="dialog"]'
 
+function outOfMenus(element: Element | null): Element | null {
+  const menu = element?.closest('[role="menu"]')
+  if (menu == null) return element
+  const button = menu.getAttribute("aria-labelledby")
+  return button === null ? null : outOfMenus(document.getElementById(button))
+}
+
 export function useOpenerFocus(
   card: RefObject<HTMLElement | null>,
   fallback?: () => HTMLElement | null
@@ -9,7 +16,7 @@ export function useOpenerFocus(
   const opener = useRef<HTMLElement | null>(null)
 
   const remember = useCallback(() => {
-    const active = document.activeElement
+    const active = outOfMenus(document.activeElement)
     if (
       active instanceof HTMLElement &&
       active !== document.body &&

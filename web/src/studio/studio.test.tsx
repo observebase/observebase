@@ -8,6 +8,7 @@ import { chatMessage, chatMessages } from "@/test/chat-messages"
 import { must } from "@/test/must"
 import { request as threadRequest } from "@/test/thread-fixtures"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
+import { openMenu, pickAction } from "@/test/menus"
 
 import { useShownObservation } from "./shown-observation"
 
@@ -388,9 +389,7 @@ describe("Custom agent page", () => {
       `/agents/custom/${agentId}`,
       pageRoutes({ [`GET /chats/${ownChatId}`]: { chat: own, turns: [] } })
     )
-    await user.click(
-      await screen.findByRole("button", { name: "Threads, 2 not resolved" })
-    )
+    await pickAction(user, /^Show threads/)
     const list = await screen.findByRole("complementary", { name: "Threads" })
     expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
     await user.click(
@@ -404,6 +403,54 @@ describe("Custom agent page", () => {
     )
     expect(
       await screen.findByRole("complementary", { name: "Threads" })
+    ).toBeVisible()
+  })
+
+  it("gives the focus back to the menu each time the thread list closes", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    const own = fixture(componentSchemas.Chat, {
+      id: ownChatId,
+      visibility: "private",
+      read_only: false,
+      queued_turn: null,
+      threads: { total: 2, running: 0, open: 2, resolved: 0 },
+    })
+    const { user } = app(
+      `/agents/custom/${agentId}`,
+      pageRoutes({ [`GET /chats/${ownChatId}`]: { chat: own, turns: [] } })
+    )
+    for (let round = 0; round < 3; round += 1) {
+      await pickAction(user, /^Show threads/)
+      const list = await screen.findByRole("complementary", { name: "Threads" })
+      await user.click(
+        within(list).getByRole("button", { name: "Close threads" })
+      )
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "More actions" })
+        ).toHaveFocus()
+      )
+    }
+  })
+
+  it("opens a deleted agent's observation from the menu", async () => {
+    const { user } = app(`/agents/custom/${agentId}`, {
+      ...pageRoutes(),
+      ...observationWith([]),
+      "GET /chats": { chats: [], next_cursor: null, total_count: 0 },
+      [`GET /custom-agents/${agentId}`]: customAgent({
+        chat_id: chatId,
+        observation_id: observationId,
+        may_ask: false,
+        allowed_actions: [],
+        deleted_at: "2026-12-10T09:00:00Z",
+      }),
+    })
+    await openMenu(user)
+    expect(screen.queryByRole("menuitem", { name: "Setup" })).toBeNull()
+    await user.click(screen.getByRole("menuitem", { name: "Show observation" }))
+    expect(
+      await screen.findByRole("complementary", { name: "Checkout watcher" })
     ).toBeVisible()
   })
 
@@ -447,12 +494,10 @@ describe("Custom agent page", () => {
       pageRoutes()
     )
     const { href } = router.state.location
-    await user.click(
-      await screen.findByRole("button", { name: "Open in same pane" })
+    await pickAction(user, "Open in same pane", "Thread menu")
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Thread menu" })).toHaveFocus()
     )
-    expect(
-      screen.getByRole("button", { name: "Open in split pane" })
-    ).toHaveFocus()
     expect(screen.queryByRole("region", { name: "Conversation" })).toBeNull()
     expect(router.state.location.href).toBe(href)
     await user.click(
@@ -524,11 +569,9 @@ describe("Custom agent page", () => {
         },
       ]),
     })
-    const toggle = await screen.findByRole("button", {
-      name: "Observation panel, hidden",
-    })
+    await screen.findByRole("button", { name: "More actions" })
     expect(screen.queryByRole("complementary")).toBeNull()
-    await user.click(toggle)
+    await pickAction(user, "Show observation")
     const panel = await screen.findByRole("complementary", {
       name: "Checkout watcher",
     })
@@ -542,9 +585,7 @@ describe("Custom agent page", () => {
       )
     ).toBeVisible()
     expect(within(panel).queryByRole("button", { name: "Keep" })).toBeNull()
-    await user.click(
-      screen.getByRole("button", { name: "Observation panel, shown" })
-    )
+    await pickAction(user, "Hide observation")
     expect(screen.queryByRole("complementary")).toBeNull()
   })
 
@@ -562,9 +603,7 @@ describe("Custom agent page", () => {
         },
       ]),
     })
-    await user.click(
-      await screen.findByRole("button", { name: "Observation panel, hidden" })
-    )
+    await pickAction(user, /^Show observation/, /^More actions/)
     const panel = await screen.findByRole("complementary", {
       name: "Checkout watcher",
     })
@@ -578,7 +617,7 @@ describe("Custom agent page", () => {
     )
   })
 
-  it("puts the state after the name, then Setup, Pause and Run now in the top bar", async () => {
+  it("puts the state after the name, then Pause, Run now and a menu with the rest", async () => {
     const { user, calls } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),
       [`POST /custom-agents/${agentId}/pause`]: customAgent({
@@ -591,13 +630,20 @@ describe("Custom agent page", () => {
         '[data-slot="top-row-title"] [aria-label="Active"]'
       )
     ).not.toBeNull()
-    expect(screen.getByRole("link", { name: "Setup" })).toHaveAttribute(
+    const actions = [
+      ...document.querySelectorAll('[data-slot="top-row-actions"] button'),
+    ].map((button) => button.getAttribute("aria-label"))
+    expect(actions).toEqual([
+      "Pause",
+      "Run Checkout watcher now",
+      "More actions",
+    ])
+    await openMenu(user)
+    expect(screen.getByRole("menuitem", { name: "Setup" })).toHaveAttribute(
       "href",
       `/agents/custom/${agentId}/setup`
     )
-    expect(
-      screen.getByRole("button", { name: "Run Checkout watcher now" })
-    ).toBeInTheDocument()
+    await user.keyboard("{Escape}")
     await user.click(screen.getByRole("button", { name: "Pause" }))
     await waitFor(() => {
       expect(calls("POST", `/custom-agents/${agentId}/pause`)).toHaveLength(1)
@@ -615,10 +661,7 @@ describe("Custom agent page", () => {
       },
     })
     await screen.findByRole("region", { name: "Conversation" })
-    await user.click(screen.getByRole("button", { name: "More" }))
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Delete agent" })
-    )
+    await pickAction(user, "Delete agent")
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog).toHaveTextContent(
       "The agent stops and leaves the list. Its runs, cost and audit events are kept, and its chat threads and replies stay, read only and marked deleted."
@@ -763,9 +806,7 @@ describe("Custom agent page", () => {
     it("keeps its run on the way back from the page of another run", async () => {
       vi.stubGlobal("innerWidth", 1440)
       const { user, router } = app(`${asking}&thread=${runNowId}`, pageRoutes())
-      await user.click(
-        await screen.findByRole("link", { name: "Open as a page" })
-      )
+      await pickAction(user, "Open as a page", "Thread menu")
       const [back] = await screen.findAllByRole("link", {
         name: "Back to Checkout watcher",
       })
@@ -961,9 +1002,7 @@ describe("Custom agent page", () => {
         { observation: { id: observationId, summary: null, blocks: [] } }
       ),
     })
-    await user.click(
-      await screen.findByRole("button", { name: "Observation panel, hidden" })
-    )
+    await pickAction(user, /^Show observation/, /^More actions/)
     expect(await screen.findByText("Nothing written yet.")).toBeVisible()
   })
 
@@ -1178,10 +1217,7 @@ describe("Custom agent setup", () => {
         total_count: 0,
       },
     })
-    await user.click(await screen.findByRole("button", { name: "More" }))
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Delete agent" })
-    )
+    await pickAction(user, "Delete agent")
     const dialog = await screen.findByRole("alertdialog")
     await user.click(
       within(dialog).getByRole("button", { name: "Delete agent" })
@@ -1204,7 +1240,7 @@ describe("Custom agent setup top bar", () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull()
-    await user.click(screen.getByRole("button", { name: "More" }))
+    await openMenu(user)
     expect(
       await screen.findByRole("menuitem", { name: "Delete agent" })
     ).toBeInTheDocument()

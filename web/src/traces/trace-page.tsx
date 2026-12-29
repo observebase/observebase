@@ -9,7 +9,7 @@ import {
 } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router"
-import { ArrowLeftIcon, DownloadIcon, LogsIcon } from "lucide-react"
+import { ArrowLeftIcon, LogsIcon } from "lucide-react"
 
 import { useNarrow } from "@/lib/use-narrow"
 import { ApiError } from "@/api/errors"
@@ -70,9 +70,9 @@ import {
 import type { DataPanel } from "@/spec"
 
 import { ActionButton } from "./action-button"
-import { AddToDashboardAction } from "./add-to-dashboard-action"
 import { AddToObservationAction } from "./add-to-observation-action"
 import { wholeTrace, type Zoom } from "./minimap"
+import { TraceMenu } from "./trace-menu"
 import { TraceMinimap } from "./trace-minimap"
 import {
   canSearchTraces,
@@ -132,19 +132,23 @@ function TraceForId({ id }: { id: string }) {
   const eligible = eligibleDatasources(datasources.data, canSearchTraces)
   const datasource = traceViewDatasource(eligible, search.ds)
   const range = traceViewRange(search)
+  const link = datasource
+    ? appUrl(traceUrl(id, datasource.uid, range, search.span))
+    : null
   const actions: PageActions = {
     time: <TimeRangeControl value={range} onChange={update} />,
-    share: datasource ? (
-      <CopyButton
-        size="icon"
-        text={appUrl(traceUrl(id, datasource.uid, range, search.span))}
-        label="Copy link"
-      />
-    ) : (
-      <Link to="/traces" className={cn(buttonVariants({ variant: "outline" }))}>
-        Search traces
-      </Link>
-    ),
+    link,
+    share:
+      link !== null ? (
+        <CopyButton size="icon" text={link} label="Copy link" />
+      ) : (
+        <Link
+          to="/traces"
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
+          Search traces
+        </Link>
+      ),
   }
 
   return (
@@ -189,11 +193,11 @@ function TraceForId({ id }: { id: string }) {
   )
 }
 
-type PageActions = { time: ReactNode; share: ReactNode }
+type PageActions = { time: ReactNode; share: ReactNode; link: string | null }
 type TraceActions = {
   logs: ReactNode
   keep: ReactNode
-  download: ReactNode
+  more: ReactNode
 }
 
 function TraceHeader({
@@ -243,8 +247,7 @@ function TraceHeader({
         {actions.time}
         {phone ? null : traceActions?.logs}
         {phone ? null : traceActions?.keep}
-        {actions.share}
-        {traceActions?.download}
+        {traceActions === undefined ? actions.share : traceActions.more}
       </TopRowActions>
       <BackToOrigin />
       {phone ? (
@@ -839,30 +842,19 @@ function TraceExplorer({
             />
           ),
           keep: (
-            <>
-              <AddToDashboardAction
-                size="default"
-                panel={keptPanel}
-                collapses
-              />
-              <AddToObservationAction
-                size="default"
-                range={range}
-                panel={keptPanel}
-                collapses
-              />
-            </>
+            <AddToObservationAction
+              size="default"
+              range={range}
+              panel={keptPanel}
+              collapses
+            />
           ),
-          download: (
-            <Button
-              type="button"
-              size="icon"
-              aria-label="Download JSON"
-              title="Download JSON"
-              onClick={onDownload}
-            >
-              <DownloadIcon aria-hidden="true" />
-            </Button>
+          more: (
+            <TraceMenu
+              panel={keptPanel}
+              link={actions.link}
+              onDownload={onDownload}
+            />
           ),
         }}
         actions={actions}

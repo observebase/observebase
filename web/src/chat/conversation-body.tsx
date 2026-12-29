@@ -78,7 +78,7 @@ function Frame({
 }) {
   if (size === "page") {
     return (
-      <div className="flex min-h-full flex-col items-center">
+      <div className="flex min-h-full w-full grow flex-col items-center">
         {list}
         {dock === null ? null : <ComposerDock>{dock}</ComposerDock>}
       </div>
@@ -142,10 +142,8 @@ export function ConversationBody({
   const reuse = useRef<ReuseText | null>(null)
   const today = useToday()
   const { trace } = useThreadPlacement({
-    otherPanels: [
-      ...(size === "panel" ? [rightPanelMin] : []),
-      ...(openThreadId === undefined ? [] : [rightPanelMin]),
-    ],
+    otherPanels: size === "panel" ? [rightPanelMin] : [],
+    besideThread: openThreadId !== undefined,
     inPlace: true,
   })
   const { openTrace, tracePanel } = useTracePanel(trace, chatId, { hidden })

@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react"
 
 import type { Answer } from "@/answers/queries"
-import { SidePanel } from "@/shell/side-panel"
 import { useFoldSidebar } from "@/shell/use-fold-sidebar"
 
 import { useThreadPlacement } from "../thread/thread-placement"
@@ -10,7 +9,8 @@ import { RunEvidence } from "./run-evidence"
 import { useRunTarget, type RunTarget } from "./run-target"
 import { evidenceRows, factsOfAnswer } from "./run-trace-model"
 import type { TracedAnswer } from "./trace-context"
-import { useReportTraceBeside } from "./trace-holder"
+import { TraceFrame } from "./trace-frame"
+import { useGivesWayToThread } from "./trace-holder"
 import { useDatasourceNames } from "./use-datasource-names"
 import { TracePanel } from "./use-trace-panel"
 
@@ -49,20 +49,24 @@ function AnswerBody({
 }
 
 export function AnswerTracePanel({
-  traced: { runId, answer, summary },
+  traced: { runId, answer, summary, from },
   otherPanels,
+  besideThread,
   onClose,
 }: {
   traced: TracedAnswer
   otherPanels: readonly number[]
+  besideThread: boolean
   onClose: () => void
 }) {
-  const { beside, foldsSidebar } = useThreadPlacement({
+  const place = useThreadPlacement({
     otherPanels,
+    besideThread,
     inPlace: true,
   }).trace
-  useFoldSidebar(beside && foldsSidebar)
-  useReportTraceBeside(beside)
+  const givesWay = useGivesWayToThread(place)
+  useFoldSidebar(!givesWay && place.beside && place.foldsSidebar)
+  if (givesWay) return null
   const alone = (
     <AnswerBody id={runId ?? answer.id} answer={answer} summary={summary} />
   )
@@ -70,21 +74,22 @@ export function AnswerTracePanel({
     return (
       <TracePanel
         runId={runId}
-        beside={beside}
+        from={from}
+        place={place}
         onClose={onClose}
         unread={alone}
       />
     )
   }
   return (
-    <SidePanel
+    <TraceFrame
+      id={answer.id}
       title="Answer"
-      kind="run"
-      panelKey="run"
-      stacked={beside ? "beside" : "screen"}
+      from={from}
+      place={place}
       onClose={onClose}
     >
       {alone}
-    </SidePanel>
+    </TraceFrame>
   )
 }

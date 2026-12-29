@@ -1,21 +1,18 @@
-import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { loadProblemText, problemText } from "@/api/errors"
 import { ConversationBody, type AskedAbout } from "@/chat/conversation-body"
-import { ChatThreadsButton } from "@/chat/thread/threads-button"
 import { LoadProblem } from "@/components/load-problem"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import type { FeedKeeper } from "@/lib/feed-place"
-import { TopRowActions } from "@/shell/top-row-actions"
 
 import {
   customAgentProblems,
   isWholeAgent,
-  ownAgentChatQuery,
   useResumeCustomAgent,
+  useShownAgentChat,
   type CustomAgent,
   type CustomAgentSummary,
 } from "./queries"
@@ -74,8 +71,7 @@ export function AgentChat({
   place?: FeedKeeper | undefined
 }) {
   const whole = isWholeAgent(agent)
-  const deleted = whole && agent.deleted_at !== undefined
-  const opened = useQuery({ ...ownAgentChatQuery(agent.id), enabled: !deleted })
+  const { deleted, opened, chatId } = useShownAgentChat(agent)
   if (!deleted && opened.data === undefined) {
     return opened.isError ? (
       <LoadProblem
@@ -88,14 +84,10 @@ export function AgentChat({
       <Skeleton aria-busy="true" className="h-32 rounded-card" />
     )
   }
-  const chatId = deleted ? agent.chat_id : opened.data
   if (chatId == null) return null
   const resting = restingText[agent.state]
   return (
     <>
-      <TopRowActions>
-        <ChatThreadsButton chatId={chatId} className="-order-1" />
-      </TopRowActions>
       <ConversationBody
         key={chatId}
         chatId={chatId}

@@ -163,7 +163,6 @@ const tools: Tool[] = [
     ),
   },
   movable("proposals", "2 open proposals", 130),
-  movable("pin", "Pin to sidebar", 32),
   { key: "more", row: <MoreMenuStandIn /> },
 ]
 
@@ -204,12 +203,23 @@ describe("the dashboard top row's tools", () => {
     fakeApi({})
     renderWithProviders(rowWith(800), { route: { path: "/", url: "/" } })
     await screen.findByRole("heading", { name: "Checkout service" })
-    expect(screen.getByRole("button", { name: "Pin to sidebar" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "Share" })).toBeVisible()
     expect(
       within(
         screen.getByRole("list", { name: "In the More menu" })
       ).queryAllByRole("listitem")
     ).toEqual([])
+  })
+
+  it("puts the Inbox bell at the far right, after More", async () => {
+    screenWidth(1440)
+    fakeApi({})
+    renderWithProviders(rowWith(800), { route: { path: "/", url: "/" } })
+    await screen.findByRole("heading", { name: "Checkout service" })
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+    expect(names.slice(-2)).toEqual(["More", "Inbox"])
   })
 
   it("leaves a screen reader hint out of the width the tools need", async () => {
@@ -232,7 +242,7 @@ describe("the dashboard top row's tools", () => {
       { route: { path: "/", url: "/" } }
     )
     await screen.findByRole("heading", { name: "Checkout service" })
-    expect(screen.getByRole("button", { name: "Pin to sidebar" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "Share" })).toBeVisible()
   })
 
   it("moves the fewest tools into More, in the menu order, so the row does not wrap", async () => {
@@ -257,29 +267,26 @@ describe("the dashboard top row's tools", () => {
       expect(screen.getByRole("button", { name })).toBeInTheDocument()
     }
     expect(
-      screen.queryByRole("button", { name: "Pin to sidebar" })
-    ).not.toBeInTheDocument()
-    expect(
       within(screen.getByRole("list", { name: "In the More menu" }))
         .getAllByRole("listitem")
         .map((item) => item.textContent)
-    ).toEqual(["Share", "Pin to sidebar"])
+    ).toEqual(["Share"])
   })
 
   it("gives the tools back to the row when the room comes back", async () => {
     screenWidth(1100)
     fakeApi({})
-    renderWithProviders(rowWith(300), { route: { path: "/", url: "/" } })
+    renderWithProviders(rowWith(250), { route: { path: "/", url: "/" } })
     await screen.findByRole("heading", { name: "Checkout service" })
-    resizeTo(470)
-    expect(shownWidth()).toBeLessThanOrEqual(470)
+    resizeTo(400)
+    expect(shownWidth()).toBeLessThanOrEqual(400)
     expect(
       within(screen.getByRole("list", { name: "In the More menu" }))
         .getAllByRole("listitem")
         .map((item) => item.textContent)
-    ).toEqual(["Pin to sidebar"])
+    ).toEqual(["Share"])
     resizeTo(800)
-    expect(screen.getByRole("button", { name: "Pin to sidebar" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "Share" })).toBeVisible()
   })
 
   it("never moves the time range, Refresh, More or Activity, even with no room at all", async () => {
@@ -294,7 +301,7 @@ describe("the dashboard top row's tools", () => {
       within(screen.getByRole("list", { name: "In the More menu" }))
         .getAllByRole("listitem")
         .map((item) => item.textContent)
-    ).toEqual(["Share", "2 open proposals", "Pin to sidebar"])
+    ).toEqual(["Share", "2 open proposals"])
   })
 
   it("wraps the tools under the title at the last step, so the title never paints over them", async () => {
@@ -324,7 +331,7 @@ describe("the dashboard top row's tools", () => {
     await user.click(await screen.findByRole("button", { name: "Controls" }))
     const sheet = await screen.findByRole("dialog", { name: "Controls" })
     expect(
-      within(sheet).getByRole("button", { name: "Pin to sidebar" })
+      within(sheet).getByRole("button", { name: "Share" })
     ).toBeInTheDocument()
     expect(within(sheet).queryAllByRole("listitem")).toEqual([])
   })
@@ -373,7 +380,7 @@ describe("the dashboard top row's title", () => {
   }
 
   it("shows every part of the title while it all fits", async () => {
-    const { container } = rowAt(1000)
+    const { container } = rowAt(968)
     await screen.findByRole("heading", { name: "Checkout service" })
     expect(screen.getByText("2 views in 30 days")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "My Dashboards" })).toBeVisible()
@@ -384,7 +391,7 @@ describe("the dashboard top row's title", () => {
   })
 
   it("hides the view count first", async () => {
-    rowAt(900)
+    rowAt(868)
     await screen.findByRole("heading", { name: "Checkout service" })
     expect(screen.queryByText("2 views in 30 days")).toBeNull()
     expect(screen.getByRole("link", { name: "My Dashboards" })).toBeVisible()
@@ -392,7 +399,7 @@ describe("the dashboard top row's title", () => {
   })
 
   it("then folds the parent crumbs into one ellipsis that still names them", async () => {
-    rowAt(800)
+    rowAt(768)
     await screen.findByRole("heading", { name: "Checkout service" })
     expect(screen.queryByRole("link", { name: "My Dashboards" })).toBeNull()
     expect(
@@ -402,7 +409,7 @@ describe("the dashboard top row's title", () => {
   })
 
   it("measures the title whole while the views and crumbs still show, not as flex shrink squeezed it", async () => {
-    layOut(900, titleWidths)
+    layOut(868, titleWidths)
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
       function (this: Element) {
         const squeezed =
@@ -438,7 +445,7 @@ describe("the dashboard top row's title", () => {
   })
 
   it("lets the title truncate only once the version is short", async () => {
-    rowAt(640)
+    rowAt(608)
     const heading = await screen.findByRole("heading", {
       name: "Checkout service",
     })
@@ -446,11 +453,11 @@ describe("the dashboard top row's title", () => {
   })
 
   it("shortens the version before any tool moves into More", async () => {
-    const { container } = rowAt(640)
+    const { container } = rowAt(608)
     await screen.findByRole("heading", { name: "Checkout service" })
     const header = container.querySelector("header")
     expect(header).toHaveAttribute("data-version", "short")
     expect(header).toHaveAttribute("data-fit", "tight")
-    expect(movedNames()).toEqual(["Share", "Pin to sidebar"])
+    expect(movedNames()).toEqual(["Share"])
   })
 })

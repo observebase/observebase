@@ -12,11 +12,13 @@ import {
   renderRouted,
   type AppRoutes,
 } from "@/test/app-router"
+import { MoreActions } from "@/components/more-actions"
+import { openMenu, pickAction } from "@/test/menus"
 
 import { HealthCell } from "./health-cell"
 import type { HealthItem, HealthProblem } from "./health-labels"
 import {
-  HealthCheckAction,
+  HealthCheckItem,
   ListHealthSummary,
   useListHealth,
 } from "./list-health-header"
@@ -281,7 +283,9 @@ function ListHealthHeader({ folderId }: { folderId: string | null }) {
   const health = useListHealth(folderId)
   return (
     <>
-      <HealthCheckAction health={health} />
+      <MoreActions>
+        <HealthCheckItem health={health} />
+      </MoreActions>
       <ListHealthSummary health={health} />
     </>
   )
@@ -318,12 +322,11 @@ describe("the dashboards list health check", () => {
     })
     expect(await screen.findByText("2 dashboards failing")).toBeInTheDocument()
     expect(screen.getByText("Last run failed")).toBeInTheDocument()
-    expect(screen.getByText(/^Checked/)).toBeInTheDocument()
-    expect(screen.queryByText(/Last checked/)).toBeNull()
+    expect(screen.getByText(/Last checked/)).toBeInTheDocument()
     expect(
       app.sent("GET", "/dashboard-health")[0]?.search.get("folder_id")
     ).toBe("f1")
-    await app.user.click(screen.getByRole("button", { name: "Check now" }))
+    await pickAction(app.user, /^Check dashboards now/)
     await waitFor(() =>
       expect(success).toHaveBeenCalledWith("Health run started")
     )
@@ -347,14 +350,14 @@ describe("the dashboards list health check", () => {
         ),
       },
     })
-    expect(await screen.findByText("Not checked yet")).toBeInTheDocument()
+    await screen.findByRole("button", { name: "More actions" })
     expect(screen.queryByRole("status")).toBeNull()
-    await app.user.click(screen.getByRole("button", { name: "Check now" }))
+    await pickAction(app.user, /^Check dashboards now/)
     await waitFor(() => expect(failed).toHaveBeenCalledWith("Admins only."))
   })
 
   it("shows an Admin no summary row while everything is healthy", async () => {
-    renderRouted(<ListHealthHeader folderId={null} />, {
+    const { user } = renderRouted(<ListHealthHeader folderId={null} />, {
       principal: appAdmin,
       routes: {
         "GET /dashboard-health": {
@@ -365,8 +368,9 @@ describe("the dashboards list health check", () => {
         },
       },
     })
+    await openMenu(user)
     expect(
-      await screen.findByRole("button", { name: "Check now" })
+      await screen.findByRole("menuitem", { name: /Checked/ })
     ).toBeInTheDocument()
     expect(screen.queryByRole("status")).toBeNull()
   })
@@ -384,7 +388,8 @@ describe("the dashboards list health check", () => {
       },
     })
     expect(await screen.findByText("Checking now")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Check now" })).toBeNull()
+    await openMenu(running.user)
+    expect(screen.queryByRole("menuitem")).toBeNull()
     running.unmount()
 
     const quiet = renderRouted(<ListHealthHeader folderId={null} />, {

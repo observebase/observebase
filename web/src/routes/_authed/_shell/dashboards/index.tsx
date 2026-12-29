@@ -4,19 +4,20 @@ import { FolderPlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { PageHeader } from "@/components/page-header"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { MoreActions } from "@/components/more-actions"
+import { Button } from "@/components/ui/button"
+import { DropdownMenuLinkItem } from "@/components/ui/dropdown-menu"
 import { CreateDashboardMenu } from "@/dashboards/create-dashboard-menu"
 import { DashboardList } from "@/dashboards/dashboard-list"
 import { validateListSearch, type ListSearch } from "@/dashboards/list-filters"
 import { NewFolderDialog } from "@/folders/new-folder-dialog"
 import {
-  HealthCheckAction,
+  HealthCheckItem,
   ListHealthSummary,
   useListHealth,
 } from "@/health/list-health-header"
 import { useDocumentTitle } from "@/lib/document-title"
 import { roleAtLeast } from "@/lib/roles"
-import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/_authed/_shell/dashboards/")({
   staticData: { crumbs: [{ label: "Dashboards" }] },
@@ -43,14 +44,6 @@ function DashboardsPage() {
         title="Dashboards"
         actions={
           <>
-            <HealthCheckAction health={health} />
-            <Link
-              to="/trash"
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              <Trash2Icon aria-hidden="true" />
-              Trash
-            </Link>
             {roleAtLeast(principal.role, "editor") ? (
               <Button variant="outline" onClick={() => setCreatingFolder(true)}>
                 <FolderPlusIcon aria-hidden="true" />
@@ -58,6 +51,13 @@ function DashboardsPage() {
               </Button>
             ) : null}
             <CreateDashboardMenu />
+            <MoreActions>
+              <HealthCheckItem health={health} />
+              <DropdownMenuLinkItem render={<Link to="/trash" />}>
+                <Trash2Icon aria-hidden="true" />
+                Trash
+              </DropdownMenuLinkItem>
+            </MoreActions>
           </>
         }
       />

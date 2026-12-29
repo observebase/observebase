@@ -43,7 +43,7 @@ export function ThreadInCard({
   if (chatId !== undefined) return <ThreadSlot home={home} />
   return (
     <>
-      <header className="flex min-h-[50px] flex-none items-center gap-2 border-b px-3">
+      <header className="flex h-header flex-none items-center gap-2 px-3 narrow:h-header-phone">
         <Button
           type="button"
           variant="ghost"

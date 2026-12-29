@@ -67,6 +67,7 @@ const modeClass = {
 }
 
 const conversationOrder = "order-2"
+const traceOrder = "order-5"
 const besideMainChatOrder =
   "order-4 [body:has(aside[data-conversation]:not([hidden]))_&]:order-1"
 
@@ -178,7 +179,8 @@ export function DockPanel({
         modeClass[mode],
         isConversation
           ? conversationOrder
-          : mode === "container" && besideMainChatOrder
+          : mode === "container" && besideMainChatOrder,
+        size.kind === "run" && traceOrder
       )}
     >
       {mode === "sheet" ? (

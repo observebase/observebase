@@ -58,7 +58,7 @@ export function PageModeMenu({
         }
       >
         <Icon aria-hidden="true" />
-        <span className="narrow:hidden">{label}</span>
+        <span className="@max-[40rem]/top:sr-only narrow:hidden">{label}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuRadioGroup

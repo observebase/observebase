@@ -1,9 +1,10 @@
+import { useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { ChevronLeftIcon, HistoryIcon, LockIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { ChatTitle } from "./chat-title"
+import { ChatTitle, ChatTitleMenu } from "./chat-title"
 import { useChat, useChatName, type Chat } from "./chats-queries"
 import { useHistoryPanel } from "./history-store"
 import { ChatThreadsButton } from "./thread/threads-button"
@@ -32,6 +33,8 @@ function ChatTopBar({
   visibility: Visibility | null
 }) {
   const narrow = useNarrow()
+  const titleRef = useRef<HTMLSpanElement>(null)
+  const [renaming, setRenaming] = useState(false)
   const historyOpen = useHistoryPanel((state) => state.open)
   const setHistoryOpen = useHistoryPanel((state) => state.setOpen)
   return (
@@ -42,19 +45,14 @@ function ChatTopBar({
             {title}
           </span>
         ) : (
-          <ChatTitle chat={chat} />
+          <ChatTitle
+            chat={chat}
+            title={titleRef}
+            renaming={renaming}
+            onRenamed={() => setRenaming(false)}
+          />
         )}
       </TopRowTitle>
-      {narrow || visibility === null ? null : (
-        <TopRowActions>
-          <div className="order-last flex items-center gap-1.5">
-            <Badge title={visibility.title}>
-              <LockIcon aria-hidden="true" />
-              {visibility.text}
-            </Badge>
-          </div>
-        </TopRowActions>
-      )}
       {narrow || chatId === undefined ? null : (
         <TopRowActions>
           <ChatThreadsButton
@@ -63,8 +61,27 @@ function ChatTopBar({
           />
         </TopRowActions>
       )}
+      {narrow ? null : (
+        <TopRowActions>
+          <div className="order-last flex items-center gap-1.5 empty:hidden">
+            {visibility === null ? null : (
+              <Badge title={visibility.title}>
+                <LockIcon aria-hidden="true" />
+                {visibility.text}
+              </Badge>
+            )}
+            {chat === undefined ? null : (
+              <ChatTitleMenu
+                chat={chat}
+                title={titleRef}
+                onRename={() => setRenaming(true)}
+              />
+            )}
+          </div>
+        </TopRowActions>
+      )}
       <PhoneHeader>
-        <header className="sticky top-0 z-10 hidden h-14 flex-none items-center gap-0.5 border-b bg-background px-1 narrow:flex">
+        <header className="sticky top-0 z-10 hidden h-header-phone flex-none items-center gap-0.5 bg-background px-1 narrow:flex">
           <Link
             to="/chats"
             aria-label="Back to chats"

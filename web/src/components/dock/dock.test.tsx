@@ -617,7 +617,7 @@ describe("DockHeader and DockToggle", () => {
     expect(
       screen.getByRole("heading", { name: "Edit panel" })
     ).toBeInTheDocument()
-    expect(screen.getByText("Latency")).not.toHaveAttribute("title")
+    expect(screen.getByText("Latency")).toHaveAttribute("title", "Latency")
     await user.click(screen.getByRole("button", { name: "Back to activity" }))
     await user.click(screen.getByRole("button", { name: "Close the editor" }))
     expect(back).toHaveBeenCalledOnce()

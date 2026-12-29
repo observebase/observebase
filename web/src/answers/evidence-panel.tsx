@@ -173,22 +173,6 @@ export function EvidencePanel({
           }
           menu={
             <>
-              {explore !== undefined && "opening" in explore ? (
-                <Link
-                  {...explore.opening.target}
-                  title={explore.opening.label}
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "xs" }),
-                    "text-muted-foreground"
-                  )}
-                >
-                  <CompassIcon aria-hidden="true" />
-                  <span className="@max-[24rem]/panel:sr-only">
-                    Open in Explore
-                  </span>
-                </Link>
-              ) : null}
-              {actions}
               {fold === undefined ? null : (
                 <Button
                   type="button"
@@ -207,6 +191,22 @@ export function EvidencePanel({
                   />
                 </Button>
               )}
+              {explore !== undefined && "opening" in explore ? (
+                <Link
+                  {...explore.opening.target}
+                  title={explore.opening.label}
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "xs" }),
+                    "text-muted-foreground"
+                  )}
+                >
+                  <CompassIcon aria-hidden="true" />
+                  <span className="@max-[24rem]/panel:sr-only">
+                    Open in Explore
+                  </span>
+                </Link>
+              ) : null}
+              {actions}
             </>
           }
         >

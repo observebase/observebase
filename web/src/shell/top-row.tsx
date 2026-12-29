@@ -18,7 +18,7 @@ export function TopRow({
   const { crumbs } = useCrumbs()
   const hidden = crumbHidden || crumbs.length === 0
   return (
-    <header className="@container/top flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-6 py-[9px] narrow:justify-end narrow:px-4 narrow:has-[[data-slot=top-row-actions]:empty]:hidden">
+    <header className="@container/top flex min-h-header flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-6 py-[9px] narrow:justify-end narrow:px-4 narrow:has-[[data-slot=top-row-actions]:empty]:hidden">
       {hidden ? null : (
         <div className="flex min-w-28 flex-1 items-center gap-2 narrow:hidden">
           <span

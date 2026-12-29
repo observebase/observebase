@@ -46,7 +46,7 @@ describe("threadPlacement", () => {
       at: "phone",
       foldsSidebar: false,
       canSwitch: false,
-      trace: { beside: false, foldsSidebar: false },
+      trace: { beside: false, foldsSidebar: false, insteadOfThread: false },
     })
   })
 
@@ -70,14 +70,14 @@ describe("threadPlacement", () => {
   )
 
   it.each([
-    ["a third panel fits", 1528, [], "split", true, false],
-    ["it fits only without the sidebar", 1527, [], "split", true, true],
-    ["it does not fit", 1331, [], "split", false, false],
-    ["the discussion is open too", 1888, [360], "split", true, false],
-    ["the thread has the page to itself", 1168, [], "same", true, false],
+    ["a third panel fits", 1528, [], "split", false, false],
+    ["it fits only without the sidebar", 1527, [], "split", true, false],
+    ["it fits only in the place of the thread", 1331, [], "split", false, true],
+    ["the discussion is open too", 1888, [360], "split", false, false],
+    ["the thread has the page to itself", 1168, [], "same", false, false],
   ] as const)(
-    "opens the trace next to the thread when %s",
-    (_when, viewport, otherPanels, layout, beside, foldsSidebar) => {
+    "finds a place for the trace when %s",
+    (_when, viewport, otherPanels, layout, foldsSidebar, insteadOfThread) => {
       expect(
         threadPlacement({
           phone: false,
@@ -86,7 +86,7 @@ describe("threadPlacement", () => {
           otherPanels,
           layout,
         }).trace
-      ).toEqual({ beside, foldsSidebar })
+      ).toEqual({ beside: true, foldsSidebar, insteadOfThread })
     }
   )
 

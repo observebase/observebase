@@ -4,19 +4,29 @@ import type { ObservebaseRequest } from "@/observebase/queries"
 import { ConcludeButton, RunStopButton } from "@/observebase/request-actions"
 import { useRunEvents } from "@/observebase/use-run-events"
 
+import { cn } from "@/lib/utils"
+
 import { durationText } from "./message-model"
 import { useSecondClock } from "./run-duration"
+import { useIsTraceOpen } from "./run-panel/trace-holder"
+import { traceLineAttribute } from "./run-panel/trace-line"
 import { answerLineText, isPaused, liveLineText } from "./thread/thread-model"
 
+const openLineClass =
+  "bg-primary-container font-medium text-on-primary-container"
+
 export function OpenLine({
+  traceId,
   text,
   done = false,
   onOpen,
 }: {
+  traceId: string
   text: string
   done?: boolean
   onOpen: (() => void) | undefined
 }) {
+  const isOpen = useIsTraceOpen(traceId)
   const content = (
     <>
       {done ? (
@@ -36,8 +46,15 @@ export function OpenLine({
     <button
       type="button"
       title="Open the run"
+      {...{ [traceLineAttribute]: traceId }}
+      aria-current={isOpen ? "true" : undefined}
       onClick={onOpen}
-      className="-ml-1.5 flex min-h-6 items-center gap-1.5 self-start rounded-control px-1.5 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        "-ml-1.5 flex min-h-6 items-center gap-1.5 self-start rounded-control px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        isOpen
+          ? openLineClass
+          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      )}
     >
       {content}
       <ChevronRightIcon aria-hidden="true" className="size-3 flex-none" />
@@ -56,6 +73,7 @@ export function RunLine({
 }) {
   return (
     <OpenLine
+      traceId={request.id}
       text={answerLineText(kind, request)}
       done={request.state === "succeeded"}
       onOpen={onOpen}
@@ -73,6 +91,7 @@ export function LiveRun({
   onOpen?: (() => void) | undefined
 }) {
   useRunEvents(request)
+  const isOpen = useIsTraceOpen(request.id)
   const paused = isPaused(request)
   const now = useSecondClock(!paused)
   const elapsed =
@@ -107,8 +126,13 @@ export function LiveRun({
         <button
           type="button"
           title="Open the run"
+          {...{ [traceLineAttribute]: request.id }}
+          aria-current={isOpen ? "true" : undefined}
           onClick={onOpen}
-          className="flex min-w-0 items-center gap-2 rounded-control text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "flex min-h-6 min-w-0 items-center gap-2 rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            isOpen ? cn(openLineClass, "px-1.5") : "hover:text-foreground"
+          )}
         >
           {content}
           <ChevronRightIcon aria-hidden="true" className="size-3 flex-none" />

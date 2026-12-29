@@ -4,7 +4,7 @@ import {
   BracesIcon,
   CopyIcon,
   DownloadIcon,
-  EllipsisIcon,
+  MonitorIcon,
   PencilIcon,
   PlusIcon,
   TvIcon,
@@ -12,9 +12,8 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { MoreActions } from "@/components/more-actions"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -22,11 +21,12 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu"
 import { docsPageUrl } from "@/lib/docs"
-import { pendingPaneHeading } from "@/components/dock/dock-focus"
-import { focusMovedOutOfMenu } from "@/lib/focus"
+import { PinItem } from "@/pins/pin-item"
 import { modChordLabel } from "@/lib/shortcuts"
 import type { CursorSync } from "@/panels/shared-cursor"
 
@@ -37,40 +37,13 @@ import { useMovedTools } from "./moved-tools"
 import { moreMenuButtonId } from "./pane-openers"
 import { ExportItems } from "./print/export-items"
 
-function moreLabel(menu: {
-  moved: readonly string[]
-  annotations: readonly string[]
-  mayEdit: boolean
-  mayDelete: boolean
-  canAddPanel: boolean
-  canDuplicate: boolean
-  folderTv: boolean
-}): string {
-  const items = [
-    ...menu.moved,
-    ...menu.annotations,
-    menu.mayEdit ? "edit details" : null,
-    menu.mayEdit && menu.canAddPanel ? "add panel" : null,
-    menu.mayEdit ? "edit Spec JSON" : null,
-    "open on sign-in",
-    "export",
-    "dashboards as code",
-    "print",
-    "image",
-    menu.canDuplicate ? "duplicate" : null,
-    "TV mode",
-    menu.folderTv ? "TV mode for this folder" : null,
-    "chart hover",
-    menu.mayDelete ? "delete" : null,
-  ]
-  return `More: ${items.filter((item) => item !== null).join(", ")}`
+function blockable(label: string, blockedBy: string | null, more = "") {
+  return blockedBy === null ? `${label}${more}` : `${label} (${blockedBy})`
 }
-
-export type AnnotationItems = { items: ReactNode; names: readonly string[] }
 
 type Props = {
   dashboardId: string
-  annotations: AnnotationItems | null
+  annotations: ReactNode | null
   mayEdit: boolean
   mayDelete: boolean
   detailsBlockedBy: string | null
@@ -87,6 +60,64 @@ type Props = {
   onTvModeFolder: (() => void) | null
   cursorSync: CursorSync
   onCursorSyncChange: (mode: CursorSync) => void
+}
+
+function Submenu({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        {icon}
+        {label}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="min-w-max">
+        {children}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
+}
+
+function ChartHoverItems({
+  value,
+  onChange,
+}: {
+  value: CursorSync
+  onChange: (mode: CursorSync) => void
+}) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel className="flex items-center gap-4">
+        Chart hover
+        <DropdownMenuShortcut>
+          {modChordLabel(navigator.userAgent, "O")}
+        </DropdownMenuShortcut>
+      </DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={value}
+        onValueChange={(next) => {
+          if (isCursorSync(next)) onChange(next)
+        }}
+      >
+        {cursorSyncOptions.map((option) => (
+          <DropdownMenuRadioItem
+            key={option.value}
+            value={option.value}
+            closeOnClick
+            className="pl-7"
+          >
+            {option.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  )
 }
 
 export function MoreMenu({
@@ -111,77 +142,71 @@ export function MoreMenu({
 }: Props) {
   const closeControls = useCloseControls()
   const moved = useMovedTools()
+  const mayAddPanel = mayEdit && onAddPanel !== null
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        id={moreMenuButtonId}
-        render={
-          <button
-            type="button"
-            aria-label={moreLabel({
-              moved: moved.map((tool) => tool.name),
-              annotations: annotations?.names ?? [],
-              mayEdit,
-              mayDelete,
-              canAddPanel: onAddPanel !== null,
-              canDuplicate: onDuplicate !== null,
-              folderTv: onTvModeFolder !== null,
-            })}
-            className="grid size-8 place-items-center rounded-control outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted"
-          />
-        }
-      >
-        <EllipsisIcon aria-hidden="true" className="size-4" strokeWidth={2.4} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="min-w-max"
-        finalFocus={() =>
-          pendingPaneHeading() ??
-          !focusMovedOutOfMenu(document.activeElement, document.body)
-        }
-      >
-        {moved.length > 0 ? (
-          <>
-            <DropdownMenuGroup>
-              {moved.map((tool) => (
-                <Fragment key={tool.key}>{tool.item}</Fragment>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
-        {annotations === null ? null : (
-          <>
-            <DropdownMenuGroup>{annotations.items}</DropdownMenuGroup>
-            <DropdownMenuSeparator />
-          </>
-        )}
-        {mayEdit ? (
-          <DropdownMenuItem
-            disabled={detailsBlockedBy !== null}
-            onClick={onEditDetails}
-          >
-            <PencilIcon aria-hidden="true" />
-            {detailsBlockedBy === null
-              ? "Edit details"
-              : `Edit details (${detailsBlockedBy})`}
+    <MoreActions id={moreMenuButtonId}>
+      {moved.length > 0 ? (
+        <>
+          {moved.map((tool) => (
+            <Fragment key={tool.key}>{tool.item}</Fragment>
+          ))}
+          <DropdownMenuSeparator />
+        </>
+      ) : null}
+      {mayAddPanel ? (
+        <DropdownMenuItem
+          disabled={detailsBlockedBy !== null}
+          onClick={() => {
+            closeControls()
+            onAddPanel()
+          }}
+        >
+          <PlusIcon aria-hidden="true" />
+          {blockable("Add panel", detailsBlockedBy)}
+        </DropdownMenuItem>
+      ) : null}
+      {annotations}
+      {mayAddPanel || annotations !== null ? <DropdownMenuSeparator /> : null}
+      {mayEdit ? (
+        <DropdownMenuItem
+          disabled={detailsBlockedBy !== null}
+          onClick={onEditDetails}
+        >
+          <PencilIcon aria-hidden="true" />
+          {blockable("Edit details", detailsBlockedBy)}
+        </DropdownMenuItem>
+      ) : null}
+      {onDuplicate !== null ? (
+        <DropdownMenuItem
+          disabled={duplicateBlockedBy !== null}
+          onClick={onDuplicate}
+        >
+          <CopyIcon aria-hidden="true" />
+          {blockable("Duplicate", duplicateBlockedBy, "...")}
+        </DropdownMenuItem>
+      ) : null}
+      <PinItem dashboardId={dashboardId} />
+      <HomeDashboardItem dashboardId={dashboardId} />
+      <DropdownMenuSeparator />
+      <Submenu icon={<MonitorIcon aria-hidden="true" />} label="Display">
+        <DropdownMenuItem onClick={onTvMode}>
+          <TvIcon aria-hidden="true" />
+          TV mode
+          <DropdownMenuShortcut aria-hidden="true">d k</DropdownMenuShortcut>
+        </DropdownMenuItem>
+        {onTvModeFolder !== null ? (
+          <DropdownMenuItem onClick={onTvModeFolder}>
+            <TvMinimalPlayIcon aria-hidden="true" />
+            TV mode for this folder
           </DropdownMenuItem>
         ) : null}
-        {mayEdit && onAddPanel !== null ? (
-          <DropdownMenuItem
-            disabled={detailsBlockedBy !== null}
-            onClick={() => {
-              closeControls()
-              onAddPanel()
-            }}
-          >
-            <PlusIcon aria-hidden="true" />
-            {detailsBlockedBy === null
-              ? "Add panel"
-              : `Add panel (${detailsBlockedBy})`}
-          </DropdownMenuItem>
-        ) : null}
+        <DropdownMenuSeparator />
+        <ChartHoverItems value={cursorSync} onChange={onCursorSyncChange} />
+      </Submenu>
+      <Submenu icon={<DownloadIcon aria-hidden="true" />} label="Export">
+        <ExportItems blockedBy={exportBlockedBy} />
+      </Submenu>
+      <Submenu icon={<BracesIcon aria-hidden="true" />} label="Code">
         {mayEdit ? (
           <DropdownMenuItem
             disabled={detailsBlockedBy !== null}
@@ -191,12 +216,9 @@ export function MoreMenu({
             }}
           >
             <BracesIcon aria-hidden="true" />
-            {detailsBlockedBy === null
-              ? "Edit Spec JSON"
-              : `Edit Spec JSON (${detailsBlockedBy})`}
+            {blockable("Edit Spec JSON", detailsBlockedBy)}
           </DropdownMenuItem>
         ) : null}
-        <HomeDashboardItem dashboardId={dashboardId} />
         <DropdownMenuItem onClick={onExport}>
           <DownloadIcon aria-hidden="true" />
           Export spec JSON
@@ -213,72 +235,20 @@ export function MoreMenu({
           <BookOpenIcon aria-hidden="true" />
           Dashboards as code
         </DropdownMenuItem>
-        <ExportItems blockedBy={exportBlockedBy} />
-        {onDuplicate !== null ? (
+      </Submenu>
+      {mayDelete ? (
+        <>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={duplicateBlockedBy !== null}
-            onClick={onDuplicate}
+            variant="destructive"
+            disabled={deleteBlockedBy !== null}
+            onClick={onDelete}
           >
-            <CopyIcon aria-hidden="true" />
-            {duplicateBlockedBy === null
-              ? "Duplicate..."
-              : `Duplicate (${duplicateBlockedBy})`}
+            <Trash2Icon aria-hidden="true" />
+            {blockable("Delete dashboard", deleteBlockedBy, "...")}
           </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={onTvMode}>
-          <TvIcon aria-hidden="true" />
-          TV mode
-          <DropdownMenuShortcut aria-hidden="true">d k</DropdownMenuShortcut>
-        </DropdownMenuItem>
-        {onTvModeFolder !== null ? (
-          <DropdownMenuItem onClick={onTvModeFolder}>
-            <TvMinimalPlayIcon aria-hidden="true" />
-            TV mode for this folder
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex items-center gap-4">
-            Chart hover
-            <DropdownMenuShortcut>
-              {modChordLabel(navigator.userAgent, "O")}
-            </DropdownMenuShortcut>
-          </DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={cursorSync}
-            onValueChange={(value) => {
-              if (isCursorSync(value)) onCursorSyncChange(value)
-            }}
-          >
-            {cursorSyncOptions.map((option) => (
-              <DropdownMenuRadioItem
-                key={option.value}
-                value={option.value}
-                closeOnClick
-                className="pl-7"
-              >
-                {option.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        {mayDelete ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={deleteBlockedBy !== null}
-              onClick={onDelete}
-            >
-              <Trash2Icon aria-hidden="true" />
-              {deleteBlockedBy === null
-                ? "Delete dashboard..."
-                : `Delete dashboard (${deleteBlockedBy})`}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </>
+      ) : null}
+    </MoreActions>
   )
 }

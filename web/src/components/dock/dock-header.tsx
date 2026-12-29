@@ -3,10 +3,13 @@ import { ArrowLeftIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
+export type PanelSource = { name: string; onOpen: () => void }
+
 type Props = {
   headingId: string
   headingRef: Ref<HTMLHeadingElement>
   title: string
+  source?: PanelSource | undefined
   description?: string | undefined
   back?: (() => void) | undefined
   controls?: ReactNode
@@ -19,6 +22,7 @@ export function DockHeader({
   headingId,
   headingRef,
   title,
+  source,
   description,
   back,
   controls,
@@ -29,31 +33,54 @@ export function DockHeader({
   return (
     <div
       data-slot="dock-header"
-      className="visible flex flex-none items-start justify-between gap-2 border-b pt-3.5 pr-3 pb-3 pl-4 group-data-[peek]/dock:items-center group-data-[peek]/dock:border-b-0 group-data-[peek]/dock:pb-2 group-data-[sheet]/dock:pt-0 max-sm:flex-wrap"
+      className="visible flex h-header flex-none items-center gap-2 pr-3 pl-4 group-data-[peek]/dock:h-auto group-data-[peek]/dock:pb-2 narrow:h-header-phone"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {back ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Back to activity"
+          title="Back to activity"
+          className="-ml-1 flex-none group-data-[peek]/dock:hidden"
+          onClick={back}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+        </Button>
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col">
         <h2
           id={headingId}
           ref={headingRef}
           tabIndex={-1}
-          className="text-[15px] font-semibold wrap-anywhere outline-none group-data-[peek]/dock:truncate"
+          title={source === undefined ? title : `${title}: ${source.name}`}
+          className="truncate text-sm leading-[18px] font-semibold outline-none"
         >
-          {title}
+          {source === undefined ? (
+            title
+          ) : (
+            <>
+              {`${title}: `}
+              <button
+                type="button"
+                onClick={source.onOpen}
+                className="inline cursor-pointer rounded-sm font-medium text-on-primary-container outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                {source.name}
+              </button>
+            </>
+          )}
         </h2>
         {description ? (
-          <p className="text-13 text-muted-foreground group-data-[peek]/dock:hidden">
+          <p
+            title={description}
+            className="truncate text-xs leading-4 text-muted-foreground group-data-[peek]/dock:hidden"
+          >
             {description}
           </p>
         ) : null}
       </div>
-      {back || controls ? (
-        <div className="flex flex-none items-center gap-1.5 group-data-[peek]/dock:hidden max-sm:order-last max-sm:basis-full max-sm:justify-end">
-          {back ? (
-            <Button variant="ghost" size="sm" onClick={back}>
-              <ArrowLeftIcon aria-hidden="true" />
-              Back to activity
-            </Button>
-          ) : null}
+      {controls ? (
+        <div className="flex flex-none items-center gap-1.5 group-data-[peek]/dock:hidden">
           {controls}
         </div>
       ) : null}

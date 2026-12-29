@@ -29,7 +29,6 @@ import { MovedToolsProvider, type MovedTool } from "./moved-tools"
 import { controlsButtonId } from "./pane-openers"
 import {
   inMenuOrder,
-  menuNames,
   nextStep,
   remeasured,
   stepAt,
@@ -208,7 +207,7 @@ function useToolsStep(
   return measuring ? Math.min(step, steps - 1) : 0
 }
 
-export function ToolDivider() {
+function ToolDivider() {
   return (
     <span
       aria-hidden="true"
@@ -302,7 +301,7 @@ export function DashboardTopRow({
   const wraps = lastStep && !narrow
   const movedTools: MovedTool[] = tools.flatMap((tool) =>
     "menu" in tool && moved.includes(tool.key)
-      ? [{ key: tool.key, name: menuNames[tool.key], item: tool.menu }]
+      ? [{ key: tool.key, item: tool.menu }]
       : []
   )
   const shown = tools
@@ -315,7 +314,7 @@ export function DashboardTopRow({
       data-version={shortVersion ? "short" : "long"}
       data-step={step}
       className={cn(
-        "relative flex items-center justify-between gap-x-4 pt-3 pr-2.5 pb-2.5 pl-4",
+        "relative flex min-h-header items-center justify-between gap-x-4 py-[9px] pr-2.5 pl-4",
         wraps && "flex-wrap gap-y-2",
         topRowGroup
       )}

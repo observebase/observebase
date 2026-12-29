@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router"
 
 import { chatThreadLink, keepAskedRun } from "@/lib/links"
 
+import { useThreadPlacement } from "./thread/thread-placement"
+
 export type ThreadOpensIn =
   | { kind: "chat" }
   | { kind: "agent"; customAgentId: string }
@@ -21,6 +23,22 @@ type Props = {
   children?: ReactNode
 }
 
+function LinkFromChatPage({
+  chatId,
+  messageId,
+  ...rest
+}: Omit<Props, "opensIn">) {
+  const { at, trace } = useThreadPlacement()
+  const keepsTrace = at === "beside" && trace.beside && !trace.insteadOfThread
+  return (
+    <Link
+      {...chatThreadLink(chatId, messageId)}
+      search={({ run }: { run?: string }) => (keepsTrace ? { run } : {})}
+      {...rest}
+    />
+  )
+}
+
 export function MessageThreadLink({
   chatId,
   messageId,
@@ -29,7 +47,9 @@ export function MessageThreadLink({
 }: Props) {
   switch (opensIn.kind) {
     case "chat":
-      return <Link {...chatThreadLink(chatId, messageId)} {...rest} />
+      return (
+        <LinkFromChatPage chatId={chatId} messageId={messageId} {...rest} />
+      )
     case "agent":
       return (
         <Link

@@ -111,7 +111,7 @@ function withoutDecisions(block: Block): Block {
 type RcaControl = { open: boolean; onOpenChange: (open: boolean) => void }
 
 type FocusTarget =
-  "discussion" | "discussion-button" | "history-button" | { lineOf: string }
+  "discussion" | "discussion-button" | "more-button" | { lineOf: string }
 
 function LoadedObservation({
   envelope,
@@ -167,7 +167,6 @@ function LoadedObservation({
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const page = useRef<PageHandle>(null)
   const discussionButton = useRef<HTMLButtonElement>(null)
-  const historyButton = useRef<HTMLButtonElement>(null)
   const discussionHeadingId = useId()
   const discussionHeading = useRef<HTMLHeadingElement>(null)
   const threadHome = useThreadHome()
@@ -289,7 +288,7 @@ function LoadedObservation({
     focusNext.current = null
     if (target === "discussion") discussionHeading.current?.focus()
     if (target === "discussion-button") discussionButton.current?.focus()
-    if (target === "history-button") historyButton.current?.focus()
+    if (target === "more-button") moreButton.current?.focus()
     if (target !== null && typeof target === "object") {
       const line = threadLineOf(target.lineOf) ?? discussionHeading.current
       line?.focus()
@@ -453,7 +452,7 @@ function LoadedObservation({
   }
 
   const closeHistory = useCallback(() => {
-    focusNext.current = "history-button"
+    focusNext.current = "more-button"
     setHistoryOpen(false)
   }, [])
 
@@ -501,7 +500,6 @@ function LoadedObservation({
           threadCount={threads.length}
           discussionButtonRef={discussionButton}
           onToggleDiscussion={toggleDiscussion}
-          historyButtonRef={historyButton}
           onOpenHistory={openHistory}
           onMove={() => setMoving(true)}
           moreButtonRef={moreButton}

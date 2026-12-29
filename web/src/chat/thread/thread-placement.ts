@@ -7,8 +7,13 @@ import { useSidebarStore } from "@/shell/sidebar-store"
 import { sidebarCollapsedWidth } from "@/shell/sidebar-width"
 import { useFoldedByWidth } from "@/shell/use-folded"
 
-import type { TracePlacement } from "../run-panel/use-trace-panel"
 import { useThreadLayout, type ThreadLayout } from "./thread-layout"
+
+export type TracePlacement = {
+  beside: boolean
+  foldsSidebar: boolean
+  insteadOfThread: boolean
+}
 
 export type ThreadPlacement = {
   at: "beside" | "instead" | "phone"
@@ -17,7 +22,11 @@ export type ThreadPlacement = {
   trace: TracePlacement
 }
 
-const noTracePanel: TracePlacement = { beside: false, foldsSidebar: false }
+const noTracePanel: TracePlacement = {
+  beside: false,
+  foldsSidebar: false,
+  insteadOfThread: false,
+}
 
 export function threadPlacement({
   phone,
@@ -26,6 +35,7 @@ export function threadPlacement({
   otherPanels,
   layout,
   inPlace = false,
+  besideThread = false,
 }: {
   phone: boolean
   viewport: number
@@ -33,6 +43,7 @@ export function threadPlacement({
   otherPanels: readonly number[]
   layout: ThreadLayout
   inPlace?: boolean
+  besideThread?: boolean
 }): ThreadPlacement {
   if (phone) {
     return {
@@ -50,11 +61,17 @@ export function threadPlacement({
       foldsSidebar: !fits,
     }
   }
-  const traceNextTo = (panels: readonly number[]): TracePlacement => {
-    const trace = room([...panels, rightPanelMin])
-    return trace.beside ? trace : noTracePanel
-  }
   const panels = [...otherPanels, rightPanelMin]
+  const tracePlace = (nextToThread: boolean): TracePlacement => {
+    const afterThread = room([...panels, rightPanelMin])
+    if (nextToThread && afterThread.beside) {
+      return { ...afterThread, insteadOfThread: false }
+    }
+    const trace = room(panels)
+    return trace.beside
+      ? { ...trace, insteadOfThread: nextToThread }
+      : noTracePanel
+  }
   const thread = room(panels)
   const canSwitch = thread.beside && !inPlace
   return canSwitch && layout === "split"
@@ -62,13 +79,13 @@ export function threadPlacement({
         at: "beside",
         foldsSidebar: thread.foldsSidebar,
         canSwitch,
-        trace: traceNextTo(panels),
+        trace: tracePlace(true),
       }
     : {
         at: "instead",
         foldsSidebar: false,
         canSwitch,
-        trace: traceNextTo(otherPanels),
+        trace: tracePlace(besideThread),
       }
 }
 
@@ -76,10 +93,12 @@ export function useThreadPlacement({
   otherPanels = [],
   rail = false,
   inPlace = false,
+  besideThread = false,
 }: {
   otherPanels?: readonly number[]
   rail?: boolean
   inPlace?: boolean
+  besideThread?: boolean
 } = {}): ThreadPlacement {
   const phone = useNarrow()
   const viewport = useViewportWidth()
@@ -98,5 +117,6 @@ export function useThreadPlacement({
     otherPanels,
     layout,
     inPlace,
+    besideThread,
   })
 }

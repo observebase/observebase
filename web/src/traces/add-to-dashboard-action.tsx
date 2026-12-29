@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type RefObject } from "react"
 import { LayoutDashboardIcon } from "lucide-react"
 
 import { AddPanelToDashboard } from "@/dashboards/add-panel-to-dashboard"
@@ -7,36 +7,45 @@ import type { DataPanel } from "@/spec"
 import { ActionButton } from "./action-button"
 import { placedPanel } from "./trace-panel"
 
-export function AddToDashboardAction({
+export function AddTracePanelToDashboard({
   panel,
-  size = "sm",
-  collapses = false,
+  trigger,
+  onClose,
 }: {
   panel: DataPanel
-  size?: "sm" | "default"
-  collapses?: boolean
+  trigger: RefObject<HTMLButtonElement | null>
+  onClose: () => void
 }) {
+  const kind = panel.type === "table" ? "table" : "traces"
+  return (
+    <AddPanelToDashboard
+      idBase={panel.id}
+      defaultTitle={panel.title}
+      summary={`Add a ${kind} panel from the traces page`}
+      panelFor={(slot) => placedPanel(panel, slot)}
+      onClose={onClose}
+      trigger={trigger}
+    />
+  )
+}
+
+export function AddToDashboardAction({ panel }: { panel: DataPanel }) {
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const kind = panel.type === "table" ? "table" : "traces"
   return (
     <>
       <ActionButton
         ref={trigger}
-        size={size}
-        collapses={collapses}
+        size="sm"
         label="Add to dashboard"
         icon={<LayoutDashboardIcon aria-hidden="true" />}
         onClick={() => setOpen(true)}
       />
       {open ? (
-        <AddPanelToDashboard
-          idBase={panel.id}
-          defaultTitle={panel.title}
-          summary={`Add a ${kind} panel from the traces page`}
-          panelFor={(slot) => placedPanel(panel, slot)}
-          onClose={() => setOpen(false)}
+        <AddTracePanelToDashboard
+          panel={panel}
           trigger={trigger}
+          onClose={() => setOpen(false)}
         />
       ) : null}
     </>

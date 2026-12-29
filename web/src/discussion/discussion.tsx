@@ -548,7 +548,7 @@ export function Discussion({ className, ...feed }: DiscussionProps) {
         className
       )}
     >
-      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+      <header className="flex items-center justify-between gap-2 px-4 py-2.5">
         <h2 className="text-13 font-semibold">Discussion</h2>
         <DiscussionParticipants target={feed.target} />
       </header>

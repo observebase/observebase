@@ -379,7 +379,7 @@ describe("ThreadView", () => {
 
     await user.click(screen.getByRole("button", { name: /^Evidence 1/ }))
     const panel = within(
-      await screen.findByRole("complementary", { name: "Run" })
+      await screen.findByRole("complementary", { name: /^Run:/ })
     )
     const shown = await panel.findByRole("list", { name: "Evidence" })
     expect(within(shown).getByRole("listitem")).toHaveAttribute(
@@ -392,8 +392,8 @@ describe("ThreadView", () => {
   })
 
   it.each([
-    ["an outside agent's answer", null, "Answer"],
-    ["an answer whose run cannot be read", "r1", "Run"],
+    ["an outside agent's answer", null, "Answer: from comment"],
+    ["an answer whose run cannot be read", "r1", "Run: from comment"],
   ])("opens the evidence of %s without a run", async (_, runId, title) => {
     fakeApi({
       "GET /runs/r1": problem(404, "not_found"),

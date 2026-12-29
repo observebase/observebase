@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react"
 import { useLinkProps, useRouteContext } from "@tanstack/react-router"
-import { PanelLeftCloseIcon } from "lucide-react"
+import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
 
 import { useServerOffers } from "@/api/me"
 import { Wordmark } from "@/components/brand/wordmark"
@@ -64,6 +64,7 @@ import {
   sidebarMinWidth,
 } from "./sidebar-width"
 import { useSidebarFolded } from "./use-folded"
+import { usePeek } from "./use-peek"
 
 type SubList = Omit<NavChildren, "count" | "list"> & {
   rows: readonly SubNavRow[]
@@ -188,24 +189,22 @@ function ResizeGrip({
   )
 }
 
-function CollapseButton() {
+function CollapseToggle({ collapsed }: { collapsed: boolean }) {
   const setCollapsed = useSidebarStore((state) => state.setCollapsed)
+  const label = collapsed ? "Keep sidebar open" : "Collapse sidebar"
+  const Icon = collapsed ? PanelLeftOpenIcon : PanelLeftCloseIcon
   return (
     <button
       type="button"
-      aria-label="Collapse sidebar"
-      title={`Collapse sidebar  ${modChordLabel(navigator.userAgent, sidebarChordKey)}`}
+      aria-label={label}
+      title={`${label}  ${modChordLabel(navigator.userAgent, sidebarChordKey)}`}
       aria-keyshortcuts={sidebarKeyShortcuts}
-      aria-expanded={true}
+      aria-expanded={!collapsed}
       aria-controls="app-sidebar"
-      onClick={() => setCollapsed(true)}
+      onClick={() => setCollapsed(!collapsed)}
       className="grid size-8 flex-none place-items-center rounded-control text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <PanelLeftCloseIcon
-        aria-hidden="true"
-        className="size-4"
-        strokeWidth={1.8}
-      />
+      <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
     </button>
   )
 }
@@ -387,23 +386,37 @@ export function Sidebar({ rail = false }: { rail?: boolean }) {
   const collapsed = forced || storedCollapsed
   const [dragWidth, setDragWidth] = useState<number | null>(null)
   const shown = collapsed ? sidebarCollapsedWidth : (dragWidth ?? width)
+  const sheetOpen = useSidebarStore((state) => state.sheetOpen)
+  const { peeking, sidebar, onPointerOver } = usePeek(collapsed && !sheetOpen)
 
   return (
     <nav
+      ref={sidebar}
       id="app-sidebar"
       aria-label="Main"
+      onPointerOver={onPointerOver}
       className={cn(
         "relative flex flex-none flex-col narrow:hidden",
         collapsed ? "items-center gap-1 px-2 py-3" : "gap-0.5 pt-3.5 pb-3",
-        rail && "sticky top-0 h-svh self-start bg-chrome"
+        rail && "sticky top-0 h-svh self-start bg-chrome",
+        peeking && "z-40"
       )}
       style={collapsed ? { width: shown } : { width: shown, paddingInline: 10 }}
     >
-      {collapsed ? (
+      {peeking ? (
+        <div
+          className="absolute inset-y-0 left-0 flex animate-in flex-col gap-0.5 border-r bg-chrome px-2.5 pt-3.5 pb-3 ease-out animation-duration-(--duration-fast) fade-in-0 motion-safe:slide-in-from-left-2"
+          style={{ width }}
+        >
+          <SidebarContent
+            footerAction={forced ? undefined : <CollapseToggle collapsed />}
+          />
+        </div>
+      ) : collapsed ? (
         <RailContent forced={forced} />
       ) : (
         <>
-          <SidebarContent footerAction={<CollapseButton />} />
+          <SidebarContent footerAction={<CollapseToggle collapsed={false} />} />
           <ResizeGrip shown={shown} onDrag={setDragWidth} />
         </>
       )}

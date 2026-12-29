@@ -12,9 +12,11 @@ import (
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 )
 
-type guardFunc func(ctx context.Context, agentID string) error
+type guardFunc func(ctx context.Context, agent AgentScope, by auth.Principal) error
 
-func (f guardFunc) Admit(ctx context.Context, agentID string) error { return f(ctx, agentID) }
+func (f guardFunc) Admit(ctx context.Context, agent AgentScope, by auth.Principal) error {
+	return f(ctx, agent, by)
+}
 
 func (guardFunc) RunEnded(context.Context, *dbsqlc.Queries, Run) error { return nil }
 
@@ -43,8 +45,8 @@ func TestACustomAgentRunCarriesItsLimitsFromTheQueueToTheClaimAndTheRunView(t *t
 	var asked []string
 	fake := &observationsFake{open: func(in RunObservationOpen) (pgtype.UUID, error) { return in.ObservationID, nil }}
 	w := newWorld(t, WithObservations(fake))
-	w.svc.CustomAgentsWith(guardFunc(func(_ context.Context, id string) error {
-		asked = append(asked, id)
+	w.svc.CustomAgentsWith(guardFunc(func(_ context.Context, agent AgentScope, by auth.Principal) error {
+		asked = append(asked, agent.ID+" for "+by.Name)
 		return nil
 	}))
 	ed := w.user("Ed", auth.RoleEditor)
@@ -57,8 +59,8 @@ func TestACustomAgentRunCarriesItsLimitsFromTheQueueToTheClaimAndTheRunView(t *t
 	if claimed.Request.ID != started.ID.String() || !reflect.DeepEqual(claimed.Request.CustomAgent, &agent) {
 		t.Errorf("claimed custom agent %+v, want %+v", claimed.Request.CustomAgent, agent)
 	}
-	if !reflect.DeepEqual(asked, []string{watcher}) {
-		t.Errorf("the guard was asked about %v at claim, want the watcher once", asked)
+	if !reflect.DeepEqual(asked, []string{watcher + " for Ed"}) {
+		t.Errorf("the guard was asked about %v at claim, want the watcher once for its requester", asked)
 	}
 	scope, _ := w.get(ed, started.ID.String())["scope"].(map[string]any)
 	if got, _ := scope["custom_agent"].(map[string]any); got["id"] != watcher || got["name"] != "Checkout watcher" {
@@ -79,7 +81,7 @@ func TestAClaimEndsTheRunOfACustomAgentThatMayNoLongerRun(t *testing.T) {
 	var err error = verdict
 	fake := &observationsFake{open: func(in RunObservationOpen) (pgtype.UUID, error) { return in.ObservationID, nil }}
 	w := newWorld(t, WithObservations(fake))
-	w.svc.CustomAgentsWith(guardFunc(func(context.Context, string) error { return err }))
+	w.svc.CustomAgentsWith(guardFunc(func(context.Context, AgentScope, auth.Principal) error { return err }))
 	ed := w.user("Ed", auth.RoleEditor)
 	obs := w.observation(pgtype.UUID{}, ed)
 	agent := w.customAgent(ed, "a")

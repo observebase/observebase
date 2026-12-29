@@ -177,3 +177,29 @@ func TestACustomAgentMayUseMCPSourceToolsOnlyWhileMCPSourcesAreOn(t *testing.T) 
 		t.Errorf("on: offered %v, check %v", offered(), err)
 	}
 }
+
+func TestAQuestionToACustomAgentIsRefusedAToolADatasourceAndAFolderOutsideItsLists(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	inside, outside := w.folder(w.editor, "Inside"), w.folder(w.editor, "Outside")
+	seen, hidden := w.dashboard(w.editor, inside, "Seen"), w.dashboard(w.editor, outside, "Hidden")
+	run, err := tools.RunFor(revisions.Request{
+		ID: w.request(w.editor, "ask", nil), Intent: revisions.IntentAsk, DatasourceUIDs: []string{"loki"},
+		CustomAgent: &revisions.AgentScope{ID: "a1", Asked: true, Tools: []string{"query_instant", "get_dashboard"}, DatasourceUIDs: []string{"loki"}, FolderIDs: []string{inside.String()}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, w.callIn(w.editor, run, "list_dashboards", nil), tools.CodeToolNotAllowed)
+	wantCode(t, w.callIn(w.editor, run, "query_instant", map[string]any{"datasource": "prom", "query": "vector(1)"}), tools.CodeOutOfScopeDatasource)
+	note := w.ok(w.editor, "create_observation", map[string]any{"title": "Checkout", "folder_id": inside.String(), "from": "2026-12-04T00:00:00Z", "to": "2026-12-04T01:00:00Z"}).str("observation_id")
+	writes := run
+	writes.Tools = append(slices.Clone(run.Tools), "add_block")
+	created := tools.WithWriteScope(inRun(t.Context(), w.editor, writes), tools.WriteScope{Created: []string{note}})
+	wantCode(t, w.callCtx(created, "add_block", map[string]any{"observation_id": note, "kind": "panel", "panel": rawJSON(upPanel)}), tools.CodeOutOfScopeDatasource)
+	wantCode(t, w.callIn(w.editor, run, "save_answer", map[string]any{"markdown": "x", "evidence": []any{rawJSON(upPanel)}}), tools.CodeOutOfScopeDatasource)
+	w.okIn(w.editor, run, "get_dashboard", map[string]any{"dashboard_id": seen})
+	if o := w.callIn(w.editor, run, "get_dashboard", map[string]any{"dashboard_id": hidden}); !o.IsError {
+		t.Errorf("a dashboard outside the agent's folders = %+v, want an error", o)
+	}
+}

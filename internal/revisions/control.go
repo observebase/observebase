@@ -691,7 +691,9 @@ func (s *Service) againScope(ctx context.Context, by auth.Principal, row Run) (c
 			return ctx, err
 		}
 	}
-	ctx = withChoice(ctx, catalogue.Choice{Model: row.Model.String, Effort: row.Effort.String}, nil)
+	asked := askedAgentOf(ctx)
+	model, effort := asked.choice(&row.Model.String, &row.Effort.String)
+	ctx = withChoice(ctx, catalogue.Choice{Model: nameOf(model), Effort: nameOf(effort)}, nil)
 	refs, _, err := s.checkContext(withRowSubject(ctx, row), by, decodeContext(row.Input.Context), true)
 	if err != nil {
 		return ctx, err
@@ -699,7 +701,20 @@ func (s *Service) againScope(ctx context.Context, by auth.Principal, row Run) (c
 	if len(refs) > 0 {
 		ctx = WithContext(ctx, refs)
 	}
-	return WithScope(ctx, RunScopeOf(row)), nil
+	scope := RunScopeOf(row)
+	if asked != nil {
+		if scope, err = scope.forAgent(ctx, *asked); err != nil {
+			return ctx, err
+		}
+	}
+	return WithScope(ctx, scope), nil
+}
+
+func nameOf(chosen *string) string {
+	if chosen == nil {
+		return ""
+	}
+	return *chosen
 }
 
 func withRowSubject(ctx context.Context, row Run) context.Context {

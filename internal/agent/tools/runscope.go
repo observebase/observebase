@@ -20,7 +20,7 @@ func datasourceScopeRefusal(ctx context.Context, uid string) (Result, bool) {
 	if !ok || run.readsDatasource(uid) {
 		return Result{}, false
 	}
-	return toolError(CodeOutOfScopeDatasource, fmt.Sprintf("datasource %q is outside this run's scope: the user limited it to %s; read only those, and say in the answer when the question needs another", clip(uid, maxStepNameBytes), strings.Join(run.Datasources, ", "))), true
+	return toolError(CodeOutOfScopeDatasource, fmt.Sprintf("datasource %q is outside this run's scope: this run may read only %s; say in the answer when the question needs another", clip(uid, maxStepNameBytes), strings.Join(run.Datasources, ", "))), true
 }
 
 func inRunScope[T any](ctx context.Context, items []T, uid func(T) string) []T {

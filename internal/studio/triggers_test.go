@@ -1734,7 +1734,7 @@ func TestCustomAgentsReadAsAdminPausedWithTheirReasonWhileTheBuiltInAgentIsOffAn
 	if len(e.runs.started) != 0 {
 		t.Error("Run now started a run with the built-in agent off")
 	}
-	if err := e.service.Admit(t.Context(), active.ID); err == nil {
+	if err := e.admitOwn(active.ID); err == nil {
 		t.Error("Admit let a run through with the built-in agent off")
 	}
 

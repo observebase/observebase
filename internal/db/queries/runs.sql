@@ -790,7 +790,7 @@ WHERE assignee_kind(coalesce(a.kind, r.agent_kind)) = 'builtin' AND r.started_at
 
 -- name: ListCustomAgentRuns :many
 SELECT id, state, created_at, finished_at, failure_code FROM runs
-WHERE agent_id = @agent_id::uuid
+WHERE agent_id = @agent_id::uuid AND input #> '{scope,agent}' IS NOT NULL AND input #> '{scope,agent,asked}' IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit;
 

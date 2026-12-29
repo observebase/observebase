@@ -42,6 +42,7 @@ import (
 	"github.com/observebase/observebase/internal/queryproxy"
 	"github.com/observebase/observebase/internal/revisions"
 	"github.com/observebase/observebase/internal/signals"
+	"github.com/observebase/observebase/internal/studio"
 	"github.com/observebase/observebase/internal/tctest"
 	"github.com/observebase/observebase/internal/workspacesettings"
 	"github.com/observebase/observebase/pkg/spec"
@@ -184,6 +185,16 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.general = w.uuid(t, `SELECT general_folder_id()`)
 	w.api = newClient(conversations.NewThreads(w.svc, w.asks).Register)
 	w.queue.RespondersWith(w.svc)
+	custom := studio.New(studio.Config{
+		DB: d.DB, Access: access, Observations: w.obs, Runs: w.queue, Logger: quiet,
+		DatasourceReadable: func(ctx context.Context, by auth.Principal, uid string) bool {
+			_, err := registry.Describe(datasource.WithAccess(ctx, datasource.Access{By: by}), uid)
+			return err == nil
+		},
+		Priced: func(context.Context, *string) (bool, error) { return true, nil },
+	})
+	w.svc.CustomAgentsWith(custom)
+	w.queue.CustomAgentsWith(custom)
 	w.observebase = newClient(revisions.NewObservebaseHandler(w.queue, revisions.ObservebaseOptions{}).Register)
 	return w
 }

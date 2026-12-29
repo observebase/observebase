@@ -497,7 +497,7 @@ func TestARunReadsOnlyTheDatasourcesItWasScopedTo(t *testing.T) {
 	scoped := WithRun(context.Background(), Run{Datasources: []string{"prom", "loki"}})
 	res, refused := datasourceScopeRefusal(scoped, "tempo")
 	if !refused || errorOf(t, res).Code != CodeOutOfScopeDatasource ||
-		errorOf(t, res).Message != `datasource "tempo" is outside this run's scope: the user limited it to prom, loki; read only those, and say in the answer when the question needs another` {
+		errorOf(t, res).Message != `datasource "tempo" is outside this run's scope: this run may read only prom, loki; say in the answer when the question needs another` {
 		t.Errorf("tempo = %+v", res)
 	}
 	for _, ctx := range []context.Context{scoped, WithRun(context.Background(), Run{}), context.Background()} {

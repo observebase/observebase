@@ -767,7 +767,7 @@ func (s *Service) A2ARunScope(ctx context.Context, by auth.Principal, id pgtype.
 	if !isA2A(row) || permit(by, row, ActionRun) != nil {
 		return revisions.AgentScope{}, false, nil
 	}
-	return scopeOf(row, row.CostCapUsd), true, nil
+	return agentRunScope(row, row.CostCapUsd), true, nil
 }
 
 type A2ACardPreview struct {

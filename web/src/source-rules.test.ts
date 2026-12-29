@@ -130,8 +130,6 @@ const filesOverBudget: Record<string, number> = {
   "./panels/barchart/barchart-model.ts": 1097,
   "./panels/geomap/geo-model.ts": 1430,
   "./panels/heatmap/heatmap-model.ts": 1002,
-  "./panels/table/table-panel.tsx": 1072,
-  "./panels/timeseries/timeseries-panel.tsx": 1193,
   "./panels/xychart/xy-model.ts": 810,
   "./traces/trace-page.tsx": 983,
   "./traces/traces-page.tsx": 924,

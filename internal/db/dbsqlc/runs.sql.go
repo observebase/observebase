@@ -772,7 +772,7 @@ func (q *Queries) GetRunA2A(ctx context.Context, arg GetRunA2AParams) ([]byte, e
 const getRunApplyingFinding = `-- name: GetRunApplyingFinding :one
 SELECT id FROM runs
 WHERE applies_run_id = (SELECT f.run_id FROM answers f WHERE f.id = $1)
-  AND state IN ('queued', 'running', 'canceling', 'succeeded')
+  AND state IN ('queued', 'running', 'canceling', 'input_required', 'succeeded')
 `
 
 func (q *Queries) GetRunApplyingFinding(ctx context.Context, findingID pgtype.UUID) (pgtype.UUID, error) {
@@ -2184,39 +2184,6 @@ func (q *Queries) LockParkedRunInThreadNow(ctx context.Context, arg LockParkedRu
 	return id, err
 }
 
-const lockQueuedBuiltInRuns = `-- name: LockQueuedBuiltInRuns :many
-SELECT r.id, (r.cancel_requested_at IS NOT NULL)::boolean AS cancel_requested FROM runs r
-WHERE r.state = 'queued'
-  AND (r.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = r.agent_id AND a.kind IN ('builtin', 'custom')))
-ORDER BY r.id
-FOR NO KEY UPDATE OF r
-`
-
-type LockQueuedBuiltInRunsRow struct {
-	ID              pgtype.UUID
-	CancelRequested bool
-}
-
-func (q *Queries) LockQueuedBuiltInRuns(ctx context.Context) ([]LockQueuedBuiltInRunsRow, error) {
-	rows, err := q.db.Query(ctx, lockQueuedBuiltInRuns)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LockQueuedBuiltInRunsRow
-	for rows.Next() {
-		var i LockQueuedBuiltInRunsRow
-		if err := rows.Scan(&i.ID, &i.CancelRequested); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockRun = `-- name: LockRun :one
 SELECT id FROM runs WHERE id = $1 FOR NO KEY UPDATE
 `
@@ -2226,6 +2193,18 @@ func (q *Queries) LockRun(ctx context.Context, id pgtype.UUID) (pgtype.UUID, err
 	var id_2 pgtype.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockRunAndItsThreads = `-- name: LockRunAndItsThreads :exec
+SELECT r.id FROM runs r
+WHERE r.id = $1 OR r.parent_id = $1
+ORDER BY r.id
+FOR UPDATE OF r
+`
+
+func (q *Queries) LockRunAndItsThreads(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockRunAndItsThreads, id)
+	return err
 }
 
 const lockRunQueue = `-- name: LockRunQueue :exec
@@ -2425,6 +2404,39 @@ func (q *Queries) LockUnfinishedRunsOfAgent(ctx context.Context, agentID pgtype.
 	for rows.Next() {
 		var i LockUnfinishedRunsOfAgentRow
 		if err := rows.Scan(&i.ID, &i.State, &i.CancelRequested); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockUnheldBuiltInRuns = `-- name: LockUnheldBuiltInRuns :many
+SELECT r.id, (r.cancel_requested_at IS NOT NULL)::boolean AS cancel_requested FROM runs r
+WHERE r.state IN ('queued', 'input_required')
+  AND (r.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = r.agent_id AND a.kind IN ('builtin', 'custom')))
+ORDER BY r.id
+FOR NO KEY UPDATE OF r
+`
+
+type LockUnheldBuiltInRunsRow struct {
+	ID              pgtype.UUID
+	CancelRequested bool
+}
+
+func (q *Queries) LockUnheldBuiltInRuns(ctx context.Context) ([]LockUnheldBuiltInRunsRow, error) {
+	rows, err := q.db.Query(ctx, lockUnheldBuiltInRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockUnheldBuiltInRunsRow
+	for rows.Next() {
+		var i LockUnheldBuiltInRunsRow
+		if err := rows.Scan(&i.ID, &i.CancelRequested); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

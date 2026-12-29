@@ -3,6 +3,7 @@ package conversations_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +27,7 @@ import (
 	"github.com/observebase/observebase/internal/annotations"
 	"github.com/observebase/observebase/internal/answers"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/config"
 	"github.com/observebase/observebase/internal/conversations"
 	"github.com/observebase/observebase/internal/dashboards"
 	"github.com/observebase/observebase/internal/datasource"
@@ -137,6 +140,23 @@ type world struct {
 	api         *client
 	observebase *client
 	general     pgtype.UUID
+	agentOff    atomic.Bool
+	noModel     atomic.Bool
+	unread      atomic.Bool
+}
+
+type agentSwitch struct{ w *world }
+
+func (a agentSwitch) For(context.Context) (config.WorkspaceSettings, error) {
+	if a.w.unread.Load() {
+		return config.WorkspaceSettings{}, errors.New("unread")
+	}
+	return config.WorkspaceSettings{BuiltinAgent: !a.w.agentOff.Load()}, nil
+}
+
+func (a agentSwitch) available(ctx context.Context) bool {
+	settings, err := a.For(ctx)
+	return err == nil && settings.BuiltinAgent && !a.w.noModel.Load()
 }
 
 func newWorld(t testing.TB, builtin bool) *world {
@@ -175,7 +195,7 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.answers.ReadThreadsWith(w.svc.ReadableMessages)
 	opts := []revisions.Option{revisions.WithPrincipals(w.people), revisions.WithAccess(access), revisions.WithConversations(conversations.NewRuns()), revisions.WithMentionables(contextMentionables{w.svc})}
 	if builtin {
-		opts = append(opts, revisions.WithBuiltInAgentWhen(func(context.Context) bool { return true }), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
+		opts = append(opts, revisions.WithSettings(agentSwitch{w}), revisions.WithBuiltInAgentWhen(agentSwitch{w}.available), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
 	}
 	w.queue = revisions.NewService(d.DB, quiet, opts...)
 	w.queue.ObjectsWith(objects.New(slices.Concat(w.dash.Objects(), w.obs.Objects(), registry.Objects(), signals.New(signals.Deps{Datasources: registry}).Objects(), w.queue.Objects())...))

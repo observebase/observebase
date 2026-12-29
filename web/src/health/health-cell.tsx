@@ -26,6 +26,24 @@ function ariaLabel(title: string, parts: readonly (string | undefined)[]) {
   return `Health of ${title}: ${parts.filter((part) => part !== undefined).join(", ")}`
 }
 
+type Cell = NonNullable<ReturnType<typeof healthCellText>>
+
+function cellProblemsText({ group, more }: Cell): string {
+  const kind = kindLabels[group.kind]
+  return more === 0 ? kind : `${kind} and ${moreProblemsText(more)}`
+}
+
+function CellProblems({ cell: { group, more } }: { cell: Cell }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5">
+      <KindSummary group={group} />
+      {more === 0 ? null : (
+        <span className="text-muted-foreground">+{moreProblemsText(more)}</span>
+      )}
+    </span>
+  )
+}
+
 function HealthyCell({ item, title }: { item: HealthItem; title: string }) {
   return (
     <HealthyPopover
@@ -82,9 +100,7 @@ export function HealthCell({
             size="xs"
             aria-haspopup="dialog"
             aria-label={ariaLabel(title, [
-              cell === null
-                ? undefined
-                : `${kindLabels[cell.group.kind]}${cell.more === 0 ? "" : ` and ${moreProblemsText(cell.more)}`}`,
+              cell === null ? undefined : cellProblemsText(cell),
               awaiting ? recheckPendingLabel : undefined,
               status?.label,
             ])}
@@ -92,16 +108,7 @@ export function HealthCell({
           />
         }
       >
-        {cell === null ? null : (
-          <span className="flex flex-wrap items-center gap-x-1.5">
-            <KindSummary group={cell.group} />
-            {cell.more === 0 ? null : (
-              <span className="text-muted-foreground">
-                +{moreProblemsText(cell.more)}
-              </span>
-            )}
-          </span>
-        )}
+        {cell === null ? null : <CellProblems cell={cell} />}
         {awaiting ? (
           <StatusLabel tone="none">{recheckPendingLabel}</StatusLabel>
         ) : null}

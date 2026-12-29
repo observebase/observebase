@@ -143,6 +143,7 @@ function ChoiceList({
   disabled: boolean
   onToggle: (id: string) => void
 }) {
+  const checked = new Set(chosen)
   return (
     <ul
       aria-label={label}
@@ -152,7 +153,7 @@ function ChoiceList({
         <li key={item.id}>
           <Label className="gap-2 text-13 font-normal">
             <Checkbox
-              checked={chosen.includes(item.id)}
+              checked={checked.has(item.id)}
               disabled={disabled}
               onCheckedChange={() => onToggle(item.id)}
             />
@@ -363,8 +364,9 @@ function ServicePill({
     enabled: open,
   })
   const names = services.data?.services.map((service) => service.name) ?? []
+  const listed = new Set(names)
   const items = [
-    ...value.services.filter((name) => !names.includes(name)),
+    ...value.services.filter((name) => !listed.has(name)),
     ...names,
   ]
   const text = servicesText(value.services)

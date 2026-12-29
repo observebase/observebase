@@ -23,10 +23,11 @@ export function useTagFilter(dashboardId: string): TagFilter | null {
   const known = useKnownAnnotationTags(dashboardId)
   const selected = useDashboardSearch().ann ?? []
   const setSearch = useSetDashboardSearch()
+  const knownTags = new Set(known)
   if (known.length === 0 && selected.length === 0) return null
   return {
     label: `Annotations: ${selected.length === 0 ? "All" : selected.join(", ")}`,
-    choices: [...known, ...selected.filter((tag) => !known.includes(tag))],
+    choices: [...known, ...selected.filter((tag) => !knownTags.has(tag))],
     selected,
     apply: (tags) =>
       setSearch(
@@ -41,6 +42,7 @@ export function useTagFilter(dashboardId: string): TagFilter | null {
 
 function TagChoices({ filter }: { filter: TagFilter }) {
   const { choices, selected, apply } = filter
+  const checked = new Set(selected)
   return (
     <>
       <DropdownMenuCheckboxItem
@@ -53,10 +55,10 @@ function TagChoices({ filter }: { filter: TagFilter }) {
       {choices.map((tag) => (
         <DropdownMenuCheckboxItem
           key={tag}
-          checked={selected.includes(tag)}
-          onCheckedChange={(checked) =>
+          checked={checked.has(tag)}
+          onCheckedChange={(include) =>
             apply(
-              checked
+              include
                 ? [...selected, tag]
                 : selected.filter((item) => item !== tag)
             )

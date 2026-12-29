@@ -31,6 +31,154 @@ function FileTile() {
   )
 }
 
+function PasteBox({
+  admin,
+  draft,
+  onDraft,
+  onPreview,
+  onClose,
+}: {
+  admin: boolean
+  draft: string
+  onDraft: (text: string) => void
+  onPreview: () => void
+  onClose: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-3 p-3.5">
+      <Textarea
+        autoFocus
+        rows={12}
+        value={draft}
+        aria-label={
+          admin ? "Grafana dashboard link or JSON" : "Grafana dashboard JSON"
+        }
+        placeholder={
+          admin ? "Paste a dashboard link or its JSON" : '{ "title": ... }'
+        }
+        className="field-sizing-fixed max-h-80 overflow-auto font-mono text-xs"
+        onChange={(event) => onDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation()
+            onClose()
+          }
+        }}
+      />
+      <div className="flex gap-2">
+        <Button disabled={draft.trim() === ""} onClick={onPreview}>
+          Preview
+        </Button>
+        <Button variant="outline" className="font-normal" onClick={onClose}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function ChosenSource({
+  source,
+  hint,
+  pasteLabel,
+  onChoose,
+  onPaste,
+}: {
+  source: Source
+  hint: string
+  pasteLabel: string
+  onChoose: () => void
+  onPaste: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 p-3.5">
+      <FileTile />
+      <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
+        <span
+          className={cn(
+            "break-all",
+            source.pasted ? "text-13" : "font-mono text-13"
+          )}
+        >
+          {source.name}
+        </span>
+        {hint === "" ? null : (
+          <span className="text-xs text-muted-foreground">{hint}</span>
+        )}
+      </span>
+      <Button variant="outline" className="font-normal" onClick={onPaste}>
+        {pasteLabel}
+      </Button>
+      <Button variant="outline" className="font-normal" onClick={onChoose}>
+        {source.pasted ? "Choose a file" : "Choose another file"}
+      </Button>
+    </div>
+  )
+}
+
+function EmptySource({
+  dragging,
+  pasteLabel,
+  onChoose,
+  onPaste,
+}: {
+  dragging: boolean
+  pasteLabel: string
+  onChoose: () => void
+  onPaste: () => void
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-3.5 py-8 text-center">
+      <FileTile />
+      <p className="text-sm">
+        {dragging
+          ? "Drop to preview"
+          : "Drop a Grafana dashboard or an exported Spec JSON file here"}
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="outline" className="font-normal" onClick={onChoose}>
+          Choose file
+        </Button>
+        <Button variant="outline" className="font-normal" onClick={onPaste}>
+          {pasteLabel}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function SourceProblem({
+  error,
+  above,
+  onRetry,
+}: {
+  error: Failure
+  above: boolean
+  onRetry: () => void
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5",
+        above ? "pt-3.5" : "pb-3.5"
+      )}
+    >
+      <p role="alert" className="flex items-start gap-2 text-13">
+        <CircleAlertIcon
+          aria-hidden="true"
+          className="mt-0.5 size-3.5 flex-none text-status-critical"
+        />
+        {error.message}
+      </p>
+      {error.retry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
 export function SourceCard({
   admin,
   fetching,
@@ -59,129 +207,11 @@ export function SourceCard({
     if (file) onFile(file)
   }
   const pasteLabel = admin ? "Paste JSON or a link" : "Paste JSON"
-  const closePaste = () => {
-    setPasteOver(null)
-    setClosedOver(sourceId)
-  }
 
-  let body
-  if (pasting) {
-    body = (
-      <div className="flex flex-col gap-3 p-3.5">
-        <Textarea
-          autoFocus
-          rows={12}
-          value={draft}
-          aria-label={
-            admin ? "Grafana dashboard link or JSON" : "Grafana dashboard JSON"
-          }
-          placeholder={
-            admin ? "Paste a dashboard link or its JSON" : '{ "title": ... }'
-          }
-          className="field-sizing-fixed max-h-80 overflow-auto font-mono text-xs"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation()
-              closePaste()
-            }
-          }}
-        />
-        <div className="flex gap-2">
-          <Button
-            disabled={draft.trim() === ""}
-            onClick={() => {
-              setPasteOver(null)
-              onText(draft)
-            }}
-          >
-            Preview
-          </Button>
-          <Button
-            variant="outline"
-            className="font-normal"
-            onClick={closePaste}
-          >
-            Cancel
-          </Button>
-        </div>
-      </div>
+  const problem =
+    error === null ? null : (
+      <SourceProblem error={error} above={pasting} onRetry={onRetry} />
     )
-  } else if (source) {
-    body = (
-      <div className="flex flex-wrap items-center gap-3 p-3.5">
-        <FileTile />
-        <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
-          <span
-            className={cn(
-              "break-all",
-              source.pasted ? "text-13" : "font-mono text-13"
-            )}
-          >
-            {source.name}
-          </span>
-          {hint === "" ? null : (
-            <span className="text-xs text-muted-foreground">{hint}</span>
-          )}
-        </span>
-        <Button
-          variant="outline"
-          className="font-normal"
-          onClick={() => setPasteOver(sourceId)}
-        >
-          {pasteLabel}
-        </Button>
-        <Button variant="outline" className="font-normal" onClick={choose}>
-          {source.pasted ? "Choose a file" : "Choose another file"}
-        </Button>
-      </div>
-    )
-  } else {
-    body = (
-      <div className="flex flex-col items-center gap-3 px-3.5 py-8 text-center">
-        <FileTile />
-        <p className="text-sm">
-          {dragging
-            ? "Drop to preview"
-            : "Drop a Grafana dashboard or an exported Spec JSON file here"}
-        </p>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="outline" className="font-normal" onClick={choose}>
-            Choose file
-          </Button>
-          <Button
-            variant="outline"
-            className="font-normal"
-            onClick={() => setPasteOver(sourceId)}
-          >
-            {pasteLabel}
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
-  const problem = error ? (
-    <div
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5",
-        pasting ? "pt-3.5" : "pb-3.5"
-      )}
-    >
-      <p role="alert" className="flex items-start gap-2 text-13">
-        <CircleAlertIcon
-          aria-hidden="true"
-          className="mt-0.5 size-3.5 flex-none text-status-critical"
-        />
-        {error.message}
-      </p>
-      {error.retry ? (
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          Try again
-        </Button>
-      ) : null}
-    </div>
-  ) : null
 
   return (
     <section
@@ -207,7 +237,36 @@ export function SourceCard({
         onChange={onChosen}
       />
       {pasting ? problem : null}
-      {body}
+      {pasting ? (
+        <PasteBox
+          admin={admin}
+          draft={draft}
+          onDraft={setDraft}
+          onPreview={() => {
+            setPasteOver(null)
+            onText(draft)
+          }}
+          onClose={() => {
+            setPasteOver(null)
+            setClosedOver(sourceId)
+          }}
+        />
+      ) : source === null ? (
+        <EmptySource
+          dragging={dragging}
+          pasteLabel={pasteLabel}
+          onChoose={choose}
+          onPaste={() => setPasteOver(sourceId)}
+        />
+      ) : (
+        <ChosenSource
+          source={source}
+          hint={hint}
+          pasteLabel={pasteLabel}
+          onChoose={choose}
+          onPaste={() => setPasteOver(sourceId)}
+        />
+      )}
       {fetching ? (
         <p role="status" className="px-3.5 pb-3.5 text-13">
           Fetching the dashboard from Grafana...

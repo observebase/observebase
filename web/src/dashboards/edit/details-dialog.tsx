@@ -6,7 +6,6 @@ import {
   type SubmitEvent,
   type ReactNode,
 } from "react"
-import { LoaderCircleIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { loadProblemText } from "@/api/errors"
@@ -31,7 +30,6 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { moveChoices } from "@/folders/move-targets"
 import type { Folder } from "@/folders/queries"
-import { cleanText } from "@/lib/user-text"
 import type { Dashboard } from "@/spec"
 
 import { useMoveDashboard } from "../queries"
@@ -40,14 +38,14 @@ import { saveToast } from "../save-outcome"
 import {
   applyDetails,
   changedDetails,
-  descriptionError,
   detailsOf,
   detailsSummary,
-  parseTags,
+  readDetails,
   sameDetails,
-  titleError,
+  type DetailProblems,
   type Details,
 } from "./details"
+import { SaveLabel } from "./save-label"
 
 type Edits = {
   title?: string
@@ -93,18 +91,7 @@ export function DetailsDialog({
   const title = edits.title ?? current.title
   const description = edits.description ?? current.description
   const tagsText = edits.tags ?? current.tags.join(", ")
-  const titleProblem = titleError(title)
-  const descriptionProblem = descriptionError(description)
-  const parsedTags = parseTags(tagsText)
-  const tagsProblem = "error" in parsedTags ? parsedTags.error : null
-  const next: Details | null =
-    titleProblem === null && descriptionProblem === null && !tagsProblem
-      ? {
-          title: cleanText(title),
-          description: description.trim(),
-          tags: "tags" in parsedTags ? parsedTags.tags : [],
-        }
-      : null
+  const { details: next, problems } = readDetails(title, description, tagsText)
   const folderItems = moveChoices(folders, folder.id).map((choice) => ({
     value: choice.id,
     label: choice.title,
@@ -113,10 +100,13 @@ export function DetailsDialog({
   const folderChanged = folderChoice !== folder.id
   const detailsChanged = next !== null && !sameDetails(current, next)
   const unchanged = next !== null && !detailsChanged && !folderChanged
-  const shown = (field: keyof Edits, message: string | null) =>
-    message !== null && (submitted || edits[field] !== undefined)
-      ? message
-      : null
+  const shown = (field: keyof DetailProblems) =>
+    submitted || edits[field] !== undefined ? problems[field] : null
+  const errors = {
+    title: shown("title"),
+    description: shown("description"),
+    tags: shown("tags"),
+  }
 
   useEffect(() => {
     mounted.current = true
@@ -194,13 +184,6 @@ export function DetailsDialog({
     else moveToChosen()
   }
 
-  const spinner = pending ? (
-    <LoaderCircleIcon
-      aria-hidden="true"
-      className="size-3.5 motion-safe:animate-spin"
-    />
-  ) : null
-
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent
@@ -212,23 +195,14 @@ export function DetailsDialog({
           <DialogHeader>
             <DialogTitle>Edit details</DialogTitle>
           </DialogHeader>
-          <Field
-            id={titleId}
-            label="Title"
-            error={shown("title", titleProblem)}
-          >
+          <Field id={titleId} label="Title" error={errors.title}>
             <Input
               id={titleId}
               ref={titleRef}
               autoComplete="off"
               value={title}
               readOnly={pending}
-              aria-invalid={shown("title", titleProblem) !== null}
-              aria-describedby={
-                shown("title", titleProblem) !== null
-                  ? `${titleId}-error`
-                  : undefined
-              }
+              {...errorState(titleId, errors.title)}
               onChange={(event) =>
                 setEdits({ ...edits, title: event.target.value })
               }
@@ -237,36 +211,26 @@ export function DetailsDialog({
           <Field
             id={descriptionId}
             label="Description"
-            error={shown("description", descriptionProblem)}
+            error={errors.description}
           >
             <Textarea
               id={descriptionId}
               rows={4}
               value={description}
               readOnly={pending}
-              aria-invalid={shown("description", descriptionProblem) !== null}
-              aria-describedby={
-                shown("description", descriptionProblem) !== null
-                  ? `${descriptionId}-error`
-                  : undefined
-              }
+              {...errorState(descriptionId, errors.description)}
               onChange={(event) =>
                 setEdits({ ...edits, description: event.target.value })
               }
             />
           </Field>
-          <Field id={tagsId} label="Tags" error={shown("tags", tagsProblem)}>
+          <Field id={tagsId} label="Tags" error={errors.tags}>
             <Input
               id={tagsId}
               autoComplete="off"
               value={tagsText}
               readOnly={pending}
-              aria-invalid={shown("tags", tagsProblem) !== null}
-              aria-describedby={
-                shown("tags", tagsProblem) !== null
-                  ? `${tagsId}-error`
-                  : undefined
-              }
+              {...errorState(tagsId, errors.tags)}
               onChange={(event) =>
                 setEdits({ ...edits, tags: event.target.value })
               }
@@ -312,14 +276,20 @@ export function DetailsDialog({
               disabled={pending || unchanged}
               aria-busy={pending}
             >
-              {spinner}
-              {pending ? "Saving" : problem === null ? "Save" : "Try again"}
+              <SaveLabel pending={pending} failed={problem !== null} />
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   )
+}
+
+function errorState(id: string, error: string | null) {
+  return {
+    "aria-invalid": error !== null,
+    "aria-describedby": error === null ? undefined : `${id}-error`,
+  }
 }
 
 function Field({

@@ -56,9 +56,8 @@ export function QueryBox({
   const [text, setText] = useState("")
   const [picked, setPicked] = useState<string | null>(null)
   const chosen = sources.find((source) => source.uid === picked)
-  const scoped = sources.filter((source) =>
-    scope.datasourceUids.includes(source.uid)
-  )
+  const scopeUids = new Set(scope.datasourceUids)
+  const scoped = sources.filter((source) => scopeUids.has(source.uid))
   const source =
     chosen ??
     defaultSource(

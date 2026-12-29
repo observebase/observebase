@@ -29,9 +29,11 @@ const joinedPart =
 
 function useRefreshChoice({ value, choices }: AutoRefresh) {
   const setSearch = useSetDashboardSearch()
-  const options = (choices.includes(value) ? choices : [...choices, value]).map(
-    (choice) => ({ value: choice, label: refreshChoiceLabel(choice) })
-  )
+  const offered = choices.includes(value) ? choices : [...choices, value]
+  const options = offered.map((choice) => ({
+    value: choice,
+    label: refreshChoiceLabel(choice),
+  }))
   return {
     options,
     label: refreshChoiceLabel(value),

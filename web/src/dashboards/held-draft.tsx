@@ -1,17 +1,9 @@
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 
 import { useCanvasTool, type DetachedDraft } from "./canvas-tools"
+import { DiscardDialog } from "./discard-dialog"
 
 const detachedText = "The spot this draft was on is no longer on the page."
 
@@ -57,24 +49,12 @@ export function HeldDraft() {
   return (
     <>
       {detached === null ? null : <DetachedBox detached={detached} />}
-      <AlertDialog
+      <DiscardDialog
         open={leaving !== null}
-        onOpenChange={(open) => {
-          if (!open) keepTyping()
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard your draft?</AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={discard}>
-              Discard
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Discard your draft?"
+        onKeep={keepTyping}
+        onDiscard={discard}
+      />
     </>
   )
 }

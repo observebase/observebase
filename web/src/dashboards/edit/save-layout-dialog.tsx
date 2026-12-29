@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type SubmitEvent } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+  type SubmitEvent,
+} from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { LoaderCircleIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { sentence } from "@/api/errors"
@@ -26,6 +32,7 @@ import { useDashboardSearch, useSetDashboardSearch } from "../search"
 import { applyLayout } from "./layout"
 import { focusAfterLayoutChange, useLayoutStore } from "./layout-store"
 import { MergeConflicts } from "./merge-conflicts"
+import { SaveLabel } from "./save-label"
 import { saveProblemFrom, type Problem } from "./save-problem"
 
 const defaultSummary = "Update layout"
@@ -46,6 +53,69 @@ function summaryError(summary: string): string | null {
   return null
 }
 
+function SummaryField({
+  value,
+  error,
+  readOnly,
+  inputRef,
+  onChange,
+}: {
+  value: string
+  error: string | null
+  readOnly: boolean
+  inputRef: Ref<HTMLInputElement>
+  onChange: (value: string) => void
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="layout-summary">Summary</Label>
+      <Input
+        id="layout-summary"
+        ref={inputRef}
+        value={value}
+        readOnly={readOnly}
+        aria-invalid={error !== null}
+        aria-describedby={error === null ? undefined : "layout-summary-error"}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error === null ? null : (
+        <p
+          id="layout-summary-error"
+          role="alert"
+          className="text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function SaveProblem({
+  problem,
+}: {
+  problem: Exclude<Problem, { kind: "conflict" }>
+}) {
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        {problem.kind === "failed" ? (
+          sentence(problem.message)
+        ) : (
+          <>
+            <p>{problem.heading}</p>
+            <ul className="list-disc pl-4">
+              {problem.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function SaveLayoutDialog({ dashboardId, open, onOpenChange }: Props) {
   const queryClient = useQueryClient()
   const search = useDashboardSearch()
@@ -62,7 +132,6 @@ export function SaveLayoutDialog({ dashboardId, open, onOpenChange }: Props) {
   const [preparing, setPreparing] = useState(false)
   const pending = save.isPending || preparing
   const error = summaryError(summary)
-  const showError = error !== null && (submitted || summary.length > 0)
 
   const conflicted = problem?.kind === "conflict"
   useEffect(() => {
@@ -179,46 +248,14 @@ export function SaveLayoutDialog({ dashboardId, open, onOpenChange }: Props) {
             <DialogHeader>
               <DialogTitle>Save layout</DialogTitle>
             </DialogHeader>
-            <div className="grid gap-2">
-              <Label htmlFor="layout-summary">Summary</Label>
-              <Input
-                id="layout-summary"
-                ref={inputRef}
-                value={summary}
-                readOnly={pending}
-                aria-invalid={showError}
-                aria-describedby={
-                  showError ? "layout-summary-error" : undefined
-                }
-                onChange={(event) => setSummary(event.target.value)}
-              />
-              {showError ? (
-                <p
-                  id="layout-summary-error"
-                  role="alert"
-                  className="text-sm text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
-            </div>
-            {problem?.kind === "invalid" ? (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  <p>{problem.heading}</p>
-                  <ul className="list-disc pl-4">
-                    {problem.lines.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {problem?.kind === "failed" ? (
-              <Alert variant="destructive">
-                <AlertDescription>{sentence(problem.message)}</AlertDescription>
-              </Alert>
-            ) : null}
+            <SummaryField
+              value={summary}
+              error={submitted || summary.length > 0 ? error : null}
+              readOnly={pending}
+              inputRef={inputRef}
+              onChange={setSummary}
+            />
+            {problem === null ? null : <SaveProblem problem={problem} />}
             {pending ? (
               <p className="text-sm text-muted-foreground">
                 Checking every panel query before saving.
@@ -239,17 +276,10 @@ export function SaveLayoutDialog({ dashboardId, open, onOpenChange }: Props) {
                 disabled={pending}
                 aria-busy={pending}
               >
-                {pending ? (
-                  <LoaderCircleIcon
-                    aria-hidden="true"
-                    className="size-3.5 motion-safe:animate-spin"
-                  />
-                ) : null}
-                {pending
-                  ? "Saving"
-                  : problem?.kind === "failed"
-                    ? "Try again"
-                    : "Save"}
+                <SaveLabel
+                  pending={pending}
+                  failed={problem?.kind === "failed"}
+                />
               </Button>
             </DialogFooter>
           </form>

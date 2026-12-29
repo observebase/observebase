@@ -246,6 +246,7 @@ type TagsMenuProps = {
 export function TagsMenu({ value, onChange, excludeAudit }: TagsMenuProps) {
   const known = useQuery(tagsQuery(excludeAudit)).data?.tags ?? []
   const selected = value ?? []
+  const checkedTags = new Set(selected)
   const missing = selected.filter((tag) => !known.some((t) => t.tag === tag))
   const toggle = (tag: string, checked: boolean) => {
     const next = checked
@@ -263,7 +264,7 @@ export function TagsMenu({ value, onChange, excludeAudit }: TagsMenuProps) {
         {known.map(({ tag, dashboards }) => (
           <DropdownMenuCheckboxItem
             key={tag}
-            checked={selected.includes(tag)}
+            checked={checkedTags.has(tag)}
             onCheckedChange={(checked) => toggle(tag, checked)}
           >
             {`${tag} (${dashboards})`}

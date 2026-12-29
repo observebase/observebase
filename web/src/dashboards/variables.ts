@@ -318,13 +318,14 @@ export function valuesRequests(
   options: VariableOptions
 ): ValuesRequest[] {
   const resolved = resolveSelections(variables, urlVars, options)
+  const waiting = new Set(resolved.waiting)
   return variables.map((_, index) => {
     const parents: Selections = {}
     let parentsReady = true
     for (const parent of variables.slice(0, index)) {
       const values = resolved.selections[parent.name]
       if (values) parents[parent.name] = values
-      if (resolved.waiting.includes(parent.name)) parentsReady = false
+      if (waiting.has(parent.name)) parentsReady = false
     }
     return { parents: sortSelections(parents), parentsReady }
   })
@@ -436,8 +437,9 @@ export function unknownValues(
     if (state.status !== "ready" || state.truncated || options === undefined) {
       continue
     }
+    const offered = new Set(options)
     const values = state.selected.filter(
-      (value) => value !== ALL && value !== "" && !options.includes(value)
+      (value) => value !== ALL && value !== "" && !offered.has(value)
     )
     if (values.length > 0) {
       found.push({

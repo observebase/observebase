@@ -21,7 +21,7 @@ function Keys({ keys }: { keys: readonly string[] }) {
   return (
     <span className="flex items-center gap-1">
       {keys.map((key, index) => (
-        <Fragment key={index}>
+        <Fragment key={keys.slice(0, index + 1).join(" ")}>
           {index > 0 ? (
             <span className="text-xs text-muted-foreground">then</span>
           ) : null}

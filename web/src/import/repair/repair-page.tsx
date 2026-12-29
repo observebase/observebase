@@ -52,6 +52,14 @@ function announce(outcome: RepairsQueued) {
   )
 }
 
+type RepairTarget = Parameters<
+  ReturnType<typeof useRequestRepairs>["mutate"]
+>[0]
+
+function requestedId(target: RepairTarget): string | null {
+  return "dashboardId" in target ? target.dashboardId : null
+}
+
 export function RepairQueue({
   folderId,
   search,
@@ -65,14 +73,9 @@ export function RepairQueue({
   const list = useQuery(repairsQuery(folderId, page, pageSize))
   const request = useRequestRepairs()
   const items = list.data?.dashboards ?? noItems
-  const pendingTarget = request.isPending ? request.variables : undefined
-  const pendingId =
-    pendingTarget !== undefined && "dashboardId" in pendingTarget
-      ? pendingTarget.dashboardId
-      : null
-  const bulkPending = pendingTarget !== undefined && pendingId === null
+  const pendingId = request.isPending ? requestedId(request.variables) : null
 
-  function requestRepairs(target: Parameters<typeof request.mutate>[0]) {
+  function requestRepairs(target: RepairTarget) {
     request.mutate(target, {
       onSuccess: announce,
       onError: (error) => toast.error(loadProblemText(error)),
@@ -94,7 +97,7 @@ export function RepairQueue({
                 ? null
                 : repairAllReason(items, list.data.total_count, agentAvailable)
             }
-            pending={bulkPending}
+            pending={request.isPending && pendingId === null}
             onConfirm={() => requestRepairs({ all: true, folderId })}
           />
         </div>

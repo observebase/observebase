@@ -21,7 +21,7 @@ import {
   type EditorProps,
 } from "./draft-editors"
 import type { CustomAgentDraft } from "./queries"
-import { usdText } from "./state"
+import { budgetText } from "./state"
 
 export type RowId =
   "name" | "instructions" | "reads" | "tools" | "tell" | "model" | "budget"
@@ -252,8 +252,7 @@ export function DraftRows({
         editor={<BudgetEditor {...editor} />}
       >
         <span className="leading-6">
-          {usdText(draft.cost_cap_usd)} a run, {usdText(draft.monthly_cap_usd)}{" "}
-          a month
+          {budgetText(draft.cost_cap_usd, draft.monthly_cap_usd)}
         </span>
       </Row>
     </dl>

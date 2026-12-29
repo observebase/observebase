@@ -19,7 +19,7 @@ export type RowValue =
   | { field: "name" | "instructions"; text: string }
   | { field: "reads" | "tools" | "tell"; items: Item[] }
   | { field: "model"; model: string | null; effort: string | null }
-  | { field: "budget"; costCapUsd: number; monthlyCapUsd: number }
+  | { field: "budget"; costCapUsd: number | null; monthlyCapUsd: number | null }
   | { field: "trigger"; trigger: CreateTrigger }
 
 const names = z.array(z.string())
@@ -31,8 +31,8 @@ const model = z.object({
   effort: z.nullable(z.string()),
 })
 const budget = z.object({
-  cost_cap_usd: z.number(),
-  monthly_cap_usd: z.number(),
+  cost_cap_usd: z.nullable(z.number()),
+  monthly_cap_usd: z.nullable(z.number()),
 })
 
 export const rowMark: Record<ChangeRow["state"], Mark> = {

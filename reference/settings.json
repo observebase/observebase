@@ -288,22 +288,10 @@
     "about": "Agent requests this server runs at once, `1` to `64`."
   },
   {
-    "name": "OBSERVEBASE_AGENT_INVESTIGATION_CALLS",
-    "key": "agent.investigationCalls",
-    "default": "unset: by task type, `12` to `30`",
-    "about": "Model calls an investigation makes, `6` to `60`."
-  },
-  {
     "name": "OBSERVEBASE_AGENT_INVESTIGATION_LOOP",
     "key": "agent.investigationLoop",
     "default": "`true`",
-    "about": "Gives investigations of the built-in agent a hypothesis ledger, stages, and a call limit that grows with progress."
-  },
-  {
-    "name": "OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX",
-    "key": "agent.investigationCallsMax",
-    "default": "`40`, or `OBSERVEBASE_AGENT_INVESTIGATION_CALLS` when that is higher",
-    "about": "The most model calls a growing investigation limit can reach, from `OBSERVEBASE_AGENT_INVESTIGATION_CALLS` (or `6`) to `60`."
+    "about": "Gives investigations of the built-in agent a hypothesis ledger and stages."
   },
   {
     "name": "OBSERVEBASE_AGENT_FINDING_GROUNDING",

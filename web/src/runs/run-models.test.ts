@@ -24,14 +24,12 @@ import {
   sparklineSeries,
 } from "./evidence-rail-model"
 import {
-  budgetOf,
-  budgetStepText,
+  callsText,
   durationText,
   evidenceLabel,
   evidenceSoFar,
   hypothesisLabel,
   isPartialAnswer,
-  lastBudgetStep,
   leadingHypothesis,
   ledgerCountsText,
   queryResultText,
@@ -243,40 +241,11 @@ describe("run record", () => {
     }
   )
 
-  it("words the call budget", () => {
-    expect(budgetOf(null)).toBeNull()
-    expect(budgetOf(usage({}))).toBeNull()
-    expect(budgetOf(usage({ calls_used: 3, call_limit: 10 }))).toEqual({
-      used: 3,
-      limit: 10,
-      ceiling: null,
-      calls: "3 of 10 calls",
-      text: "3 of 10 calls",
-    })
-    expect(
-      budgetOf(usage({ calls_used: 3, call_limit: 10, call_ceiling: 40 }))?.text
-    ).toBe("3 of 10 calls, ceiling 40")
-    expect(budgetStepText({ from: 10, to: 20, ceiling: 40 })).toBe(
-      "Budget raised from 10 to 20 calls. It stops at the ceiling of 40."
+  it("counts the model calls without a maximum", () => {
+    expect(callsText(usage({ model_calls: 1 }))).toBe("1 model call")
+    expect(callsText(usage({ model_calls: 47, call_limit: 12 }))).toBe(
+      "47 model calls"
     )
-    expect(
-      budgetStepText({
-        from: 10,
-        to: 20,
-        ceiling: 40,
-        hypotheses: ["h1", "h2"],
-      })
-    ).toBe(
-      "Budget raised from 10 to 20 calls after H1 and H2 moved forward. It stops at the ceiling of 40."
-    )
-    expect(
-      lastBudgetStep([
-        step({ budget: { from: 1, to: 2, ceiling: 3 } }),
-        step({ budget: { from: 2, to: 3, ceiling: 3 } }),
-        step(),
-      ])
-    ).toEqual({ from: 2, to: 3, ceiling: 3 })
-    expect(lastBudgetStep([step()])).toBeNull()
   })
 
   it.each([

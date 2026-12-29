@@ -77,8 +77,8 @@ type AgentDetailJSON struct {
 	Model          *string    `json:"model"`
 	Effort         *string    `json:"effort"`
 	Activation     string     `json:"activation"`
-	CostCapUSD     float64    `json:"cost_cap_usd"`
-	MonthlyCapUSD  float64    `json:"monthly_cap_usd"`
+	CostCapUSD     *float64   `json:"cost_cap_usd"`
+	MonthlyCapUSD  *float64   `json:"monthly_cap_usd"`
 	SpentUSD       float64    `json:"spent_this_month_usd"`
 	ObservationID  *string    `json:"observation_id"`
 	ChatID         *string    `json:"chat_id"`
@@ -209,8 +209,8 @@ type createRequest struct {
 	TellTeamIDs    []string         `json:"tell_team_ids"`
 	Model          *string          `json:"model"`
 	Effort         *string          `json:"effort"`
-	CostCapUSD     *float64         `json:"cost_cap_usd"`
-	MonthlyCapUSD  *float64         `json:"monthly_cap_usd"`
+	CostCapUSD     Limit            `json:"cost_cap_usd"`
+	MonthlyCapUSD  Limit            `json:"monthly_cap_usd"`
 	Triggers       []TriggerRequest `json:"triggers"`
 	BuildNew       bool             `json:"build_new"`
 	Protocol       string           `json:"protocol"`
@@ -316,8 +316,8 @@ type updateRequest struct {
 	TellTeamIDs    *[]string `json:"tell_team_ids"`
 	Model          *string   `json:"model"`
 	Effort         *string   `json:"effort"`
-	CostCapUSD     *float64  `json:"cost_cap_usd"`
-	MonthlyCapUSD  *float64  `json:"monthly_cap_usd"`
+	CostCapUSD     Limit     `json:"cost_cap_usd"`
+	MonthlyCapUSD  Limit     `json:"monthly_cap_usd"`
 	RefreshCard    bool      `json:"refresh_card"`
 	a2aFields
 }

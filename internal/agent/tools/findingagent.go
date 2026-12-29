@@ -15,7 +15,7 @@ const (
 	maxUnverifiedRunes   = 300
 
 	agentFindingProps = `,"unverified":{"type":"array","maxItems":20,"items":{"type":"object","properties":{"kind":{"type":"string","enum":["figure","component","onset","fact","trace_id","trigger","candidate"]},"text":{"type":"string","maxLength":300}},"required":["kind","text"],"additionalProperties":false},"description":"Built-in agent only: what the finding states that the reads do not back."},` +
-		`"reads_refused":{"type":"integer","minimum":0,"maximum":1000,"description":"Built-in agent only: reads refused at the call limit."},` +
+		`"reads_refused":{"type":"integer","minimum":0,"maximum":1000,"description":"Built-in agent only: reads refused because the run was to answer."},` +
 		`"unchecked":{"type":"array","maxItems":8,"items":{"type":"object","properties":{"datasource":{"type":"string"},"code":{"type":"string"}},"required":["datasource","code"],"additionalProperties":false},"description":"Built-in agent only: reads that did not finish."}`
 
 	mcpClaimFiguresProp   = `,"figures":{"type":"array","maxItems":6,"description":"Each number the sentence states, so readers can compare two runs.","items":{"type":"object","properties":{"text":{"type":"string","maxLength":40,"description":"The number exactly as text writes it, such as 37/min."},"value":{"type":"number"},"unit":{"type":"string","maxLength":16},"quantity":{"type":"string","maxLength":80,"description":"What it measures, such as checkout 5xx per minute."}},"required":["text","value"],"additionalProperties":false}}`

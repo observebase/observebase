@@ -416,7 +416,6 @@ func RequestOf(row Run) Request {
 		Assignee:     AssigneeKind(row.AssignedKind),
 		Continues:    row.ContinuesID.Valid,
 		ContinueNote: row.Input.ContinueNote.String,
-		ExtraCalls:   int(row.Input.ExtraCalls),
 
 		ThreadAsk: row.ThreadMessageID.Valid,
 
@@ -437,6 +436,7 @@ func RequestOf(row Run) Request {
 
 		BuildNew: row.Input.BuildNew,
 		KindOpen: row.Input.KindOpen && !row.ContinuesID.Valid,
+		MayAsk:   row.mayAsk(scope.Agent),
 	}
 }
 

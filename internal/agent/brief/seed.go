@@ -17,6 +17,7 @@ const (
 	NoAnswer    Reason = "no_answer"
 	Draft       Reason = "draft"
 	Saved       Reason = "saved"
+	Answered    Reason = "answered"
 )
 
 var reasons = []Reason{Restart, OutputLimit, Pending, Conflict, Continue, Renewed, CallTimeout, NoFinding, NoAnswer, Draft}

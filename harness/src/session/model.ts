@@ -5,7 +5,9 @@ import type {
   LanguageModelV4Message,
   LanguageModelV4Usage,
 } from "@ai-sdk/provider"
+import { z } from "zod"
 import type { Fields } from "../log"
+import { isRecord } from "../narrow"
 import { Pruner, tailStart } from "./mechanics/compact"
 import { toCallError, type ErrorContext } from "./mechanics/errors"
 import {
@@ -145,6 +147,21 @@ function parsedInput(input: string): unknown {
   }
 }
 
+const savedSession = z.object({
+  history: z
+    .array(
+      z.custom<LanguageModelV4Message>(
+        (m) => isRecord(m) && typeof m["role"] === "string"
+      )
+    )
+    .min(1),
+  calls: z.number(),
+  pending: z.tuple([
+    z.object({ id: z.string(), name: z.string(), input: z.string() }),
+  ]),
+  pruner: z.object({ prunable: z.array(z.string()), boundary: z.number() }),
+})
+
 export class ModelSession implements Session {
   private readonly adapter: Adapter
   private readonly config: SessionConfig
@@ -278,6 +295,27 @@ export class ModelSession implements Session {
     ]
     this.pruner.reset()
     return Promise.resolve()
+  }
+
+  save(): unknown {
+    return {
+      history: this.history,
+      calls: this.calls,
+      pending: this.pending,
+      pruner: this.pruner.save(),
+    }
+  }
+
+  restore(state: unknown): ToolCall | undefined {
+    const saved = savedSession.safeParse(state)
+    if (!saved.success) {
+      return undefined
+    }
+    this.history = saved.data.history
+    this.calls = saved.data.calls
+    this.pending = saved.data.pending
+    this.pruner.restore(saved.data.pruner)
+    return saved.data.pending[0]
   }
 
   private pruned(messages: LanguageModelV4Message[]): LanguageModelV4Message[] {

@@ -4,6 +4,7 @@ export const turnMetaKey = "observebase.com/turn"
 export const runMetaKey = "observebase.com/run"
 export const callMetaKey = "observebase.com/call"
 export const codeRunMetaKey = "observebase.com/code_run"
+export const conversationMetaKey = "observebase.com/conversation"
 
 export type CallHints = { sweep?: boolean; step?: string }
 
@@ -27,8 +28,8 @@ export type FailureCode = (typeof loopFailureCodes)[number]
 export const guardFailureCodes = [
   "validation_exhausted",
   "no_progress",
+  "nothing_new",
   "restricted_answer",
-  "call_ceiling",
 ] as const
 export type GuardFailureCode = (typeof guardFailureCodes)[number]
 
@@ -44,6 +45,7 @@ export const briefReasons = [
   "no_answer",
   "draft",
   "saved",
+  "answered",
 ] as const
 export type BriefReason = (typeof briefReasons)[number]
 
@@ -146,12 +148,6 @@ export const runSessionOffer = z.object({
 export type RunSessionOffer = z.infer<typeof runSessionOffer>
 
 export const agentSettings = z.object({
-  investigation_calls: count.default(0),
-  investigation_calls_max: count.default(0),
-  default_calls: count.default(0),
-  task_calls: z.record(z.string(), count).default({}),
-  chat_calls: count.default(0),
-  save_calls: count.default(0),
   suggest_calls: count.default(0),
   loop: z.boolean().default(false),
   grounding: z.enum(["off", "enforce"]).default("enforce"),
@@ -301,6 +297,21 @@ export const runInput = z.object({
 })
 export type RunInput = z.infer<typeof runInput>
 
+const askedQuestion = z.object({
+  state: z.string(),
+  questions: z.array(z.object({ label: z.string(), question: z.string() })),
+  answers: z.array(
+    z.object({
+      choices: z.array(z.string()),
+      text: z.string(),
+      decide_for_me: z.boolean(),
+    })
+  ),
+  reply: z.string().nullish(),
+  answered_by: z.string().nullish(),
+  waited_seconds: count,
+})
+
 export const runBrief = z.object({
   request: z.object({
     mode: z.string(),
@@ -317,7 +328,6 @@ export const runBrief = z.object({
     continue_note: z.string().nullish(),
     thread_context: z.string().nullish(),
     continues: z.boolean().default(false),
-    extra_calls: count.optional(),
     attempt: z.number().int().min(1),
     investigation: z.boolean().default(false),
     observations: z.array(z.string()).default([]),
@@ -357,6 +367,8 @@ export const runBrief = z.object({
       .default([]),
     build_new: z.boolean().default(false),
     kind_changes: z.array(z.enum(["investigate", "revise"])).default([]),
+    may_ask: z.boolean().optional(),
+    questions: z.array(askedQuestion).default([]),
   }),
   current: z
     .object({
@@ -413,6 +425,7 @@ export const briefAnswer = z.object({
   build: buildProgress.nullish(),
   brief: runBrief.nullish().catch(null),
   agent_state: agentState.nullish().catch(null),
+  resume: z.object({ conversation: z.string() }).nullish().catch(null),
 })
 export type BriefAnswer = z.infer<typeof briefAnswer>
 
@@ -473,12 +486,9 @@ export const usage = z.strictObject({
   one_panel_refusals: count.optional(),
   repair_rounds: count.optional(),
   hypotheses: z.array(hypothesisInput).max(6).optional(),
-  call_limit: count.optional(),
   stage_at_save: z
     .enum(["orient", "hypothesize", "test", "conclude"])
     .optional(),
-  call_ceiling: count.optional(),
-  calls_used: count.optional(),
   stage: z.enum(["orient", "hypothesize", "test", "conclude"]).optional(),
   focus: z.string().max(16).optional(),
 })
@@ -531,14 +541,6 @@ export const reportedStep = z.strictObject({
   tool: z.string().max(64).optional(),
   status: z.enum(["ok", "error"]),
   message: z.string().max(500),
-  budget: z
-    .strictObject({
-      from: z.number().int().nonnegative(),
-      to: z.number().int().positive(),
-      ceiling: z.number().int().positive(),
-      hypotheses: z.array(z.string().max(16)).max(6).optional(),
-    })
-    .optional(),
 })
 export type ReportedStep = z.infer<typeof reportedStep>
 

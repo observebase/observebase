@@ -61,7 +61,7 @@ func TestRunNowStartsAnInvestigationAsTheOwnerWithTheAgentsLimits(t *testing.T) 
 	open := foldertest.Open(t, e.d, "Shared")
 	agent := e.create("Ed", Input{
 		Name: "Checkout", Instructions: "Watch checkout.", DatasourceUIDs: []string{"loki"}, FolderIDs: []pgtype.UUID{open},
-		Tools: []string{"query_range"}, Model: &model, Effort: &effort, CostCapUSD: &costCap,
+		Tools: []string{"query_range"}, Model: &model, Effort: &effort, CostCapUSD: LimitOf(&costCap),
 	})
 
 	started, err := e.service.RunNow(t.Context(), e.users["Ada"], e.id(agent))

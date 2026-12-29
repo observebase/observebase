@@ -32,6 +32,7 @@ import { useRunEvents } from "@/observebase/use-run-events"
 import { isWorking } from "../chat-messages"
 import { useSecondClock } from "../run-duration"
 import {
+  runStateWord,
   codeGroupLabel,
   codeGroupMetaText,
   evidenceNumber,
@@ -437,6 +438,7 @@ export function RunTrace({
     )
   }
 
+  const state = runStateWord(request)
   return (
     <div className="flex flex-col gap-3">
       <Summary request={request} />
@@ -461,8 +463,8 @@ export function RunTrace({
         {isWorking(request.state) ? (
           <li role="status" className="flex flex-col gap-0.5 px-2 py-2">
             <span className="flex items-center gap-2 text-13">
-              <StatusIcon tone="running" />
-              Working
+              <StatusIcon tone={state.tone} />
+              {state.word}
             </span>
             {request.live_text === null || request.live_text === "" ? null : (
               <span className="pl-6 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">

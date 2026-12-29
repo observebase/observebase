@@ -75,10 +75,10 @@ const (
 		`"folder_ids":{"type":"array","maxItems":20,"items":{"type":"string"}},` +
 		`"tools":{"type":"array","maxItems":60,"items":{"type":"string"}},` +
 		propDraftAgentTrigger + `,` +
-		`"cost_cap_usd":{"type":"number","exclusiveMinimum":0},` +
-		`"monthly_cap_usd":{"type":"number","exclusiveMinimum":0},` +
+		`"cost_cap_usd":{"type":["number","null"],"exclusiveMinimum":0},` +
+		`"monthly_cap_usd":{"type":["number","null"],"exclusiveMinimum":0},` +
 		`"tell_requester":{"type":"boolean","description":"True when the request asks to be told, notified or alerted."}},` +
-		`"required":["name","instructions","cost_cap_usd","monthly_cap_usd"],"additionalProperties":false}`
+		`"required":["name","instructions"],"additionalProperties":false}`
 
 	schemaCannotDraftAgent = `{"type":"object","properties":{"reason":{"type":"string","minLength":1,"maxLength":300}},"required":["reason"],"additionalProperties":false}`
 )
@@ -130,8 +130,8 @@ type AgentDraft struct {
 	Model          *string                 `json:"model"`
 	Effort         *string                 `json:"effort"`
 	Triggers       []studio.TriggerRequest `json:"triggers"`
-	CostCapUSD     float64                 `json:"cost_cap_usd"`
-	MonthlyCapUSD  float64                 `json:"monthly_cap_usd"`
+	CostCapUSD     studio.Limit            `json:"cost_cap_usd"`
+	MonthlyCapUSD  studio.Limit            `json:"monthly_cap_usd"`
 	ActsAs         AgentActsAs             `json:"acts_as"`
 	WritesTo       AgentWritesTo           `json:"writes_to"`
 	Changed        []string                `json:"changed"`
@@ -417,8 +417,8 @@ type submitAgentInput struct {
 	FolderIDs      []string                `json:"folder_ids"`
 	Tools          []string                `json:"tools"`
 	Triggers       []studio.TriggerRequest `json:"triggers"`
-	CostCapUSD     *float64                `json:"cost_cap_usd"`
-	MonthlyCapUSD  *float64                `json:"monthly_cap_usd"`
+	CostCapUSD     studio.Limit            `json:"cost_cap_usd"`
+	MonthlyCapUSD  studio.Limit            `json:"monthly_cap_usd"`
 	TellRequester  bool                    `json:"tell_requester"`
 }
 
@@ -454,7 +454,7 @@ func (r *Registry) checkAgent(ctx context.Context, principal auth.Principal, off
 		draft.Triggers = append(draft.Triggers, t)
 	}
 	perRun, perMonth := offer.budget()
-	draft.CostCapUSD, draft.MonthlyCapUSD = clampBudgets(in.CostCapUSD, in.MonthlyCapUSD, perRun, perMonth)
+	draft.CostCapUSD, draft.MonthlyCapUSD = clampBudgets(in.CostCapUSD.Or(perRun), in.MonthlyCapUSD.Or(perMonth))
 	if err := r.checkDraft(ctx, principal, offer.base, draft.input()); err != nil {
 		var invalidInput *studio.InvalidInputError
 		if errors.As(err, &invalidInput) {
@@ -479,21 +479,32 @@ func keepOffered(picked, offered []string, noun string, leftOut []string) ([]str
 	return kept, leftOut
 }
 
-func (o agentOffer) budget() (float64, float64) {
+func (o agentOffer) budget() (perRun, perMonth *float64) {
+	usual := studio.DefaultMonthlyCapUSD
+	perMonth = &usual
 	if o.base != nil {
-		return o.base.Agent.CostCapUSD, o.base.Agent.MonthlyCapUSD
+		perRun, perMonth = o.base.Agent.CostCapUSD, o.base.Agent.MonthlyCapUSD
 	}
-	return studio.DefaultCostCapUSD, studio.DefaultMonthlyCapUSD
+	if o.previous != nil {
+		perRun, perMonth = o.previous.CostCapUSD.Or(perRun), o.previous.MonthlyCapUSD.Or(perMonth)
+	}
+	return perRun, perMonth
 }
 
-func clampBudgets(cost, monthly *float64, perRun, perMonth float64) (float64, float64) {
-	if cost != nil && *cost > 0 {
-		perRun = min(*cost, studio.MaxCostCapUSD)
+func clampBudgets(perRun, perMonth *float64) (studio.Limit, studio.Limit) {
+	perRun, perMonth = atMost(perRun, studio.MaxCostCapUSD), atMost(perMonth, studio.MaxMonthlyCapUSD)
+	if perRun != nil && perMonth != nil {
+		perRun = atMost(perRun, *perMonth)
 	}
-	if monthly != nil && *monthly > 0 {
-		perMonth = min(*monthly, studio.MaxMonthlyCapUSD)
+	return studio.LimitOf(perRun), studio.LimitOf(perMonth)
+}
+
+func atMost(usd *float64, most float64) *float64 {
+	if usd == nil {
+		return nil
 	}
-	return min(perRun, perMonth), perMonth
+	kept := min(*usd, most)
+	return &kept
 }
 
 func (d AgentDraft) input() studio.Input {
@@ -510,7 +521,7 @@ func (d AgentDraft) input() studio.Input {
 	return studio.Input{
 		Name: d.Name, Instructions: d.Instructions, DatasourceUIDs: d.DatasourceUIDs, FolderIDs: folders, Tools: d.Tools,
 		TellUserIDs: parsedIDs(d.TellUserIDs), TellTeamIDs: parsedIDs(d.TellTeamIDs), Model: d.Model, Effort: d.Effort,
-		CostCapUSD: &d.CostCapUSD, MonthlyCapUSD: &d.MonthlyCapUSD, Triggers: triggers,
+		CostCapUSD: d.CostCapUSD, MonthlyCapUSD: d.MonthlyCapUSD, Triggers: triggers,
 	}
 }
 
@@ -555,7 +566,7 @@ func changedFields(before, after AgentDraft) []string {
 		{"tell", sameSet(before.TellUserIDs, after.TellUserIDs) && sameSet(before.TellTeamIDs, after.TellTeamIDs)},
 		{"model", sameChoice(before.Model, after.Model) && sameChoice(before.Effort, after.Effort)},
 		{"triggers", sameJSON(before.Triggers, after.Triggers)},
-		{"budget", before.CostCapUSD == after.CostCapUSD && before.MonthlyCapUSD == after.MonthlyCapUSD},
+		{"budget", studio.SameLimit(before.CostCapUSD.USD, after.CostCapUSD.USD) && studio.SameLimit(before.MonthlyCapUSD.USD, after.MonthlyCapUSD.USD)},
 	} {
 		if !f.same {
 			changed = append(changed, f.name)
@@ -660,7 +671,7 @@ func (o agentOffer) text(previous *AgentDraft) string {
 	writeLines(&b, len(o.tools), func(i int) string {
 		return fmt.Sprintf("- %s: %s", o.tools[i].Name, clip(o.tools[i].Description, maxFactBytes))
 	})
-	fmt.Fprintf(&b, "limits: cost_cap_usd above 0 and at most %g, monthly_cap_usd above 0 and at most %g, at most %d triggers, a rule is checked at most once a minute\n",
+	fmt.Fprintf(&b, "limits: cost_cap_usd above 0 and at most %g or null, monthly_cap_usd above 0 and at most %g or null, at most %d triggers, a rule is checked at most once a minute\n",
 		studio.MaxCostCapUSD, studio.MaxMonthlyCapUSD, studio.MaxTriggersPerAgent)
 	b.WriteString("event types a trigger can read: " + strings.Join(watchableEventTypes(), ", ") + "\n")
 	if previous != nil {

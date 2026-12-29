@@ -11,27 +11,16 @@ import (
 )
 
 type continueOptions struct {
-	note       string
-	extraCalls int
-	noWait     bool
-	timeout    time.Duration
+	note    string
+	noWait  bool
+	timeout time.Duration
 }
 
 func (o continueOptions) body(cmd *cobra.Command) ([]byte, error) {
-	body := map[string]any{}
-	if cmd.Flags().Changed("note") {
-		body["note"] = o.note
-	}
-	if cmd.Flags().Changed("extra-calls") {
-		if o.extraCalls < 1 || o.extraCalls > maxExtraCalls {
-			return nil, usagef("--extra-calls must be 1 to %d", maxExtraCalls)
-		}
-		body["extra_calls"] = o.extraCalls
-	}
-	if len(body) == 0 {
+	if !cmd.Flags().Changed("note") {
 		return nil, nil
 	}
-	encoded, err := json.Marshal(body)
+	encoded, err := json.Marshal(map[string]string{"note": o.note})
 	if err != nil {
 		return nil, fmt.Errorf("encode the request: %w", err)
 	}
@@ -145,12 +134,11 @@ func (a *app) continueCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "continue <run-id>",
 		Short: "Continue a stopped agent run",
-		Long:  "continue starts a new run that takes over the build of a stopped one, waits like a prompt does and prints the dashboard address.\nAn investigation that stopped at its model-call budget continues with --extra-calls more calls, 20 when left out, into the same observation.\nOnly the user who started the run can continue it, or a Superuser when the run is not private.",
+		Long:  "continue starts a new run that takes over the build of a stopped one, waits like a prompt does and prints the dashboard address.\nAn investigation that stopped at a limit continues into the same observation.\nOnly the user who started the run can continue it, or a Superuser when the run is not private.",
 		Args:  exactArgs(1, "one run id"),
 		RunE:  a.runContinue,
 	}
 	cmd.Flags().StringVar(&a.continuing.note, "note", "", "an instruction for the continued run")
-	cmd.Flags().IntVar(&a.continuing.extraCalls, "extra-calls", maxExtraCalls, "for an investigation only: how many more model calls the new run gets, 1 to 20")
 	cmd.Flags().BoolVar(&a.continuing.noWait, "no-wait", false, "print the new run id and exit without waiting")
 	cmd.Flags().DurationVar(&a.continuing.timeout, "timeout", defaultTimeout, "stop waiting after this long; the run keeps running on the server")
 	a.addOpenFlag(cmd)
@@ -257,7 +245,7 @@ func requestControlError(err error, id string) error {
 			Reason string `json:"reason"`
 		}
 		if json.Unmarshal(api.raw, &body) == nil && body.Reason == "investigation" {
-			return fmt.Errorf("run %s is an investigation that did not stop at its model-call budget, so it cannot be continued; observebase resume resumes one that failed on a model provider error", id)
+			return fmt.Errorf("run %s is an investigation that did not stop at a limit, so it cannot be continued; observebase resume resumes one that failed on a model provider error", id)
 		}
 		return fmt.Errorf("run %s has no stopped build to continue: it did not fail, was saved, was already continued or lost its build", id)
 	}

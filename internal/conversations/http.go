@@ -73,23 +73,24 @@ type threadAgentJSON struct {
 }
 
 type messageJSON struct {
-	ID         string          `json:"id"`
-	ThreadID   string          `json:"thread_id"`
-	IsRoot     bool            `json:"is_root"`
-	Body       string          `json:"body"`
-	Actor      actor.JSON      `json:"actor"`
-	CreatedAt  string          `json:"created_at"`
-	UpdatedAt  string          `json:"updated_at"`
-	EditedAt   *string         `json:"edited_at"`
-	Mentions   []mentionJSON   `json:"mentions"`
-	CanEdit    bool            `json:"can_edit"`
-	CanDelete  bool            `json:"can_delete"`
-	BlockID    *string         `json:"block_id"`
-	ReplyTo    *replyToJSON    `json:"reply_to"`
-	Run        *startedRunJSON `json:"run"`
-	RunRefusal *runRefusalJSON `json:"run_refusal"`
-	Answer     *answerJSON     `json:"answer"`
-	Reactions  []reactionJSON  `json:"reactions"`
+	ID         string                  `json:"id"`
+	ThreadID   string                  `json:"thread_id"`
+	IsRoot     bool                    `json:"is_root"`
+	Body       string                  `json:"body"`
+	Actor      actor.JSON              `json:"actor"`
+	CreatedAt  string                  `json:"created_at"`
+	UpdatedAt  string                  `json:"updated_at"`
+	EditedAt   *string                 `json:"edited_at"`
+	Mentions   []mentionJSON           `json:"mentions"`
+	CanEdit    bool                    `json:"can_edit"`
+	CanDelete  bool                    `json:"can_delete"`
+	BlockID    *string                 `json:"block_id"`
+	ReplyTo    *replyToJSON            `json:"reply_to"`
+	Run        *startedRunJSON         `json:"run"`
+	RunRefusal *runRefusalJSON         `json:"run_refusal"`
+	Answer     *answerJSON             `json:"answer"`
+	Reactions  []reactionJSON          `json:"reactions"`
+	Question   *revisions.QuestionView `json:"question"`
 }
 
 type reactionJSON struct {
@@ -723,7 +724,7 @@ func newMessageJSON(m Message) messageJSON {
 		CanEdit:   m.CanEdit,
 		CanDelete: m.CanDelete,
 		BlockID:   httpapi.OptionalString(m.BlockID),
-		Reactions: newReactionsJSON(m.Reactions),
+		Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
 	}
 	if m.Run != nil {
 		out.Run = &startedRunJSON{ID: m.Run.ID, Status: m.Run.Status, AssignedKind: m.Run.AssignedKind}

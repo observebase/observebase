@@ -67,7 +67,7 @@ export function datasourceNames(
 
 export function refusedText(count: number): string | null {
   if (count <= 0) return null
-  return `${count} ${count === 1 ? "read was" : "reads were"} refused at the call limit, so counts may be partial.`
+  return `${count} ${count === 1 ? "read was" : "reads were"} refused before the answer was saved, so counts may be partial.`
 }
 
 export function strengthText(

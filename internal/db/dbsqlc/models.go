@@ -110,12 +110,12 @@ type Agent struct {
 	Model            pgtype.Text
 	Effort           pgtype.Text
 	Activation       string
-	CostCapUsd       float64
+	CostCapUsd       pgtype.Float8
 	State            string
 	ObservationID    pgtype.UUID
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
-	MonthlyCapUsd    float64
+	MonthlyCapUsd    pgtype.Float8
 	StateChangedAt   pgtype.Timestamptz
 	Version          int32
 	SeenXid          pgtype.Uint64
@@ -822,6 +822,7 @@ type Notification struct {
 	FinishedAt    pgtype.Timestamptz
 	WorkspaceID   pgtype.UUID
 	AlertIds      []pgtype.UUID
+	QuestionID    pgtype.UUID
 }
 
 type OauthClient struct {
@@ -1236,6 +1237,23 @@ type RunOutput struct {
 	PlacedByID  pgtype.UUID
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type RunQuestion struct {
+	WorkspaceID    pgtype.UUID
+	ID             pgtype.UUID
+	RunID          pgtype.UUID
+	MessageID      pgtype.UUID
+	State          string
+	Questions      []byte
+	Answers        []byte
+	Reply          pgtype.Text
+	Conversation   []byte
+	AskedAt        pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	SettledAt      pgtype.Timestamptz
+	AnsweredByID   pgtype.UUID
+	AnsweredByName pgtype.Text
 }
 
 type RunText struct {

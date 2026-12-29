@@ -500,22 +500,12 @@ export function useRetryRequest(id: string) {
 export function useContinueRequest(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      note,
-      extraCalls,
-    }: {
-      note?: string
-      extraCalls?: number
-    }) => {
+    mutationFn: ({ note }: { note?: string }) => {
       const trimmed = note?.trim() ?? ""
-      const body = {
-        ...(trimmed === "" ? {} : { note: trimmed }),
-        ...(extraCalls === undefined ? {} : { extra_calls: extraCalls }),
-      }
       return api
         .POST("/runs/{id}/continue", {
           params: { path: { id } },
-          body: Object.keys(body).length === 0 ? undefined : body,
+          body: trimmed === "" ? undefined : { note: trimmed },
         })
         .then(unwrap)
         .then((body) => body.request)

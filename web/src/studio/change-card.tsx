@@ -56,7 +56,7 @@ import { TriggerEditor } from "./draft-trigger-editor"
 import type { EditCustomAgentDraft, CustomAgentDraft } from "./queries"
 import type { CreateTrigger } from "./triggers"
 import { Muted } from "./section"
-import { usdText } from "./state"
+import { budgetText } from "./state"
 import { triggerSentence } from "./trigger-text"
 
 type Change = NonNullable<CustomAgentDraft["change"]>
@@ -206,8 +206,7 @@ function Value({
     case "budget":
       return (
         <span className="leading-6">
-          {usdText(value.costCapUsd)} a run, {usdText(value.monthlyCapUsd)} a
-          month
+          {budgetText(value.costCapUsd, value.monthlyCapUsd)}
         </span>
       )
     case "trigger": {

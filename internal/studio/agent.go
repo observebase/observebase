@@ -21,7 +21,7 @@ const (
 	MaxTools             = 60
 	MaxTell              = 20
 	MaxCostCapUSD        = 10000.0
-	DefaultCostCapUSD    = 1.0
+	a2aCostCapUSD        = 1.0
 	MaxMonthlyCapUSD     = 100000.0
 	DefaultMonthlyCapUSD = 50.0
 	maxIdentifierRunes   = 200
@@ -86,8 +86,8 @@ type Agent struct {
 	Model          *string
 	Effort         *string
 	Activation     string
-	CostCapUSD     float64
-	MonthlyCapUSD  float64
+	CostCapUSD     *float64
+	MonthlyCapUSD  *float64
 	SpentUSD       float64
 	State          State
 	StateReason    string
@@ -116,8 +116,8 @@ type Input struct {
 	TellTeamIDs    []pgtype.UUID
 	Model          *string
 	Effort         *string
-	CostCapUSD     *float64
-	MonthlyCapUSD  *float64
+	CostCapUSD     Limit
+	MonthlyCapUSD  Limit
 	Triggers       []TriggerInput
 	BuildNew       bool
 	A2A            *A2AInput
@@ -135,8 +135,8 @@ type Patch struct {
 	TellTeamIDs    *[]pgtype.UUID
 	Model          *string
 	Effort         *string
-	CostCapUSD     *float64
-	MonthlyCapUSD  *float64
+	CostCapUSD     Limit
+	MonthlyCapUSD  Limit
 	A2A            *A2APatch
 }
 
@@ -156,7 +156,7 @@ func (f ListFilter) valid() bool {
 
 func (p Patch) empty() bool {
 	return p.Name == nil && p.Instructions == nil && p.DatasourceUIDs == nil && p.FolderIDs == nil && p.Tools == nil &&
-		p.TellUserIDs == nil && p.TellTeamIDs == nil && p.Model == nil && p.Effort == nil && p.CostCapUSD == nil && p.MonthlyCapUSD == nil && p.A2A == nil
+		p.TellUserIDs == nil && p.TellTeamIDs == nil && p.Model == nil && p.Effort == nil && !p.CostCapUSD.Given && !p.MonthlyCapUSD.Given && p.A2A == nil
 }
 
 type Run struct {

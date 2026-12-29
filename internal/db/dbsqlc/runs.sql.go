@@ -122,7 +122,7 @@ SELECT (
       CASE WHEN r.state <> 'queued' AND (r.session ->> 'attempt')::integer = r.attempt THEN (r.session -> 'live' ->> 'cost_usd')::float8 END,
       (r.session -> 'before' ->> 'cost_usd')::float8)) FROM runs r
     LEFT JOIN agents a ON a.id = r.agent_id
-    WHERE r.state IN ('queued', 'running', 'canceling') AND assignee_kind(coalesce(a.kind, r.agent_kind)) = 'builtin' AND r.usage IS NULL), 0)
+    WHERE r.state IN ('queued', 'running', 'canceling', 'input_required') AND assignee_kind(coalesce(a.kind, r.agent_kind)) = 'builtin' AND r.usage IS NULL), 0)
 )::float8 AS cost_usd
 `
 
@@ -798,7 +798,7 @@ func (q *Queries) GetRunSavedVersion(ctx context.Context, arg GetRunSavedVersion
 }
 
 const getRunSession = `-- name: GetRunSession :one
-SELECT (session - 'attempt')::jsonb AS state, claim_epoch FROM runs
+SELECT (session - 'attempt')::jsonb AS state, claim_epoch, (runs.state = 'input_required')::boolean AS waits FROM runs
 WHERE id = $1 AND session IS NOT NULL AND (session ->> 'attempt')::integer = $2::integer
 `
 
@@ -810,12 +810,13 @@ type GetRunSessionParams struct {
 type GetRunSessionRow struct {
 	State      []byte
 	ClaimEpoch int32
+	Waits      bool
 }
 
 func (q *Queries) GetRunSession(ctx context.Context, arg GetRunSessionParams) (GetRunSessionRow, error) {
 	row := q.db.QueryRow(ctx, getRunSession, arg.ID, arg.Attempt)
 	var i GetRunSessionRow
-	err := row.Scan(&i.State, &i.ClaimEpoch)
+	err := row.Scan(&i.State, &i.ClaimEpoch, &i.Waits)
 	return i, err
 }
 
@@ -1545,6 +1546,7 @@ SELECT r.id, r.intent, (CASE WHEN r.kind IN ('ask', 'investigate') THEN 'investi
   run_comment_id(r.input)::uuid AS comment_id, run_thread_message_id(r.input)::uuid AS thread_message_id, r.subject_observation_id,
   r.committed_kind, r.committed_version, r.committed_dashboard_id, r.conclude_requested_at,
   r.requested_by_kind, r.requested_by_id, r.requested_by_name, run_waits_until(r)::timestamptz AS waits_until,
+  assignee_kind(coalesce((SELECT a.kind FROM agents a WHERE a.id = r.agent_id), r.agent_kind))::text AS assigned_kind,
   (CASE WHEN cv.visibility = 'private' THEN cv.observation_id END)::uuid AS chat_observation_id,
   d.title AS dashboard_title,
   o.title AS observation_title,
@@ -1626,6 +1628,7 @@ type ListRunsAllRow struct {
 	RequestedByID        pgtype.UUID
 	RequestedByName      string
 	WaitsUntil           pgtype.Timestamptz
+	AssignedKind         string
 	ChatObservationID    pgtype.UUID
 	DashboardTitle       pgtype.Text
 	ObservationTitle     pgtype.Text
@@ -1689,6 +1692,7 @@ func (q *Queries) ListRunsAll(ctx context.Context, arg ListRunsAllParams) ([]Lis
 			&i.RequestedByID,
 			&i.RequestedByName,
 			&i.WaitsUntil,
+			&i.AssignedKind,
 			&i.ChatObservationID,
 			&i.DashboardTitle,
 			&i.ObservationTitle,
@@ -1762,6 +1766,7 @@ SELECT r.id, r.intent, (CASE WHEN r.kind IN ('ask', 'investigate') THEN 'investi
   run_comment_id(r.input)::uuid AS comment_id, run_thread_message_id(r.input)::uuid AS thread_message_id, r.subject_observation_id,
   r.committed_kind, r.committed_version, r.committed_dashboard_id, r.conclude_requested_at,
   r.requested_by_kind, r.requested_by_id, r.requested_by_name, run_waits_until(r)::timestamptz AS waits_until,
+  assignee_kind(coalesce((SELECT a.kind FROM agents a WHERE a.id = r.agent_id), r.agent_kind))::text AS assigned_kind,
   (CASE WHEN cv.visibility = 'private' THEN cv.observation_id END)::uuid AS chat_observation_id,
   d.title AS dashboard_title,
   o.title AS observation_title,
@@ -1850,6 +1855,7 @@ type ListRunsByRow struct {
 	RequestedByID        pgtype.UUID
 	RequestedByName      string
 	WaitsUntil           pgtype.Timestamptz
+	AssignedKind         string
 	ChatObservationID    pgtype.UUID
 	DashboardTitle       pgtype.Text
 	ObservationTitle     pgtype.Text
@@ -1917,6 +1923,7 @@ func (q *Queries) ListRunsBy(ctx context.Context, arg ListRunsByParams) ([]ListR
 			&i.RequestedByID,
 			&i.RequestedByName,
 			&i.WaitsUntil,
+			&i.AssignedKind,
 			&i.ChatObservationID,
 			&i.DashboardTitle,
 			&i.ObservationTitle,
@@ -2198,6 +2205,8 @@ WHERE r.id IN (
     SELECT a.id FROM runs a WHERE a.state IN ('queued', 'running', 'canceling')
     UNION ALL
     SELECT p.id FROM runs p JOIN agents g ON g.id = p.agent_id WHERE g.protocol = 'a2a' AND p.state = 'input_required'
+    UNION ALL
+    SELECT w.run_id FROM run_questions w WHERE w.state = 'open'
   )
   AND r.state = ANY($1::text[])
   AND r.dashboard_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dashboards d WHERE d.id = r.dashboard_id)
@@ -2575,6 +2584,17 @@ FROM runs r WHERE r.id = $1
 
 func (q *Queries) RunInheritsReadRestricted(ctx context.Context, id pgtype.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, runInheritsReadRestricted, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const runKeptASession = `-- name: RunKeptASession :one
+SELECT (session IS NOT NULL)::boolean FROM runs WHERE id = $1
+`
+
+func (q *Queries) RunKeptASession(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, runKeptASession, id)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err

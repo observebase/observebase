@@ -39,14 +39,17 @@ export function RunLink({
 
 export function useRefreshThreadsWhenEnded(progress: RunProgress) {
   const queryClient = useQueryClient()
-  const working = progress === "queued" || progress === "running"
-  const wasWorking = useRef(working)
+  const phase =
+    progress === "queued" || progress === "running" ? "working" : progress
+  const last = useRef(phase)
   useEffect(() => {
-    if (wasWorking.current && !working) {
+    const unfinished =
+      last.current === "working" || last.current === "input_required"
+    if (unfinished && last.current !== phase) {
       void queryClient.invalidateQueries({ queryKey: threadKeys.all })
     }
-    wasWorking.current = working
-  }, [working, queryClient])
+    last.current = phase
+  }, [phase, queryClient])
 }
 
 export function RunLine({

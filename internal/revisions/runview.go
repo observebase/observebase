@@ -128,6 +128,7 @@ func (r *RunDesk) listBody(ctx context.Context, caller auth.Principal, filter Li
 			facts.concluding = row.ConcludeRequestedAt.Valid
 			facts.failure = FailureCode(row.FailureCode.String)
 			facts.inChat = row.ChatID.Valid
+			facts.outsideWait = waitsOutside(row.State, row.AssignedKind)
 			allowed = allowedActions(facts)
 		}
 		state := states[row.ID]
@@ -284,7 +285,10 @@ func (r *RunDesk) renderStored(ctx context.Context, row Run, caller auth.Princip
 	if out.Results, err = r.service.resultCards(ctx, row, view); err != nil {
 		return agentRequestJSON{}, err
 	}
-	return out, nil
+	if view != viewRedacted {
+		out.Question, err = r.service.latestQuestion(ctx, row, caller)
+	}
+	return out, err
 }
 
 func (s *Service) showPlace(ctx context.Context, row Run, caller auth.Principal, out *agentRequestJSON) error {
@@ -432,7 +436,6 @@ func (r *RunDesk) view(ctx context.Context, row Run, caller auth.Principal, stat
 		AllowedActions:      actionStrings(allowed),
 		ContinuesID:         optionalUUID(row.ContinuesID),
 		ContinueNote:        httpapi.OptionalString(row.Input.ContinueNote.String),
-		ExtraCalls:          int(row.Input.ExtraCalls),
 		ContinuedBy:         state.continuedBy,
 		RetriedBy:           state.retriedBy,
 		ProposalID:          state.proposalID,

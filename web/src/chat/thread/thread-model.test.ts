@@ -28,6 +28,7 @@ import {
   threadTitle,
   threadWorking,
 } from "./thread-model"
+import { runQuestion } from "@/test/run-question"
 
 function request(patch: Partial<ObservebaseRequest> = {}): ObservebaseRequest {
   return fixture(componentSchemas.AgentRequest, {
@@ -93,7 +94,7 @@ describe("thread model", () => {
       usage: fixture(componentSchemas.AgentUsage, { call_limit: 8 }),
     })
     expect(threadStatusLine(root(), working)).toMatch(
-      /· Investigation · step 0 of about 8$/
+      /· Investigation · step 0$/
     )
     expect(threadWorking(working)).toBe(true)
     expect(threadWorking(request())).toBe(false)
@@ -388,6 +389,58 @@ describe("liveLineText", () => {
     expect(liveLineText(request({ live_text: null }))).toBe("Thinking")
     expect(liveLineText(request({ state: "canceling", steps: [step()] }))).toBe(
       "Stopping"
+    )
+  })
+})
+
+describe("a run that asked a question", () => {
+  const actor = { run_id: "r1" }
+  const person = { run_id: null }
+  const start = { id: "m2", actor: person, run: { id: "r1" } }
+  const asked = (question: Parameters<typeof runQuestion>[0]) => ({
+    id: "m3",
+    actor,
+    run: { id: "r1" },
+    question: runQuestion(question),
+  })
+
+  it("says how long it worked before it paused", () => {
+    expect(
+      liveLineText(
+        request({
+          state: "input_required",
+          started_at: "2026-11-25T14:00:00Z",
+          steps: [step(), step()],
+          question: runQuestion(),
+        })
+      )
+    ).toBe("Paused after 40 s · 2 steps")
+  })
+
+  it("keeps its card above an open question", () => {
+    expect(runCardAfter([start, asked({})], "r1")).toBe("m2")
+    expect(runCardAfter([asked({})], "r1")).toBeNull()
+  })
+
+  it("moves its card below the answer", () => {
+    const typed = { id: "m4", actor: person, run: null }
+    const later = { id: "m5", actor: person, run: null }
+    expect(
+      runCardAfter([start, asked({ state: "answered" }), later], "r1")
+    ).toBe("m3")
+    expect(
+      runCardAfter(
+        [start, asked({ state: "answered", reply: "eu" }), typed, later],
+        "r1"
+      )
+    ).toBe("m4")
+  })
+
+  it("keeps the question among shared replies", () => {
+    const answer = { id: "m6", actor }
+    const question = asked({})
+    expect(sharedRepliesBesideRunCard([start, question, answer], "r1")).toEqual(
+      [start, question]
     )
   })
 })

@@ -64,7 +64,7 @@ func (r *Registry) backtestDraft(ctx context.Context, principal auth.Principal, 
 			continue
 		}
 		in := agent
-		in.Trigger, in.DatasourceUIDs, in.CostCapUSD, in.Window = draft.Triggers[i].Input(), draft.DatasourceUIDs, &draft.CostCapUSD, window
+		in.Trigger, in.DatasourceUIDs, in.CostCapUSD, in.Window = draft.Triggers[i].Input(), draft.DatasourceUIDs, draft.CostCapUSD.USD, window
 		result, err := r.deps.CustomAgents.BacktestDraft(phase, principal, in)
 		if err != nil {
 			out = append(out, problemEntry(i, r.backtestProblem(phase, err)))

@@ -773,7 +773,7 @@ runs-id-conclude:
     description: |-
       For the requester and Superusers. A running investigation stops reading and saves its finding from what it has read; a connected agent can ignore this.
 
-      An investigation that stopped at its call or cost limit concludes in a new run with 5 more model calls, answered with 201. On a private run only the requester can do that.
+      An investigation that stopped at a limit concludes in a new run, answered with 201. On a private run only the requester can do that.
     responses:
       "200":
         description: The running request, with `conclude_requested_at` set.
@@ -822,6 +822,65 @@ runs-id-conclude:
           application/json:
             schema:
               $ref: "../openapi.yaml#/components/schemas/Error"
+runs-id-question-answer:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: answerRunQuestion
+    x-audit: { action: run.answer, target: { kind: run, id: path.id } }
+    x-surfaces:
+      mcp: [answer_question]
+      cli: [observebase answer-question]
+    summary: Answer the question a run waits on.
+    description: |-
+      Only the user who started the run can answer, and Superusers can't.
+      The run goes back in the queue and continues with the answer.
+
+      A message of theirs in the same chat or thread answers it too.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [answers]
+            properties:
+              answers:
+                type: array
+                minItems: 1
+                maxItems: 4
+                description: One answer for each question, in their order.
+                items:
+                  $ref: "../openapi.yaml#/components/schemas/QuestionAnswer"
+    responses:
+      "200":
+        description: The run, queued to continue.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: "`question_settled`: the run waits for no answer."
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/Error"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
 runs-id-continue:
   parameters:
     - name: id
@@ -840,7 +899,7 @@ runs-id-continue:
     description: |-
       For the requester and Superusers, but not a Superuser on a private run. The new run belongs to the caller, uses the same agent and takes over the build, so the stopped run can no longer be saved. It counts against the limits of `POST /runs`.
 
-      A failed run with an unsaved build can be continued. So can an investigation that stopped at its call or cost limit, with `extra_calls` more model calls. A run with an `as_of` needs the Admin role.
+      A failed run with an unsaved build can be continued. So can an investigation that stopped at a limit. A run with an `as_of` needs the Admin role.
     requestBody:
       required: false
       content:
@@ -860,7 +919,7 @@ runs-id-continue:
             schema:
               $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
       "400":
-        description: "`invalid_request`: the note breaks a text rule, or `extra_calls` is out of range or sent for a build."
+        description: "`invalid_request`: the note breaks a text rule."
         content:
           application/json:
             schema:

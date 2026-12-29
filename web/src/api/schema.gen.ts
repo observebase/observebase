@@ -3153,6 +3153,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/question/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answerRunQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/continue": {
         parameters: {
             query?: never;
@@ -7033,7 +7051,7 @@ export interface components {
             actor: components["schemas"]["Actor"];
             data: Record<string, unknown>;
             created_at: string;
-            reason: "proposal" | "requested_block" | "suggested_change" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | null;
+            reason: "proposal" | "requested_block" | "suggested_change" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | "question" | null;
             unread: boolean;
             state: "done" | "unread" | "read";
             target_title: string | null;
@@ -7531,6 +7549,7 @@ export interface components {
                 message: string;
             } | null;
             reactions: components["schemas"]["Reaction"][];
+            question?: components["schemas"]["RunQuestion"] | null;
         };
         ThreadPage: {
             threads: components["schemas"]["Thread"][];
@@ -8087,6 +8106,36 @@ export interface components {
             url: string;
             replayed: boolean;
         };
+        RunQuestion: {
+            id: string;
+            run_id: string;
+            state: "open" | "answered" | "withdrawn" | "expired";
+            questions: {
+                label: string;
+                question: string;
+                options: {
+                    label: string;
+                    description: string;
+                    recommended: boolean;
+                }[];
+                multiple: boolean;
+            }[];
+            answers: components["schemas"]["QuestionAnswer"][];
+            reply: string | null;
+            answered_by: {
+                id: string;
+                name: string;
+            } | null;
+            asked_at: string;
+            expires_at: string;
+            settled_at: string | null;
+            can_answer: boolean;
+        };
+        QuestionAnswer: {
+            choices?: string[];
+            text?: string;
+            decide_for_me?: boolean;
+        };
         AgentRequest: {
             id: string;
             kind: "build" | "investigate";
@@ -8125,6 +8174,7 @@ export interface components {
             settled: "saved" | "proposed" | "drafted" | "finding" | "suggested" | "ended" | null;
             check_failures: number;
             check_failures_max: number;
+            question?: components["schemas"]["RunQuestion"] | null;
             cancel_requested_at: string | null;
             conclude_requested_at: string | null;
             daily_spend_limit_usd?: number;
@@ -8134,7 +8184,6 @@ export interface components {
             redacted: boolean;
             continues_id: string | null;
             continue_note: string | null;
-            extra_calls: number;
             continued_by: string | null;
             retried_by: string | null;
             proposal_id: string | null;
@@ -8374,6 +8423,7 @@ export interface components {
             run: components["schemas"]["ChatMessageRun"] | null;
             thread: components["schemas"]["ChatMessageThread"] | null;
             reactions: components["schemas"]["Reaction"][];
+            question?: components["schemas"]["RunQuestion"] | null;
         };
         AutomatedRun: {
             trigger: "event" | "rule" | "schedule" | "run_now";
@@ -8476,7 +8526,6 @@ export interface components {
         };
         ContinueRunRequest: {
             note?: string | null;
-            extra_calls?: number;
         };
         ResumeRunRequest: {
             note?: string | null;
@@ -8771,8 +8820,8 @@ export interface components {
             model: string | null;
             effort: string | null;
             activation: "manual";
-            cost_cap_usd: number;
-            monthly_cap_usd: number;
+            cost_cap_usd: number | null;
+            monthly_cap_usd: number | null;
             spent_this_month_usd: number;
             state: "active" | "paused" | "paused_budget" | "paused_admin" | "stopped_lost_access" | "unreachable";
             state_reason: "builtin_agent_off" | null;
@@ -8850,8 +8899,8 @@ export interface components {
             tell_team_ids: string[];
             model: string | null;
             effort: string | null;
-            cost_cap_usd: number;
-            monthly_cap_usd: number;
+            cost_cap_usd: number | null;
+            monthly_cap_usd: number | null;
             a2a: components["schemas"]["CustomAgentA2A"];
             triggers: {
                 id: string;
@@ -8901,8 +8950,8 @@ export interface components {
             tell_team_ids?: string[];
             model?: string;
             effort?: string;
-            cost_cap_usd?: number;
-            monthly_cap_usd?: number;
+            cost_cap_usd?: number | null;
+            monthly_cap_usd?: number | null;
             triggers?: components["schemas"]["CreateCustomAgentTriggerRequest"][];
             build_new?: boolean;
             draft_run_id?: string;
@@ -8917,8 +8966,8 @@ export interface components {
             tell_team_ids?: string[];
             model?: string;
             effort?: string;
-            cost_cap_usd?: number;
-            monthly_cap_usd?: number;
+            cost_cap_usd?: number | null;
+            monthly_cap_usd?: number | null;
             card_url?: string;
             auth_kind?: "bearer" | "api_key" | "oauth2_client_credentials" | "";
             secret?: string;
@@ -9052,7 +9101,7 @@ export interface components {
         BacktestDraftCustomAgentTriggerRequest: {
             trigger: components["schemas"]["CreateCustomAgentTriggerRequest"];
             datasource_uids?: string[];
-            cost_cap_usd?: number;
+            cost_cap_usd?: number | null;
         };
         UpdateCustomAgentTriggerRequest: {
             event?: components["schemas"]["CustomAgentEventFilter"];
@@ -9075,7 +9124,7 @@ export interface components {
             }[];
             threshold: number | null;
             estimated_spend_usd: number | null;
-            upper_bound_spend_usd: number;
+            upper_bound_spend_usd: number | null;
         };
         ServiceOwner: {
             kind: "user" | "user_group";
@@ -9554,7 +9603,7 @@ export interface components {
                 email: string;
             };
             channel: "email";
-            kind: "test" | "alert";
+            kind: "test" | "alert" | "question";
             state: "waiting" | "sent" | "failed";
             attempts: number;
             next_attempt_at: string | null;
@@ -10093,8 +10142,8 @@ export interface components {
             model?: string;
             effort?: string;
             triggers?: components["schemas"]["CreateCustomAgentTriggerRequest"][];
-            cost_cap_usd?: number;
-            monthly_cap_usd?: number;
+            cost_cap_usd?: number | null;
+            monthly_cap_usd?: number | null;
         };
         CustomAgentChangeRow: {
             field: "name" | "instructions" | "reads" | "tools" | "tell" | "model" | "budget" | "trigger";
@@ -10135,8 +10184,8 @@ export interface components {
             model: string | null;
             effort: string | null;
             triggers: components["schemas"]["CreateCustomAgentTriggerRequest"][];
-            cost_cap_usd: number;
-            monthly_cap_usd: number;
+            cost_cap_usd: number | null;
+            monthly_cap_usd: number | null;
             acts_as: {
                 kind: string;
                 id: string;
@@ -20382,6 +20431,46 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    answerRunQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answers: components["schemas"]["QuestionAnswer"][];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
         };
     };
     continueRun: {

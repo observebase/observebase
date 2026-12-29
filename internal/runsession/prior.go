@@ -25,6 +25,7 @@ type prior struct {
 	Created   []string               `json:"created,omitempty"`
 	Calls     []MadeCall             `json:"calls,omitempty"`
 	Earlier   []MadeCall             `json:"earlier,omitempty"`
+	Resumes   bool                   `json:"resumes,omitempty"`
 }
 
 func priorSession(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, attempt int32) (prior, error) {

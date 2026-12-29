@@ -178,7 +178,8 @@ func TestAQuestionAskedInAChatsThreadTellsItsStream(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return conversations.NewRuns().AgentAsked(t.Context(), q, run, "Which cluster?")
+			_, err = conversations.NewRuns().AgentAsked(t.Context(), q, run, "Which cluster?")
+			return err
 		})
 		if err != nil {
 			t.Fatal(err)

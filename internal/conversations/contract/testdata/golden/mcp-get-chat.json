@@ -84,7 +84,6 @@
       "draft": null,
       "effort": null,
       "error": null,
-      "extra_calls": 0,
       "failure_code": null,
       "finding": {
         "actor": {
@@ -163,6 +162,7 @@
       "pinned_at": null,
       "prompt": "Why is checkout slow?",
       "proposal_id": null,
+      "question": null,
       "queue_position": null,
       "read_only": false,
       "redacted": false,
@@ -272,7 +272,6 @@
       "draft": null,
       "effort": null,
       "error": null,
-      "extra_calls": 0,
       "failure_code": null,
       "finding": {
         "actor": {
@@ -351,6 +350,7 @@
       "pinned_at": null,
       "prompt": "Is it every region?",
       "proposal_id": null,
+      "question": null,
       "queue_position": null,
       "read_only": false,
       "redacted": false,

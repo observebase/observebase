@@ -80,9 +80,9 @@ func (b Base) Propose(in Input) Proposal {
 	}
 	b.proposeTell(in, &p)
 	b.proposeChoice(in, &p)
-	cost, monthly := valueOr(in.CostCapUSD, a.CostCapUSD), valueOr(in.MonthlyCapUSD, a.MonthlyCapUSD)
-	if field("budget", cost != a.CostCapUSD || monthly != a.MonthlyCapUSD) {
-		p.Change.Patch.CostCapUSD, p.Change.Patch.MonthlyCapUSD = &cost, &monthly
+	cost, monthly := in.CostCapUSD.Or(a.CostCapUSD), in.MonthlyCapUSD.Or(a.MonthlyCapUSD)
+	if field("budget", !SameLimit(cost, a.CostCapUSD) || !SameLimit(monthly, a.MonthlyCapUSD)) {
+		p.Change.Patch.CostCapUSD, p.Change.Patch.MonthlyCapUSD = LimitOf(cost), LimitOf(monthly)
 	}
 	b.proposeTriggers(in.Triggers, &p)
 	if len(p.Change.AddTriggers) > 0 || len(p.Change.RemoveTriggers) > 0 {

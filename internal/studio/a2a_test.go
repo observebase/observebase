@@ -223,7 +223,7 @@ func TestAnA2AAgentRefusesWhatOnlyTheObserverUses(t *testing.T) {
 		"instructions": func(in *Input) { in.Instructions = "Watch checkout" },
 		"tools":        func(in *Input) { in.Tools = []string{"query_range"} },
 		"model":        func(in *Input) { in.Model = ptr("m") },
-		"budget":       func(in *Input) { in.MonthlyCapUSD = ptr(5.0) },
+		"budget":       func(in *Input) { in.MonthlyCapUSD = LimitOf(ptr(5.0)) },
 	} {
 		in := a2aInput(fake, "", "")
 		change(&in)

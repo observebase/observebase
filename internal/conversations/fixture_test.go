@@ -121,6 +121,7 @@ func (a threadAnswers) RunAnswers(ctx context.Context, by auth.Principal, runs [
 }
 
 type world struct {
+	people      people
 	custom      *studio.Service
 	choices     *agentsview.Handler
 	db          *dbtest.Database
@@ -158,7 +159,7 @@ func newWorld(t testing.TB, builtin bool) *world {
 	t.Cleanup(func() { _ = registry.Close() })
 	quiet := slog.New(slog.DiscardHandler)
 	access := folders.NewAccess(d.DB)
-	w := &world{db: d, access: access}
+	w := &world{db: d, access: access, people: people{}}
 	w.dash = dashboards.New(d.DB, queryproxy.NewRunner(registry, quiet), access, quiet)
 	w.ann = annotations.New(d.DB, access, annotations.WithPanels(w.dash))
 	w.obs = observations.New(d.DB, access, freezer{}, links.NewBase(&url.URL{Scheme: "https", Host: "observebase.example.com"}, nil, false), quiet,
@@ -172,7 +173,7 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.readAgentChatsAsTheirOwnersAdminsAndObservationReaders(t)
 	w.props.OnClosed(w.svc)
 	w.answers.ReadThreadsWith(w.svc.ReadableMessages)
-	opts := []revisions.Option{revisions.WithAccess(access), revisions.WithConversations(conversations.NewRuns()), revisions.WithMentionables(contextMentionables{w.svc})}
+	opts := []revisions.Option{revisions.WithPrincipals(w.people), revisions.WithAccess(access), revisions.WithConversations(conversations.NewRuns()), revisions.WithMentionables(contextMentionables{w.svc})}
 	if builtin {
 		opts = append(opts, revisions.WithBuiltInAgentWhen(func(context.Context) bool { return true }), revisions.WithCatalogue(catalogue.New(catalogue.Input{Provider: "anthropic", Models: []string{"model-a", "model-b"}, Efforts: []string{"low", "high"}, Effort: "low", QuestionEffort: "high"})))
 	}
@@ -200,6 +201,15 @@ func newWorld(t testing.TB, builtin bool) *world {
 	w.queue.CustomAgentsWith(w.custom)
 	w.observebase = newClient(revisions.NewObservebaseHandler(w.queue, revisions.ObservebaseOptions{}).Register)
 	return w
+}
+
+type people map[string]auth.Principal
+
+func (p people) Principal(_ context.Context, _ auth.PrincipalKind, id string) (auth.Principal, error) {
+	if who, found := p[id]; found {
+		return who, nil
+	}
+	return auth.Principal{}, auth.ErrPrincipalGone
 }
 
 type contextMentionables struct{ service *conversations.Service }
@@ -266,6 +276,7 @@ func (w *world) user(t testing.TB, name string, role auth.Role, groups ...string
 	p := auth.Principal{Kind: auth.KindUser, ID: row.ID.String(), Email: row.Email, Name: name, Role: role, Groups: groups}
 	w.api.as(name, p)
 	w.observebase.as(name, p)
+	w.people[p.ID] = p
 	return p
 }
 

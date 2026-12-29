@@ -27,8 +27,6 @@ import {
 } from "./queries"
 import { messageActionClass } from "@/chat/message-action-class"
 
-const extraCallsDefault = 20
-
 function runControlErrorText(error: unknown, fallback: string): string {
   return problemText(error, {
     codes: {
@@ -106,7 +104,7 @@ export function ConcludeStoppedButton({
   )
 }
 
-export function MoreCallsButton({
+export function ContinueButton({
   request,
   onContinued,
 }: {
@@ -130,7 +128,7 @@ export function MoreCallsButton({
       aria-busy={proceed.isPending}
       onClick={() =>
         proceed.mutate(
-          { extraCalls: extraCallsDefault },
+          {},
           {
             onSuccess: onContinued,
             onError: (error) =>
@@ -144,7 +142,7 @@ export function MoreCallsButton({
         )
       }
     >
-      Continue with {extraCallsDefault} more calls
+      Continue
     </Button>
   )
 }

@@ -6,7 +6,7 @@ import { messageActionsClass } from "./message-action-class"
 import { clockTime } from "./message-model"
 
 const ownBubbleClass =
-  "max-w-full rounded-card bg-muted px-3.5 py-2 text-sm leading-[1.55]"
+  "max-w-message rounded-card bg-muted px-3.5 py-2 text-sm leading-[1.55]"
 
 export function OwnMessage({
   createdAt,
@@ -37,7 +37,13 @@ export function OwnMessage({
         className
       )}
     >
-      <div className={cn(ownBubbleClass, highlighted && "point-out")}>
+      <div
+        className={cn(
+          ownBubbleClass,
+          "max-w-message",
+          highlighted && "point-out"
+        )}
+      >
         {children}
       </div>
       <div className="mt-0.5 flex min-h-7 items-center gap-1.5">

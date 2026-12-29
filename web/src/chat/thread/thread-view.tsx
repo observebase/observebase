@@ -382,7 +382,7 @@ function PhoneBar({
 
 const frameClass: Record<Placement, string> = {
   pane: "contents",
-  centre: "mx-auto flex min-h-full w-full max-w-[820px] flex-col",
+  centre: "mx-auto flex min-h-full w-full max-w-chat flex-col",
   phone: "flex min-h-full flex-col",
 }
 

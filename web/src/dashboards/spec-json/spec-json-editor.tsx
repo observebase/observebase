@@ -50,11 +50,13 @@ export default function SpecJsonEditor({
   const [note, setNote] = useState("")
   const [problem, setProblem] = useState<Problem | null>(null)
   const fetchLatest = useMutation({
-    mutationFn: () =>
-      queryClient.query({
+    mutationFn: async () => {
+      const { version: latest } = await queryClient.query({
         ...latestDashboardQuery(queryClient, dashboardId),
         staleTime: 0,
-      }),
+      })
+      return { spec: asDashboardSpec(latest.spec), version: latest.version }
+    },
   })
   const result = useMemo(
     () =>
@@ -102,9 +104,8 @@ export default function SpecJsonEditor({
   function reload() {
     fetchLatest.mutate(undefined, {
       onSuccess: (latest) => {
-        const latestSpec = asDashboardSpec(latest.version.spec)
-        setBase({ spec: latestSpec, version: latest.version.version })
-        setText(formatSpec(latestSpec))
+        setBase(latest)
+        setText(formatSpec(latest.spec))
         onDirtyChange(false)
         setProblem(null)
       },

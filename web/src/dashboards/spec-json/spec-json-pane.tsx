@@ -71,7 +71,7 @@ export function SpecJsonPane({
         onClose={close}
         closeLabel="Close dashboard JSON"
       />
-      <EditorBoundary>
+      <EditorBoundary onRetry={() => onDirtyChange(false)}>
         <Suspense
           fallback={
             <div className="flex flex-col gap-3 px-4 py-4">

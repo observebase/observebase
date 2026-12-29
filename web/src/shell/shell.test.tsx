@@ -407,6 +407,51 @@ describe("sidebar on a wide screen", () => {
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible()
   })
 
+  it("closes with Escape and keeps the keyboard focus in the rail", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    const keep = await within(nav).findByRole("button", {
+      name: "Keep sidebar open",
+    })
+    act(() => keep.focus())
+    await user.keyboard("{Escape}")
+    const expand = await within(nav).findByRole("button", {
+      name: "Expand sidebar",
+    })
+    await waitFor(() => expect(expand).toHaveFocus())
+  })
+
+  it("closes once its menu closes after the pointer left", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    await within(nav).findByRole("button", { name: "Keep sidebar open" })
+    await user.click(within(nav).getByRole("button", { name: /^Account/ }))
+    await screen.findByRole("menuitem", { name: "Sign out" })
+    fireEvent.pointerLeave(document.documentElement)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(
+      await within(nav).findByRole("button", { name: "Expand sidebar" })
+    ).toBeInTheDocument()
+  })
+
+  it("does not open under a press on the rail", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    const alerts = await within(nav).findByRole("link", { name: "Alerts" })
+    fireEvent.pointerOver(alerts)
+    fireEvent.pointerDown(alerts, { buttons: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(alerts).toBeInTheDocument()
+  })
+
   it("resizes from the keyboard and resets on double-click", async () => {
     const { user } = app()
     const nav = await mainNav()

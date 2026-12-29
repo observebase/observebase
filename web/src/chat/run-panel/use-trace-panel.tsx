@@ -1,37 +1,36 @@
 import { useCallback, useState, type ReactNode } from "react"
 
-import { SidePanel } from "@/shell/side-panel"
 import { useFoldSidebar } from "@/shell/use-fold-sidebar"
 
-import { useHoldTrace, useReportTraceBeside } from "./trace-holder"
+import type { TracePlacement } from "../thread/thread-placement"
+import { TraceFrame } from "./trace-frame"
+import { useGivesWayToThread, useHoldTrace } from "./trace-holder"
 import { useRunBody } from "./use-run-body"
-
-export type TracePlacement = { beside: boolean; foldsSidebar: boolean }
 
 export function TracePanel({
   runId,
-  beside,
+  from,
+  place,
   onClose,
   unread,
 }: {
   runId: string
-  beside: boolean
+  from: string
+  place: TracePlacement
   onClose: () => void
   unread?: ReactNode
 }) {
   const { description, body } = useRunBody(runId, unread)
-  useReportTraceBeside(beside)
   return (
-    <SidePanel
-      title="Run"
-      kind="run"
-      panelKey="run"
-      stacked={beside ? "beside" : "screen"}
+    <TraceFrame
+      id={runId}
+      from={from}
+      place={place}
       description={description}
       onClose={onClose}
     >
       {body}
-    </SidePanel>
+    </TraceFrame>
   )
 }
 
@@ -39,30 +38,42 @@ export function useTracePanel(
   place: TracePlacement,
   owner: string,
   { foldsSidebar = false, hidden = false } = {}
-): { openTrace: (runId: string) => void; tracePanel: ReactNode } {
-  const [opened, setOpened] = useState<{ owner: string; runId: string }>()
+): {
+  openTrace: (runId: string, threadTitle?: string) => void
+  tracePanel: ReactNode
+} {
+  const [opened, setOpened] = useState<{
+    owner: string
+    runId: string
+    from: string
+  }>()
   const { held, hold } = useHoldTrace()
-  const runId = held && opened?.owner === owner ? opened.runId : null
-  const shown = runId !== null && !hidden
+  const givesWay = useGivesWayToThread(place)
+  const shown =
+    held && !hidden && !givesWay && opened?.owner === owner ? opened : undefined
   const openTrace = useCallback(
-    (id: string) => {
+    (runId: string, threadTitle?: string) => {
       hold()
-      setOpened({ owner, runId: id })
+      setOpened({ owner, runId, from: threadTitle ?? "from chat" })
     },
     [owner, hold]
   )
   useFoldSidebar(
-    !hidden && (foldsSidebar || (shown && place.beside && place.foldsSidebar))
+    !hidden &&
+      (foldsSidebar ||
+        (shown !== undefined && place.beside && place.foldsSidebar))
   )
   return {
     openTrace,
-    tracePanel: shown ? (
-      <TracePanel
-        key={runId}
-        runId={runId}
-        beside={place.beside}
-        onClose={() => setOpened(undefined)}
-      />
-    ) : null,
+    tracePanel:
+      shown === undefined ? null : (
+        <TracePanel
+          key={shown.runId}
+          runId={shown.runId}
+          from={shown.from}
+          place={place}
+          onClose={() => setOpened(undefined)}
+        />
+      ),
   }
 }

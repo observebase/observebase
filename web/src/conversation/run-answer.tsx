@@ -106,11 +106,13 @@ export function RunAnswer({
   thread,
   gate,
   builtinRunId,
+  from,
 }: {
   answer: MessageAnswer
   thread: Thread
   gate: AgentGate
   builtinRunId: string | null
+  from: string
 }) {
   const run = useQuery({
     ...observebaseRequestQuery(builtinRunId ?? ""),
@@ -120,6 +122,7 @@ export function RunAnswer({
   return (
     <RecordedAnswer
       finding={answer.finding}
+      from={from}
       request={run}
       runId={builtinRunId}
       summary={answer.run ?? null}

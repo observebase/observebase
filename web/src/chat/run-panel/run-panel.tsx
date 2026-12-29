@@ -9,9 +9,9 @@ import { useNarrow } from "@/lib/use-narrow"
 import { cn } from "@/lib/utils"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { StepRerunButton } from "@/observebase/request-actions"
-import { SidePanel } from "@/shell/side-panel"
 import { TopRowActions } from "@/shell/top-row-actions"
 import { TopRowLead } from "@/shell/top-row-lead"
+import { useFoldSidebar } from "@/shell/use-fold-sidebar"
 import {
   TopRowTitle,
   topRowCrumbClass,
@@ -19,7 +19,10 @@ import {
 } from "@/shell/top-row-title"
 
 import { useChat } from "../chats-queries"
+import { useThreadPlacement } from "../thread/thread-placement"
 import { rerunWindow } from "./run-trace-model"
+import { TraceFrame } from "./trace-frame"
+import { useHoldTraceWhileOpen } from "./trace-holder"
 import { useCloseRun, useOpenRun, useRunPageView } from "./use-open-run"
 import { useRunBody } from "./use-run-body"
 
@@ -118,16 +121,16 @@ function RunPage({
 export function RunPanel({
   chatId,
   runId,
+  besideThread = false,
   page = false,
 }: {
   chatId: string
   runId: string
+  besideThread?: boolean
   page?: boolean
 }) {
   const narrow = useNarrow()
   const { request, description, body } = useRunBody(runId)
-  const close = useCloseRun()
-  const view = useRunPageView()
   if (page && !narrow) {
     return (
       <RunPage
@@ -139,11 +142,44 @@ export function RunPanel({
     )
   }
   return (
-    <SidePanel
-      title="Run"
-      kind="run"
-      panelKey="run"
-      stacked={narrow ? "screen" : "container"}
+    <RunBesideChat
+      chatId={chatId}
+      runId={runId}
+      besideThread={besideThread}
+      request={request}
+      description={description}
+      body={body}
+    />
+  )
+}
+
+function RunBesideChat({
+  chatId,
+  runId,
+  besideThread,
+  request,
+  description,
+  body,
+}: {
+  chatId: string
+  runId: string
+  besideThread: boolean
+  request: ObservebaseRequest | undefined
+  description: string | undefined
+  body: ReactNode
+}) {
+  const narrow = useNarrow()
+  const close = useCloseRun()
+  const view = useRunPageView()
+  const place = useThreadPlacement({ inPlace: true, besideThread }).trace
+  useHoldTraceWhileOpen(close)
+  useFoldSidebar(place.beside && place.foldsSidebar)
+  return (
+    <TraceFrame
+      id={runId}
+      from="from chat"
+      place={place}
+      stacked={narrow ? "screen" : place.beside ? "beside" : "container"}
       description={description}
       controls={
         <>
@@ -167,6 +203,6 @@ export function RunPanel({
       onClose={close}
     >
       {body}
-    </SidePanel>
+    </TraceFrame>
   )
 }

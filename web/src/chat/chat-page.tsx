@@ -75,7 +75,12 @@ export function ChatPage({
         onOpenRun={openRun}
       />
       {run === undefined ? null : (
-        <RunPanel key={run} chatId={chatId} runId={run} />
+        <RunPanel
+          key={run}
+          chatId={chatId}
+          runId={run}
+          besideThread={openThreadId !== undefined}
+        />
       )}
     </>
   )

@@ -282,6 +282,7 @@ export function DiscussionMessage({
         </>
       ) : (
         <RunAnswer
+          from="from discussion"
           answer={answer}
           thread={thread}
           gate={{ kind: "allowed" }}

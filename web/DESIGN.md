@@ -732,12 +732,12 @@ A 4px base. The spacing scale is 4, 8, 12, 16, 24, 32.
 
 Breakpoints:
 
-| Width                                       | What changes                                                                                                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Room for 560px of page and every open panel | A thread opens to the right of its chat and the trace to the right of the thread, folding the sidebar when that makes the room. With less room the trace covers the page |
-| Under 1200px                                | The sidebar folds to an icon rail (`rail-collapsed`, 52px)                                                                                                               |
-| Under 1100px                                | The side panel and margin comments drop below the content. Inbox shows the list alone                                                                                    |
-| Under 900px                                 | The sidebar becomes a top bar. Stat tiles go two across, panels go full width, floating notes sit under their chart. The trace covers the page                           |
+| Width                                       | What changes                                                                                                                                                                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Room for 560px of page and every open panel | A thread is always right beside its chat and the trace is always the last panel, folding the sidebar when that makes the room. When only one of the two fits, the one opened last is shown. With no room for either the trace covers the page |
+| Under 1200px                                | The sidebar folds to an icon rail (`rail-collapsed`, 52px)                                                                                                                                                                                    |
+| Under 1100px                                | The side panel and margin comments drop below the content. Inbox shows the list alone                                                                                                                                                         |
+| Under 900px                                 | The sidebar becomes a top bar. Stat tiles go two across, panels go full width, floating notes sit under their chart. The trace covers the page                                                                                                |
 
 No page scrolls sideways at 390px. Tables scroll inside their own container.
 
@@ -867,6 +867,7 @@ No shadows, no bounce.
 - **Cut crumbs.** A breadcrumb that is cut shows its full text as a title, whether the shell or the page draws it (`titleCutCrumb`).
 - **Agent answers.** An answer is plain text wherever it appears: no box, no label and no title. Numbers in the text open the trace panel at that evidence. Below it are at most two buttons, chosen by `answerButtons` in `src/chat/answer-buttons-model.ts`, and the line that opens the trace. The first button is filled only when it changes something. Copy, react and re-run are in the toolbar that shows on hover.
 - **Who said it.** In a private chat the agent's messages have no avatar and no name, because the page already says which agent it is. Another person, an outside agent, and everyone in a shared discussion keep theirs. `SaidBy` in `src/chat/said-by.tsx` decides.
+- **Open trace.** The line that opens a trace is lit like an open thread, `primary-container` with `on-primary-container`, while its trace is open. The panel's title says where it came from in `on-primary-container`, "Run: from chat" or "Run:" and the thread's name, and a click on it goes to that line.
 - **Evidence.** Charts, hypotheses, confidence, window and sources are only in the trace panel. Each chart there has one menu: Add to dashboard, Add to observation, Copy query.
 - **Long attributes.** A name that does not fit its cell wraps at the dots and a value wraps to two lines, then ends in an ellipsis with its full text as a title.
 - **Comboboxes.** Reaching the field selects its text, so typing replaces the shown label instead of appending to it.

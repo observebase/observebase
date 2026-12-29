@@ -16,6 +16,7 @@ import { DockPanel } from "@/components/dock/dock-panel"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { PanelHostContext } from "@/shell/side-panel"
 
+import { useThreadBehindTrace } from "../run-panel/trace-holder"
 import { useTracePanel } from "../run-panel/use-trace-panel"
 import { threadLineOf } from "./thread-line-element"
 import {
@@ -134,6 +135,7 @@ export function OpenThread({
         host === null ? null : (
           createPortal(
             <ThreadDock
+              threadId={threadId}
               home={home}
               headingId={dockHeadingId}
               pane={pane}
@@ -169,16 +171,19 @@ export function OpenThread({
 }
 
 function ThreadDock({
+  threadId,
   home,
   headingId,
   pane,
   hidden,
 }: {
+  threadId: string
   home: HTMLElement
   headingId: string
   pane: RefObject<HTMLElement | null>
   hidden: boolean
 }) {
+  const behindTrace = useThreadBehindTrace(threadId)
   return (
     <DockPanel
       ref={pane}
@@ -186,7 +191,7 @@ function ThreadDock({
       labelledBy={headingId}
       size={{ kind: "thread", name: "the thread", initial: initialWidth }}
       stacked="beside"
-      hidden={hidden}
+      hidden={hidden || behindTrace}
     >
       <ThreadSlot home={home} />
     </DockPanel>

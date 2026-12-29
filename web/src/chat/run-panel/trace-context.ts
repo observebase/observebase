@@ -9,6 +9,7 @@ export type TracedAnswer = {
   runId: string | null
   answer: Answer
   summary: components["schemas"]["AnswerRunSummary"] | null
+  from: string
 }
 
 export const OpenTraceContext = createContext<(traced: TracedAnswer) => void>(

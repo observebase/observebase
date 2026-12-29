@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   LoaderCircleIcon,
@@ -132,45 +132,13 @@ function AgentsAndModels({ panelOpen, onPanel }: Props) {
             }
           : {})}
       >
-        {query.isError && query.data === undefined ? (
-          <SettingsProblem
-            title={couldNotLoad("the model providers")}
-            detail={providerProblemText(query.error)}
-            retrying={query.isFetching}
-            onRetry={() => void query.refetch()}
-          />
-        ) : query.data === undefined ? (
-          <div className="border-t p-4">
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : !listed ? (
-          <div className="border-t">
-            {query.data.agent_runtime ? null : <RuntimeProblem />}
-            <EmptyState
-              title={`${noModelText}.`}
-              docs="operate/models-and-providers"
-              action={add}
-            >
-              Add a provider to connect one. The built-in agent can answer as
-              soon as you do.
-            </EmptyState>
-          </div>
-        ) : (
-          <>
-            {query.data.agent_runtime ? null : <RuntimeProblem />}
-            <AgentRows defaultModel={query.data.default_model} />
-            {query.data.environment === null ? null : (
-              <ServerProvider environment={query.data.environment} />
-            )}
-            <AddedProviders
-              providers={query.data.providers}
-              onEdit={(provider, trigger) => {
-                editTrigger.current = trigger
-                setEditingId(provider.id)
-              }}
-            />
-          </>
-        )}
+        <ProviderList
+          add={add}
+          onEdit={(provider, trigger) => {
+            editTrigger.current = trigger
+            setEditingId(provider.id)
+          }}
+        />
       </SettingsCard>
       <WorkspaceSettingsForm part="agents" />
       <AgentsOfEveryone />
@@ -192,6 +160,56 @@ function AgentsAndModels({ panelOpen, onPanel }: Props) {
         />
       ) : null}
     </SettingsSection>
+  )
+}
+
+function ProviderList({
+  add,
+  onEdit,
+}: {
+  add: ReactNode
+  onEdit: (provider: ModelProvider, trigger: HTMLElement | null) => void
+}) {
+  const query = useQuery(modelProvidersQuery())
+  if (query.data === undefined) {
+    return query.isError ? (
+      <SettingsProblem
+        title={couldNotLoad("the model providers")}
+        detail={providerProblemText(query.error)}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    ) : (
+      <div className="border-t p-4">
+        <Skeleton className="h-16 w-full" />
+      </div>
+    )
+  }
+  const runtimeProblem = query.data.agent_runtime ? null : <RuntimeProblem />
+  if (connectsNothing(query.data)) {
+    return (
+      <div className="border-t">
+        {runtimeProblem}
+        <EmptyState
+          title={`${noModelText}.`}
+          docs="operate/models-and-providers"
+          action={add}
+        >
+          Add a provider to connect one. The built-in agent can answer as soon
+          as you do.
+        </EmptyState>
+      </div>
+    )
+  }
+  return (
+    <>
+      {runtimeProblem}
+      <AgentRows defaultModel={query.data.default_model} />
+      {query.data.environment === null ? null : (
+        <ServerProvider environment={query.data.environment} />
+      )}
+      <AddedProviders providers={query.data.providers} onEdit={onEdit} />
+    </>
   )
 }
 

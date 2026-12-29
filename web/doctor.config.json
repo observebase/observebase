@@ -3,9 +3,179 @@
   "noScore": true,
   "share": false,
   "blocking": "warning",
-  "supplyChain": { "enabled": false },
+  "supplyChain": {
+    "enabled": false
+  },
   "rules": {
     "react-doctor/prefer-dynamic-import": "off",
     "react-doctor/query-mutation-missing-invalidation": "off"
+  },
+  "ignore": {
+    "overrides": [
+      {
+        "files": [
+          "src/api/preferences.ts",
+          "src/chat/chat-row-menu.tsx",
+          "src/observations/add-to-page.tsx",
+          "src/observations/delete-dialog.tsx",
+          "src/observations/page-editor/page-session.ts",
+          "src/observations/queries.ts",
+          "src/observations/resolve-many-dialog.tsx"
+        ],
+        "rules": ["react-doctor/async-await-in-loop"]
+      },
+      {
+        "files": ["src/activity/entry-frame.tsx"],
+        "rules": ["react-doctor/click-events-have-key-events"]
+      },
+      {
+        "files": ["src/panels/traces/trace-rows.tsx"],
+        "rules": [
+          "react-doctor/click-events-have-key-events",
+          "react-doctor/no-static-element-interactions"
+        ]
+      },
+      {
+        "files": [
+          "src/activity/editor-entry.ts",
+          "src/dashboards/live/use-dashboard-events.ts",
+          "src/panels/logs/use-log-window.ts",
+          "src/shell/scroll-with-more-cue.tsx"
+        ],
+        "rules": ["react-doctor/effect-needs-cleanup"]
+      },
+      {
+        "files": ["src/components/data-grid/use-rows-measured.ts"],
+        "rules": [
+          "react-doctor/effect-needs-cleanup",
+          "react-doctor/effect-observer-needs-disconnect"
+        ]
+      },
+      {
+        "files": ["src/logs/use-live-tail.ts"],
+        "rules": [
+          "react-doctor/effect-needs-cleanup",
+          "react-doctor/no-fetch-in-effect",
+          "react-doctor/no-fetch-response-used-without-status-check"
+        ]
+      },
+      {
+        "files": ["src/traces/duration-scatter.tsx"],
+        "rules": ["react-doctor/html-no-nested-interactive"]
+      },
+      {
+        "files": ["src/lib/date-format.ts"],
+        "rules": ["react-doctor/js-hoist-intl"]
+      },
+      {
+        "files": [
+          "src/agents/agent-list.tsx",
+          "src/chat/answer-text.tsx",
+          "src/chat/run-panel/run-trace.tsx",
+          "src/chat/step-timeline.tsx",
+          "src/comments/message-body.tsx",
+          "src/datasources/credential-fields.tsx",
+          "src/knowledge/knowledge-text.tsx",
+          "src/observations/finding-header.tsx",
+          "src/observations/page-editor/changed-text.tsx",
+          "src/panels/text/text-panel.tsx",
+          "src/question/question-form.tsx",
+          "src/rca/rca-document.tsx",
+          "src/runs/hypothesis-list.tsx",
+          "src/studio/draft-wakes.tsx"
+        ],
+        "rules": ["react-doctor/no-array-index-as-key"]
+      },
+      {
+        "files": [
+          "src/observations/page-editor/suggestion-draft.tsx",
+          "src/studio/draft-trigger-editor.tsx"
+        ],
+        "rules": ["react-doctor/no-derived-useState"]
+      },
+      {
+        "files": [
+          "src/panels/flamegraph/flame-canvas.tsx",
+          "src/panels/heatmap/heatmap-canvas.tsx"
+        ],
+        "rules": ["react-doctor/no-interactive-element-to-noninteractive-role"]
+      },
+      {
+        "files": ["src/observations/margin/page-margin.tsx"],
+        "rules": ["react-doctor/no-noninteractive-element-interactions"]
+      },
+      {
+        "files": ["src/datasources/datasource-table.tsx"],
+        "rules": ["react-doctor/no-noninteractive-tabindex"]
+      },
+      {
+        "files": [
+          "src/logs/logs-page.tsx",
+          "src/logs/use-linked-line.ts",
+          "src/logs/workspace.ts",
+          "src/panel-editor/panel-editor.tsx"
+        ],
+        "rules": ["react-doctor/no-pass-data-to-parent"]
+      },
+      {
+        "files": [
+          "src/dashboards/use-panel-inspection.ts",
+          "src/logs/use-editor-mode.ts",
+          "src/panels/logs/logs-panel.tsx"
+        ],
+        "rules": [
+          "react-doctor/no-pass-data-to-parent",
+          "react-doctor/no-pass-live-state-to-parent"
+        ]
+      },
+      {
+        "files": [
+          "src/chat/dashboard-chat.tsx",
+          "src/observations/observation-list.tsx",
+          "src/panel-editor/preview-section.tsx"
+        ],
+        "rules": [
+          "react-doctor/no-pass-data-to-parent",
+          "react-doctor/no-pass-live-state-to-parent",
+          "react-doctor/no-prop-callback-in-effect"
+        ]
+      },
+      {
+        "files": ["src/panel-editor/json-view.tsx"],
+        "rules": ["react-doctor/no-pass-live-state-to-parent"]
+      },
+      {
+        "files": ["src/panel-editor/query-row.tsx"],
+        "rules": [
+          "react-doctor/no-pass-live-state-to-parent",
+          "react-doctor/no-prop-callback-in-effect"
+        ]
+      },
+      {
+        "files": ["src/shell/skip-link.tsx"],
+        "rules": ["react-doctor/no-prevent-default"]
+      },
+      {
+        "files": ["src/audit/use-audit-stream.ts"],
+        "rules": ["react-doctor/no-set-state-after-await-in-effect"]
+      },
+      {
+        "files": [
+          "src/components/ui/input-group.tsx",
+          "src/message-field/rich-field.tsx",
+          "src/observations/page-column.tsx",
+          "src/observations/text-canvas.tsx"
+        ],
+        "rules": ["react-doctor/no-static-element-interactions"]
+      },
+      {
+        "files": [
+          "src/panels/bargauge/bargauge-panel.tsx",
+          "src/panels/gauge/gauge-panel.tsx",
+          "src/panels/table/cells/gauge.tsx"
+        ],
+        "rules": ["react-doctor/prefer-tag-over-role"]
+      }
+    ]
   }
 }

@@ -16,7 +16,7 @@ GO_TEST_FLAGS := $(GO_TEST_RACE) -timeout 12m $(if $(COVER),-coverprofile=covera
 GO_TEST_PKGS ?= ./...
 WEB_TEST_FLAGS := $(if $(COVER),--coverage)
 
-.PHONY: build server cli harness harness-deps web web-deps ee ee-web ee-web-deps release-assets generate test test-go test-ee test-ee-go test-ee-web test-web test-harness test-scripts test-benchmarks lint lint-go lint-web lint-web-types lint-web-eslint lint-web-knip lint-web-format lint-harness lint-ee lint-ee-go lint-ee-web lint-deploy ci audit demo demo-build demo-search demo-code demo-down demo-reset demo-check demo-fault demo-fault-reset helm-kind helm-kind-down replicas-up replicas-down replicas-check loadtest bench e2e e2e-warm e2e-up e2e-browser e2e-all golden mutate tidy-check panel-check generate-check quick clean
+.PHONY: build server cli harness harness-deps web web-deps ee ee-web ee-web-deps release-assets generate test test-go test-ee test-ee-go test-ee-web test-web test-harness test-scripts test-benchmarks lint lint-go lint-web lint-web-types lint-web-eslint lint-web-knip lint-web-doctor lint-web-format lint-harness lint-ee lint-ee-go lint-ee-web lint-deploy ci audit demo demo-build demo-search demo-code demo-down demo-reset demo-check demo-fault demo-fault-reset helm-kind helm-kind-down replicas-up replicas-down replicas-check loadtest bench e2e e2e-warm e2e-up e2e-browser e2e-all golden mutate tidy-check panel-check generate-check quick clean
 
 build: web
 	$(MAKE) server cli harness
@@ -101,7 +101,7 @@ lint-go:
 	$(SQLC) diff
 	found=$$($(DEADCODE) -test ./...); [ -z "$$found" ] || { echo "$$found"; exit 1; }
 
-lint-web: lint-web-types lint-web-eslint lint-web-knip lint-web-format
+lint-web: lint-web-types lint-web-eslint lint-web-knip lint-web-doctor lint-web-format
 
 lint-web-types: web-deps
 	cd web && bun run typecheck
@@ -113,6 +113,9 @@ lint-web-eslint: web-deps
 
 lint-web-knip: web-deps
 	cd web && bun run knip
+
+lint-web-doctor: web-deps
+	cd web && bun run doctor
 
 lint-web-format: web-deps
 	cd web && bun run format:check

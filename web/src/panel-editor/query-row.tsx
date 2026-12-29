@@ -22,6 +22,7 @@ import type { DatasourceVariable, PanelQuery } from "@/spec"
 import { queryChanged } from "./changes"
 import { DatasourceSelect } from "./datasource-select"
 import { CheckboxField } from "./field-controls"
+import { keyed } from "./keyed"
 
 export const maxQueryLength = 20000
 const maxLegendLength = 200
@@ -90,15 +91,17 @@ function Diagnostics({
   if (current.items.length > 0) {
     return (
       <ul className="sr-only">
-        {current.items.map((item, index) => {
-          const { line, column } = lineAndColumn(current.query, item.from)
-          return (
-            <li key={index}>
-              {item.severity === "error" ? "Error" : "Warning"}: {item.message}{" "}
-              (line {line}, column {column})
-            </li>
-          )
-        })}
+        {keyed(current.items, (item) => `${item.from} ${item.message}`).map(
+          ({ key, item }) => {
+            const { line, column } = lineAndColumn(current.query, item.from)
+            return (
+              <li key={key}>
+                {item.severity === "error" ? "Error" : "Warning"}:{" "}
+                {item.message} (line {line}, column {column})
+              </li>
+            )
+          }
+        )}
       </ul>
     )
   }
@@ -112,6 +115,18 @@ function Diagnostics({
       {validText}
     </p>
   )
+}
+
+function changeMarker(
+  baseQuery: PanelQuery | undefined,
+  query: PanelQuery
+): string | null {
+  if (baseQuery === undefined) return "New"
+  return queryChanged(baseQuery, query) ? "Changed" : null
+}
+
+function editorDatasource({ uid, type }: ReturnType<ResolveDatasource>) {
+  return type === undefined ? { uid } : { uid, type }
 }
 
 export function QueryRow({
@@ -154,12 +169,7 @@ export function QueryRow({
     onInlineErrorChange(refName, inlineError)
     return () => onInlineErrorChange(refName, false)
   }, [refName, inlineError, onInlineErrorChange])
-  const marker =
-    baseQuery === undefined
-      ? "New"
-      : queryChanged(baseQuery, query)
-        ? "Changed"
-        : null
+  const marker = changeMarker(baseQuery, query)
   const tooLong = Array.from(query.query).length > maxQueryLength
 
   return (
@@ -200,11 +210,7 @@ export function QueryRow({
         <CodeEditor
           value={query.query}
           onChange={onChange}
-          datasource={
-            resolved.type === undefined
-              ? { uid: resolved.uid }
-              : { uid: resolved.uid, type: resolved.type }
-          }
+          datasource={editorDatasource(resolved)}
           readOnly={readOnly}
           ariaLabel={`Query ${refName}`}
           onLint={setLint}
@@ -221,14 +227,12 @@ export function QueryRow({
           The query is longer than {maxQueryLength} characters.
         </p>
       ) : null}
-      {issues.map((line, position) => (
-        <p key={position} role="alert" className="text-xs text-status-critical">
+      {keyed(issues, (line) => line).map(({ key, item: line }) => (
+        <p key={key} role="alert" className="text-xs text-status-critical">
           {line}
         </p>
       ))}
-      {exemplarsOffered &&
-      resolveDatasource(query.datasource ?? panelDatasource).type ===
-        "prometheus" ? (
+      {exemplarsOffered && resolved.type === "prometheus" ? (
         <CheckboxField
           label="Exemplars"
           checked={query.exemplar === true}

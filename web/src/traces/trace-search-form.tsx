@@ -42,6 +42,22 @@ function durationInvalid(text: string): boolean {
   return trimmed !== "" && parseDuration(trimmed) === null
 }
 
+type DurationProblems = { min: string | null; max: string | null }
+
+const noDurationProblems: DurationProblems = { min: null, max: null }
+
+function maxDurationProblem(min: string, max: string): string | null {
+  if (durationInvalid(max)) return durationProblem
+  return minExceedsMax(min, max) ? orderProblem : null
+}
+
+function durationProblems(min: string, max: string): DurationProblems {
+  return {
+    min: durationInvalid(min) ? durationProblem : null,
+    max: maxDurationProblem(min, max),
+  }
+}
+
 function TextField({
   ref,
   id,
@@ -150,6 +166,45 @@ function ServiceCombobox({
   )
 }
 
+function QueryField({
+  id,
+  type,
+  value,
+  onChange,
+}: {
+  id: string
+  type: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const reference = languageReference("traces", { type })
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="text-13">
+        {queryLabel(type)}
+      </Label>
+      <Textarea
+        id={id}
+        value={value}
+        rows={2}
+        maxLength={maxQueryLength}
+        className="font-mono"
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {reference === null ? null : (
+        <a
+          href={reference.url}
+          target="_blank"
+          rel="noreferrer"
+          className="self-start text-xs underline underline-offset-3"
+        >
+          {reference.label}
+        </a>
+      )}
+    </div>
+  )
+}
+
 export function TraceSearchForm({
   id,
   type,
@@ -179,21 +234,11 @@ export function TraceSearchForm({
   const [q, setQ] = useState(value.q ?? "")
   const [checked, setChecked] = useState(false)
   const queryText = hasQueryText(type)
-  const reference = languageReference("traces", { type })
   const services = type !== "tempo"
   const queryReplacesFields = queryText && q.trim() !== ""
-  const minProblem =
-    checked && !queryReplacesFields && durationInvalid(min)
-      ? durationProblem
-      : null
-  const maxProblem =
-    checked && !queryReplacesFields
-      ? durationInvalid(max)
-        ? durationProblem
-        : minExceedsMax(min, max)
-          ? orderProblem
-          : null
-      : null
+  const durations = durationProblems(min, max)
+  const shownProblems =
+    checked && !queryReplacesFields ? durations : noDurationProblems
 
   function edited<Value>(set: (next: Value) => void) {
     return (next: Value) => {
@@ -211,11 +256,7 @@ export function TraceSearchForm({
       onSubmit({ q: optional(q) })
       return
     }
-    if (
-      durationInvalid(min) ||
-      durationInvalid(max) ||
-      minExceedsMax(min, max)
-    ) {
+    if (durations.min !== null || durations.max !== null) {
       focusFirstInvalid(event.currentTarget)
       return
     }
@@ -273,7 +314,7 @@ export function TraceSearchForm({
           value={min}
           onChange={edited(setMin)}
           placeholder="250ms"
-          problem={minProblem}
+          problem={shownProblems.min}
           disabled={queryReplacesFields}
         />
         <TextField
@@ -282,7 +323,7 @@ export function TraceSearchForm({
           value={max}
           onChange={edited(setMax)}
           placeholder="2s"
-          problem={maxProblem}
+          problem={shownProblems.max}
           disabled={queryReplacesFields}
         />
       </div>
@@ -295,29 +336,12 @@ export function TraceSearchForm({
         {traceFilterLabels.errors}
       </Label>
       {queryText ? (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-q`} className="text-13">
-            {queryLabel(type)}
-          </Label>
-          <Textarea
-            id={`${ids}-q`}
-            value={q}
-            rows={2}
-            maxLength={maxQueryLength}
-            className="font-mono"
-            onChange={(event) => edited(setQ)(event.target.value)}
-          />
-          {reference === null ? null : (
-            <a
-              href={reference.url}
-              target="_blank"
-              rel="noreferrer"
-              className="self-start text-xs underline underline-offset-3"
-            >
-              {reference.label}
-            </a>
-          )}
-        </div>
+        <QueryField
+          id={`${ids}-q`}
+          type={type}
+          value={q}
+          onChange={edited(setQ)}
+        />
       ) : null}
     </form>
   )

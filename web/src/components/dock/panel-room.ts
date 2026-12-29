@@ -69,10 +69,10 @@ export function useRoomClaims(): readonly RoomClaim[] {
 }
 
 export function openPanelMins(
-  exceptKinds: readonly string[]
+  exceptKinds: ReadonlySet<string>
 ): readonly number[] {
   return latestFirst
-    .filter(({ kind }) => kind === undefined || !exceptKinds.includes(kind))
+    .filter(({ kind }) => kind === undefined || !exceptKinds.has(kind))
     .map(({ min }) => min)
 }
 

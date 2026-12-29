@@ -308,20 +308,11 @@ function useNoRoomForAside(): boolean {
   )
 }
 
-function FieldsPanel({
-  onHide,
-  onApplied,
-}: {
-  onHide?: () => void
-  onApplied?: () => void
-}) {
-  const { datasource, search, effectiveQuery, range, setDraft, run, results } =
+function useFieldRows() {
+  const { datasource, search, effectiveQuery, range, results } =
     useLogsWorkspace()
-  const [filterText, setFilterText] = useState("")
-  const [openField, setOpenField] = useState<string | null>(null)
-  const uid = datasource.uid
-  const type = datasource.type
-  const q = search.q
+  const { uid, type } = datasource
+  const asked = search.q !== undefined
   const { ready: linesAnswered, slow: timedOut } = useAfterMainQuery(
     results,
     JSON.stringify([uid, effectiveQuery, range.from, range.to])
@@ -339,27 +330,42 @@ function FieldsPanel({
       to: range.to,
       limit: topValues,
     }),
-    enabled: q !== undefined && linesAnswered && !slow,
+    enabled: asked && linesAnswered && !slow,
   })
   const base: Base = {
     data: facets.data,
-    pending: q !== undefined && facets.isPending,
+    pending: asked && facets.isPending,
   }
   const rows = useMemo(
     () => fieldRows(names.data?.labels ?? [], facets.data?.fields ?? []),
     [names.data, facets.data]
   )
-  const selected = useMemo(
-    () => (search.cols === undefined ? [] : search.cols.split(",")),
-    [search.cols]
-  )
-  const groups = splitFields(rows, selected, filterText)
+  const facetsError = shownError(facets)
+  const problem =
+    slow || facetsError === null ? null : facetsErrorText(facetsError)
+  const loading =
+    !slow &&
+    problem === null &&
+    rows.length === 0 &&
+    (names.isLoading || base.pending)
+  return {
+    rows,
+    base,
+    slow,
+    problem,
+    loading,
+    retry: () => void facets.refetch(),
+  }
+}
 
+function useFieldFilter(onApplied: (() => void) | undefined) {
+  const { datasource, search, setDraft, run } = useLogsWorkspace()
+  const { q } = search
   const filter: Filter = (field, value, mode) =>
     q === undefined
       ? null
       : filterQuery(
-          type,
+          datasource.type,
           editableQuery(q, defaultLanguage(datasource)),
           field,
           value,
@@ -372,30 +378,65 @@ function FieldsPanel({
     onApplied?.()
   }
 
-  const facetsError = shownError(facets)
-  const problem =
-    slow || facetsError === null ? null : facetsErrorText(facetsError)
-  const noFields = rows.length === 0
-  const loading =
-    !slow &&
-    problem === null &&
-    rows.length === 0 &&
-    (names.isLoading || base.pending)
+  return { filter, apply }
+}
+
+function pendingText(slow: boolean): string {
+  return slow ? "Not loaded" : "Reading the fields"
+}
+
+function FacetsProblem({
+  problem,
+  onRetry,
+}: {
+  problem: ReturnType<typeof facetsErrorText>
+  onRetry: () => void
+}) {
+  return (
+    <Alert variant="destructive">
+      <AlertDescription className="flex flex-col items-start gap-1 text-xs">
+        {problem.text}
+        {problem.retry ? (
+          <Button type="button" size="xs" variant="outline" onClick={onRetry}>
+            Retry
+          </Button>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function FieldsPanel({
+  onHide,
+  onApplied,
+}: {
+  onHide?: () => void
+  onApplied?: () => void
+}) {
+  const { datasource, search } = useLogsWorkspace()
+  const [filterText, setFilterText] = useState("")
+  const [openField, setOpenField] = useState<string | null>(null)
+  const { rows, base, slow, problem, loading, retry } = useFieldRows()
+  const selected = useMemo(
+    () => (search.cols === undefined ? [] : search.cols.split(",")),
+    [search.cols]
+  )
+  const groups = splitFields(rows, selected, filterText)
+
+  const { filter, apply } = useFieldFilter(onApplied)
   return (
     <>
       <div className="flex items-start justify-between gap-1 px-4 pt-3 pb-2">
         <div className="flex min-w-0 flex-col">
           <h2 className="m-0 text-13 font-medium">Fields</h2>
           <p className="m-0 text-xs text-muted-foreground">
-            {slow
-              ? "Not loaded"
-              : loading
-                ? "Reading the fields"
-                : fieldsNote(
-                    type,
-                    datasource.index,
-                    noFields && problem !== null ? null : rows.length
-                  )}
+            {slow || loading
+              ? pendingText(slow)
+              : fieldsNote(
+                  datasource.type,
+                  datasource.index,
+                  rows.length === 0 && problem !== null ? null : rows.length
+                )}
           </p>
         </div>
         {onHide === undefined ? null : (
@@ -421,21 +462,7 @@ function FieldsPanel({
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
         {problem === null ? null : (
-          <Alert variant="destructive">
-            <AlertDescription className="flex flex-col items-start gap-1 text-xs">
-              {problem.text}
-              {problem.retry ? (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() => void facets.refetch()}
-                >
-                  Retry
-                </Button>
-              ) : null}
-            </AlertDescription>
-          </Alert>
+          <FacetsProblem problem={problem} onRetry={retry} />
         )}
         {slow ? null : loading ? (
           <div aria-busy="true" className="flex flex-col gap-1">
@@ -463,7 +490,7 @@ function FieldsPanel({
               filter={filter}
               apply={apply}
             />
-            {noFields && problem === null ? (
+            {rows.length === 0 && problem === null ? (
               <p className="m-0 px-1.5 text-xs text-muted-foreground">
                 No fields in this range.
               </p>

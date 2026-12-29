@@ -149,67 +149,94 @@ function FacetGroup({
         <span className="text-xs text-muted-foreground">None</span>
       ) : (
         <ul className="flex flex-wrap gap-1.5">
-          {values.map(({ value, count }) => {
-            const state = termState(query, field, value)
-            return (
-              <li
-                key={value}
-                className={cn(
-                  "inline-flex h-6 items-center rounded-chip border text-xs",
-                  state === "include" &&
-                    "border-primary bg-primary-container text-on-primary-container"
-                )}
-              >
-                <button
-                  type="button"
-                  aria-pressed={state === "include"}
-                  disabled={!editable}
-                  onClick={() => toggle(value, false)}
-                  className="inline-flex h-full max-w-[220px] items-center gap-1.5 rounded-chip px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <span
-                    className={cn(
-                      "truncate",
-                      state === "exclude" && "line-through"
-                    )}
-                  >
-                    {value}
-                  </span>
-                  <Count
-                    value={count}
-                    selected={state === "include"}
-                    className="ml-0"
-                  />
-                </button>
-                <Button
-                  size="icon-xs"
-                  aria-pressed={state === "exclude"}
-                  aria-label={`Leave out ${label.toLowerCase()} ${value}`}
-                  title={`Leave out ${value}`}
-                  disabled={!editable}
-                  onClick={() => toggle(value, true)}
-                >
-                  <MinusIcon aria-hidden="true" />
-                </Button>
-              </li>
-            )
-          })}
+          {values.map(({ value, count }) => (
+            <FacetValue
+              key={value}
+              label={label}
+              value={value}
+              count={count}
+              state={termState(query, field, value)}
+              editable={editable}
+              onToggle={(exclude) => toggle(value, exclude)}
+            />
+          ))}
           {remainder === 0 ? null : (
-            <li
-              className="inline-flex h-6 items-center text-xs text-muted-foreground"
-              title={
-                cutOff
-                  ? `Events with another ${label.toLowerCase()}, or none`
-                  : `Events with no ${label.toLowerCase()}`
-              }
-            >
-              {cutOff
-                ? `+${countText(remainder)} more`
-                : `${countText(remainder)} with none`}
-            </li>
+            <Remainder label={label} count={remainder} cutOff={cutOff} />
           )}
         </ul>
       )}
     </div>
+  )
+}
+
+function FacetValue({
+  label,
+  value,
+  count,
+  state,
+  editable,
+  onToggle,
+}: {
+  label: string
+  value: string
+  count: number
+  state: ReturnType<typeof termState>
+  editable: boolean
+  onToggle: (exclude: boolean) => void
+}) {
+  return (
+    <li
+      className={cn(
+        "inline-flex h-6 items-center rounded-chip border text-xs",
+        state === "include" &&
+          "border-primary bg-primary-container text-on-primary-container"
+      )}
+    >
+      <button
+        type="button"
+        aria-pressed={state === "include"}
+        disabled={!editable}
+        onClick={() => onToggle(false)}
+        className="inline-flex h-full max-w-[220px] items-center gap-1.5 rounded-chip px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <span className={cn("truncate", state === "exclude" && "line-through")}>
+          {value}
+        </span>
+        <Count value={count} selected={state === "include"} className="ml-0" />
+      </button>
+      <Button
+        size="icon-xs"
+        aria-pressed={state === "exclude"}
+        aria-label={`Leave out ${label.toLowerCase()} ${value}`}
+        title={`Leave out ${value}`}
+        disabled={!editable}
+        onClick={() => onToggle(true)}
+      >
+        <MinusIcon aria-hidden="true" />
+      </Button>
+    </li>
+  )
+}
+
+function Remainder({
+  label,
+  count,
+  cutOff,
+}: {
+  label: string
+  count: number
+  cutOff: boolean
+}) {
+  return (
+    <li
+      className="inline-flex h-6 items-center text-xs text-muted-foreground"
+      title={
+        cutOff
+          ? `Events with another ${label.toLowerCase()}, or none`
+          : `Events with no ${label.toLowerCase()}`
+      }
+    >
+      {cutOff ? `+${countText(count)} more` : `${countText(count)} with none`}
+    </li>
   )
 }

@@ -123,7 +123,8 @@ export function orderSources(
     const source = sources.find((candidate) => candidate.uid === uid)
     return source === undefined ? [] : [source]
   })
-  const rest = sources.filter((source) => !used.includes(source)).sort(byName)
+  const usedSources = new Set(used)
+  const rest = sources.filter((source) => !usedSources.has(source)).sort(byName)
   return [...used, ...rest]
 }
 

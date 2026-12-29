@@ -1,31 +1,15 @@
-import { useState, type SubmitEvent, type SyntheticEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { PlusIcon, XIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { labelNamesQuery, labelValuesQuery } from "@/panel-editor/queries"
 
 import {
@@ -35,6 +19,12 @@ import {
   type BuilderOp,
   type BuilderRow,
 } from "./builder"
+import {
+  OperatorField,
+  SuggestBox,
+  ValueField,
+  withValue,
+} from "./filter-fields"
 import { defaultLanguage, editableQuery } from "./query-form"
 import { useLogsWorkspace } from "./workspace"
 
@@ -49,59 +39,24 @@ const operators: { value: BuilderOp; label: string }[] = [
   { value: "lte", label: "is less than or equal to" },
   { value: "contains", label: "contains" },
 ]
-const typedReasons = new Set<string>(["input-change", "input-paste"])
 const suggestsValues = new Set<BuilderOp>(["is", "is not", "is one of"])
 const needsNoField = new Set<BuilderOp>(["contains"])
 const needsNoValue = new Set<BuilderOp>(["exists", "is one of"])
 
-function SuggestBox({
-  label,
+function isComplete({
+  field,
+  op,
   value,
-  onChange,
-  onEnter,
-  items,
-  placeholder,
-}: {
-  label: string
-  value: string
-  onChange: (next: string) => void
-  onEnter?: ((event: SyntheticEvent) => void) | undefined
-  items: readonly string[]
-  placeholder?: string | undefined
-}) {
-  return (
-    <Combobox<string>
-      items={items}
-      value={null}
-      inputValue={value}
-      onInputValueChange={(next, details) => {
-        if (typedReasons.has(details.reason)) onChange(next)
-      }}
-      onValueChange={(item) => {
-        if (item !== null) onChange(item)
-      }}
-    >
-      <ComboboxInput
-        aria-label={label}
-        placeholder={placeholder}
-        showTrigger={false}
-        className="w-full"
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && onEnter !== undefined) onEnter(event)
-        }}
-      />
-      <ComboboxContent>
-        <ComboboxEmpty>No suggestions</ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem key={item} value={item}>
-              {item}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  )
+  values,
+}: Pick<BuilderRow, "field" | "op" | "value" | "values">): boolean {
+  if (!needsNoField.has(op) && field.trim() === "") return false
+  if (op === "is one of" && values.length > 0) return true
+  return op === "exists" || value.trim() !== ""
+}
+
+function valuePlaceholder(op: BuilderOp, suggested: boolean): string {
+  if (suggested) return "error"
+  return op === "contains" ? "timeout" : "250"
 }
 
 function RowForm({
@@ -128,25 +83,13 @@ function RowForm({
   })
   const oneOf = op === "is one of"
   const pending = value.trim()
-  const complete =
-    (needsNoField.has(op) || field.trim() !== "") &&
-    (oneOf
-      ? values.length > 0 || pending !== ""
-      : needsNoValue.has(op) || pending !== "")
-
-  function addPendingValue() {
-    if (pending === "" || values.includes(pending)) {
-      setValue("")
-      return
-    }
-    setValues([...values, pending])
-    setValue("")
-  }
+  const complete = isComplete({ field, op, value, values })
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (oneOf && pending !== "") {
-      addPendingValue()
+      setValues(withValue(values, pending))
+      setValue("")
       return
     }
     if (!complete) return
@@ -173,76 +116,17 @@ function RowForm({
           />
         </div>
       )}
-      <div className="flex flex-col gap-1.5">
-        <Label>Operator</Label>
-        <Select
-          items={operators}
-          value={op}
-          onValueChange={(next) => {
-            if (next !== null) setOp(next)
-          }}
-        >
-          <SelectTrigger aria-label="Operator" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {operators.map((operator) => (
-              <SelectItem key={operator.value} value={operator.value}>
-                {operator.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <OperatorField operators={operators} value={op} onChange={setOp} />
       {op === "exists" ? null : (
-        <div className="flex flex-col gap-1.5">
-          <Label>{oneOf ? "Values" : "Value"}</Label>
-          {oneOf && values.length > 0 ? (
-            <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
-              {values.map((item) => (
-                <li key={item}>
-                  <Badge variant="outline" className="gap-0.5 pr-0.5">
-                    {item}
-                    <button
-                      type="button"
-                      aria-label={`Remove value ${item}`}
-                      className="inline-flex size-4 items-center justify-center rounded-control hover:bg-muted"
-                      onClick={() =>
-                        setValues(values.filter((other) => other !== item))
-                      }
-                    >
-                      <XIcon aria-hidden="true" />
-                    </button>
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {wantsValues ? (
-            <SuggestBox
-              label={oneOf ? "Add a value" : "Value"}
-              value={value}
-              onChange={setValue}
-              onEnter={
-                oneOf && pending !== ""
-                  ? (event) => {
-                      event.preventDefault()
-                      addPendingValue()
-                    }
-                  : undefined
-              }
-              items={suggestions.data?.values ?? []}
-              placeholder={oneOf ? "Type a value, press Enter" : "error"}
-            />
-          ) : (
-            <Input
-              aria-label="Value"
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              placeholder={op === "contains" ? "timeout" : "250"}
-            />
-          )}
-        </div>
+        <ValueField
+          oneOf={oneOf}
+          values={values}
+          onValuesChange={setValues}
+          value={value}
+          onChange={setValue}
+          suggestions={wantsValues ? (suggestions.data?.values ?? []) : null}
+          placeholder={valuePlaceholder(op, wantsValues)}
+        />
       )}
       <div className="flex justify-end">
         <Button type="submit" size="sm" disabled={!complete}>

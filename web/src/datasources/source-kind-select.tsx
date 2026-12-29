@@ -46,10 +46,11 @@ export function SourceKindSelect({
   describedBy,
 }: Props) {
   const offersMcp = useServerOffers().mcp_sources && types === undefined
+  const limitedTo = types === undefined ? null : new Set(types)
   const offered =
-    types === undefined
+    limitedTo === null
       ? datasourceTypes
-      : datasourceTypes.filter((type) => types.includes(type.value))
+      : datasourceTypes.filter((type) => limitedTo.has(type.value))
   return (
     <Select
       items={kinds}

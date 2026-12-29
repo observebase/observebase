@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 import { exploreErrorText } from "@/logs/explore"
 import { ExploreLogs } from "@/logs/logs-results"
 import { useElementSize } from "@/lib/use-element-size"
+import { keyed } from "@/panel-editor/keyed"
 import type { Span } from "@/panels/traces/trace-model"
 
 import {
@@ -274,9 +275,12 @@ function TraceLogsBody({
     if (preview) {
       return (
         <ol className="m-0 flex list-none flex-col gap-1 p-0">
-          {lines.slice(0, previewLines).map((line, index) => (
+          {keyed(
+            lines.slice(0, previewLines),
+            (line) => `${line.time} ${line.body}`
+          ).map(({ key, item: line }) => (
             <li
-              key={index}
+              key={key}
               className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-xs"
             >
               <span className="font-mono text-muted-foreground tabular-nums">

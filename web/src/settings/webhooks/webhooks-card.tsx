@@ -7,16 +7,6 @@ import { webhookKeys } from "@/api/keys"
 import { RelativeTime, useNow } from "@/components/relative-time"
 import { StatusLabel } from "@/components/status-label"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -26,16 +16,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 import { DeliveriesList } from "./deliveries-list"
-import { eventTypeLabel, eventTypeSummary } from "./event-types"
-import {
-  useDeleteWebhook,
-  useRotateSecret,
-  useSkipWebhookEvent,
-  useTestWebhook,
-  useUpdateWebhook,
-  type Webhook,
-} from "./queries"
+import { eventTypeSummary } from "./event-types"
+import { useTestWebhook, useUpdateWebhook, type Webhook } from "./queries"
 import { deliverySummary, webhookStatus } from "./status"
+import { WebhookConfirm, type Confirming } from "./webhook-confirm"
 import { formatLabels, webhookProblemText } from "./webhook-problems"
 
 function webhookId(webhook: Webhook): string {
@@ -50,25 +34,6 @@ type Props = {
   meId: string
   onEdit: (webhookId: string) => void
   onSecret: (webhookName: string, secret: string) => void
-}
-
-type Confirming = {
-  kind: "rotate" | "delete" | "skip" | "own"
-  webhook: Webhook
-}
-
-const confirmTitles: Record<Confirming["kind"], string> = {
-  rotate: "Rotate the secret of",
-  skip: "Skip the stuck event of",
-  own: "Make yourself the owner of",
-  delete: "Delete",
-}
-
-const confirmActions: Record<Confirming["kind"], string> = {
-  rotate: "Rotate secret",
-  skip: "Skip event",
-  own: "Make me the owner",
-  delete: "Delete webhook",
 }
 
 function NextAttempt({ iso }: { iso: string }) {
@@ -92,10 +57,6 @@ export function WebhooksCard({
 }: Props) {
   const test = useTestWebhook()
   const update = useUpdateWebhook()
-  const takeOwnership = useUpdateWebhook()
-  const rotate = useRotateSecret()
-  const remove = useDeleteWebhook()
-  const skip = useSkipWebhookEvent()
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState<Confirming | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
@@ -103,17 +64,6 @@ export function WebhooksCard({
     () => new Set(viewing === null ? [] : [viewing]),
     [viewing]
   )
-  const busy =
-    rotate.isPending ||
-    remove.isPending ||
-    skip.isPending ||
-    takeOwnership.isPending
-  const failed = {
-    rotate,
-    skip,
-    own: takeOwnership,
-    delete: remove,
-  }[confirming?.kind ?? "delete"]
 
   function runTest(webhook: Webhook) {
     test.mutate(webhook.id, {
@@ -133,62 +83,9 @@ export function WebhooksCard({
     )
   }
 
-  function changeConfirming(open: boolean) {
-    if (open || busy) return
-    setConfirming(null)
-    rotate.reset()
-    remove.reset()
-    skip.reset()
-    takeOwnership.reset()
-  }
-
   function toggleAttempts(webhook: Webhook, open: boolean) {
     setViewing(open ? null : webhook.id)
     void queryClient.invalidateQueries({ queryKey: webhookKeys.pages() })
-  }
-
-  function confirm() {
-    if (confirming === null) return
-    const { kind, webhook } = confirming
-    if (kind === "rotate") {
-      rotate.mutate(webhook.id, {
-        onSuccess: (rotated) => {
-          setConfirming(null)
-          onSecret(rotated.webhook.name, rotated.secret)
-        },
-      })
-      return
-    }
-    if (kind === "own") {
-      takeOwnership.mutate(
-        { id: webhook.id, body: { owner: "me" } },
-        {
-          onSuccess: () => {
-            setConfirming(null)
-            toast.success(`You now own ${webhook.name}`)
-          },
-        }
-      )
-      return
-    }
-    if (kind === "skip") {
-      skip.mutate(webhook.id, {
-        onSuccess: ({ skipped }) => {
-          setConfirming(null)
-          toast.success(
-            `Skipped ${eventTypeLabel(skipped.event_type)} on ${webhook.name}`
-          )
-        },
-      })
-      return
-    }
-    remove.mutateAsync(webhook.id).then(
-      () => {
-        setConfirming(null)
-        toast.success(`Deleted ${webhook.name}`)
-      },
-      () => {}
-    )
   }
 
   const columns: DataGridColumn<Webhook>[] = [
@@ -269,88 +166,21 @@ export function WebhooksCard({
       action: true,
       align: "right",
       width: 200,
-      cell: (webhook) => {
-        const testing = test.isPending && test.variables === webhook.id
-        const open = viewing === webhook.id
-        return (
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="narrow:h-11"
-              disabled={testing}
-              focusableWhenDisabled
-              aria-busy={testing}
-              aria-label={`Test ${webhook.name}`}
-              onClick={() => runTest(webhook)}
-            >
-              {testing ? (
-                <LoaderCircleIcon
-                  aria-hidden="true"
-                  className="motion-safe:animate-spin"
-                />
-              ) : null}
-              Test
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="narrow:h-11"
-              aria-expanded={open}
-              aria-label={`Attempts of ${webhook.name}`}
-              onClick={() => toggleAttempts(webhook, open)}
-            >
-              Attempts
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    className="narrow:size-11"
-                    aria-label={`More for ${webhook.name}`}
-                  />
-                }
-              >
-                <EllipsisIcon aria-hidden="true" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => onEdit(webhook.id)}>
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => toggleEnabled(webhook)}>
-                  {webhook.enabled ? "Disable" : "Enable"}
-                </DropdownMenuItem>
-                {webhook.enabled && webhook.consecutive_failures > 0 ? (
-                  <DropdownMenuItem
-                    onClick={() => setConfirming({ kind: "skip", webhook })}
-                  >
-                    Skip stuck event
-                  </DropdownMenuItem>
-                ) : null}
-                {webhook.owner.id === meId ? null : (
-                  <DropdownMenuItem
-                    onClick={() => setConfirming({ kind: "own", webhook })}
-                  >
-                    Make me the owner
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onClick={() => setConfirming({ kind: "rotate", webhook })}
-                >
-                  Rotate secret
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setConfirming({ kind: "delete", webhook })}
-                >
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )
-      },
+      cell: (webhook) => (
+        <RowActions
+          webhook={webhook}
+          testing={test.isPending && test.variables === webhook.id}
+          attemptsOpen={viewing === webhook.id}
+          owned={webhook.owner.id === meId}
+          onTest={() => runTest(webhook)}
+          onToggleAttempts={() =>
+            toggleAttempts(webhook, viewing === webhook.id)
+          }
+          onEdit={() => onEdit(webhook.id)}
+          onToggleEnabled={() => toggleEnabled(webhook)}
+          onConfirm={(kind) => setConfirming({ kind, webhook })}
+        />
+      ),
     },
   ]
 
@@ -372,43 +202,104 @@ export function WebhooksCard({
         className="border-t"
         pager={pager}
       />
-      <AlertDialog open={confirming !== null} onOpenChange={changeConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="wrap-anywhere">
-              {confirmTitles[confirming?.kind ?? "delete"]}{" "}
-              {confirming?.webhook.name}?
-            </AlertDialogTitle>
-          </AlertDialogHeader>
-          {failed.isError ? (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {webhookProblemText(failed.error)}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel aria-disabled={busy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant={
-                confirming?.kind === "delete" ? "destructive" : "default"
-              }
-              disabled={busy}
-              focusableWhenDisabled
-              aria-busy={busy}
-              onClick={confirm}
-            >
-              {busy ? (
-                <LoaderCircleIcon
-                  aria-hidden="true"
-                  className="motion-safe:animate-spin"
-                />
-              ) : null}
-              {confirmActions[confirming?.kind ?? "delete"]}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <WebhookConfirm
+        confirming={confirming}
+        onClose={() => setConfirming(null)}
+        onSecret={onSecret}
+      />
     </>
+  )
+}
+
+function RowActions({
+  webhook,
+  testing,
+  attemptsOpen,
+  owned,
+  onTest,
+  onToggleAttempts,
+  onEdit,
+  onToggleEnabled,
+  onConfirm,
+}: {
+  webhook: Webhook
+  testing: boolean
+  attemptsOpen: boolean
+  owned: boolean
+  onTest: () => void
+  onToggleAttempts: () => void
+  onEdit: () => void
+  onToggleEnabled: () => void
+  onConfirm: (kind: Confirming["kind"]) => void
+}) {
+  return (
+    <div className="flex justify-end gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        className="narrow:h-11"
+        disabled={testing}
+        focusableWhenDisabled
+        aria-busy={testing}
+        aria-label={`Test ${webhook.name}`}
+        onClick={onTest}
+      >
+        {testing ? (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="motion-safe:animate-spin"
+          />
+        ) : null}
+        Test
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        className="narrow:h-11"
+        aria-expanded={attemptsOpen}
+        aria-label={`Attempts of ${webhook.name}`}
+        onClick={onToggleAttempts}
+      >
+        Attempts
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              size="icon-sm"
+              className="narrow:size-11"
+              aria-label={`More for ${webhook.name}`}
+            />
+          }
+        >
+          <EllipsisIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+          <DropdownMenuItem onClick={onToggleEnabled}>
+            {webhook.enabled ? "Disable" : "Enable"}
+          </DropdownMenuItem>
+          {webhook.enabled && webhook.consecutive_failures > 0 ? (
+            <DropdownMenuItem onClick={() => onConfirm("skip")}>
+              Skip stuck event
+            </DropdownMenuItem>
+          ) : null}
+          {owned ? null : (
+            <DropdownMenuItem onClick={() => onConfirm("own")}>
+              Make me the owner
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onClick={() => onConfirm("rotate")}>
+            Rotate secret
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => onConfirm("delete")}
+          >
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }

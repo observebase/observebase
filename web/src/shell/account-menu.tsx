@@ -15,14 +15,13 @@ import {
 import { AuthorMark } from "@/components/author-mark"
 import { docsUrl } from "@/lib/docs"
 import { userTint } from "@/lib/author"
-import { cn } from "@/lib/utils"
 import { providerDisplayName } from "@/users/sign-in-policy"
 
 import { initials } from "./initials"
 import { ThemeMenu } from "./theme-switch"
 import { useSignOut } from "./use-sign-out"
 
-export function AccountMenu({ collapsed }: { collapsed: boolean }) {
+export function AccountMenu() {
   const { principal } = useRouteContext({ from: "/_authed" })
   const { signOut, pending } = useSignOut()
   const label = principal.email || principal.name
@@ -36,17 +35,10 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
         render={
           <button
             type="button"
-            aria-describedby={
-              !collapsed && providerName ? providerId : undefined
-            }
+            aria-describedby={providerName ? providerId : undefined}
             aria-label={`Account: ${[principal.name, principal.email].filter(Boolean).join(", ")}`}
             title={label}
-            className={cn(
-              "rounded-control outline-none hover:bg-nav-active focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-nav-active",
-              collapsed
-                ? "grid size-9 place-items-center p-0"
-                : "flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-1.5 text-left"
-            )}
+            className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-control px-1.5 text-left outline-none hover:bg-nav-active focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-nav-active"
           />
         }
       >
@@ -58,19 +50,17 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
           }}
           size={24}
         />
-        {collapsed ? null : (
-          <span className="flex min-w-0 flex-col leading-[1.25]">
-            <span className="truncate text-13">{label}</span>
-            {providerName ? (
-              <span
-                id={providerId}
-                className="truncate text-xs text-muted-foreground"
-              >
-                Signed in with {providerName}
-              </span>
-            ) : null}
-          </span>
-        )}
+        <span className="flex min-w-0 flex-col leading-[1.25]">
+          <span className="truncate text-13">{label}</span>
+          {providerName ? (
+            <span
+              id={providerId}
+              className="truncate text-xs text-muted-foreground"
+            >
+              Signed in with {providerName}
+            </span>
+          ) : null}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start">
         <DropdownMenuLinkItem render={<Link to="/preferences" />}>

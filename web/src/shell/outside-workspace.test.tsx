@@ -98,8 +98,9 @@ describe("under a workspace base", () => {
 
   it("keeps the base on the app's own links", async () => {
     renderApp("/dashboards", { base: "/w/payments" })
-    expect(
-      await screen.findByRole("link", { name: "Observebase home" })
-    ).toHaveAttribute("href", "/w/payments/")
+    expect(await screen.findByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/w/payments/"
+    )
   })
 })

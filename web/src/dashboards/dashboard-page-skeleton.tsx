@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react"
+import { useSearch } from "@tanstack/react-router"
 
 import {
   useActivityStacked,
@@ -7,6 +8,7 @@ import {
 } from "@/activity/activity-store"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+import { Sidebar } from "@/shell/sidebar"
 
 import { gridMargin } from "./fit-layout"
 import { gridRowHeight } from "./stack-heights"
@@ -37,15 +39,13 @@ export function DashboardPageSkeleton() {
   const open = useActivityStore((state) => state.open)
   const stacked = useActivityStacked(false)
   const width = useDashboardPanelWidth()
+  const { kiosk } = useSearch({ strict: false })
   return (
     <div className="flex min-h-svh bg-chrome" aria-busy="true">
-      <div
-        aria-hidden="true"
-        className="sticky top-0 h-svh w-11 flex-none self-start bg-chrome narrow:hidden"
-      />
+      {kiosk ? null : <Sidebar alwaysCollapsed />}
       <div className={cn(pageClass(open && stacked), "min-w-0 flex-1")}>
         <div className="@container/dash flex min-h-0 min-w-0 flex-[1_1_560px] flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-3 pr-2.5 pb-2.5 pl-4 narrow:flex-nowrap">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-3 pr-2.5 pb-2.5 pl-4 narrow:flex-nowrap beside-toggle:pl-[52px]">
             <Skeleton className="h-[26px] w-64 flex-[0_1_22rem] animate-none motion-safe:animate-pulse" />
             <Skeleton className="h-8 w-[575px] max-w-full animate-none motion-safe:animate-pulse narrow:w-24" />
           </div>

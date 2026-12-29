@@ -54,7 +54,7 @@ describe("chat with a thread beside it", () => {
       await screen.findByRole("complementary", { name: title })
     ).toBeVisible()
     expect(line).toBeVisible()
-    expect(sidebarWidth()).toBe("52px")
+    expect(sidebarWidth()).toBe("0px")
     expect(useSidebarStore.getState().collapsed).toBe(false)
     expect(localStorage.getItem("observebase-sidebar-collapsed")).toBeNull()
     await user.click(screen.getByRole("button", { name: "Close thread" }))
@@ -197,7 +197,7 @@ describe("chat with a thread beside it", () => {
   })
 
   it("puts the thread in the place of the chat in a narrow window, with a way back", async () => {
-    vi.stubGlobal("innerWidth", 940)
+    vi.stubGlobal("innerWidth", 910)
     const { user, router } = renderApp("/chats/c1/t/m1", {
       routes: routes(request()),
     })
@@ -224,7 +224,7 @@ describe("chat with a thread beside it", () => {
     const pane = await screen.findByRole("complementary", { name: title })
     const reply = await within(pane).findByRole("textbox", { name: "Message" })
     await user.type(reply, "Check the pool size")
-    expect(sidebarWidth()).toBe("52px")
+    expect(sidebarWidth()).toBe("0px")
 
     await pickAction(user, "Open in same pane", "Thread menu", pane)
     const menu = screen.getByRole("button", { name: "Thread menu" })
@@ -275,7 +275,7 @@ describe("chat with a thread beside it", () => {
   it.each(["split", "same"] as const)(
     "hides the switch in a narrow window and keeps the choice of %s",
     async (layout) => {
-      vi.stubGlobal("innerWidth", 940)
+      vi.stubGlobal("innerWidth", 910)
       useThreadLayout.getState().setLayout(layout)
       const saved = localStorage.getItem("observebase-thread-layout")
       renderApp("/chats/c1/t/m1", { routes: routes(request()) })

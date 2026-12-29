@@ -59,6 +59,18 @@ function offered(
   ]
 }
 
+function typedAfter(value: string, trigger: number, caret: number): string {
+  if (value[trigger] !== "@") return ""
+  return value.slice(trigger + 1, Math.max(caret, trigger + 1))
+}
+
+type Moved = { query: string; index: number }
+
+function activeIndex(moved: Moved | null, typed: string, count: number) {
+  if (moved !== null && moved.query === typed) return moved.index
+  return typed === "" || count === 0 ? -1 : 0
+}
+
 export function MentionButton({
   agents,
   users,
@@ -75,15 +87,10 @@ export function MentionButton({
 }: MentionButtonProps) {
   const [query, setQuery] = useState("")
   const [term, setTerm] = useState("")
-  const [moved, setMoved] = useState<{ query: string; index: number } | null>(
-    null
-  )
+  const [moved, setMoved] = useState<Moved | null>(null)
   const inline = open && replaceFrom !== null
   const caret = field.current?.selectionStart ?? value.length
-  const typed =
-    inline && value[replaceFrom] === "@"
-      ? value.slice(replaceFrom + 1, Math.max(caret, replaceFrom + 1))
-      : ""
+  const typed = inline ? typedAfter(value, replaceFrom, caret) : ""
   const search = inline ? typed : query
   useEffect(() => {
     const timer = setTimeout(() => setTerm(search.trim()), searchDelayMs)
@@ -101,12 +108,7 @@ export function MentionButton({
         searching: target !== null && searching,
       })
     : null
-  const active =
-    moved !== null && moved.query === typed
-      ? moved.index
-      : typed === "" || options.length === 0
-        ? -1
-        : 0
+  const active = activeIndex(moved, typed, options.length)
 
   function close() {
     setQuery("")

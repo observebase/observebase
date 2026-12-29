@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 import {
@@ -166,6 +159,69 @@ function RunAgain({ request }: { request: ObservebaseRequest }) {
   )
 }
 
+function CardBody({
+  question,
+  draftKey,
+  request,
+  send,
+}: {
+  question: RunQuestion
+  draftKey: string
+  request: ObservebaseRequest | undefined
+  send: ReturnType<typeof useAnswerQuestion>
+}) {
+  switch (question.state) {
+    case "open":
+      return question.can_answer ? (
+        <QuestionForm
+          draftKey={draftKey}
+          questions={question.questions}
+          sending={send.isPending}
+          problem={send.isError ? answerProblem(send.error) : null}
+          onSend={(answers) => {
+            if (!send.isPending && !send.isSuccess) send.mutate(answers)
+          }}
+        />
+      ) : (
+        <QuestionLines question={question} options />
+      )
+    case "answered":
+      return <Answers question={question} />
+    default:
+      return (
+        <>
+          <QuestionLines question={question} />
+          <p className="text-13 text-muted-foreground">{endText(question)}</p>
+          {question.state === "expired" &&
+          request?.allowed_actions.includes("retry") === true ? (
+            <RunAgain request={request} />
+          ) : null}
+        </>
+      )
+  }
+}
+
+function AskerName({
+  agent,
+  askedPerson,
+}: {
+  agent: string
+  askedPerson: string | null
+}) {
+  return (
+    <>
+      <span className="sr-only">
+        {askedPerson === null
+          ? `${agent} asks`
+          : `${agent} asks ${askedPerson}`}
+      </span>
+      <span aria-hidden="true">
+        {askedPerson === null ? "Question" : `Question for ${askedPerson}`}
+      </span>
+    </>
+  )
+}
+
 function useFocusKept(state: RunQuestion["state"]) {
   const card = useRef<HTMLDivElement>(null)
   const held = useRef(false)
@@ -211,40 +267,6 @@ export function QuestionCard({ question, agent, thread }: QuestionCardProps) {
       ? null
       : request.requested_by.name
   const words = stateWords(shown, principal.id, asked, now)
-  const askedPerson = shown.state === "open" && !mine ? asked : null
-
-  let body: ReactNode
-  switch (shown.state) {
-    case "open":
-      body = mine ? (
-        <QuestionForm
-          draftKey={draftKey}
-          questions={shown.questions}
-          sending={send.isPending}
-          problem={send.isError ? answerProblem(send.error) : null}
-          onSend={(answers) => {
-            if (!send.isPending && !send.isSuccess) send.mutate(answers)
-          }}
-        />
-      ) : (
-        <QuestionLines question={shown} options />
-      )
-      break
-    case "answered":
-      body = <Answers question={shown} />
-      break
-    default:
-      body = (
-        <>
-          <QuestionLines question={shown} />
-          <p className="text-13 text-muted-foreground">{endText(shown)}</p>
-          {shown.state === "expired" &&
-          request?.allowed_actions.includes("retry") === true ? (
-            <RunAgain request={request} />
-          ) : null}
-        </>
-      )
-  }
 
   return (
     <>
@@ -272,25 +294,22 @@ export function QuestionCard({ question, agent, thread }: QuestionCardProps) {
           )}
           <span id={titleId} className="min-w-0 truncate">
             {thread ?? (
-              <>
-                <span className="sr-only">
-                  {askedPerson === null
-                    ? `${agent} asks`
-                    : `${agent} asks ${askedPerson}`}
-                </span>
-                <span aria-hidden="true">
-                  {askedPerson === null
-                    ? "Question"
-                    : `Question for ${askedPerson}`}
-                </span>
-              </>
+              <AskerName
+                agent={agent}
+                askedPerson={shown.state === "open" && !mine ? asked : null}
+              />
             )}
           </span>
           <span id={stateId} className="ml-auto flex-none">
             {mine ? <WaitingOnYou /> : words}
           </span>
         </div>
-        {body}
+        <CardBody
+          question={shown}
+          draftKey={draftKey}
+          request={request}
+          send={send}
+        />
       </div>
       <p role="status" className="sr-only">
         {openAtFirst && shown.state !== "open" ? endText(shown) || words : ""}

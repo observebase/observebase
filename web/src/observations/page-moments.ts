@@ -129,8 +129,10 @@ function besideNeighbors(
   order: readonly string[]
 ): string[] {
   const whole = [...shown]
+  const placed = new Set(shown)
   order.forEach((id, index) => {
-    if (whole.includes(id)) return
+    if (placed.has(id)) return
+    placed.add(id)
     const previous = order[index - 1]
     whole.splice(
       previous === undefined ? 0 : whole.indexOf(previous) + 1,

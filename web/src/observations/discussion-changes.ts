@@ -176,6 +176,7 @@ function eventChanges(
   snapshotTitles?: ReadonlyMap<string, string>
 ): DiscussionChange[] {
   const changes: DiscussionChange[] = []
+  const blocksById = new Map(blocks.map((block) => [block.id, block]))
   let title: string | null = null
   for (const event of events.toSorted((a, b) => a.seq - b.seq)) {
     const base = {
@@ -193,7 +194,8 @@ function eventChanges(
     const verb = blockVerb(event)
     if (verb !== null) {
       const editsPage = event.data.state !== "requested"
-      const block = blocks.find((entry) => entry.id === eventBlockId(event))
+      const blockId = eventBlockId(event)
+      const block = blockId === null ? undefined : blocksById.get(blockId)
       if (block === undefined) {
         changes.push({ ...base, ...goneBlock(event, verb), editsPage })
       } else if (event.type !== "observation.block_added") {

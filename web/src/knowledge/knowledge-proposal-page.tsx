@@ -120,6 +120,42 @@ function NewEntry({ entry }: { entry: KnowledgeContent }) {
   )
 }
 
+function ProposalFacts({
+  proposal,
+  canMerge,
+}: {
+  proposal: KnowledgeProposal
+  canMerge: boolean
+}) {
+  const { actor } = proposal
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2 text-13">
+        <AuthorMark mark={markOf(actor)} size={24} />
+        <BylineName
+          name={actor.label}
+          acting={actingLine(actor)}
+          className="font-medium"
+        />
+        <span className="text-muted-foreground">
+          <RelativeTime iso={proposal.created_at} />
+        </span>
+      </div>
+      <p className="text-13 text-muted-foreground">
+        {proposalStateText(proposal)}
+      </p>
+      {proposal.close_reason === null ? null : (
+        <p className="text-13 wrap-anywhere">Reason: {proposal.close_reason}</p>
+      )}
+      {proposal.state === "open" && !canMerge ? (
+        <p className="text-xs text-muted-foreground">
+          Only a user who can edit knowledge can merge a suggestion.
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function LoadedProposal({ proposal }: { proposal: KnowledgeProposal }) {
   useDocumentTitle(`${proposal.title} - Knowledge - Observebase`)
   const navigate = useNavigate()
@@ -128,15 +164,15 @@ function LoadedProposal({ proposal }: { proposal: KnowledgeProposal }) {
   const [picked, setPicked] = useState<{ shown: string; picks: Picks }>()
   const picks = picked?.shown === shown ? picked.picks : {}
   const [problem, setProblem] = useState<string | null>(null)
-  const { actor, base, current } = proposal
+  const { base, current } = proposal
   const choices = choicesFor(proposal.conflicts, picks)
   const hint =
     choices === null ? "Choose which one to keep for each conflict first" : null
   const why = useDisabledReason(hint)
   const canMerge = proposal.allowed_actions.includes("merge")
-  const changed = knowledgeFields.filter((field) =>
-    proposal.changed.includes(field)
-  )
+  const changedFields = new Set(proposal.changed)
+  const conflicts = new Set(proposal.conflicts)
+  const changed = knowledgeFields.filter((field) => changedFields.has(field))
 
   function submit() {
     if (choices === null || merge.isPending) return
@@ -203,32 +239,7 @@ function LoadedProposal({ proposal }: { proposal: KnowledgeProposal }) {
         }
       />
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 text-13">
-            <AuthorMark mark={markOf(actor)} size={24} />
-            <BylineName
-              name={actor.label}
-              acting={actingLine(actor)}
-              className="font-medium"
-            />
-            <span className="text-muted-foreground">
-              <RelativeTime iso={proposal.created_at} />
-            </span>
-          </div>
-          <p className="text-13 text-muted-foreground">
-            {proposalStateText(proposal)}
-          </p>
-          {proposal.close_reason === null ? null : (
-            <p className="text-13 wrap-anywhere">
-              Reason: {proposal.close_reason}
-            </p>
-          )}
-          {proposal.state === "open" && !canMerge ? (
-            <p className="text-xs text-muted-foreground">
-              Only a user who can edit knowledge can merge a suggestion.
-            </p>
-          ) : null}
-        </div>
+        <ProposalFacts proposal={proposal} canMerge={canMerge} />
         {problem === null ? null : (
           <Alert variant="destructive">
             <AlertDescription>{problem}</AlertDescription>
@@ -247,7 +258,7 @@ function LoadedProposal({ proposal }: { proposal: KnowledgeProposal }) {
                 from={fieldValue(base, field)}
                 to={fieldValue(proposal.entry, field)}
               />
-              {current !== null && proposal.conflicts.includes(field) ? (
+              {current !== null && conflicts.has(field) ? (
                 <Conflict
                   field={field}
                   current={current}

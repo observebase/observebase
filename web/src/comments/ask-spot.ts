@@ -101,11 +101,7 @@ export function spotTurnIds(
     atSpot.push(turn.id)
     if (turn.retried_by !== null) retries.add(turn.retried_by)
   }
-  const ids = [...atSpot]
-  for (const id of [opened.requestId, ...askedHere]) {
-    if (!ids.includes(id)) ids.push(id)
-  }
-  return ids
+  return [...new Set([...atSpot, opened.requestId, ...askedHere])]
 }
 
 export function panelName(panelTitle: string): string {

@@ -179,6 +179,12 @@ export function discussionEntries(
   return entries.sort(byTime)
 }
 
+export function showsRun(entry: DiscussionEntry, runId: string): boolean {
+  if (entry.kind !== "message") return false
+  const { run, actor } = entry.message
+  return run?.id === runId || actor.run_id === runId
+}
+
 function isOneRound(before: DiscussionChange, next: DiscussionChange): boolean {
   return (
     before.actor.kind === next.actor.kind &&

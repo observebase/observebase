@@ -39,7 +39,8 @@ type Props = {
   autoFocus?: boolean
   withNote?: boolean
   withAgentStart?: boolean
-  onBusyChange?: (busy: boolean) => void
+  busy: boolean
+  onBusyChange: (busy: boolean) => void
 }
 
 const maxTitleLength = 200
@@ -194,6 +195,7 @@ export function NewObservationForm({
   autoFocus = false,
   withNote = false,
   withAgentStart = false,
+  busy,
   onBusyChange,
 }: Props) {
   const navigate = useNavigate()
@@ -203,17 +205,11 @@ export function NewObservationForm({
   const [folderId, setFolderId] = useState<string | null>(null)
   const [agentStart, setAgentStart] = useState(false)
   const [submitted, setSubmitted] = useState(false)
-  const [starting, setStarting] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   useEffect(() => {
     if (autoFocus) titleRef.current?.focus()
   }, [autoFocus, titleRef])
-
-  const busy = starting || create.isPending
-  useEffect(() => {
-    onBusyChange?.(busy)
-  }, [busy, onBusyChange])
 
   const invalid = titleError(title)
   const showError = invalid !== null && (submitted || title.length > 0)
@@ -228,7 +224,7 @@ export function NewObservationForm({
       return
     }
     setProblem(null)
-    setStarting(true)
+    onBusyChange(true)
     const text = withNote ? note.trim() : ""
     try {
       const envelope = await create.mutateAsync({
@@ -249,7 +245,7 @@ export function NewObservationForm({
     } catch (error) {
       setProblem(loadProblemText(error))
     } finally {
-      setStarting(false)
+      onBusyChange(false)
     }
   }
 

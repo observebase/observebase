@@ -461,8 +461,10 @@ export class PageSession {
       })
     }
     const next = [...order]
+    const placed = new Set(order)
     this.savedOrder.forEach((rowId, index) => {
-      if (next.includes(rowId)) return
+      if (placed.has(rowId)) return
+      placed.add(rowId)
       const above = this.savedOrder[index - 1]
       next.splice(above === undefined ? 0 : next.indexOf(above) + 1, 0, rowId)
     })
@@ -583,8 +585,9 @@ export class PageSession {
     const { state, view } = this.editor
     const tr = state.tr
     const here = state.doc.children.map(rowIdOf)
+    const rowsHere = new Set(here)
     const keepsOwnOrder =
-      this.savedOrder.filter((id) => here.includes(id)).join() !==
+      this.savedOrder.filter((id) => rowsHere.has(id)).join() !==
       here.filter((id) => this.saved.has(id)).join()
 
     const onServer = new Set(remote.map((block) => block.id))

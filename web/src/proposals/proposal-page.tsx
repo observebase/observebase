@@ -90,12 +90,10 @@ function LoadedProposal({
   onPicksChange: Dispatch<SetStateAction<Picks>>
 }) {
   useDocumentTitle(`${proposal.title} - Proposals - Observebase`)
-  const [merging, setMerging] = useState(false)
-  const { buttons, notes } = useProposalActions({
+  const { buttons, notes, merging } = useProposalActions({
     proposal,
     picks,
     onPicksChange,
-    onMergingChange: setMerging,
   })
 
   function pick(key: string, side: Side) {

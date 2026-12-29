@@ -77,9 +77,10 @@ export function answerOf(
   draft: Draft
 ): QuestionAnswer | null {
   if (draft.decided) return { decide_for_me: true }
+  const picked = new Set(draft.picked)
   const choices = item.options
     .map((option) => option.label)
-    .filter((label) => draft.picked.includes(label))
+    .filter((label) => picked.has(label))
   const text = draft.typed ? draft.text.trim() : ""
   if (choices.length === 0 && text === "") return null
   return {

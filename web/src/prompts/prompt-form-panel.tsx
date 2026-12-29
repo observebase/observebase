@@ -150,6 +150,32 @@ function EditPromptPanel({
   )
 }
 
+function startingFields(
+  target: PromptPanelTarget,
+  prompt: SavedPrompt | null
+): { name: string; body: string; scope: Scope } {
+  if (prompt !== null) {
+    return {
+      name: prompt.name,
+      body: prompt.body,
+      scope: prompt.shared ? "shared" : "private",
+    }
+  }
+  const body = target.kind === "create" ? target.body : ""
+  return {
+    name: target.kind === "create" ? suggestPromptName(body) : "",
+    body,
+    scope: "private",
+  }
+}
+
+function refusalOf(
+  field: "name" | "body",
+  problem: PromptProblem | null
+): string | null {
+  return problem?.field === field ? problem.text : null
+}
+
 function PromptForm({
   target,
   prompt,
@@ -167,16 +193,10 @@ function PromptForm({
   const updatePrompt = useUpdatePrompt()
 
   const creating = prompt === null
-  const [name, setName] = useState(
-    prompt?.name ??
-      (target.kind === "create" ? suggestPromptName(target.body) : "")
-  )
-  const [body, setBody] = useState(
-    prompt?.body ?? (target.kind === "create" ? target.body : "")
-  )
-  const [scope, setScope] = useState<Scope>(
-    prompt?.shared ? "shared" : "private"
-  )
+  const [start] = useState(() => startingFields(target, prompt))
+  const [name, setName] = useState(start.name)
+  const [body, setBody] = useState(start.body)
+  const [scope, setScope] = useState<Scope>(start.scope)
   const [submitted, setSubmitted] = useState(false)
   const [problem, setProblem] = useState<PromptProblem | null>(null)
   const pending = createPrompt.isPending || updatePrompt.isPending
@@ -200,10 +220,10 @@ function PromptForm({
   const bodyProblem = promptBodyError(body)
   const nameText =
     (submitted || name.length > 0 ? nameProblem : null) ??
-    (problem?.field === "name" ? problem.text : null)
+    refusalOf("name", problem)
   const bodyText =
     (submitted || body.length > 0 ? bodyProblem : null) ??
-    (problem?.field === "body" ? problem.text : null)
+    refusalOf("body", problem)
 
   function submit(event: SubmitEvent) {
     event.preventDefault()

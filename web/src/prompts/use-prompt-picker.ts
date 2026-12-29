@@ -1,5 +1,5 @@
 import { useCallback, useId, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, type UseQueryResult } from "@tanstack/react-query"
 
 import { matchingCommands, type SlashCommand } from "@/chat/slash-commands"
 import { couldNotLoad } from "@/lib/copy"
@@ -40,6 +40,30 @@ function openAnnouncement(
   return `${counted(total, "saved prompt", "saved prompts")}. ${howToChoose}`
 }
 
+function statusOf(query: UseQueryResult<readonly SavedPrompt[]>): PickerStatus {
+  if (query.data !== undefined) return "ready"
+  return query.isError ? "error" : "loading"
+}
+
+type Active = { query: string; index: number }
+
+function shownIndex(active: Active, query: string, count: number): number {
+  if (count === 0) return -1
+  return active.query === query ? Math.min(active.index, count - 1) : 0
+}
+
+function listAttributes(
+  listboxId: string | null,
+  activeId: string | null
+): TextareaAttributes {
+  if (listboxId === null) return { "aria-autocomplete": "list" }
+  return {
+    "aria-autocomplete": "list",
+    "aria-controls": listboxId,
+    ...(activeId === null ? {} : { "aria-activedescendant": activeId }),
+  }
+}
+
 export function usePromptPicker({
   enabled,
   commands: available = [],
@@ -56,7 +80,10 @@ export function usePromptPicker({
   const query = useQuery({ ...promptsQuery(), enabled })
   const listboxId = useId()
   const [dismissed, setDismissed] = useState(false)
-  const [activeState, setActiveState] = useState({ query: "", index: 0 })
+  const [activeState, setActiveState] = useState<Active>({
+    query: "",
+    index: 0,
+  })
   const [filledName, setFilledName] = useState<string | null>(null)
 
   const text = pickerQuery(value)
@@ -64,15 +91,12 @@ export function usePromptPicker({
   const commands = matchingCommands(value, available)
   const offers = enabled || commands.length > 0
   const open = offers && text !== null && !dismissed
-  const status: PickerStatus =
-    query.data !== undefined ? "ready" : query.isError ? "error" : "loading"
+  const status = statusOf(query)
   const found = enabled ? matchPrompts(query.data ?? [], queryText) : []
   const matches: SavedPrompt[] = found.slice(0, pickerLimit)
   const total = found.length
-  const storedIndex = activeState.query === queryText ? activeState.index : 0
   const optionCount = commands.length + matches.length
-  const activeIndex =
-    optionCount === 0 ? -1 : Math.min(storedIndex, optionCount - 1)
+  const activeIndex = shownIndex(activeState, queryText, optionCount)
 
   const optionId = useCallback(
     (index: number) => `${listboxId}-option-${index}`,
@@ -142,13 +166,10 @@ export function usePromptPicker({
 
   const textareaAttributes: TextareaAttributes =
     enabled || available.length > 0
-      ? {
-          "aria-autocomplete": "list",
-          ...(open ? { "aria-controls": listboxId } : {}),
-          ...(open && activeIndex >= 0
-            ? { "aria-activedescendant": optionId(activeIndex) }
-            : {}),
-        }
+      ? listAttributes(
+          open ? listboxId : null,
+          activeIndex < 0 ? null : optionId(activeIndex)
+        )
       : {}
 
   const announcement = open

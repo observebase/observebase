@@ -50,11 +50,7 @@ type Props = {
   onClose: () => void
 }
 
-export default function PageHistory({
-  observation,
-  canRestore,
-  onClose,
-}: Props) {
+function useVersions(observation: Observation) {
   const history = useInfiniteQuery({
     ...pageHistoryQuery(observation.id),
     refetchOnMount: "always",
@@ -86,7 +82,33 @@ export default function PageHistory({
       chosen === null || isPartial ? null : pageAt(versions, blocks, chosen),
     [chosen, isPartial, versions, blocks]
   )
+  return { history, versions, moments, chosen, choose: setChosenKey, page }
+}
 
+function ShownVersion({ moment }: { moment: Moment }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-muted px-3 py-2 text-13"
+    >
+      <span className="font-medium">
+        {`${moment.author.label}'s version from ${clockTime(moment.at)}`}
+      </span>
+      <span className="text-muted-foreground">
+        Green was added and red was removed
+      </span>
+    </div>
+  )
+}
+
+export default function PageHistory({
+  observation,
+  canRestore,
+  onClose,
+}: Props) {
+  const { history, versions, moments, chosen, choose, page } =
+    useVersions(observation)
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = history
   const isEmpty = history.isSuccess && moments.length === 0
   const problem = history.isError ? (
     <LoadProblem
@@ -94,26 +116,16 @@ export default function PageHistory({
       detail={loadProblemText(history.error)}
       retrying={history.isFetching}
       onRetry={() =>
-        void (isFetchNextPageError ? fetchNextPage() : history.refetch())
+        void (history.isFetchNextPageError
+          ? fetchNextPage()
+          : history.refetch())
       }
     />
   ) : null
 
   return (
     <>
-      {chosen === null ? null : (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-muted px-3 py-2 text-13"
-        >
-          <span className="font-medium">
-            {`${chosen.author.label}'s version from ${clockTime(chosen.at)}`}
-          </span>
-          <span className="text-muted-foreground">
-            Green was added and red was removed
-          </span>
-        </div>
-      )}
+      {chosen === null ? null : <ShownVersion moment={chosen} />}
       {page === null && !isEmpty ? (
         (problem ?? (
           <div aria-busy="true" className="flex flex-col gap-6">
@@ -143,7 +155,7 @@ export default function PageHistory({
             versions={versions}
             moments={moments}
             chosen={chosen}
-            onChoose={setChosenKey}
+            onChoose={choose}
             restore={
               canRestore && history.data !== undefined ? (
                 <RestoreButtons

@@ -114,74 +114,35 @@ function useLoadMoreOnScroll(
   }, [sentinel, more, loadMore])
 }
 
-function InboxCard() {
-  const titleId = useId()
-  const asideRef = useRef<HTMLElement>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const sentinel = useRef<HTMLDivElement>(null)
-  const { view, filter, setView, setFilter, close } = useInboxPanelStore()
-  const [target] = useState(() => useInboxPanelStore.getState().item)
-  const queryClient = useQueryClient()
-  const [opened] = useState({ view, filter })
-  useLayoutEffect(() => {
-    keepInboxHead(queryClient, opened.view, opened.filter)
-    return () => keepInboxHead(queryClient, "for_you", "open")
-  }, [queryClient, opened])
-  const query = usePanelInboxList(view, filter)
-  const markRead = useMarkInboxRead()
-  const setUnread = useSetInboxItemUnread()
-  const setDone = useSetInboxItemDone()
-  const [focused, setFocused] = useState<number | null>(target)
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(
-    () => new Set(target === null ? [] : [target])
+type InboxQuery = ReturnType<typeof usePanelInboxList>
+
+function mayLoadMore(query: InboxQuery): boolean {
+  return (
+    query.hasNextPage &&
+    !query.isFetchingNextPage &&
+    !query.isFetchNextPageError
   )
+}
+
+function useRevealedTarget(
+  target: number | null,
+  list: RefObject<HTMLElement | null>,
+  items: readonly InboxItem[],
+  query: InboxQuery
+): boolean {
+  const [listed, setListed] = useState(false)
+  if (!listed && items.some((item) => item.seq === target)) setListed(true)
+  const { data, hasNextPage, fetchNextPage } = query
+  const seeking = target !== null && data !== undefined && !listed
+  const seekFurther = seeking && mayLoadMore(query)
+  useEffect(() => {
+    if (seekFurther) void fetchNextPage()
+  }, [seekFurther, fetchNextPage])
+
   const revealed = useRef(false)
-  const items = query.data?.pages.flatMap((page) => page.items) ?? []
-  const groups = groupItems(items)
-  const ordered = groups.flatMap((group) => group.items)
-  const unread = query.data?.pages[0]?.unread_count ?? 0
-  const newest =
-    items.length === 0 ? null : Math.max(...items.map((i) => i.seq))
-  const tabStop =
-    ordered.find((item) => item.seq === focused) ?? ordered[0] ?? null
-  const {
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-  } = query
-
-  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
-  useLoadMoreOnScroll(
-    sentinel,
-    hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
-    loadMore
-  )
-
-  useEffect(() => {
-    titleRef.current?.focus()
-  }, [])
-
-  const seekingTarget =
-    target !== null &&
-    query.data !== undefined &&
-    !items.some((item) => item.seq === target)
-  useEffect(() => {
-    if (!seekingTarget || revealed.current) return
-    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) loadMore()
-  }, [
-    seekingTarget,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    loadMore,
-  ])
-  const targetMissing = seekingTarget && !hasNextPage && !revealed.current
-
   useEffect(() => {
     if (revealed.current || target === null) return
-    const row = listRef.current?.querySelector<HTMLElement>(
+    const row = list.current?.querySelector<HTMLElement>(
       `[data-inbox-row="${target}"]`
     )
     if (!row) return
@@ -189,29 +150,16 @@ function InboxCard() {
     row.scrollIntoView({ block: "nearest" })
     row.focus()
   })
+  return seeking && !hasNextPage
+}
 
-  function closeToOpener() {
-    close()
-    returnFocusFromInbox()
-  }
-
-  function toggleExpanded(item: InboxItem) {
-    markOpened(item)
-    setFocused(item.seq)
-    setExpanded((current) => {
-      const next = new Set(current)
-      if (!next.delete(item.seq)) next.add(item.seq)
-      return next
-    })
-  }
+function useInboxMarks() {
+  const markRead = useMarkInboxRead()
+  const setUnread = useSetInboxItemUnread()
+  const setDone = useSetInboxItemDone()
 
   function markOpened(item: InboxItem) {
     if (item.unread) setUnread.mutate({ seq: item.seq, unread: false })
-  }
-
-  function openItem(item: InboxItem, event: MouseEvent) {
-    markOpened(item)
-    if (opensInThisTab(event)) close()
   }
 
   function toggleUnread(item: InboxItem) {
@@ -244,12 +192,127 @@ function InboxCard() {
     )
   }
 
-  function markAllRead() {
-    if (newest === null) return
+  function markAllRead(newest: number) {
     markRead.mutate(newest, {
       onSuccess: () => toast.success("Marked as read"),
       onError: (error) => toast.error(loadProblemText(error)),
     })
+  }
+
+  return {
+    markOpened,
+    toggleUnread,
+    toggleDone,
+    markAllRead,
+    markingAllRead: markRead.isPending,
+  }
+}
+
+function InboxFilters() {
+  const { view, filter, setView, setFilter } = useInboxPanelStore()
+  return (
+    <div
+      data-slot="dock-toolbar"
+      className="flex flex-none flex-wrap items-center gap-2 border-b px-4 py-2.5 group-data-[peek]/dock:hidden"
+    >
+      <Select
+        items={inboxViews}
+        value={view}
+        onValueChange={(next: InboxView | null) => {
+          if (next !== null) setView(next)
+        }}
+      >
+        <SelectTrigger aria-label="Inbox view" size="sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="start">
+          {inboxViews.map((entry) => (
+            <SelectItem key={entry.value} value={entry.value}>
+              {entry.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        items={inboxFilters}
+        value={filter}
+        onValueChange={(next: InboxFilter | null) => {
+          if (next !== null) setFilter(next)
+        }}
+      >
+        <SelectTrigger aria-label="Show" size="sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="start">
+          {inboxFilters.map((entry) => (
+            <SelectItem key={entry.value} value={entry.value}>
+              {entry.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function InboxCard() {
+  const titleId = useId()
+  const asideRef = useRef<HTMLElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const { view, filter, close } = useInboxPanelStore()
+  const [target] = useState(() => useInboxPanelStore.getState().item)
+  const queryClient = useQueryClient()
+  const [opened] = useState({ view, filter })
+  useLayoutEffect(() => {
+    keepInboxHead(queryClient, opened.view, opened.filter)
+    return () => keepInboxHead(queryClient, "for_you", "open")
+  }, [queryClient, opened])
+  const query = usePanelInboxList(view, filter)
+  const { markOpened, toggleUnread, toggleDone, markAllRead, markingAllRead } =
+    useInboxMarks()
+  const [focused, setFocused] = useState<number | null>(target)
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(
+    () => new Set(target === null ? [] : [target])
+  )
+  const items = query.data?.pages.flatMap((page) => page.items) ?? []
+  const groups = groupItems(items)
+  const ordered = groups.flatMap((group) => group.items)
+  const unread = query.data?.pages[0]?.unread_count ?? 0
+  const newest =
+    items.length === 0 ? null : Math.max(...items.map((i) => i.seq))
+  const tabStop =
+    ordered.find((item) => item.seq === focused) ?? ordered[0] ?? null
+  const { isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query
+
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
+  useLoadMoreOnScroll(sentinel, mayLoadMore(query), loadMore)
+
+  useEffect(() => {
+    titleRef.current?.focus()
+  }, [])
+
+  const targetMissing = useRevealedTarget(target, listRef, items, query)
+
+  function closeToOpener() {
+    close()
+    returnFocusFromInbox()
+  }
+
+  function toggleExpanded(item: InboxItem) {
+    markOpened(item)
+    setFocused(item.seq)
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (!next.delete(item.seq)) next.add(item.seq)
+      return next
+    })
+  }
+
+  function openItem(item: InboxItem, event: MouseEvent) {
+    markOpened(item)
+    if (opensInThisTab(event)) close()
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -376,8 +439,8 @@ function InboxCard() {
             <Button
               variant="outline"
               size="sm"
-              disabled={markRead.isPending}
-              onClick={markAllRead}
+              disabled={markingAllRead}
+              onClick={() => markAllRead(newest)}
             >
               Mark all read
             </Button>
@@ -386,47 +449,7 @@ function InboxCard() {
         onClose={closeToOpener}
         closeLabel="Close Inbox"
       />
-      <div
-        data-slot="dock-toolbar"
-        className="flex flex-none flex-wrap items-center gap-2 border-b px-4 py-2.5 group-data-[peek]/dock:hidden"
-      >
-        <Select
-          items={inboxViews}
-          value={view}
-          onValueChange={(next: InboxView | null) => {
-            if (next !== null) setView(next)
-          }}
-        >
-          <SelectTrigger aria-label="Inbox view" size="sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="start">
-            {inboxViews.map((entry) => (
-              <SelectItem key={entry.value} value={entry.value}>
-                {entry.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          items={inboxFilters}
-          value={filter}
-          onValueChange={(next: InboxFilter | null) => {
-            if (next !== null) setFilter(next)
-          }}
-        >
-          <SelectTrigger aria-label="Show" size="sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="start">
-            {inboxFilters.map((entry) => (
-              <SelectItem key={entry.value} value={entry.value}>
-                {entry.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <InboxFilters />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-auto px-2 pb-4">
         {targetMissing ? (
           <p role="status" className="px-3 pt-3 text-13 text-muted-foreground">

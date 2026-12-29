@@ -15,6 +15,8 @@ import type { FieldPlace, MessageFieldProps } from "./field-props"
 import type { TextField } from "./text-field"
 import { startLoadingRichField, useLoadedRichField } from "./rich-field-ready"
 
+const noMarks: NonNullable<MessageFieldProps["marks"]> = []
+
 function PlainField({
   field,
   label,
@@ -24,7 +26,7 @@ function PlainField({
   onCaret,
   onClick,
   onBlur,
-  marks = [],
+  marks = noMarks,
   placeholder,
   rows = 1,
   readOnly,

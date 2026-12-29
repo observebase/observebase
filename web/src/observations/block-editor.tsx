@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ContextType,
   type ReactNode,
   type RefObject,
 } from "react"
@@ -282,6 +283,63 @@ function useBlockSave(
   }
 }
 
+function useRequestedPanel(
+  request: BlockEditRequest,
+  blocks: readonly Block[],
+  page: ContextType<typeof PageRangeContext>
+) {
+  const block =
+    request.kind === "edit"
+      ? blocks.find((entry) => entry.id === request.blockId)
+      : undefined
+  const [newPanel] = useState(() =>
+    request.kind === "new" ? newBlock(request.panel, page) : null
+  )
+  const current = useMemo(
+    () => newPanel ?? editableBlock(block, page),
+    [newPanel, block, page]
+  )
+  const [retained, setRetained] = useState(current)
+  if (current !== null && current !== retained) setRetained(current)
+  const [lastBlock, setLastBlock] = useState(block)
+  if (block !== undefined && block !== lastBlock) setLastBlock(block)
+  return { block, current, retained, lastBlock }
+}
+
+function paneTitle(
+  request: BlockEditRequest,
+  editable: EditableBlock | null,
+  draftTitle: string | undefined,
+  mode: ReturnType<typeof saveModeOf>,
+  canEdit: boolean
+): string {
+  if (request.kind === "new") return canEdit ? "New query" : "Suggest a query"
+  if (editable === null) return "Block not found"
+  const name = draftTitle ?? panelTitle(editable.panel)
+  return mode === "suggest" ? `Suggest an edit to ${name}` : `Edit ${name}`
+}
+
+function NothingToEdit({
+  deleted,
+  onClose,
+}: {
+  deleted: boolean
+  onClose: () => void
+}) {
+  return (
+    <div className="flex flex-col items-start gap-3 px-4 py-4">
+      <p className="text-13 text-muted-foreground">
+        {deleted
+          ? "Someone deleted this block."
+          : "This block cannot be edited."}
+      </p>
+      <Button variant="outline" onClick={onClose}>
+        Close
+      </Button>
+    </div>
+  )
+}
+
 function BlockEditorPane({
   hidden,
   observation,
@@ -300,21 +358,11 @@ function BlockEditorPane({
   const returnFocus = useRef(false)
   const savedId = useRef<string | null>(null)
   const draftTitle = useDraftTitle(blockPanelId)
-  const block =
-    request.kind === "edit"
-      ? blocks.find((entry) => entry.id === request.blockId)
-      : undefined
-  const [newPanel] = useState(() =>
-    request.kind === "new" ? newBlock(request.panel, page) : null
+  const { block, current, retained, lastBlock } = useRequestedPanel(
+    request,
+    blocks,
+    page
   )
-  const current = useMemo(
-    () => newPanel ?? editableBlock(block, page),
-    [newPanel, block, page]
-  )
-  const [retained, setRetained] = useState(current)
-  if (current !== null && current !== retained) setRetained(current)
-  const [lastBlock, setLastBlock] = useState(block)
-  if (block !== undefined && block !== lastBlock) setLastBlock(block)
   const pendingReplace = useRef<(() => void) | null>(null)
 
   const onLeave = useCallback(
@@ -395,18 +443,7 @@ function BlockEditorPane({
 
   let body: ReactNode
   if (editable === null || target === null || spec === null) {
-    body = (
-      <div className="flex flex-col items-start gap-3 px-4 py-4">
-        <p className="text-13 text-muted-foreground">
-          {deleted
-            ? "Someone deleted this block."
-            : "This block cannot be edited."}
-        </p>
-        <Button variant="outline" onClick={() => leave("close")}>
-          Close
-        </Button>
-      </div>
-    )
+    body = <NothingToEdit deleted={deleted} onClose={() => leave("close")} />
   } else {
     body = (
       <EditorBoundary>
@@ -433,12 +470,7 @@ function BlockEditorPane({
     )
   }
 
-  let title = "Block not found"
-  if (request.kind === "new") title = canEdit ? "New query" : "Suggest a query"
-  else if (editable !== null) {
-    const name = draftTitle ?? panelTitle(editable.panel)
-    title = mode === "suggest" ? `Suggest an edit to ${name}` : `Edit ${name}`
-  }
+  const title = paneTitle(request, editable, draftTitle, mode, canEdit)
 
   return (
     <DockPanel

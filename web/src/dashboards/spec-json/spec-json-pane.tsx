@@ -5,18 +5,11 @@ import { EditorBoundary } from "@/activity/editor-boundary"
 import { DockHeader } from "@/components/dock/dock-header"
 import { useDockFocus } from "@/components/dock/dock-focus"
 import { DockPanel } from "@/components/dock/dock-panel"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { guardLoad } from "@/panels/renderer-load"
 import type { Dashboard } from "@/spec"
+
+import { DiscardDialog } from "../discard-dialog"
 
 const SpecJsonEditor = lazy(guardLoad(() => import("./spec-json-editor")))
 
@@ -78,7 +71,7 @@ export function SpecJsonPane({
         onClose={close}
         closeLabel="Close dashboard JSON"
       />
-      <EditorBoundary>
+      <EditorBoundary onRetry={() => onDirtyChange(false)}>
         <Suspense
           fallback={
             <div className="flex flex-col gap-3 px-4 py-4">
@@ -96,26 +89,16 @@ export function SpecJsonPane({
           />
         </Suspense>
       </EditorBoundary>
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard your JSON edits?</AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setAsking(false)
-                dirty.current = false
-                close()
-              }}
-            >
-              Discard
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DiscardDialog
+        open={asking}
+        title="Discard your JSON edits?"
+        onKeep={() => setAsking(false)}
+        onDiscard={() => {
+          setAsking(false)
+          dirty.current = false
+          close()
+        }}
+      />
     </DockPanel>
   )
 }

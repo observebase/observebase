@@ -7,12 +7,11 @@ export function annotationsFor(
   panelId: string,
   tags: readonly string[] | undefined
 ): Annotation[] {
+  const wanted = new Set(tags)
   return list.filter(
     (a) =>
       (a.panel_id === null || a.panel_id === "" || a.panel_id === panelId) &&
-      (tags === undefined ||
-        tags.length === 0 ||
-        a.tags.some((tag) => tags.includes(tag)))
+      (wanted.size === 0 || a.tags.some((tag) => wanted.has(tag)))
   )
 }
 

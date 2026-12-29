@@ -60,6 +60,14 @@ function enabledButtons(root: HTMLElement): HTMLButtonElement[] {
   )
 }
 
+function markTabStop(root: HTMLElement, stop: number) {
+  const buttons = enabledButtons(root)
+  const current = Math.min(stop, buttons.length - 1)
+  buttons.forEach((button, index) => {
+    button.tabIndex = index === current ? 0 : -1
+  })
+}
+
 function useFlipBelow(ref: RefObject<HTMLElement | null>): boolean {
   const [below, setBelow] = useState(false)
   useLayoutEffect(() => {
@@ -133,7 +141,7 @@ export function PanelToolbar({
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const observationButton = useRef<HTMLButtonElement>(null)
-  const [stop, setStop] = useState(0)
+  const stop = useRef(0)
   const [addingToObservation, setAddingToObservation] = useState(false)
   const setSearch = useSetDashboardSearch()
   const conversation = useConversationActions(panel, permissions.comment)
@@ -142,19 +150,16 @@ export function PanelToolbar({
   const data = isDataPanel(panel)
 
   useLayoutEffect(() => {
-    if (!root.current) return
-    const buttons = enabledButtons(root.current)
-    const current = Math.min(stop, buttons.length - 1)
-    buttons.forEach((button, index) => {
-      button.tabIndex = index === current ? 0 : -1
-    })
+    if (root.current) markTabStop(root.current, stop.current)
   })
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     const index = enabledButtons(event.currentTarget).findIndex(
       (button) => button === document.activeElement
     )
-    if (index >= 0) setStop(index)
+    if (index < 0) return
+    stop.current = index
+    markTabStop(event.currentTarget, index)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {

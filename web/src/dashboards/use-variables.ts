@@ -275,9 +275,9 @@ export function useVariables({
     )
   }
 
+  const waiting = new Set(resolved.waiting)
   const blocking = states.find(
-    (state) =>
-      state.status === "error" && resolved.waiting.includes(state.variable.name)
+    (state) => state.status === "error" && waiting.has(state.variable.name)
   )
 
   return {

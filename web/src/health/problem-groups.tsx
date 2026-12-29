@@ -2,6 +2,7 @@ import { useId, useState } from "react"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 
 import {
   groupProblems,
@@ -66,11 +67,13 @@ function ProblemGroupLine({ group }: { group: ProblemGroup }) {
             hidden={!open}
             className="flex list-disc flex-col gap-0.5 pl-4 text-xs text-muted-foreground"
           >
-            {group.subjects.map((subject, index) => (
-              <li key={index} className="wrap-anywhere">
-                {subject}
-              </li>
-            ))}
+            {withOccurrenceKeys(group.subjects, (subject) => subject).map(
+              ({ key, item: subject }) => (
+                <li key={key} className="wrap-anywhere">
+                  {subject}
+                </li>
+              )
+            )}
           </ul>
         </div>
       ) : null}

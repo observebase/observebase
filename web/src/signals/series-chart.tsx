@@ -1,4 +1,5 @@
 import { axisTicks } from "@/lib/axis-ticks"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 import { timeTicks } from "@/lib/time-ticks"
 import { axisFormat } from "@/lib/units"
 import { cn } from "@/lib/utils"
@@ -74,6 +75,14 @@ export function SeriesChart({ series }: { series: MetricsSnapshot["series"] }) {
   const chart = chartOf(series)
   if (chart === null) return null
   const names = seriesNames(series)
+  const lines = withOccurrenceKeys(names, (name) => name).map(
+    ({ key, item: name }, index) => ({
+      key,
+      name,
+      points: chart.paths[index],
+      color: colorOf(index),
+    })
+  )
   return (
     <div className="px-3 pt-1 pb-2.5">
       <div className="flex gap-2 text-11 text-muted-foreground tabular-nums">
@@ -102,15 +111,15 @@ export function SeriesChart({ series }: { series: MetricsSnapshot["series"] }) {
                 className="stroke-border"
               />
             ))}
-            {chart.paths.map((points, index) => (
+            {lines.map(({ key, points, color }) => (
               <polyline
-                key={index}
+                key={key}
                 points={points}
                 fill="none"
                 strokeWidth={1.6}
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
-                className={colorOf(index).line}
+                className={color.line}
               />
             ))}
           </svg>
@@ -129,11 +138,11 @@ export function SeriesChart({ series }: { series: MetricsSnapshot["series"] }) {
       </div>
       {series.length > 1 ? (
         <ul className="m-0 mt-1.5 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs text-muted-foreground">
-          {names.map((name, index) => (
-            <li key={index} className="flex items-center gap-1.5">
+          {lines.map(({ key, name, color }) => (
+            <li key={key} className="flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className={cn("h-0.5 w-3 rounded-full", colorOf(index).swatch)}
+                className={cn("h-0.5 w-3 rounded-full", color.swatch)}
               />
               {name}
             </li>

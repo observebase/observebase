@@ -62,6 +62,47 @@ type Props = {
   onAdd: (filter: AdhocFilter) => void
 }
 
+function useListedLabels(
+  variable: AdhocVariable,
+  datasource: string,
+  suggests: boolean,
+  key: string
+) {
+  const names = useQuery({
+    ...labelNamesQuery(datasource, {}),
+    enabled: suggests && variable.keys === undefined,
+  })
+  const keyList = variable.keys ?? (suggests ? names.data?.labels : undefined)
+  const keyKnown = suggests && (keyList?.includes(key) ?? false)
+  const values = useQuery({
+    ...labelValuesQuery(datasource, key, {}),
+    enabled: keyKnown,
+  })
+  const loadedValues = values.data?.values
+  return {
+    keyList,
+    valueList: keyKnown ? loadedValues : undefined,
+    loadedValues,
+  }
+}
+
+function keyProblem(
+  { key, value }: AdhocFilter,
+  datasourceType: string | undefined,
+  listedHint: string | null
+): string | null {
+  if (key !== "" && !validKey(key, datasourceType)) {
+    return keyHint(datasourceType)
+  }
+  return key === "" && value === "" ? null : listedHint
+}
+
+function Hint({ text }: { text: string | null }) {
+  return text === null ? null : (
+    <p className="text-xs text-destructive">{text}</p>
+  )
+}
+
 export function AdhocFilterForm({
   variable,
   datasource,
@@ -77,21 +118,15 @@ export function AdhocFilterForm({
   const [value, setValue] = useState("")
 
   const suggests = datasourceType === "prometheus"
-  const names = useQuery({
-    ...labelNamesQuery(datasource, {}),
-    enabled: suggests && variable.keys === undefined,
-  })
-  const keyList = variable.keys ?? (suggests ? names.data?.labels : undefined)
-  const keyKnown = suggests && (keyList?.includes(key) ?? false)
-  const values = useQuery({
-    ...labelValuesQuery(datasource, key, {}),
-    enabled: keyKnown,
-  })
-  const valueList = suggests && keyKnown ? values.data?.values : undefined
+  const { keyList, valueList, loadedValues } = useListedLabels(
+    variable,
+    datasource,
+    suggests,
+    key
+  )
 
   const ops = opsFor(datasourceType)
   const full = count >= maxAdhocFilters
-  const keyProblem = key !== "" && !validKey(key, datasourceType)
   const filter: AdhocFilter = { key, op, value }
   const listedProblem = variable.listedValuesOnly
     ? listedFilterProblem(filter, keyList, valueList)
@@ -114,16 +149,16 @@ export function AdhocFilterForm({
         <NameField
           id={keyId}
           value={key}
-          suggestions={
-            variable.keys ?? (suggests ? (keyList ?? []) : undefined)
-          }
+          suggestions={keyList ?? (suggests ? [] : undefined)}
           onChange={setKey}
         />
-        {keyProblem ? (
-          <p className="text-xs text-destructive">{keyHint(datasourceType)}</p>
-        ) : listedProblem === "key" && (key !== "" || value !== "") ? (
-          <p className="text-xs text-destructive">{listedProblemHint.key}</p>
-        ) : null}
+        <Hint
+          text={keyProblem(
+            filter,
+            datasourceType,
+            listedProblem === "key" ? listedProblemHint.key : null
+          )}
+        />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={opId}>Operator</Label>
@@ -151,16 +186,18 @@ export function AdhocFilterForm({
         <NameField
           id={valueId}
           value={value}
-          suggestions={suggests ? (values.data?.values ?? []) : undefined}
+          suggestions={suggests ? (loadedValues ?? []) : undefined}
           onChange={setValue}
         />
-        {listedProblem === "value" && value !== "" ? (
-          <p className="text-xs text-destructive">{listedProblemHint.value}</p>
-        ) : null}
+        <Hint
+          text={
+            listedProblem === "value" && value !== ""
+              ? listedProblemHint.value
+              : null
+          }
+        />
       </div>
-      {full ? (
-        <p className="text-xs text-destructive">At most 20 filters.</p>
-      ) : null}
+      <Hint text={full ? "At most 20 filters." : null} />
       <div className="flex justify-end">
         <Button type="submit" size="sm" disabled={!canAdd}>
           Add

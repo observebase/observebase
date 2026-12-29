@@ -50,12 +50,13 @@ function GroupByKeyForm({
     ...labelNamesQuery(datasource ?? "", {}),
     enabled: listsLabels && variable.keys === undefined,
   })
+  const chosen = new Set(selected)
   const suggestions = (variable.keys ?? names.data?.labels ?? []).filter(
-    (label) => !selected.includes(label)
+    (label) => !chosen.has(label)
   )
   const full = selected.length >= maxGroupByKeys
   const problem = key !== "" && !isGroupByKey(key)
-  const canAdd = !full && isGroupByKey(key) && !selected.includes(key)
+  const canAdd = !full && isGroupByKey(key) && !chosen.has(key)
 
   function submit(event: SubmitEvent) {
     event.preventDefault()

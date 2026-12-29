@@ -2,6 +2,7 @@ import { useId, useState } from "react"
 import { ChevronRightIcon } from "lucide-react"
 
 import { StatusLabel } from "@/components/status-label"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 import { cn } from "@/lib/utils"
 
 import {
@@ -22,6 +23,10 @@ import type { ImportReport } from "./report"
 const toggleClass =
   "flex w-full items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
+function blockIdentity(block: ImportBlock): string {
+  return `${block.kind}:${block.path}`
+}
+
 function Chevron({ open }: { open: boolean }) {
   return (
     <ChevronRightIcon
@@ -37,33 +42,37 @@ function Chevron({ open }: { open: boolean }) {
 function OptionLines({ lines }: { lines: ImportOptionLine[] }) {
   return (
     <ul className="grid grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)] gap-x-3 narrow:block">
-      {lines.map((line, index) => {
-        const label = outcomeLabel(line.outcome)
-        const spec = specText(line)
-        return (
-          <li
-            key={`${line.path}:${index}`}
-            className="col-span-3 grid grid-cols-subgrid items-baseline py-1 narrow:flex narrow:flex-wrap narrow:gap-x-3 narrow:gap-y-0.5"
-          >
-            <span className="font-mono text-11 wrap-anywhere">{line.path}</span>
-            <span className="text-xs">
-              <StatusLabel tone={label.tone}>{label.text}</StatusLabel>
-            </span>
-            {spec ? (
-              <span
-                className={cn(
-                  "wrap-anywhere",
-                  line.outcome === "mapped"
-                    ? "font-mono text-11"
-                    : "text-xs text-muted-foreground"
-                )}
-              >
-                {spec}
+      {withOccurrenceKeys(lines, (line) => line.path).map(
+        ({ key, item: line }) => {
+          const label = outcomeLabel(line.outcome)
+          const spec = specText(line)
+          return (
+            <li
+              key={key}
+              className="col-span-3 grid grid-cols-subgrid items-baseline py-1 narrow:flex narrow:flex-wrap narrow:gap-x-3 narrow:gap-y-0.5"
+            >
+              <span className="font-mono text-11 wrap-anywhere">
+                {line.path}
               </span>
-            ) : null}
-          </li>
-        )
-      })}
+              <span className="text-xs">
+                <StatusLabel tone={label.tone}>{label.text}</StatusLabel>
+              </span>
+              {spec ? (
+                <span
+                  className={cn(
+                    "wrap-anywhere",
+                    line.outcome === "mapped"
+                      ? "font-mono text-11"
+                      : "text-xs text-muted-foreground"
+                  )}
+                >
+                  {spec}
+                </span>
+              ) : null}
+            </li>
+          )
+        }
+      )}
     </ul>
   )
 }
@@ -119,14 +128,11 @@ function BlockBody({
       ) : null}
       {block.blocks.length > 0 ? (
         <ul>
-          {block.blocks.map((child, index) => (
-            <BlockItem
-              key={`${child.kind}:${child.path}:${index}`}
-              block={child}
-              report={report}
-              depth={1}
-            />
-          ))}
+          {withOccurrenceKeys(block.blocks, blockIdentity).map(
+            ({ key, item: child }) => (
+              <BlockItem key={key} block={child} report={report} depth={1} />
+            )
+          )}
         </ul>
       ) : null}
     </div>
@@ -209,14 +215,11 @@ function BlockItem({
 export function BlockList({ report }: { report: ImportReport }) {
   return (
     <ul>
-      {(report.blocks ?? []).map((block, index) => (
-        <BlockItem
-          key={`${block.kind}:${block.path}:${index}`}
-          block={block}
-          report={report}
-          depth={0}
-        />
-      ))}
+      {withOccurrenceKeys(report.blocks ?? [], blockIdentity).map(
+        ({ key, item: block }) => (
+          <BlockItem key={key} block={block} report={report} depth={0} />
+        )
+      )}
     </ul>
   )
 }

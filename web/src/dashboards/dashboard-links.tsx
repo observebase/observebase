@@ -18,6 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { withOccurrenceKeys } from "@/lib/occurrence-keys"
 import {
   dashboardLinks,
   oneClickLink,
@@ -219,11 +220,13 @@ export function DashboardLinks({
 }) {
   const now = useNow()
   if (!links || links.length === 0) return null
-  const items = links.flatMap((link, index) => {
+  const items = withOccurrenceKeys(links, (link) =>
+    JSON.stringify(link)
+  ).flatMap(({ key, item: link }) => {
     if (isDashboardsLink(link)) {
       return [
         <TaggedLinks
-          key={`${index}:tags`}
+          key={key}
           link={link}
           dashboardId={dashboardId}
           scope={scope}
@@ -231,7 +234,7 @@ export function DashboardLinks({
       ]
     }
     return dashboardLinks([link], scope, now, timeOptions).map((resolved) => (
-      <AnchorLink key={`${index}:${resolved.href}`} link={resolved} />
+      <AnchorLink key={`${key}:${resolved.href}`} link={resolved} />
     ))
   })
   if (items.length === 0) return null

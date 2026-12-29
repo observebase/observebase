@@ -84,6 +84,17 @@ function ownerNameIn(
   )?.owner?.name
 }
 
+function NoServices({ filtered }: { filtered: boolean }) {
+  return filtered ? (
+    <EmptyState framed title="No services match these filters." />
+  ) : (
+    <EmptyState framed title="No services yet.">
+      Services appear here within about an hour of sending logs, traces or
+      metrics to a connected datasource.
+    </EmptyState>
+  )
+}
+
 export function ServiceList({ search, onSearch }: Props) {
   const { page, pageSize } = pagingOf(search)
   const { q, owner } = search
@@ -138,14 +149,7 @@ export function ServiceList({ search, onSearch }: Props) {
           <Skeleton aria-busy="true" className="h-28 rounded-card" />
         )
       ) : query.data.total_count === 0 ? (
-        filtered ? (
-          <EmptyState framed title="No services match these filters." />
-        ) : (
-          <EmptyState framed title="No services yet.">
-            Services appear here within about an hour of sending logs, traces or
-            metrics to a connected datasource.
-          </EmptyState>
-        )
+        <NoServices filtered={filtered} />
       ) : (
         <DataGrid
           label="Services"

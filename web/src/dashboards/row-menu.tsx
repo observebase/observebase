@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 import { EllipsisIcon } from "lucide-react"
@@ -59,40 +59,17 @@ function focusNeighbour(neighbour: string | null, grid: ParentNode) {
   target.focus()
 }
 
-export function DashboardRowMenu({
-  dashboard,
-}: {
-  dashboard: DashboardSummary
-}) {
-  const { principal } = useRouteContext({ from: "/_authed" })
-  const queryClient = useQueryClient()
-  const folders = useQuery(foldersQuery()).data ?? []
-  const move = useMoveDashboard(dashboard.id)
+function useRowFocus(dashboardId: string, folderId: string) {
   const trigger = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
-  const leaveFocusAlone = useRef(false)
-  const deleted = useRef(false)
   const neighbour = useRef<string | null>(null)
   const grid = useRef<ParentNode>(document)
-  const [creating, setCreating] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [duplicating, setDuplicating] = useState(false)
-  const current = dashboard.folder.id
-  const canEdit = dashboard.permissions.edit
-  const canDelete = dashboard.can_delete
-  const publishing = dashboard.folder.personal
-  const movedVerb = publishing ? "Published" : "Moved"
-  const targets = duplicateTargets(folders, current)
-  const canDuplicate = targets.choices.length > 0
-  const choices = moveChoices(folders, current)
-  const movable = canEdit && choices.some((folder) => folder.id !== current)
-  const offersNewFolder = canEdit && roleAtLeast(principal.role, "editor")
 
   useEffect(() => {
     if (!refocus.current) return
     refocus.current = false
     trigger.current?.focus()
-  }, [current])
+  }, [folderId])
 
   useEffect(
     () => () => {
@@ -104,17 +81,141 @@ export function DashboardRowMenu({
     []
   )
 
-  function moveTo(target: Target) {
-    refocus.current = true
+  function rememberNeighbour() {
     grid.current = gridOf(trigger.current)
     neighbour.current = neighbourAfterDelete(
       listedDashboardIds(grid.current),
-      dashboard.id
+      dashboardId
     )
+  }
+
+  return {
+    trigger,
+    rememberNeighbour,
+    startMove: () => {
+      refocus.current = true
+      rememberNeighbour()
+    },
+    cancelMove: () => {
+      refocus.current = false
+    },
+    toNeighbour: () => focusNeighbour(neighbour.current, grid.current),
+  }
+}
+
+function MoveChoices({
+  label,
+  choices,
+  current,
+  onMove,
+}: {
+  label: string
+  choices: readonly Target[]
+  current: string
+  onMove: (target: Target) => void
+}) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>{label}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={current}
+        onValueChange={(id) => {
+          const target = choices.find((folder) => folder.id === id)
+          if (target !== undefined) onMove(target)
+        }}
+      >
+        {choices.map((folder) => (
+          <DropdownMenuRadioItem closeOnClick key={folder.id} value={folder.id}>
+            {folder.title}
+            {folder.id === current ? (
+              <span className="ml-auto text-xs text-muted-foreground">
+                Current
+              </span>
+            ) : null}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  )
+}
+
+function RowMenuItems({
+  onDuplicate,
+  moves,
+  onNewFolder,
+  onDelete,
+}: {
+  onDuplicate: (() => void) | null
+  moves: ReactNode
+  onNewFolder: (() => void) | null
+  onDelete: (() => void) | null
+}) {
+  const sections = [
+    {
+      name: "duplicate",
+      items: onDuplicate && (
+        <DropdownMenuItem onClick={onDuplicate}>Duplicate...</DropdownMenuItem>
+      ),
+    },
+    { name: "move", items: moves },
+    {
+      name: "new folder",
+      items: onNewFolder && (
+        <DropdownMenuItem onClick={onNewFolder}>New folder</DropdownMenuItem>
+      ),
+    },
+    {
+      name: "delete",
+      items: onDelete && (
+        <DropdownMenuItem variant="destructive" onClick={onDelete}>
+          Delete dashboard...
+        </DropdownMenuItem>
+      ),
+    },
+  ]
+  return sections
+    .filter(({ items }) => items !== null)
+    .map(({ name, items }, index) => (
+      <Fragment key={name}>
+        {index > 0 ? <DropdownMenuSeparator /> : null}
+        {items}
+      </Fragment>
+    ))
+}
+
+export function DashboardRowMenu({
+  dashboard,
+}: {
+  dashboard: DashboardSummary
+}) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const queryClient = useQueryClient()
+  const folders = useQuery(foldersQuery()).data ?? []
+  const move = useMoveDashboard(dashboard.id)
+  const leaveFocusAlone = useRef(false)
+  const deleted = useRef(false)
+  const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const current = dashboard.folder.id
+  const canEdit = dashboard.permissions.edit
+  const canDelete = dashboard.can_delete
+  const focus = useRowFocus(dashboard.id, current)
+  const { trigger } = focus
+  const publishing = dashboard.folder.personal
+  const movedVerb = publishing ? "Published" : "Moved"
+  const targets = duplicateTargets(folders, current)
+  const canDuplicate = targets.choices.length > 0
+  const choices = moveChoices(folders, current)
+  const movable = canEdit && choices.some((folder) => folder.id !== current)
+  const offersNewFolder = canEdit && roleAtLeast(principal.role, "editor")
+
+  function moveTo(target: Target) {
+    focus.startMove()
     move.mutateAsync({ id: dashboard.id, folderId: target.id }).then(
       () => toast.success(`${movedVerb} to ${target.title}`),
       (error: unknown) => {
-        refocus.current = false
+        focus.cancelMove()
         toast.error(
           `Could not move ${dashboard.title}. ${loadProblemText(error)}`
         )
@@ -125,11 +226,7 @@ export function DashboardRowMenu({
   function startDelete() {
     leaveFocusAlone.current = true
     deleted.current = false
-    grid.current = gridOf(trigger.current)
-    neighbour.current = neighbourAfterDelete(
-      listedDashboardIds(grid.current),
-      dashboard.id
-    )
+    focus.rememberNeighbour()
     setDeleting(true)
   }
 
@@ -137,7 +234,7 @@ export function DashboardRowMenu({
     deleted.current = true
     toastDashboardDeleted(queryClient, dashboard, alreadyGone)
     setDeleting(false)
-    focusNeighbour(neighbour.current, grid.current)
+    focus.toNeighbour()
   }
 
   if (!canDelete && !canDuplicate) return null
@@ -165,69 +262,35 @@ export function DashboardRowMenu({
             return !leave
           }}
         >
-          {canDuplicate ? (
-            <DropdownMenuItem
-              onClick={() => {
-                leaveFocusAlone.current = true
-                setDuplicating(true)
-              }}
-            >
-              Duplicate...
-            </DropdownMenuItem>
-          ) : null}
-          {movable ? (
-            <>
-              {canDuplicate ? <DropdownMenuSeparator /> : null}
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>{moveLabel(publishing)}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={current}
-                  onValueChange={(id) => {
-                    const target = choices.find((folder) => folder.id === id)
-                    if (target !== undefined) moveTo(target)
-                  }}
-                >
-                  {choices.map((folder) => (
-                    <DropdownMenuRadioItem
-                      closeOnClick
-                      key={folder.id}
-                      value={folder.id}
-                    >
-                      {folder.title}
-                      {folder.id === current ? (
-                        <span className="ml-auto text-xs text-muted-foreground">
-                          Current
-                        </span>
-                      ) : null}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuGroup>
-            </>
-          ) : null}
-          {offersNewFolder ? (
-            <>
-              {canDuplicate || movable ? <DropdownMenuSeparator /> : null}
-              <DropdownMenuItem
-                onClick={() => {
-                  leaveFocusAlone.current = true
-                  setCreating(true)
-                }}
-              >
-                New folder
-              </DropdownMenuItem>
-            </>
-          ) : null}
-          {canDelete ? (
-            <>
-              {canDuplicate || movable || offersNewFolder ? (
-                <DropdownMenuSeparator />
-              ) : null}
-              <DropdownMenuItem variant="destructive" onClick={startDelete}>
-                Delete dashboard...
-              </DropdownMenuItem>
-            </>
-          ) : null}
+          <RowMenuItems
+            onDuplicate={
+              canDuplicate
+                ? () => {
+                    leaveFocusAlone.current = true
+                    setDuplicating(true)
+                  }
+                : null
+            }
+            moves={
+              movable ? (
+                <MoveChoices
+                  label={moveLabel(publishing)}
+                  choices={choices}
+                  current={current}
+                  onMove={moveTo}
+                />
+              ) : null
+            }
+            onNewFolder={
+              offersNewFolder
+                ? () => {
+                    leaveFocusAlone.current = true
+                    setCreating(true)
+                  }
+                : null
+            }
+            onDelete={canDelete ? startDelete : null}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
       <DuplicateDashboardDialog

@@ -9,8 +9,13 @@ import {
 import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
+import { OpenThread } from "@/chat/thread/open-thread"
+import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { PanelToggle } from "@/chat/thread/thread-view"
+import { WakeCard } from "@/chat/thread/wake-card"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { useFeedKeeper } from "@/lib/feed-place"
 import { cn } from "@/lib/utils"
 import { TopRowActions } from "@/shell/top-row-actions"
 import { TopRowLead } from "@/shell/top-row-lead"
@@ -156,22 +161,68 @@ function AgentTopBar({
   )
 }
 
-export function CustomAgentPage({ id }: { id: string }) {
-  const { toggle, panel } = useAgentObservation(id)
+export function CustomAgentPage({
+  id,
+  threadId,
+  onCloseThread,
+}: {
+  id: string
+  threadId: string | undefined
+  onCloseThread: () => void
+}) {
+  const { toggle, panel } = useAgentObservation(id, threadId)
+  const placement = useThreadPlacement({
+    otherPanels: panel === null ? [] : [rightPanelMin],
+  })
+  const feedPlace = useFeedKeeper(id)
   return (
     <CustomAgentGate id={id}>
-      {(agent) => (
-        <>
-          <AgentTopBar agent={agent} panel={toggle} />
-          {agent.deleted_at === undefined ? (
-            <h1 className="sr-only">{agent.name}</h1>
-          ) : (
-            <AgentDeleted kept />
-          )}
-          <AgentChat agent={agent} />
-          {panel}
-        </>
-      )}
+      {(agent) => {
+        const thread =
+          threadId === undefined || agent.chat_id === null
+            ? null
+            : { chatId: agent.chat_id, threadId }
+        const chatShown = thread === null || placement.at === "beside"
+        return (
+          <>
+            {chatShown ? <AgentTopBar agent={agent} panel={toggle} /> : null}
+            {agent.deleted_at !== undefined ? (
+              <AgentDeleted kept />
+            ) : chatShown ? (
+              <h1 className="sr-only">{agent.name}</h1>
+            ) : null}
+            {chatShown ? (
+              <AgentChat
+                agent={agent}
+                openThreadId={threadId}
+                place={feedPlace}
+              />
+            ) : null}
+            {thread === null ? null : (
+              <OpenThread
+                {...thread}
+                place={{
+                  kind: "agent",
+                  customAgentId: id,
+                  threadId: thread.threadId,
+                }}
+                placement={placement}
+                parentLabel={agent.name}
+                panel={toggle}
+                wake={(request) => (
+                  <WakeCard
+                    agent={agent}
+                    threadId={thread.threadId}
+                    request={request}
+                  />
+                )}
+                onClose={onCloseThread}
+              />
+            )}
+            {panel}
+          </>
+        )
+      }}
     </CustomAgentGate>
   )
 }

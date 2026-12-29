@@ -46,38 +46,6 @@ export function threadAllowsReply(
   )
 }
 
-export function threadMessageCount(
-  threads: readonly ThreadWithMessages[],
-  threadId: string
-): number {
-  return (
-    threads.find(({ thread }) => thread.id === threadId)?.messages.length ?? 0
-  )
-}
-
-export function lastReplyAt(
-  threads: readonly ThreadWithMessages[],
-  threadId: string
-): string | null {
-  const messages =
-    threads.find(({ thread }) => thread.id === threadId)?.messages ?? []
-  return messages.length < 2 ? null : (messages.at(-1)?.created_at ?? null)
-}
-
-export function threadActors(
-  threads: readonly ThreadWithMessages[],
-  threadId: string
-): Actor[] {
-  const messages =
-    threads.find(({ thread }) => thread.id === threadId)?.messages ?? []
-  const seen = new Map<string, Actor>()
-  for (const { actor } of messages) {
-    const key = `${actor.kind}:${actor.id}`
-    if (!seen.has(key)) seen.set(key, actor)
-  }
-  return [...seen.values()].slice(0, 5)
-}
-
 export function firstReplyLine(
   threads: readonly ThreadWithMessages[],
   threadId: string

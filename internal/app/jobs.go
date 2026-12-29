@@ -62,7 +62,7 @@ func startJobs(ctx context.Context, e *startedEdition, stopping *stops) (*schedu
 	e.customAgents.A2ATasks = dispatcher
 	e.revisions.HeldTasksWith(dispatcher)
 	e.module.registerA2ADispatch(jobs, e.sets.Served, dispatcher)
-	e.module.registerTriggerJob(jobs, e.sets.Served, e.customAgents.EvaluateTriggers)
+	e.module.registerTriggerJobs(jobs, e.sets.Served, e.customAgents.EvaluateTriggers, e.customAgents.EvaluateSchedules)
 	a2aTasks := a2aRuns{runs: e.revisions, findings: e.findings, base: e.links, broker: e.broker, key: e.keyring, logger: e.logger}
 	e.module.registerA2APushJob(jobs, e.sets.Served, inbound.Deliver(a2aTasks, a2aPoster{client: e.egress}, time.Now, e.logger))
 	jobs.Register("query_terms_backfill", time.Minute, scheduler.PerWorkspace(e.sets.Served, func(ctx context.Context) error {

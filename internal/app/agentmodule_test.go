@@ -165,13 +165,16 @@ func TestTheAgentIsOfferedOnlyWhileTheRuntimeRunsAndTheWorkspaceHasAModel(t *tes
 	}
 }
 
-func TestTheTriggerJobIsRegisteredOnlyWhenTheModuleIsOn(t *testing.T) {
+func TestTheTriggerJobsAreRegisteredOnlyWhenTheModuleIsOn(t *testing.T) {
 	t.Parallel()
 	for _, on := range []bool{true, false} {
 		jobs := scheduler.New(slog.New(slog.DiscardHandler), nil, noMetrics{}, "test")
-		agentModule{on: on}.registerTriggerJob(jobs, workspace.NewServed(), func(context.Context) error { return nil })
-		if got := jobs.Registered("custom_agent_triggers"); got != on {
-			t.Errorf("module on = %v, job registered = %v", on, got)
+		nothing := func(context.Context) error { return nil }
+		agentModule{on: on}.registerTriggerJobs(jobs, workspace.NewServed(), nothing, nothing)
+		for _, name := range []string{"custom_agent_triggers", "custom_agent_schedules"} {
+			if got := jobs.Registered(name); got != on {
+				t.Errorf("module on = %v, %s registered = %v", on, name, got)
+			}
 		}
 	}
 }

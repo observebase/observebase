@@ -9051,7 +9051,12 @@ export interface components {
             hold_seconds?: number;
             interval_seconds?: number;
         };
-        CustomAgentScheduleFilter: {
+        CustomAgentScheduleFilter: components["schemas"]["CustomAgentCronSchedule"] | components["schemas"]["CustomAgentIntervalSchedule"];
+        CustomAgentCronSchedule: {
+            cron: string;
+            time_zone: string;
+        };
+        CustomAgentIntervalSchedule: {
             interval_seconds: number;
         };
         CustomAgentRuleStatus: {
@@ -10165,6 +10170,7 @@ export interface components {
             build_new?: boolean;
             agent_id?: string;
             base_version?: number;
+            time_zone?: string;
             window_seconds?: number;
         };
         ApplyCustomAgentDraftRequest: {

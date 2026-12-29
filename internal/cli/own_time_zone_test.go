@@ -36,6 +36,7 @@ func TestARunStartedWithAUsersOwnSignInUsesTheTimeZoneTheyChose(t *testing.T) {
 		{name: "a chat whose scope names a zone", args: []string{"--no-wait", "--chat", id1, "why slow"}, calls: []call{chosen, chat(`{"time_zone":"UTC"}`), run(`{"prompt":"why slow","chat_id":"` + id1 + `"}`)}},
 		{name: "a chat without a scope", args: []string{"--no-wait", "--chat", id1, "why slow"}, calls: []call{chosen, chat("null"), run(`{"prompt":"why slow","chat_id":"` + id1 + `","time_zone":"` + zone + `"}`)}},
 		{name: "a chat post", args: []string{"chats", "post", id1, "hi"}, calls: []call{chosen, chat(`{"time_zone":null}`), posted("chats/"+id1+"/messages", `{"body":"hi","time_zone":"`+zone+`"}`)}},
+		{name: "a draft of an agent", args: []string{"agents", "draft", "every night"}, calls: []call{chosen, {req: "POST custom-agents/draft", body: `{"request":"every night","time_zone":"` + zone + `"}`, loose: true, draft: `{"draft":null,"existing":[]}`}}},
 		{name: "a chat that is gone", args: []string{"chats", "post", id1, "hi"}, calls: []call{chosen, missing}, code: 1},
 		{name: "a reply that asks an agent", args: []string{"threads", "reply", "--to", "agent", id1, "hi"}, calls: []call{chosen, posted("threads/"+id1+"/messages", `{"body":"hi","to":"agent","time_zone":"`+zone+`"}`)}},
 		{name: "a reply for everyone", args: []string{"threads", "reply", id1, "hi"}, calls: []call{posted("threads/"+id1+"/messages", `{"body":"hi","to":"everyone"}`)}},
@@ -43,6 +44,7 @@ func TestARunStartedWithAUsersOwnSignInUsesTheTimeZoneTheyChose(t *testing.T) {
 		{name: "a thread that asks an agent", args: []string{"threads", "open", "--to", "agent", "--on", "dashboard:" + id1, "hi"}, calls: []call{chosen, posted("threads", `{"target":"dashboard:`+id1+`","body":"hi","to":"agent","time_zone":"`+zone+`"}`)}},
 		{name: "a failed read before a thread", args: []string{"threads", "open", "--to", "agent", "--on", "dashboard:" + id1, "hi"}, calls: []call{failed}, code: 1},
 		{name: "a failed read before a post", args: []string{"chats", "post", id1, "hi"}, calls: []call{failed}, code: 1},
+		{name: "a failed read before a draft", args: []string{"agents", "draft", "every night"}, calls: []call{failed}, code: 1},
 		{name: "a failed read before a reply", args: []string{"threads", "reply", "--to", "agent", id1, "hi"}, calls: []call{failed}, code: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -59,8 +61,8 @@ func TestARunStartedWithAUsersOwnSignInUsesTheTimeZoneTheyChose(t *testing.T) {
 			if code := Main(append([]string{"--server", f.srv.URL, "--token", token}, c.args...), IO{Out: &shown, Err: &shown}, "test"); code != c.code {
 				t.Errorf("exit code %d, want %d: %s", code, c.code, &shown)
 			}
-			if f.served != len(calls) {
-				t.Errorf("served %d calls, want %d", f.served, len(calls))
+			if f.served != len(f.calls) {
+				t.Errorf("served %d calls, want %d", f.served, len(f.calls))
 			}
 		})
 	}

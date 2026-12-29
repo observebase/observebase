@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -8,6 +8,7 @@ import { draftJob, drafting, draftJobId } from "@/test/drafts"
 import { must } from "@/test/must"
 import { ada, asRole, problem, renderApp, type Routes } from "@/test/web-app"
 import { pageOf } from "@/test/paged"
+import { Request } from "./describe-transcript"
 
 const agentId = "0a1b2c3d-0000-4000-8000-0000000000c1"
 const otherId = "0a1b2c3d-0000-4000-8000-0000000000c2"
@@ -167,6 +168,7 @@ describe("Describe on the new agent page", () => {
     expect(within(panel).queryByText("Not set")).toBeNull()
     expect(screen.getByText("Drafted Checkout watcher.")).toBeInTheDocument()
     expect(must(calls("POST", "/custom-agents/draft")[0]).body).toEqual({
+      time_zone: "UTC",
       request: "Watch checkout for 5xx errors",
     })
     expect(calls("POST", "/custom-agents")).toHaveLength(0)
@@ -599,8 +601,8 @@ describe("Describe on the new agent page", () => {
     )
     expect(await screen.findByText("Draft 1 · not saved")).toBeInTheDocument()
     expect(calls("POST", "/custom-agents/draft").map((c) => c.body)).toEqual([
-      { request: "Watch checkout" },
-      { request: "Watch checkout", build_new: true },
+      { request: "Watch checkout", time_zone: "UTC" },
+      { request: "Watch checkout", time_zone: "UTC", build_new: true },
     ])
   })
 
@@ -714,11 +716,11 @@ describe("Describe on the new agent page", () => {
     expect(calls("POST", "/custom-agents/draft")).toHaveLength(0)
     await user.click(
       screen.getByRole("button", {
-        name: "Check cart health once a day",
+        name: "Check cart health every night at 02:00",
       })
     )
     expect(screen.getByLabelText("Describe the agent")).toHaveValue(
-      "Check cart health once a day"
+      "Check cart health every night at 02:00"
     )
   })
 })
@@ -1315,4 +1317,9 @@ describe("Describe on the Studio home", () => {
     await screen.findByRole("grid", { name: "Agents" })
     expect(screen.queryByLabelText("Describe the agent")).toBeNull()
   })
+})
+
+it("shows the request for an agent with its Markdown formatted", () => {
+  render(<Request text="Check **cart** every night" />)
+  expect(screen.getByText("cart").tagName).toBe("STRONG")
 })

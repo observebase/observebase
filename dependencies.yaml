@@ -38,6 +38,9 @@ go.mod:
   github.com/prometheus/prometheus:
     used_for: The PromQL parser and label matchers, to read query terms and render selectors (internal/queryterms, internal/agent/tools, internal/datasource/prometheus).
     kept_because: Only Prometheus's own parser accepts exactly what Prometheus accepts.
+  github.com/robfig/cron/v3:
+    used_for: Parses cron expressions and finds the next matching time for agent schedules (internal/cronspec).
+    kept_because: It is the usual Go cron parser and has no dependencies; only its parser and Next are used, not its runner.
   github.com/santhosh-tekuri/jsonschema/v6:
     used_for: Validates Specs against spec/schema/observespec.v0.json and MCP tool arguments against their input schemas (pkg/spec, internal/inboundmcp).
     kept_because: A complete JSON Schema 2020-12 validator is large and must match the web's ajv on the same schema.

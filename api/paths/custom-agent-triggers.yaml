@@ -45,7 +45,7 @@ custom-agents-id-triggers:
 
       - `event`: activity of the kinds in `event.types` that the owner can see, on one dashboard, folder or observation when given.
       - `rule`: a span metric of one service on one of the agent's Prometheus datasources, held for `hold_seconds` before it fires.
-      - `schedule`: every `interval_seconds`, at least 60.
+      - `schedule`: at the times of `cron` in `time_zone`, or every `interval_seconds`, at least 60. A clock change neither skips a day nor runs a time of day twice.
 
       A trigger starts the agent as its owner, within the agent's state, budget and scope, and its own writes never wake it. `cooldown_seconds` is the quiet time after a wake: 1800 by default, none for a schedule. With a real model provider a trigger starts `paused`, so it spends nothing until a user resumes it. Limits: 20 triggers for an agent, 200 rules in a workspace.
     requestBody:

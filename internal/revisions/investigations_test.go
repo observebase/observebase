@@ -104,8 +104,8 @@ func TestAnInvestigationFilesIntoAnObservationOnlyForAnEditor(t *testing.T) {
 	if _, err := w.svc.End(t.Context(), held.Row, Ending{Failure: FailureCallCeiling}); err != nil {
 		t.Fatal(err)
 	}
-	next := w.want(ed, http.MethodPost, "/runs/"+held.Request.ID+"/continue", map[string]any{"extra_calls": 2}, http.StatusCreated)["request"].(map[string]any)
-	if next["observation_id"] != obs.String() || next["extra_calls"] != 2.0 {
+	next := w.want(ed, http.MethodPost, "/runs/"+held.Request.ID+"/continue", nil, http.StatusCreated)["request"].(map[string]any)
+	if next["observation_id"] != obs.String() {
 		t.Errorf("continued = %v", next)
 	}
 	if last := fake.opened[len(fake.opened)-1]; last.Strict || last.ObservationID != obs {

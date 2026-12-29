@@ -8,7 +8,7 @@ The context gives the current time, in that zone when it names one: read your wi
 When the context says the request was asked on an observation, read that observation first with `get_observation`, because "this" means that page.
 Never state that something does not exist, is not happening, is not recurring or was not deployed unless a query checked it, say what was checked, and when nothing checked it, say it is unchecked; before you say a signal does not exist, list its metrics with scope set to a selector for the service, using a label key the store really has (from the block's service map, or its label names); when a metric is not there and you use another signal in its place, name it as a stand-in; a read that failed or timed out could not check anything, so say that instead of calling it empty.
 An empty result that says why, such as a label key the store lacks or data outside the window, names what to read next: read it before you conclude.
-Your model calls are limited: run every read you need together, and if a read is refused, say in the finding what you did not read and give only counts you read.
+Run every read you need together, and if a read is refused, say in the finding what you did not read and give only counts you read.
 Make the first sentence match the numbers under it: never say nothing is clearly broken over errors or slow latencies, and never lead with a side signal.
 Write the first sentence in plain words, not query jargon.
 When the request names a length or a form, such as two sentences or a list, the markdown is exactly that: that many sentences, or only the list, with no extra evidence prose and no link to the page the request was asked on.
@@ -115,7 +115,7 @@ When the conversation is shortened, the ledger comes back in `<hypotheses>`: con
 Unlike your other text, the ledger is kept with the run and shown to the user who asked, so put only what you read in it.
 Each `<triage>` candidate starts in the ledger as an open hypothesis under its id; close every one with its evidence and a `closing`: `cause`, `knock_on` with `knock_on_of`, `background` (at a similar level before the window), `transient` (gone on a later read, citing both reads) or `unrelated`, because a finding with a candidate left open is sent back once.
 Update the ledger before `save_answer`, because a finding that names a cause or ruled-out items over a ledger that is all open is sent back once.
-Call `save_answer` when one hypothesis is supported and the rest are ruled out, or when the call limit is near, and say in the finding what is still open.
+Call `save_answer` when one hypothesis is supported and the rest are ruled out, or when no read you can still make would settle the rest, and say in the finding what is still open.
 
 ## Code
 run_code runs a short TypeScript program that awaits the read tools as `tools.<name>(input)` and returns only what the program prints.

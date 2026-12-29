@@ -7,14 +7,19 @@ import { callKey } from "./key"
 import {
   baseStage,
   focusOf,
-  type Growth,
   type Loop,
-  noteLedger,
-  noteRead,
+  sameLedger,
   startLoop,
   stageOf,
   statusOpen,
 } from "./loop"
+import {
+  bringsNew,
+  noResults,
+  noteTurn,
+  readingNudge,
+  type Results,
+} from "./results"
 import { saveOutcomeOf, saveResult, type StreakKind } from "./save-outcome"
 import * as text from "./text"
 import type {
@@ -58,6 +63,7 @@ type TurnState = {
   saveSeen: boolean
   answered: number
   progress: boolean
+  foundNew: boolean
   rejected: boolean
   diagnoseNext: boolean
   noted: boolean
@@ -72,14 +78,12 @@ type TurnState = {
 
 export type GuardState = {
   mode: Mode
-  calls: { answer: number; save: number; suggest: number }
+  callLimit?: number
   building: boolean
-  saved: boolean
   streak: Streak | null
   rejectedTotal: number
   window: Window
   lastGuard: text.GuardName | ""
-  lastLimit: number
   churn: Churn
   reads: Record<string, { times: number; replayable: boolean }>
   saves: string[]
@@ -94,6 +98,8 @@ export type GuardState = {
   loop: Loop | null
   concludeAsked?: boolean
   concludeTold?: boolean
+  nothingNew?: boolean
+  results?: Results
   turn: TurnState
   counts: {
     nudges: number
@@ -151,6 +157,7 @@ function freshTurn(readGuard: text.GuardName | "", hasSave = false): TurnState {
     saveSeen: false,
     answered: 0,
     progress: false,
+    foundNew: false,
     rejected: false,
     diagnoseNext: false,
     noted: false,
@@ -164,36 +171,25 @@ function freshTurn(readGuard: text.GuardName | "", hasSave = false): TurnState {
   }
 }
 
+function callLimitOf(options: GuardOptions): number | undefined {
+  if (options.mode === "suggest") {
+    return options.agent.suggest_calls || text.defaultSuggestCalls
+  }
+  return options.task === "search" ? text.searchCalls : undefined
+}
+
 export function newGuardState(options: GuardOptions): GuardState {
   const { mode, agent } = options
-  const investigation =
-    options.task === "search"
-      ? text.searchCalls
-      : agent.investigation_calls ||
-        (options.task === undefined
-          ? 0
-          : (agent.task_calls[options.task] ?? 0)) ||
-        agent.default_calls ||
-        text.defaultInvestigationCalls
-  const answerCalls =
-    mode === "investigate"
-      ? investigation
-      : agent.investigation_calls || agent.chat_calls || text.defaultChatCalls
+  const callLimit = callLimitOf(options)
   const looping = agent.loop && mode === "investigate" && options.investigation
   return {
     mode,
-    calls: {
-      answer: answerCalls,
-      save: agent.save_calls || text.defaultSaveCalls,
-      suggest: agent.suggest_calls || text.defaultSuggestCalls,
-    },
+    ...(callLimit === undefined ? {} : { callLimit }),
     building: options.building,
-    saved: false,
     streak: null,
     rejectedTotal: 0,
     window: freshWindow(),
     lastGuard: "",
-    lastLimit: 0,
     churn: { changes: {}, inRow: 0 },
     reads: {},
     saves: [],
@@ -214,12 +210,8 @@ export function newGuardState(options: GuardOptions): GuardState {
       grounding: mode !== "suggest" && agent.grounding === "enforce",
     },
     ledger: [],
-    loop: looping
-      ? startLoop(
-          answerCalls,
-          agent.investigation_calls_max || text.defaultInvestigationCallsMax
-        )
-      : null,
+    results: noResults(),
+    loop: looping ? startLoop() : null,
     turn: freshTurn(""),
     counts: {
       nudges: 0,
@@ -321,17 +313,6 @@ export class Guard {
     return structuredClone(this.state)
   }
 
-  limit(): number {
-    const s = this.state
-    switch (s.mode) {
-      case "suggest":
-        return s.calls.suggest
-      case "investigate":
-        return s.loop?.limit ?? s.calls.answer
-    }
-    return this.answering() ? s.calls.answer : s.calls.save
-  }
-
   phase(name: string): StepPhase {
     return this.repairing() && this.phaseOf(name) === "save"
       ? "repair"
@@ -343,7 +324,7 @@ export class Guard {
     return loop === null ? "" : this.loopStage(loop)
   }
 
-  continueWith(extra: number): Growth | null {
+  continueRun(): void {
     const s = this.state
     s.window.stalled = 0
     s.window.noted = 0
@@ -353,21 +334,8 @@ export class Guard {
     s.streak = null
     s.concludeAsked = false
     s.concludeTold = false
-    if (extra <= 0 || s.mode !== "investigate") {
-      return null
-    }
-    const from = this.limit()
-    const to = s.window.calls + extra
-    if (s.loop !== null) {
-      s.loop.limit = to
-      s.loop.max = Math.max(s.loop.max, to)
-      s.loop.readSinceGrowth = false
-      s.loop.readsSinceGrowth = 0
-      s.loop.concludeSent = false
-      return { from, to, ceiling: s.loop.max, reads: 0, hypotheses: [] }
-    }
-    s.calls.answer = to
-    return { from, to, ceiling: to, reads: 0, hypotheses: [] }
+    s.nothingNew = false
+    s.results = noResults()
   }
 
   concludeNow(): boolean {
@@ -380,9 +348,7 @@ export class Guard {
   }
 
   private loopStage(loop: Loop): Stage {
-    return this.state.concludeAsked === true
-      ? "conclude"
-      : stageOf(loop, this.state.window.calls)
+    return this.state.concludeAsked === true ? "conclude" : stageOf(loop)
   }
 
   usage(): GuardUsage {
@@ -395,9 +361,6 @@ export class Guard {
       repair_rounds: s.counts.repairs,
     }
     if (s.loop !== null) {
-      usage.call_limit = s.loop.limit
-      usage.call_ceiling = s.loop.max
-      usage.calls_used = s.window.calls
       const stage = this.loopStage(s.loop)
       usage.stage = stage
       const focus = focusOf(s.ledger, stage)
@@ -435,7 +398,6 @@ export class Guard {
     const loop = this.state.loop
     if (loop !== null) {
       loop.base = baseStage(ledger)
-      loop.candidates = ledger.map((h) => h.id)
     }
   }
 
@@ -479,9 +441,7 @@ export class Guard {
     const read = this.admitRead(call, adm)
     if (read.verdict !== "refuse") {
       s.turn.readsInFlight++
-      if (s.loop !== null) {
-        s.turn.reads++
-      }
+      s.turn.reads++
     }
     return read
   }
@@ -523,6 +483,8 @@ export class Guard {
       case "write":
         if (result.isError) {
           this.forget(call)
+        } else {
+          s.turn.foundNew = true
         }
         return {}
       case "ledger":
@@ -530,10 +492,8 @@ export class Guard {
           s.turn.ledgerSentBack = true
           return {}
         }
-        {
-          const growth = this.noteLedger(ledgerOf(call.input))
-          return growth === null ? {} : { growth }
-        }
+        this.noteLedger(ledgerOf(call.input))
+        return {}
       case "save":
         return this.settleSave(call.name, result)
     }
@@ -551,7 +511,7 @@ export class Guard {
         stageStep: "",
         notes: [],
         stop: {
-          failure: this.atCeiling() ? "call_ceiling" : "no_progress",
+          failure: s.nothingNew ? "nothing_new" : "no_progress",
           step: this.stalledReason(),
           message: "",
         },
@@ -565,7 +525,15 @@ export class Guard {
       }
     }
     nudge = this.loopNudge(nudge)
-    const stop = this.rejectionStop()
+    const results = this.results()
+    noteTurn(results, s.turn)
+    const reading = readingNudge(results, s, nudge)
+    if (reading !== "") {
+      s.counts.nudges++
+      nudge = reading
+    }
+    const stop =
+      this.rejectionStop() ?? this.fruitlessStop(results.fruitlessTurns)
     if (stop !== undefined) {
       return {
         nudge,
@@ -579,8 +547,12 @@ export class Guard {
     let stageStep = stageLine === "" ? "" : this.stageChange()
     if (s.concludeAsked === true && s.concludeTold !== true) {
       s.concludeTold = true
-      nudge = text.messageConcludeAsked
-      stageStep = text.stepConcludeAsked
+      nudge = s.nothingNew
+        ? text.messageFruitlessConclude
+        : text.messageConcludeAsked
+      stageStep = s.nothingNew
+        ? text.stepFruitlessConclude
+        : text.stepConcludeAsked
       if (s.loop !== null) {
         s.loop.shown = "conclude"
         s.loop.concludeSent = true
@@ -594,9 +566,22 @@ export class Guard {
     }
   }
 
-  private answering(): boolean {
+  private results(): Results {
+    return (this.state.results ??= noResults())
+  }
+
+  private fruitlessStop(turns: number): Stop | undefined {
     const s = this.state
-    return s.mode === "create" && !s.building && !s.saved
+    if (turns < text.maxFruitlessTurns || s.callLimit !== undefined) {
+      return undefined
+    }
+    if (s.mode === "investigate" && !s.building) {
+      if (this.concludeNow()) {
+        s.nothingNew = true
+      }
+      return undefined
+    }
+    return { failure: "nothing_new", step: text.stepFruitlessStop, message: "" }
   }
 
   private repairing(): boolean {
@@ -604,12 +589,8 @@ export class Guard {
     return streak !== null && streak.kind !== "restricted"
   }
 
-  private rule(name: text.GuardName, calls = this.limit()): text.Rule {
-    return text.ruleOf(
-      name,
-      calls === 0 ? this.limit() : calls,
-      this.answering()
-    )
+  private rule(name: text.GuardName): text.Rule {
+    return text.ruleOf(name, this.state.callLimit ?? 0)
   }
 
   private readRefusal(hasSave: boolean): text.GuardName | "" {
@@ -618,38 +599,27 @@ export class Guard {
       return ""
     }
     if (s.concludeAsked === true && s.mode === "investigate") {
-      return "conclude_now"
+      return s.nothingNew ? "nothing_new" : "conclude_now"
     }
-    if (s.window.calls < this.limit()) {
+    if (s.callLimit === undefined || s.window.calls < s.callLimit) {
       return ""
     }
-    switch (s.mode) {
-      case "suggest":
-        return "propose_now"
-      case "investigate":
-        return "finding_now"
-    }
-    return "save_now"
+    return s.mode === "suggest" ? "propose_now" : "finding_now"
   }
 
   private nudge(): string {
     const s = this.state
-    if (s.window.calls !== this.limit() - 1) {
+    if (s.callLimit === undefined || s.window.calls !== s.callLimit - 1) {
       return ""
     }
-    switch (s.mode) {
-      case "suggest":
-        return text.messageProposeNext
-      case "investigate":
-        return text.messageFindingNext
-    }
-    return this.answering() ? text.messageAnswerNext : text.messageSaveNext
+    return s.mode === "suggest"
+      ? text.messageProposeNext
+      : text.messageFindingNext
   }
 
   private refuse(call: Call, adm: Admission, name: text.GuardName): Admission {
     const s = this.state
     s.lastGuard = name
-    s.lastLimit = this.limit()
     const rule = this.rule(name)
     return {
       ...adm,
@@ -823,7 +793,7 @@ export class Guard {
     finding: answer.Finding
   ): answer.Fault | undefined {
     const s = this.state
-    if (call.unclosed && s.window.calls < this.limit()) {
+    if (call.unclosed) {
       s.counts.nudges++
       return {
         model: call.unclosed,
@@ -855,23 +825,25 @@ export class Guard {
     return out
   }
 
-  private noteLedger(next: Hypothesis[]): Growth | null {
+  private noteLedger(next: Hypothesis[]): void {
     const s = this.state
-    let growth: Growth | null = null
+    const changed = !sameLedger(s.ledger, next)
+    s.turn.foundNew ||= changed
     if (s.loop !== null) {
-      const noted = noteLedger(s.loop, s.ledger, next)
-      s.turn.ledgerChanged ||= noted.changed
-      growth = noted.growth
+      s.loop.base = baseStage(next)
+      s.turn.ledgerChanged ||= changed
     }
     s.ledger = next
-    return growth
   }
 
   private settleRead(call: Call, adm: Admission, result: CallResult): void {
     const s = this.state
     const phase = this.phaseOf(call.name)
-    if (s.loop !== null && !result.isError) {
-      noteRead(s.loop)
+    if (
+      !result.isError &&
+      bringsNew(this.results(), call.name, result.content)
+    ) {
+      s.turn.foundNew = true
     }
     if (phase !== "lint") {
       this.noteChecked(call, result)
@@ -957,7 +929,6 @@ export class Guard {
     let settled: Settled = {}
     switch (outcome.as) {
       case "saved":
-        s.saved = true
         s.window = freshWindow()
         break
       case "finding":
@@ -1025,23 +996,13 @@ export class Guard {
     )
   }
 
-  private atCeiling(): boolean {
-    const s = this.state
-    return (
-      s.loop !== null &&
-      s.loop.limit >= s.loop.max &&
-      s.lastGuard === "finding_now" &&
-      !(s.window.noted > 0 && s.window.noted === s.window.stalled)
-    )
-  }
-
   private stalledReason(): string {
     const s = this.state
     if (s.window.noted > 0 && s.window.noted === s.window.stalled) {
       return `Stopped: ${text.maxStalledTurns} turns in a row only updated the hypotheses`
     }
     if (s.lastGuard !== "") {
-      return this.rule(s.lastGuard, s.lastLimit).stopped
+      return this.rule(s.lastGuard).stopped
     }
     return `Stopped: ${text.maxStalledTurns} turns in a row had every call refused`
   }
@@ -1054,7 +1015,6 @@ export class Guard {
     }
     if (s.turn.ledgerChanged) {
       loop.quietTurns = 0
-      loop.reminded = false
     } else if (s.turn.reads > 0) {
       loop.quietTurns++
     } else {
@@ -1070,12 +1030,8 @@ export class Guard {
       loop.concludeSent = true
       return text.messageConclude
     }
-    if (
-      loop.base !== "" &&
-      loop.quietTurns >= text.quietTurnsToNudge &&
-      !loop.reminded
-    ) {
-      loop.reminded = true
+    if (loop.base !== "" && loop.quietTurns >= text.quietTurnsToNudge) {
+      loop.quietTurns = 0
       return text.messageReminder
     }
     return ""
@@ -1111,7 +1067,7 @@ export class Guard {
     if (s.loop === null || s.turn.progress) {
       return ""
     }
-    return `Stage: ${this.stage()}. Model call ${s.window.calls} of ${s.loop.limit}.`
+    return `Stage: ${this.stage()}.`
   }
 
   private stageChange(): string {

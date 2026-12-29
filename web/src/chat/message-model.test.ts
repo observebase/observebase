@@ -19,7 +19,6 @@ import {
   outcomeWord,
   repliesText,
   runKindWord,
-  stepLine,
 } from "./message-model"
 
 type ContextRef = components["schemas"]["ContextRef"]
@@ -98,13 +97,6 @@ describe("digestMood and outcomeWord", () => {
       proposal: { title: "Add a panel" },
     })
     expect(digestMood(shown)).toBe("proposal")
-  })
-})
-
-describe("stepLine", () => {
-  it("adds the call limit when the run has one", () => {
-    expect(stepLine(3, 12)).toBe("step 3 of about 12")
-    expect(stepLine(3, undefined)).toBe("step 3")
   })
 })
 

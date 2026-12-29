@@ -41,7 +41,7 @@ func (s *Service) check(ctx context.Context, by auth.Principal, in Input, self p
 	if err != nil {
 		return err
 	}
-	if err := s.checkAll(ctx, by, &checked, true, true, true); err != nil {
+	if err := s.checkAll(ctx, by, &checked, checks{scope: true, tools: true, choice: true, price: true}); err != nil {
 		return err
 	}
 	if err := s.checkTellOf(ctx, self, checked); err != nil {

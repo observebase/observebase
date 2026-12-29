@@ -38,8 +38,8 @@ type Definition struct {
 	TellTeamIDs    []string            `json:"tell_team_ids"`
 	Model          *string             `json:"model"`
 	Effort         *string             `json:"effort"`
-	CostCapUSD     float64             `json:"cost_cap_usd"`
-	MonthlyCapUSD  float64             `json:"monthly_cap_usd"`
+	CostCapUSD     *float64            `json:"cost_cap_usd"`
+	MonthlyCapUSD  *float64            `json:"monthly_cap_usd"`
 	Triggers       []TriggerDefinition `json:"triggers"`
 	A2A            *a2aJSON            `json:"a2a"`
 }
@@ -69,8 +69,8 @@ func (s snapshot) definition() Definition {
 		TellTeamIDs:    nonNil(uuidStrings(a.TellTeamIds)),
 		Model:          textPtr(a.Model),
 		Effort:         textPtr(a.Effort),
-		CostCapUSD:     a.CostCapUsd,
-		MonthlyCapUSD:  a.MonthlyCapUsd,
+		CostCapUSD:     floatPtr(a.CostCapUsd),
+		MonthlyCapUSD:  floatPtr(a.MonthlyCapUsd),
 		Triggers:       make([]TriggerDefinition, len(s.triggers)),
 		A2A:            a2aJSONOf(a2aOf(a)),
 	}
@@ -325,8 +325,8 @@ func (d Definition) input() (Input, error) {
 		Tools:          d.Tools,
 		Model:          &model,
 		Effort:         &effort,
-		CostCapUSD:     &d.CostCapUSD,
-		MonthlyCapUSD:  &d.MonthlyCapUSD,
+		CostCapUSD:     LimitOf(d.CostCapUSD),
+		MonthlyCapUSD:  LimitOf(d.MonthlyCapUSD),
 		Triggers:       make([]TriggerInput, len(d.Triggers)),
 	}
 	var err error

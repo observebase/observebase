@@ -2056,7 +2056,7 @@ components:
         monthly_cap_usd:
           type: number
           nullable: true
-          description: The monthly budget of a custom or A2A agent.
+          description: The monthly budget of a custom or A2A agent. Null when it has none.
         triggers:
           type: array
           maxItems: 3
@@ -8021,7 +8021,7 @@ components:
       type: object
       additionalProperties: false
       required: [from, to, ceiling]
-      description: Set on a `stage` step where an investigation's call limit grew.
+      description: Set on a `stage` step where an agent that limits its own model calls raised the limit.
       properties:
         from:
           type: integer
@@ -8160,11 +8160,11 @@ components:
         call_limit:
           type: integer
           minimum: 1
-          description: The investigation's model-call limit, after any growth.
+          description: The model-call limit the agent set itself. Not set by the built-in agent.
         call_ceiling:
           type: integer
           minimum: 1
-          description: The most the call limit can grow to.
+          description: The most `call_limit` can grow to.
         calls_used:
           type: integer
           minimum: 0
@@ -8603,7 +8603,6 @@ components:
         - redacted
         - continues_id
         - continue_note
-        - extra_calls
         - continued_by
         - retried_by
         - proposal_id
@@ -8859,11 +8858,6 @@ components:
           type: string
           nullable: true
           description: The note given when continuing a stopped run.
-        extra_calls:
-          type: integer
-          minimum: 0
-          maximum: 20
-          description: Extra model calls given when the run continues a stopped investigation; 0 otherwise.
         continued_by:
           type: string
           format: uuid
@@ -10134,13 +10128,6 @@ components:
           nullable: true
           maxLength: 4000
           description: An instruction for the continued run. Follows the text rules.
-        extra_calls:
-          type: integer
-          minimum: 1
-          maximum: 20
-          description: >-
-            For an investigation only: model calls to add to the ones already used; 20 by default.
-            A build answers 400 `invalid_request`.
     ResumeRunRequest:
       type: object
       additionalProperties: false
@@ -10200,7 +10187,7 @@ components:
             - `no_build`: the run left no build.
             - `kept`: the build was saved as a version.
             - `continued`, `retried`: another run already did it.
-            - `investigation`: it continues only after it stopped at its call or cost limit.
+            - `investigation`: it continues only after it stopped at a limit.
             - `not_investigation`: only an investigation can conclude, and only an investigation or a chat question without a build can resume.
             - `failure_code`: this failure can't be resumed.
             - `no_calls`: nothing to resume, so retry.
@@ -11235,18 +11222,21 @@ components:
           description: Always `manual`.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
-          description: The most one run can cost. The server's own limit still applies.
+          description: The most one run can cost. Null for no limit. The server's own limit still applies.
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
           description: >-
-            The most the runs can cost in a UTC month.
-            At the cap the agent is `paused_budget` until the month turns or the cap is raised.
+            What the runs can cost in a UTC month. Null for no budget.
+            Once it is spent the agent is `paused_budget` and starts no run until the month turns or the budget is raised or turned off.
+            A run that has started finishes, so the month can cost more than this.
             The workspace's daily limit still applies.
         spent_this_month_usd:
           type: number
@@ -11522,8 +11512,10 @@ components:
           nullable: true
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
         a2a:
           $ref: "#/components/schemas/CustomAgentA2A"
         triggers:
@@ -11698,16 +11690,18 @@ components:
           description: An effort that model takes.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
-          description: Default 1. It may not exceed `monthly_cap_usd`.
+          description: Null, the default, for no limit. It may not exceed `monthly_cap_usd`.
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
-          description: Default 50.
+          description: 50 when left out. Null for no budget.
         triggers:
           type: array
           maxItems: 20
@@ -11769,15 +11763,17 @@ components:
           description: An empty string clears the effort.
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
         monthly_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 100000
-          description: Raising it above the month's spend lets a `paused_budget` agent run again at once.
+          description: Null turns the budget off. That, or raising it above the month's spend, lets a `paused_budget` agent run again at once.
         card_url:
           type: string
           maxLength: 2048
@@ -12215,6 +12211,7 @@ components:
             type: string
         cost_cap_usd:
           type: number
+          nullable: true
           minimum: 0
           exclusiveMinimum: true
           maximum: 10000
@@ -12283,6 +12280,7 @@ components:
           nullable: true
         upper_bound_spend_usd:
           type: number
+          nullable: true
     ServiceOwner:
       type: object
       additionalProperties: false
@@ -15416,8 +15414,10 @@ components:
             $ref: "#/components/schemas/CreateCustomAgentTriggerRequest"
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
     CustomAgentChangeRow:
       type: object
       additionalProperties: false
@@ -15569,8 +15569,10 @@ components:
             $ref: "#/components/schemas/CreateCustomAgentTriggerRequest"
         cost_cap_usd:
           type: number
+          nullable: true
         monthly_cap_usd:
           type: number
+          nullable: true
         acts_as:
           type: object
           additionalProperties: false

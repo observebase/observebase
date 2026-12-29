@@ -42,12 +42,14 @@ import { RunNowButton } from "./run-now-button"
 import { AgentHistory } from "./agent-history"
 import { AgentDeleted } from "./agent-deleted"
 import { CustomAgentGate } from "./custom-agent-gate"
+import { spentShare } from "@/agents/agent-rows"
+
 import { DeleteAgentMenu } from "./delete-agent"
 import { Card, CardRow, Muted, Section } from "./section"
 import {
-  budgetText,
   mayDo,
   monthText,
+  runLimitText,
   customAgentLink,
   CustomAgentStatus,
 } from "./state"
@@ -247,10 +249,10 @@ function Setup({
   const tell = [...agent.tell.users, ...agent.tell.teams].map(
     (p) => p.name || "Unavailable"
   )
-  const spentShare = Math.min(
-    100,
-    Math.round((agent.spent_this_month_usd / agent.monthly_cap_usd) * 100)
-  )
+  const spentPart =
+    agent.monthly_cap_usd === null
+      ? null
+      : spentShare(agent.spent_this_month_usd, agent.monthly_cap_usd)
   return (
     <div className="flex flex-col gap-4">
       <TriggersCard agent={agent} onEdit={onEditTrigger} />
@@ -277,7 +279,7 @@ function Setup({
         </CardRow>
         <CardRow label="Model">{modelText(agent)}</CardRow>
         <CardRow label="Budget">
-          <span>{budgetText(agent.cost_cap_usd)}</span>
+          <span>{runLimitText(agent.cost_cap_usd)}</span>
           <span aria-hidden="true" className="text-muted-foreground">
             ·
           </span>
@@ -285,15 +287,17 @@ function Setup({
             <span className="text-xs whitespace-nowrap">
               {monthText(agent.spent_this_month_usd, agent.monthly_cap_usd)}
             </span>
-            <span
-              aria-hidden="true"
-              className="h-1 overflow-hidden rounded-full bg-muted"
-            >
+            {spentPart === null ? null : (
               <span
-                className="block h-full bg-primary"
-                style={{ width: `${spentShare}%` }}
-              />
-            </span>
+                aria-hidden="true"
+                className="h-1 overflow-hidden rounded-full bg-muted"
+              >
+                <span
+                  className="block h-full bg-primary"
+                  style={{ width: `${spentPart}%` }}
+                />
+              </span>
+            )}
           </span>
         </CardRow>
         <CardRow label="Writes to">

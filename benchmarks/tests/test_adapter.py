@@ -30,18 +30,13 @@ def test_the_ledger_sums_every_recorded_trial_and_refuses_room_at_the_cap(tmp_pa
     [
         (
             {},
-            {"investigation_calls": None, "investigation_loop": True, "investigation_calls_max": 40, "finding_grounding": "enforce", "investigation_brief": "on", "code_mode": None},
-            {"investigation_calls": "server default", "code_mode": "server default"},
+            {"investigation_loop": True, "finding_grounding": "enforce", "investigation_brief": "on", "code_mode": None},
+            {"code_mode": "server default"},
         ),
         (
-            {"investigation_calls": 50, "investigation_loop": False, "finding_grounding": "off", "investigation_brief": "off", "code_mode": False},
-            {"investigation_calls": 50, "investigation_loop": False, "investigation_calls_max": 50, "finding_grounding": "off", "investigation_brief": "off", "code_mode": False},
-            {"investigation_calls": 50, "code_mode": False},
-        ),
-        (
-            {"investigation_calls": 20, "investigation_calls_max": 30, "code_mode": True},
-            {"investigation_calls": 20, "investigation_loop": True, "investigation_calls_max": 30, "finding_grounding": "enforce", "investigation_brief": "on", "code_mode": True},
-            {"investigation_calls": 20, "code_mode": True},
+            {"investigation_loop": False, "finding_grounding": "off", "investigation_brief": "off", "code_mode": False},
+            {"investigation_loop": False, "finding_grounding": "off", "investigation_brief": "off", "code_mode": False},
+            {"code_mode": False},
         ),
     ],
 )
@@ -51,34 +46,18 @@ def test_loop_options_always_send_the_loop_settings_and_record_what_was_not_sent
     assert options.recorded_loop_settings() == {**sent, **recorded}
 
 
-@pytest.mark.parametrize(
-    ("given", "message"),
-    [
-        ({"investigation_calls": 30, "investigation_calls_max": 20}, r"below the investigation calls \(30\)"),
-        ({"investigation_calls_max": 5}, "greater than or equal to 6"),
-        ({"investigation_calls": 5}, "greater than or equal to 6"),
-        ({"finding_grounding": "report"}, "finding_grounding"),
-    ],
-)
-def test_loop_options_refuse_a_ceiling_below_the_calls_or_values_out_of_range(given, message):
-    with pytest.raises(ValueError, match=message):
-        LoopOptions(**given)
-
-
-def test_a_ceiling_without_a_call_limit_may_be_as_low_as_the_server_takes():
-    assert LoopOptions(investigation_calls_max=6).server_settings()["investigation_calls_max"] == 6
+def test_loop_options_refuse_a_grounding_the_server_does_not_have():
+    with pytest.raises(ValueError, match="finding_grounding"):
+        LoopOptions(finding_grounding="report")
 
 
 def test_loop_option_notes_say_what_was_sent_and_where_it_came_from():
-    defaults, given = LoopOptions(), LoopOptions(investigation_calls=16, finding_grounding="off", code_mode=True)
+    defaults, given = LoopOptions(), LoopOptions(finding_grounding="off", code_mode=True)
     assert defaults.grounding_note().startswith("finding grounding: enforce (the adapter's default)")
     assert given.grounding_note().startswith("finding grounding: off (as given)")
     assert defaults.code_mode_note() == "code mode: server default, not sent, so the agent has no run_code"
     assert given.code_mode_note().startswith("code mode: true (as given)")
-    assert defaults.loop_note().startswith(
-        "investigation loop: true, calls max 40, calls server default, by task type, preflight sweep: on"
-    )
-    assert given.loop_note().startswith("investigation loop: true, calls max 40, calls 16, preflight sweep: on")
+    assert defaults.loop_note() == "investigation loop: true, preflight sweep: on"
 
 
 def test_run_options_take_the_spend_cap_and_its_ledger_together(tmp_path: Path):

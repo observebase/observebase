@@ -164,8 +164,14 @@ describe("claims", () => {
 
   it.each([
     [0, null],
-    [1, "1 read was refused at the call limit, so counts may be partial."],
-    [3, "3 reads were refused at the call limit, so counts may be partial."],
+    [
+      1,
+      "1 read was refused before the answer was saved, so counts may be partial.",
+    ],
+    [
+      3,
+      "3 reads were refused before the answer was saved, so counts may be partial.",
+    ],
   ])("words %i refused reads", (count, text) => {
     expect(refusedText(count)).toBe(text)
   })

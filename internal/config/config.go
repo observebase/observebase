@@ -32,8 +32,6 @@ type LogFormat string
 const (
 	groundingOff     = "off"
 	groundingEnforce = "enforce"
-
-	defaultInvestigationCallsMax = 40
 )
 
 const (
@@ -112,9 +110,6 @@ const (
 	defaultAgentWorkers = 8
 	minAgentWorkers     = 1
 	maxAgentWorkers     = 64
-
-	minAgentInvestigationCalls = 6
-	maxAgentInvestigationCalls = 60
 
 	minSecretKeyBytes = 32
 )
@@ -197,9 +192,7 @@ const (
 	envAgentRunTimeout         = "OBSERVEBASE_AGENT_RUN_TIMEOUT"
 	envAgentSessionRenewKiB    = "OBSERVEBASE_AGENT_SESSION_RENEW_KIB"
 	envAgentWorkers            = "OBSERVEBASE_AGENT_WORKERS"
-	envAgentInvestigationCalls = "OBSERVEBASE_AGENT_INVESTIGATION_CALLS"
 	envAgentInvestigationLoop  = "OBSERVEBASE_AGENT_INVESTIGATION_LOOP"
-	envAgentInvestigationMax   = "OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX"
 	envAgentFindingGrounding   = "OBSERVEBASE_AGENT_FINDING_GROUNDING"
 	envAgentInvestigationBrief = "OBSERVEBASE_AGENT_INVESTIGATION_BRIEF"
 	envAgentRunMaxCostUSD      = "OBSERVEBASE_AGENT_RUN_MAX_COST_USD"
@@ -251,13 +244,10 @@ type LLM struct {
 type Agent struct {
 	SessionRenewBytes  int
 	Workers            int
-	InvestigationCalls int
 	InvestigationLoop  bool
-
-	InvestigationCallsMax int
-	FindingGrounding      string
-	InvestigationBrief    bool
-	CodeMode              bool
+	FindingGrounding   string
+	InvestigationBrief bool
+	CodeMode           bool
 }
 
 type Config struct {
@@ -938,7 +928,6 @@ func loadAgent(lookup func(string) (string, bool), cfg *Config) []error {
 			cfg.Agent.Workers = n
 		}
 	}
-	errs = append(errs, loadInvestigationCalls(lookup, cfg)...)
 	mode, err := groundingMode(get(lookup, envAgentFindingGrounding))
 	if err != nil {
 		errs = append(errs, fmt.Errorf("%s: %w", envAgentFindingGrounding, err))
@@ -961,29 +950,6 @@ func groundingMode(raw string) (string, error) {
 		return raw, nil
 	}
 	return groundingOff, fmt.Errorf("must be off or enforce, got %q", raw)
-}
-
-func loadInvestigationCalls(lookup func(string) (string, bool), cfg *Config) []error {
-	var errs []error
-	if v := get(lookup, envAgentInvestigationCalls); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < minAgentInvestigationCalls || n > maxAgentInvestigationCalls {
-			errs = append(errs, fmt.Errorf("%s: must be a whole number from %d to %d, got %q", envAgentInvestigationCalls, minAgentInvestigationCalls, maxAgentInvestigationCalls, v))
-		} else {
-			cfg.Agent.InvestigationCalls = n
-		}
-	}
-	cfg.Agent.InvestigationCallsMax = max(defaultInvestigationCallsMax, cfg.Agent.InvestigationCalls)
-	if v := get(lookup, envAgentInvestigationMax); v != "" {
-		floor := max(minAgentInvestigationCalls, cfg.Agent.InvestigationCalls)
-		n, err := strconv.Atoi(v)
-		if err != nil || n < floor || n > maxAgentInvestigationCalls {
-			errs = append(errs, fmt.Errorf("%s: must be a whole number from %d, and not below %s, to %d, got %q", envAgentInvestigationMax, floor, envAgentInvestigationCalls, maxAgentInvestigationCalls, v))
-		} else {
-			cfg.Agent.InvestigationCallsMax = n
-		}
-	}
-	return errs
 }
 
 func loadEffort(lookup func(string) (string, bool), llm *LLM) error {

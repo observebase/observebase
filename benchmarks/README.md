@@ -171,7 +171,7 @@ docker ps -aq --filter label=observebase-bench | xargs -r docker rm -f
 Pass a Harbor option as `--ak NAME=VALUE`, and a SREGym option as a flag in the registry command, such as `--llm-effort`.
 `run-o11y.sh` accepts only the options in its usage text, so call `harbor run` directly for the others.
 
-The most useful options are `server_image`, `llm_effort`, `investigation_calls`, `code_mode`, and `wall_timeout_sec`.
+The most useful options are `server_image`, `llm_effort`, `code_mode`, and `wall_timeout_sec`.
 ORCA-bench also has `code_context=off`, which hides the source code from Observer.
 The `Options` class of each adapter lists them all.
 

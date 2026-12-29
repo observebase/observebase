@@ -73,7 +73,7 @@ func (f failingRuns) Conclude(context.Context, pgtype.UUID, auth.Principal) (rev
 	return revisions.Run{}, f.err
 }
 
-func (f failingRuns) ContinueWith(context.Context, pgtype.UUID, auth.Principal, string, int) (revisions.Run, error) {
+func (f failingRuns) Continue(context.Context, pgtype.UUID, auth.Principal, string) (revisions.Run, error) {
 	return revisions.Run{}, f.err
 }
 

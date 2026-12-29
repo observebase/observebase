@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -30,19 +29,13 @@ type ModelSettings struct {
 }
 
 type AgentSettings struct {
-	InvestigationCalls    int            `json:"investigation_calls"`
-	InvestigationCallsMax int            `json:"investigation_calls_max"`
-	DefaultCalls          int            `json:"default_calls"`
-	TaskCalls             map[string]int `json:"task_calls"`
-	ChatCalls             int            `json:"chat_calls"`
-	SaveCalls             int            `json:"save_calls"`
-	SuggestCalls          int            `json:"suggest_calls"`
-	Loop                  bool           `json:"loop"`
-	Grounding             string         `json:"grounding"`
-	BriefSweep            bool           `json:"brief_sweep"`
-	SessionRenewBytes     int            `json:"session_renew_bytes"`
-	MaxModelCalls         int            `json:"max_model_calls"`
-	CodeMode              bool           `json:"code_mode"`
+	SuggestCalls      int    `json:"suggest_calls"`
+	Loop              bool   `json:"loop"`
+	Grounding         string `json:"grounding"`
+	BriefSweep        bool   `json:"brief_sweep"`
+	SessionRenewBytes int    `json:"session_renew_bytes"`
+	MaxModelCalls     int    `json:"max_model_calls"`
+	CodeMode          bool   `json:"code_mode"`
 }
 
 func (s *Service) agentFor(c Claimer, workspace config.WorkspaceSettings) *AgentSettings {
@@ -50,7 +43,6 @@ func (s *Service) agentFor(c Claimer, workspace config.WorkspaceSettings) *Agent
 		return nil
 	}
 	kept := *s.agent
-	kept.TaskCalls = maps.Clone(s.agent.TaskCalls)
 	kept.MaxModelCalls = workspace.AgentRunMaxModelCalls
 	return &kept
 }

@@ -276,3 +276,29 @@ func TestOnlyAPersonsOwnRequestMayAsk(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAgentsCostLimitCountsWhatTheRunSpentBeforeItsAnswer(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, func(c *Config) { c.Prices = pricedPerToken(t) })
+	ada := w.user("Ada")
+	limited := func(req revisions.Request) revisions.Request {
+		req.CustomAgent = &revisions.AgentScope{CostCapUSD: 5}
+		return req
+	}
+	first := limited(w.claimed(ada, open("Why is checkout slow?")))
+	if stop, err := w.svc.NoteUsage(t.Context(), first, revisions.Usage{Model: "m1", InputTokens: 3}); stop || err != nil {
+		t.Fatalf("usage under the limit = %v, %v", stop, err)
+	}
+	w.waits(first, "saved words", environment("Environment"))
+	if _, err := w.runs.AnswerQuestions(t.Context(), w.id(first), ada, []revisions.QuestionAnswer{{Choices: []string{"Staging"}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	second := limited(w.claim())
+	if stop, err := w.svc.NoteUsage(t.Context(), second, revisions.Usage{Model: "m1", InputTokens: 1}); stop || err != nil {
+		t.Errorf("$4 of $5 = %v, %v; want the run to go on", stop, err)
+	}
+	if stop, err := w.svc.NoteUsage(t.Context(), second, revisions.Usage{Model: "m1", InputTokens: 2}); !stop || err != nil {
+		t.Errorf("$5 of $5 = %v, %v; want the run stopped", stop, err)
+	}
+}

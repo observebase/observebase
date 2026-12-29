@@ -2589,6 +2589,17 @@ func (q *Queries) RunInheritsReadRestricted(ctx context.Context, id pgtype.UUID)
 	return column_1, err
 }
 
+const runKeptASession = `-- name: RunKeptASession :one
+SELECT (session IS NOT NULL)::boolean FROM runs WHERE id = $1
+`
+
+func (q *Queries) RunKeptASession(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, runKeptASession, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const runOfFinding = `-- name: RunOfFinding :one
 SELECT f.run_id::uuid AS run_id FROM answers f WHERE f.id = $1
 `

@@ -13,7 +13,6 @@ import {
   outcomeWord,
   resumesAfter,
   runKindWord,
-  stepLine,
 } from "../message-model"
 
 export const queuedLineText = "Queued: starts when this step ends"
@@ -51,7 +50,7 @@ export function threadStatusLine(
     request !== undefined && isPaused(request)
       ? waitingWords(request.question)
       : request !== undefined && threadWorking(request)
-        ? stepLine(request.steps.length, request.usage?.call_limit)
+        ? `step ${request.steps.length}`
         : digestMood(digest) === "working"
           ? null
           : outcomeWord(digest)

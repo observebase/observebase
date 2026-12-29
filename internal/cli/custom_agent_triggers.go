@@ -86,7 +86,7 @@ type backtestBody struct {
 	Truncated     bool     `json:"truncated"`
 	NoData        bool     `json:"no_data"`
 	EstimatedUSD  *float64 `json:"estimated_spend_usd"`
-	UpperBoundUSD float64  `json:"upper_bound_spend_usd"`
+	UpperBoundUSD *float64 `json:"upper_bound_spend_usd"`
 }
 
 func (a *app) agentsTriggersCommand() *cobra.Command {
@@ -274,7 +274,7 @@ func (a *app) triggersWriteCommand(verb string) *cobra.Command {
 	addTriggerFlags(cmd, &a.triggerFlags, verb != "update")
 	if verb == "backtest" {
 		cmd.Flags().StringSliceVar(&a.triggerFlags.agentDatasources, "agent-datasource", nil, "without an id: a datasource uid the unsaved agent would read, comma separated or repeated")
-		cmd.Flags().Float64Var(&a.triggerFlags.budget, "budget", 0, "without an id: the unsaved agent's budget per run in US dollars, default 1")
+		cmd.Flags().Float64Var(&a.triggerFlags.budget, "budget", 0, "without an id: the unsaved agent's budget per run in US dollars, for the upper bound")
 		cmd.Flags().StringVar(&a.triggerFlags.window, "window", "", "how far back to replay, such as 24h, 7d or 30d; default 7d")
 	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error { return a.runTriggersWrite(cmd, args, verb) }
@@ -436,7 +436,7 @@ func printBacktest(out *output) func(backtestBody) error {
 			return nil
 		}
 		out.line("matched %d, would have woken the agent %d times since %s%s", b.Matching, b.WouldWake, when(b.From), truncatedNote(b.Truncated))
-		out.line("estimated model spend: %s  upper bound: $%.2f", money(b.EstimatedUSD), b.UpperBoundUSD)
+		out.line("estimated model spend: %s  upper bound: %s", money(b.EstimatedUSD), limitText(b.UpperBoundUSD))
 		return nil
 	}
 }

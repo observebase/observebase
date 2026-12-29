@@ -4,7 +4,7 @@
     {
       "name": "a ledger call is admitted past the limit while a read is refused",
       "source": "TestALedgerCallIsAdmittedPastTheLimitWhileAReadIsRefused",
-      "start": {"mode":"investigate","agent":{"investigation_calls":6},"window_calls":5},
+      "start": {"mode":"investigate","task":"search","window_calls":3},
       "steps": [
         {"turn":{"saves":0}},
         {"call":{"name":"note_hypotheses","input":{"hypotheses":[]}},"expect":{"verdict":"dispatch","phase":"ledger"}},
@@ -223,31 +223,21 @@
       "start": {"mode":"investigate","agent":{"loop":true},"investigation":false},
       "steps": [
         {"turn":{"saves":0}},
-        {"call":{"name":"save_answer","input":{"markdown":"Pool exhausted.","root_cause":{"component":"checkout","kind":"resource","summary":"The pool is full."}}},"expect":{"verdict":"dispatch"}},
-        {"check":{"usage":{"call_limit":null}}}
+        {"call":{"name":"save_answer","input":{"markdown":"Pool exhausted.","root_cause":{"component":"checkout","kind":"resource","summary":"The pool is full."}}},"expect":{"verdict":"dispatch"}}
       ]
     },
     {
       "name": "an unclosed candidate is sent back once and lets the next turn read",
       "source": "ledgerBehind",
-      "start": {"mode":"investigate","agent":{"investigation_calls":6,"loop":true},"window_calls":4},
+      "start": {"mode":"investigate","agent":{"loop":true}},
       "steps": [
         {"turn":{"saves":1}},
         {"call":{"name":"save_answer","input":{"markdown":"x"},"unclosed":"close c1 first"},"expect":{"verdict":"refuse","message":"close c1 first","step":"The answer was sent back for a fix: it concluded while a triage candidate was not accounted for"}},
         {"check":{"usage":{"nudges":1}}},
-        {"end_turn":{"stop":null,"nudge":"One more read at most, then call save_answer."}},
+        {"end_turn":{"stop":null,"nudge":""}},
         {"turn":{"saves":0}},
         {"call":{"name":"list_metrics","input":{"q":1}},"expect":{"verdict":"dispatch"}},
         {"end_turn":{}},
-        {"turn":{"saves":1}},
-        {"call":{"name":"save_answer","input":{"markdown":"x"},"unclosed":"close c1 first"},"expect":{"verdict":"dispatch"}}
-      ]
-    },
-    {
-      "name": "an unclosed candidate at the call limit is not sent back",
-      "source": "ledgerBehind",
-      "start": {"mode":"investigate","agent":{"investigation_calls":6,"loop":true},"window_calls":5},
-      "steps": [
         {"turn":{"saves":1}},
         {"call":{"name":"save_answer","input":{"markdown":"x"},"unclosed":"close c1 first"},"expect":{"verdict":"dispatch"}}
       ]

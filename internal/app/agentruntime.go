@@ -146,31 +146,16 @@ func (s *sidecarSetup) agentSettings(cfg config.Config) *claims.AgentSettings {
 	return agentSettingsOf(cfg.Agent)
 }
 
-const (
-	defaultInvestigationCalls = 30
-	defaultChatCalls          = 12
-	callsBeforeSave           = 6
-	callsBeforeProposal       = 12
-)
-
-func investigationCallsByTask() map[string]int {
-	return map[string]int{"measure": 16, "logs": 20, "traces": 20, "incident": 30, "inventory": 12, "explain": 12}
-}
+const callsBeforeProposal = 12
 
 func agentSettingsOf(a config.Agent) *claims.AgentSettings {
 	return &claims.AgentSettings{
-		InvestigationCalls:    a.InvestigationCalls,
-		InvestigationCallsMax: a.InvestigationCallsMax,
-		DefaultCalls:          defaultInvestigationCalls,
-		TaskCalls:             investigationCallsByTask(),
-		ChatCalls:             defaultChatCalls,
-		SaveCalls:             callsBeforeSave,
-		SuggestCalls:          callsBeforeProposal,
-		Loop:                  a.InvestigationLoop,
-		Grounding:             a.FindingGrounding,
-		BriefSweep:            a.InvestigationBrief,
-		SessionRenewBytes:     a.SessionRenewBytes,
-		CodeMode:              a.CodeMode,
+		SuggestCalls:      callsBeforeProposal,
+		Loop:              a.InvestigationLoop,
+		Grounding:         a.FindingGrounding,
+		BriefSweep:        a.InvestigationBrief,
+		SessionRenewBytes: a.SessionRenewBytes,
+		CodeMode:          a.CodeMode,
 	}
 }
 

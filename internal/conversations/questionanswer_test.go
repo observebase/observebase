@@ -11,6 +11,7 @@ import (
 
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/revisions"
+	"github.com/observebase/observebase/internal/studio"
 )
 
 var answeredAloud = regexp.MustCompile(`\n\nada answered on \d{1,2} \w+ \d{4} at \d{2}:\d{2} UTC:\n> eu-west$`)
@@ -161,5 +162,68 @@ func TestAReplyOfTheAskerInACommentThreadAnswersTheQuestion(t *testing.T) {
 	got := w.reply(t, "ada", thread, `{"body":"us-east"}`)
 	if got.Message.Run == nil || got.Message.Run.ID != run.String() || w.replyOf(t, run.String()) != "queued|answered|us-east" {
 		t.Errorf("the reply = %+v, the run is %s", got.Message, w.replyOf(t, run.String()))
+	}
+}
+
+func (w *world) customAgentAsks(t *testing.T) (agent pgtype.UUID, chat, run string) {
+	t.Helper()
+	ada := w.user(t, "Ada", auth.RoleEditor)
+	agent, _ = w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Watcher"))
+	w.exec(t, `UPDATE agents SET monthly_cap_usd = 2 WHERE id = $1`, agent)
+	chat = w.ownAgentChat(t, "Ada", agent)
+	run = w.postTo(t, "Ada", chat, `{"body":"What moved overnight?"}`, http.StatusCreated).Run.ID
+	w.runAsks(t, id(t, run))
+	return agent, chat, run
+}
+
+func (w *world) agentState(t *testing.T, agent pgtype.UUID) string {
+	t.Helper()
+	return w.text(t, `SELECT state FROM agents WHERE id = $1`, agent)
+}
+
+func (w *world) answerAsAda(t *testing.T, chat, run string) {
+	t.Helper()
+	if answer := w.postTo(t, "Ada", chat, `{"body":"eu-west"}`, http.StatusCreated); answer.Run == nil || answer.Run.ID != run {
+		t.Fatalf("the answer = %+v, want it to continue the run", answer)
+	}
+}
+
+func TestARunThatWaitedForAnAnswerGoesOnAfterTheMonthlyBudgetWasSpent(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	agent, chat, run := w.customAgentAsks(t)
+	w.exec(t, `UPDATE runs SET session = '{"attempt":1,"live":{"cost_usd":3,"model_calls":2}}' WHERE id = $1`, run)
+	if err := w.custom.EnforceBudgets(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.agentState(t, agent); got != string(studio.StatePausedBudget) {
+		t.Fatalf("the agent is %s while its run waits, want %s", got, studio.StatePausedBudget)
+	}
+
+	w.answerAsAda(t, chat, run)
+	if err := w.custom.EnforceBudgets(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.agentState(t, agent); got != string(studio.StatePausedBudget) {
+		t.Errorf("the agent is %s once the run is answered, want what the run spent to count still", got)
+	}
+	claimed, found, err := w.queue.Claim(t.Context(), revisions.Claimant{Kind: revisions.AssignBuiltin})
+	if err != nil || !found || claimed.Request.ID != run {
+		t.Fatalf("claimed %+v, %v, %v; want the answered run", claimed.Request, found, err)
+	}
+}
+
+func TestARunThatWaitedForAnAnswerEndsWhenItsAgentWasPaused(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	agent, chat, run := w.customAgentAsks(t)
+	w.exec(t, `UPDATE agents SET state = 'paused' WHERE id = $1`, agent)
+
+	w.answerAsAda(t, chat, run)
+	if claimed, found, err := w.queue.Claim(t.Context(), revisions.Claimant{Kind: revisions.AssignBuiltin}); err != nil || found {
+		t.Fatalf("claimed %+v, %v; want no run of a paused agent", claimed.Request, err)
+	}
+	if got := w.text(t, `SELECT state || '|' || failure_code || '|' || error FROM runs WHERE id = $1`, run); got != "failed|requester_forbidden|Watcher is paused, so this run ended" {
+		t.Errorf("the run = %q", got)
 	}
 }

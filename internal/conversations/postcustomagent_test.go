@@ -26,15 +26,15 @@ func (w *world) wantPickedRun(t *testing.T, run string, agent pgtype.UUID, write
 	}
 }
 
-func (w *world) heldByCustomAgent(t *testing.T, agent pgtype.UUID) float64 {
+func (w *world) runsBilledTo(t *testing.T, agent pgtype.UUID) string {
 	t.Helper()
-	return w.spendOfCustomAgent(t, agent).HeldUsd
+	return w.text(t, `SELECT count(*)::text FROM runs WHERE agent_id = $1`, agent)
 }
 
 func (w *world) spendOfCustomAgent(t *testing.T, agent pgtype.UUID) dbsqlc.CustomAgentSpendSinceRow {
 	t.Helper()
 	since := pgtype.Timestamptz{Time: time.Now().Add(-24 * time.Hour), Valid: true}
-	rows, err := w.db.Queries().CustomAgentSpendSince(t.Context(), dbsqlc.CustomAgentSpendSinceParams{AgentIds: []pgtype.UUID{agent}, Since: since, CreatedSince: since})
+	rows, err := w.db.Queries().CustomAgentSpendSince(t.Context(), dbsqlc.CustomAgentSpendSinceParams{AgentIds: []pgtype.UUID{agent}, Since: since})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("spend of the custom agent = %v, %v", rows, err)
 	}
@@ -68,12 +68,12 @@ func TestACustomAgentPickedForAMessageOrSetAsResponderAnswersAsTheWriterAndIsBil
 	}
 	w.wantPickedRun(t, byResponder.Run.ID, saved, ed)
 
-	if held := w.heldByCustomAgent(t, saved); held != 2 {
-		t.Errorf("the custom agent's budget holds %v for two questions with a cap of 1 each, want 2", held)
+	if billed := w.runsBilledTo(t, saved); billed != "2" {
+		t.Errorf("%s runs are billed to the custom agent after two questions, want 2", billed)
 	}
 	w.exec(t, `UPDATE runs SET agent_id = $1::uuid, input = jsonb_build_object('scope', jsonb_build_object('agent', jsonb_build_object('id', $1::uuid::text, 'name', 'Watcher', 'tools', '[]'::jsonb, 'cost_cap_usd', 0.5))) WHERE id = $2`, saved, first.ID)
-	if held := w.heldByCustomAgent(t, saved); held != 2.5 {
-		t.Errorf("two questions and a scheduled run hold %v, want 2.5", held)
+	if billed := w.runsBilledTo(t, saved); billed != "3" {
+		t.Errorf("%s runs are billed to the custom agent after two questions and a scheduled run, want 3", billed)
 	}
 }
 

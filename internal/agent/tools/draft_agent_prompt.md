@@ -28,6 +28,6 @@ The draft:
   - A schedule trigger runs every interval_seconds, at least 60.
   - Prefer a rule or an event over a schedule when the request names a condition.
   - Never invent a service name; use the one the request names.
-- cost_cap_usd: the most one run may cost, and monthly_cap_usd: the most the agent may cost in a month. Always set both, small enough for the work: a watch that wakes a few times a day needs about 1 dollar a run and 50 a month. The per-run budget never exceeds the monthly one.
+- cost_cap_usd: the most one run may cost, and monthly_cap_usd: the most the agent may cost in a month, both in US dollars. Leave both out unless the request names a budget: a run then has no cost limit, and the agent has 50 dollars a month. Use null to turn off one that the current draft has. The per-run budget never exceeds the monthly one.
 - tell_requester: true when the request asks to be told, notified, alerted or pinged, such as "tell me if it breaks". The server then puts the user on the agent's Tell list. Leave it out when the request only asks for something to be written down.
 - Never put a secret, a credential or a user's email in the draft.

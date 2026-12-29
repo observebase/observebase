@@ -34,7 +34,7 @@ type Backtest struct {
 	Series        []signals.Point
 	Threshold     *float64
 	EstimatedUSD  *float64
-	UpperBoundUSD float64
+	UpperBoundUSD *float64
 	NoData        bool
 }
 
@@ -58,8 +58,16 @@ func (s *Service) Backtest(ctx context.Context, by auth.Principal, agentID pgtyp
 	if err != nil {
 		return Backtest{}, err
 	}
-	out.UpperBoundUSD = row.CostCapUsd * float64(out.WouldWake)
+	out.UpperBoundUSD = upperBound(floatPtr(row.CostCapUsd), out.WouldWake)
 	return s.estimated(ctx, agentID, out)
+}
+
+func upperBound(perRun *float64, runs int) *float64 {
+	if perRun == nil {
+		return nil
+	}
+	most := *perRun * float64(runs)
+	return &most
 }
 
 type DraftBacktestInput struct {
@@ -90,7 +98,7 @@ func (s *Service) BacktestDraft(ctx context.Context, by auth.Principal, in Draft
 	if err != nil {
 		return Backtest{}, err
 	}
-	out.UpperBoundUSD = costCap * float64(out.WouldWake)
+	out.UpperBoundUSD = upperBound(costCap, out.WouldWake)
 	if in.AgentID.Valid {
 		return s.estimated(ctx, in.AgentID, out)
 	}

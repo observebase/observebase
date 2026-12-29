@@ -97,6 +97,14 @@ describe("rowValue", () => {
         })
       )
     ).toEqual({ field: "budget", costCapUsd: 2, monthlyCapUsd: 50 })
+    expect(
+      rowValue(
+        row({
+          field: "budget",
+          after: { cost_cap_usd: null, monthly_cap_usd: null },
+        })
+      )
+    ).toEqual({ field: "budget", costCapUsd: null, monthlyCapUsd: null })
   })
 
   it("reads an added trigger from after and a removed one from before", () => {

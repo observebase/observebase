@@ -25,7 +25,7 @@ const (
 
 	descConcludeRun = "Ask a running investigation of the built-in agent that you started to stop exploring and save its finding now, with the evidence it already read. The run keeps running and ends as any run does, usually within seconds; nothing is canceled and nothing it read is lost. Safe to repeat while it runs. A run that is not a running investigation answers not_concludable with its state, allowed_actions and a reason. Concluding an investigation that already stopped starts a new run, and an investigation is a user's decision, so that answers investigation_user_only. Only the user or key that started the run or a Superuser may: anyone else gets forbidden on a run they can see on a dashboard and not_found on any other."
 
-	descContinueRun = "Continue a stopped dashboard run of the built-in agent that you started: a new run takes over the panels it saved, with its own model-call budget, queues at once and is returned; follow it with get_run. A run can be continued when it failed with its panels unsaved and nothing continues or retries it yet; otherwise not_continuable with its state, allowed_actions and a reason. note is an instruction for the new run. A second call answers not_continuable, so it is safe to repeat. An investigation is a user's decision, so continuing one answers investigation_user_only."
+	descContinueRun = "Continue a stopped dashboard run of the built-in agent that you started: a new run takes over the panels it saved, queues at once and is returned; follow it with get_run. A run can be continued when it failed with its panels unsaved and nothing continues or retries it yet; otherwise not_continuable with its state, allowed_actions and a reason. note is an instruction for the new run. A second call answers not_continuable, so it is safe to repeat. An investigation is a user's decision, so continuing one answers investigation_user_only."
 
 	descRerunRun = "Ask a finished question of yours again over another window (from and to), at another as_of, in another time_zone, or on another model or effort{from_list_models}, as a new run in the same chat, so the user can compare the answers; follow it with get_run. Send at least one of them; a part you leave out keeps the original's, and the datasources and services always stay. as_of null runs on the live clock, and only an Admin may set or keep one. It works on an ask from Home or a chat that succeeded, failed or was canceled; anything else answers invalid_transition with allowed_actions. It is not safe to repeat: each call queues another run. An investigation is a user's decision, so re-running one answers investigation_user_only."
 
@@ -62,7 +62,7 @@ var (
 
 type RunControls interface {
 	Conclude(ctx context.Context, id pgtype.UUID, by auth.Principal) (revisions.Run, error)
-	ContinueWith(ctx context.Context, id pgtype.UUID, by auth.Principal, note string, extraCalls int) (revisions.Run, error)
+	Continue(ctx context.Context, id pgtype.UUID, by auth.Principal, note string) (revisions.Run, error)
 	Rerun(ctx context.Context, id pgtype.UUID, by auth.Principal, p revisions.RerunParams) (revisions.Run, error)
 }
 
@@ -133,7 +133,7 @@ func (r *Registry) continueRun(ctx context.Context, input json.RawMessage) (Resu
 	if res, refused, err := r.refuseAnInvestigation(ctx, id, principal, "continue"); refused || err != nil {
 		return res, err
 	}
-	row, err := r.deps.RunControls.ContinueWith(ctx, id, principal, note, 0)
+	row, err := r.deps.RunControls.Continue(ctx, id, principal, note)
 	if err != nil {
 		return runFailure(ctx, err)
 	}

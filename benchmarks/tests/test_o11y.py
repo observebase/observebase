@@ -197,14 +197,14 @@ def test_setup_refuses_a_trial_once_the_job_spend_cap_is_reached(harness, tmp_pa
 def test_a_store_question_is_asked_on_a_throwaway_observation_as_of_the_scenario_time(harness, tmp_path: Path):
     server = FakeServer([answered()])
     ledger = tmp_path / "spend.jsonl"
-    subject = harness(server, replay_dir=str(Path(adapter.__file__).parents[1] / "fixtures"), spend_cap_usd=5, ledger_path=str(ledger), investigation_calls=20)
+    subject = harness(server, replay_dir=str(Path(adapter.__file__).parents[1] / "fixtures"), spend_cap_usd=5, ledger_path=str(ledger))
     environment = TaskEnvironment(tmp_path, "promql-error-rate", "prometheus_query", {**STORE_ENV, "O11Y_SCENARIO_TIME_ISO": "2026-11-20T10:00:00Z"})
     context = run_agent(subject, environment)
     stack = FakeStack.started[0]
     assert harness.pulled == ["server:test", agent.POSTGRES_IMAGE]
     assert server.observations == ["o11y-bench promql-error-rate"]
     assert server.started == [{"kind": "ask", "prompt": "What is the error rate?", "as_of": "2026-11-20T10:00:00Z", "observation_id": "obs-1"}]
-    assert (stack.config.llm_provider, stack.config.llm_model, stack.config.investigation_calls, stack.config.investigation_loop, stack.llm_key) == ("replay", None, 20, True, None)
+    assert (stack.config.llm_provider, stack.config.llm_model, stack.config.investigation_loop, stack.llm_key) == ("replay", None, True, None)
     assert 'url: "http://loki:3100"' in stack.datasources and "grafanaUids" not in stack.datasources
     assert stack.stopped and "store-answer.json" in stack.fixtures
     trajectory = json.loads((subject.logs_dir / "trajectory.json").read_text())

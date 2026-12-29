@@ -49,12 +49,12 @@ BASE_ENV = {
         (server.ServerConfig("img", "net", "replay"), {"OBSERVEBASE_LLM_PROVIDER": "replay"}),
         (
             server.ServerConfig(
-                "img", "net", "anthropic", llm_model="claude", llm_effort="high", investigation_calls=20, investigation_loop=False, investigation_calls_max=40,
+                "img", "net", "anthropic", llm_model="claude", llm_effort="high", investigation_loop=False,
                 finding_grounding="enforce", investigation_brief="off", code_mode=True, run_max_cost_usd=0.5, replay_dir=Path("fixtures"), extra_env=(("OBSERVEBASE_OUTBOUND_DOMAINS", "code"),),
             ),
             {
-                "OBSERVEBASE_LLM_PROVIDER": "anthropic", "OBSERVEBASE_LLM_MODEL": "claude", "OBSERVEBASE_LLM_EFFORT": "high", "OBSERVEBASE_AGENT_INVESTIGATION_CALLS": "20",
-                "OBSERVEBASE_AGENT_INVESTIGATION_LOOP": "false", "OBSERVEBASE_AGENT_INVESTIGATION_CALLS_MAX": "40", "OBSERVEBASE_AGENT_FINDING_GROUNDING": "enforce",
+                "OBSERVEBASE_LLM_PROVIDER": "anthropic", "OBSERVEBASE_LLM_MODEL": "claude", "OBSERVEBASE_LLM_EFFORT": "high",
+                "OBSERVEBASE_AGENT_INVESTIGATION_LOOP": "false", "OBSERVEBASE_AGENT_FINDING_GROUNDING": "enforce",
                 "OBSERVEBASE_AGENT_INVESTIGATION_BRIEF": "off", "OBSERVEBASE_AGENT_CODE_MODE": "true", "OBSERVEBASE_AGENT_RUN_MAX_COST_USD": "0.5",
                 "OBSERVEBASE_OUTBOUND_DOMAINS": "code", "OBSERVEBASE_LLM_REPLAY_DIR": server.FIXTURES_DIR,
             },

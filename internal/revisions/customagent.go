@@ -32,7 +32,12 @@ func (s *Service) admitCustomAgent(ctx context.Context, row Run, requester auth.
 	if agent == nil || s.customAgents == nil {
 		return nil, nil
 	}
-	err := s.customAgents.Admit(ctx, *agent, requester)
+	started, err := s.db.Queries().RunKeptASession(ctx, row.ID)
+	if err != nil {
+		return nil, fmt.Errorf("read whether the run has started: %w", err)
+	}
+	agent.Started = started
+	err = s.customAgents.Admit(ctx, *agent, requester)
 	var refusal *CustomAgentRefusal
 	switch {
 	case errors.As(err, &refusal):

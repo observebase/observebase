@@ -5,7 +5,6 @@ import { browserZoneName } from "@/lib/time"
 type AgentRequest = components["schemas"]["AgentRequest"]
 type AgentUsage = components["schemas"]["AgentUsage"]
 type AgentStep = components["schemas"]["AgentStep"]
-type StepBudget = components["schemas"]["AgentStepBudget"]
 type Stage = NonNullable<AgentUsage["stage"]>
 type Hypothesis = components["schemas"]["AgentHypothesis"]
 type NotChecked = components["schemas"]["FindingNotChecked"]
@@ -148,48 +147,8 @@ export function stageMarks(
   })
 }
 
-export type Budget = {
-  used: number
-  limit: number
-  ceiling: number | null
-  calls: string
-  text: string
-}
-
-export function budgetOf(
-  usage: Pick<AgentUsage, "calls_used" | "call_limit" | "call_ceiling"> | null
-): Budget | null {
-  if (
-    usage === null ||
-    usage.calls_used === undefined ||
-    usage.call_limit === undefined
-  )
-    return null
-  const ceiling = usage.call_ceiling ?? null
-  const calls = `${usage.calls_used} of ${usage.call_limit} calls`
-  return {
-    used: usage.calls_used,
-    limit: usage.call_limit,
-    ceiling,
-    calls,
-    text: ceiling === null ? calls : `${calls}, ceiling ${ceiling}`,
-  }
-}
-
-export function budgetStepText(budget: StepBudget): string {
-  const because =
-    budget.hypotheses === undefined || budget.hypotheses.length === 0
-      ? ""
-      : ` after ${budget.hypotheses.map((id) => id.toUpperCase()).join(" and ")} moved forward`
-  return `Budget raised from ${budget.from} to ${budget.to} calls${because}. It stops at the ceiling of ${budget.ceiling}.`
-}
-
-export function lastBudgetStep(steps: readonly AgentStep[]): StepBudget | null {
-  for (let index = steps.length - 1; index >= 0; index -= 1) {
-    const budget = steps[index]?.budget
-    if (budget !== undefined) return budget
-  }
-  return null
+export function callsText(usage: Pick<AgentUsage, "model_calls">): string {
+  return `${usage.model_calls} model ${usage.model_calls === 1 ? "call" : "calls"}`
 }
 
 const monthNames = [

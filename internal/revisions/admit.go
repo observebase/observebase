@@ -416,7 +416,6 @@ func RequestOf(row Run) Request {
 		Assignee:     AssigneeKind(row.AssignedKind),
 		Continues:    row.ContinuesID.Valid,
 		ContinueNote: row.Input.ContinueNote.String,
-		ExtraCalls:   int(row.Input.ExtraCalls),
 
 		ThreadAsk: row.ThreadMessageID.Valid,
 

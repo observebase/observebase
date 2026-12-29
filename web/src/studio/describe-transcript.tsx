@@ -77,6 +77,11 @@ function sum(values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0)
 }
 
+function total(values: readonly (number | null)[]): number | null {
+  const known = values.filter((value) => value !== null)
+  return known.length === values.length ? sum(known) : null
+}
+
 type Backtested = Pick<CustomAgentDraft, "window_seconds" | "backtests">
 
 export function backtestLine(draft: Backtested): string {
@@ -89,12 +94,15 @@ export function backtestLine(draft: Backtested): string {
   if (woke.length === 0) return `In ${window} it would not have woken.`
   const wakes = sum(woke.map((result) => result.would_wake))
   const times = wakes === 1 ? "time" : "times"
-  const estimated = woke.every((result) => result.estimated_spend_usd !== null)
-  const spend = estimated
-    ? sum(woke.map((result) => result.estimated_spend_usd ?? 0))
-    : sum(woke.map((result) => result.upper_bound_spend_usd))
-  const bound = estimated ? "about" : "up to"
-  return `In ${window} it would have woken ${wakes} ${times}, for ${bound} ${usdText(spend)}.`
+  const estimated = total(woke.map((result) => result.estimated_spend_usd))
+  const highest = total(woke.map((result) => result.upper_bound_spend_usd))
+  const spend =
+    estimated !== null
+      ? `, for about ${usdText(estimated)}`
+      : highest !== null
+        ? `, for up to ${usdText(highest)}`
+        : ""
+  return `In ${window} it would have woken ${wakes} ${times}${spend}.`
 }
 
 export function replyText(

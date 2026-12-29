@@ -206,6 +206,7 @@ Every path is under `/api/v1`.
 | `GET /blocks/{id}/data` | Planned | Planned |
 | `POST /blocks/{id}/discard` | `discard_block` | `observebase o discard` |
 | `POST /blocks/{id}/keep` | `keep_block` | `observebase o keep` |
+| `POST /blocks/{id}/restore` | Planned | Planned |
 | `GET /chats` | `list_chats` | `observebase chats list` |
 | `POST /chats` | `open_chat` | `observebase chats new` |
 | `GET /chats/{id}` | `get_chat` | `observebase chats show` |
@@ -431,6 +432,8 @@ Every path is under `/api/v1`.
 | `POST /observations/{id}/follow-ups` | Planned | Planned |
 | `DELETE /observations/{id}/follow-ups/{follow_up_id}` | Human-only: [Deletes and the trash](#deletes-and-the-trash) | Planned |
 | `PATCH /observations/{id}/follow-ups/{follow_up_id}` | Planned | Planned |
+| `GET /observations/{id}/history` | Planned | Planned |
+| `POST /observations/{id}/history/restore` | Planned | Planned |
 | `PUT /observations/{id}/layout` | `arrange_blocks` | `observebase o arrange` |
 | `POST /observations/{id}/move` | `move_observation` | `observebase o move` |
 | `POST /observations/{id}/pin` | `pin_observation` | `observebase o pin` |

@@ -17,8 +17,6 @@ import type { InputMode } from "@/ask/input-mode"
 import { InputModeToggle } from "@/ask/input-mode-toggle"
 import { useAsk } from "@/ask/use-ask"
 import { useInputModeShortcut } from "@/ask/use-input-mode-shortcut"
-import { AuthorMark } from "@/components/author-mark"
-import { observebaseAgentMark } from "@/lib/author"
 import { Pager } from "@/components/pager"
 import { EmptyState } from "@/components/empty-state"
 import { LoadProblem } from "@/components/load-problem"
@@ -416,10 +414,7 @@ function TraceSearchWorkspace({
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
                 {explanation !== "" ? (
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <AuthorMark mark={observebaseAgentMark} size={20} />
-                    <span className="min-w-0">{explanation}</span>
-                  </p>
+                  <p className="text-xs text-muted-foreground">{explanation}</p>
                 ) : null}
                 {chips.length > 0 ? (
                   <div

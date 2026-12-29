@@ -6,15 +6,12 @@ import {
   MessageSquareIcon,
 } from "lucide-react"
 
-import { AuthorMark } from "@/components/author-mark"
 import { Button } from "@/components/ui/button"
-import { customAgentMark, markOf } from "@/lib/author"
 import { cn } from "@/lib/utils"
 import { waitingWords } from "@/question/question-model"
 import { observebaseRequestQuery } from "@/observebase/queries"
 import { FigureText } from "@/answers/figure-text"
 import { firstLine } from "@/runs/claims-model"
-import { customAgentQuery } from "@/studio/queries"
 
 import {
   quietText,
@@ -32,19 +29,6 @@ import { threadOfLastRun } from "./started-threads"
 import { ThreadLine } from "./thread/thread-line"
 import { threadLineState } from "./thread/thread-line-state"
 import { useRunUntilEnded } from "./use-run-until-ended"
-
-function useAutomatedAgentName(
-  message: ChatMessage,
-  opensIn: ThreadOpensIn
-): string | undefined {
-  const agentId = opensIn.kind === "agent" ? opensIn.customAgentId : ""
-  const agent = useQuery({
-    ...customAgentQuery(agentId),
-    enabled: agentId !== "",
-  }).data
-  if (agent !== undefined) return agent.name
-  return message.actor.kind === "agent" ? message.actor.label : undefined
-}
 
 const workingText =
   "I'm working on this in a thread. The result comes here when it ends."
@@ -171,7 +155,6 @@ export function AutomatedRunRow({
 }) {
   const time = clockTime(message.created_at)
   const runId = runIdOf(message)
-  const agentName = useAutomatedAgentName(message, opensIn)
   return (
     <article
       data-request={message.id}
@@ -181,22 +164,8 @@ export function AutomatedRunRow({
         highlighted && "point-out"
       )}
     >
-      <div className="pt-px">
-        <AuthorMark
-          mark={
-            agentName === undefined
-              ? markOf(message.actor)
-              : customAgentMark(agentName)
-          }
-        />
-      </div>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
         <div className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-          {agentName === undefined ? null : (
-            <span className="flex-none text-13 font-semibold text-foreground">
-              {agentName}
-            </span>
-          )}
           <span className="min-w-0 wrap-anywhere first-letter:uppercase">
             {triggerText(message)}
           </span>

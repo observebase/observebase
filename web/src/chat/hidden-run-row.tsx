@@ -1,5 +1,3 @@
-import { AuthorMark } from "@/components/author-mark"
-import { markOf } from "@/lib/author"
 import { cn } from "@/lib/utils"
 
 import { runStateWord, type Automated } from "./automated-run"
@@ -33,11 +31,7 @@ export function HiddenRunRow({
         highlighted && "point-out"
       )}
     >
-      <div className="pt-px">
-        <AuthorMark mark={markOf(message.actor)} />
-      </div>
       <div className="min-w-0 flex-1">
-        <div className="text-13 font-semibold">{message.actor.label}</div>
         <div className="text-sm leading-[1.55]">
           {triggerWords[automated.trigger]}
           {state === undefined ? null : ` · ${state}`}

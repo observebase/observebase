@@ -103,6 +103,7 @@ export function ConversationBody({
   chatId,
   size,
   asks = true,
+  hidden = false,
   insteadOfBox,
   panel = null,
   opensIn,
@@ -118,6 +119,7 @@ export function ConversationBody({
   chatId: string
   size: Size
   asks?: boolean
+  hidden?: boolean
   insteadOfBox?: ReactNode
   panel?: ChatPanel | null
   opensIn?: ThreadOpensIn | undefined
@@ -146,7 +148,7 @@ export function ConversationBody({
     ],
     inPlace: true,
   })
-  const { openTrace, tracePanel } = useTracePanel(trace, chatId)
+  const { openTrace, tracePanel } = useTracePanel(trace, chatId, { hidden })
   const ownAbout = useState<string | null>(null)
   const [askedRunId, askAbout] = about ?? ownAbout
   const agentId =
@@ -225,6 +227,7 @@ export function ConversationBody({
       key={message.id}
       chatId={chatId}
       message={message}
+      group={shared}
       highlighted={message.id === highlight && message.id !== openThreadId}
       threadOpen={message.id === openThreadId}
       openThreadId={openThreadId}

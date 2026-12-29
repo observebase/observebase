@@ -138,7 +138,7 @@ const filesOverBudget: Record<string, number> = {
   "./panels/traces/traces-panel.tsx": 1478,
   "./panels/xychart/xy-model.ts": 809,
   "./traces/trace-page.tsx": 991,
-  "./traces/traces-page.tsx": 929,
+  "./traces/traces-page.tsx": 924,
 }
 
 const shippedSources = { ...sources, ...textsOf(isShipped, "../../ee/web/src") }

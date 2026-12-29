@@ -6,8 +6,6 @@ import {
   MessageSquareIcon,
 } from "lucide-react"
 
-import { AuthorMark } from "@/components/author-mark"
-import type { AuthorMarkModel } from "@/lib/author"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -119,34 +117,30 @@ export function SignalKindChip({
 
 export function RecipientLine({
   recipient,
-  mark = null,
   picker,
   landing,
   onlyYou,
 }: {
-  recipient: string
-  mark?: AuthorMarkModel | null
+  recipient: string | null
   picker?: ReactNode
   landing?: string | null
   onlyYou: boolean | null
 }) {
+  const to = picker ?? (recipient === null ? null : <span>{recipient}</span>)
   return (
     <div className="flex min-w-0 items-center gap-x-1.5 overflow-hidden text-xs whitespace-nowrap text-muted-foreground [&>*]:flex-none [&>:last-child]:flex-initial">
-      {picker ?? (
-        <span className="flex items-center gap-1.5">
-          {mark === null ? null : <AuthorMark mark={mark} size={20} />}
-          {recipient}
-        </span>
-      )}
+      {to}
       {onlyYou === null ? null : (
         <>
-          <span aria-hidden="true">·</span>
+          {to === null ? null : <span aria-hidden="true">·</span>}
           <AudienceLabel onlyYou={onlyYou} />
         </>
       )}
       {landing == null ? null : (
         <>
-          <span aria-hidden="true">·</span>
+          {to === null && onlyYou === null ? null : (
+            <span aria-hidden="true">·</span>
+          )}
           <span className="flex min-w-0 items-center gap-1" title={landing}>
             <MessageSquareIcon
               aria-hidden="true"

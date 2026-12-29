@@ -1376,7 +1376,7 @@ describe("both sizes", () => {
       name: "Model: M1, effort High",
     })
     expect(form).toContainElement(picker)
-    expect(within(form).getByText("Observer")).toBeVisible()
+    expect(within(form).queryByText("Observer")).toBeNull()
   })
 })
 

@@ -21,7 +21,6 @@ import { StopRequestButton } from "@/observebase/request-actions"
 import { PromptPicker } from "@/prompts/prompt-picker"
 import { MessageField } from "@/message-field/message-field"
 import type { FieldKeyEvent } from "@/message-field/text-field"
-import { observebaseAgentMark, type AuthorMarkModel } from "@/lib/author"
 import { usePromptPicker } from "@/prompts/use-prompt-picker"
 
 import {
@@ -37,6 +36,7 @@ import {
 import { CommentContext, CommentFooter } from "./comment-box"
 import { DeliveryNote } from "./delivery-note"
 import { ResponderPicker } from "./responder-menu"
+import type { ResponderState } from "./use-responder"
 import { ThingPicker } from "./thing-picker"
 import {
   chipsWithTime,
@@ -84,14 +84,24 @@ export const holdingText = "Sending when the agent is ready"
 
 const roundButtonClass = composerRoundButtonClass
 
-function recipientMark(model: ComposerModel): AuthorMarkModel | null {
-  return model.delivery.to === "agent" && model.recipient === "Observer"
-    ? observebaseAgentMark
-    : null
+function shownRecipient({ delivery, recipient }: ComposerModel): string | null {
+  return delivery.to === "agent" && delivery.visibleTo === "me"
+    ? null
+    : recipient
+}
+
+function hasNoChoice(responder: ResponderState): boolean {
+  const { current, groups, locked, failed, resolving } = responder
+  return (
+    (current?.kind === "builtin" || current?.kind === "custom") &&
+    !failed &&
+    !resolving &&
+    (locked || groups.length === 0)
+  )
 }
 
 function recipientPicker(model: ComposerModel, full: boolean): ReactNode {
-  if (model.responder.active) {
+  if (model.responder.active && !hasNoChoice(model.responder)) {
     return (
       <ResponderPicker
         state={model.responder}
@@ -651,8 +661,7 @@ function ComposerBox({
                 />
               ) : (
                 <RecipientLine
-                  recipient={model.recipient}
-                  mark={recipientMark(model)}
+                  recipient={shownRecipient(model)}
                   picker={recipientPicker(model, full)}
                   landing={model.landing}
                   onlyYou={

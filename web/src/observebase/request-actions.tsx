@@ -51,7 +51,7 @@ export function ConcludeButton({
   return (
     <Button
       variant="outline"
-      size="xs"
+      size="sm"
       disabled={asked || conclude.isPending}
       aria-busy={conclude.isPending}
       onClick={() =>

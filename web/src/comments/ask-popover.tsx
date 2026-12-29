@@ -17,11 +17,10 @@ import { useAllChatTurns, useChat } from "@/chat/chats-queries"
 import { useLatestDashboardChat } from "@/chat/dashboard-chat"
 import { OwnMessage } from "@/chat/own-message"
 import { placeInChat } from "@/chat/answer-place"
+import { isTraceBeside } from "@/chat/run-panel/trace-holder"
 import { RecordedAnswer } from "@/chat/recorded-answer"
 import { TurnFailure } from "@/chat/turn-failure"
 import { noFindingText } from "@/chat/turn-model"
-import { AuthorMark } from "@/components/author-mark"
-import { observebaseAgentMark } from "@/lib/author"
 import { StatusIcon } from "@/components/status-label"
 import { Button } from "@/components/ui/button"
 import { Composer } from "@/conversation/composer"
@@ -52,7 +51,12 @@ import {
   spotLabel,
   spotTurnIds,
 } from "./ask-spot"
-import { CanvasPopover, keepsTyping, panelTitleOf } from "./canvas-composer"
+import {
+  CanvasPopover,
+  keepsTyping,
+  leavingReasons,
+  panelTitleOf,
+} from "./canvas-composer"
 import { useBoxSized } from "./canvas-box-grip"
 import {
   isAbout,
@@ -197,6 +201,7 @@ function closeAsk() {
 
 function leaveAsk(reason: string) {
   const store = useCanvasTool.getState()
+  if (leavingReasons.has(reason) && isTraceBeside()) return
   if (keepsTyping(reason, store.text)) return
   store.leave("close")
 }
@@ -349,7 +354,6 @@ function AskTurn({
         </div>
       )}
       <div className="flex gap-2.5">
-        <AuthorMark mark={observebaseAgentMark} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <AgentPart
             request={request}

@@ -368,7 +368,7 @@ describe("ThreadView", () => {
     )
 
     expect(screen.queryByText("Answered.")).toBeNull()
-    expect(screen.getByText(/Errors rose after the deploy\./)).toBeVisible()
+    expect(screen.getByText(/Checkout fails since the deploy\./)).toBeVisible()
     expect(screen.queryByText("Inferred")).toBeNull()
     expect(await screen.findByText(/1 step/)).toBeVisible()
     expect(

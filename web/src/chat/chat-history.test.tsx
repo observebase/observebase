@@ -111,7 +111,7 @@ describe("ChatHistory", () => {
     const checkout = screen.getByRole("region", { name: "Checkout" })
     const row = within(checkout).getByRole("button", { name: /^Slow checkout/ })
     expect(row).toHaveAttribute("aria-current", "true")
-    expect(row).toHaveTextContent("Done")
+    expect(row).not.toHaveTextContent("Done")
     await user.click(row)
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/chats/c1")

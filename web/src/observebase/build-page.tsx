@@ -21,6 +21,7 @@ import { PhoneBar } from "@/shell/phone-bar"
 import { Sidebar } from "@/shell/sidebar"
 import type { Dashboard } from "@/spec"
 import { cn } from "@/lib/utils"
+import { PanelHostContext } from "@/shell/side-panel"
 
 import { buildQuery, newPanelIds } from "./build"
 import {
@@ -95,6 +96,7 @@ function Notice({ children }: { children: string }) {
 export function BuildPage({ requestId }: { requestId: string }) {
   const queryClient = useQueryClient()
   const stacked = useChatPaneStacked()
+  const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null)
   const requestQuery = useQuery(observebaseRequestQuery(requestId))
   const request = requestQuery.data
   useRunEvents(request)
@@ -201,22 +203,25 @@ export function BuildPage({ requestId }: { requestId: string }) {
   )
 
   return (
-    <div className="flex min-h-svh bg-chrome">
-      <Sidebar rail />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <PhoneBar title={heading} />
-        <CommandPalette />
-        <div className={cn(pageClass(stacked), "min-w-0 narrow:flex-1")}>
-          <div className="flex min-h-0 min-w-0 flex-[1_1_560px] flex-col">
-            {topRow}
-            {body}
+    <PanelHostContext value={panelHost}>
+      <div className="flex min-h-svh bg-chrome">
+        <Sidebar rail />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <PhoneBar title={heading} />
+          <CommandPalette />
+          <div className={cn(pageClass(stacked), "min-w-0 narrow:flex-1")}>
+            <div className="flex min-h-0 min-w-0 flex-[1_1_560px] flex-col">
+              {topRow}
+              {body}
+            </div>
+            {request === undefined || chatId === null ? null : (
+              <ChatPane request={request} chatId={chatId} />
+            )}
+            <InboxPanel />
+            <div ref={setPanelHost} data-panel-host="" className="contents" />
           </div>
-          {request === undefined || chatId === null ? null : (
-            <ChatPane request={request} chatId={chatId} />
-          )}
-          <InboxPanel />
         </div>
       </div>
-    </div>
+    </PanelHostContext>
   )
 }

@@ -1,7 +1,7 @@
 import { CheckIcon, ChevronRightIcon, PauseIcon } from "lucide-react"
 
 import type { ObservebaseRequest } from "@/observebase/queries"
-import { RunStopButton } from "@/observebase/request-actions"
+import { ConcludeButton, RunStopButton } from "@/observebase/request-actions"
 import { useRunEvents } from "@/observebase/use-run-events"
 
 import { durationText } from "./message-model"
@@ -114,11 +114,10 @@ export function LiveRun({
           <ChevronRightIcon aria-hidden="true" className="size-3 flex-none" />
         </button>
       )}
-      {stoppable ? (
-        <span className="ml-1 flex-none">
-          <RunStopButton request={request} />
-        </span>
-      ) : null}
+      <span className="ml-1 flex flex-none gap-1.5 empty:hidden">
+        <ConcludeButton request={request} />
+        {stoppable ? <RunStopButton request={request} /> : null}
+      </span>
     </div>
   )
 }

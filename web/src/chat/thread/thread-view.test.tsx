@@ -1087,7 +1087,6 @@ describe("thread in the centre", () => {
       id: "f2",
       agent_request_id: "r2",
       title: "Checkout error count per minute panel proposal",
-      markdown: "Add a panel with the error count per minute",
       claims: [
         {
           text: "checkout errors are counted per minute by status",
@@ -1095,6 +1094,7 @@ describe("thread in the centre", () => {
           inferred: false,
         },
       ],
+      markdown: "checkout errors are counted per minute by status",
       evidence: [
         { id: "evidence-2", title: "checkout errors per minute" },
         { id: "evidence-3", title: "checkout errors by status" },

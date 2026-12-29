@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from "react"
 import { SidePanel } from "@/shell/side-panel"
 import { useFoldSidebar } from "@/shell/use-fold-sidebar"
 
+import { useHoldTrace, useReportTraceBeside } from "./trace-holder"
 import { useRunBody } from "./use-run-body"
 
 export type TracePlacement = { beside: boolean; foldsSidebar: boolean }
@@ -19,6 +20,7 @@ export function TracePanel({
   unread?: ReactNode
 }) {
   const { description, body } = useRunBody(runId, unread)
+  useReportTraceBeside(beside)
   return (
     <SidePanel
       title="Run"
@@ -39,11 +41,15 @@ export function useTracePanel(
   { foldsSidebar = false, hidden = false } = {}
 ): { openTrace: (runId: string) => void; tracePanel: ReactNode } {
   const [opened, setOpened] = useState<{ owner: string; runId: string }>()
-  const runId = opened?.owner === owner ? opened.runId : null
+  const { held, hold } = useHoldTrace()
+  const runId = held && opened?.owner === owner ? opened.runId : null
   const shown = runId !== null && !hidden
   const openTrace = useCallback(
-    (id: string) => setOpened({ owner, runId: id }),
-    [owner]
+    (id: string) => {
+      hold()
+      setOpened({ owner, runId: id })
+    },
+    [owner, hold]
   )
   useFoldSidebar(
     !hidden && (foldsSidebar || (shown && place.beside && place.foldsSidebar))

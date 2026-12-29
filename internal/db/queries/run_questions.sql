@@ -71,6 +71,13 @@ WHERE r.state = 'input_required' AND r.requested_by_kind = 'user' AND r.requeste
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT 1;
 
+-- name: LockRunsAskingInMessages :many
+SELECT r.id FROM run_questions q JOIN runs r ON r.id = q.run_id JOIN messages m ON m.id = q.message_id
+WHERE q.state = 'open' AND r.state = ANY(@from_states::text[])
+  AND (m.id = @message_id::uuid OR m.thread_id = @message_id::uuid)
+ORDER BY r.id
+FOR UPDATE OF r NOWAIT;
+
 -- name: LockRunsNobodyAnswered :many
 SELECT r.id FROM run_questions q JOIN runs r ON r.id = q.run_id
 WHERE q.state = 'open' AND q.expires_at < clock_timestamp() AND r.state = 'input_required' AND r.state = ANY(@from_states::text[])

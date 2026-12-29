@@ -260,9 +260,9 @@ WITH running AS (
       ))
     AND ($3::text <> 'builtin' OR NOT run_in_private_thread(r) OR (
       SELECT count(*) FROM runs o
-      WHERE o.state IN ('running', 'canceling') AND o.lease_until >= clock_timestamp() AND o.id <> r.id AND run_in_private_thread(o)
-        AND (o.agent_id IS NULL OR EXISTS (SELECT 1 FROM agents a WHERE a.id = o.agent_id AND a.kind IN ('builtin', 'custom')))
-    ) < $6::integer)
+      WHERE o.state IN ('running', 'canceling') AND o.lease_until >= clock_timestamp() AND run_in_private_thread(o)
+        AND EXISTS (SELECT 1 FROM run_events e WHERE e.run_id = o.id AND e.kind = 'state' AND e.data ->> 'claimed_by' = $6::text AND (e.data ->> 'claim_epoch')::integer = o.claim_epoch)
+    ) < $7::integer)
   ORDER BY run_in_private_thread(r), coalesce(running.runs, 0), r.created_at, r.id
   FOR UPDATE OF r SKIP LOCKED
   LIMIT 1
@@ -271,7 +271,7 @@ WITH running AS (
   SET state = 'running',
     attempt = attempt + 1,
     claim_epoch = claim_epoch + 1,
-    lease_until = clock_timestamp() + make_interval(secs => $7::double precision),
+    lease_until = clock_timestamp() + make_interval(secs => $8::double precision),
     started_at = coalesce(started_at, clock_timestamp()),
     last_event_seq = last_event_seq + 1
   FROM picked
@@ -280,7 +280,7 @@ WITH running AS (
 ), recorded AS (
   INSERT INTO run_events (workspace_id, run_id, seq, kind, data)
   SELECT c.workspace_id, c.id, c.last_event_seq, 'state',
-    jsonb_build_object('state', 'running', 'claimed_by', $8::text, 'claim_epoch', c.claim_epoch, 'attempt', c.attempt)
+    jsonb_build_object('state', 'running', 'claimed_by', $6::text, 'claim_epoch', c.claim_epoch, 'attempt', c.attempt)
   FROM claimed c
 )
 SELECT id, first_claim::boolean AS first_claim FROM claimed
@@ -292,9 +292,9 @@ type ClaimRunParams struct {
 	AssignedKind string
 	AssignedID   pgtype.UUID
 	A2aInFlight  int32
+	ClaimedBy    string
 	ThreadPlaces int32
 	LeaseSeconds float64
-	ClaimedBy    string
 }
 
 type ClaimRunRow struct {
@@ -309,9 +309,9 @@ func (q *Queries) ClaimRun(ctx context.Context, arg ClaimRunParams) (ClaimRunRow
 		arg.AssignedKind,
 		arg.AssignedID,
 		arg.A2aInFlight,
+		arg.ClaimedBy,
 		arg.ThreadPlaces,
 		arg.LeaseSeconds,
-		arg.ClaimedBy,
 	)
 	var i ClaimRunRow
 	err := row.Scan(&i.ID, &i.FirstClaim)
@@ -1398,14 +1398,14 @@ func (q *Queries) ListDashboardRuns(ctx context.Context, arg ListDashboardRunsPa
 	return items, nil
 }
 
-const listRunEvents = `-- name: ListRunEvents :many
-SELECT seq, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
-FROM run_events WHERE run_id = $1
-ORDER BY seq
+const listEventsOfRuns = `-- name: ListEventsOfRuns :many
+SELECT run_id, kind, coalesce(tool, '')::text AS tool, coalesce(status, '')::text AS status, data, at
+FROM run_events WHERE run_id = ANY($1::uuid[])
+ORDER BY run_id, seq
 `
 
-type ListRunEventsRow struct {
-	Seq    int64
+type ListEventsOfRunsRow struct {
+	RunID  pgtype.UUID
 	Kind   string
 	Tool   string
 	Status string
@@ -1413,17 +1413,17 @@ type ListRunEventsRow struct {
 	At     pgtype.Timestamptz
 }
 
-func (q *Queries) ListRunEvents(ctx context.Context, runID pgtype.UUID) ([]ListRunEventsRow, error) {
-	rows, err := q.db.Query(ctx, listRunEvents, runID)
+func (q *Queries) ListEventsOfRuns(ctx context.Context, runIds []pgtype.UUID) ([]ListEventsOfRunsRow, error) {
+	rows, err := q.db.Query(ctx, listEventsOfRuns, runIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListRunEventsRow
+	var items []ListEventsOfRunsRow
 	for rows.Next() {
-		var i ListRunEventsRow
+		var i ListEventsOfRunsRow
 		if err := rows.Scan(
-			&i.Seq,
+			&i.RunID,
 			&i.Kind,
 			&i.Tool,
 			&i.Status,

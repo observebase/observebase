@@ -183,13 +183,18 @@ type Event struct {
 }
 
 func (r Run) Events(ctx context.Context, q *dbsqlc.Queries) ([]Event, error) {
-	rows, err := q.ListRunEvents(ctx, r.ID)
+	events, err := eventsOfRuns(ctx, q, []pgtype.UUID{r.ID})
+	return events[r.ID], err
+}
+
+func eventsOfRuns(ctx context.Context, q *dbsqlc.Queries, ids []pgtype.UUID) (map[pgtype.UUID][]Event, error) {
+	rows, err := q.ListEventsOfRuns(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("read the events of a run: %w", err)
+		return nil, fmt.Errorf("read the events of runs: %w", err)
 	}
-	events := make([]Event, len(rows))
-	for i, row := range rows {
-		events[i] = Event{Kind: row.Kind, Tool: row.Tool, Status: row.Status, Data: row.Data, At: row.At.Time}
+	events := make(map[pgtype.UUID][]Event, len(ids))
+	for _, row := range rows {
+		events[row.RunID] = append(events[row.RunID], Event{Kind: row.Kind, Tool: row.Tool, Status: row.Status, Data: row.Data, At: row.At.Time})
 	}
 	return events, nil
 }
@@ -216,6 +221,10 @@ func (r Run) StepsWithCalls(ctx context.Context, q *dbsqlc.Queries) ([]Step, err
 	if err != nil {
 		return nil, err
 	}
+	return stepsWithCallsOf(events)
+}
+
+func stepsWithCallsOf(events []Event) ([]Step, error) {
 	return stepsOf(events, true)
 }
 

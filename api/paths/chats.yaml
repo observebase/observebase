@@ -164,6 +164,14 @@ chats-id:
       A turn is a run as `GET /runs/{id}` returns it, without steps.
       An archived chat answers 404, except to the owner of a chat with a custom agent.
       The audit trail records each read, and every refused one.
+    parameters:
+      - name: limit
+        in: query
+        description: Give only this many of the newest turns, and every older turn that has not ended. Without it, every turn is given. `chat.turns` always counts them all.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
     responses:
       "200":
         description: The chat and its turns.

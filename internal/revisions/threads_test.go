@@ -47,20 +47,12 @@ func (f *threadsFake) RunEnded(ctx context.Context, q *dbsqlc.Queries, run Run) 
 }
 
 func (f *threadsFake) RetryReplies(ctx context.Context, q *dbsqlc.Queries) ([]Run, error) {
-	ids, err := q.ListRunsAwaitingReply(ctx, dbsqlc.ListRunsAwaitingReplyParams{Terminal: terminalStates(), WithinSeconds: ReplyRetryFor.Seconds(), MaxRows: 50})
+	ids, err := q.ListRunsAwaitingReply(ctx, dbsqlc.ListRunsAwaitingReplyParams{Terminal: EndedStates(), WithinSeconds: ReplyRetryFor.Seconds(), MaxRows: 50})
 	return LoadRunsOf(ctx, q, ids, err)
 }
 
 func (f *threadsFake) AbandonReplies(ctx context.Context, q *dbsqlc.Queries) (int64, error) {
-	return q.AbandonThreadReplies(ctx, dbsqlc.AbandonThreadRepliesParams{Terminal: terminalStates(), WithinSeconds: ReplyRetryFor.Seconds()})
-}
-
-func terminalStates() []string {
-	names := make([]string, len(RunMachine.Terminal))
-	for i, state := range RunMachine.Terminal {
-		names[i] = string(state)
-	}
-	return names
+	return q.AbandonThreadReplies(ctx, dbsqlc.AbandonThreadRepliesParams{Terminal: EndedStates(), WithinSeconds: ReplyRetryFor.Seconds()})
 }
 
 func (f *threadsFake) calls() int {

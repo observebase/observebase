@@ -5,7 +5,13 @@ import { componentSchemas } from "@/api/schema.zod.gen"
 import type { Answer } from "@/answers/queries"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { fixture, type Partially } from "@/test/api-fixtures"
-import { editor, fakeApi, problem, renderSignedIn } from "@/test/signed-in"
+import {
+  editor,
+  fakeApi,
+  problem,
+  renderSignedIn,
+  type SentRequest,
+} from "@/test/signed-in"
 
 import type { Chat } from "./chats-queries"
 import { Conversation } from "./conversation"
@@ -165,6 +171,56 @@ describe("Conversation", () => {
     expect(
       api.requests.every((request) => !request.path.startsWith("/observations"))
     ).toBe(true)
+  })
+
+  it("reads the turns that the newest ones leave out", async () => {
+    const chat = chatOf({ turns: 3 })
+    const api = fakeApi(
+      routes({
+        "GET /chats/c1": (request: SentRequest) =>
+          request.search.has("limit")
+            ? { ...chat, turns: turns.slice(1) }
+            : chat,
+      })
+    )
+    await renderSignedIn(<Conversation requestId="r3" />, { url: "/c/r3" })
+    const transcript = await screen.findByRole("region", {
+      name: "Conversation",
+    })
+    expect(
+      await within(transcript).findByRole("region", {
+        name: "Run: First question",
+      })
+    ).toBeVisible()
+    expect(within(transcript).getByText("Third answer")).toBeVisible()
+    expect(
+      api.sent("GET", "/chats/c1").map((sent) => sent.search.get("limit"))
+    ).toEqual(["50", null])
+  })
+
+  it("offers to retry when the older turns cannot be read", async () => {
+    let refuses = true
+    const chat = chatOf({ turns: 3 })
+    fakeApi(
+      routes({
+        "GET /chats/c1": (request: SentRequest) => {
+          if (request.search.has("limit"))
+            return { ...chat, turns: turns.slice(1) }
+          return refuses ? problem(400, "invalid") : chat
+        },
+      })
+    )
+    const { user } = await renderSignedIn(<Conversation requestId="r3" />, {
+      url: "/c/r3",
+    })
+    expect(await screen.findByText(/earlier messages/)).toBeVisible()
+    expect(await screen.findByText("Third answer")).toBeVisible()
+    refuses = false
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    expect(
+      await screen.findByRole("region", { name: "Run: First question" })
+    ).toBeVisible()
+    expect(screen.queryByText(/earlier messages/)).toBeNull()
   })
 
   it("sends a follow-up into the same chat", async () => {

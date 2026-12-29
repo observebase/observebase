@@ -152,7 +152,7 @@ func runOptions(s *contentServices) revisions.ObservebaseOptions {
 			return links.Dashboard(s.links.For(ctx), id, title)
 		},
 		ObservationURL:     func(ctx context.Context, id string) string { return links.Observation(s.links.For(ctx), id) },
-		Finding:            findingOfRequest(s.findings, s.findingURL),
+		Findings:           findingsOfRuns(s.findings, s.findingURL),
 		SaveAnswer:         saveAnswerOf(s.findings),
 		ProposeAnswer:      proposeAnswerOf(s.findings, s.observations),
 		LiveText:           textOf(s.liveText),

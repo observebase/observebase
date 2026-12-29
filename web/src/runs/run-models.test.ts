@@ -164,6 +164,11 @@ describe("run record", () => {
       "Stopped at the ceiling",
     ],
     [
+      { status: "failed", state: "failed", failure_code: "nothing_new" },
+      "Ask",
+      "Stopped, nothing new",
+    ],
+    [
       { status: "failed", state: "failed", failure_code: "budget_exhausted" },
       "Ask",
       "Stopped at the limit",

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
@@ -89,6 +90,34 @@ func (s *Service) cancelIn(ctx context.Context, q *dbsqlc.Queries, savepoint db.
 		return ended[0], false, nil
 	}
 	return ended[0], endedHeldByNoWorker(locked.PriorState, ended[0]), s.recordEnded(ctx, q, savepoint, ended[0], ActionCancel)
+}
+
+func (s *Service) LockAskingInMessages(ctx context.Context, q *dbsqlc.Queries, message pgtype.UUID) ([]pgtype.UUID, error) {
+	runs, err := q.LockRunsAskingInMessages(ctx, dbsqlc.LockRunsAskingInMessagesParams{MessageID: message, FromStates: RunMachine.From(ActionCancel)})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == lockNotAvailable {
+		return nil, ErrAskedBusy
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lock the runs that ask in deleted messages: %w", err)
+	}
+	return runs, nil
+}
+
+func (s *Service) CancelLocked(ctx context.Context, q *dbsqlc.Queries, savepoint db.Savepoint, by auth.Principal, runs []pgtype.UUID) error {
+	requesterID, err := db.ParseUUID(by.ID)
+	if err != nil {
+		return fmt.Errorf("requester id: %w", err)
+	}
+	for _, run := range runs {
+		if _, _, err := s.cancelIn(ctx, q, savepoint, run, by, requesterID); err != nil {
+			return err
+		}
+		if _, err := s.cancelStartedThreads(ctx, q, savepoint, run, by, requesterID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func askedToStop(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID) (Run, error) {

@@ -58,7 +58,8 @@ export type PageView = {
 
 const pauseMs = 800
 const longestWaitMs = 5_000
-const retryMs = [2_000, 5_000, 15_000, 30_000]
+const retryMs = [2_000, 5_000, 15_000]
+const longestRetryMs = 30_000
 
 const cameBackText =
   "Someone changed a block that you removed, so it is back on the page"
@@ -84,6 +85,18 @@ function mayPassLater(error: unknown): boolean {
     error.status === 429 ||
     error.status >= 500
   )
+}
+
+function namesMissingBlock({ changes }: PageEdits, error: unknown): boolean {
+  if (error instanceof PageEditRefused) {
+    const change = changes[error.change]
+    return (
+      error.status === 404 &&
+      change?.action === "add" &&
+      change.after !== undefined
+    )
+  }
+  return error instanceof ApiError && error.code === "invalid_block"
 }
 
 function quiet(tr: Transaction): Transaction {
@@ -140,13 +153,13 @@ export class PageSession {
     )
     editor.on("transaction", ({ transaction }) => {
       if (transaction.getMeta("addToHistory") === false) return
-      if (transaction.docChanged) this.schedule()
+      if (transaction.docChanged) this.saveAfterTyping()
       else if (
         transaction.selectionSet &&
         this.view.save.kind === "saved" &&
         this.pending(false) !== null
       ) {
-        this.schedule()
+        this.saveAfterTyping()
       }
     })
   }
@@ -205,7 +218,7 @@ export class PageSession {
     if (problem?.kind !== "conflict") return
     if (problem.theirs !== null) this.remember(rowId, problem.theirs)
     this.setProblem(rowId, null)
-    this.schedule(0)
+    this.saveIn(0)
   }
 
   useTheirs(rowId: string) {
@@ -282,18 +295,19 @@ export class PageSession {
     this.timer = null
   }
 
-  private schedule(pause = pauseMs) {
+  private saveAfterTyping() {
     const now = Date.now()
     this.waitingSince ??= now
-    const wait = Math.min(pause, this.waitingSince + longestWaitMs - now)
+    const longest = Math.max(0, this.waitingSince + longestWaitMs - now)
+    this.saveIn(Math.min(pauseMs, longest))
+  }
+
+  private saveIn(wait: number) {
     this.clearTimer()
-    this.timer = setTimeout(
-      () => {
-        this.timer = null
-        void this.start(false)
-      },
-      Math.max(0, wait)
-    )
+    this.timer = setTimeout(() => {
+      this.timer = null
+      void this.start(false)
+    }, wait)
     if (this.running === null && this.view.save.kind === "saved") {
       this.show({ save: { kind: "unsaved" } })
     }
@@ -314,7 +328,7 @@ export class PageSession {
   private async save(leaving: boolean): Promise<void> {
     try {
       if (this.unsure) {
-        this.takeRemote(await this.transport.reload())
+        await this.reload()
         this.unsure = false
       }
       await this.returnRemoved()
@@ -335,9 +349,9 @@ export class PageSession {
       })
       if (!triesAgain) return
       this.unsure = true
-      const wait = retryMs[Math.min(this.failures, retryMs.length - 1)]
+      const wait = retryMs[this.failures] ?? longestRetryMs
       this.failures += 1
-      this.schedule(wait)
+      this.saveIn(wait)
     }
   }
 
@@ -359,20 +373,39 @@ export class PageSession {
     return edits.changes.length === 0 && edits.layout === null ? null : edits
   }
 
+  private async reload(): Promise<readonly Block[]> {
+    const blocks = await this.transport.reload()
+    this.latest = null
+    this.takeRemote(blocks)
+    return blocks
+  }
+
+  private async findsRemovedBlocks(): Promise<boolean> {
+    const known = [...this.saved.values()].map(({ blockId }) => blockId)
+    const now = new Set((await this.reload()).map(({ id }) => id))
+    return known.some((blockId) => !now.has(blockId))
+  }
+
   private async send(edits: PageEdits): Promise<void> {
     const { changes, layout } = edits
-    if (changes.length === 0) {
-      await this.transport.arrange({ blocks: layout ?? [] })
-      this.accept(edits, [], {})
-      return
-    }
     try {
+      if (changes.length === 0) {
+        await this.transport.arrange({ blocks: layout ?? [] })
+        this.accept(edits, [], {})
+        return
+      }
       const { blocks, ids } = await this.transport.edit({
         changes,
         ...(layout === null ? {} : { layout }),
       })
       this.accept(edits, blocks, ids)
     } catch (error) {
+      if (
+        namesMissingBlock(edits, error) &&
+        (await this.findsRemovedBlocks())
+      ) {
+        return
+      }
       if (!(error instanceof PageEditRefused)) throw error
       this.hold(edits, error)
     }

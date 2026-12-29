@@ -40,6 +40,8 @@ func runInFlight(state string) bool {
 func (r agentRequest) nextStep() string {
 	allowed := func(action string) bool { return slices.Contains(r.AllowedActions, action) }
 	switch {
+	case r.asks():
+		return r.Question.text() + fmt.Sprintf("\nAnswer it: observebase answer-question %s", text(r.ID))
 	case allowed("continue") && allowed("keep_build"):
 		return fmt.Sprintf("Save it in the browser, or continue it: observebase continue %s", text(r.ID))
 	case allowed("continue"):
@@ -82,6 +84,9 @@ func (r agentRequest) notes() []string {
 }
 
 func (r agentRequest) failure() error {
+	if r.asks() {
+		return &runEnded{id: r.ID, state: r.State, message: "the agent waits for your answer\n" + r.nextStep()}
+	}
 	reason := "the agent gave no reason"
 	if r.Error != nil && *r.Error != "" {
 		reason = text(*r.Error)

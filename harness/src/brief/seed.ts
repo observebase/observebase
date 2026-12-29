@@ -24,6 +24,8 @@ const seedSentences: Record<BriefReason, string> = {
     "Your answer is not kept once the run ends. Call save_answer with it, or save a panel. If you made something the user asked for, the finding names it and links it.",
   saved:
     "Your earlier session was lost after it saved the version above. The dashboard is done: do not save it again. Do only what the request still asks for, such as a message or a link, and check first that it is not there already. If nothing is left, answer with one short sentence and no tool call.",
+  answered:
+    "You stopped to ask the user a question, and your earlier conversation could not be kept. The question and what came of it are above; go on from there with what you found so far. Time passed while you waited, so read fresh data where the answer depends on what is true now.",
 }
 
 const continueWithoutBuild =

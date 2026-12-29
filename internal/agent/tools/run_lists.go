@@ -35,7 +35,7 @@ const (
 
 	schemaListRuns = `{"type":"object","properties":{` +
 		`"scope":{"type":"string","enum":["mine","all"],"description":"mine (default) lists your own runs; all lists everyone's and needs a Superuser."},` +
-		`"state":{"type":"array","maxItems":6,"items":{"type":"string","enum":["queued","running","canceling","succeeded","failed","canceled"]},"description":"Only runs in one of these states."},` +
+		`"state":{"type":"array","maxItems":7,"items":{"type":"string","enum":["queued","running","canceling","input_required","succeeded","failed","canceled"]},"description":"Only runs in one of these states."},` +
 		`"q":{"type":"string","minLength":1,"maxLength":200,"description":"Only runs whose title, prompt or readable answer contains this text, ignoring case."},` +
 		`"pinned":{"type":"boolean","description":"true keeps only pinned runs, false only unpinned ones."},` +
 		`"dashboard_id":{"type":"string","format":"uuid","description":"Only runs about this dashboard, from list_dashboards."},` +
@@ -47,7 +47,7 @@ const (
 	schemaRenameRun = `{"type":"object","properties":{"id":{"type":"string","format":"uuid","description":"The run id, from list_runs."},"title":{"type":["string","null"],"minLength":1,"maxLength":120,"description":"The new title, 1 to 120 characters on one line; null clears it back to the start of the prompt."}},"required":["id","title"],"additionalProperties":false}`
 )
 
-var listRunStates = []string{"queued", "running", "canceling", "succeeded", "failed", "canceled"}
+var listRunStates = []string{"queued", "running", "canceling", "input_required", "succeeded", "failed", "canceled"}
 
 func init() { registerEntries((*Registry).runListEntries) }
 

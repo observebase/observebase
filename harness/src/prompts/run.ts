@@ -1,8 +1,10 @@
+import askPerson from "../../../internal/agent/prompts/ask_person.md" with { type: "text" }
 import changeKind from "../../../internal/agent/prompts/change_kind.md" with { type: "text" }
 import code from "../../../internal/agent/prompts/code.md" with { type: "text" }
 import facts from "../../../internal/agent/prompts/facts.md" with { type: "text" }
 import investigate from "../../../internal/agent/prompts/investigate.md" with { type: "text" }
 import ledger from "../../../internal/agent/prompts/ledger.md" with { type: "text" }
+import noAskPerson from "../../../internal/agent/prompts/no_ask_person.md" with { type: "text" }
 import explain from "../../../internal/agent/prompts/playbook/explain.md" with { type: "text" }
 import fullPlaybook from "../../../internal/agent/prompts/playbook/full.md" with { type: "text" }
 import incident from "../../../internal/agent/prompts/playbook/incident.md" with { type: "text" }
@@ -92,6 +94,10 @@ export function investigateBody(v: Variant): string {
     parts.push(trimmed(code))
   }
   return parts.join("\n\n") + "\n"
+}
+
+export function askPersonText(mayAsk: boolean): string {
+  return mayAsk ? askPerson : noAskPerson
 }
 
 export type KindChange = "investigate" | "revise"

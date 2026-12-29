@@ -11,6 +11,7 @@ import {
   ToolError,
   callMetaKey,
   codeRunMetaKey,
+  conversationMetaKey,
   parseToolError,
   runMetaKey,
   turnMetaKey,
@@ -93,7 +94,7 @@ describe("the MCP client", () => {
     })
   })
 
-  it("sends a code run id as its own _meta key only when given one", async () => {
+  it("sends a code run id and a conversation as _meta keys of their own only when given one", async () => {
     const server = serve()
     const c = client(server)
     await c.callTool(
@@ -108,6 +109,17 @@ describe("the MCP client", () => {
     await c.callTool("query_range", {}, undefined, 5_000)
     expect(server.calls[0]?.meta).toEqual({ [codeRunMetaKey]: runId })
     expect(server.calls[1]?.meta).toBeUndefined()
+    await c.callTool(
+      "ask_person",
+      {},
+      undefined,
+      5_000,
+      undefined,
+      undefined,
+      undefined,
+      "words"
+    )
+    expect(server.calls[2]?.meta).toEqual({ [conversationMetaKey]: "words" })
   })
 
   it("sends no _meta without a turn or hints and ignores run meta it cannot read", async () => {

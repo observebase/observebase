@@ -104,6 +104,8 @@ function scripted(steps: Array<Turn | Error>) {
     seen.starts.push(start)
     return Promise.resolve({
       compact: () => Promise.resolve(),
+      save: () => undefined,
+      restore: () => undefined,
       next: (results, io) => {
         seen.results.push(results)
         seen.ios.push(io)

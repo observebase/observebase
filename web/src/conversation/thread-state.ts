@@ -37,11 +37,15 @@ export function panelText(
 
 export function unansweredRun(
   message: Pick<Message, "run">,
-  messages: readonly Pick<Message, "actor">[]
+  messages: readonly Pick<Message, "actor" | "question">[]
 ): Run | null {
   const run = message.run ?? null
   if (run === null) return null
-  return messages.some((reply) => reply.actor.run_id === run.id) ? null : run
+  return messages.some(
+    (reply) => reply.actor.run_id === run.id && reply.question == null
+  )
+    ? null
+    : run
 }
 
 export function askedAgentName(
@@ -55,13 +59,18 @@ export function askedAgentName(
   return named?.name ?? "The agent"
 }
 
-export type RunProgress = Run["status"] | "canceling" | "canceled"
+export type RunProgress =
+  Run["status"] | "canceling" | "canceled" | "input_required"
 
 export function runProgress(
   request: { status: Run["status"]; state?: string } | undefined,
   sent: Run["status"]
 ): RunProgress {
-  if (request?.state === "canceling" || request?.state === "canceled") {
+  if (
+    request?.state === "canceling" ||
+    request?.state === "canceled" ||
+    request?.state === "input_required"
+  ) {
     return request.state
   }
   return request?.status ?? sent
@@ -78,6 +87,8 @@ export function runLineText(
       return "Stopping"
     case "canceled":
       return "Stopped"
+    case "input_required":
+      return `${agentName} is waiting for an answer`
     case "queued":
     case "running":
       return `${agentName} is working on it`

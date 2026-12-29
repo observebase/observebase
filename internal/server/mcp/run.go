@@ -30,6 +30,7 @@ const (
 	callMetaKey  = "observebase.com/call"
 	runMetaKey   = "observebase.com/run"
 	codeRunKey   = "observebase.com/code_run"
+	savedChatKey = "observebase.com/conversation"
 )
 
 var (
@@ -139,6 +140,13 @@ func (h *handler) callInRun(ctx context.Context, name string, input json.RawMess
 	}
 	if run.Assignee == revisions.AssignBuiltin {
 		call.Hints = metaOf[runsession.Hints](req, callMetaKey)
+	}
+	if name == revisions.AskPersonTool {
+		asking := tools.Asking{Alone: call.CodeRun == "" && (call.Turn == nil || call.Turn.Calls <= 1)}
+		if saved := metaOf[[]byte](req, savedChatKey); saved != nil {
+			asking.Conversation = *saved
+		}
+		ctx = tools.WithAsking(ctx, asking)
 	}
 	return h.runs.Call(ctx, run, call, dispatch)
 }

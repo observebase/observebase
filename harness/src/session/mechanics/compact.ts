@@ -82,6 +82,8 @@ export type PruneMessage = { assistant: boolean; results: PruneResult[] }
 
 export type PruneConfig = { keepTurns: number; stepBytes: number }
 
+export type PrunerState = { prunable: string[]; boundary: number }
+
 export type Prunable = { callId: string; prunable: boolean }
 
 function keptFrom(
@@ -115,6 +117,15 @@ export class Pruner {
         this.prunableIds.add(result.callId)
       }
     }
+  }
+
+  save(): PrunerState {
+    return { prunable: [...this.prunableIds], boundary: this.boundaryAt }
+  }
+
+  restore(state: PrunerState): void {
+    this.note(state.prunable.map((callId) => ({ callId, prunable: true })))
+    this.boundaryAt = state.boundary
   }
 
   reset(): void {

@@ -21,10 +21,12 @@ import (
 type Kind string
 
 const (
-	KindTest  Kind = "test"
-	KindAlert Kind = "alert"
+	KindTest     Kind = "test"
+	KindAlert    Kind = "alert"
+	KindQuestion Kind = "question"
 
-	alertWait = 30 * time.Second
+	alertWait    = 30 * time.Second
+	questionWait = 5 * time.Minute
 )
 
 var ErrNobody = errors.New("nobody to notify: the user or user group does not exist, or has no active member")
@@ -96,6 +98,13 @@ func EnqueueAlerts(ctx context.Context, q *dbsqlc.Queries, opened []pgtype.UUID)
 	}
 	if _, err := q.NotifyServiceOwners(ctx, dbsqlc.NotifyServiceOwnersParams{AlertIds: opened, WaitSeconds: alertWait.Seconds()}); err != nil {
 		return fmt.Errorf("notify the owners of a service: %w", err)
+	}
+	return nil
+}
+
+func EnqueueQuestion(ctx context.Context, q *dbsqlc.Queries, question pgtype.UUID) error {
+	if err := q.NotifyAskedPerson(ctx, dbsqlc.NotifyAskedPersonParams{QuestionID: question, WaitSeconds: questionWait.Seconds()}); err != nil {
+		return fmt.Errorf("notify the person an agent asked: %w", err)
 	}
 	return nil
 }

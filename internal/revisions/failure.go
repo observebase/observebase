@@ -48,4 +48,5 @@ const (
 	FailureAgentDeleted        FailureCode = "agent_deleted"
 	FailureDashboardDeleted    FailureCode = "dashboard_deleted"
 	FailureDraftConflict       FailureCode = "draft_conflict"
+	FailureQuestionUnanswered  FailureCode = "question_unanswered"
 )

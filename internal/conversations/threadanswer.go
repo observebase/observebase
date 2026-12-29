@@ -9,6 +9,9 @@ import (
 )
 
 func (r *ask) answerAsked(q *dbsqlc.Queries, message Message, agent revisions.Assignee, prompt string) (bool, error) {
+	if agent.Kind == revisions.AssignBuiltin || agent.Kind == assignCustom {
+		return r.answerQuestion(q, message, agent, prompt)
+	}
 	if agent.Kind != revisions.AssignA2A || !agent.ID.Valid {
 		return false, nil
 	}

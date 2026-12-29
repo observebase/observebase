@@ -401,6 +401,8 @@ paths:
     $ref: "./paths/runs.yaml#/runs-id-cancel"
   /runs/{id}/conclude:
     $ref: "./paths/runs.yaml#/runs-id-conclude"
+  /runs/{id}/question/answer:
+    $ref: "./paths/runs.yaml#/runs-id-question-answer"
   /runs/{id}/continue:
     $ref: "./paths/runs.yaml#/runs-id-continue"
   /runs/{id}/resume:
@@ -4774,7 +4776,7 @@ components:
         reason:
           type: string
           nullable: true
-          enum: [proposal, requested_block, suggested_change, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding]
+          enum: [proposal, requested_block, suggested_change, mention, reply, run_failed, repaired, proposal_closed, access_request, datasource_access, custom_agent_wake, custom_agent_finding, question]
           description: Why the event is in the inbox. Null in the `everything` view for an event without a reason.
         unread:
           type: boolean
@@ -6505,6 +6507,11 @@ components:
           description: One entry for each emoji, in the order of first use.
           items:
             $ref: "#/components/schemas/Reaction"
+        question:
+          allOf:
+            - $ref: "#/components/schemas/RunQuestion"
+          nullable: true
+          description: What the agent asks in this message. Null on any other message.
     ThreadPage:
       type: object
       additionalProperties: false
@@ -7857,7 +7864,8 @@ components:
       enum: [queued, running, canceling, input_required, succeeded, failed, canceled]
       description: >-
         Where the run is in its life.
-        `canceling` waits for its worker to stop, and `input_required` for an answer to an A2A agent's question in the thread.
+        `canceling` waits for its worker to stop, and `input_required` for a person's answer to the agent's question.
+        See the run's `question`.
         See https://docs.observebase.com/reference/states/.
     RunStatus:
       type: string
@@ -8449,6 +8457,109 @@ components:
         replayed:
           type: boolean
           description: True when the draft was already proposed.
+    RunQuestion:
+      type: object
+      additionalProperties: false
+      required: [id, run_id, state, questions, answers, reply, answered_by, asked_at, expires_at, settled_at, can_answer]
+      description: What an agent asked the user who started its run. The run waits until it is answered.
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [open, answered, withdrawn, expired]
+          description: >-
+            `withdrawn` means that the run was stopped or told to conclude before an answer.
+            `expired` means that nobody answered in 7 days.
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [label, question, options, multiple]
+            properties:
+              label:
+                type: string
+                description: A few words that name the question.
+              question:
+                type: string
+              options:
+                type: array
+                minItems: 2
+                maxItems: 4
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [label, description, recommended]
+                  properties:
+                    label:
+                      type: string
+                    description:
+                      type: string
+                    recommended:
+                      type: boolean
+              multiple:
+                type: boolean
+                description: Whether more than one option can be chosen.
+        answers:
+          type: array
+          description: One answer for each question, in their order. Empty until answered, and when a message answered them all.
+          items:
+            $ref: "#/components/schemas/QuestionAnswer"
+        reply:
+          type: string
+          nullable: true
+          description: The message that answered the questions, when someone typed one.
+        answered_by:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        asked_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: When the run ends without an answer.
+        settled_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it stopped being open.
+        can_answer:
+          type: boolean
+          description: Whether the caller can answer it now. Only the user who started the run can.
+    QuestionAnswer:
+      type: object
+      additionalProperties: false
+      description: Send `choices`, `text` or both, or `decide_for_me` alone.
+      properties:
+        choices:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+          description: The labels of the chosen options. More than one only when `multiple` is true.
+        text:
+          type: string
+          maxLength: 2000
+          description: An answer in the user's own words. Together with `choices` only when `multiple` is true.
+        decide_for_me:
+          type: boolean
+          description: The agent decides, and says in its result what it assumed.
     AgentRequest:
       type: object
       additionalProperties: false
@@ -8618,6 +8729,7 @@ components:
             - `daily_spend_limit`, `daily_run_limit`: the day's limit was reached, so the run ended without a step.
             - `daily_spend_unread`: the server could not read today's cost, so the run ended without a step.
             - `too_many_requests`: a queued chat question met a run limit when it started.
+            - `question_unanswered`: nobody answered the agent's question in 7 days.
             - `draft_conflict`: the unsaved draft no longer fits a newer version. The draft is unchanged.
             - `a2a_auth_required`: the A2A agent refused the server's credentials.
         model:
@@ -8701,6 +8813,11 @@ components:
           type: integer
           minimum: 1
           description: The count at which the run fails as `check_failed`.
+        question:
+          allOf:
+            - $ref: "#/components/schemas/RunQuestion"
+          nullable: true
+          description: The latest question that the run asked. Null when it asked none, and on a redacted run.
         cancel_requested_at:
           type: string
           format: date-time
@@ -9627,6 +9744,11 @@ components:
           description: One entry for each emoji, in the order of first use.
           items:
             $ref: "#/components/schemas/Reaction"
+        question:
+          allOf:
+            - $ref: "#/components/schemas/RunQuestion"
+          nullable: true
+          description: What the agent asks in this message. Null on any other message.
     AutomatedRun:
       type: object
       additionalProperties: false
@@ -9704,7 +9826,7 @@ components:
           additionalProperties: false
           required: [agent, text]
           description: >-
-            The question an A2A agent waits on.
+            The question an agent waits on.
             A reply in the thread answers it and resumes the run.
             Null for anyone who can't answer.
           properties:
@@ -13640,8 +13762,8 @@ components:
           enum: [email]
         kind:
           type: string
-          enum: [test, alert]
-          description: "What the notification is about. `alert` goes to the user or user group that owns the service of an alert that opened."
+          enum: [test, alert, question]
+          description: "What the notification is about. `alert` goes to the user or user group that owns the service of an alert that opened. `question` goes to the person whose run waits for their answer to its agent."
         state:
           type: string
           enum: [waiting, sent, failed]

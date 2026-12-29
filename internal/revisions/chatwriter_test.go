@@ -3,6 +3,8 @@ package revisions
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 )
 
@@ -17,7 +19,13 @@ func (chatWriter) OpenChat(ctx context.Context, q *dbsqlc.Queries, chat ChatOpen
 
 func (chatWriter) RunEnded(context.Context, *dbsqlc.Queries, Run) error { return nil }
 
-func (chatWriter) AgentAsked(context.Context, *dbsqlc.Queries, Run, string) error { return nil }
+func (chatWriter) QuestionAnswered(context.Context, *dbsqlc.Queries, pgtype.UUID, string) error {
+	return nil
+}
+
+func (chatWriter) AgentAsked(context.Context, *dbsqlc.Queries, Run, string) (pgtype.UUID, error) {
+	return pgtype.UUID{}, nil
+}
 
 func (chatWriter) RetryReplies(context.Context, *dbsqlc.Queries) ([]Run, error) { return nil, nil }
 

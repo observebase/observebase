@@ -207,6 +207,7 @@ describe("start page", () => {
   it.each([
     ["queued", "ask", "Running"],
     ["canceling", "ask", "Running"],
+    ["input_required", "ask", "Waiting on you"],
     ["succeeded", "ask", "Answered"],
     ["succeeded", "investigate", "Answered"],
     ["succeeded", "dashboard", "Done"],

@@ -289,7 +289,9 @@ describe("ObservationPage", () => {
     )
     expect(screen.getByText("doubled").tagName).toBe("STRONG")
     const answer = screen.getByRole("region", { name: /^Root cause/ })
-    expect(answer).toHaveTextContent(/Root cause in checkout/)
+    expect(answer).toHaveTextContent(
+      /Root cause <img src=x onerror="alert\(1\)"> in checkout/
+    )
     expect(answer.querySelector("img, script")).toBeNull()
     expect(within(answer).getByRole("link", { name: /chart/ })).toHaveAttribute(
       "href",

@@ -1,18 +1,21 @@
-import { memo, useMemo } from "react"
+import { memo, useMemo, type ReactNode } from "react"
 import Markdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import type { Plugin } from "unified"
 
+import { messageComponents } from "@/answers/message-components"
+import { readableFigures } from "@/answers/readable-figures"
 import {
   commentRehypePlugins,
-  components,
+  MarkdownLink,
   type HastElement,
   type HastNode,
   type HastRoot,
 } from "@/panels/text/html"
+import { literalMarkup, type MarkdownNode } from "@/panels/text/literal-markup"
 import { safeUrl } from "@/panels/text/safe-url"
 
-export type Chip = { label: string; kind: string | null }
+export type Chip = { label: string; node: ReactNode }
 
 const open = ""
 const close = ""
@@ -27,39 +30,26 @@ export function withoutMarkers(text: string): string {
   return text.replace(reserved, "")
 }
 
-const remarkPlugins = [remarkGfm]
-
 const commentComponents: Components = {
-  ...components,
-  ...(components.h3 === undefined
+  ...messageComponents,
+  ...(messageComponents.h3 === undefined
     ? {}
-    : { h1: components.h3, h2: components.h3 }),
-  img: ({ alt }) => <>{alt}</>,
+    : { h1: messageComponents.h3, h2: messageComponents.h3 }),
+  img: ({ alt, src }) => <>{alt || (typeof src === "string" ? src : null)}</>,
   p: ({ children }) => (
     <p className="my-1 whitespace-pre-line first:mt-0 last:mb-0">{children}</p>
   ),
-  li: ({ children }) => <li className="whitespace-pre-line">{children}</li>,
 }
 
 type TextNode = Extract<HastNode, { type: "text" }>
 type Child = HastElement["children"][number]
 
-function chipElement(chip: Chip): HastElement {
-  const properties: HastElement["properties"] = {
-    className: [
-      "rounded-chip",
-      "bg-primary-container",
-      "px-[3px]",
-      "font-semibold",
-      "text-on-primary-container",
-    ],
-  }
-  if (chip.kind !== null) properties["data-mention"] = chip.kind
+function chipElement(index: number): HastElement {
   return {
     type: "element",
     tagName: "span",
-    properties,
-    children: [{ type: "text", value: `@${chip.label}` }],
+    properties: { "data-chip": index },
+    children: [],
   }
 }
 
@@ -73,7 +63,9 @@ function split(node: TextNode, chips: readonly Chip[], inCode: boolean) {
     }
     if (chip !== undefined) {
       out.push(
-        inCode ? { type: "text", value: `@${chip.label}` } : chipElement(chip)
+        inCode
+          ? { type: "text", value: chip.label }
+          : chipElement(Number(match[1]))
       )
     }
     from = match.index + match[0].length
@@ -105,25 +97,69 @@ function chipsPlugin(chips: readonly Chip[]): Plugin<[], HastRoot> {
   }
 }
 
+const plainFields = ["url", "lang", "alt", "title"] as const
+
+function chipsAsWords(chips: readonly Chip[]): Plugin<[], MarkdownNode> {
+  const words = (text: string) =>
+    text.replace(markerPattern, (_, index) => chips[Number(index)]?.label ?? "")
+  return () => (tree) => {
+    const visit = (node: MarkdownNode) => {
+      for (const field of plainFields) {
+        const value = node[field]
+        if (typeof value === "string") node[field] = words(value)
+      }
+      node.children?.forEach(visit)
+    }
+    visit(tree)
+  }
+}
+
+const LinkWithAddress: Components["a"] = ({ href, children }) =>
+  href === undefined || href === "" || children === href ? (
+    <MarkdownLink href={href}>{children}</MarkdownLink>
+  ) : (
+    <>
+      {children} (<MarkdownLink href={href}>{href}</MarkdownLink>)
+    </>
+  )
+
 export const CommentMarkdown = memo(function CommentMarkdown({
   markdown,
   chips,
+  showsAddresses = false,
 }: {
   markdown: string
   chips: readonly Chip[]
+  showsAddresses?: boolean
 }) {
-  const rehypePlugins = useMemo(
-    () => [...commentRehypePlugins, chipsPlugin(chips)],
-    [chips]
+  const options = useMemo(
+    () => ({
+      remarkPlugins: [remarkGfm, literalMarkup, chipsAsWords(chips)],
+      rehypePlugins: [
+        ...commentRehypePlugins,
+        chipsPlugin(chips),
+        readableFigures,
+      ],
+      components: {
+        ...commentComponents,
+        ...(showsAddresses ? { a: LinkWithAddress } : {}),
+        span: ({ node, children, title }) => {
+          const chip = node?.properties["data-chip"]
+          return typeof chip === "number" ? (
+            chips[chip]?.node
+          ) : (
+            <span title={title}>{children}</span>
+          )
+        },
+      } satisfies Components,
+    }),
+    [chips, showsAddresses]
   )
   return (
-    <Markdown
-      remarkPlugins={remarkPlugins}
-      rehypePlugins={rehypePlugins}
-      urlTransform={(url) => safeUrl(url)}
-      components={commentComponents}
-    >
-      {markdown}
-    </Markdown>
+    <div className="min-w-0 wrap-anywhere">
+      <Markdown {...options} urlTransform={(url) => safeUrl(url)}>
+        {markdown}
+      </Markdown>
+    </div>
   )
 })

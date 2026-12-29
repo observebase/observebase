@@ -5,6 +5,7 @@ import { mentionSegments, type MentionSegment } from "@/comments/mentions"
 import { plainTitle } from "@/comments/plain-title"
 import { formatRunDuration, turnDurationMs } from "@/chat/turn-model"
 import { wholeNameSpans } from "@/conversation/tokens"
+import { plainText } from "@/search/plain-text"
 import { formatShortRelative } from "@/lib/time"
 import { answerOutcome } from "@/observebase/run-words"
 
@@ -142,7 +143,7 @@ export function digestTitle(
 function rootTitle(message: ChatMessage, text: string): string {
   return message.kind === "wake"
     ? wakeSummary(message.wake?.trigger_kind, text)
-    : plainTitle(text)
+    : plainText(plainTitle(text))
 }
 
 type BodyPart =

@@ -3,10 +3,13 @@ import { PencilIcon, XIcon } from "lucide-react"
 
 import { problemText } from "@/api/errors"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
+import { MessageBody, noMentions } from "@/comments/message-body"
 import { refInputsOf, withContext } from "@/conversation/context-refs"
 import { useSentChoice, withModelChoice } from "@/conversation/model-choice"
 import { cleanText } from "@/lib/user-text"
+import { messageBoxClass } from "@/message-field/box-class"
+import { MessageField } from "@/message-field/message-field"
+import type { TextField } from "@/message-field/text-field"
 import { maxPromptLength } from "@/prompts/rules"
 
 import { messageActionClass } from "./message-action-class"
@@ -43,7 +46,7 @@ export function QueuedTurnRow({
   const queue = useQueueTurn()
   const remove = useRemoveQueuedTurn(chatId, queued.thread_id)
   const sentChoice = useSentChoice()
-  const fieldId = useId()
+  const field = useRef<TextField | null>(null)
   const problemId = useId()
   const busy = queue.isPending || remove.isPending
   const editable = editing && view.changes
@@ -111,8 +114,8 @@ export function QueuedTurnRow({
       className="group/message flex min-w-0 flex-col items-end gap-1 pt-5 pl-24 text-13 narrow:pl-10"
     >
       {editable ? null : (
-        <div className="max-w-full rounded-card border border-dashed px-3.5 py-2 text-sm leading-[1.55] wrap-anywhere whitespace-pre-wrap text-muted-foreground">
-          {queued.prompt}
+        <div className="max-w-full rounded-card border border-dashed px-3.5 py-2 text-sm leading-[1.55] text-muted-foreground">
+          <MessageBody body={queued.prompt} mentions={noMentions} markdown />
         </div>
       )}
       {editable ? null : (
@@ -180,30 +183,32 @@ export function QueuedTurnRow({
             save()
           }}
         >
-          <label htmlFor={fieldId} className="sr-only">
-            Queued follow-up
-          </label>
-          <Textarea
-            id={fieldId}
-            value={text}
-            autoFocus
-            onFocus={({ target }) =>
-              target.setSelectionRange(target.value.length, target.value.length)
-            }
-            readOnly={queue.isPending}
-            aria-invalid={problem !== null || undefined}
-            aria-describedby={problem === null ? undefined : problemId}
-            onChange={(event) => {
-              setText(event.target.value)
-              setProblem(null)
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault()
-                close()
+          <div className={messageBoxClass}>
+            <MessageField
+              field={field}
+              label="Queued follow-up"
+              value={text}
+              rows={2}
+              autoFocus
+              readOnly={queue.isPending}
+              invalid={problem !== null}
+              attributes={
+                problem === null ? {} : { "aria-describedby": problemId }
               }
-            }}
-          />
+              onChange={(value) => {
+                setText(value)
+                setProblem(null)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault()
+                  close()
+                }
+              }}
+              textClassName="px-3 py-2 text-sm leading-[1.55]"
+              heightClassName="max-h-64"
+            />
+          </div>
           <div className="flex items-center justify-end gap-2">
             <Button
               type="button"

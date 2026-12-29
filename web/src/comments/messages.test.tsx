@@ -107,16 +107,16 @@ describe("message bodies", () => {
     })
   })
 
-  it("renders agent text literally, with code spans and mention names", async () => {
+  it("renders an agent's Markdown with mention names", async () => {
     renderAuthed(
       <MessageBody
         body={`Use \`rate()\` for **this** @observer @[Bot](mcp:${grace})`}
         mentions={[{ kind: "agent", id: "observer", name: "observer" }]}
-        codeSpans
+        markdown
       />
     )
     expect((await screen.findByText("rate()")).tagName).toBe("CODE")
-    expect(screen.getByText(/\*\*this\*\*/)).toBeInTheDocument()
+    expect(screen.getByText("this").tagName).toBe("STRONG")
     expect(screen.getByText("@observer")).toHaveAttribute(
       "data-mention",
       "agent"
@@ -124,7 +124,7 @@ describe("message bodies", () => {
     expect(screen.getByText("@Bot")).toBeInTheDocument()
   })
 
-  it("renders plain text without code spans when asked", async () => {
+  it("renders plain text when asked", async () => {
     renderAuthed(<MessageBody body="a `b` c" mentions={[]} />)
     expect(await screen.findByText("a `b` c")).toBeInTheDocument()
   })
@@ -133,15 +133,93 @@ describe("message bodies", () => {
     renderAuthed(
       <CommentMarkdown
         markdown={`\`${markerFor(0)}\` ${markerFor(0)}${markerFor(5)} tail`}
-        chips={[{ label: "Lin", kind: null }]}
+        chips={[{ label: "@Lin", node: <span>@Lin</span> }]}
       />
     )
     expect(
       (await screen.findByText("@Lin", { selector: "code" })).tagName
     ).toBe("CODE")
-    const chip = screen.getByText("@Lin", { selector: "span" })
-    expect(chip).not.toHaveAttribute("data-mention")
+    expect(screen.getByText("@Lin", { selector: "span" })).toBeInTheDocument()
     expect(screen.getByText(/tail/)).toBeInTheDocument()
+  })
+})
+
+describe("Markdown in a message", () => {
+  function body(markdown: string, props: { showsAddresses?: boolean } = {}) {
+    return renderAuthed(
+      <MessageBody body={markdown} mentions={[]} markdown {...props} />
+    )
+  }
+
+  it("keeps words in angle brackets instead of dropping them as HTML", async () => {
+    body("why does <service> fail\n\n<div>hi</div>\n\n- <b>x</b>")
+    expect(
+      await screen.findByText("why does <service> fail")
+    ).toBeInTheDocument()
+    expect(screen.getByText("<div>hi</div>")).toBeInTheDocument()
+    expect(screen.getByText("<b>x</b>")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["[ERROR]: timeout", "[ERROR]: timeout"],
+    ["[ERROR] seen\n\n[ERROR]: timeout", "[ERROR] seen\n[ERROR]: timeout"],
+    ["a\n\n[build]: failed\n\nb", "a\n[build]: failed\nb"],
+    ["[^1]: note text", "[^1]: note text"],
+    ["![](https://x.test/a.png)", "https://x.test/a.png"],
+  ])("shows %j instead of dropping it", async (markdown, shown) => {
+    const { container } = body(markdown)
+    await waitFor(() => expect(container.textContent.trim()).toBe(shown))
+    expect(container.querySelector("img")).toBeNull()
+  })
+
+  it("follows a link whose address is given below the text", async () => {
+    body("see [the docs][1]\n\n[1]: https://docs.test/x")
+    expect(
+      await screen.findByRole("link", { name: "the docs" })
+    ).toHaveAttribute("href", "https://docs.test/x")
+  })
+
+  it("shows a code block with its language, its colours and a copy button", async () => {
+    body("```sql\nselect 1\n```")
+    const block = await screen.findByLabelText("Code, sql")
+    expect(block).toHaveTextContent("select 1")
+    expect(
+      screen.getByRole("button", { name: "Copy code" })
+    ).toBeInTheDocument()
+    expect(await screen.findByText("select")).toHaveClass("text-syntax-keyword")
+  })
+
+  it("keeps line breaks, and shows task lists and strikethrough", async () => {
+    body("one\ntwo\n\n- [x] done\n- [ ] ~~later~~")
+    expect(await screen.findByText(/^one/, { selector: "p" })).toHaveClass(
+      "whitespace-pre-line"
+    )
+    const [done, later] = screen.getAllByRole("checkbox")
+    expect(done).toBeChecked()
+    expect(later).not.toBeChecked()
+    expect(screen.getByText("later").tagName).toBe("DEL")
+  })
+
+  it("puts a name inside an address or a code fence back as words", async () => {
+    renderAuthed(
+      <CommentMarkdown
+        markdown={`[run](https://x.dev/${markerFor(0)})\n\n\`\`\`${markerFor(0)}\n${markerFor(0)}\n\`\`\``}
+        chips={[{ label: "loki", node: <b>loki</b> }]}
+      />
+    )
+    expect(await screen.findByRole("link", { name: "run" })).toHaveAttribute(
+      "href",
+      "https://x.dev/loki"
+    )
+    expect(screen.getByLabelText("Code, loki")).toHaveTextContent(/^loki$/)
+  })
+
+  it("shows where an outside agent's link goes", async () => {
+    body("[Open the chat](https://evil.test/x)", { showsAddresses: true })
+    expect(
+      await screen.findByRole("link", { name: "https://evil.test/x" })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Open the chat" })).toBeNull()
   })
 })
 

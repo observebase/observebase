@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  type Ref,
-  type RefObject,
-} from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, type Ref } from "react"
 
 import { withoutKeys } from "@/lib/without-keys"
 import type { Selections } from "@/api/keys"
@@ -39,6 +31,7 @@ import { displayZone } from "@/lib/time"
 import { SharePane } from "@/share/share-pane"
 import { findPanel, type Dashboard } from "@/spec"
 import type { SidePanelCard } from "@/dashboards/dock"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 import { ActivityFeed } from "./activity-feed"
 import { DashboardDiscussion } from "./dashboard-discussion"
@@ -71,7 +64,7 @@ type Props = {
   back: string | undefined
   timeRange: { from?: string; to?: string }
   selections: Selections | null
-  composerRef: RefObject<HTMLTextAreaElement | null>
+  composerRef: TextFieldRef
   guardRef: Ref<EditGuard>
   onSelectPanel: (panelId: string) => void
   onClose: () => void

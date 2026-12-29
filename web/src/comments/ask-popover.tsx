@@ -43,6 +43,7 @@ import {
 import { runningOwnTurnId } from "@/observebase/conversation"
 import type { Anchor, Point } from "@/panels/anchors"
 
+import { MessageBody, noMentions } from "./message-body"
 import {
   askChips,
   askWorkingText,
@@ -336,9 +337,9 @@ function AskTurn({
     )
   }
   const prompt = (
-    <p className="text-13 wrap-anywhere whitespace-pre-wrap">
-      {request.prompt}
-    </p>
+    <div className="text-13">
+      <MessageBody body={request.prompt} mentions={noMentions} markdown />
+    </div>
   )
   return (
     <li className="flex flex-col gap-2.5" data-request={requestId}>

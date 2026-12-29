@@ -60,6 +60,7 @@ import {
 import { layoutPanelOf } from "./panel-lookup"
 import { contentChange, type DashboardAccess } from "./permissions"
 import type { DashboardDraft } from "@/observebase/draft"
+import type { TextField } from "@/message-field/text-field"
 import type { DashboardEnvelope } from "./queries"
 import { useAddPanel } from "./add-panel-action"
 import { isBlankDashboard } from "./blank-dashboard"
@@ -265,7 +266,7 @@ export function DashboardView({
   )
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null)
   const setShortcutsOpen = useShortcutsStore((state) => state.setOpen)
-  const composerRef = useRef<HTMLTextAreaElement>(null)
+  const composerRef = useRef<TextField>(null)
   const { dialogs, editDetails, duplicate, deleteDashboard } =
     useDashboardDialogs({
       dashboardId,

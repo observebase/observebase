@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
@@ -45,6 +45,7 @@ import {
   type LayoutPanel,
   type Variable,
 } from "@/spec"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 import { exploreProblemText, exploreTarget } from "./explore-link"
 import {
@@ -78,7 +79,7 @@ type Props = {
   canPropose: boolean
   onToggleResponsive?: (() => void) | undefined
   layoutActions?: PanelLayoutActions | undefined
-  composerRef: RefObject<HTMLTextAreaElement | null>
+  composerRef: TextFieldRef
   inToolbar?: boolean | undefined
   observationVariables?: readonly Variable[] | undefined
   block?: BlockMenuHost | undefined

@@ -20,6 +20,7 @@ import type { FeedKeeper } from "@/lib/feed-place"
 import { actorText } from "@/lib/author"
 import { useAgentInfo, useMyRequests } from "@/observebase/queries"
 import { isActive, useRevisions } from "@/revisions/queries"
+import type { TextField } from "@/message-field/text-field"
 
 import {
   useActivityStore,
@@ -40,7 +41,7 @@ type Props = {
   panelId: string | null
   onScopeChange: (panelId: string | null) => void
   onSelectPanel: (panelId: string) => void
-  composerRef: Ref<HTMLTextAreaElement | null>
+  composerRef: Ref<TextField | null>
   focusedThreadId: string | undefined
   openThread: {
     id: string | undefined

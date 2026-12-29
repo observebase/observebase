@@ -24,9 +24,7 @@ type draftTriggerRow struct {
 	Event *struct {
 		Types []string `json:"types"`
 	} `json:"event"`
-	Schedule *struct {
-		IntervalSeconds int `json:"interval_seconds"`
-	} `json:"schedule"`
+	Schedule *scheduleRow `json:"schedule"`
 }
 
 type draftBody struct {
@@ -85,6 +83,9 @@ func (a *app) runAgentsDraft(cmd *cobra.Command, args []string) error {
 	}
 	c, err := a.newClient()
 	if err != nil {
+		return err
+	}
+	if err := c.addOwnTimeZone(cmd.Context(), payload, ""); err != nil {
 		return err
 	}
 	job, err := draft(cmd.Context(), c, "custom-agents/draft", payload)
@@ -150,7 +151,7 @@ func describeDraftTrigger(t draftTriggerRow) string {
 	case t.Event != nil:
 		return strings.Join(t.Event.Types, ", ")
 	case t.Schedule != nil:
-		return "every " + strconv.Itoa(t.Schedule.IntervalSeconds) + " seconds"
+		return t.Schedule.words(" seconds")
 	}
 	return t.Kind
 }

@@ -113,7 +113,7 @@ func withDraftReads(calls []call) []call {
 		if strings.HasPrefix(c.req, "POST custom-agents/") {
 			result = "agent"
 		}
-		read := call{req: "GET drafts/" + draftID, reply: `{"id":"` + draftID + `","kind":"` + result + `","state":"succeeded","` + result + `":` + c.draft + `}`}
+		read := call{req: "GET drafts/" + draftID, asUser: c.asUser, reply: `{"id":"` + draftID + `","kind":"` + result + `","state":"succeeded","` + result + `":` + c.draft + `}`}
 		c.status, c.reply, c.draft = http.StatusAccepted, `{"id":"`+draftID+`","kind":"`+result+`","state":"queued"}`, ""
 		all = append(all, c, read)
 	}

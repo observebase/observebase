@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { datasourcesQuery } from "@/datasources/queries"
 import { foldersQuery } from "@/folders/queries"
 import { useModelCatalogue } from "@/observebase/queries"
+import { namedZone } from "@/lib/time"
 import { usersQuery } from "@/users/queries"
 import { teamsQuery } from "@/users/teams"
 import { cn } from "@/lib/utils"
@@ -75,7 +76,7 @@ const triggerIcon = {
 
 const hourlyTrigger: CreateTrigger = {
   kind: "schedule",
-  schedule: { interval_seconds: 3600 },
+  schedule: { cron: "0 * * * *", time_zone: namedZone("browser") },
 }
 
 const rowIds: Record<Exclude<ChangeRow["field"], "trigger">, RowId> = {

@@ -17,8 +17,10 @@ import {
 
 import { activitySections } from "./activity-sections"
 import { EditorFrame } from "./draft-editors"
+import { ScheduleFields } from "./schedule-fields"
 import {
   createTriggerBody,
+  scheduleOf,
   triggerFormOfDraft,
   type ScopeKind,
   type TriggerFormState,
@@ -274,6 +276,7 @@ export function TriggerEditor({
     <EditorFrame
       problem={invalid ?? problem}
       busy={busy}
+      canDone={form.kind !== "schedule" || typeof scheduleOf(form) !== "string"}
       onCancel={onCancel}
       onDone={() => {
         const built = createTriggerBody(form)
@@ -299,17 +302,7 @@ export function TriggerEditor({
         />
       ) : null}
       {form.kind === "schedule" ? (
-        <Field label="Every">
-          <UnitInput
-            aria-label="Every"
-            inputMode="decimal"
-            autoComplete="off"
-            groupClassName="w-40 bg-background"
-            suffix="minutes"
-            value={form.everyMinutes}
-            onChange={(event) => change({ everyMinutes: event.target.value })}
-          />
-        </Field>
+        <ScheduleFields form={form} change={change} />
       ) : null}
       <Field label="Quiet time after a wake">
         <UnitInput

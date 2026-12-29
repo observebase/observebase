@@ -9,6 +9,7 @@ import {
   type DraftJob,
 } from "@/drafts/draft-job"
 import { draftPlace } from "@/drafts/draft-place"
+import { agentZone } from "@/lib/preferences"
 
 import {
   describeProblems,
@@ -150,6 +151,7 @@ export function useDescribe({
     const draft = askForDraft(place, "", () =>
       askForAgent({
         request: request.trim(),
+        time_zone: agentZone(undefined),
         ...(previous === null ? {} : { previous }),
         ...(previous === null && sentTarget !== undefined
           ? {

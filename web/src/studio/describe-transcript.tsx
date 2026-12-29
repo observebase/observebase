@@ -1,4 +1,5 @@
 import { clockTime } from "@/chat/message-model"
+import { MessageBody, noMentions } from "@/comments/message-body"
 import { AuthorMark } from "@/components/author-mark"
 import { Button } from "@/components/ui/button"
 import { observebaseAgentMark } from "@/lib/author"
@@ -9,9 +10,9 @@ import { usdText } from "./state"
 
 export function Request({ text }: { text: string }) {
   return (
-    <p className="max-w-[60ch] self-end rounded-card bg-muted px-3 py-2 text-13 whitespace-pre-wrap">
-      {text}
-    </p>
+    <div className="max-w-[60ch] self-end rounded-card bg-muted px-3 py-2 text-13 wrap-anywhere">
+      <MessageBody body={text} mentions={noMentions} markdown />
+    </div>
   )
 }
 

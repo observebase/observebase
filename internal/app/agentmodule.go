@@ -23,6 +23,8 @@ import (
 
 const codeAgentOff = "agent_off"
 
+const schedulesEvery = 10 * time.Second
+
 type agentModule struct {
 	on          bool
 	workspaceOn func(context.Context) bool
@@ -67,9 +69,10 @@ func (m agentModule) withBuiltInAgent(runtimeStarted bool, models catalogue.Sour
 	})
 }
 
-func (m agentModule) registerTriggerJob(jobs *scheduler.Scheduler, served workspace.Set, evaluate func(context.Context) error) {
+func (m agentModule) registerTriggerJobs(jobs *scheduler.Scheduler, served workspace.Set, triggers, schedules func(context.Context) error) {
 	if m.on {
-		jobs.Register("custom_agent_triggers", time.Minute, scheduler.PerWorkspace(served, evaluate))
+		jobs.Register("custom_agent_triggers", time.Minute, scheduler.PerWorkspace(served, triggers))
+		jobs.Register("custom_agent_schedules", schedulesEvery, scheduler.PerWorkspace(served, schedules))
 	}
 }
 

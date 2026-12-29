@@ -93,11 +93,13 @@ function zoneChoices(current: string): string[] {
 
 export function ZoneControl({
   value,
-  disabled,
+  disabled = false,
+  className = "w-40",
   onChange,
 }: {
   value: string
-  disabled: boolean
+  disabled?: boolean
+  className?: string
   onChange: (zone: string) => void
 }) {
   return (
@@ -112,7 +114,7 @@ export function ZoneControl({
       <ComboboxInput
         aria-label={`Time zone: ${value}`}
         placeholder="Search time zones"
-        className="w-40"
+        className={className}
       />
       <ComboboxContent align="start" className="min-w-56">
         <ComboboxEmpty>No time zones found</ComboboxEmpty>

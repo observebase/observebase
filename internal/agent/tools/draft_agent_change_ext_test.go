@@ -8,7 +8,7 @@ import (
 
 var onNewDashboards = map[string]any{"kind": "event", "event": map[string]any{"types": []string{"dashboard.created"}}}
 
-var everyHour = map[string]any{"kind": "schedule", "schedule": map[string]any{"interval_seconds": 3600}}
+var everyHour = map[string]any{"kind": "schedule", "schedule": map[string]any{"cron": "0 * * * *", "time_zone": "UTC"}}
 
 func changeOf(t *testing.T, draft map[string]any) map[string]any {
 	t.Helper()
@@ -52,7 +52,7 @@ func TestDraftAgentChangeStartsFromTheAgentAndNamesWhatMoves(t *testing.T) {
 	}
 	wantIn(t, o, `"fields":["budget","triggers"]`, `"remove_triggers":["`+schedule+`"]`, `"add_triggers":[{"kind":"event","event":{"types":["dashboard.created"],"dashboard_id":null`, `"existing":[]`, `"changed":["budget","triggers"]`)
 	wantIn(t, o, `"acts_as":{"kind":"user","id":"`+w.editor.ID+`"`)
-	wantContext(t, model, "the user's current draft", `"name":"Checkout watcher"`, `"interval_seconds":3600`)
+	wantContext(t, model, "the user's current draft", `"name":"Checkout watcher"`, `"cron":"0 * * * *"`)
 	if !strings.Contains(o.Step, "change to Checkout watcher") {
 		t.Errorf("step = %q", o.Step)
 	}

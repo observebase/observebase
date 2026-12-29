@@ -12060,6 +12060,27 @@ components:
           maximum: 604800
           description: How often the rule is read; 60 when omitted.
     CustomAgentScheduleFilter:
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgentCronSchedule"
+        - $ref: "#/components/schemas/CustomAgentIntervalSchedule"
+    CustomAgentCronSchedule:
+      type: object
+      additionalProperties: false
+      required: [cron, time_zone]
+      properties:
+        cron:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: >-
+            Five fields (minute, hour, day of month, month and day of week) with names, ranges, lists and steps,
+            or `@hourly`, `@daily`, `@weekly` or `@monthly`.
+        time_zone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The IANA time zone that `cron` is read in, such as `Asia/Kolkata`.
+    CustomAgentIntervalSchedule:
       type: object
       additionalProperties: false
       required: [interval_seconds]
@@ -15502,6 +15523,10 @@ components:
           type: integer
           minimum: 1
           description: With `agent_id`, the agent's version the change starts from.
+        time_zone:
+          type: string
+          maxLength: 64
+          description: The caller's IANA time zone, for a schedule whose request names no other; UTC by default.
         window_seconds:
           type: integer
           minimum: 3600

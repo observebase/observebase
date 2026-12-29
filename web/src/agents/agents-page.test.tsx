@@ -607,11 +607,11 @@ describe("Agent Studio list", () => {
     )
     await user.click(
       screen.getByRole("button", {
-        name: "Check cart health once a day",
+        name: "Check cart health every night at 02:00",
       })
     )
     const field = await screen.findByLabelText("Describe the agent")
-    expect(field).toHaveValue("Check cart health once a day")
+    expect(field).toHaveValue("Check cart health every night at 02:00")
     expect(field).toHaveFocus()
     await user.click(screen.getByRole("button", { name: "Draft the agent" }))
     await waitFor(() => {
@@ -621,7 +621,7 @@ describe("Agent Studio list", () => {
       expect(calls("POST", "/custom-agents/draft")).toHaveLength(1)
     })
     expect(calls("POST", "/custom-agents/draft")[0]?.body).toMatchObject({
-      request: "Check cart health once a day",
+      request: "Check cart health every night at 02:00",
     })
   })
 

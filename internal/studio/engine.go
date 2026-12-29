@@ -57,9 +57,17 @@ func newTick(now time.Time) *tick {
 }
 
 func (s *Service) EvaluateTriggers(ctx context.Context) error {
+	return s.evaluateDue(ctx, KindEvent, KindRule)
+}
+
+func (s *Service) EvaluateSchedules(ctx context.Context) error {
+	return s.evaluateDue(ctx, KindSchedule)
+}
+
+func (s *Service) evaluateDue(ctx context.Context, kinds ...string) error {
 	now := s.now()
 	due, err := s.store.db.Queries().ListDueAgentTriggers(ctx, dbsqlc.ListDueAgentTriggersParams{
-		Kinds: []string{KindEvent, KindSchedule, KindRule}, Now: pgtype.Timestamptz{Time: now, Valid: true},
+		Kinds: kinds, Now: pgtype.Timestamptz{Time: now, Valid: true},
 	})
 	if err != nil {
 		return fmt.Errorf("list due triggers: %w", err)
@@ -137,9 +145,11 @@ func (s *Service) skipWhileOff(ctx context.Context, t *tick, trigger dbsqlc.Agen
 		if f == nil {
 			return nil
 		}
-		return s.store.db.Queries().SetAgentTriggerDue(ctx, dbsqlc.SetAgentTriggerDueParams{
-			ID: trigger.ID, NextDueAt: pgtype.Timestamptz{Time: t.now.Add(time.Duration(f.IntervalSeconds) * time.Second), Valid: true},
-		})
+		due, err := f.dueAfter(t.now)
+		if err != nil {
+			return err
+		}
+		return s.store.db.Queries().SetAgentTriggerDue(ctx, dbsqlc.SetAgentTriggerDueParams{ID: trigger.ID, NextDueAt: due})
 	}
 	return nil
 }
@@ -174,20 +184,21 @@ func (s *Service) fireSchedule(ctx context.Context, t *tick, trigger dbsqlc.Agen
 	if f == nil {
 		return nil
 	}
-	interval := time.Duration(f.IntervalSeconds) * time.Second
+	due, err := f.dueAfter(t.now)
+	if err != nil {
+		return err
+	}
 	cause := Cause{
 		Trigger:     trigger,
-		Summary:     "scheduled " + everyText(f.IntervalSeconds),
-		TriggerText: everyText(f.IntervalSeconds),
+		Summary:     "scheduled " + f.words(),
+		TriggerText: f.words(),
 		Value:       t.now.UTC().Format("15:04 UTC"),
 		Key:         "schedule:" + t.now.Truncate(time.Minute).UTC().Format(time.RFC3339),
 	}
 	if _, err := s.wakeWithoutReplay(ctx, cause); err != nil {
 		return err
 	}
-	return s.store.db.Queries().SetAgentTriggerDue(ctx, dbsqlc.SetAgentTriggerDueParams{
-		ID: trigger.ID, NextDueAt: pgtype.Timestamptz{Time: t.now.Add(interval), Valid: true},
-	})
+	return s.store.db.Queries().SetAgentTriggerDue(ctx, dbsqlc.SetAgentTriggerDueParams{ID: trigger.ID, NextDueAt: due})
 }
 
 func everyText(seconds int) string {

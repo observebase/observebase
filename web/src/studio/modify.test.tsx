@@ -334,6 +334,7 @@ describe("Modify agent", () => {
       within(card).getByText("Version 3 to 4 · not applied")
     ).toBeInTheDocument()
     expect(must(calls("POST", "/custom-agents/draft")[0]).body).toEqual({
+      time_zone: "UTC",
       request: "Add a p95 trigger",
       agent_id: agentId,
       base_version: 3,
@@ -505,6 +506,7 @@ describe("Modify agent", () => {
     await screen.findByText("Version 4 to 5 · not applied")
     expect(calls("POST", "/custom-agents/draft")).toHaveLength(3)
     expect(must(calls("POST", "/custom-agents/draft")[2]).body).toEqual({
+      time_zone: "UTC",
       request: "Add a p95 trigger\nSpend less",
       agent_id: agentId,
       base_version: 4,
@@ -644,6 +646,7 @@ describe("Modify agent", () => {
       within(card).getByText("2 wakes in 7 days · about $0.80")
     ).toBeInTheDocument()
     expect(must(calls("POST", "/custom-agents/draft")[0]).body).toEqual({
+      time_zone: "UTC",
       request: "Also wake it when p95 of payment goes above 800 ms",
       agent_id: agentId,
       base_version: 3,
@@ -744,6 +747,7 @@ describe("Modify agent", () => {
     expect(screen.queryByText(/changed after this draft/)).toBeNull()
     expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled()
     expect(must(calls("POST", "/custom-agents/draft")[1]).body).toEqual({
+      time_zone: "UTC",
       request: "Add a p95 trigger",
       agent_id: agentId,
       base_version: 4,
@@ -774,6 +778,7 @@ describe("Modify agent", () => {
     await user.click(within(alert).getByRole("button", { name: "Draft again" }))
     await screen.findByText("Version 4 to 5 · not applied")
     expect(must(calls("POST", "/custom-agents/draft")[2]).body).toEqual({
+      time_zone: "UTC",
       request: "Add a p95 trigger\nSpend less",
       agent_id: agentId,
       base_version: 4,
@@ -804,6 +809,7 @@ describe("Modify agent", () => {
     await screen.findByText("Version 4 to 5 · not applied")
     expect(calls("POST", "/custom-agents/draft")).toHaveLength(3)
     expect(must(calls("POST", "/custom-agents/draft")[2]).body).toEqual({
+      time_zone: "UTC",
       request: "First\nSecond\nThird",
       agent_id: agentId,
       base_version: 4,
@@ -828,6 +834,7 @@ describe("Modify agent", () => {
     await ask(user, "Second")
     await screen.findByText("Version 4 to 5 · not applied")
     expect(must(calls("POST", "/custom-agents/draft")[1]).body).toEqual({
+      time_zone: "UTC",
       request: "First\nSecond",
       agent_id: agentId,
       base_version: 4,
@@ -1002,6 +1009,66 @@ describe("Modify agent", () => {
       await screen.findByRole("button", { name: "Edit trigger" })
     ).toBeInTheDocument()
     expect(screen.queryByLabelText("Quiet time")).toBeNull()
+  })
+
+  it("edits when a schedule runs as a cron expression in a time zone", async () => {
+    const made = draft({
+      triggers: [errorRule, deploySchedule],
+      change: change({
+        add_triggers: [deploySchedule],
+        remove_triggers: [],
+        rows: [
+          {
+            field: "trigger",
+            state: "added",
+            before: null,
+            after: deploySchedule,
+            trigger_id: null,
+            trigger_index: 1,
+          },
+        ],
+      }),
+    })
+    const patchPath = `/custom-agents/drafts/${made.run_id}`
+    const { user, calls } = app(`/agents/custom/${agentId}/modify`, {
+      ...drafting("/custom-agents/draft", answer(made)),
+      [`PATCH ${patchPath}`]: () => Response.json(drafted(made)),
+    })
+    await ask(user, "Run it at another time")
+    await user.click(
+      await screen.findByRole("button", { name: "Edit trigger" })
+    )
+    const field = await screen.findByLabelText("Cron expression")
+    expect(field).toHaveValue("")
+    expect(field).toHaveAccessibleDescription("Every hour")
+
+    await user.type(field, "0 0 9 * * *")
+    expect(field).toBeInvalid()
+    expect(field).toHaveAccessibleDescription(
+      "Use five fields: minute, hour, day of month, month and day of week."
+    )
+    expect(screen.getByRole("button", { name: "Done" })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Weekdays at 09:00" }))
+    expect(field).toHaveValue("0 9 * * 1-5")
+    expect(field).toHaveAccessibleDescription("Every weekday at 09:00 (UTC)")
+    const zone = screen.getByRole("combobox", { name: "Time zone: UTC" })
+    await user.clear(zone)
+    await user.type(zone, "Asia/Tokyo")
+    await user.click(await screen.findByRole("option", { name: "Asia/Tokyo" }))
+    await user.click(screen.getByRole("button", { name: "Done" }))
+    await waitFor(() => {
+      expect(calls("PATCH", patchPath)).toHaveLength(1)
+    })
+    expect(must(calls("PATCH", patchPath)[0]).body).toMatchObject({
+      triggers: [
+        errorRule,
+        {
+          kind: "schedule",
+          schedule: { cron: "0 9 * * 1-5", time_zone: "Asia/Tokyo" },
+        },
+      ],
+    })
   })
 
   it("starts a draft by hand, edits a field nobody asked to change and applies it without asking Observer", async () => {

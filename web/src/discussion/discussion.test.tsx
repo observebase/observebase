@@ -139,41 +139,24 @@ describe("discussion model", () => {
     expect(messageVerb(item)).toBe(verb)
   })
 
-  it("posts to the page thread when it allows replies", () => {
-    const model = discussionModel(
-      [
-        {
-          thread: page,
-          messages: [message({ id: "b", created_at: "2026-12-01T11:00:00Z" })],
-        },
-        {
-          thread: block,
-          messages: [message({ id: "a", created_at: "2026-12-01T11:00:00Z" })],
-        },
-      ],
-      false,
-      null
-    )
+  it("starts a new thread for a main message, whatever threads there are", () => {
+    const threads = [
+      {
+        thread: page,
+        messages: [message({ id: "b", created_at: "2026-12-01T11:00:00Z" })],
+      },
+      {
+        thread: block,
+        messages: [message({ id: "a", created_at: "2026-12-01T11:00:00Z" })],
+      },
+    ]
+    const model = discussionModel(threads, true, null)
     expect(model.messages.map((item) => item.id)).toEqual(["a", "b"])
-    expect(model.posting.thread?.thread).toBe(page)
-    expect(model.posting.canWrite).toBe(true)
-  })
-
-  it("leaves a thread on a panel out of the page thread", () => {
-    const onPanel = thread({ id: "t4", panel_id: "p1" })
-    expect(
-      discussionModel([{ thread: onPanel, messages: [] }], true, null).posting
-    ).toEqual({ thread: null, canWrite: true })
-    expect(
-      discussionModel(
-        [
-          { thread: onPanel, messages: [] },
-          { thread: page, messages: [] },
-        ],
-        true,
-        null
-      ).posting.thread?.thread
-    ).toBe(page)
+    expect(model.posting).toEqual({ thread: null, canWrite: true })
+    expect(discussionModel(threads, false, null).posting).toEqual({
+      thread: null,
+      canWrite: false,
+    })
   })
 
   it("posts into the quoted thread when replying, if it allows replies", () => {
@@ -191,39 +174,6 @@ describe("discussion model", () => {
         canWrite: true,
       }
     )
-  })
-
-  it("opens a new thread unless replying where messages do not share a page thread", () => {
-    const readOnly = thread({ id: "t5", allowed_actions: [] })
-    expect(
-      discussionModel(
-        [
-          { thread: page, messages: [] },
-          { thread: readOnly, messages: [] },
-        ],
-        true,
-        null,
-        false
-      ).posting
-    ).toEqual({ thread: null, canWrite: true })
-    expect(
-      discussionModel(
-        [{ thread: page, messages: [] }],
-        true,
-        { thread_id: "t1" },
-        false
-      ).posting.thread?.thread
-    ).toBe(page)
-  })
-
-  it("cannot write when the page thread refuses replies", () => {
-    const readOnly = thread({ id: "t1", allowed_actions: [] })
-    expect(
-      discussionModel([{ thread: readOnly, messages: [] }], true, null).posting
-    ).toEqual({
-      thread: null,
-      canWrite: false,
-    })
   })
 
   it("knows which threads take replies", () => {
@@ -480,6 +430,85 @@ describe("Discussion", () => {
       expect(card).toHaveTextContent("Added to the observation · 1 reply")
       await user.click(card)
       expect(onOpen).toHaveBeenCalledWith("m5")
+    })
+
+    it("shows the live step of a custom agent under its name", async () => {
+      serveApi({
+        "GET /threads": {
+          threads: [thread({ id: "m5" })],
+          messages: [
+            message({
+              id: "m5",
+              thread_id: "m5",
+              body: "Why the 5xx?",
+              run: { id: "r1", status: "running", assigned_kind: "builtin" },
+            }),
+          ],
+          can_comment: true,
+          next_cursor: null,
+        },
+        "GET /mentionables": { users: [], agents: [] },
+        "GET /runs/r1": {
+          request: fixture(componentSchemas.AgentRequest, {
+            id: "r1",
+            state: "running",
+            status: "running",
+            steps: [{ status: "ok", message: "Read the error logs" }],
+            scope: { custom_agent: { id: "a1", name: "Triage" } },
+          }),
+        },
+      })
+      renderAuthed(<DiscussionFeed target={target} emptyText="Nothing yet" />)
+      expect(await screen.findByText("Read the error logs")).toBeVisible()
+      expect(screen.getByText("Triage")).toBeVisible()
+      expect(screen.getByRole("link", { name: "View the run" })).toBeVisible()
+    })
+
+    it("offers to retry a failed answer and links to its run", async () => {
+      let retried = false
+      serveApi({
+        "GET /threads": {
+          threads: [thread({ id: "m5" })],
+          messages: [
+            message({ id: "m5", thread_id: "m5", body: "Why the 5xx?" }),
+            message({
+              id: "m6",
+              thread_id: "m5",
+              body: "The run failed: the model did not answer.",
+              actor: { ...actor("agent", "Observer"), run_id: "r1" },
+            }),
+          ],
+          can_comment: true,
+          next_cursor: null,
+        },
+        "GET /mentionables": { users: [], agents: [] },
+        "GET /runs/r1": () => ({
+          request: fixture(componentSchemas.AgentRequest, {
+            id: "r1",
+            state: "failed",
+            status: "failed",
+            allowed_actions: retried ? [] : ["retry"],
+          }),
+        }),
+        "POST /runs/r1/retry": () => {
+          retried = true
+          return {
+            request: fixture(componentSchemas.AgentRequest, { id: "r2" }),
+          }
+        },
+      })
+      const { user } = renderAuthed(
+        <DiscussionFeed target={target} emptyText="Nothing yet" />
+      )
+      const list = within(
+        await screen.findByRole("list", { name: "Discussion" })
+      )
+      await user.click(await list.findByRole("button", { name: "Retry" }))
+      await waitFor(() =>
+        expect(list.queryByRole("button", { name: "Retry" })).toBeNull()
+      )
+      expect(retried).toBe(true)
+      expect(screen.getByRole("link", { name: "View the run" })).toBeVisible()
     })
 
     it("keeps every reply in the feed when the page opens no thread", async () => {
@@ -1121,17 +1150,11 @@ describe("Discussion", () => {
       renderAuthed(
         <DiscussionFeed target={dashboardTarget} emptyText="Nothing yet" />
       )
-      expect(
-        await screen.findByText("Observer is working on it", { exact: false })
-      ).toBeInTheDocument()
+      expect(await screen.findByText("Thinking")).toBeInTheDocument()
       expect(screen.getByText("Asked Observer")).toBeVisible()
       ended = true
       await act(() => vi.advanceTimersByTimeAsync(10_000))
-      await waitFor(() =>
-        expect(
-          screen.queryByText("Observer is working on it", { exact: false })
-        ).toBeNull()
-      )
+      await waitFor(() => expect(screen.queryByText("Thinking")).toBeNull())
     })
 
     it("puts the panel and the time of its spot above a message anchored to a panel", async () => {

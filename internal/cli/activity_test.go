@@ -62,6 +62,8 @@ var describedEvents = []described{
 	{"observation.block_kept", `{"block_kind":"text"}`, `kept a text block on an observation`},
 	{"observation.block_discarded", `{"block_kind":"text"}`, `discarded a text block on an observation`},
 	{"observation.block_removed", `{"block_kind":"text"}`, `removed a text block from an observation`},
+	{"observation.version_restored", `{"block_kind":"text"}`, `restored an earlier version of a text block on an observation`},
+	{"observation.version_restored", `{"title":"O"}`, `restored an earlier version of the observation "O"`},
 	{"observation.deleted", `{}`, `observation.deleted`},
 	{"proposal.opened", `{"title":"P"}`, `opened the proposal "P"`},
 	{"proposal.updated", `{"revision":2}`, `updated a proposal (revision 2)`},

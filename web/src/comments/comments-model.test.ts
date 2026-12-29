@@ -323,6 +323,21 @@ describe("mentions", () => {
     expect(mentionName(segment, [])).toBeNull()
   })
 
+  it.each([
+    ["recorded as a custom agent", "custom" as const, "Triage bot"],
+    ["recorded as an A2A agent", "a2a" as const, "Triage bot"],
+    ["not recorded", null, "Triage"],
+  ])("names an agent mention %s", (_, kind, name) => {
+    const [segment] = mentionSegments(`@[Triage](agent:${bot})`)
+    if (segment?.kind !== "mention") throw new Error("no mention")
+    expect(
+      mentionName(
+        segment,
+        kind === null ? [] : [{ kind, id: bot, name: "Triage bot" }]
+      )
+    ).toBe(name)
+  })
+
   it("turns shown names into tokens and back", () => {
     const token = `@[Ada](user:${ada})`
     const other = `@[Ada](user:${bot})`

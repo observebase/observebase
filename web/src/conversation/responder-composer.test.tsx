@@ -431,6 +431,47 @@ describe("where the message lands", () => {
     }
   )
 
+  it.each([
+    ["with a default agent", {}, "Who answers: Observer"],
+    [
+      "with no default agent",
+      {
+        "GET /me": builtinOff,
+        "GET /agents": fixture(componentSchemas.AgentsOverview, {
+          default_agent_id: null,
+          agents: [item("c1", "mcp", "Claude Code")],
+        }),
+      },
+      "Choose who answers",
+    ],
+  ])(
+    "closes on a choice and types into the message box, %s",
+    async (_, overrides, name) => {
+      fakeApi(routes(overrides))
+      const { user } = await renderSignedIn(<Harness place={newChat} />)
+      await user.click(await screen.findByRole("button", { name }))
+      await user.click(
+        await screen.findByRole("menuitemradio", { name: /Claude Code/ })
+      )
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
+      await waitFor(() => expect(field()).toHaveFocus())
+      await user.keyboard("hello")
+      expect(field()).toHaveValue("hello")
+    }
+  )
+
+  it("returns to the picker when the menu closes without a choice", async () => {
+    fakeApi(routes())
+    const { user } = await renderSignedIn(<Harness place={newChat} />)
+    const picker = await screen.findByRole("button", {
+      name: "Who answers: Observer",
+    })
+    await user.click(picker)
+    await screen.findByRole("menu")
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(picker).toHaveFocus())
+  })
+
   it("shows the same picker in a one-line composer's row", async () => {
     fakeApi(routes())
     const { user } = await renderSignedIn(

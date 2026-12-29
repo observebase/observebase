@@ -91,8 +91,7 @@ export function firstReplyLine(
 function postingOf(
   threads: readonly ThreadWithMessages[],
   canComment: boolean,
-  replyingTo: Pick<Message, "thread_id"> | null,
-  pageThread: boolean
+  replyingTo: Pick<Message, "thread_id"> | null
 ): Posting {
   if (replyingTo !== null) {
     const quoted = threads.find(
@@ -102,28 +101,17 @@ function postingOf(
     )
     if (quoted !== undefined) return { thread: quoted, canWrite: true }
   }
-  if (!pageThread) return { thread: null, canWrite: canComment }
-  const page = threads.find(
-    ({ thread }) =>
-      thread.anchor === null &&
-      thread.block_id === null &&
-      thread.panel_id === null
-  )
-  if (page === undefined) return { thread: null, canWrite: canComment }
-  return page.thread.allowed_actions.includes("reply")
-    ? { thread: page, canWrite: true }
-    : { thread: null, canWrite: false }
+  return { thread: null, canWrite: canComment }
 }
 
 export function discussionModel(
   threads: readonly ThreadWithMessages[],
   canComment: boolean,
-  replyingTo: Pick<Message, "thread_id"> | null,
-  pageThread = true
+  replyingTo: Pick<Message, "thread_id"> | null
 ): DiscussionModel {
   return {
     messages: threads.flatMap((entry) => entry.messages).sort(byCreation),
-    posting: postingOf(threads, canComment, replyingTo, pageThread),
+    posting: postingOf(threads, canComment, replyingTo),
   }
 }
 

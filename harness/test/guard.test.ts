@@ -314,6 +314,38 @@ describe("result cards", () => {
       guard.admit({ name: "save_answer", input: '{"markdown":"x"}' }).verdict
     ).toBe("dispatch")
   })
+
+  const built = { isError: false, content: "{}", settled: null }
+  const answerCall = { name: "save_answer", input: '{"markdown":"x"}' }
+
+  test("leave the run free to save its answer in a later turn", () => {
+    const guard = Guard.create(
+      {
+        mode: "create",
+        agent: agentSettings.parse({}),
+        investigation: false,
+        building: false,
+      },
+      phaseOf
+    )
+    guard.beginTurn({ saves: 1 })
+    const card = { name: "save_result", input: '{"query":"a"}' }
+    guard.settle(card, guard.admit(card), built)
+    guard.endTurn()
+    guard.beginTurn({ saves: 1 })
+    expect(guard.state.building).toBe(false)
+    expect(guard.admit(answerCall).verdict).toBe("dispatch")
+  })
+
+  test("differ from built panels, after which no answer can be saved", () => {
+    const guard = searching()
+    guard.beginTurn({ saves: 1 })
+    const panels = { name: "update_panels", input: '{"panels":[]}' }
+    guard.settle(panels, guard.admit(panels), built)
+    guard.endTurn()
+    guard.beginTurn({ saves: 1 })
+    expect(guard.admit(answerCall).verdict).toBe("refuse")
+  })
 })
 
 describe("a requester's conclude request", () => {

@@ -273,6 +273,30 @@ describe("a panel block", () => {
     expect(await screen.findByText("api")).toBeVisible()
   })
 
+  it("keeps the block's actions in the panel's own menu", async () => {
+    fakeApi(
+      blockRoutes([{ ...panelBlock, allowed_actions: ["update", "remove"] }])
+    )
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
+    await user.click(await screen.findByRole("button", { name: /^Panel menu/ }))
+    expect(
+      await screen.findByRole("menuitem", { name: "Delete block" })
+    ).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Block actions" })).toBeNull()
+  })
+
+  it("keeps a separate button for a panel that could not be read", async () => {
+    fakeApi(
+      blockRoutes([
+        block({ ...panelBlock, body: {}, allowed_actions: ["remove"] }),
+      ])
+    )
+    await renderSignedIn(page(), { url: "/o/o1" })
+    expect(
+      await screen.findByRole("button", { name: "Block actions" })
+    ).toBeInTheDocument()
+  })
+
   it("freezes the panel as a snapshot below it", async () => {
     const api = fakeApi(
       blockRoutes([panelBlock], {
@@ -282,9 +306,7 @@ describe("a panel block", () => {
       })
     )
     const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    await user.click(
-      await screen.findByRole("button", { name: "Block actions" })
-    )
+    await user.click(await screen.findByRole("button", { name: /^Panel menu/ }))
     await user.click(
       await screen.findByRole("menuitem", { name: "Freeze as snapshot" })
     )
@@ -308,9 +330,7 @@ describe("a panel block", () => {
       })
     )
     const { user, router } = await renderSignedIn(page(), { url: "/o/o1" })
-    await user.click(
-      await screen.findByRole("button", { name: "Block actions" })
-    )
+    await user.click(await screen.findByRole("button", { name: /^Panel menu/ }))
     await user.click(
       await screen.findByRole("menuitem", { name: "Make a dashboard" })
     )

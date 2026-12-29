@@ -1,0 +1,76 @@
+observations-id-edits:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: editObservation
+    x-audit: { action: observation.edit, target: { kind: observation, id: path.id } }
+    summary: Change several blocks of an observation at once.
+    description: |-
+      Adds, updates and removes blocks in one step. If one change is refused, none is made, and `change` in the error is its index. A refused `layout` has no `change`.
+
+      Each change follows the rules of its own route: `POST /observations/{id}/blocks`, `PATCH /blocks/{id}` and `DELETE /blocks/{id}`. The limits on blocks and panels apply to the page after all changes.
+
+      Text may move between the blocks of one request. So when a request changes or removes a block with `agent_text`, every text it writes gets `agent_text` too.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../openapi.yaml#/components/schemas/EditObservationRequest"
+    responses:
+      "200":
+        description: The changed blocks.
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/EditedObservation"
+      "400":
+        $ref: "../openapi.yaml#/components/responses/BadRequest"
+      "401":
+        $ref: "../openapi.yaml#/components/responses/Unauthorized"
+      "403":
+        $ref: "../openapi.yaml#/components/responses/Forbidden"
+      "404":
+        $ref: "../openapi.yaml#/components/responses/NotFound"
+      "409":
+        description: >-
+          `version_conflict` (with the current block), `invalid_transition`, or `restricted_content` or `restricted_answer` (the content comes from Admin-only data, so the folder must be Admins-only too).
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/BlockConflict"
+                - $ref: "../openapi.yaml#/components/schemas/InvalidTransition"
+                - $ref: "../openapi.yaml#/components/schemas/RestrictedContentError"
+                - $ref: "../openapi.yaml#/components/schemas/Error"
+      "413":
+        $ref: "../openapi.yaml#/components/responses/TooLarge"
+      "422":
+        description: The codes of `ObservationInvalid`, or of panel data when a panel sent with a service-account key can't run.
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "../openapi.yaml#/components/schemas/ValidationError"
+                - $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "429":
+        $ref: "../openapi.yaml#/components/responses/TooManyRequests"
+      "500":
+        $ref: "../openapi.yaml#/components/responses/Internal"
+      "502":
+        description: A datasource is unavailable (`datasource_unavailable`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"
+      "504":
+        description: A datasource did not answer within the query timeout (`query_timeout`).
+        content:
+          application/json:
+            schema:
+              $ref: "../openapi.yaml#/components/schemas/PanelDataError"

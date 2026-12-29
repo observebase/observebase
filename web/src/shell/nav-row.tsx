@@ -6,7 +6,7 @@ import { StatusIcon } from "@/components/status-label"
 import { cn } from "@/lib/utils"
 
 import { countLabel, type NavItem, type ParentState } from "./nav"
-import { navIcons } from "./rail"
+import { navIcons } from "./nav-icons"
 import { useSidebarStore } from "./sidebar-store"
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -378,11 +378,15 @@ export function SidebarContent({
   )
 }
 
-export function Sidebar({ rail = false }: { rail?: boolean }) {
+export function Sidebar({
+  alwaysCollapsed = false,
+}: {
+  alwaysCollapsed?: boolean
+}) {
   const width = useSidebarStore((state) => state.width)
   const storedCollapsed = useSidebarStore((state) => state.collapsed)
   const folded = useSidebarFolded()
-  const forced = rail || folded
+  const forced = alwaysCollapsed || folded
   const collapsed = forced || storedCollapsed
   const [dragWidth, setDragWidth] = useState<number | null>(null)
   const shown = collapsed ? sidebarCollapsedWidth : (dragWidth ?? width)
@@ -398,7 +402,7 @@ export function Sidebar({ rail = false }: { rail?: boolean }) {
       className={cn(
         "relative flex flex-none flex-col narrow:hidden",
         collapsed ? "items-center gap-1 px-2 py-3" : "gap-0.5 pt-3.5 pb-3",
-        rail && "sticky top-0 h-svh self-start bg-chrome",
+        alwaysCollapsed && "sticky top-0 h-svh self-start bg-chrome",
         peeking && "z-40"
       )}
       style={collapsed ? { width: shown } : { width: shown, paddingInline: 10 }}

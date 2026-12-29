@@ -56,7 +56,7 @@ describe("the workspace in the open edition's navigation", () => {
     expect(nav.queryByRole("group", { name: /^Workspace/ })).toBeNull()
   })
 
-  it("has no workspace in the rail", async () => {
+  it("has no workspace in a small window", async () => {
     screenWidth(1000)
     openPayments()
     const nav = await mainNav()

@@ -31,7 +31,7 @@ export function useExploreSources(kind: ExploreKind) {
   return { sources, isPending, isError, error, refetch }
 }
 
-export function useBrowsableSources(kind: ExploreKind) {
+function useBrowsableSources(kind: ExploreKind) {
   const { sources, ...rest } = useExploreSources(kind)
   const browsable = useMemo(
     () => browsableSources(kind, sources),

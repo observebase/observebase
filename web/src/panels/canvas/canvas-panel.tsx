@@ -6,9 +6,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react"
-import { MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { useTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 
@@ -20,6 +18,7 @@ import {
   type View,
 } from "../nodeGraph/zoom"
 import type { PanelRenderer } from "../types"
+import { ZoomToolbar } from "../zoom-toolbar"
 import { rectWithin, surfaceOf, useAnchorPublisher } from "../anchor-layout"
 import type { Rect, Size } from "../anchors"
 import { useActionRunner } from "../actions/action-runner"
@@ -322,35 +321,13 @@ const CanvasPanel: PanelRenderer = ({
         />
       ) : null}
       {root.panZoom ? (
-        <div
-          role="toolbar"
-          aria-label="Zoom"
-          className="absolute top-2 left-2 flex gap-1"
-        >
-          <Button
-            size="icon-xs"
-            aria-label="Zoom in"
-            disabled={view.zoom >= maxZoom}
-            onClick={() => zoomBy(zoomStep)}
-          >
-            <ZoomInIcon />
-          </Button>
-          <Button
-            size="icon-xs"
-            aria-label="Zoom out"
-            disabled={view.zoom <= minZoom}
-            onClick={() => zoomBy(1 / zoomStep)}
-          >
-            <ZoomOutIcon />
-          </Button>
-          <Button
-            size="icon-xs"
-            aria-label="Reset zoom"
-            onClick={() => setView(initialView)}
-          >
-            <MaximizeIcon />
-          </Button>
-        </div>
+        <ZoomToolbar
+          canZoomIn={view.zoom < maxZoom}
+          canZoomOut={view.zoom > minZoom}
+          onZoomIn={() => zoomBy(zoomStep)}
+          onZoomOut={() => zoomBy(1 / zoomStep)}
+          onReset={() => setView(initialView)}
+        />
       ) : null}
       {root.tooltip && hover ? (
         <Tooltip hover={hover} width={width} height={height} />

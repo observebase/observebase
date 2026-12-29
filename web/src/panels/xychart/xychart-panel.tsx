@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 
 import { useElementSize } from "@/lib/use-element-size"
-import { useTheme } from "@/lib/theme"
+import { useTheme, type ResolvedTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 
 import { useSeriesLegend } from "../legend/use-series-legend"
@@ -216,35 +216,10 @@ function Message({ children }: { children: string }) {
   )
 }
 
-const XychartPanel: PanelRenderer = ({
-  panel,
-  frames,
-  fields,
-  display,
-  width,
-  height,
-  stateScope,
-}) => {
-  const { resolved: theme } = useTheme()
-  const { ref: measure, size } = useElementSize<HTMLDivElement>()
-  const [hover, setHover] = useState<Hover | null>(null)
-  const options = useMemo(() => xyOptions(display), [display])
-  const data = useMemo(
-    () => xyData(frames, fields, display),
-    [frames, fields, display]
-  )
-  const legend = useSeriesLegend({
-    stateKey: `${stateScope}:${panel.id}`,
-    entries: useMemo(() => legendEntries(data.series), [data.series]),
-    options,
-    width,
-    height,
-  })
-  const model = useMemo(
-    () => xyModel(data, legend.hidden),
-    [data, legend.hidden]
-  )
-  const { show, tooltip } = options
+function useXyAxes(
+  model: XyModel,
+  size: { width: number; height: number } | null
+) {
   const yHidden = model.y.settings.side === "hidden"
   const xHidden = model.x.settings.side === "hidden"
   const atEnd = model.y.settings.side === "end"
@@ -281,34 +256,78 @@ const XychartPanel: PanelRenderer = ({
       ),
     [model.x, plotWidth]
   )
-  const ready = size !== null && plotWidth > 0 && plotHeight > 0
+  return { plotWidth, plotHeight, leftWidth, axisWidth, xTicks, yTicks }
+}
 
-  const hits = useMemo<XyHit[]>(() => {
-    if (!hover || tooltip === "hidden" || !ready) return []
-    const nearest = nearestPoint(model, hover.x, hover.y, {
-      width: plotWidth,
-      height: plotHeight,
-      radius: hoverRadius,
-    })
-    if (!nearest) return []
-    const point = model.series[nearest.series]?.points[nearest.index]
-    const found =
-      tooltip === "single"
-        ? [nearest]
-        : point === undefined
-          ? []
-          : pointsAtX(model, point[0])
-    return tooltipHits(model, found, options)
-  }, [hover, tooltip, ready, model, plotWidth, plotHeight, options])
+function hoverHits(
+  model: XyModel,
+  hover: Hover,
+  options: XyOptions,
+  plot: { width: number; height: number }
+): XyHit[] {
+  if (options.tooltip === "hidden") return []
+  const nearest = nearestPoint(model, hover.x, hover.y, {
+    ...plot,
+    radius: hoverRadius,
+  })
+  if (!nearest) return []
+  if (options.tooltip === "single")
+    return tooltipHits(model, [nearest], options)
+  const point = model.series[nearest.series]?.points[nearest.index]
+  return tooltipHits(
+    model,
+    point === undefined ? [] : pointsAtX(model, point[0]),
+    options
+  )
+}
 
-  const marked = hits[0]
-  const markedPoint = marked
-    ? (model.series[marked.series]?.points[marked.index] ?? null)
-    : null
-  const markerSize = markedPoint
-    ? Math.max(minMarker, markedPoint[3] + markerPadding)
-    : minMarker
+function HitMarker({
+  model,
+  hit,
+  width,
+  height,
+}: {
+  model: XyModel
+  hit: XyHit | undefined
+  width: number
+  height: number
+}) {
+  const point = hit && model.series[hit.series]?.points[hit.index]
+  if (!point) return null
+  const markerSize = Math.max(minMarker, point[3] + markerPadding)
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-foreground"
+      style={{
+        width: markerSize,
+        height: markerSize,
+        left: toPixelX(model, point[0], width),
+        top: toPixelY(model, point[1], height),
+      }}
+    />
+  )
+}
 
+function XyPlot({
+  model,
+  axes: { plotWidth, plotHeight, leftWidth, axisWidth, xTicks, yTicks },
+  theme,
+  options,
+  hover,
+  hits,
+  onHover,
+}: {
+  model: XyModel
+  axes: ReturnType<typeof useXyAxes>
+  theme: ResolvedTheme
+  options: XyOptions
+  hover: Hover | null
+  hits: XyHit[]
+  onHover: (hover: Hover | null) => void
+}) {
+  const yHidden = model.y.settings.side === "hidden"
+  const atEnd = model.y.settings.side === "end"
   const yLabels = (
     <YLabels
       ticks={yTicks}
@@ -319,6 +338,97 @@ const XychartPanel: PanelRenderer = ({
     />
   )
 
+  return (
+    <>
+      <div className="flex">
+        {atEnd || yHidden ? <div style={{ width: padLeft }} /> : yLabels}
+        <div className="relative" style={{ width: plotWidth }}>
+          <XyCanvas
+            model={model}
+            width={plotWidth}
+            height={plotHeight}
+            theme={theme}
+            show={options.show}
+            xTicks={xTicks}
+            yTicks={yTicks}
+            label={`XY chart with ${model.series.length} series`}
+            onHover={onHover}
+          />
+          <HitMarker
+            model={model}
+            hit={hits[0]}
+            width={plotWidth}
+            height={plotHeight}
+          />
+          {hover && hits.length > 0 ? (
+            <Tooltip
+              model={model}
+              hits={hits}
+              at={hover}
+              width={plotWidth}
+              height={plotHeight}
+              options={options}
+            />
+          ) : null}
+        </div>
+        {atEnd && !yHidden ? yLabels : null}
+      </div>
+      {model.x.settings.side === "hidden" ? null : (
+        <XLabels
+          ticks={xTicks}
+          model={model}
+          width={plotWidth}
+          offset={leftWidth}
+          axis={model.x}
+        />
+      )}
+    </>
+  )
+}
+
+const XychartPanel: PanelRenderer = ({
+  panel,
+  frames,
+  fields,
+  display,
+  width,
+  height,
+  stateScope,
+}) => {
+  const { resolved: theme } = useTheme()
+  const { ref: measure, size } = useElementSize<HTMLDivElement>()
+  const [hover, setHover] = useState<Hover | null>(null)
+  const options = useMemo(() => xyOptions(display), [display])
+  const data = useMemo(
+    () => xyData(frames, fields, display),
+    [frames, fields, display]
+  )
+  const legend = useSeriesLegend({
+    stateKey: `${stateScope}:${panel.id}`,
+    entries: useMemo(() => legendEntries(data.series), [data.series]),
+    options,
+    width,
+    height,
+  })
+  const model = useMemo(
+    () => xyModel(data, legend.hidden),
+    [data, legend.hidden]
+  )
+  const { show } = options
+  const axes = useXyAxes(model, size)
+  const { plotWidth, plotHeight } = axes
+  const ready = size !== null && plotWidth > 0 && plotHeight > 0
+
+  const hits = useMemo<XyHit[]>(
+    () =>
+      hover && ready
+        ? hoverHits(model, hover, options, {
+            width: plotWidth,
+            height: plotHeight,
+          })
+        : [],
+    [hover, ready, model, plotWidth, plotHeight, options]
+  )
   return (
     <div
       data-series={model.series.length}
@@ -340,60 +450,15 @@ const XychartPanel: PanelRenderer = ({
             style={{ paddingTop: padTop }}
           >
             {ready ? (
-              <>
-                <div className="flex">
-                  {atEnd || yHidden ? (
-                    <div style={{ width: padLeft }} />
-                  ) : (
-                    yLabels
-                  )}
-                  <div className="relative" style={{ width: plotWidth }}>
-                    <XyCanvas
-                      model={model}
-                      width={plotWidth}
-                      height={plotHeight}
-                      theme={theme}
-                      show={show}
-                      xTicks={xTicks}
-                      yTicks={yTicks}
-                      label={`XY chart with ${model.series.length} series`}
-                      onHover={setHover}
-                    />
-                    {markedPoint ? (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-foreground"
-                        style={{
-                          width: markerSize,
-                          height: markerSize,
-                          left: toPixelX(model, markedPoint[0], plotWidth),
-                          top: toPixelY(model, markedPoint[1], plotHeight),
-                        }}
-                      />
-                    ) : null}
-                    {hover && hits.length > 0 ? (
-                      <Tooltip
-                        model={model}
-                        hits={hits}
-                        at={hover}
-                        width={plotWidth}
-                        height={plotHeight}
-                        options={options}
-                      />
-                    ) : null}
-                  </div>
-                  {atEnd && !yHidden ? yLabels : null}
-                </div>
-                {xHidden ? null : (
-                  <XLabels
-                    ticks={xTicks}
-                    model={model}
-                    width={plotWidth}
-                    offset={leftWidth}
-                    axis={model.x}
-                  />
-                )}
-              </>
+              <XyPlot
+                model={model}
+                axes={axes}
+                theme={theme}
+                options={options}
+                hover={hover}
+                hits={hits}
+                onHover={setHover}
+              />
             ) : null}
           </div>
           {legend.node}

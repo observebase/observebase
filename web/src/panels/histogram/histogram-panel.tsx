@@ -256,7 +256,7 @@ function Tooltip({
   const { rows, total } = tooltipSeries(model, hover, options)
   const all = options.tooltip === "all"
   const listed = all && model.series.length < 2 ? [] : rows
-  if (listed.length === 0 && !all) return null
+  if (model.series.length === 0 || (listed.length === 0 && !all)) return null
   return (
     <div
       role="tooltip"
@@ -296,6 +296,37 @@ function Tooltip({
       ) : null}
     </div>
   )
+}
+
+function axisRoom(
+  settings: HistogramModel["axis"]["settings"],
+  labels: readonly string[]
+): { leftWidth: number; rightWidth: number } {
+  if (settings.side === "hidden") return { leftWidth: padLeft, rightWidth: 0 }
+  const labelsWidth =
+    padLeft +
+    Math.max(0, ...labels.map((text) => text.length)) * characterWidth +
+    labelGap
+  const axisWidth =
+    (settings.width ?? labelsWidth) + (settings.label ? axisLabelThickness : 0)
+  return settings.side === "end"
+    ? { leftWidth: padLeft, rightWidth: axisWidth }
+    : { leftWidth: axisWidth, rightWidth: 0 }
+}
+
+function hoverAt(event: MouseEvent<HTMLDivElement>, buckets: number): Hover {
+  const box = event.currentTarget.getBoundingClientRect()
+  const x = event.clientX - box.left
+  const index = Math.min(
+    buckets - 1,
+    Math.max(0, Math.floor((x / box.width) * buckets))
+  )
+  const target = event.target
+  const series =
+    target instanceof Element
+      ? (target.closest("[data-series]")?.getAttribute("data-series") ?? null)
+      : null
+  return { index, series, x, y: event.clientY - box.top }
 }
 
 const HistogramPanel: PanelRenderer = ({
@@ -348,18 +379,12 @@ const HistogramPanel: PanelRenderer = ({
     [axis.ticks, model.stack]
   )
   const { settings } = model.axis
-  const hiddenAxis = settings.side === "hidden"
   const atEnd = settings.side === "end"
-  const labelsWidth =
-    padLeft +
-    Math.max(0, ...labels.map(({ text }) => text.length)) * characterWidth +
-    labelGap
-  const axisWidth = hiddenAxis
-    ? padLeft
-    : (settings.width ?? labelsWidth) +
-      (settings.label ? axisLabelThickness : 0)
-  const leftWidth = atEnd || hiddenAxis ? padLeft : axisWidth
-  const rightWidth = atEnd ? axisWidth : 0
+  const atStart = settings.side === "start"
+  const { leftWidth, rightWidth } = axisRoom(
+    settings,
+    labels.map(({ text }) => text)
+  )
   const plotWidth = width - legend.width - leftWidth - rightWidth - padRight
   const format = model.format
   const edgeLabels = useMemo(
@@ -395,25 +420,6 @@ const HistogramPanel: PanelRenderer = ({
     format,
   ])
 
-  function onMove(event: MouseEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX - box.left
-    const index = Math.min(
-      buckets - 1,
-      Math.max(0, Math.floor((x / box.width) * buckets))
-    )
-    const target = event.target
-    const series =
-      target instanceof Element
-        ? (target.closest("[data-series]")?.getAttribute("data-series") ?? null)
-        : null
-    setHover({ index, series, x, y: event.clientY - box.top })
-  }
-
-  const hoverShown =
-    hover && options.tooltip !== "hidden" && model.series.length > 0
-      ? hover
-      : null
   const yLabels = (
     <YLabels
       labels={labels}
@@ -445,15 +451,11 @@ const HistogramPanel: PanelRenderer = ({
               className="flex min-h-0 flex-1"
               style={{ paddingTop: padTop, paddingRight: padRight }}
             >
-              {!atEnd && !hiddenAxis ? (
-                yLabels
-              ) : (
-                <div style={{ width: padLeft }} />
-              )}
+              {atStart ? yLabels : <div style={{ width: padLeft }} />}
               <div
                 ref={plotRef}
                 className="relative min-w-0 flex-1"
-                onMouseMove={onMove}
+                onMouseMove={(event) => setHover(hoverAt(event, buckets))}
                 onMouseLeave={() => setHover(null)}
               >
                 <svg
@@ -473,10 +475,10 @@ const HistogramPanel: PanelRenderer = ({
                     hovered={hover?.index ?? null}
                   />
                 </svg>
-                {hoverShown ? (
+                {hover && options.tooltip !== "hidden" ? (
                   <Tooltip
                     model={model}
-                    hover={hoverShown}
+                    hover={hover}
                     plotWidth={plotWidth}
                     format={format}
                     options={options}

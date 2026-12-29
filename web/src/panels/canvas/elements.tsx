@@ -20,6 +20,7 @@ import { assetImageUrl } from "@/lib/remote-assets"
 import { cn } from "@/lib/utils"
 
 import type { ResolvedLink } from "../field-config"
+import { withUniqueKeys } from "../frames"
 import { RemoteImage } from "../remote-image"
 import { thresholdIcons } from "../thresholds"
 import {
@@ -396,14 +397,11 @@ function ElementControl({
         }
       />
       <DropdownMenuContent className="min-w-max">
-        {interaction.targets.map((target, index) => (
-          <MenuItem
-            key={`${index}:${targetTitle(target)}`}
-            target={target}
-            reason={reason}
-            onRun={onRun}
-          />
-        ))}
+        {withUniqueKeys(interaction.targets, targetTitle).map(
+          ({ key, item: target }) => (
+            <MenuItem key={key} target={target} reason={reason} onRun={onRun} />
+          )
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -463,6 +461,46 @@ function Body({
   )
 }
 
+function elementLook(element: CanvasElement) {
+  const boxed = element.kind === "text" || element.kind === "metric"
+  const graphic = element.kind === "icon" || element.kind === "button"
+  return {
+    className: cn(
+      "absolute flex min-w-0 overflow-hidden leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      !graphic && "px-1",
+      justify[element.align],
+      verticalItems[element.valign],
+      boxed && element.fill && element.ownRadius === null && "rounded-md"
+    ),
+    style: {
+      ...placedStyle(element),
+      fontSize: element.fontSize,
+      color: element.textColor ?? undefined,
+      backgroundColor: boxed ? (element.fill ?? undefined) : undefined,
+      borderRadius: element.ownRadius ?? undefined,
+    },
+  }
+}
+
+function hoverHandlers(
+  { details }: CanvasElement,
+  onShow: ShowHover,
+  onHide: () => void
+) {
+  const show = (event: PointerEvent<HTMLDivElement>) =>
+    onShow(details, event.clientX, event.clientY)
+  return {
+    onPointerEnter: show,
+    onPointerMove: show,
+    onPointerLeave: onHide,
+    onFocus: (event: FocusEvent<HTMLDivElement>) => {
+      const rect = event.currentTarget.getBoundingClientRect()
+      onShow(details, rect.left + rect.width / 2, rect.bottom)
+    },
+    onBlur: onHide,
+  }
+}
+
 export function ContentItem({
   element,
   interaction,
@@ -481,15 +519,7 @@ export function ContentItem({
   onRun: (action: RunnableAction) => void
 }) {
   const controlled = interaction.mode !== "none"
-  const boxed = element.kind === "text" || element.kind === "metric"
-  const graphic = element.kind === "icon" || element.kind === "button"
   const interactive = tooltipOn && element.details.length > 0
-  const show = (event: PointerEvent<HTMLDivElement>) =>
-    onShow(element.details, event.clientX, event.clientY)
-  const focus = (event: FocusEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    onShow(element.details, rect.left + rect.width / 2, rect.bottom)
-  }
   return (
     <div
       data-canvas-element={element.kind}
@@ -502,25 +532,8 @@ export function ContentItem({
           ? detailLabel(element.details)
           : undefined
       }
-      className={cn(
-        "absolute flex min-w-0 overflow-hidden leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        !graphic && "px-1",
-        justify[element.align],
-        verticalItems[element.valign],
-        boxed && element.fill && element.ownRadius === null && "rounded-md"
-      )}
-      style={{
-        ...placedStyle(element),
-        fontSize: element.fontSize,
-        color: element.textColor ?? undefined,
-        backgroundColor: boxed ? (element.fill ?? undefined) : undefined,
-        borderRadius: element.ownRadius ?? undefined,
-      }}
-      onPointerEnter={interactive ? show : undefined}
-      onPointerMove={interactive ? show : undefined}
-      onPointerLeave={interactive ? onHide : undefined}
-      onFocus={interactive ? focus : undefined}
-      onBlur={interactive ? onHide : undefined}
+      {...elementLook(element)}
+      {...(interactive ? hoverHandlers(element, onShow, onHide) : {})}
     >
       <Body
         element={element}

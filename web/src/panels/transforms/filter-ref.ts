@@ -8,5 +8,6 @@ export function filterByRefId(
   frames: PreparedFrame[],
   { include }: FilterRefOptions
 ): PreparedFrame[] {
-  return frames.filter((frame) => include.includes(frame.ref)).map(copyFrame)
+  const kept = new Set(include)
+  return frames.filter((frame) => kept.has(frame.ref)).map(copyFrame)
 }

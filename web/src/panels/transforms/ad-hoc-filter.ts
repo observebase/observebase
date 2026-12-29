@@ -7,7 +7,12 @@ import {
 } from "@/dashboards/variable-controls/adhoc"
 import { compileAnchoredPattern, type Variable } from "@/spec"
 
-import { rowCount, type PreparedField, type PreparedFrame } from "./names"
+import {
+  fieldsByName,
+  rowCount,
+  type PreparedField,
+  type PreparedFrame,
+} from "./names"
 
 export type AdhocScope = AdhocFilter[]
 
@@ -80,12 +85,11 @@ function applicableGroups(
   scope: AdhocScope
 ): Applicable[][] | null {
   const groups: Applicable[][] = []
+  const byName = fieldsByName(frame)
   for (const group of splitGroups(scope)) {
     const applicable: Applicable[] = []
     for (const filter of group) {
-      const field = frame.fields.find(
-        (candidate) => candidate.name === filter.key
-      )
+      const field = byName.get(filter.key)
       if (field) applicable.push({ filter, field })
     }
     if (applicable.length === 0) return null

@@ -79,11 +79,13 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
         </DropdownMenuLinkItem>
         <ThemeMenu />
         <DropdownMenuItem
-          render={<a href={docsUrl} target="_blank" rel="noreferrer" />}
-        >
-          <BookOpenIcon aria-hidden="true" />
-          Help and docs
-        </DropdownMenuItem>
+          render={
+            <a href={docsUrl} target="_blank" rel="noreferrer">
+              <BookOpenIcon aria-hidden="true" />
+              Help and docs
+            </a>
+          }
+        />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={pending}

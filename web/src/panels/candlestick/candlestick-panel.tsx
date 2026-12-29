@@ -11,7 +11,7 @@ import { plotColumn, plotXs } from "../timeseries/plot-data"
 import type { Cell } from "../timeseries/stack"
 import { LegendSwatch } from "../legend/legend"
 import { TimeseriesChart } from "../timeseries/timeseries-panel"
-import type { PanelRenderer } from "../types"
+import type { PanelRenderer, PanelRendererProps } from "../types"
 import { Unsupported } from "../unsupported"
 import { useJsonStable } from "../use-json-stable"
 import {
@@ -177,15 +177,12 @@ function paintOf(options: CandleOptions, columns: CandleColumn[]): Paint {
   }
 }
 
-const CandlestickPanel: PanelRenderer = (props) => {
-  const { frames, fields, display, meta, width, height } = props
-  const options = useMemo(() => candleOptions(display), [display])
+function useCandles(
+  { fields, display, meta }: PanelRendererProps,
+  options: CandleOptions,
+  selection: ReturnType<typeof selectCandles>
+) {
   const legend = candlestickLegend(display)
-  const stableOptions = useJsonStable(options)
-  const selection = useMemo(
-    () => selectCandles(frames, stableOptions),
-    [frames, stableOptions]
-  )
   const source = selection.reason === null ? selection.frame : null
   const columns = useMemo(
     () => (selection.reason === null ? selection.columns : []),
@@ -232,6 +229,65 @@ const CandlestickPanel: PanelRenderer = (props) => {
     )
     return (row: number) => colors[row]
   }, [aligned, columns, options])
+  return { columns, aligned, configs, rowColor }
+}
+
+function chartDisplayOf(
+  display: Record<string, unknown>,
+  options: CandleOptions,
+  hasOtherSeries: boolean
+): Record<string, unknown> {
+  const tooltip = options.tooltip === "hidden" ? "hidden" : "all"
+  if (candlestickLegend(display) === "series") return { ...display, tooltip }
+  return {
+    ...display,
+    legend: hasOtherSeries ? options.legend : "hidden",
+    legendValues: [],
+    tooltip,
+  }
+}
+
+function DirectionLegend({ options }: { options: CandleOptions }) {
+  const right = options.legend === "right"
+  const shades = directionColors(options)
+  const legendDirections = options.flatColor
+    ? (["up", "down", "flat"] as const)
+    : (["up", "down"] as const)
+  return (
+    <ul
+      aria-label="Legend"
+      className={cn(
+        "m-0 flex list-none items-center gap-3 p-0 text-xs text-muted-foreground",
+        right ? "flex-col items-start justify-center px-2" : "justify-center"
+      )}
+      style={
+        right ? { width: legendRightWidth } : { height: legendBottomHeight }
+      }
+    >
+      {legendDirections.map((direction) => (
+        <li key={direction} className="flex items-center gap-1.5">
+          <LegendSwatch color={shades[direction]} line="solid" style="bars" />
+          {directionLabels[direction]}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const CandlestickPanel: PanelRenderer = (props) => {
+  const { frames, display, width, height } = props
+  const options = useMemo(() => candleOptions(display), [display])
+  const legend = candlestickLegend(display)
+  const stableOptions = useJsonStable(options)
+  const selection = useMemo(
+    () => selectCandles(frames, stableOptions),
+    [frames, stableOptions]
+  )
+  const { columns, aligned, configs, rowColor } = useCandles(
+    props,
+    options,
+    selection
+  )
   const paint = useJsonStable(paintOf(options, columns))
   const draw = useMemo(() => candlesPlugin(paint), [paint])
 
@@ -247,25 +303,10 @@ const CandlestickPanel: PanelRenderer = (props) => {
     return Table ? <Table {...props} /> : <Unsupported />
   }
 
-  const shades = directionColors(options)
-  const legendDirections = options.flatColor
-    ? (["up", "down", "flat"] as const)
-    : (["up", "down"] as const)
   const legendShown = legend === "upDown"
   const right = options.legend === "right"
   const chartWidth = width - (legendShown && right ? legendRightWidth : 0)
   const chartHeight = height - (legendShown && !right ? legendBottomHeight : 0)
-  const tooltip = options.tooltip === "hidden" ? "hidden" : "all"
-  const chartDisplay =
-    legend === "series"
-      ? { ...display, tooltip }
-      : {
-          ...display,
-          legend:
-            columns.length < aligned.series.length ? options.legend : "hidden",
-          legendValues: [],
-          tooltip,
-        }
 
   return (
     <div
@@ -274,7 +315,11 @@ const CandlestickPanel: PanelRenderer = (props) => {
     >
       <TimeseriesChart
         {...props}
-        display={chartDisplay}
+        display={chartDisplayOf(
+          display,
+          options,
+          columns.length < aligned.series.length
+        )}
         width={chartWidth}
         height={chartHeight}
         aligned={aligned}
@@ -283,31 +328,7 @@ const CandlestickPanel: PanelRenderer = (props) => {
         painted={columns.length}
         rowColor={rowColor}
       />
-      {legendShown ? (
-        <ul
-          aria-label="Legend"
-          className={cn(
-            "m-0 flex list-none items-center gap-3 p-0 text-xs text-muted-foreground",
-            right
-              ? "flex-col items-start justify-center px-2"
-              : "justify-center"
-          )}
-          style={
-            right ? { width: legendRightWidth } : { height: legendBottomHeight }
-          }
-        >
-          {legendDirections.map((direction) => (
-            <li key={direction} className="flex items-center gap-1.5">
-              <LegendSwatch
-                color={shades[direction]}
-                line="solid"
-                style="bars"
-              />
-              {directionLabels[direction]}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {legendShown ? <DirectionLegend options={options} /> : null}
     </div>
   )
 }

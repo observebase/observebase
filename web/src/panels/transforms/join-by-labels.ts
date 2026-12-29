@@ -89,6 +89,7 @@ export function joinByLabels(
       values: ordered.map((row) => row.cells.get(name) ?? null),
     })),
   ]
-  const rest = frames.filter((frame) => !members.includes(frame))
+  const joined = new Set(members)
+  const rest = frames.filter((frame) => !joined.has(frame))
   return [{ ref: first.ref, fields }, ...rest.map(copyFrame)]
 }

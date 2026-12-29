@@ -81,14 +81,11 @@ function NavLink({
   const linkProps = useLinkProps({
     to: item.to,
     activeOptions: { exact: true },
+    onClick: onNavigate,
   })
   return (
     <a
       {...linkProps}
-      onClick={(event) => {
-        linkProps.onClick?.(event)
-        onNavigate?.()
-      }}
       aria-current={state === "current" ? "page" : highlighted || undefined}
       className={cn(
         "relative flex h-8 items-center gap-2.5 rounded-control border border-transparent px-2.5 text-sm text-foreground no-underline hover:bg-nav-active aria-[current=page]:bg-nav-active narrow:h-11",

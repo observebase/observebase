@@ -84,10 +84,7 @@ function Tooltip({
   )
 }
 
-const FlameGraphPanel: PanelRenderer = ({ frames, fields, width, height }) => {
-  const { resolved: theme } = useTheme()
-  const [hover, setHover] = useState<Hover | null>(null)
-  const [query, setQuery] = useState("")
+function useFlameView(model: FlameModel) {
   const [zoom, setZoom] = useState<{ model: FlameModel; index: number } | null>(
     null
   )
@@ -95,8 +92,72 @@ const FlameGraphPanel: PanelRenderer = ({ frames, fields, width, height }) => {
     model: FlameModel
     index: number | null
   } | null>(null)
+  const zoomed = zoom !== null && zoom.model === model ? zoom.index : null
+  const focused = focus !== null && focus.model === model ? focus.index : null
+  const zoomOn = (index: number | null) =>
+    setZoom(index === null ? null : { model, index })
+  return {
+    zoomed,
+    focused,
+    zoomOn,
+    focusOn: (index: number | null) => {
+      setFocus({ model, index })
+      if (index === null || model.reason !== null) return
+      const next = zoomForFocus(model, zoomed, index)
+      if (next !== zoomed) zoomOn(next)
+    },
+  }
+}
+
+function FlameToolbar({
+  query,
+  onQueryChange,
+  onReset,
+  compares,
+}: {
+  query: string
+  onQueryChange: (query: string) => void
+  onReset: (() => void) | null
+  compares: boolean
+}) {
+  return (
+    <div
+      className="flex items-center gap-2"
+      style={{ height: toolbarHeight, marginBottom: toolbarGap }}
+    >
+      <Input
+        type="search"
+        aria-label="Search frames"
+        placeholder="Search frames"
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        className="h-7 max-w-64"
+      />
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={onReset === null}
+        onClick={() => onReset?.()}
+      >
+        Reset
+      </Button>
+      {compares ? (
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
+          {diffNote}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+const FlameGraphPanel: PanelRenderer = ({ frames, fields, width, height }) => {
+  const { resolved: theme } = useTheme()
+  const [hover, setHover] = useState<Hover | null>(null)
+  const [query, setQuery] = useState("")
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const model = useMemo(() => flameModel(frames, fields), [frames, fields])
+  const { zoomed, focused, zoomOn, focusOn } = useFlameView(model)
+  const reset = zoomed === null ? null : () => zoomOn(null)
 
   if (model.reason !== null) {
     return <Message text={model.reason} width={width} height={height} />
@@ -105,8 +166,6 @@ const FlameGraphPanel: PanelRenderer = ({ frames, fields, width, height }) => {
     return <Message text="No profile to show." width={width} height={height} />
   }
 
-  const zoomed = zoom !== null && zoom.model === model ? zoom.index : null
-  const focused = focus !== null && focus.model === model ? focus.index : null
   const range = zoomed === null ? fullRange(model) : zoomTo(model, zoomed)
   const matches = search(model, query)
   const plotWidth = width - 2 * padX
@@ -120,32 +179,12 @@ const FlameGraphPanel: PanelRenderer = ({ frames, fields, width, height }) => {
       className="relative flex flex-col"
       style={{ width, height, padding: `${padY}px ${padX}px 0` }}
     >
-      <div
-        className="flex items-center gap-2"
-        style={{ height: toolbarHeight, marginBottom: toolbarGap }}
-      >
-        <Input
-          type="search"
-          aria-label="Search frames"
-          placeholder="Search frames"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="h-7 max-w-64"
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={zoomed === null}
-          onClick={() => setZoom(null)}
-        >
-          Reset
-        </Button>
-        {model.diff ? (
-          <span className="min-w-0 truncate text-xs text-muted-foreground">
-            {diffNote}
-          </span>
-        ) : null}
-      </div>
+      <FlameToolbar
+        query={query}
+        onQueryChange={setQuery}
+        onReset={reset}
+        compares={model.diff}
+      />
       {plotWidth > 0 && bodyHeight > 0 ? (
         <div
           className="overflow-x-hidden overflow-y-auto"
@@ -162,17 +201,10 @@ const FlameGraphPanel: PanelRenderer = ({ frames, fields, width, height }) => {
             onHover={setHover}
             onSelect={(index) => {
               setHover(null)
-              setZoom({ model, index })
+              zoomOn(index)
             }}
-            onFocusChange={(index) => {
-              setFocus({ model, index })
-              if (index === null) return
-              const next = zoomForFocus(model, zoomed, index)
-              if (next !== zoomed) {
-                setZoom(next === null ? null : { model, index: next })
-              }
-            }}
-            onReset={zoomed === null ? null : () => setZoom(null)}
+            onFocusChange={focusOn}
+            onReset={reset}
           />
         </div>
       ) : null}

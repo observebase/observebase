@@ -30,7 +30,7 @@ export type Box = {
   height: number
 }
 
-type Hovering = {
+export type Hovering = {
   hoverable: boolean
   onHover: (tip: Tip, event: ReactPointerEvent<SVGElement>) => void
   onLeave: () => void

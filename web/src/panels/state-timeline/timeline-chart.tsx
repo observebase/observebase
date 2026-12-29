@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type RefObject,
 } from "react"
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
@@ -13,15 +14,13 @@ import { AnnotationLayer } from "@/annotations/annotation-layer"
 import { markerSpans } from "@/annotations/markers"
 import type { Annotation } from "@/annotations/queries"
 import { Button } from "@/components/ui/button"
-import { zonedDateTime } from "@/lib/time"
 import { timeTicks } from "@/lib/time-ticks"
 import { useTheme } from "@/lib/theme"
-import { formatValue } from "@/lib/units"
 import { cn } from "@/lib/utils"
 
 import { rectWithin, surfaceOf, useAnchorPublisher } from "../anchor-layout"
 import { resolveColor } from "../colors"
-import { cssColorToRgb, readableText, type Rgb } from "../contrast"
+import { cssColorToRgb, type Rgb } from "../contrast"
 import { CursorLine, useCursorLine } from "../cursor-line"
 import { Legend, type LegendItem } from "../legend/legend"
 import { capLegend, maxStateLegendEntries } from "../legend/legend-model"
@@ -34,29 +33,25 @@ import {
   visibleSeries,
 } from "../timeseries/series-state"
 import {
-  barSpan,
-  blendOver,
   labelWidth,
   rowHeight,
-  segmentSpan,
-  showsText,
-  textPlacement,
   timelineDisplay,
   timeToX,
-  type ShowValues,
 } from "./timeline-layout"
 import {
   withoutStates,
-  type Segment,
   type TimelineModel,
   type TimelineRow,
 } from "./timeline-model"
-import { pageOf } from "./timeline-paging"
 import {
-  singleTooltipSegment,
-  tooltipEntries,
-  type TooltipEntry,
-} from "./timeline-tooltip"
+  type TimelinePlace,
+  AnnotationMarks,
+  Segments,
+  textColors,
+} from "./timeline-marks"
+import { pageOf } from "./timeline-paging"
+import { singleTooltipSegment, tooltipEntries } from "./timeline-tooltip"
+import { TimelineTooltip } from "./timeline-tooltip-box"
 
 const padX = 12
 const padTop = 6
@@ -64,39 +59,15 @@ const xAxisHeight = 20
 const pagerHeight = 32
 const tickSpacing = 72
 const tickEdgeGap = 20
-const tooltipOffset = 12
 const legendShare = 0.4
-const singleTooltipHeight = 88
-const listTooltipChrome = 40
-const listTooltipRow = 18
-const fallbackText = "var(--foreground)"
 const fallbackBackdrop: Rgb = [255, 255, 255]
 const noHidden: ReadonlySet<string> = new Set()
 
 export type TimelineVariant = "segments" | "cells"
 
-type Hover = { row: number; at: number; x: number; y: number }
+type TimelineOptions = ReturnType<typeof timelineDisplay>
 
-function textColors(
-  model: TimelineModel,
-  mode: ShowValues,
-  backdrop: Rgb
-): ReadonlyMap<string, string> {
-  const colors = new Map<string, string>()
-  if (mode === "never") return colors
-  for (const { segments, opacity } of model.rows) {
-    for (const { color } of segments) {
-      const key = `${opacity}|${color}`
-      if (colors.has(key)) continue
-      const rgb = cssColorToRgb(resolveColor(color))
-      colors.set(
-        key,
-        rgb ? readableText(blendOver(rgb, backdrop, opacity)) : fallbackText
-      )
-    }
-  }
-  return colors
-}
+type Hover = { row: number; at: number; x: number; y: number }
 
 function RowLabels({
   rows,
@@ -204,98 +175,226 @@ function Pager({
   )
 }
 
-function Swatch({ color }: { color: string }) {
+function useStateLegend(
+  model: TimelineModel,
+  wanted: boolean,
+  stateKey: string
+) {
+  const stored = useSeriesStore((store) => store.panels[stateKey])
+  const commitKeys = useSeriesStore((store) => store.commit)
+  const toggleKey = useSeriesStore((store) => store.toggle)
+  const keys = useMemo(
+    () => model.states.map(({ text }) => text),
+    [model.states]
+  )
+  const legendShown = wanted && keys.length > 0
+  const hiddenStates = useMemo(
+    () =>
+      legendShown
+        ? visibleSeries((stored ?? emptySeriesState).hidden, keys, true)
+        : noHidden,
+    [stored, keys, legendShown]
+  )
+  const toggle = useCallback(
+    (key: string) => toggleKey(stateKey, key),
+    [toggleKey, stateKey]
+  )
+  useLayoutEffect(() => {
+    commitKeys(stateKey, keys)
+  }, [commitKeys, stateKey, keys])
+
+  const shown = useMemo(
+    () => withoutStates(model, hiddenStates),
+    [model, hiddenStates]
+  )
+  return { shown, legendShown, hiddenStates, toggle }
+}
+
+function useLegendHeight(measured: boolean, mode: "list" | "table") {
+  const legendRef = useRef<HTMLDivElement>(null)
+  const [legendHeight, setLegendHeight] = useState(0)
+  useLayoutEffect(() => {
+    const element = legendRef.current
+    if (!element || !measured) return
+    const observer = new ResizeObserver(() =>
+      setLegendHeight(Math.ceil(element.getBoundingClientRect().height))
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [measured, mode])
+  return { legendRef, legendHeight: measured ? legendHeight : 0 }
+}
+
+function StateLegend({
+  states,
+  mode,
+  ...rest
+}: {
+  ref: RefObject<HTMLDivElement | null>
+  states: TimelineModel["states"]
+  mode: "list" | "table"
+  hidden: ReadonlySet<string>
+  placement: "right" | "bottom"
+  available: number
+  width: number
+  onToggle: (key: string) => void
+}) {
+  const items: LegendItem[] = states.map((state) => ({
+    key: state.text,
+    label: state.text,
+    color: state.color,
+    line: "solid",
+    style: "bars",
+  }))
+  const capped = capLegend(items, maxStateLegendEntries)
+  const legendProps = {
+    ...rest,
+    items: capped.shown,
+    more: capped.more,
+    reducers: [],
+    cells: capped.shown.map(() => []),
+  }
+  return mode === "table" ? (
+    <LegendTable {...legendProps} />
+  ) : (
+    <Legend {...legendProps} />
+  )
+}
+
+function hoverAt(
+  x: number,
+  y: number,
+  at: number,
+  rows: TimelineRow[],
+  page: { start: number; items: TimelineRow[] },
+  rowSize: number,
+  options: TimelineOptions
+): Hover | null {
+  const onPage = Math.floor(y / rowSize)
+  if (options.tooltip === "hidden" || onPage < 0 || onPage >= page.items.length)
+    return null
+  const row = page.start + onPage
+  const target = rows[row]
+  const listed =
+    options.tooltip === "all"
+      ? tooltipEntries(rows, at, {
+          sort: options.tooltipSort,
+          hideZeros: options.tooltipHideZeros,
+        }).entries.length > 0
+      : target !== undefined && singleTooltipSegment(target, at) !== null
+  return listed ? { row, at, x, y } : null
+}
+
+function HoverTooltip({
+  rows,
+  hover,
+  options,
+  zone,
+  width,
+  height,
+}: {
+  rows: TimelineRow[]
+  hover: Hover
+  options: TimelineOptions
+  zone: string | undefined
+  width: number
+  height: number
+}) {
+  const hovered = rows[hover.row]
+  if (!hovered) return null
+  const entries =
+    options.tooltip === "all"
+      ? tooltipEntries(rows, hover.at, {
+          sort: options.tooltipSort,
+          hideZeros: options.tooltipHideZeros,
+        }).entries
+      : null
   return (
-    <span
-      aria-hidden="true"
-      className="size-2.5 shrink-0 rounded-[2px]"
-      style={{ backgroundColor: color }}
+    <TimelineTooltip
+      name={hovered.name}
+      segment={singleTooltipSegment(hovered, hover.at)}
+      entries={entries}
+      at={hover.at}
+      zone={zone}
+      hovered={hover.row}
+      x={hover.x}
+      y={hover.y}
+      width={width}
+      height={height}
+      maxWidth={options.tooltipMaxWidth}
+      maxHeight={options.tooltipMaxHeight}
     />
   )
 }
 
-function Tooltip({
-  segment,
-  name,
-  entries,
-  at,
-  zone,
-  hovered,
-  x,
-  y,
+function timelineRoom({
   width,
   height,
-  maxWidth,
-  maxHeight,
+  legendWidth,
+  rows,
 }: {
-  segment: Segment | null
-  name: string
-  entries: TooltipEntry[] | null
-  at: number
-  zone: string | undefined
-  hovered: number
-  x: number
-  y: number
   width: number
   height: number
-  maxWidth?: number | undefined
-  maxHeight?: number | undefined
+  legendWidth: number
+  rows: number
 }) {
-  const onRight = x > width / 2
-  const estimate = entries
-    ? listTooltipChrome + listTooltipRow * entries.length
-    : singleTooltipHeight
+  const chartWidth = width - legendWidth
+  const innerWidth = chartWidth - 2 * padX
+  const labels = labelWidth(innerWidth)
+  const plotWidth = innerWidth - labels
+  const available = height - padTop - xAxisHeight
+  return {
+    legendWidth,
+    chartWidth,
+    labels,
+    plotWidth,
+    rowSize: rowHeight(available, rows),
+    ready: rows > 0 && plotWidth > 0 && available > 0,
+  }
+}
+
+function PlotOverlays({
+  annotations,
+  rows,
+  hover,
+  options,
+  zone,
+  place,
+  height,
+}: {
+  annotations: readonly Annotation[] | undefined
+  rows: TimelineRow[]
+  hover: Hover | null
+  options: TimelineOptions
+  zone: string | undefined
+  place: TimelinePlace
+  height: number
+}) {
   return (
-    <div
-      role="tooltip"
-      className="pointer-events-none absolute z-10 min-w-40 overflow-hidden rounded-control border border-border bg-popover px-2 py-1.5 text-xs text-popover-foreground"
-      style={{
-        top: Math.min(y + tooltipOffset, Math.max(0, height - estimate)),
-        maxWidth,
-        maxHeight,
-        ...(onRight
-          ? { right: width - x + tooltipOffset }
-          : { left: x + tooltipOffset }),
-      }}
-    >
-      {entries ? (
-        <>
-          <div className="mb-1 text-muted-foreground tabular-nums">
-            {zonedDateTime(at, zone)}
-          </div>
-          {entries.map((entry) => (
-            <div
-              key={entry.row}
-              className={cn(
-                "flex items-center gap-1.5",
-                entry.row === hovered && "font-medium"
-              )}
-            >
-              <Swatch color={entry.segment.color} />
-              <span className="min-w-0 truncate text-muted-foreground">
-                {entry.name}
-              </span>
-              <span className="ml-auto pl-2">{entry.segment.text}</span>
-            </div>
-          ))}
-        </>
-      ) : segment ? (
-        <>
-          <div className="mb-1 truncate text-muted-foreground">{name}</div>
-          <div className="flex items-center gap-1.5 font-medium">
-            <Swatch color={segment.color} />
-            <span className="min-w-0 truncate">{segment.text}</span>
-          </div>
-          <div className="mt-1 text-muted-foreground tabular-nums">
-            {zonedDateTime(segment.from, zone)} to{" "}
-            {zonedDateTime(segment.to, zone)}
-          </div>
-          <div className="tabular-nums">
-            {formatValue(segment.to - segment.from, "dtdurationms")}
-          </div>
-        </>
+    <>
+      {annotations && annotations.length > 0 ? (
+        <AnnotationLayer
+          annotations={annotations}
+          fromMs={place.from}
+          toMs={place.to}
+          left={0}
+          top={0}
+          width={place.plotWidth}
+          height={height}
+          zone={zone}
+        />
       ) : null}
-    </div>
+      {hover ? (
+        <HoverTooltip
+          rows={rows}
+          hover={hover}
+          options={options}
+          zone={zone}
+          width={place.plotWidth}
+          height={height}
+        />
+      ) : null}
+    </>
   )
 }
 
@@ -326,39 +425,15 @@ export function TimelineChart({
 }) {
   const { resolved: theme } = useTheme()
   const [hover, setHover] = useState<Hover | null>(null)
-  const [legendHeight, setLegendHeight] = useState(0)
   const [requestedPage, setRequestedPage] = useState(0)
-  const legendRef = useRef<HTMLDivElement>(null)
   const options = useMemo(() => timelineDisplay(display), [display])
   const mode = options.showValues
   const cells = variant === "cells"
 
-  const stored = useSeriesStore((store) => store.panels[stateKey])
-  const commitKeys = useSeriesStore((store) => store.commit)
-  const toggleKey = useSeriesStore((store) => store.toggle)
-  const keys = useMemo(
-    () => model.states.map(({ text }) => text),
-    [model.states]
-  )
-  const legendShown = options.legend !== "hidden" && keys.length > 0
-  const hiddenStates = useMemo(
-    () =>
-      legendShown
-        ? visibleSeries((stored ?? emptySeriesState).hidden, keys, true)
-        : noHidden,
-    [stored, keys, legendShown]
-  )
-  const toggle = useCallback(
-    (key: string) => toggleKey(stateKey, key),
-    [toggleKey, stateKey]
-  )
-  useLayoutEffect(() => {
-    commitKeys(stateKey, keys)
-  }, [commitKeys, stateKey, keys])
-
-  const shown = useMemo(
-    () => withoutStates(model, hiddenStates),
-    [model, hiddenStates]
+  const { shown, legendShown, hiddenStates, toggle } = useStateLegend(
+    model,
+    options.legend !== "hidden",
+    stateKey
   )
   const colors = useMemo(
     () => {
@@ -373,19 +448,7 @@ export function TimelineChart({
   const rightLegend = legendShown && options.legend === "right"
   const bottomLegend = legendShown && options.legend === "bottom"
   const legendMode = options.legendMode ?? "list"
-  const legendWidth = rightLegend
-    ? rightLegendWidth(null, width, options.legendWidth)
-    : 0
-  useLayoutEffect(() => {
-    const element = legendRef.current
-    if (!element || !bottomLegend) return
-    const observer = new ResizeObserver(() =>
-      setLegendHeight(Math.ceil(element.getBoundingClientRect().height))
-    )
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [bottomLegend, legendMode])
-
+  const { legendRef, legendHeight } = useLegendHeight(bottomLegend, legendMode)
   const paged = useMemo(
     () => pageOf(shown.rows, options.perPage, requestedPage),
     [shown.rows, options.perPage, requestedPage]
@@ -394,20 +457,16 @@ export function TimelineChart({
   const pager = paged.count > 1
   const rows = pageRows.length
   const segments = pageRows.reduce((sum, row) => sum + row.segments.length, 0)
-  const chartWidth = width - legendWidth
-  const innerWidth = chartWidth - 2 * padX
-  const labels = labelWidth(innerWidth)
-  const plotWidth = innerWidth - labels
-  const available =
-    height -
-    padTop -
-    xAxisHeight -
-    (bottomLegend ? legendHeight : 0) -
-    (pager ? pagerHeight : 0)
-  const rowSize = rowHeight(available, rows)
+  const { legendWidth, chartWidth, labels, plotWidth, rowSize, ready } =
+    timelineRoom({
+      width,
+      height: height - legendHeight - (pager ? pagerHeight : 0),
+      legendWidth: rightLegend
+        ? rightLegendWidth(null, width, options.legendWidth)
+        : 0,
+      rows,
+    })
   const plotHeight = rowSize * rows
-  const span = Math.max(1, to - from)
-  const ready = rows > 0 && plotWidth > 0 && available > 0
   const markers = useMemo(
     () =>
       annotations
@@ -437,58 +496,25 @@ export function TimelineChart({
     })
   }, [publish, ready, width, height, from, to, rowSize, pageRows, chartWidth])
 
+  const place = { from, to, plotWidth, rowSize }
+
   function move(event: PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - box.left
-    const y = event.clientY - box.top
-    const onPage = Math.floor(y / rowSize)
-    const row = paged.start + onPage
-    const at = from + (x / plotWidth) * span
+    const at = from + (x / plotWidth) * Math.max(1, to - from)
     moveCursor(at)
-    if (options.tooltip === "hidden" || onPage < 0 || onPage >= rows) {
-      setHover(null)
-      return
-    }
-    const target = shown.rows[row]
-    const listed =
-      options.tooltip === "all"
-        ? tooltipEntries(shown.rows, at, {
-            sort: options.tooltipSort,
-            hideZeros: options.tooltipHideZeros,
-          }).entries.length > 0
-        : target !== undefined && singleTooltipSegment(target, at) !== null
-    setHover(listed ? { row, at, x, y } : null)
+    setHover(
+      hoverAt(
+        x,
+        event.clientY - box.top,
+        at,
+        shown.rows,
+        paged,
+        rowSize,
+        options
+      )
+    )
   }
-
-  const items: LegendItem[] = model.states.map((state) => ({
-    key: state.text,
-    label: state.text,
-    color: state.color,
-    line: "solid",
-    style: "bars",
-  }))
-  const capped = capLegend(items, maxStateLegendEntries)
-  const legendProps = {
-    ref: legendRef,
-    items: capped.shown,
-    more: capped.more,
-    reducers: [],
-    cells: capped.shown.map(() => []),
-    hidden: hiddenStates,
-    placement: rightLegend ? ("right" as const) : ("bottom" as const),
-    available: height * legendShare,
-    width: legendWidth,
-    onToggle: toggle,
-  }
-  const bar = barSpan(rowSize, options.rowHeight)
-  const hovered = hover ? shown.rows[hover.row] : null
-  const hoveredEntries =
-    hover && options.tooltip === "all"
-      ? tooltipEntries(shown.rows, hover.at, {
-          sort: options.tooltipSort,
-          hideZeros: options.tooltipHideZeros,
-        }).entries
-      : null
 
   return (
     <div
@@ -523,121 +549,25 @@ export function TimelineChart({
                     moveCursor(null)
                   }}
                 >
-                  {pageRows.map((row, index) =>
-                    row.segments.map((segment) => {
-                      const left = ((segment.from - from) / span) * plotWidth
-                      const length =
-                        ((segment.to - segment.from) / span) * plotWidth
-                      const across = segmentSpan(
-                        left,
-                        length,
-                        cells ? options.columnWidth : undefined,
-                        cells
-                      )
-                      const top = index * rowSize + bar.offset
-                      const place = textPlacement(
-                        options.alignValue,
-                        across.size
-                      )
-                      return (
-                        <g key={`${row.key}:${segment.from}`}>
-                          <rect
-                            x={across.offset}
-                            y={top}
-                            width={across.size}
-                            height={bar.size}
-                            rx={2}
-                            style={{
-                              fill: segment.color,
-                              fillOpacity: row.opacity,
-                              stroke:
-                                row.border > 0 ? segment.color : undefined,
-                              strokeWidth: row.border,
-                            }}
-                          />
-                          {showsText(mode, length, bar.size) ? (
-                            <svg
-                              x={across.offset}
-                              y={top}
-                              width={across.size}
-                              height={bar.size}
-                            >
-                              <text
-                                x={place.x}
-                                y={bar.size / 2}
-                                textAnchor={place.anchor}
-                                dominantBaseline="central"
-                                fontSize={12}
-                                style={{
-                                  fill:
-                                    colors.get(
-                                      `${row.opacity}|${segment.color}`
-                                    ) ?? fallbackText,
-                                }}
-                              >
-                                {segment.text}
-                              </text>
-                            </svg>
-                          ) : null}
-                        </g>
-                      )
-                    })
-                  )}
-                  {markers.map(({ annotation, x, x2 }) => (
-                    <g key={annotation.id} pointerEvents="none">
-                      {x2 !== null ? (
-                        <rect
-                          x={x}
-                          y={0}
-                          width={x2 - x}
-                          height={plotHeight}
-                          fill="var(--threshold-info)"
-                          fillOpacity={0.1}
-                        />
-                      ) : null}
-                      {[x, ...(x2 === null ? [] : [x2])].map((at) => (
-                        <line
-                          key={at}
-                          x1={Math.round(at) + 0.5}
-                          x2={Math.round(at) + 0.5}
-                          y1={0}
-                          y2={plotHeight}
-                          stroke="var(--threshold-info)"
-                          strokeWidth={1}
-                        />
-                      ))}
-                    </g>
-                  ))}
+                  <Segments
+                    rows={pageRows}
+                    options={options}
+                    colors={colors}
+                    cells={cells}
+                    place={place}
+                  />
+                  <AnnotationMarks markers={markers} height={plotHeight} />
                 </svg>
                 <CursorLine lineRef={lineRef} height={plotHeight} />
-                {annotations && annotations.length > 0 ? (
-                  <AnnotationLayer
-                    annotations={annotations}
-                    fromMs={from}
-                    toMs={to}
-                    left={0}
-                    top={0}
-                    width={plotWidth}
-                    height={plotHeight}
-                    zone={zone}
-                  />
-                ) : null}
-                {hover && hovered ? (
-                  <Tooltip
-                    name={hovered.name}
-                    segment={singleTooltipSegment(hovered, hover.at)}
-                    entries={hoveredEntries}
-                    at={hover.at}
-                    zone={zone}
-                    hovered={hover.row}
-                    x={hover.x}
-                    y={hover.y}
-                    width={plotWidth}
-                    height={plotHeight}
-                    maxWidth={options.tooltipMaxWidth}
-                    maxHeight={options.tooltipMaxHeight}
-                  />
-                ) : null}
+                <PlotOverlays
+                  annotations={annotations}
+                  rows={shown.rows}
+                  hover={hover}
+                  options={options}
+                  zone={zone}
+                  place={place}
+                  height={plotHeight}
+                />
               </div>
             </div>
             <div style={{ marginLeft: labels }}>
@@ -657,11 +587,17 @@ export function TimelineChart({
           </>
         ) : null}
       </div>
-      {legendShown && ready && legendMode === "table" ? (
-        <LegendTable {...legendProps} />
-      ) : null}
-      {legendShown && ready && legendMode === "list" ? (
-        <Legend {...legendProps} />
+      {legendShown && ready ? (
+        <StateLegend
+          ref={legendRef}
+          states={model.states}
+          mode={legendMode}
+          hidden={hiddenStates}
+          placement={rightLegend ? "right" : "bottom"}
+          available={height * legendShare}
+          width={legendWidth}
+          onToggle={toggle}
+        />
       ) : null}
     </div>
   )

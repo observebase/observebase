@@ -88,6 +88,14 @@ export function seriesKey(frame: WireFrame, fieldName: string): string {
   return `${frame.ref}:${frame.name ?? ""}{${labels}}#${fieldName}`
 }
 
+export function withUniqueKeys<T>(
+  items: readonly T[],
+  contentOf: (item: T) => string
+): { key: string; item: T }[] {
+  const seen = new Map<string, number>()
+  return items.map((item) => ({ key: uniqueKey(seen, contentOf(item)), item }))
+}
+
 export function uniqueKey(seen: Map<string, number>, base: string): string {
   const count = seen.get(base) ?? 0
   if (count === 0) {

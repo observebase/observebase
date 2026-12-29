@@ -32,8 +32,9 @@ function partition(
   group: Group,
   { keepFields = false, naming = "labels" }: PartitionOptions
 ): PreparedFrame {
+  const split = new Set(keys)
   const fields = frame.fields
-    .filter((field) => keepFields || !keys.includes(field))
+    .filter((field) => keepFields || !split.has(field))
     .map((field) => ({
       ...field,
       values: group.rows.map((row) => cell(field, row)),

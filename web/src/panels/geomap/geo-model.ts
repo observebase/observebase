@@ -229,7 +229,7 @@ export type PhotosLayerModel = LayerBase &
 
 export type NetworkLayerModel = LayerBase & { kind: "network" } & NetworkModel
 
-type DrawnLayer =
+export type DrawnLayer =
   | MarkersLayerModel
   | TilesLayerModel
   | HeatmapLayerModel

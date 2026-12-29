@@ -1,14 +1,12 @@
 import Markdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
-import {
-  commentRehypePlugins,
-  components,
-  markdownRehypePlugins,
-} from "@/panels/text/html"
+import { commentRehypePlugins, markdownRehypePlugins } from "@/panels/text/html"
+import { literalMarkup } from "@/panels/text/literal-markup"
 import { ImageAsLink } from "@/panels/text/image-link"
 import { safeUrl } from "@/panels/text/safe-url"
 
+import { messageComponents } from "./message-components"
 import { readableFigures } from "./readable-figures"
 
 const paragraph: Components["p"] = ({ children, style }) => (
@@ -17,14 +15,16 @@ const paragraph: Components["p"] = ({ children, style }) => (
   </p>
 )
 
-const userComponents: Components = { ...components, p: paragraph }
+const userComponents: Components = { ...messageComponents, p: paragraph }
 
 const agentComponents: Components = {
-  ...components,
+  ...messageComponents,
   p: paragraph,
   img: ImageAsLink,
 }
 
+const agentRemarkPlugins = [remarkGfm, literalMarkup]
+const userRemarkPlugins = [remarkGfm]
 const agentRehypePlugins = [...commentRehypePlugins, readableFigures]
 
 export function AnswerMarkdown({
@@ -37,7 +37,7 @@ export function AnswerMarkdown({
   return (
     <div className="min-w-0 wrap-anywhere">
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={agent ? agentRemarkPlugins : userRemarkPlugins}
         rehypePlugins={agent ? agentRehypePlugins : markdownRehypePlugins}
         urlTransform={(url) => safeUrl(url)}
         components={agent ? agentComponents : userComponents}

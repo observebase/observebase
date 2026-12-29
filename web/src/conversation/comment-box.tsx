@@ -1,9 +1,10 @@
-import { useId, type RefObject } from "react"
+import { useId } from "react"
 import { ChartLineIcon } from "lucide-react"
 
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 import { AudienceLabel } from "./audience-label"
 import type { CommentAsk } from "./comment-ask"
@@ -18,9 +19,7 @@ export function CommentContext({ text }: { text: string }) {
   )
 }
 
-type FieldRef = RefObject<HTMLTextAreaElement | null>
-
-function AskControls({ ask, field }: { ask: CommentAsk; field: FieldRef }) {
+function AskControls({ ask, field }: { ask: CommentAsk; field: TextFieldRef }) {
   const id = useId()
   return (
     <span
@@ -51,7 +50,7 @@ export function CommentFooter({
   onlyYou,
 }: {
   ask: CommentAsk | null
-  field: FieldRef
+  field: TextFieldRef
   onlyYou?: boolean | undefined
 }) {
   return (

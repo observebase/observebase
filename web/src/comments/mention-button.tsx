@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { AtSignIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -18,6 +12,7 @@ import {
   ComboboxTrigger,
 } from "@/components/ui/combobox"
 import { cn } from "@/lib/utils"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 import {
   inlineKeyStep,
@@ -40,7 +35,7 @@ type MentionButtonProps = {
   users: readonly MentionUser[]
   target: string | null
   onPick: (option: MentionOption) => string
-  field: RefObject<HTMLTextAreaElement | null>
+  field: TextFieldRef
   value: string
   onChange: (next: string) => void
   open: boolean
@@ -171,8 +166,8 @@ export function MentionButton({
         now.close()
       }
     }
-    element.addEventListener("keydown", onFieldKey)
-    return () => element.removeEventListener("keydown", onFieldKey)
+    element.addEventListener("keydown", onFieldKey, true)
+    return () => element.removeEventListener("keydown", onFieldKey, true)
   }, [inline, field])
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -210,7 +205,12 @@ export function MentionButton({
         <AtSignIcon aria-hidden="true" />
       </ComboboxTrigger>
       <ComboboxContent
-        className="min-w-56"
+        anchor={inline ? field : undefined}
+        className={
+          inline
+            ? "w-[min(360px,var(--anchor-width))] data-[chips=true]:min-w-56"
+            : "min-w-56"
+        }
         finalFocus={field}
         initialFocus={!inline}
         onKeyDown={onKeyDown}

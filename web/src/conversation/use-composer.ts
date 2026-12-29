@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type RefObject,
 } from "react"
 import { onlineManager, useQueryClient } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
@@ -72,6 +71,7 @@ import {
   useQueueTurn,
   type QueuedTurn,
 } from "@/chat/queued-turn"
+import type { TextField, TextFieldRef } from "@/message-field/text-field"
 
 import { signalKindOf, type SignalKind } from "./composer-kind"
 import {
@@ -253,7 +253,7 @@ export type ComposerModel = {
   cancelHold: () => void
   sendBlock: string | null
   runningRequestId: string | undefined
-  field: RefObject<HTMLTextAreaElement | null>
+  field: TextFieldRef
   submit: () => Promise<void>
   recall: (direction: "older" | "newer") => boolean
   browsingHistory: boolean
@@ -547,7 +547,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
     setCommand(null)
     setOutcome(null)
   }
-  const field = useRef<HTMLTextAreaElement | null>(null)
+  const field = useRef<TextField | null>(null)
   const mention = useInlineMention()
   const picks = useMentionPicks()
   const histories: Record<HistoryList, readonly string[]> = {

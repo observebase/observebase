@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react"
+import { useRef } from "react"
 import { Link } from "@tanstack/react-router"
 import { ChevronDownIcon } from "lucide-react"
 
@@ -16,11 +16,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 import { markOfResponder, responderOf, type Responder } from "./responder"
 import type { ResponderState } from "./use-responder"
-
-type FieldRef = RefObject<HTMLTextAreaElement | null>
 
 const connectAgentText = "Connect an agent"
 const chooseAgentText = "Choose who answers"
@@ -60,7 +59,7 @@ function ResponderItems({
 }: {
   state: ResponderState
   label: string
-  field: FieldRef | undefined
+  field: TextFieldRef | undefined
 }) {
   const chose = useRef(false)
   const { current, groups, choose } = state
@@ -115,7 +114,7 @@ export function ResponderPicker({
   variant,
 }: {
   state: ResponderState
-  field?: FieldRef
+  field?: TextFieldRef
   variant: "line" | "comment"
 }) {
   const { current, groups } = state

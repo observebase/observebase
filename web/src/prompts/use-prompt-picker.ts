@@ -1,8 +1,9 @@
-import { useCallback, useId, useState, type KeyboardEvent } from "react"
+import { useCallback, useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { matchingCommands, type SlashCommand } from "@/chat/slash-commands"
 import { couldNotLoad } from "@/lib/copy"
+import type { FieldKeyEvent } from "@/message-field/text-field"
 
 import { matchPrompts, pickerLimit, pickerQuery, stepIndex } from "./match"
 import { promptsQuery, type SavedPrompt } from "./queries"
@@ -104,7 +105,7 @@ export function usePromptPicker({
     if (pickerQuery(next) === null) setDismissed(false)
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
+  function handleKeyDown(event: FieldKeyEvent): boolean {
     if (!offers || text === null) return false
     if (!open) {
       if (event.key !== "ArrowDown") return false

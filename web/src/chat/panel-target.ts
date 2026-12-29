@@ -1,10 +1,11 @@
-import { useEffect, type RefObject } from "react"
+import { useEffect } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { SpotTarget } from "@/conversation/send-plan"
 import type { Thing } from "@/conversation/tokens"
 import { asDashboardSpec, latestDashboardQuery } from "@/dashboards/queries"
 import { allPanels, isRowPanel, panelTitle } from "@/spec"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 import type { ContextChip } from "./context-chips"
 
@@ -67,7 +68,7 @@ export function runChips(run: AskedRun | null): ContextChip[] {
 
 export function useFocusOnPanel(
   panel: Pick<ChatPanel, "id"> | null,
-  field: RefObject<HTMLTextAreaElement | null>
+  field: TextFieldRef
 ) {
   const panelId = panel?.id
   useEffect(() => {

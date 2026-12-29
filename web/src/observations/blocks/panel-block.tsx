@@ -28,6 +28,7 @@ import { useMeasuredWidth } from "@/lib/use-measured-width"
 import { createSharedCursor } from "@/panels/shared-cursor"
 import { useUpdateBlock, type Block } from "@/observations/queries"
 import { isDataPanel, isRowPanel, panelTitle, type LayoutPanel } from "@/spec"
+import type { TextField } from "@/message-field/text-field"
 
 import { useBlockEditor } from "../block-editor"
 import { blockWriteProblem } from "../errors"
@@ -156,7 +157,7 @@ function ReadablePanelBlock({
   )
   const { width, mounted, containerRef } = useMeasuredWidth()
   const [cursor] = useState(createSharedCursor)
-  const composerRef = useRef<HTMLTextAreaElement>(null)
+  const composerRef = useRef<TextField>(null)
   const datasources = useDatasources()
   const inspect = useBlockInspect()
   const source = useMemo<PanelSource>(

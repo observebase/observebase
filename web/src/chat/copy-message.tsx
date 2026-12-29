@@ -10,7 +10,7 @@ import { messageActionClass } from "./message-action-class"
 
 const copiedMs = 1500
 
-function CopyButton({
+export function CopyButton({
   text,
   label,
   icon,

@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useRef, useState } from "react"
 import type { QueryKey } from "@tanstack/react-query"
 
 import { problemText } from "@/api/errors"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
+import { mentionSpans } from "@/conversation/tokens"
 import { useCoarsePointer } from "@/lib/coarse-pointer"
 import { isModEnter, sendsOnEnter } from "@/lib/shortcuts"
 import { cleanText } from "@/lib/user-text"
+import { messageBoxClass } from "@/message-field/box-class"
+import { MessageField } from "@/message-field/message-field"
+import type { FieldKeyEvent, TextField } from "@/message-field/text-field"
 import { maxPromptLength } from "@/revisions/queries"
 
 import { MentionButton } from "./mention-button"
@@ -35,26 +38,20 @@ export function EditMessageForm({
   const picks = useMentionPicks(shown.picks)
   const [error, setError] = useState<string | null>(null)
   const mention = useInlineMention()
-  const textarea = useRef<HTMLTextAreaElement>(null)
+  const textarea = useRef<TextField>(null)
   const coarse = useCoarsePointer()
   const edit = useEditMessage(queryKey)
   const text = cleanText(body)
   const wire = picks.wire(text)
   const busy = edit.isPending
-
-  useEffect(() => {
-    const element = textarea.current
-    if (element === null) return
-    element.focus()
-    element.setSelectionRange(element.value.length, element.value.length)
-  }, [])
+  const tooLong = Array.from(wire).length > maxPromptLength
 
   function dismiss() {
     if (!busy) onClose()
   }
 
   function save() {
-    if (busy || text === "") return
+    if (busy || tooLong || text === "") return
     if (wire === message.body) {
       onClose()
       return
@@ -74,16 +71,17 @@ export function EditMessageForm({
     )
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+  function onKeyDown(event: FieldKeyEvent, inField: boolean) {
     if (event.key === "Escape") {
       event.preventDefault()
       event.stopPropagation()
       dismiss()
     } else if (
       (isModEnter(event) && !event.nativeEvent.isComposing) ||
-      (event.target === textarea.current && sendsOnEnter(event, coarse))
+      (inField && sendsOnEnter(event, coarse))
     ) {
       event.preventDefault()
+      event.stopPropagation()
       save()
     }
   }
@@ -96,21 +94,35 @@ export function EditMessageForm({
         event.preventDefault()
         save()
       }}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => onKeyDown(event, false)}
     >
-      <Textarea
-        ref={textarea}
-        aria-label="Edit comment"
-        rows={2}
-        className="field-sizing-content max-h-40 min-h-14 text-13"
-        maxLength={maxPromptLength}
-        value={body}
-        readOnly={busy}
-        onChange={(event) => {
-          mention.typed(body, event.target.value, event.target.selectionStart)
-          setBody(event.target.value)
-        }}
-      />
+      <div className={messageBoxClass}>
+        <MessageField
+          field={textarea}
+          label="Edit comment"
+          rows={2}
+          autoFocus
+          value={body}
+          marks={mentionSpans(body, picks.displays).map((span) => ({
+            ...span,
+            kind: "mention",
+          }))}
+          readOnly={busy}
+          invalid={tooLong}
+          onKeyDown={(event) => onKeyDown(event, true)}
+          onChange={(value, caret) => {
+            mention.typed(body, value, caret)
+            setBody(value)
+          }}
+          textClassName="px-3 py-2 text-13 leading-relaxed"
+          heightClassName="max-h-64"
+        />
+      </div>
+      {tooLong ? (
+        <p role="alert" className="text-xs text-destructive">
+          Use at most {maxPromptLength} characters.
+        </p>
+      ) : null}
       {error === null ? null : (
         <p role="alert" className="text-xs text-destructive">
           {error}
@@ -143,7 +155,7 @@ export function EditMessageForm({
         <Button
           type="submit"
           size="sm"
-          disabled={text === ""}
+          disabled={text === "" || tooLong}
           aria-disabled={busy || undefined}
         >
           Save

@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   type PointerEvent,
-  type RefObject,
 } from "react"
 import { toast } from "sonner"
 
@@ -90,6 +89,7 @@ import { useInView } from "./use-in-view"
 import { maxDataPointsFor, usePanelData } from "./use-panel-data"
 import { UnverifiedLabel } from "./unverified-label"
 import { blockVariables } from "@/observations/panel-input"
+import type { TextFieldRef } from "@/message-field/text-field"
 import { VariableLoadError } from "./variables"
 
 function useFramePreparer(
@@ -171,7 +171,7 @@ type PanelContainerProps = {
   layoutActions?: PanelLayoutActions | undefined
   focusOnRender: boolean
   onFocused: () => void
-  composerRef: RefObject<HTMLTextAreaElement | null>
+  composerRef: TextFieldRef
   annotations?: readonly Annotation[] | undefined
   viewing?: boolean | undefined
   inspected?: boolean | undefined

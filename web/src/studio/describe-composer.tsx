@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { NoAgentNote } from "@/chat/no-agent-note"
 import { useRecall } from "@/chat/prompt-history"
 import { useCoarsePointer } from "@/lib/coarse-pointer"
-import { cn } from "@/lib/utils"
+import { MessageField } from "@/message-field/message-field"
+import type { FieldKeyEvent, TextField } from "@/message-field/text-field"
 import { sendsOnEnter } from "@/lib/shortcuts"
 import { agentInfoQuery, useAgentInfo } from "@/observebase/queries"
 import { holdingText } from "@/conversation/composer"
@@ -13,7 +14,6 @@ import {
   RecipientLine,
   composerFrameClass,
   composerFullTextClass,
-  composerTextareaClass,
 } from "@/conversation/composer-parts"
 import {
   agentLoadOf,
@@ -74,7 +74,7 @@ export function DescribeComposer({
   focusToken = 0,
 }: Props) {
   const errorId = useId()
-  const field = useRef<HTMLTextAreaElement | null>(null)
+  const field = useRef<TextField | null>(null)
   const coarse = useCoarsePointer()
   const queryClient = useQueryClient()
   const agent = useAgentInfo()
@@ -129,7 +129,7 @@ export function DescribeComposer({
     field.current?.focus()
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+  function onKeyDown(event: FieldKeyEvent) {
     if (history.onKeyDown(event)) return
     if (!sendsOnEnter(event, coarse)) return
     event.preventDefault()
@@ -146,28 +146,27 @@ export function DescribeComposer({
         }}
         className={composerFrameClass}
       >
-        <textarea
-          ref={field}
-          aria-label={words.label}
-          aria-describedby={shownProblem === null ? undefined : errorId}
-          aria-invalid={shownProblem !== null || undefined}
+        <MessageField
+          field={field}
+          label={words.label}
+          attributes={
+            shownProblem === null ? {} : { "aria-describedby": errorId }
+          }
+          invalid={shownProblem !== null}
           value={text}
           rows={revising ? 1 : 3}
           placeholder={words.placeholder}
           autoFocus={initialText !== ""}
           readOnly={pending}
           enterKeyHint={coarse ? "enter" : "send"}
-          onChange={(event) => {
-            setText(event.target.value)
+          onChange={(value) => {
+            setText(value)
             history.stopBrowsing()
           }}
           onClick={history.stopBrowsing}
           onKeyDown={onKeyDown}
-          className={cn(
-            composerTextareaClass,
-            composerFullTextClass,
-            "max-h-60"
-          )}
+          textClassName={composerFullTextClass}
+          heightClassName="max-h-60"
         />
         <div className="flex items-center justify-between gap-2 pt-1 pr-2 pb-2 pl-3">
           <RecipientLine

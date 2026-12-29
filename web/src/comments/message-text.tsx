@@ -86,8 +86,8 @@ export function MessageText({
       />
     )
   }
-  const markdown = !folded && writtenByUser(message.actor)
-  const codeSpans = !folded && !markdown
+  const markdown = !folded
+  const byUser = writtenByUser(message.actor)
   const chat =
     folded || !isObserverActor(message.actor)
       ? null
@@ -179,9 +179,9 @@ export function MessageText({
             body={chat === null ? message.body : chat.before}
             mentions={message.mentions}
             markdown={markdown}
-            codeSpans={codeSpans}
+            showsAddresses={!byUser && !isObserverActor(message.actor)}
           />
-          {markdown ? <ThreadLinkCards body={message.body} /> : null}
+          {markdown && byUser ? <ThreadLinkCards body={message.body} /> : null}
           {chat === null ? null : (
             <Link
               {...runLink(chat.runId)}

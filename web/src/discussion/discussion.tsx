@@ -41,6 +41,8 @@ import { couldNotLoad } from "@/lib/copy"
 import type { FeedKeeper } from "@/lib/feed-place"
 import { liveRegionText } from "@/lib/live-region"
 import { cn } from "@/lib/utils"
+import type { TextField } from "@/message-field/text-field"
+import { useLoadedRichField } from "@/message-field/rich-field-ready"
 
 import { BlockSelect } from "./block-select"
 import { ChangeRow, PageEditsRow } from "./change-rows"
@@ -73,7 +75,7 @@ type DiscussionFeedProps = {
   place?: FeedKeeper | undefined
   onOpenThread?: ((threadId: string) => void) | undefined
   zone?: string | undefined
-  composerRef?: Ref<HTMLTextAreaElement | null>
+  composerRef?: Ref<TextField | null>
   focus?: { wanted: boolean; onFocused: () => void }
   draft?: { value: string; onChange: (text: string) => void }
   gate?: Partial<GateInput>
@@ -304,7 +306,8 @@ export function DiscussionFeed({
     },
   })
   const { field } = model
-  useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(
+  useLoadedRichField()
+  useImperativeHandle<TextField | null, TextField | null>(
     composerRef,
     () => field.current
   )

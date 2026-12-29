@@ -1,6 +1,7 @@
-import { useCallback, useId, useState, type KeyboardEvent } from "react"
+import { useCallback, useId, useState } from "react"
 
 import { useDebouncedValue } from "@/lib/use-debounced-value"
+import type { FieldKeyEvent } from "@/message-field/text-field"
 
 import { rankThings, useThingOptions } from "./thing-sources"
 import { hashTriggerAt, type Thing } from "./tokens"
@@ -78,7 +79,7 @@ export function useThingPicker({
     onInsert(trigger, caret, thing)
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
+  function handleKeyDown(event: FieldKeyEvent): boolean {
     if (!open) return false
     const step = thingPickerKey({
       key: event.key,

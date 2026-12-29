@@ -1,6 +1,5 @@
 import { Fragment, memo, useMemo } from "react"
 
-import { FigureText } from "@/answers/figure-text"
 import type { components } from "@/api/schema.gen"
 
 import {
@@ -13,6 +12,19 @@ import { mentionName, mentionSegments } from "./mentions"
 
 type Mention = components["schemas"]["Mention"]
 
+export const noMentions: readonly Mention[] = []
+
+export function MentionChip({ name, kind }: { name: string; kind: string }) {
+  return (
+    <span
+      data-mention={kind}
+      className="rounded-chip bg-primary-container px-[3px] font-semibold text-on-primary-container"
+    >
+      @{name}
+    </span>
+  )
+}
+
 function literal(raw: string): string {
   return withoutMarkers(raw).replace(/[\\[\]()]/g, "\\$&")
 }
@@ -24,71 +36,49 @@ function markdownOf(body: string, mentions: readonly Mention[]) {
       if (segment.kind === "text") return withoutMarkers(segment.text)
       const name = mentionName(segment, mentions)
       if (name === null) return literal(segment.raw)
-      chips.push({ label: name, kind: segment.ref.kind })
+      chips.push({
+        label: `@${name}`,
+        node: <MentionChip name={name} kind={segment.ref.kind} />,
+      })
       return markerFor(chips.length - 1)
     })
     .join("")
   return { markdown, chips }
 }
 
-const codeSpan = /`([^`\n]+)`/g
-
-function WithCodeSpans({ text }: { text: string }) {
-  const parts = text.split(codeSpan)
-  return (
-    <>
-      {parts.map((part, index) =>
-        index % 2 === 0 ? (
-          <FigureText key={index} text={part} />
-        ) : (
-          <code key={index} className="font-mono text-xs">
-            {part}
-          </code>
-        )
-      )}
-    </>
-  )
-}
-
 export const MessageBody = memo(function MessageBody({
   body,
   mentions,
   markdown = false,
-  codeSpans = false,
+  showsAddresses = false,
 }: {
   body: string
   mentions: readonly Mention[]
   markdown?: boolean
-  codeSpans?: boolean
+  showsAddresses?: boolean
 }) {
   const parsed = useMemo(
     () => (markdown ? markdownOf(body, mentions) : null),
     [markdown, body, mentions]
   )
   if (parsed !== null) {
-    return <CommentMarkdown markdown={parsed.markdown} chips={parsed.chips} />
+    return (
+      <CommentMarkdown
+        markdown={parsed.markdown}
+        chips={parsed.chips}
+        showsAddresses={showsAddresses}
+      />
+    )
   }
   return (
     <>
       {mentionSegments(body).map((segment, index) => {
         if (segment.kind === "text") {
-          return codeSpans ? (
-            <WithCodeSpans key={index} text={segment.text} />
-          ) : (
-            <Fragment key={index}>{segment.text}</Fragment>
-          )
+          return <Fragment key={index}>{segment.text}</Fragment>
         }
         const name = mentionName(segment, mentions)
         if (name === null) return <Fragment key={index}>{segment.raw}</Fragment>
-        return (
-          <span
-            key={index}
-            data-mention={segment.ref.kind}
-            className="rounded-chip bg-primary-container px-[3px] font-semibold text-on-primary-container"
-          >
-            @{name}
-          </span>
-        )
+        return <MentionChip key={index} name={name} kind={segment.ref.kind} />
       })}
     </>
   )

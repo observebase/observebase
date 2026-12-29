@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react"
 
 import { createSharedCursor } from "@/panels/shared-cursor"
 import { isDataPanel, sourcePanelOf, type Dashboard } from "@/spec"
+import type { TextField } from "@/message-field/text-field"
 
 import { DashboardGrid } from "./dashboard-grid"
 import { PanelContainer } from "./panel-container"
@@ -42,7 +43,7 @@ export function ReadOnlyGrid({
     [spec, selections]
   )
   const [cursor] = useState(createSharedCursor)
-  const composerRef = useRef<HTMLTextAreaElement>(null)
+  const composerRef = useRef<TextField>(null)
   const { blockedBy, onRetryBlocked } = useBlockedPanels(blocking)
 
   return (

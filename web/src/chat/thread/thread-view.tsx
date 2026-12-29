@@ -1,5 +1,4 @@
-import { useRef, useState, type ReactNode, type Ref } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useEffect, useRef, type ReactNode, type Ref } from "react"
 import {
   ArrowLeftIcon,
   EllipsisIcon,
@@ -9,7 +8,6 @@ import {
 } from "lucide-react"
 
 import { loadProblemText } from "@/api/errors"
-import { useRailStore } from "@/runs/rail-store"
 import { ComposerDock } from "@/components/composer-dock"
 import { LoadProblem } from "@/components/load-problem"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -21,13 +19,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
-import {
-  observebaseRequestQuery,
-  type ObservebaseRequest,
-} from "@/observebase/queries"
+import type { ObservebaseRequest } from "@/observebase/queries"
+import { evidenceItems } from "@/runs/claims-model"
 import { PhoneHeader } from "@/shell/phone-header"
 import { TopRowActions } from "@/shell/top-row-actions"
 import { TopRowLead } from "@/shell/top-row-lead"
@@ -39,8 +34,8 @@ import {
 
 import { LayoutSwitch } from "./layout-switch"
 import { PlaceLink, type ThreadPlace } from "./thread-place"
-import { QueuedTurnRow } from "../queued-row"
 import type { ReuseText } from "../reuse-text"
+import { aimRun } from "../run-panel/run-target"
 import { ThreadFeed } from "./thread-feed"
 import { ThreadComposer } from "./thread-composer"
 import {
@@ -49,33 +44,24 @@ import {
   useThreadControls,
   type ThreadControls,
 } from "./thread-controls"
-import { ThreadEvidence } from "./thread-evidence"
 import { closeThreadList } from "./thread-list-store"
 import {
   isPaused,
-  tabAriaLabel,
-  tabCounts,
   threadStatusLine,
   threadTitle,
   threadWorking,
-  type ThreadTab,
 } from "./thread-model"
-import { ThreadTrace } from "./thread-trace"
 import { useThread, type ThreadState } from "./use-thread"
 
 type Placement = "pane" | "centre" | "phone"
+
+export type TraceOpening = "trace" | "evidence"
 
 export type PanelToggle = {
   label: string
   shown: boolean
   count?: number
   onToggle: () => void
-}
-
-type TracePanelToggle = {
-  runId: string | undefined
-  onOpen: (runId: string) => void
-  onClose: () => void
 }
 
 type ViewProps = {
@@ -91,22 +77,12 @@ type ViewProps = {
   headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
   split?: boolean | undefined
-  tracePanel?: TracePanelToggle | undefined
+  onOpenTrace: (runId: string) => void
+  opensAt?: TraceOpening | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
   ask?: ((runId: string) => ReactNode) | undefined
-  tab?: ThreadTab | undefined
-  onTab?: ((tab: ThreadTab) => void) | undefined
 }
-
-const tabLabels: Record<ThreadTab, string> = {
-  thread: "Thread",
-  trace: "Trace",
-  evidence: "Evidence",
-}
-
-const allTabs: readonly ThreadTab[] = ["thread", "trace", "evidence"]
-const tabsBesideTrace: readonly ThreadTab[] = ["thread", "evidence"]
 
 function ThreadMissing({
   state,
@@ -140,158 +116,78 @@ function ThreadMissing({
   )
 }
 
-function ThreadTabsBody({
+function useOpenAtOnce(
+  opensAt: ViewProps["opensAt"],
+  request: ObservebaseRequest | undefined,
+  onOpenTrace: (runId: string) => void
+) {
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opensAt === undefined || request === undefined || opened.current) return
+    opened.current = true
+    const evidence =
+      request.finding === null ? [] : evidenceItems(request.finding)
+    aimRun(
+      request.id,
+      opensAt === "evidence" ? (evidence[0]?.id ?? null) : null
+    )
+    onOpenTrace(request.id)
+  }, [opensAt, request, onOpenTrace])
+}
+
+function ThreadBody({
   chatId,
   threadId,
   placement,
   state,
   controls,
-  tab: wantedTab,
-  onTab,
-  tracePanel,
+  onOpenTrace,
+  opensAt,
   wake,
   ask,
   place,
-}: {
+}: Pick<
+  ViewProps,
+  | "ask"
+  | "chatId"
+  | "threadId"
+  | "placement"
+  | "place"
+  | "onOpenTrace"
+  | "opensAt"
+> & {
   wake: ReactNode
-  ask: ViewProps["ask"]
-  chatId: string
-  threadId: string
-  placement: Placement
-  place: ThreadPlace
   state: ThreadState
   controls: ThreadControls
-  tab: ThreadTab
-  onTab: (tab: ThreadTab) => void
-  tracePanel: TracePanelToggle | undefined
 }) {
   const { request } = state
   const takesReply =
     !state.readOnly &&
     (place.kind !== "agent" ||
       state.root?.thread?.question?.agent.kind === "a2a")
-  const [tracedId, setTracedId] = useState<string | null>(null)
-  const traced = useQuery({
-    ...observebaseRequestQuery(tracedId ?? ""),
-    enabled: tracedId !== null,
-    retry: false,
-  }).data
-  const counts = tabCounts(
-    state.root?.thread?.replies ?? state.posted.length + state.chatPostedTotal,
-    request,
-    tracedId === null ? request : traced
-  )
   const reuse = useRef<ReuseText | null>(null)
-  const handBack = (text: string) => reuse.current?.(text)
-  const waiting = state.queued
-  const pick = useRailStore((store) => store.pick)
-  const cite = (run: string, evidenceId: string) => {
-    pick(run, evidenceId)
-    onTab("evidence")
-  }
-  const tabs = tracePanel === undefined ? allTabs : tabsBesideTrace
-  const tab = tabs.includes(wantedTab) ? wantedTab : "thread"
-  const openTrace = (runId: string) => {
-    if (tracePanel !== undefined) {
-      tracePanel.onOpen(runId)
-      return
-    }
-    setTracedId(runId)
-    onTab("trace")
-  }
+  useOpenAtOnce(opensAt, request, onOpenTrace)
   const centre = placement === "centre"
-  const gutter = placement === "pane" ? "overflow-auto px-5" : ""
   return (
     <>
-      <Tabs
-        value={tab}
-        onValueChange={(next) => {
-          const found = tabs.find((entry) => entry === next)
-          if (found === undefined) return
-          setTracedId(null)
-          onTab(found)
-        }}
-        className="min-h-0 flex-1 gap-0"
+      <div
+        className={cn(
+          "min-h-0 flex-1 py-2",
+          placement === "pane" && "overflow-auto px-5"
+        )}
       >
-        <div
-          className={cn(
-            "flex flex-none items-center justify-between gap-2",
-            placement === "pane" && "mx-5 mb-2.5"
-          )}
-        >
-          <TabsList className={placement === "phone" ? "w-full" : undefined}>
-            {tabs.map((entry) => (
-              <TabsTrigger
-                key={entry}
-                value={entry}
-                aria-label={tabAriaLabel(
-                  tabLabels[entry],
-                  entry,
-                  counts[entry]
-                )}
-                className={placement === "phone" ? "flex-1" : undefined}
-              >
-                {tabLabels[entry]}
-                {counts[entry] > 0 ? <Count value={counts[entry]} /> : null}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {tracePanel === undefined || request === undefined ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-pressed={tracePanel.runId !== undefined}
-              className={cn(tracePanel.runId !== undefined && "bg-muted")}
-              onClick={() =>
-                tracePanel.runId === undefined
-                  ? tracePanel.onOpen(request.id)
-                  : tracePanel.onClose()
-              }
-            >
-              <PanelRightIcon aria-hidden="true" />
-              Trace
-              {counts.trace > 0 ? <Count value={counts.trace} /> : null}
-            </Button>
-          )}
-        </div>
-        <TabsContent
-          value="thread"
-          className={cn("min-h-0 flex-1 py-2", gutter)}
-        >
-          {wake}
-          <ThreadFeed
-            chatId={chatId}
-            threadId={threadId}
-            layout={placement}
-            state={state}
-            queued={waiting}
-            onHandBack={handBack}
-            onCite={cite}
-            onOpenTrace={openTrace}
-            onRerun={controls.afterRerun}
-          />
-        </TabsContent>
-        <TabsContent
-          value="trace"
-          className={cn("min-h-0 flex-1 overflow-auto py-2", gutter)}
-        >
-          <ThreadTrace latest={request} runId={tracedId} onCite={cite} />
-          {waiting === null ? null : (
-            <QueuedTurnRow
-              chatId={chatId}
-              queued={waiting}
-              onHandBack={handBack}
-            />
-          )}
-        </TabsContent>
-        <TabsContent
-          value="evidence"
-          className={cn("min-h-0 flex-1 overflow-auto py-2", gutter)}
-        >
-          <ThreadEvidence request={request} answered={state.answered} />
-        </TabsContent>
-      </Tabs>
+        {wake}
+        <ThreadFeed
+          chatId={chatId}
+          threadId={threadId}
+          layout={placement}
+          state={state}
+          queued={state.queued}
+          onHandBack={(text) => reuse.current?.(text)}
+          onOpenTrace={onOpenTrace}
+          onRerun={controls.afterRerun}
+        />
+      </div>
       {!takesReply ? (
         ask === undefined || request === undefined ? null : (
           <ComposerDock inPane={placement === "pane"}>
@@ -544,33 +440,28 @@ export function ThreadView({
   headingRef,
   panel,
   split,
-  tracePanel,
+  onOpenTrace,
+  opensAt,
   quote,
   wake,
   ask,
-  tab: shownTab,
-  onTab,
 }: ViewProps) {
   const state = useThread(chatId, threadId)
   const controls = useThreadControls(chatId, threadId, state)
-  const [ownTab, setOwnTab] = useState<ThreadTab>("thread")
-  const tab = shownTab ?? ownTab
-  const setTab = onTab ?? setOwnTab
   const { root, request } = state
   const body: ReactNode =
     root === undefined ? (
       <ThreadMissing state={state} threadId={threadId} />
     ) : (
-      <ThreadTabsBody
+      <ThreadBody
         chatId={chatId}
         threadId={threadId}
         placement={placement}
         place={place}
         state={state}
         controls={controls}
-        tab={tab}
-        onTab={setTab}
-        tracePanel={tracePanel}
+        onOpenTrace={onOpenTrace}
+        opensAt={opensAt}
         wake={placement === "centre" ? wake?.(request) : null}
         ask={ask}
       />

@@ -2,11 +2,12 @@ import { useViewportWidth } from "@/activity/activity-store"
 import { pageAndPanelsFit } from "@/components/dock/panel-room"
 import { rightPanelMin } from "@/components/dock/panel-width"
 import { useNarrow } from "@/lib/use-narrow"
-import { shownSidebarWidth } from "@/runs/evidence-rail-model"
+import { shownSidebarWidth } from "@/runs/evidence-model"
 import { useSidebarStore } from "@/shell/sidebar-store"
 import { sidebarCollapsedWidth } from "@/shell/sidebar-width"
 import { useFoldedByWidth } from "@/shell/use-folded"
 
+import type { TracePlacement } from "../run-panel/use-trace-panel"
 import { useThreadLayout, type ThreadLayout } from "./thread-layout"
 
 export type ThreadPlacement = {
@@ -15,8 +16,6 @@ export type ThreadPlacement = {
   canSwitch: boolean
   trace: TracePlacement
 }
-
-type TracePlacement = { beside: boolean; foldsSidebar: boolean }
 
 const noTracePanel: TracePlacement = { beside: false, foldsSidebar: false }
 

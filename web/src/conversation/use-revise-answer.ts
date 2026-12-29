@@ -1,9 +1,16 @@
-import { ApiError, problemText } from "@/api/errors"
+import { ApiError, problemText, type ProblemTexts } from "@/api/errors"
 
-import { reviseProblems, type RevisionAsked } from "./answer-card"
+import { starterNote } from "@/dashboards/permissions"
 import type { Place } from "./delivery"
 import { planRevise, type Subject } from "./send-plan"
 import { useDeliver, type SentResult } from "./use-composer"
+
+type RevisionAsked = boolean | string
+
+const reviseProblems: ProblemTexts = {
+  codes: { provisioned: starterNote },
+  fallback: "The change could not be asked for. Try again.",
+}
 
 export function useReviseAnswer({
   subject,

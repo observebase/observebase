@@ -7,8 +7,6 @@ type ChatMessageThread = NonNullable<ChatMessage["thread"]>
 export type ThreadLineState =
   "working" | "waiting" | "done" | "proposal" | "failed" | "idle"
 
-const saidByTheCheck = new Set(["Finding", "Done"])
-
 export function threadLineState(
   thread: Pick<ChatMessageThread, "digest" | "question">
 ): ThreadLineState {
@@ -38,7 +36,5 @@ export function threadLineWords(
       ? "No messages yet"
       : repliesText(thread.replies, thread.last_reply_at, now)
   }
-  const word = outcomeWord(thread.digest)
-  if (word !== null && !saidByTheCheck.has(word)) return word
   return state === "proposal" ? "Proposal ready" : null
 }

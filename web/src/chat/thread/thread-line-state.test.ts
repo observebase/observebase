@@ -24,7 +24,7 @@ describe("the state of a thread line", () => {
     ["input_required", "none", "waiting", "Waiting for an answer"],
     ["succeeded", "answer", "done", null],
     ["succeeded", "none", "done", null],
-    ["succeeded", "draft", "done", "Changed"],
+    ["succeeded", "draft", "done", null],
     ["succeeded", "proposal", "proposal", "Proposal ready"],
     ["failed", "none", "failed", "Failed"],
     ["canceled", "none", "failed", "Stopped"],

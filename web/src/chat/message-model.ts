@@ -7,7 +7,6 @@ import { formatRunDuration, turnDurationMs } from "@/chat/turn-model"
 import { wholeNameSpans } from "@/conversation/tokens"
 import { plainText } from "@/search/plain-text"
 import { formatShortRelative } from "@/lib/time"
-import { answerOutcome } from "@/observebase/run-words"
 
 import { isWorking, type ChatMessage } from "./chat-messages"
 
@@ -65,22 +64,7 @@ export function outcomeWord(digest: Digest | null | undefined): string | null {
     default:
       return null
   }
-  switch (run.result_kind) {
-    case "answer":
-    case "observation":
-      return answerOutcome()
-    case "proposal":
-      return "Proposal ready"
-    case "draft":
-      return "Changed"
-    case "version":
-    case "partial_version":
-      return "Saved"
-    case "suggestion":
-      return "Suggestion"
-    default:
-      return "Done"
-  }
+  return digestMood(digest) === "proposal" ? "Proposal ready" : null
 }
 
 export function durationText(

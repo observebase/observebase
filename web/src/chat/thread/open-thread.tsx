@@ -15,9 +15,8 @@ import { announcePaneOpening, useDockFocus } from "@/components/dock/dock-focus"
 import { DockPanel } from "@/components/dock/dock-panel"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { PanelHostContext } from "@/shell/side-panel"
-import { useSidebarStore } from "@/shell/sidebar-store"
 
-import { TracePanel } from "../run-panel/run-panel"
+import { useTracePanel } from "../run-panel/use-trace-panel"
 import { threadLineOf } from "./thread-line-element"
 import {
   closeThreadList,
@@ -29,15 +28,6 @@ import type { ThreadPlacement } from "./thread-placement"
 import { ThreadView, type PanelToggle } from "./thread-view"
 
 const initialWidth = 400
-
-export function useFoldSidebar(folds: boolean) {
-  const setFolded = useSidebarStore((state) => state.setFoldedForPanels)
-  useLayoutEffect(() => {
-    if (!folds) return
-    setFolded(true)
-    return () => setFolded(false)
-  }, [folds, setFolded])
-}
 
 export function useThreadHome(): HTMLElement {
   const [home] = useState(() => {
@@ -97,13 +87,10 @@ export function OpenThread({
   const listed = useIsThreadListOpen()
   useCoversThreadList(onClose)
   const backLabel = listed ? "Back to threads" : undefined
-  const [traced, setTraced] = useState<{ threadId: string; runId: string }>()
-  const tracedRunId =
-    trace.beside && traced?.threadId === threadId ? traced.runId : undefined
-  useFoldSidebar(
-    !hidden &&
-      (foldsSidebar || (tracedRunId !== undefined && trace.foldsSidebar))
-  )
+  const { openTrace, tracePanel } = useTracePanel(trace, threadId, {
+    foldsSidebar,
+    hidden,
+  })
   const line = useCallback(() => threadLineOf(threadId), [threadId])
   const { close } = useDockFocus({
     pane,
@@ -171,25 +158,11 @@ export function OpenThread({
                 : "centre"
           }
           split={canSwitch ? beside : undefined}
-          tracePanel={
-            trace.beside
-              ? {
-                  runId: tracedRunId,
-                  onOpen: (runId) => setTraced({ threadId, runId }),
-                  onClose: () => setTraced(undefined),
-                }
-              : undefined
-          }
+          onOpenTrace={openTrace}
         />,
         home
       )}
-      {tracedRunId === undefined || hidden ? null : (
-        <TracePanel
-          key={tracedRunId}
-          runId={tracedRunId}
-          onClose={() => setTraced(undefined)}
-        />
-      )}
+      {tracePanel}
     </>
   )
 }

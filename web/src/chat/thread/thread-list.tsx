@@ -32,7 +32,7 @@ import { useChat } from "../chats-queries"
 import { MessageThreadLink, type ThreadOpensIn } from "../message-thread-link"
 import { StopThreadsButton } from "../stop-threads"
 import type { StartedThread } from "../started-threads"
-import { useFoldSidebar } from "./open-thread"
+import { useFoldSidebar } from "@/shell/use-fold-sidebar"
 import { StateMark } from "./thread-line"
 import {
   chatThreads,

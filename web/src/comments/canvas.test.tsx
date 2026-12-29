@@ -565,7 +565,7 @@ describe("CanvasSpots", () => {
     await waitFor(() => expect(useCanvasTool.getState().openTurn).toBeNull())
   })
 
-  it("says a revision from a spot's answer stays the asker's draft until saved", async () => {
+  it("shows a spot's answer as text with the change it suggests", async () => {
     const answered = fixture(componentSchemas.AgentRequest, {
       id: "r1",
       chat_id: "c1",
@@ -616,13 +616,14 @@ describe("CanvasSpots", () => {
     })
     expect(
       await within(thread).findByText(
-        "A change you ask for is kept as your unsaved draft until you save it; a saved version is visible to everyone who can see the dashboard."
+        "Suggested change: Add a panel with the checkout error count"
       )
     ).toBeInTheDocument()
     expect(
-      within(thread).queryByText(
-        "A revision is visible to everyone who can see the dashboard."
-      )
+      await within(thread).findByText(/Count checkout errors per minute/)
+    ).toBeInTheDocument()
+    expect(
+      within(thread).queryByText("An error count panel fits here")
     ).not.toBeInTheDocument()
   })
 

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { ChevronRightIcon, CompassIcon } from "lucide-react"
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useState, type ReactNode } from "react"
 
 import { citeChipClass } from "@/components/cite-chip"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -43,7 +43,7 @@ function noSelections(ref: string) {
   return resolveDatasourceRef(ref, {})
 }
 
-export type EvidenceFold = { open: boolean; onToggle: () => void }
+type EvidenceFold = { open: boolean; onToggle: () => void }
 
 type Props = {
   answerId: string
@@ -56,6 +56,7 @@ type Props = {
   source?: string | undefined
   highlighted?: boolean | undefined
   fold?: EvidenceFold | undefined
+  actions?: ReactNode
 }
 
 export function EvidencePanel({
@@ -69,6 +70,7 @@ export function EvidencePanel({
   source,
   highlighted,
   fold,
+  actions,
 }: Props) {
   const open = fold?.open ?? true
   const { width, mounted, containerRef } = useMeasuredWidth()
@@ -186,6 +188,7 @@ export function EvidencePanel({
                   </span>
                 </Link>
               ) : null}
+              {actions}
               {fold === undefined ? null : (
                 <Button
                   type="button"

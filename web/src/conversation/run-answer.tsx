@@ -1,17 +1,17 @@
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
 import { threadKeys } from "@/api/keys"
+import { placeInSharedThread } from "@/chat/answer-place"
+import { RecordedAnswer } from "@/chat/recorded-answer"
 import type { Message, Thread } from "@/comments/thread-queries"
 import { observebaseRequestQuery } from "@/observebase/queries"
 import { StopRequestButton } from "@/observebase/request-actions"
 import { cn } from "@/lib/utils"
 import { runLink } from "@/lib/links"
 
-import { reviseBlock, threadPlace, type AgentGate } from "./delivery"
-import { subjectOf } from "./send-plan"
-import { ThreadAnswer } from "./thread-answer"
+import type { AgentGate } from "./delivery"
 import { ThreadRunCard } from "./thread-run"
 import {
   runLineText,
@@ -19,7 +19,6 @@ import {
   type Run,
   type RunProgress,
 } from "./thread-state"
-import { useReviseAnswer } from "./use-revise-answer"
 
 const runLinkClass = "underline underline-offset-2 hover:text-foreground"
 
@@ -104,58 +103,31 @@ export function shownAnswer(
 
 export function RunAnswer({
   answer,
-  target,
   thread,
   gate,
   builtinRunId,
-  actions,
 }: {
   answer: MessageAnswer
-  target: string
   thread: Thread
   gate: AgentGate
   builtinRunId: string | null
-  actions?: ReactNode
 }) {
-  const subject = subjectOf(target)
-  const answerId = answer.finding.id
-  const runId = answer.finding.agent_request_id
-  const mayRevise =
-    subject?.kind === "dashboard" && thread.allowed_actions.includes("reply")
-
-  const { revise, pending } = useReviseAnswer({
-    subject,
-    place: threadPlace(thread.id, thread),
-    revised: subject,
-    answerId,
-  })
   const run = useQuery({
     ...observebaseRequestQuery(builtinRunId ?? ""),
     enabled: builtinRunId !== null,
     retry: false,
   }).data
-
-  if (runId === null) return null
-
   return (
-    <ThreadAnswer
+    <RecordedAnswer
       finding={answer.finding}
-      requestId={runId}
-      run={run}
-      summary={answer.run}
-      openable={builtinRunId !== null}
-      actions={actions}
-      canSave={answer.can_save && subject?.kind !== "observation"}
-      revise={
-        mayRevise
-          ? {
-              onRevise: revise,
-              pending,
-              blocked: reviseBlock(gate, thread.agent?.kind === "builtin"),
-              dashboardId: subject.id,
-            }
-          : undefined
-      }
+      request={run}
+      runId={builtinRunId}
+      summary={answer.run ?? null}
+      at={{
+        ...placeInSharedThread(thread),
+        canSave: answer.can_save,
+        gate,
+      }}
     />
   )
 }

@@ -1,4 +1,5 @@
-import { SavedAnswerCard } from "@/answers/saved-answer-card"
+import { placeInRecord } from "@/chat/answer-place"
+import { RecordedAnswer } from "@/chat/recorded-answer"
 import { actingLine, markOf } from "@/lib/author"
 
 import { EntryFrame } from "./entry-frame"
@@ -17,7 +18,11 @@ export function FindingEntry({ entry }: Props) {
       verb="found"
       at={entry.at}
     >
-      <SavedAnswerCard finding={entry.finding} showOpenLink />
+      <RecordedAnswer
+        finding={entry.finding}
+        runId={entry.finding.agent_request_id}
+        at={placeInRecord()}
+      />
     </EntryFrame>
   )
 }

@@ -8,23 +8,21 @@ import { durationText } from "./message-model"
 import { useSecondClock } from "./run-duration"
 import { answerLineText, isPaused, liveLineText } from "./thread/thread-model"
 
-export function RunLine({
-  kind,
-  request,
+export function OpenLine({
+  text,
+  done = false,
   onOpen,
 }: {
-  kind: string
-  request: ObservebaseRequest
-  onOpen?: (() => void) | undefined
+  text: string
+  done?: boolean
+  onOpen: (() => void) | undefined
 }) {
   const content = (
     <>
-      {request.state === "succeeded" ? (
+      {done ? (
         <CheckIcon aria-hidden="true" className="size-3 text-status-ok" />
       ) : null}
-      <span className="min-w-0 text-left wrap-anywhere">
-        {answerLineText(kind, request)}
-      </span>
+      <span className="min-w-0 text-left wrap-anywhere">{text}</span>
     </>
   )
   if (onOpen === undefined) {
@@ -44,6 +42,24 @@ export function RunLine({
       {content}
       <ChevronRightIcon aria-hidden="true" className="size-3 flex-none" />
     </button>
+  )
+}
+
+export function RunLine({
+  kind,
+  request,
+  onOpen,
+}: {
+  kind: string
+  request: ObservebaseRequest
+  onOpen?: (() => void) | undefined
+}) {
+  return (
+    <OpenLine
+      text={answerLineText(kind, request)}
+      done={request.state === "succeeded"}
+      onOpen={onOpen}
+    />
   )
 }
 

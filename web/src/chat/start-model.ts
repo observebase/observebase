@@ -1,4 +1,3 @@
-import type { SignalParams } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
 
 import { asOfText, signalWindowOf, type ScopeDraft } from "@/scope/scope"
@@ -6,48 +5,6 @@ import { asOfText, signalWindowOf, type ScopeDraft } from "@/scope/scope"
 type SignalMove = components["schemas"]["SignalMove"]
 type Scope = components["schemas"]["Scope"]
 type RunState = components["schemas"]["RunState"]
-type Suggested =
-  components["schemas"]["SuggestedQuestions"]["suggestions"][number]
-
-const minutesPer = { m: 1, h: 60, d: 1440 } as const
-const shortestMinutes = 5
-const longestMinutes = 1440
-
-function signalWindow(
-  draft: Pick<ScopeDraft, "from" | "to" | "asOf">,
-  admin: boolean
-): string | null {
-  if (draft.asOf !== null && !admin) return null
-  const window = signalWindowOf(draft)
-  if (window === undefined) return null
-  const unit = window.slice(-1)
-  if (unit !== "m" && unit !== "h" && unit !== "d") return null
-  const minutes = Number(window.slice(0, -1)) * minutesPer[unit]
-  return minutes >= shortestMinutes && minutes <= longestMinutes ? window : null
-}
-
-export function signalReadOf(
-  draft: ScopeDraft,
-  admin: boolean
-): SignalParams | null {
-  const window = signalWindow(draft, admin)
-  if (window === null) return null
-  return {
-    window,
-    services: draft.services,
-    datasources: draft.datasourceUids,
-    tz: draft.timeZone,
-    ...(draft.asOf === null ? {} : { asOf: draft.asOf }),
-  }
-}
-
-export function suggestedCaption(
-  draft: Pick<ScopeDraft, "asOf" | "timeZone">
-): string {
-  return draft.asOf === null
-    ? "Built from the services and signals it found"
-    : `Built from what the data held as of ${asOfText(draft.asOf, draft.timeZone)}`
-}
 
 function clockText(iso: string, zone: string): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -95,31 +52,6 @@ export function moveSpark(
     since:
       since >= first && since <= last ? (since - first) / (last - first) : null,
   }
-}
-
-export function followUpQuestions(
-  suggestions: readonly Pick<Suggested, "kind" | "text">[]
-): { label: string; prompt: string }[] {
-  return suggestions
-    .filter((suggestion) => suggestion.kind === "ask")
-    .map((suggestion) => ({ label: suggestion.text, prompt: suggestion.text }))
-}
-
-export type SuggestionStart =
-  | { kind: "ask" | "investigate"; prompt: string }
-  | { kind: "revise"; prompt: string; dashboardId: string }
-
-export function suggestionStart(suggestion: Suggested): SuggestionStart {
-  if (suggestion.kind === "revise") {
-    return suggestion.dashboard === undefined
-      ? { kind: "ask", prompt: suggestion.text }
-      : {
-          kind: "revise",
-          prompt: suggestion.text,
-          dashboardId: suggestion.dashboard.id,
-        }
-  }
-  return { kind: suggestion.kind, prompt: suggestion.text }
 }
 
 const unitWords = {

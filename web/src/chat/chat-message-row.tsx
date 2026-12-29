@@ -40,6 +40,8 @@ import { QuestionSlot } from "@/question/question-slot"
 import type { ChatMessage } from "./chat-messages"
 import { AutomatedRunRow } from "./automated-run-row"
 import { HiddenRunRow } from "./hidden-run-row"
+import { placeInChat } from "./answer-place"
+import { useChat } from "./chats-queries"
 import { InlineAnswer } from "./inline-answer"
 import { LiveRun } from "./run-line"
 import { RunMessageActions } from "./run-message-actions"
@@ -370,6 +372,7 @@ function MessageRow({
   const answer = result === null && messageKind(message) === "answer"
   const own = !answer && isOwnMessage(message.actor, principal.id)
   const run = message.run
+  const chat = useChat(answer ? chatId : undefined).data?.chat
   const queryClient = useQueryClient()
   const queryKey = chatKeys.messages(chatId)
   const [pick, setPick] = useState<VersionPick | null>(null)
@@ -539,6 +542,7 @@ function MessageRow({
             runKind={run.kind}
             origin={{ chat: chatId, message: message.id }}
             body={message.body}
+            at={placeInChat(chatId, threadId, chat?.subject)}
             startedThreads={startedThreads !== undefined}
             onRetried={() => void queryClient.invalidateQueries({ queryKey })}
             stoppable={stoppedByComposer !== shownRunId}

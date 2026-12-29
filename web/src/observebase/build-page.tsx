@@ -4,8 +4,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 
 import { useChatPaneStacked } from "@/activity/activity-store"
+import { BuildCard } from "@/chat/build-card"
 import { ChatPane } from "@/chat/chat-pane"
 import { pageClass } from "@/dashboards/dashboard-page-skeleton"
 import { DashboardTopRow } from "@/dashboards/dashboard-top-row"
@@ -25,9 +27,10 @@ import {
   buildBodyState,
   buildPageNotice,
   buildPageTitle,
+  runStateText,
 } from "./build-page-model"
 import { BuildWaiting, NothingSaved } from "./build-waiting"
-import { observebaseRequestQuery } from "./queries"
+import { observebaseRequestQuery, type ObservebaseRequest } from "./queries"
 import { runPage } from "./run-page"
 import { useRunEvents } from "./use-run-events"
 import { useRunPageMove } from "./use-run-page-move"
@@ -56,6 +59,28 @@ function BuildGrid({
       spec={spec}
       fresh={fresh}
     />
+  )
+}
+
+function UnfinishedBuild({ request }: { request: ObservebaseRequest }) {
+  const navigate = useNavigate()
+  if (request.status !== "failed" || request.build === null) return null
+  return (
+    <div className="pb-2.5">
+      <BuildCard
+        request={request}
+        build={request.build}
+        mayReadBuild
+        compact
+        onContinued={(next) =>
+          void navigate({
+            to: "/b/$requestId",
+            params: { requestId: next.id },
+            replace: true,
+          })
+        }
+      />
+    </div>
   )
 }
 
@@ -139,6 +164,7 @@ export function BuildPage({ requestId }: { requestId: string }) {
         className="min-h-0 flex-1 overflow-auto pt-1 pr-2.5 pb-2.5 pl-4"
         aria-busy={bodyState === "waiting" && active}
       >
+        {request === undefined ? null : <UnfinishedBuild request={request} />}
         {bodyState === "grid" && loaded && spec ? (
           <BuildGrid
             requestId={requestId}
@@ -155,11 +181,21 @@ export function BuildPage({ requestId }: { requestId: string }) {
     )
 
   const heading = knownTitle ?? (dashboardId === null ? "New dashboard" : title)
+  const chatId = request?.chat_id ?? null
   const topRow = (
     <DashboardTopRow
       title={heading}
       madeBy={null}
-      versionControl={null}
+      versionControl={
+        request === undefined || chatId !== null ? null : (
+          <span
+            role="status"
+            className="shrink-0 text-xs text-muted-foreground"
+          >
+            {runStateText(request)}
+          </span>
+        )
+      }
       tools={[]}
     />
   )
@@ -175,7 +211,9 @@ export function BuildPage({ requestId }: { requestId: string }) {
             {topRow}
             {body}
           </div>
-          <ChatPane requestId={requestId} />
+          {request === undefined || chatId === null ? null : (
+            <ChatPane request={request} chatId={chatId} />
+          )}
           <InboxPanel />
         </div>
       </div>

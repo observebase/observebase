@@ -16,7 +16,6 @@ import {
   withModelChoice,
 } from "./model-choice"
 import {
-  coverageLineText,
   evidenceNumeral,
   runSummaryText,
   runToolsText,
@@ -423,30 +422,6 @@ describe("answers in threads", () => {
     expect(evidenceNumeral(label)).toBe(numeral)
   })
 
-  it("lists what was and was not checked", () => {
-    expect(
-      coverageLineText(
-        {
-          checked: ["prom", "loki"],
-          checked_datasources: [{ uid: "prom", name: "Prometheus" }],
-          not_checked: [
-            {
-              name: "Tempo",
-              datasource: null,
-              reason: "no_access",
-              note: null,
-            },
-            { name: "x", datasource: "prom", reason: "timed_out", note: null },
-          ],
-        },
-        "last hour"
-      )
-    ).toBe(
-      "Window last hour · Checked Prometheus, loki · Not checked Tempo, Prometheus"
-    )
-    expect(coverageLineText({}, null)).toBeNull()
-  })
-
   it("marks the last steps and the one running", () => {
     expect(stepMarks([{ status: "ok" }, { status: "error" }], true)).toEqual([
       "ok",
@@ -473,10 +448,10 @@ describe("answers in threads", () => {
       { name: "search", source: "github", calls: 1 },
     ]
     expect(runToolsText({ tools, assigned_kind: "builtin" })).toBe(
-      "Read through MCP: search (github)"
+      "search (github)"
     )
     expect(runToolsText({ tools, assigned_kind: "service_account" })).toBe(
-      "Read through MCP: query, search (github)"
+      "query, search (github)"
     )
     expect(runToolsText({ tools: [], assigned_kind: "mcp" })).toBeNull()
   })

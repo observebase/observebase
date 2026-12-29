@@ -22,9 +22,7 @@ import {
   useCreateObservebaseRequest,
   useDeleteChatTurns,
   useMyRequests,
-  useObservebaseRequest,
   usePinChat,
-  usePollFailures,
   useRenameChat,
   useRetryRequest,
   useSaveAnswer,
@@ -165,16 +163,6 @@ describe("observebase requests", () => {
       anchored: "true",
       limit: "20",
     })
-  })
-
-  it("reads a request and counts its failed polls", async () => {
-    fakeApi({ "GET /runs/r1": { request: run({ status: "succeeded" }) } })
-    const { result } = hook(() => ({
-      request: useObservebaseRequest("r1"),
-      failures: usePollFailures("r1"),
-    }))
-    await waitFor(() => expect(result.current.request.data?.id).toBe("r1"))
-    expect(result.current.failures).toBe(0)
   })
 
   it.each([

@@ -1,18 +1,16 @@
 import { AgentRunRoute } from "@/chat/thread/agent-run-route"
-import type { ThreadTab } from "@/chat/thread/thread-model"
+import type { TraceOpening } from "@/chat/thread/thread-view"
 
 import { useAgentObservation } from "./agent-observation-panel"
 
 export function AgentRunPage({
   customAgentId,
   threadId,
-  tab,
-  onTab,
+  opensAt,
 }: {
   customAgentId: string
   threadId: string
-  tab: ThreadTab
-  onTab: (tab: ThreadTab) => void
+  opensAt: TraceOpening | undefined
 }) {
   const { toggle, panel } = useAgentObservation(customAgentId)
   return (
@@ -21,8 +19,7 @@ export function AgentRunPage({
         customAgentId={customAgentId}
         threadId={threadId}
         panel={toggle}
-        tab={tab}
-        onTab={onTab}
+        opensAt={opensAt}
       />
       {panel}
     </>

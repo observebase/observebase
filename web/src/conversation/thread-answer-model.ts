@@ -1,32 +1,9 @@
 import type { components } from "@/api/schema.gen"
-
-import { datasourceNames } from "@/runs/claims-model"
-
-type Finding = components["schemas"]["Finding"]
 type AgentStep = components["schemas"]["AgentStep"]
 type RunSummary = components["schemas"]["AnswerRunSummary"]
 
 export function evidenceNumeral(label: string): string {
   return /^E([0-9]+)$/.exec(label)?.[1] ?? label
-}
-
-export function coverageLineText(
-  finding: Pick<Finding, "checked" | "checked_datasources" | "not_checked">,
-  window: string | null
-): string | null {
-  const names = datasourceNames(finding)
-  const checked = (finding.checked ?? []).map((uid) => names.get(uid) ?? uid)
-  const notChecked = (finding.not_checked ?? []).map((item) =>
-    item.datasource === null
-      ? item.name
-      : (names.get(item.datasource) ?? item.name)
-  )
-  const parts = [
-    window === null ? null : `Window ${window}`,
-    checked.length === 0 ? null : `Checked ${checked.join(", ")}`,
-    notChecked.length === 0 ? null : `Not checked ${notChecked.join(", ")}`,
-  ].filter((part) => part !== null)
-  return parts.length === 0 ? null : parts.join(" · ")
 }
 
 export type StepMark = "ok" | "error" | "live"
@@ -75,5 +52,5 @@ export function runToolsText(
   const names = tools.map((tool) =>
     tool.source === null ? tool.name : `${tool.name} (${tool.source})`
   )
-  return `Read through MCP: ${names.join(", ")}`
+  return names.join(", ")
 }

@@ -8,7 +8,7 @@ import {
   type ObservebaseRequest,
 } from "@/observebase/queries"
 
-import { OneRunTrace } from "./thread/thread-trace"
+import { RunBody } from "./run-panel/run-body"
 
 const noChatText = "This run has no chat you can open."
 
@@ -33,8 +33,6 @@ function runTitle(request: ObservebaseRequest | undefined): string {
   return request === undefined || request.title === "" ? "Run" : request.title
 }
 
-const noCitations = () => undefined
-
 export function RunAlone({ requestId }: { requestId: string }) {
   const request = useQuery(observebaseRequestQuery(requestId)).data
   useDocumentTitle(runTitle(request))
@@ -55,7 +53,7 @@ export function RunAlone({ requestId }: { requestId: string }) {
         <StatusLabel tone={status.tone}>{status.word}</StatusLabel>
         <span>{placeText(request)}</span>
       </p>
-      <OneRunTrace request={request} onCite={noCitations} />
+      <RunBody request={request} />
     </div>
   )
 }

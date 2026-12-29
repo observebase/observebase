@@ -17,22 +17,14 @@ import {
 import type { Chat } from "./chats-queries"
 import { parseAskSearch } from "./ask-search"
 import { parseChatsSearch } from "./chats-search"
-import { collapsedMetaText, collapsesTurn } from "./collapsed-model"
 import { examplePrompts, questionPrompts } from "./examples"
 import {
   failureAdminLink,
   failureSentence,
   failureText,
-  stepRefusalText,
   type FailureFacts,
 } from "./failure-text"
 import { panelChips, panelTarget } from "./panel-target"
-import {
-  emptyPromptText,
-  isLongPrompt,
-  promptCounter,
-  promptLength,
-} from "./prompt-length"
 import {
   historyStep,
   parseStoredHistory,
@@ -54,10 +46,6 @@ import {
 } from "./slash-commands"
 import {
   formatRunDuration,
-  mayHaveFinding,
-  noFindingText,
-  offersFollowUps,
-  resultFinishedAt,
   showsWorkingRow,
   tookText,
   turnDurationMs,
@@ -97,8 +85,25 @@ function chat(patch: Partially<Chat> = {}): Chat {
 }
 
 const uuid = "0b0e5c9e-1111-4a6b-8c7d-9e0f1a2b3c4d"
+import { emptyPromptText, promptCounter, promptLength } from "./prompt-length"
 
 describe("small chat words", () => {
+  it("counts prompt characters near the limit", () => {
+    expect(promptLength("  héllo  ")).toBe(5)
+    expect(promptCounter("short")).toBeNull()
+    expect(promptCounter("x".repeat(3_700))).toEqual({
+      text: "3700 of 4000",
+      over: false,
+    })
+    expect(promptCounter("x".repeat(4_001))?.over).toBe(true)
+    expect(emptyPromptText({})).toBe(
+      "Ask a question or describe a dashboard first."
+    )
+    expect(emptyPromptText({ dashboardId: "d1" })).toBe(
+      "Describe the change you want first."
+    )
+  })
+
   it("saves the last question of a Home chat as a prompt", () => {
     const turn = {
       id: "r1",
@@ -201,50 +206,6 @@ describe("small chat words", () => {
     expect(panelTarget({ id: "p1", title: "", onRemove })).toEqual({
       panelId: "p1",
     })
-  })
-
-  it("counts prompt characters near the limit", () => {
-    expect(promptLength("  héllo  ")).toBe(5)
-    expect(promptCounter("short")).toBeNull()
-    expect(promptCounter("x".repeat(3_700))).toEqual({
-      text: "3700 of 4000",
-      over: false,
-    })
-    expect(promptCounter("x".repeat(4_001))?.over).toBe(true)
-    expect(emptyPromptText({})).toBe(
-      "Ask a question or describe a dashboard first."
-    )
-    expect(emptyPromptText({ dashboardId: "d1" })).toBe(
-      "Describe the change you want first."
-    )
-    expect(isLongPrompt("a\nb")).toBe(false)
-    expect(isLongPrompt("a\nb\nc\nd\ne\nf\ng")).toBe(true)
-    expect(isLongPrompt("x".repeat(601))).toBe(true)
-  })
-
-  it("collapses older finished turns", () => {
-    const done = { status: "succeeded" as const, result_kind: "version" }
-    const where = {
-      behind: 2,
-      earlierOnLoad: false,
-      opened: false,
-      expanded: false,
-    }
-    expect(collapsesTurn(done, where)).toBe(true)
-    expect(collapsesTurn(done, { ...where, behind: 0 })).toBe(false)
-    expect(collapsesTurn(done, { ...where, behind: 1 })).toBe(false)
-    expect(
-      collapsesTurn(done, { ...where, behind: 1, earlierOnLoad: true })
-    ).toBe(true)
-    expect(collapsesTurn({ ...done, result_kind: "proposal" }, where)).toBe(
-      false
-    )
-    expect(collapsesTurn({ ...done, status: "failed" }, where)).toBe(false)
-    expect(collapsedMetaText({ steps: 1, took: "4s", claims: 2 })).toBe(
-      "1 step · 4s · 2 claims"
-    )
-    expect(collapsedMetaText({ steps: 3, claims: 0 })).toBe("3 steps")
-    expect(collapsedMetaText({ claims: 1 })).toBe("1 claim")
   })
 })
 
@@ -585,49 +546,6 @@ describe("chat states and outcomes", () => {
 })
 
 describe("turn timing and findings", () => {
-  it("reads when a result finished", () => {
-    expect(
-      resultFinishedAt({
-        result_kind: "partial_version",
-        finished_at: "b",
-        build_saved_at: "a",
-      })
-    ).toBe("a")
-    expect(
-      resultFinishedAt({
-        result_kind: "version",
-        finished_at: "b",
-        build_saved_at: "a",
-      })
-    ).toBe("b")
-  })
-
-  it.each([
-    [
-      { kind: "investigate" as const, result_kind: "none" as const },
-      true,
-      "The run finished without an answer.",
-    ],
-    [
-      { kind: "build" as const, result_kind: "answer" as const },
-      true,
-      "The answer is about a dashboard you cannot open.",
-    ],
-    [
-      { kind: "build" as const, result_kind: "observation" as const },
-      true,
-      "The answer is saved in an observation in a folder you cannot see.",
-    ],
-    [
-      { kind: "build" as const, result_kind: "version" as const },
-      false,
-      "The request finished without a dashboard.",
-    ],
-  ])("knows whether %j may hold a finding", (request, may, text) => {
-    expect(mayHaveFinding(request)).toBe(may)
-    expect(noFindingText(request)).toBe(text)
-  })
-
   it("times a run", () => {
     expect(showsWorkingRow({ status: "running" }, false)).toBe(true)
     expect(showsWorkingRow({ status: "queued" }, false)).toBe(false)
@@ -653,34 +571,9 @@ describe("turn timing and findings", () => {
       "1m 0s"
     )
   })
-
-  it("offers follow-ups after the requester's first finished turn on a dashboard", () => {
-    const base = {
-      turnCount: 1,
-      latest: { status: "succeeded", requested_by: { id: "u1" } },
-      viewerId: "u1",
-      aboutDashboard: true,
-    }
-    expect(offersFollowUps(base)).toBe(true)
-    expect(offersFollowUps({ ...base, turnCount: 2 })).toBe(false)
-    expect(offersFollowUps({ ...base, viewerId: "u2" })).toBe(false)
-    expect(offersFollowUps({ ...base, aboutDashboard: false })).toBe(false)
-    expect(offersFollowUps({ ...base, latest: undefined })).toBe(false)
-  })
 })
 
 describe("failure texts", () => {
-  it("explains a refused step", () => {
-    expect(
-      stepRefusalText({ message: "x", code: "out_of_scope_datasource" })
-    ).toMatch(/outside the scope/)
-    expect(stepRefusalText({ message: "x", code: "other" })).toBeNull()
-    expect(stepRefusalText("refused: out_of_scope_datasource")).toMatch(
-      /outside the scope/
-    )
-    expect(stepRefusalText("boom")).toBeNull()
-  })
-
   it("links an admin to the setting behind a failure", () => {
     expect(failureAdminLink("daily_spend_limit", true)).toEqual({
       label: "Open settings",

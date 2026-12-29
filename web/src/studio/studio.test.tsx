@@ -6,6 +6,7 @@ import { useThreadLayout } from "@/chat/thread/thread-layout"
 import { fixture } from "@/test/api-fixtures"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
 import { must } from "@/test/must"
+import { request as threadRequest } from "@/test/thread-fixtures"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
 
 import { useShownObservation } from "./shown-observation"
@@ -462,22 +463,21 @@ describe("Custom agent page", () => {
     ).toBeVisible()
   })
 
-  it("keeps the run page's tab in the address so it survives a reload", async () => {
-    const { user, router } = app(
-      `/agents/custom/${agentId}/runs/${wakeId}?tab=trace`,
-      pageRoutes()
+  it.each([
+    ["trace", /^Trace/],
+    ["evidence", /^Evidence/],
+  ])("opens the %s from an address that asks for it", async (tab, name) => {
+    app(
+      `/agents/custom/${agentId}/runs/${wakeId}?tab=${tab}`,
+      pageRoutes({
+        [`GET /runs/${wakeRunId}`]: {
+          request: threadRequest({ id: wakeRunId }),
+        },
+      })
     )
     expect(
-      await screen.findByRole("tab", { name: /^Trace/, selected: true })
+      await screen.findByRole("tab", { name, selected: true })
     ).toBeInTheDocument()
-    await user.click(screen.getByRole("tab", { name: /^Evidence/ }))
-    await waitFor(() => {
-      expect(router.state.location.search).toEqual({ tab: "evidence" })
-    })
-    await user.click(screen.getByRole("tab", { name: /^Thread/ }))
-    await waitFor(() => {
-      expect(router.state.location.search).toEqual({})
-    })
   })
 
   function observationWith(blocks: Record<string, unknown>[]): Routes {
@@ -765,10 +765,6 @@ describe("Custom agent page", () => {
       const { user, router } = app(`${asking}&thread=${runNowId}`, pageRoutes())
       await user.click(
         await screen.findByRole("link", { name: "Open as a page" })
-      )
-      await user.click(await screen.findByRole("tab", { name: /^Trace/ }))
-      await waitFor(() =>
-        expect(router.state.location.search).toEqual({ ...about, tab: "trace" })
       )
       const [back] = await screen.findAllByRole("link", {
         name: "Back to Checkout watcher",

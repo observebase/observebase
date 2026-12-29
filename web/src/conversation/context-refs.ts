@@ -1,7 +1,6 @@
 import type { components } from "@/api/schema.gen"
 import type { ContextChip } from "@/chat/context-chips"
 import { mentionSegments } from "@/comments/mentions"
-import { describeRange } from "@/lib/time"
 
 import type { Subject } from "./send-plan"
 import type { Thing, ThingToken } from "./tokens"
@@ -124,21 +123,6 @@ export function refInputsOf(
   )
 }
 
-const kindWords: Record<components["schemas"]["ContextRef"]["kind"], string> = {
-  dashboard: "Dashboard",
-  panel: "Panel",
-  observation: "Observation",
-  saved_search: "Saved search",
-  datasource: "Datasource",
-  service: "Service",
-  time_range: "Time range",
-  user: "User",
-  agent: "Agent",
-  query: "Query",
-  run: "Run",
-  alert: "Alert",
-}
-
 const queryTextLength = 60
 
 export function queryText(query: string): string {
@@ -147,19 +131,4 @@ export function queryText(query: string): string {
   return letters.length > queryTextLength
     ? `${letters.slice(0, queryTextLength).join("")}...`
     : line
-}
-
-export function contextLabel(ref: components["schemas"]["ContextRef"]): {
-  label: string
-  title: string
-} {
-  const label =
-    ref.kind === "time_range"
-      ? describeRange(ref.from ?? "", ref.to ?? "")
-      : ref.kind === "query"
-        ? queryText(ref.query ?? "")
-        : ref.name === ""
-          ? (ref.id ?? "")
-          : ref.name
-  return { label, title: `${kindWords[ref.kind]}: ${label}` }
 }

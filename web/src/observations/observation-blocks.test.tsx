@@ -492,11 +492,7 @@ describe("a run block", () => {
           finding: fixture(componentSchemas.Finding, {
             id: "r1",
             agent_request_id: "r1",
-            root_cause: {
-              component: "checkout",
-              kind: "deploy",
-              summary: "Checkout is slow",
-            },
+            markdown: "Checkout is slow",
             evidence: [],
           }),
         }),
@@ -507,7 +503,7 @@ describe("a run block", () => {
       name: "Observer run",
     })
     expect(
-      await within(section).findByLabelText("Saved answer")
+      await within(section).findByText("Checkout is slow")
     ).toHaveTextContent("Checkout is slow")
   })
 
@@ -533,11 +529,7 @@ describe("a run block", () => {
                 finding: fixture(componentSchemas.Finding, {
                   id: "r1",
                   agent_request_id: "r1",
-                  root_cause: {
-                    component: "checkout",
-                    kind: "deploy",
-                    summary: "Checkout is slow",
-                  },
+                  markdown: "Checkout is slow",
                   evidence: [],
                 }),
               })
@@ -554,7 +546,7 @@ describe("a run block", () => {
     const section = await screen.findByRole("region", {
       name: "Observer run",
     })
-    const answer = await within(section).findByLabelText("Saved answer")
+    const answer = await within(section).findByText("Checkout is slow")
     expect(answer).toHaveTextContent("Checkout is slow")
     expect(answer.closest(".rounded-card")).toBe(section)
   })
@@ -620,7 +612,7 @@ describe("a run block", () => {
     )
     await renderSignedIn(page(), { url: "/o/o1" })
     expect(await screen.findByText("Observer finished")).toBeVisible()
-    expect(screen.queryByLabelText("Saved answer")).toBeNull()
+    expect(screen.queryByTitle("Open the run")).toBeNull()
   })
 
   it("shows the answer it holds when its run cannot be read", async () => {
@@ -631,18 +623,14 @@ describe("a run block", () => {
           finding: fixture(componentSchemas.Finding, {
             id: "r1",
             agent_request_id: "r1",
-            root_cause: {
-              component: "checkout",
-              kind: "deploy",
-              summary: "Checkout is slow",
-            },
+            markdown: "Checkout is slow",
             evidence: [],
           }),
         }),
       })
     )
     await renderSignedIn(page(), { url: "/o/o1" })
-    expect(await screen.findByLabelText("Saved answer")).toHaveTextContent(
+    expect(await screen.findByText("Checkout is slow")).toHaveTextContent(
       "Checkout is slow"
     )
     expect(screen.queryByText("This run is no longer available.")).toBeNull()
@@ -663,18 +651,14 @@ describe("a run block", () => {
           finding: fixture(componentSchemas.Finding, {
             id: "r1",
             agent_request_id: null,
-            root_cause: {
-              component: "checkout",
-              kind: "deploy",
-              summary: "Checkout is slow",
-            },
+            markdown: "Checkout is slow",
             evidence: [],
           }),
         }),
       })
     )
     await renderSignedIn(page(), { url: "/o/o1" })
-    expect(await screen.findByLabelText("Saved answer")).toHaveTextContent(
+    expect(await screen.findByText("Checkout is slow")).toHaveTextContent(
       "Checkout is slow"
     )
     expect(screen.queryByText("Observer finished")).toBeNull()
@@ -694,7 +678,7 @@ describe("a run block", () => {
     )
     await renderSignedIn(page(), { url: "/o/o1" })
     expect(await screen.findByText("Observer finished")).toBeVisible()
-    expect(screen.queryByLabelText("Saved answer")).toBeNull()
+    expect(screen.queryByTitle("Open the run")).toBeNull()
     expect(api.sent("GET", "/runs/r1/answer")).toHaveLength(0)
   })
 

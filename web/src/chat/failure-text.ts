@@ -151,25 +151,6 @@ const texts: Record<string, FailureText> = {
   },
 }
 
-const stepRefusals: Record<string, string> = {
-  out_of_scope_datasource:
-    "This datasource is outside the scope of this chat, so the agent did not read it. Add it to the scope to let the next run read it.",
-}
-
-type RefusedStep = { message: string; code?: string | undefined }
-
-export function stepRefusalText(step: string | RefusedStep): string | null {
-  const { message, code } =
-    typeof step === "string" ? { message: step, code: undefined } : step
-  if (code !== undefined) {
-    return Object.hasOwn(stepRefusals, code)
-      ? (stepRefusals[code] ?? null)
-      : null
-  }
-  const known = Object.keys(stepRefusals).find((each) => message.includes(each))
-  return known === undefined ? null : (stepRefusals[known] ?? null)
-}
-
 type FailureLink = { label: string; to: "/settings"; hash: string }
 
 const settingsLink: FailureLink = {

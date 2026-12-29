@@ -170,9 +170,10 @@ SELECT * FROM observation_blocks WHERE snapshot_id = @snapshot_id;
 
 -- name: AddBlockVersion :exec
 INSERT INTO observation_block_versions (observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed,
-  author_kind, author_id, author_name, origin, origin_client, edited_by_run)
-SELECT b.observation_id, b.id, b.version + (CASE WHEN @removed::boolean THEN 1 ELSE 0 END), b.kind, b.state, b.body, b.position, b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, @removed::boolean,
-  @author_kind::text, @author_id::uuid, @author_name::text, sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, sqlc.narg('edited_by_run')::uuid
+  author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at)
+SELECT b.observation_id, b.id, b.version + (CASE WHEN sqlc.narg('removed_from')::integer IS NULL THEN 0 ELSE 1 END), b.kind, b.state, b.body, coalesce(sqlc.narg('removed_from')::integer, b.position), b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, sqlc.narg('removed_from')::integer IS NOT NULL,
+  @author_kind::text, @author_id::uuid, @author_name::text, sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, sqlc.narg('edited_by_run')::uuid,
+  coalesce(nullif(current_setting('observebase.versions_saved_at', true), ''), set_config('observebase.versions_saved_at', clock_timestamp()::text, true))::timestamptz
 FROM observation_blocks b
 WHERE b.id = @block_id;
 
@@ -213,6 +214,18 @@ SELECT * FROM observation_block_versions WHERE block_id = @block_id ORDER BY ver
 SELECT DISTINCT ON (block_id) * FROM observation_block_versions
 WHERE observation_id = @observation_id AND created_at <= @at::timestamptz
 ORDER BY block_id, version DESC;
+
+-- name: FirstBlockVersion :one
+SELECT * FROM observation_block_versions WHERE block_id = @block_id ORDER BY version LIMIT 1;
+
+-- name: BlockPlacesChangedSince :many
+SELECT block_id, removed, position FROM (
+  SELECT v.block_id, v.removed, v.position, v.created_at, lag(v.removed, 1, true) OVER (PARTITION BY v.block_id ORDER BY v.version) AS was_gone
+  FROM observation_block_versions v
+  WHERE v.observation_id = @observation_id
+) v
+WHERE created_at > @at::timestamptz AND removed <> was_gone
+ORDER BY created_at DESC, removed, position;
 
 -- name: RestoreBlockContent :one
 UPDATE observation_blocks

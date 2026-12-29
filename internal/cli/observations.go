@@ -463,10 +463,12 @@ func (a *app) observationDeleteCommand() *cobra.Command {
 
 func (a *app) observationListCommand() *cobra.Command {
 	var folder, state, title string
+	var includeAgents bool
 	var page pageOptions
 	cmd := &cobra.Command{
-		Use:   "list [--folder <id>] [--state open|resolved] [--title <text>]",
+		Use:   "list [--folder <id>] [--state open|resolved] [--title <text>] [--include-agents]",
 		Short: "List observations, most recently changed first",
+		Long:  "list prints the observations you can see, most recently changed first.\nThe observations of custom agents are left out unless you give --include-agents.",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := page.check(); err != nil {
@@ -489,6 +491,9 @@ func (a *app) observationListCommand() *cobra.Command {
 			if title != "" {
 				query.Set("q", title)
 			}
+			if includeAgents {
+				query.Set("include_agents", "true")
+			}
 			return a.observationList(cmd, query, page)
 		},
 	}
@@ -496,6 +501,7 @@ func (a *app) observationListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&folder, "folder", "", "only observations in this folder id")
 	cmd.Flags().StringVar(&state, "state", "", "only open or resolved observations")
 	cmd.Flags().StringVar(&title, "title", "", "only observations whose title contains this text, ignoring case")
+	cmd.Flags().BoolVar(&includeAgents, "include-agents", false, "also list the observations of custom agents")
 	return cmd
 }
 

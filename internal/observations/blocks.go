@@ -725,14 +725,14 @@ func (s *Service) DiscardBlock(ctx context.Context, by auth.Principal, blockID p
 func (s *Service) deleteBlock(ctx context.Context, by auth.Principal, blockID pgtype.UUID, action BlockAction, version *int, runID pgtype.UUID, event string) error {
 	sight := s.access.Sight(by)
 	return s.changeBlock(ctx, by, blockID, runID, func(q *dbsqlc.Queries, parent dbsqlc.Observation, current dbsqlc.ObservationBlock, abilities folders.Abilities, by actor.Actor) error {
-		if err := dropRow(ctx, q, sight, current, action, version, abilities, by); err != nil {
+		if err := dropRow(ctx, q, sight, current, current.Position, action, version, abilities, by); err != nil {
 			return err
 		}
 		return s.blockChanged(ctx, q, parent, current, by, event)
 	})
 }
 
-func dropRow(ctx context.Context, q *dbsqlc.Queries, sight *actor.Sight, current dbsqlc.ObservationBlock, action BlockAction, version *int, abilities folders.Abilities, by actor.Actor) error {
+func dropRow(ctx context.Context, q *dbsqlc.Queries, sight *actor.Sight, current dbsqlc.ObservationBlock, positionBeforeSave int32, action BlockAction, version *int, abilities folders.Abilities, by actor.Actor) error {
 	if err := blockPermit(current, action, abilities, by); err != nil {
 		return err
 	}
@@ -741,11 +741,11 @@ func dropRow(ctx context.Context, q *dbsqlc.Queries, sight *actor.Sight, current
 			return err
 		}
 	}
-	return takeOffPage(ctx, q, current, BlockMachine.From(action), by)
+	return takeOffPage(ctx, q, current, positionBeforeSave, BlockMachine.From(action), by)
 }
 
-func takeOffPage(ctx context.Context, q *dbsqlc.Queries, current dbsqlc.ObservationBlock, from []string, by actor.Actor) error {
-	if err := addRemovedVersion(ctx, q, current.ID, by); err != nil {
+func takeOffPage(ctx context.Context, q *dbsqlc.Queries, current dbsqlc.ObservationBlock, positionBeforeSave int32, from []string, by actor.Actor) error {
+	if err := addRemovedVersion(ctx, q, current.ID, by, positionBeforeSave); err != nil {
 		return err
 	}
 	n, err := q.DeleteBlock(ctx, dbsqlc.DeleteBlockParams{ID: current.ID, FromStates: from})

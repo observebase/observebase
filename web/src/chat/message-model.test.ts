@@ -225,6 +225,14 @@ describe("bodyParts", () => {
     ])
   })
 
+  it("does not find a short name inside another word", () => {
+    const short = ref("ch", "datasource")
+    expect(bodyParts("which service fails", [short])).toEqual({
+      parts: [{ kind: "text", text: "which service fails" }],
+      unplaced: [short],
+    })
+  })
+
   it("leaves a reference the body never names, and time ranges, unplaced", () => {
     const missing = ref("checkout")
     const range = ref("last hour", "time_range")

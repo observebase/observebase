@@ -4,7 +4,7 @@ import { plainTitle } from "@/comments/plain-title"
 import { threadDigest } from "@/discussion/thread-digest"
 
 import type { ChatMessage } from "../chat-messages"
-import { digestTitle, outcomeWord } from "../message-model"
+import { digestTitle, hasOwnTitle, outcomeWord } from "../message-model"
 import {
   startedDigest,
   startedMood,
@@ -25,6 +25,7 @@ export type ListedThread = {
   answerable: boolean
   resolved: boolean
   waitingRunId: string | null
+  titleRunId: string | null
 }
 
 export type ThreadGroup = { label: string; threads: ListedThread[] }
@@ -87,6 +88,7 @@ function fromStarted(
     answerable,
     resolved: thread.resolved_at !== null,
     waitingRunId: state === "waiting" ? thread.run_id : null,
+    titleRunId: null,
   }
 }
 
@@ -121,6 +123,7 @@ function fromMessage(
       state === "waiting" && thread.question === null
         ? (digest?.run?.id ?? null)
         : null,
+    titleRunId: hasOwnTitle(message) ? null : (message.run?.id ?? null),
   }
 }
 
@@ -182,6 +185,7 @@ export function discussionThreads(
         answerable: question?.can_answer === true,
         resolved: thread.status === "resolved",
         waitingRunId: null,
+        titleRunId: null,
       },
     ]
   })

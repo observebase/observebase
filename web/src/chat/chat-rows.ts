@@ -56,14 +56,17 @@ export const aboutKindLabels: Record<Chat["subject"]["kind"], string> = {
 }
 
 export function aboutLabel(
-  chat: Pick<Chat, "subject" | "dashboard_id" | "dashboard_title" | "scope">
+  chat: Pick<
+    Chat,
+    "subject" | "subject_title" | "dashboard_id" | "dashboard_title" | "scope"
+  >
 ): string {
   if (chat.subject.kind === "dashboard") {
     return dashboardLabel(chat) ?? unseenDashboardLabel
   }
   const signal = chat.subject.kind === "home" ? signalOf(chat.scope) : null
   if (signal !== null) return signalWord(signal)
-  return aboutKindLabels[chat.subject.kind]
+  return chat.subject_title ?? aboutKindLabels[chat.subject.kind]
 }
 
 export function newestChat(chats: readonly Chat[]): Chat | undefined {
@@ -88,11 +91,13 @@ export function chatToAutoOpen(
 export function threadsText({ total, running, open, resolved }: Threads) {
   if (running > 0) {
     return running === total
-      ? `${total} · running`
+      ? `${total} running`
       : `${total} · ${running} running`
   }
-  if (total > 0 && resolved === total) return `${total} · resolved`
-  if (open > 0) return `${total} · ${open} open`
+  if (total > 0 && resolved === total) return `${total} resolved`
+  if (open > 0) {
+    return open === total ? `${total} open` : `${total} · ${open} open`
+  }
   return String(total)
 }
 

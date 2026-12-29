@@ -16,23 +16,21 @@ import type { FeedKeeper } from "@/lib/feed-place"
 import { holdsChat, runningOwnTurnId } from "@/observebase/conversation"
 import { SendQueuedNowButton } from "@/observebase/request-actions"
 
+import { ArchivedNote } from "./archived-note"
 import { ChatMessageRow } from "./chat-message-row"
 import { foldQuiet, runIdOf, useQuietRuns } from "./automated-run"
 import { QuietRuns } from "./automated-run-row"
 import { useChatMessages, type ChatMessage } from "./chat-messages"
 import { useChatScroll } from "./chat-scroll"
 import { chatWorks, isMissing, useChat } from "./chats-queries"
-import {
-  ConversationComposer,
-  chatSubject,
-  type ReuseText,
-} from "./conversation"
+import { ConversationComposer, chatSubject } from "./conversation"
 import { JumpToLatest } from "./jump-to-latest"
 import { digestTitle, liveRuns } from "./message-model"
 import type { ThreadOpensIn } from "./message-thread-link"
 import { useOpenSent } from "./open-sent"
 import type { ChatPanel } from "./panel-target"
 import { QueuedTurnRow } from "./queued-row"
+import type { ReuseText } from "./reuse-text"
 import { agentReplyOf, threadsByMessage } from "./started-threads"
 import { SharedChatComposer } from "./thread/thread-composer"
 
@@ -287,6 +285,7 @@ export function ConversationBody({
             <QueuedTurnRow
               chatId={chatId}
               queued={queued}
+              onHandBack={(text) => reuse.current?.(text)}
               sendNow={
                 running === undefined ? undefined : (
                   <SendQueuedNowButton requestId={running} />
@@ -299,6 +298,8 @@ export function ConversationBody({
       dock={
         insteadOfBox !== undefined ? (
           insteadOfBox
+        ) : chat?.archived === true ? (
+          <ArchivedNote chatId={chatId} />
         ) : !writes ? null : (
           <>
             <JumpToLatest shown={away} onJump={pinToEnd} />

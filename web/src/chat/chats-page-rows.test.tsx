@@ -96,10 +96,8 @@ describe("ChatsPage rows", () => {
       within(rowOf("Checkout incident")).getByText("4 · 1 running")
     ).toBeVisible()
     expect(within(rowOf("Checkout 5xx")).getByText("3 · 1 open")).toBeVisible()
-    expect(
-      within(rowOf("Add 5xx panel")).getByText("1 · resolved")
-    ).toBeVisible()
-    expect(within(rowOf("Cart cache")).getByText("2 · 2 open")).toBeVisible()
+    expect(within(rowOf("Add 5xx panel")).getByText("1 resolved")).toBeVisible()
+    expect(within(rowOf("Cart cache")).getByText("2 open")).toBeVisible()
   })
 
   it("shows who wrote in a chat beside its last message", async () => {

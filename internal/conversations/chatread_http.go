@@ -21,6 +21,7 @@ type chatMessagesJSON struct {
 	Messages   []chatMessageJSON `json:"messages"`
 	NextCursor *string           `json:"next_cursor"`
 	TotalCount *int              `json:"total_count"`
+	QueuedTurn any               `json:"queued_turn"`
 }
 
 type chatMessageJSON struct {
@@ -130,6 +131,9 @@ func optionalThreadParam(c *gin.Context) (pgtype.UUID, bool) {
 
 func NewChatMessagesJSON(p ChatMessagesPage) any {
 	out := chatMessagesJSON{ChatID: p.ChatID, ReadOnly: p.ReadOnly, Messages: make([]chatMessageJSON, 0, len(p.Messages)), NextCursor: httpapi.OptionalString(p.NextCursor), TotalCount: p.Total}
+	if p.QueuedTurn != nil {
+		out.QueuedTurn = p.QueuedTurn.JSON()
+	}
 	for _, m := range p.Messages {
 		j := chatMessageJSON{
 			ID: m.ID, ChatID: m.ChatID, Kind: m.Kind, Body: m.Body, Actor: m.Author.JSON(), CreatedAt: httpapi.FormatTime(m.CreatedAt),

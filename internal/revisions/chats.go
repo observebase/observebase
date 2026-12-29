@@ -25,6 +25,7 @@ type Chat struct {
 	Title          string
 	Visibility     string
 	Subject        ChatSubject
+	SubjectTitle   *string
 	DashboardID    pgtype.UUID
 	DashboardTitle *string
 	ObservationID  pgtype.UUID
@@ -35,6 +36,7 @@ type Chat struct {
 	LastTurn       *ChatTurn
 	Owner          ChatOwner
 	ReadOnly       bool
+	Archived       bool
 	Scope          []byte
 	QueuedTurn     *QueuedTurn
 	ChatActivity
@@ -278,6 +280,7 @@ func chatOfListRow(row dbsqlc.ListChatsRow, reader chatReader, by auth.Principal
 	chat := Chat{
 		ID:             row.ID,
 		Title:          chatTitle(row.Visibility, row.Title, row.FirstPrompt, row.SubjectTitle),
+		SubjectTitle:   optionalText(pgtype.Text{String: row.SubjectTitle, Valid: row.SubjectTitle != ""}),
 		Visibility:     row.Visibility,
 		Subject:        chatSubjectOf(row.SubjectKind, row.DashboardID, row.ObservationID, row.ProposalID, row.AgentID),
 		DashboardID:    row.DashboardID,
@@ -369,7 +372,7 @@ func (s *Service) readableChat(ctx context.Context, by auth.Principal, id pgtype
 		return dbsqlc.GetChatRow{}, chatReader{}, ErrChatNotFound
 	case err != nil:
 		return dbsqlc.GetChatRow{}, chatReader{}, fmt.Errorf("get chat: %w", err)
-	case row.ArchivedAt.Valid && (!row.AgentID.Valid || !reader.owns(row.OwnerKind, row.OwnerID)):
+	case row.ArchivedAt.Valid && !reader.owns(row.OwnerKind, row.OwnerID):
 		return dbsqlc.GetChatRow{}, chatReader{}, ErrChatNotFound
 	}
 	return row, reader, nil
@@ -387,7 +390,7 @@ func (s *Service) ReadPrivateChat(ctx context.Context, by auth.Principal, id pgt
 	}
 	chat := chatOfRow(row, reader)
 	s.recordChatView(ctx, chat)
-	return chat.ReadOnly, nil
+	return chat.ReadOnly || chat.Archived, nil
 }
 
 func (s *Service) Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (Chat, error) {
@@ -455,6 +458,7 @@ func chatOfRow(row dbsqlc.GetChatRow, reader chatReader) Chat {
 		LastTurnAt:     row.LastTurnAt.Time.UTC(),
 		Owner:          chatOwnerOf(row.Visibility, row.OwnerKind, row.OwnerID, row.OwnerName),
 		ReadOnly:       !reader.owns(row.OwnerKind, row.OwnerID),
+		Archived:       row.ArchivedAt.Valid && !row.AgentID.Valid,
 		Scope:          row.Scope,
 	}
 }

@@ -73,7 +73,7 @@ import {
   type QueuedTurn,
 } from "@/chat/queued-turn"
 
-import type { SignalKind } from "./composer-kind"
+import { signalKindOf, type SignalKind } from "./composer-kind"
 import {
   agentLoadOf,
   defaultDelivery,
@@ -573,7 +573,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
             (place.chatId === null && subject === null)
         )
       : []
-  const signalKind = input.offersSearch === true ? (picked ?? "search") : null
+  const signalKind = input.offersSearch ? (picked ?? signalKindOf(text)) : null
   const [stored, setStored] = useState<TokenState>(() => ({
     text,
     tokens: [],

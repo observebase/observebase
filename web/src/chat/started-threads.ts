@@ -172,17 +172,13 @@ export function openerOf(
   return undefined
 }
 
-type Thread = NonNullable<ChatMessage["thread"]>
-
 export function withThreadState(
   opener: ChatMessage,
   {
     replies,
-    queued,
     question,
   }: {
     replies: number
-    queued: Thread["queued_turn"]
     question: ChatMessage["question"]
   }
 ): ChatMessage {
@@ -193,7 +189,6 @@ export function withThreadState(
     thread: {
       ...opener.thread,
       replies,
-      queued_turn: queued?.thread_id === opener.id ? queued : null,
       question: waits
         ? {
             agent: { kind: "builtin", id: "", name: opener.actor.label },

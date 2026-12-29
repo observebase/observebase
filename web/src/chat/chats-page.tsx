@@ -415,20 +415,18 @@ const rowActionClass =
 function ChatTitle({
   chat,
   everyone,
-  archived,
   renaming,
   onRenamed,
 }: {
   chat: Chat
   everyone: boolean
-  archived: boolean
   renaming: boolean
   onRenamed: () => void
 }) {
   if (renaming) return <ChatRenameForm request={chat} onDone={onRenamed} />
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 py-1.5">
-      <ChatLink chat={chat} archived={archived}>
+    <div className="flex min-w-0 flex-col">
+      <ChatLink chat={chat}>
         {chat.pinned_at !== null ? (
           <PinIcon
             aria-label="Pinned"
@@ -438,7 +436,7 @@ function ChatTitle({
         <TruncatedText>{chat.title}</TruncatedText>
       </ChatLink>
       {everyone && chat.owner.name !== "" ? (
-        <TruncatedText className="text-xs text-muted-foreground">
+        <TruncatedText className="-mt-1 pb-1.5 text-xs text-muted-foreground">
           {chat.owner.name}
         </TruncatedText>
       ) : null}
@@ -447,30 +445,13 @@ function ChatTitle({
 }
 
 const chatLinkClass =
-  "flex min-w-0 items-center gap-1.5 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+  "flex w-full min-w-0 items-center gap-1.5 rounded-sm py-1.5 font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 
-function ChatLink({
-  chat,
-  archived,
-  children,
-}: {
-  chat: Chat
-  archived: boolean
-  children: ReactNode
-}) {
+function ChatLink({ chat, children }: { chat: Chat; children: ReactNode }) {
   const id = chatRowId(chat.id)
   const target = chatTarget(chat)
   switch (target.kind) {
     case "chat":
-      if (archived)
-        return (
-          <span
-            id={id}
-            className="flex min-w-0 items-center gap-1.5 font-medium"
-          >
-            {children}
-          </span>
-        )
       return (
         <Link id={id} {...chatLink(target.id)} className={chatLinkClass}>
           {children}
@@ -529,7 +510,6 @@ function ChatTable({
           <ChatTitle
             chat={chat}
             everyone={everyone}
-            archived={archived}
             renaming={renamingId === chat.id}
             onRenamed={() => setRenamingId(null)}
           />

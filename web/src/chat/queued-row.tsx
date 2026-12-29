@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { PencilIcon, XIcon } from "lucide-react"
 
 import { problemText } from "@/api/errors"
@@ -29,10 +29,12 @@ export function QueuedTurnRow({
   chatId,
   queued,
   sendNow,
+  onHandBack,
 }: {
   chatId: string
   queued: QueuedTurn
   sendNow?: ReactNode
+  onHandBack?: (text: string) => void
 }) {
   const view = queuedView(queued)
   const [editing, setEditing] = useState(false)
@@ -45,6 +47,35 @@ export function QueuedTurnRow({
   const problemId = useId()
   const busy = queue.isPending || remove.isPending
   const editable = editing && view.changes
+  const unsaved = useRef<string | null>(null)
+  const handBack = useRef(onHandBack)
+  const dismissed = useRef(false)
+
+  useEffect(() => {
+    handBack.current = onHandBack
+    unsaved.current = editing && text !== queued.prompt ? text : null
+  })
+
+  useEffect(() => {
+    if (!editable) return
+    return () => {
+      if (unsaved.current !== null) handBack.current?.(unsaved.current)
+      unsaved.current = null
+    }
+  }, [editable])
+
+  useEffect(
+    () => () => {
+      if (dismissed.current) handBack.current?.("")
+    },
+    []
+  )
+
+  function close() {
+    unsaved.current = null
+    setEditing(false)
+    setProblem(null)
+  }
 
   function save() {
     const prompt = cleanText(text)
@@ -68,10 +99,7 @@ export function QueuedTurnRow({
         sentChoice()
       ),
       {
-        onSuccess: () => {
-          setEditing(false)
-          setProblem(null)
-        },
+        onSuccess: close,
         onError: (error) => setProblem(problemOf(error)),
       }
     )
@@ -96,7 +124,14 @@ export function QueuedTurnRow({
           </span>
           {view.changes ? (
             <>
-              {sendNow}
+              <span
+                className="contents"
+                onClick={() => {
+                  dismissed.current = true
+                }}
+              >
+                {sendNow}
+              </span>
               <Button
                 type="button"
                 size="icon-sm"
@@ -122,8 +157,12 @@ export function QueuedTurnRow({
                 aria-busy={remove.isPending || undefined}
                 onClick={() => {
                   setProblem(null)
+                  dismissed.current = true
                   remove.mutate(undefined, {
-                    onError: (error) => setProblem(problemOf(error)),
+                    onError: (error) => {
+                      dismissed.current = false
+                      setProblem(problemOf(error))
+                    },
                   })
                 }}
               >
@@ -148,6 +187,9 @@ export function QueuedTurnRow({
             id={fieldId}
             value={text}
             autoFocus
+            onFocus={({ target }) =>
+              target.setSelectionRange(target.value.length, target.value.length)
+            }
             readOnly={queue.isPending}
             aria-invalid={problem !== null || undefined}
             aria-describedby={problem === null ? undefined : problemId}
@@ -158,8 +200,7 @@ export function QueuedTurnRow({
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault()
-                setEditing(false)
-                setProblem(null)
+                close()
               }
             }}
           />
@@ -169,10 +210,7 @@ export function QueuedTurnRow({
               variant="ghost"
               size="sm"
               disabled={queue.isPending}
-              onClick={() => {
-                setEditing(false)
-                setProblem(null)
-              }}
+              onClick={close}
             >
               Cancel
             </Button>

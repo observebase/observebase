@@ -154,7 +154,7 @@ describe("itemText", () => {
     ],
     [
       { type: "thread.replied", question: "Why slow?" },
-      "Ada answered Why slow?",
+      'Ada answered "Why slow?"',
     ],
     [
       {
@@ -162,7 +162,7 @@ describe("itemText", () => {
         question: "Why slow?",
         actor: { ...ada, run_id: "r1", label: "Observer", agent: observer },
       },
-      "Observer answered Why slow?",
+      'Observer answered "Why slow?"',
     ],
     [
       {
@@ -182,7 +182,7 @@ describe("itemText", () => {
           agent: saved,
         },
       },
-      "Checkout watcher answered Why slow?",
+      'Checkout watcher answered "Why slow?"',
     ],
     [
       {

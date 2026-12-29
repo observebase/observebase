@@ -28,6 +28,15 @@ describe("validChatOrigin", () => {
     })
   })
 
+  it("keeps an open thread only with its chat", () => {
+    expect(validChatOrigin({ chat, thread: message }).thread).toBe(message)
+    expect(validChatOrigin({ thread: message }).thread).toBeUndefined()
+    expect(chatPanelPatch({ chat, thread: message }, false)).toEqual({
+      chat_panel: "closed",
+      thread: undefined,
+    })
+  })
+
   it("keeps the chat panel open or closed only against its default", () => {
     expect(validChatOrigin({ chat_panel: "open" }).chat_panel).toBe("open")
     expect(validChatOrigin({ chat_panel: "closed" }).chat_panel).toBeUndefined()

@@ -51,6 +51,7 @@ type ChatMessagesPage struct {
 	Messages   []ChatMessage
 	NextCursor string
 	Total      *int
+	QueuedTurn *revisions.QueuedTurn
 }
 
 type ChatMessage struct {
@@ -163,6 +164,13 @@ func (s *Service) readChatMessages(ctx context.Context, by auth.Principal, chatI
 		last := rows[len(rows)-1]
 		page.NextCursor = httpapi.EncodeTimeCursor(last.CreatedAt.Time, last.ID.String())
 	}
+	if threadID.Valid && access.private {
+		queued, err := s.queuedTurnsOf(ctx, chatID, []pgtype.UUID{threadID})
+		if err != nil {
+			return ChatMessagesPage{}, err
+		}
+		page.QueuedTurn = queued[threadID]
+	}
 	if page.Messages, err = s.chatMessagesOf(ctx, by, feed, rows); err != nil {
 		return ChatMessagesPage{}, err
 	}
@@ -177,7 +185,7 @@ func (s *Service) describeChatMessages(ctx context.Context, by auth.Principal, c
 		return err
 	}
 	if listed.private {
-		if err := s.addQueuedTurns(ctx, messages); err != nil {
+		if err := s.addQueuedTurns(ctx, chatID, messages); err != nil {
 			return err
 		}
 		if err := s.addThreadRuns(ctx, chatID, messages); err != nil {
@@ -215,7 +223,7 @@ func messageIDs(messages []ChatMessage) ([]pgtype.UUID, error) {
 	return ids, nil
 }
 
-func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) error {
+func (s *Service) addQueuedTurns(ctx context.Context, chatID pgtype.UUID, messages []ChatMessage) error {
 	if len(messages) == 0 {
 		return nil
 	}
@@ -223,13 +231,9 @@ func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) er
 	if err != nil {
 		return err
 	}
-	rows, err := s.db.Queries().ReadChatQueuedTurns(ctx, dbsqlc.ReadChatQueuedTurnsParams{ThreadIds: ids})
+	queued, err := s.queuedTurnsOf(ctx, chatID, ids)
 	if err != nil {
-		return fmt.Errorf("read queued thread turns: %w", err)
-	}
-	queued := make(map[pgtype.UUID]*revisions.QueuedTurn, len(rows))
-	for _, row := range rows {
-		queued[row.ThreadID] = revisions.QueuedTurnOf(row)
+		return err
 	}
 	for i, id := range ids {
 		if messages[i].Thread != nil {
@@ -237,6 +241,20 @@ func (s *Service) addQueuedTurns(ctx context.Context, messages []ChatMessage) er
 		}
 	}
 	return nil
+}
+
+func (s *Service) queuedTurnsOf(ctx context.Context, chatID pgtype.UUID, threads []pgtype.UUID) (map[pgtype.UUID]*revisions.QueuedTurn, error) {
+	rows, err := s.db.Queries().ReadChatQueuedTurns(ctx, dbsqlc.ReadChatQueuedTurnsParams{ThreadIds: threads})
+	if err != nil {
+		return nil, fmt.Errorf("read queued thread turns: %w", err)
+	}
+	queued := make(map[pgtype.UUID]*revisions.QueuedTurn, len(rows))
+	for _, row := range rows {
+		if row.ChatID == chatID {
+			queued[row.ThreadID] = revisions.QueuedTurnOf(row)
+		}
+	}
+	return queued, nil
 }
 
 func (s *Service) addThreadRuns(ctx context.Context, chatID pgtype.UUID, messages []ChatMessage) error {

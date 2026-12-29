@@ -734,7 +734,7 @@ describe("RequestTurn context", () => {
       within(list)
         .getAllByRole("listitem")
         .map((item) => item.textContent)
-    ).toEqual(["Checkout", "cart", "now-6h to now"])
+    ).toEqual(["Checkout", "cart", "Last 6 hours"])
     expect(within(list).getByText("Checkout").closest("li")).toHaveAttribute(
       "title",
       "Dashboard: Checkout"

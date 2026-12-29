@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from "react"
+import { useRef, useState, type ReactNode, type Ref } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   ArrowLeftIcon,
@@ -40,6 +40,7 @@ import {
 import { LayoutSwitch } from "./layout-switch"
 import { PlaceLink, type ThreadPlace } from "./thread-place"
 import { QueuedTurnRow } from "../queued-row"
+import type { ReuseText } from "../reuse-text"
 import { ThreadFeed } from "./thread-feed"
 import { ThreadComposer } from "./thread-composer"
 import {
@@ -180,7 +181,9 @@ function ThreadTabsBody({
     request,
     tracedId === null ? request : traced
   )
-  const waiting = state.root?.thread?.queued_turn ?? null
+  const reuse = useRef<ReuseText | null>(null)
+  const handBack = (text: string) => reuse.current?.(text)
+  const waiting = state.queued
   const pick = useRailStore((store) => store.pick)
   const cite = (run: string, evidenceId: string) => {
     pick(run, evidenceId)
@@ -263,6 +266,7 @@ function ThreadTabsBody({
             layout={placement}
             state={state}
             queued={waiting}
+            onHandBack={handBack}
             onCite={cite}
             onOpenTrace={openTrace}
             onRerun={controls.afterRerun}
@@ -274,7 +278,11 @@ function ThreadTabsBody({
         >
           <ThreadTrace latest={request} runId={tracedId} onCite={cite} />
           {waiting === null ? null : (
-            <QueuedTurnRow chatId={chatId} queued={waiting} />
+            <QueuedTurnRow
+              chatId={chatId}
+              queued={waiting}
+              onHandBack={handBack}
+            />
           )}
         </TabsContent>
         <TabsContent
@@ -297,6 +305,7 @@ function ThreadTabsBody({
             threadId={threadId}
             place={place}
             state={state}
+            reuse={reuse}
             size={centre ? "full" : "line"}
             placeholder={
               centre

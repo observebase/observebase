@@ -67,7 +67,7 @@ JOIN LATERAL (
 ) latest ON true
 WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.state = 'sent'
   AND (m.id = ANY(@message_ids::uuid[]) OR (m.refs #>> '{started,message_id}')::uuid = ANY(@message_ids::uuid[]))
-  AND EXISTS (SELECT 1 FROM runs r WHERE r.thread_id = m.id AND r.message_id = m.id)
+  AND (m.kind = 'run' OR EXISTS (SELECT 1 FROM runs r WHERE r.thread_id = m.id AND r.message_id = m.id))
 ORDER BY m.created_at, m.id;
 
 -- name: GetPostConversation :one

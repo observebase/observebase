@@ -40,6 +40,7 @@ describe("chatCrumbs", () => {
 describe("the Chats list signal chip", () => {
   const home = {
     subject: { kind: "home" as const, id: null },
+    subject_title: null,
     dashboard_id: null,
     dashboard_title: null,
   }

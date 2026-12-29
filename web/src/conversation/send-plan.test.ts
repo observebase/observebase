@@ -261,11 +261,11 @@ describe("what a send does", () => {
         chat,
         dashboard,
         toAgent,
-        draft({ command: "import", queues: true })
+        draft({ body: "{}", command: "import", queues: true })
       )
     ).toEqual({
       via: "chat.turn",
-      input: { prompt: "why", clientId: "k1", kind: "ask" },
+      input: { prompt: "{}", clientId: "k1", kind: "ask" },
       opens: "chat",
     })
   })

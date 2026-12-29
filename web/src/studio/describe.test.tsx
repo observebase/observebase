@@ -714,11 +714,11 @@ describe("Describe on the new agent page", () => {
     expect(calls("POST", "/custom-agents/draft")).toHaveLength(0)
     await user.click(
       screen.getByRole("button", {
-        name: "Check cart health every night at 02:00",
+        name: "Check cart health once a day",
       })
     )
     expect(screen.getByLabelText("Describe the agent")).toHaveValue(
-      "Check cart health every night at 02:00"
+      "Check cart health once a day"
     )
   })
 })

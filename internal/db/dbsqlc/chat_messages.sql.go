@@ -463,7 +463,7 @@ JOIN LATERAL (
 ) latest ON true
 WHERE m.conversation_id = $1::uuid AND m.thread_id IS NULL AND m.state = 'sent'
   AND (m.id = ANY($2::uuid[]) OR (m.refs #>> '{started,message_id}')::uuid = ANY($2::uuid[]))
-  AND EXISTS (SELECT 1 FROM runs r WHERE r.thread_id = m.id AND r.message_id = m.id)
+  AND (m.kind = 'run' OR EXISTS (SELECT 1 FROM runs r WHERE r.thread_id = m.id AND r.message_id = m.id))
 ORDER BY m.created_at, m.id
 `
 

@@ -631,26 +631,30 @@ describe("thread in the centre", () => {
     })
   })
 
-  it("shows a follow-up the server already holds after a reload", async () => {
+  it("shows a follow-up the server holds for a thread without replies", async () => {
     const running = request({
       state: "running",
       status: "running",
       finished_at: null,
       finding: null,
     })
+    const waiting = messagesRoute(() =>
+      root(
+        null,
+        fixture(componentSchemas.QueuedTurn, {
+          thread_id: "m1",
+          prompt: "Then check payments",
+          state: "waiting",
+          created_at: "2026-12-09T14:23:00Z",
+        })
+      )
+    )
     fakeApi(
       routes(running, {
-        "GET /chats/c1/messages": messagesRoute(() =>
-          root(
-            null,
-            fixture(componentSchemas.QueuedTurn, {
-              thread_id: "m1",
-              prompt: "Then check payments",
-              state: "waiting",
-              created_at: "2026-12-09T14:23:00Z",
-            })
-          )
-        ),
+        "GET /chats/c1/messages": (asked: SentRequest) =>
+          asked.search.get("thread_id") === null
+            ? chatMessages([{ ...root(), thread: null }])
+            : waiting(asked),
       })
     )
     await renderSignedIn(centre())

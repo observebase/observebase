@@ -68,7 +68,9 @@ func TestAPrivateChatsStateIsItsOwnersToPinArchiveReadAndMute(t *testing.T) {
 	if got := w.listed(ada, ""); got[chat] != nil {
 		t.Errorf("an archived chat is listed: %v", got)
 	}
-	w.want(ada, http.MethodGet, "/chats/"+chat, nil, http.StatusNotFound)
+	if got := w.want(ada, http.MethodGet, "/chats/"+chat, nil, http.StatusOK)["chat"].(map[string]any); got["archived"] != true {
+		t.Errorf("the owner reads the archived chat as %v", got)
+	}
 	w.want(ada, http.MethodPut, path, map[string]any{"archived": true}, http.StatusOK)
 	restored := w.want(ada, http.MethodPut, path, map[string]any{"archived": false}, http.StatusOK)
 	if restored["archived_at"] != nil {

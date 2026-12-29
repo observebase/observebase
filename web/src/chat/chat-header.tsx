@@ -3,7 +3,8 @@ import { ChevronLeftIcon, HistoryIcon, LockIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { useChat, useChatName } from "./chats-queries"
+import { ChatTitle } from "./chat-title"
+import { useChat, useChatName, type Chat } from "./chats-queries"
 import { useHistoryPanel } from "./history-store"
 import { ChatThreadsButton } from "./thread/threads-button"
 import { useNarrow } from "@/lib/use-narrow"
@@ -20,10 +21,12 @@ const privateChat: Visibility = {
 }
 
 function ChatTopBar({
+  chat,
   chatId,
   title,
   visibility,
 }: {
+  chat?: Chat | undefined
   chatId?: string
   title: string
   visibility: Visibility | null
@@ -34,9 +37,13 @@ function ChatTopBar({
   return (
     <>
       <TopRowTitle>
-        <span aria-current="page" className={topRowTitleClass}>
-          {title}
-        </span>
+        {chat === undefined ? (
+          <span aria-current="page" className={topRowTitleClass}>
+            {title}
+          </span>
+        ) : (
+          <ChatTitle chat={chat} />
+        )}
       </TopRowTitle>
       {narrow || visibility === null ? null : (
         <TopRowActions>
@@ -122,6 +129,7 @@ export function ChatHeader({ chatId }: { chatId: string }) {
           : privateChat
   return (
     <ChatTopBar
+      chat={chat}
       chatId={chatId}
       title={chat?.title ?? "Chat"}
       visibility={visibility}

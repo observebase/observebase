@@ -10,7 +10,7 @@ import { pageOffset } from "@/lib/paging"
 const everyPageSize = 250
 const everyPageLimit = 100
 
-type AgentsOverview = components["schemas"]["AgentsOverview"]
+export type AgentsOverview = components["schemas"]["AgentsOverview"]
 export type AgentListItem = components["schemas"]["AgentListItem"]
 export type ObserverAgent = NonNullable<AgentsOverview["observebase_agent"]>
 export type ConnectedRow =

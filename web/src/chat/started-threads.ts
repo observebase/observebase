@@ -88,14 +88,19 @@ export function threadsByMessage(
     if (threads.length === 0) return
     shown.set(messageId, [...(shown.get(messageId) ?? noThreads), ...threads])
   }
+  const openerIds = new Map<string, string>()
+  for (const { id, opens_thread } of messages) {
+    if (opens_thread != null && !openerIds.has(opens_thread)) {
+      openerIds.set(opens_thread, id)
+    }
+  }
   for (const message of messages) {
     const started = message.threads.filter(
       (thread) => thread.thread_id !== message.id
     )
     if (message.thread === null) {
       add(
-        messages.find((each) => each.opens_thread === message.id)?.id ??
-          message.id,
+        openerIds.get(message.id) ?? message.id,
         message.threads.filter((thread) => thread.thread_id === message.id)
       )
     }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { PencilIcon, XIcon } from "lucide-react"
 
 import { problemText } from "@/api/errors"
@@ -10,6 +10,7 @@ import { cleanText } from "@/lib/user-text"
 import { messageBoxClass } from "@/message-field/box-class"
 import { MessageField } from "@/message-field/message-field"
 import type { TextField } from "@/message-field/text-field"
+import { SendQueuedNowButton } from "@/observebase/request-actions"
 import { maxPromptLength } from "@/prompts/rules"
 
 import { messageActionClass } from "./message-action-class"
@@ -31,12 +32,12 @@ function problemOf(error: unknown): string {
 export function QueuedTurnRow({
   chatId,
   queued,
-  sendNow,
+  runningId,
   onHandBack,
 }: {
   chatId: string
   queued: QueuedTurn
-  sendNow?: ReactNode
+  runningId: string | undefined
   onHandBack?: (text: string) => void
 }) {
   const view = queuedView(queued)
@@ -113,68 +114,6 @@ export function QueuedTurnRow({
       aria-label="Queued message"
       className="group/message flex min-w-0 flex-col items-end gap-1 pt-5 pl-24 text-13 narrow:pl-10"
     >
-      {editable ? null : (
-        <div className="max-w-full rounded-card border border-dashed px-3.5 py-2 text-sm leading-[1.55] text-muted-foreground">
-          <MessageBody body={queued.prompt} mentions={noMentions} markdown />
-        </div>
-      )}
-      {editable ? null : (
-        <div className="flex min-h-7 flex-wrap items-center justify-end">
-          <span role="status" className="px-1.5 text-11 text-muted-foreground">
-            {view.kind === "Ask"
-              ? view.state.word
-              : `${view.state.word} · ${view.kind}`}
-          </span>
-          {view.changes ? (
-            <>
-              <span
-                className="contents"
-                onClick={() => {
-                  dismissed.current = true
-                }}
-              >
-                {sendNow}
-              </span>
-              <Button
-                type="button"
-                size="icon-sm"
-                aria-label="Edit"
-                title="Edit"
-                className={messageActionClass}
-                disabled={busy}
-                onClick={() => {
-                  setText(queued.prompt)
-                  setProblem(null)
-                  setEditing(true)
-                }}
-              >
-                <PencilIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                size="icon-sm"
-                aria-label="Remove"
-                title="Remove"
-                className={messageActionClass}
-                disabled={busy}
-                aria-busy={remove.isPending || undefined}
-                onClick={() => {
-                  setProblem(null)
-                  dismissed.current = true
-                  remove.mutate(undefined, {
-                    onError: (error) => {
-                      dismissed.current = false
-                      setProblem(problemOf(error))
-                    },
-                  })
-                }}
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </>
-          ) : null}
-        </div>
-      )}
       {editable ? (
         <form
           className="flex w-full flex-col gap-2"
@@ -229,7 +168,71 @@ export function QueuedTurnRow({
             </Button>
           </div>
         </form>
-      ) : null}
+      ) : (
+        <>
+          <div className="max-w-full rounded-card border border-dashed px-3.5 py-2 text-sm leading-[1.55] text-muted-foreground">
+            <MessageBody body={queued.prompt} mentions={noMentions} markdown />
+          </div>
+          <div className="flex min-h-7 flex-wrap items-center justify-end">
+            <span
+              role="status"
+              className="px-1.5 text-11 text-muted-foreground"
+            >
+              {view.kind === "Ask"
+                ? view.state.word
+                : `${view.state.word} · ${view.kind}`}
+            </span>
+            {view.changes ? (
+              <>
+                {runningId === undefined ? null : (
+                  <SendQueuedNowButton
+                    requestId={runningId}
+                    onSend={() => {
+                      dismissed.current = true
+                    }}
+                  />
+                )}
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  aria-label="Edit"
+                  title="Edit"
+                  className={messageActionClass}
+                  disabled={busy}
+                  onClick={() => {
+                    setText(queued.prompt)
+                    setProblem(null)
+                    setEditing(true)
+                  }}
+                >
+                  <PencilIcon aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  aria-label="Remove"
+                  title="Remove"
+                  className={messageActionClass}
+                  disabled={busy}
+                  aria-busy={remove.isPending || undefined}
+                  onClick={() => {
+                    setProblem(null)
+                    dismissed.current = true
+                    remove.mutate(undefined, {
+                      onError: (error) => {
+                        dismissed.current = false
+                        setProblem(problemOf(error))
+                      },
+                    })
+                  }}
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              </>
+            ) : null}
+          </div>
+        </>
+      )}
       {problem === null ? null : (
         <p id={problemId} role="alert" className="text-xs text-status-critical">
           {problem}

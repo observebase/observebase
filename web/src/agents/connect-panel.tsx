@@ -135,13 +135,54 @@ function KindTabs({
   )
 }
 
+function A2AConnect({
+  formId,
+  isAdmin,
+  add,
+  added,
+  onAdded,
+}: {
+  formId: string
+  isAdmin: boolean
+  add: ReturnType<typeof useAddA2AAgent>
+  added: CustomAgent | null
+  onAdded: (agent: CustomAgent) => void
+}) {
+  const firstInput = useRef<HTMLInputElement>(null)
+  if (!isAdmin) {
+    return (
+      <p className="text-13 text-muted-foreground">
+        Only an Admin adds an A2A agent.
+      </p>
+    )
+  }
+  if (added !== null) return <A2ACardSummary agent={added} />
+  return (
+    <A2AFormFields
+      formId={formId}
+      initial={blankA2AForm}
+      firstInputRef={firstInput}
+      readsCard
+      serverError={add.isError ? problemText(add.error, a2aProblems) : null}
+      onSubmit={(form) => {
+        if (add.isPending) return
+        add.mutate(a2aCreateBody(form), {
+          onSuccess: (agent) => {
+            toast.success(`Added ${agent.name}`)
+            onAdded(agent)
+          },
+        })
+      }}
+    />
+  )
+}
+
 export function ConnectPanel({ onClose, trigger, start = "mcp" }: Props) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const { studio: offersA2A, mcp_server: offersMcp } = useServerOffers()
   const [picked, setKind] = useState<ConnectKind>(start)
   const kind = offersA2A && (picked === "a2a" || !offersMcp) ? "a2a" : "mcp"
   const formId = useId()
-  const firstInput = useRef<HTMLInputElement>(null)
   const add = useAddA2AAgent()
   const [addedA2A, setAddedA2A] = useState<CustomAgent | null>(null)
   const isAdmin = roleAtLeast(principal.role, "admin")
@@ -197,29 +238,14 @@ export function ConnectPanel({ onClose, trigger, start = "mcp" }: Props) {
       ) : null}
       {kind === "mcp" ? (
         <McpConnect added={added} />
-      ) : !isAdmin ? (
-        <p className="text-13 text-muted-foreground">
-          Only an Admin adds an A2A agent.
-        </p>
-      ) : addedA2A === null ? (
-        <A2AFormFields
-          formId={formId}
-          initial={blankA2AForm}
-          firstInputRef={firstInput}
-          readsCard
-          serverError={add.isError ? problemText(add.error, a2aProblems) : null}
-          onSubmit={(form) => {
-            if (pending) return
-            add.mutate(a2aCreateBody(form), {
-              onSuccess: (agent) => {
-                toast.success(`Added ${agent.name}`)
-                setAddedA2A(agent)
-              },
-            })
-          }}
-        />
       ) : (
-        <A2ACardSummary agent={addedA2A} />
+        <A2AConnect
+          formId={formId}
+          isAdmin={isAdmin}
+          add={add}
+          added={addedA2A}
+          onAdded={setAddedA2A}
+        />
       )}
     </SidePanel>
   )

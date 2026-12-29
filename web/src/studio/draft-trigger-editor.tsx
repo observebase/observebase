@@ -65,6 +65,7 @@ function EventFields({
   const [filter, setFilter] = useState("")
   const baseId = useId()
   const sections = activitySections(pinned, filter)
+  const chosenTypes = new Set(form.eventTypes)
   return (
     <>
       <Field label="Activity that wakes it">
@@ -103,7 +104,7 @@ function EventFields({
                   <li key={type}>
                     <Label className="gap-2 py-0.5 font-normal">
                       <Checkbox
-                        checked={form.eventTypes.includes(type)}
+                        checked={chosenTypes.has(type)}
                         onCheckedChange={(on) =>
                           change({
                             eventTypes: toggleEventType(
@@ -181,10 +182,11 @@ function RuleFields({
   datasourceUids: readonly string[]
 }) {
   const datasources = useQuery(datasourcesQuery()).data
+  const readableUids = new Set(datasourceUids)
   const readable = (datasources ?? []).filter(
     (datasource) =>
       datasource.type === "prometheus" &&
-      (datasourceUids.length === 0 || datasourceUids.includes(datasource.uid))
+      (readableUids.size === 0 || readableUids.has(datasource.uid))
   )
   return (
     <>

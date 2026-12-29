@@ -56,13 +56,15 @@ export function itemsDiff(
   before: readonly string[],
   after: readonly string[]
 ): Item[] {
+  const beforeKeys = new Set(before)
+  const afterKeys = new Set(after)
   return [
     ...after.map((key) => ({
       key,
-      status: before.includes(key) ? ("kept" as const) : ("added" as const),
+      status: beforeKeys.has(key) ? ("kept" as const) : ("added" as const),
     })),
     ...before
-      .filter((key) => !after.includes(key))
+      .filter((key) => !afterKeys.has(key))
       .map((key) => ({ key, status: "removed" as const })),
   ]
 }

@@ -196,11 +196,12 @@ function deletesToken(model: ComposerModel, event: FieldKeyEvent): boolean {
 }
 
 function marksOf(model: ComposerModel): Mark[] {
+  const unreadable = new Set(model.unreadable)
   return [
     ...model.tokens.map((token) => ({
       start: token.start,
       end: token.end,
-      kind: model.unreadable.includes(token)
+      kind: unreadable.has(token)
         ? ("unreadable" as const)
         : ("thing" as const),
     })),

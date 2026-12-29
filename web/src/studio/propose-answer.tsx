@@ -6,7 +6,7 @@ import { FileCheckIcon, FilePlusIcon, LockIcon } from "lucide-react"
 import { AnswerMarkdown } from "@/answers/answer-markdown"
 import { api } from "@/api/client"
 import { problemText, unwrap } from "@/api/errors"
-import { chatQuery } from "@/chat/chats-queries"
+import { chatQuery, type Chat } from "@/chat/chats-queries"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -17,16 +17,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { foldersQuery } from "@/folders/queries"
+import { foldersQuery, type Folder } from "@/folders/queries"
 import { cn } from "@/lib/utils"
 import {
   observationQuery,
   refetchObservation,
   type Block,
+  type ObservationEnvelope,
 } from "@/observations/queries"
 import type { ObservebaseRequest } from "@/observebase/queries"
 
-import { customAgentQuery, isWholeAgent } from "./queries"
+import { customAgentQuery, isWholeAgent, type CustomAgentView } from "./queries"
 import { useShownObservation } from "./shown-observation"
 import { customAgentLink } from "./state"
 
@@ -62,54 +63,70 @@ function usePropose(runId: string, observationId: string) {
   })
 }
 
-function useProposal(chatId: string, request: ObservebaseRequest) {
-  const { principal } = useRouteContext({ from: "/_authed" })
-  const finding = request.finding ?? null
-  const agentId = request.scope?.custom_agent?.id ?? ""
-  const chat = useQuery(chatQuery(chatId)).data?.chat
-  const ownAnswer =
-    finding !== null &&
-    request.chat_id !== null &&
-    request.requested_by.id === principal.id &&
+function isPrivateChatWith(chat: Chat | undefined, agentId: string): boolean {
+  return (
     chat?.visibility === "private" &&
     chat.subject.kind === "agent" &&
     chat.subject.id === agentId
+  )
+}
+
+function openObservationOf(agent: CustomAgentView): string | null {
+  return isWholeAgent(agent) && agent.deleted_at === undefined
+    ? agent.observation_id
+    : null
+}
+
+function takesAnswer(
+  { observation, permissions }: ObservationEnvelope,
+  finding: Finding,
+  folders: readonly Folder[] | undefined
+): boolean {
+  if (!permissions.comment || finding.observation_id === observation.id) {
+    return false
+  }
+  return (
+    !finding.restricted ||
+    folders?.find(({ id }) => id === observation.folder_id)?.admins_only ===
+      true
+  )
+}
+
+function useAskedAgent(chatId: string, request: ObservebaseRequest) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const agentId = request.scope?.custom_agent?.id ?? ""
+  const chat = useQuery(chatQuery(chatId)).data?.chat
+  const ownAnswer =
+    request.finding != null &&
+    request.requested_by.id === principal.id &&
+    request.chat_id !== null &&
+    isPrivateChatWith(chat, agentId)
   const agent = useQuery({
     ...customAgentQuery(agentId),
     enabled: ownAnswer,
   }).data
-  const observationId =
-    agent !== undefined && isWholeAgent(agent) && agent.deleted_at === undefined
-      ? agent.observation_id
-      : null
+  if (!ownAnswer || agent === undefined) return null
+  const observationId = openObservationOf(agent)
+  return observationId === null ? null : { agent, observationId }
+}
+
+function useProposal(chatId: string, request: ObservebaseRequest) {
+  const finding = request.finding ?? null
+  const asked = useAskedAgent(chatId, request)
   const page = useQuery({
-    ...observationQuery(observationId ?? ""),
-    enabled: ownAnswer && observationId !== null,
+    ...observationQuery(asked?.observationId ?? ""),
+    enabled: asked !== null,
   }).data
-  const restricted = finding?.restricted === true
   const folders = useQuery({
     ...foldersQuery(),
-    enabled: ownAnswer && restricted,
+    enabled: asked !== null && finding?.restricted === true,
   }).data
-  if (
-    !ownAnswer ||
-    agent === undefined ||
-    observationId === null ||
-    page === undefined
-  ) {
-    return null
-  }
+  if (finding === null || asked === null || page === undefined) return null
   const block = page.observation.blocks?.find(
     ({ kind, run_id }) => kind === "run" && run_id === request.id
   )
-  const takesAnswer =
-    page.permissions.comment &&
-    finding.observation_id !== observationId &&
-    (!restricted ||
-      folders?.find(({ id }) => id === page.observation.folder_id)
-        ?.admins_only === true)
-  if (block === undefined && !takesAnswer) return null
-  return { agent, observationId, finding, block }
+  if (block === undefined && !takesAnswer(page, finding, folders)) return null
+  return { ...asked, finding, block }
 }
 
 function ProposeForm({

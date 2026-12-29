@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import type { FeedKeeper } from "@/lib/feed-place"
 import { holdsChat, runningOwnTurnId } from "@/observebase/conversation"
-import { SendQueuedNowButton } from "@/observebase/request-actions"
 
 import { ArchivedNote } from "./archived-note"
 import { ChatMessageRow } from "./chat-message-row"
@@ -303,11 +302,7 @@ export function ConversationBody({
                 chatId={chatId}
                 queued={queued}
                 onHandBack={(text) => reuse.current?.(text)}
-                sendNow={
-                  running === undefined ? undefined : (
-                    <SendQueuedNowButton requestId={running} />
-                  )
-                }
+                runningId={running}
               />
             )}
           </div>

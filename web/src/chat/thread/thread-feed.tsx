@@ -38,7 +38,6 @@ import {
   messageActionsClass,
 } from "../message-action-class"
 import { RunMessageActions } from "../run-message-actions"
-import { SendQueuedNowButton } from "@/observebase/request-actions"
 import { ChatMessageRow } from "../chat-message-row"
 import { QueuedTurnRow } from "../queued-row"
 import type { QueuedTurn } from "../queued-turn"
@@ -478,11 +477,7 @@ export function ThreadFeed({
           chatId={chatId}
           queued={queued}
           onHandBack={onHandBack}
-          sendNow={
-            running === undefined ? null : (
-              <SendQueuedNowButton requestId={running} />
-            )
-          }
+          runningId={running}
         />
       )}
     </div>

@@ -47,7 +47,15 @@ function activeOf(workspaces: MemberWorkspace[] | undefined) {
   return (workspaces ?? []).filter((each) => each.state === "active")
 }
 
-export function ConsentPage({ requestId }: { requestId: string }) {
+function onlySlug(choices: MemberWorkspace[]): string | null {
+  return choices.length === 1 ? (choices[0]?.slug ?? null) : null
+}
+
+function workspaceName(choices: MemberWorkspace[], slug: string): string {
+  return choices.find((each) => each.slug === slug)?.name ?? slug
+}
+
+function useWorkspaceRequest(requestId: string) {
   const asked = useConnectionRequest(requestId)
   const mode = useWorkspaceMode()
   const named = asked.data?.workspace ?? null
@@ -55,14 +63,39 @@ export function ConsentPage({ requestId }: { requestId: string }) {
   const workspaces = useMyWorkspaces(mode.data === "multi")
   const choices = activeOf(workspaces.data)
   const [picked, setPicked] = useState<string | null>(null)
-  const only = choices.length === 1 ? (choices[0]?.slug ?? null) : null
-  const chosen = named ?? (picks ? (picked ?? only) : null)
+  const chosen = named ?? (picks ? (picked ?? onlySlug(choices)) : null)
   const request = useConnectionRequest(requestId, chosen)
+  const loads = [asked, mode, request, ...(picks ? [workspaces] : [])]
+  const workspace: WorkspaceChoice =
+    named === null
+      ? picks
+        ? { choices, chosen, onPick: setPicked }
+        : null
+      : { named: workspaceName(choices, named) }
+  return {
+    request: request.data ?? asked.data,
+    workspace,
+    chosen,
+    failed: loads.find((each) => each.isError),
+    waiting: mode.isPending || (picks && workspaces.isPending),
+  }
+}
+
+export function ConsentPage({ requestId }: { requestId: string }) {
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center p-6">
+      <div className="w-full max-w-[480px] rounded-card border bg-background p-6">
+        <Connection requestId={requestId} />
+      </div>
+    </main>
+  )
+}
+
+function Connection({ requestId }: { requestId: string }) {
+  const { request, workspace, chosen, failed, waiting } =
+    useWorkspaceRequest(requestId)
   const answer = useAnswerConnection(requestId)
   const [unopenable, setUnopenable] = useState(false)
-  const loads = [asked, mode, request, ...(picks ? [workspaces] : [])]
-  const failed = loads.find((each) => each.isError)
-  const shown = request.data ?? asked.data
 
   function respond(choice: Answer) {
     setUnopenable(false)
@@ -78,49 +111,33 @@ export function ConsentPage({ requestId }: { requestId: string }) {
     )
   }
 
+  if (isOtherBrowser(failed?.error) || isOtherBrowser(answer.error)) {
+    return <OtherBrowser />
+  }
+  if (isGone(failed?.error) || isGone(answer.error)) return <Gone />
+  if (failed) {
+    return (
+      <LoadProblem
+        title={couldNotLoad("this request")}
+        detail={loadProblemText(failed.error)}
+        retrying={failed.isFetching}
+        onRetry={() => void failed.refetch()}
+      />
+    )
+  }
+  if (request === undefined || waiting) return <Pending />
   return (
-    <main className="flex flex-1 flex-col items-center justify-center p-6">
-      <div className="w-full max-w-[480px] rounded-card border bg-background p-6">
-        {isOtherBrowser(failed?.error) || isOtherBrowser(answer.error) ? (
-          <OtherBrowser />
-        ) : isGone(failed?.error) || isGone(answer.error) ? (
-          <Gone />
-        ) : failed ? (
-          <LoadProblem
-            title={couldNotLoad("this request")}
-            detail={loadProblemText(failed.error)}
-            retrying={failed.isFetching}
-            onRetry={() => void failed.refetch()}
-          />
-        ) : shown === undefined ||
-          mode.isPending ||
-          (picks && workspaces.isPending) ? (
-          <Pending />
-        ) : (
-          <Consent
-            request={shown}
-            workspace={
-              picks
-                ? { choices, chosen, onPick: setPicked }
-                : named === null
-                  ? null
-                  : {
-                      named:
-                        choices.find((each) => each.slug === named)?.name ??
-                        named,
-                    }
-            }
-            busy={answer.isPending || answer.isSuccess}
-            answered={
-              answer.isSuccess && !unopenable ? answer.variables.answer : null
-            }
-            problem={unopenable ? unopenableText : null}
-            error={answer.error}
-            onAnswer={respond}
-          />
-        )}
-      </div>
-    </main>
+    <Consent
+      request={request}
+      workspace={workspace}
+      busy={answer.isPending || answer.isSuccess}
+      answered={
+        answer.isSuccess && !unopenable ? answer.variables.answer : null
+      }
+      problem={unopenable ? unopenableText : null}
+      error={answer.error}
+      onAnswer={respond}
+    />
   )
 }
 

@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { screen } from "@testing-library/react"
-import { expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 import { renderAuthed } from "@/test/authed-render"
+import { fakeServer } from "@/test/fake-server"
 
 import { QueuedTurnRow } from "./queued-row"
 
@@ -14,6 +15,21 @@ const queued = fixture(componentSchemas.QueuedTurn, {
   kind: "ask",
   state: "waiting",
   context: [],
+})
+
+const running = {
+  request: fixture(componentSchemas.AgentRequest, {
+    id: "r1",
+    state: "running",
+    can_cancel: true,
+  }),
+}
+
+beforeEach(() => {
+  fakeServer({
+    "GET /runs/r1": () => running,
+    "POST /runs/r1/cancel": () => running,
+  })
 })
 
 function Row({ onHandBack }: { onHandBack: (text: string) => void }) {
@@ -26,7 +42,7 @@ function Row({ onHandBack }: { onHandBack: (text: string) => void }) {
           chatId="c1"
           queued={queued}
           onHandBack={onHandBack}
-          sendNow={<button>Send now</button>}
+          runningId="r1"
         />
       ) : null}
     </>

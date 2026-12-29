@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate } from "@tanstack/react-router"
 
@@ -51,43 +51,24 @@ type BodyProps = {
   onApplying?: (applying: boolean) => void
 }
 
-export function ModifyBody({
+function useAgentChanges({
   agent,
   session,
-  variant,
-  intent,
-  initialText,
-  onTextChange,
   onApplied,
   onApplying,
-}: BodyProps) {
+}: Pick<BodyProps, "agent" | "session" | "onApplied" | "onApplying">) {
   const queryClient = useQueryClient()
   const apply = useApplyCustomAgentDraft(agent.id)
   const editDraft = useEditCustomAgentDraft()
-  const narrow = useNarrow()
   const [applyProblem, setApplyProblem] = useState<string | null>(null)
   const [composerFocus, setComposerFocus] = useState(0)
-  const redraftButton = useRef<HTMLButtonElement>(null)
-  const { turns, latest } = session
-
-  useEffect(() => {
-    if (session.stale) redraftButton.current?.focus()
-  }, [session.stale])
-
-  const started = useRef(false)
-  useEffect(() => {
-    if (intent === undefined || started.current) return
-    started.current = true
-    void session.start()
-  }, [intent, session])
-
-  useEffect(() => {
-    onApplying?.(apply.isPending)
-  }, [apply.isPending, onApplying])
+  const { latest } = session
 
   function applyDraft(draft: CustomAgentDraft) {
     setApplyProblem(null)
+    onApplying?.(true)
     apply.mutate(draft, {
+      onSettled: () => onApplying?.(false),
       onSuccess: (saved) => {
         session.saved()
         onApplied(saved)
@@ -136,36 +117,76 @@ export function ModifyBody({
     }
   }
 
+  return {
+    apply: applyDraft,
+    applying: apply.isPending,
+    edit,
+    editing: editDraft.isPending,
+    redraft,
+    composerFocus,
+    problem: applyProblem,
+    clearProblem: () => setApplyProblem(null),
+  }
+}
+
+function openingOf(intent: ModifyIntent | undefined): {
+  opening?: { trigger: number }
+} {
+  const trigger = intent?.trigger ?? null
+  return trigger === null ? {} : { opening: { trigger } }
+}
+
+function StaleNotice({
+  agentName,
+  pending,
+  onRedraft,
+}: {
+  agentName: string
+  pending: boolean
+  onRedraft: () => void
+}) {
+  const redraftButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => redraftButton.current?.focus(), [])
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        <p>{agentName} changed after this draft was made.</p>
+        <Button
+          ref={redraftButton}
+          variant="outline"
+          size="sm"
+          className="text-foreground"
+          disabled={pending}
+          onClick={() => onRedraft()}
+        >
+          Draft again
+        </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function ModifyColumn({
+  agentName,
+  session,
+  onPage,
+  byHand,
+  onRedraft,
+  children,
+}: {
+  agentName: string
+  session: DescribeSession
+  onPage: boolean
+  byHand: boolean
+  onRedraft: () => void
+  children: ReactNode
+}) {
+  const { turns, latest } = session
   const empty =
     latest === null && !session.pending && !session.restoring && !session.stale
-
-  const hosted = variant === "page" && !narrow
-  const card =
-    latest === null || latest.change === undefined ? null : (
-      <ChangeCard
-        agentName={agent.name}
-        draft={latest}
-        change={latest.change}
-        drafting={session.pending || editDraft.isPending}
-        applying={apply.isPending}
-        stale={session.stale}
-        problem={applyProblem}
-        headless={hosted}
-        {...(intent === undefined || intent.trigger === null
-          ? {}
-          : { opening: { trigger: intent.trigger } })}
-        onEdit={edit}
-        onApply={() => applyDraft(latest)}
-        onDiscard={() => {
-          setApplyProblem(null)
-          session.discard()
-        }}
-      />
-    )
-
-  const column = (
+  return (
     <>
-      {empty && variant === "page" ? (
+      {empty && onPage ? (
         <h2 className="pt-[38px] text-[28px] font-semibold tracking-[-0.01em] narrow:pt-3 narrow:text-[24px]">
           What should change?
         </h2>
@@ -180,24 +201,14 @@ export function ModifyBody({
       ))}
       {session.resumed === null ? null : <Request text={session.resumed} />}
       {session.stale ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            <p>{agent.name} changed after this draft was made.</p>
-            <Button
-              ref={redraftButton}
-              variant="outline"
-              size="sm"
-              className="text-foreground"
-              disabled={session.pending}
-              onClick={() => void redraft()}
-            >
-              Draft again
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <StaleNotice
+          agentName={agentName}
+          pending={session.pending}
+          onRedraft={onRedraft}
+        />
       ) : null}
-      {hosted ? null : card}
-      {empty && intent === undefined ? (
+      {children}
+      {empty && byHand ? (
         <div>
           <Button variant="outline" onClick={() => void session.start()}>
             Edit by hand
@@ -214,19 +225,80 @@ export function ModifyBody({
       )}
     </>
   )
+}
+
+export function ModifyBody({
+  agent,
+  session,
+  variant,
+  intent,
+  initialText,
+  onTextChange,
+  onApplied,
+  onApplying,
+}: BodyProps) {
+  const changes = useAgentChanges({
+    agent,
+    session,
+    onApplied,
+    ...(onApplying === undefined ? {} : { onApplying }),
+  })
+  const narrow = useNarrow()
+  const { latest } = session
+
+  const started = useRef(false)
+  useEffect(() => {
+    if (intent === undefined || started.current) return
+    started.current = true
+    void session.start()
+  }, [intent, session])
+
+  const hosted = variant === "page" && !narrow
+  const card =
+    latest === null || latest.change === undefined ? null : (
+      <ChangeCard
+        agentName={agent.name}
+        draft={latest}
+        change={latest.change}
+        drafting={session.pending || changes.editing}
+        applying={changes.applying}
+        stale={session.stale}
+        problem={changes.problem}
+        headless={hosted}
+        {...openingOf(intent)}
+        onEdit={changes.edit}
+        onApply={() => changes.apply(latest)}
+        onDiscard={() => {
+          changes.clearProblem()
+          session.discard()
+        }}
+      />
+    )
+
+  const column = (
+    <ModifyColumn
+      agentName={agent.name}
+      session={session}
+      onPage={variant === "page"}
+      byHand={intent === undefined}
+      onRedraft={() => void changes.redraft()}
+    >
+      {hosted ? null : card}
+    </ModifyColumn>
+  )
   const composer = (
     <DescribeComposer
       revising={latest !== null}
       changing
-      pending={session.pending || apply.isPending}
+      pending={session.pending || changes.applying}
       problem={session.problem}
-      focusToken={composerFocus}
+      focusToken={changes.composerFocus}
       {...(initialText === undefined ? {} : { initialText })}
       {...(onTextChange === undefined ? {} : { onTextChange })}
       onSend={(request) => {
-        setApplyProblem(null)
+        changes.clearProblem()
         return session.stale
-          ? redraft(request).then((outcome) => outcome !== "failed")
+          ? changes.redraft(request).then((outcome) => outcome !== "failed")
           : session.ask(request)
       }}
     />

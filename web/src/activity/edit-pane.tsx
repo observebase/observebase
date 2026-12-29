@@ -123,6 +123,39 @@ function EditorSkeleton() {
   )
 }
 
+function usePanelWhileDirty(current: Panel | undefined, dirty: boolean) {
+  const [retained, setRetained] = useState<Panel | undefined>()
+  if (current && current !== retained) setRetained(current)
+  return current ?? (dirty ? retained : undefined)
+}
+
+function useReadOnly(stale: boolean, dirty: boolean): boolean {
+  const [readOnly, setReadOnly] = useState(stale)
+  if (readOnly !== stale && !(stale && dirty)) setReadOnly(stale)
+  return readOnly
+}
+
+function DraftNotes({ dashboardId }: { dashboardId: string }) {
+  const deletedBy = useDeletedBy(dashboardId)
+  const editNote = useLatestEditNote(dashboardId)
+  return (
+    <>
+      {deletedBy === undefined ? null : (
+        <Alert variant="destructive" className="mx-4 mt-3 w-auto">
+          <AlertDescription>
+            {deletedText(deletedBy)} Your draft stays here until you close the
+            editor, but it cannot be saved. Copy what you need from the JSON
+            view.
+          </AlertDescription>
+        </Alert>
+      )}
+      {editNote === null ? null : (
+        <RoleNote className="mx-4 mt-3 items-start">{editNote}</RoleNote>
+      )}
+    </>
+  )
+}
+
 export function EditPane({
   dashboardId,
   spec,
@@ -205,7 +238,6 @@ export function EditPane({
   const deletedBy = useDeletedBy(dashboardId)
   const permissions = useLatestPermissions(dashboardId)
   const provisioned = useLatestProvisioned(dashboardId)
-  const editNote = useLatestEditNote(dashboardId)
   const patch = usePatchPanels(dashboardId)
 
   useEffect(
@@ -217,13 +249,8 @@ export function EditPane({
   )
 
   const current = findPanel(editorSpec, panelId)?.panel
-  const [retained, setRetained] = useState<Panel | undefined>()
-  if (current && current !== retained) setRetained(current)
-  const panel = current ?? (dirty ? retained : undefined)
-
-  const stale = pinned && version !== latestVersion
-  const [readOnly, setReadOnly] = useState(stale)
-  if (readOnly !== stale && !(stale && dirty)) setReadOnly(stale)
+  const panel = usePanelWhileDirty(current, dirty)
+  const readOnly = useReadOnly(pinned && version !== latestVersion, dirty)
 
   useImperativeHandle(
     guardRef,
@@ -345,18 +372,7 @@ export function EditPane({
         onClose={() => leave("close")}
         closeLabel="Close panel"
       />
-      {deletedBy === undefined ? null : (
-        <Alert variant="destructive" className="mx-4 mt-3 w-auto">
-          <AlertDescription>
-            {deletedText(deletedBy)} Your draft stays here until you close the
-            editor, but it cannot be saved. Copy what you need from the JSON
-            view.
-          </AlertDescription>
-        </Alert>
-      )}
-      {editNote === null ? null : (
-        <RoleNote className="mx-4 mt-3 items-start">{editNote}</RoleNote>
-      )}
+      <DraftNotes dashboardId={dashboardId} />
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       {dialog}
     </div>

@@ -7,6 +7,7 @@ import { unwrap } from "@/api/errors"
 import { newsKeys } from "@/api/keys"
 import { RelativeTime } from "@/components/relative-time"
 
+import { withUniqueKeys } from "../frames"
 import { errorMessage, PanelErrorState } from "../panel-error"
 import { PanelSkeleton } from "../panel-skeleton"
 import type { StaticPanelRenderer } from "../types"
@@ -72,44 +73,45 @@ const NewsPanel: StaticPanelRenderer = ({ panel }) => {
       data-news
       className="m-0 size-full list-none overflow-auto p-0 pb-2 text-xs"
     >
-      {items.map((item, index) => {
-        const href = newsHref(item.link)
-        return (
-          <li
-            key={`${index}-${item.link ?? item.title}`}
-            className="flex min-w-0 flex-col gap-0.5 px-3 py-1.5"
-          >
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              {href === null ? (
-                <span className="font-medium wrap-anywhere">{item.title}</span>
-              ) : (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className={`${linkClass} text-13 no-underline`}
-                >
-                  {item.title}
-                  <ExternalLinkIcon
-                    aria-hidden="true"
-                    className="ml-0.5 inline size-3 align-baseline"
-                  />
-                </a>
+      {withUniqueKeys(items, (item) => item.link ?? item.title).map(
+        ({ key, item }) => {
+          const href = newsHref(item.link)
+          return (
+            <li key={key} className="flex min-w-0 flex-col gap-0.5 px-3 py-1.5">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                {href === null ? (
+                  <span className="font-medium wrap-anywhere">
+                    {item.title}
+                  </span>
+                ) : (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className={`${linkClass} text-13 no-underline`}
+                  >
+                    {item.title}
+                    <ExternalLinkIcon
+                      aria-hidden="true"
+                      className="ml-0.5 inline size-3 align-baseline"
+                    />
+                  </a>
+                )}
+                {item.published === null ? null : (
+                  <span className="text-muted-foreground">
+                    <RelativeTime iso={item.published} />
+                  </span>
+                )}
+              </div>
+              {item.summary === "" ? null : (
+                <p className="m-0 line-clamp-2 text-muted-foreground">
+                  {item.summary}
+                </p>
               )}
-              {item.published === null ? null : (
-                <span className="text-muted-foreground">
-                  <RelativeTime iso={item.published} />
-                </span>
-              )}
-            </div>
-            {item.summary === "" ? null : (
-              <p className="m-0 line-clamp-2 text-muted-foreground">
-                {item.summary}
-              </p>
-            )}
-          </li>
-        )
-      })}
+            </li>
+          )
+        }
+      )}
     </ul>
   )
 }

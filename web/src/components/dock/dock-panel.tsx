@@ -1,8 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -14,24 +12,11 @@ import { useViewportWidth } from "@/activity/activity-store"
 import { closeInboxIfOpen, useInboxPanelOpen } from "@/inbox/inbox-panel-store"
 import { cn } from "@/lib/utils"
 
-import { clampWidth, isNarrow } from "./card-width"
+import { isNarrow } from "./card-width"
 import { panelLeft, panelShown } from "./open-panels"
-import {
-  claimRoom,
-  claimRoomFirst,
-  mostWidth,
-  releaseRoom,
-  sharedWidths,
-  useRoomClaims,
-} from "./panel-room"
-import {
-  dashboardColumnMin,
-  sizeBounds,
-  useAreaWidth,
-  usePanelWidth,
-  type PanelSize,
-} from "./panel-width"
+import type { PanelSize } from "./panel-width"
 import { ResizeHandle } from "./resize-handle"
+import { useDockRoom } from "./use-dock-room"
 
 type DockStacking = boolean | "container" | "sheet" | "beside" | "screen"
 
@@ -71,6 +56,74 @@ const traceOrder = "order-5"
 const besideMainChatOrder =
   "order-4 [body:has(aside[data-conversation]:not([hidden]))_&]:order-1"
 
+function dockMode(stacked: DockStacking, narrow: boolean) {
+  if (stacked === "screen") return "screen"
+  if (narrow || stacked === "sheet") return "sheet"
+  if (stacked === "container" || stacked === "beside") return stacked
+  return stacked ? "stacked" : "docked"
+}
+
+function frameLook(
+  mode: keyof typeof modeClass,
+  peek: boolean,
+  isConversation: boolean,
+  isTrace: boolean
+) {
+  return {
+    "data-sheet": mode === "sheet" ? "" : undefined,
+    "data-peek": mode === "sheet" && peek ? "" : undefined,
+    "data-conversation": isConversation ? "" : undefined,
+    "data-drops": mode === "container" ? "" : undefined,
+    className: cn(
+      "group/dock",
+      frameClass,
+      modeClass[mode],
+      isConversation
+        ? conversationOrder
+        : mode === "container" && besideMainChatOrder,
+      isTrace && traceOrder
+    ),
+  }
+}
+
+function useInboxClosesFor(panelKey: string, shown: boolean) {
+  const unmounting = useRef(false)
+  useEffect(() => {
+    unmounting.current = false
+    return () => {
+      unmounting.current = true
+    }
+  }, [])
+  useEffect(() => {
+    if (!shown) return
+    if (panelShown(panelKey)) closeInboxIfOpen()
+    return () => panelLeft(panelKey, unmounting.current)
+  }, [shown, panelKey])
+}
+
+function SheetGrab({
+  peek,
+  onToggle,
+}: {
+  peek: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="dock-grab"
+      aria-label={peek ? "Expand panel" : "Collapse panel"}
+      onClick={onToggle}
+      className="grid h-5 w-full flex-none cursor-pointer place-items-center rounded-t-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      <span
+        aria-hidden="true"
+        className="h-1 w-9 rounded-sm bg-muted-foreground/45"
+      />
+    </button>
+  )
+}
+
 export function DockPanel({
   panelKey,
   labelledBy,
@@ -85,19 +138,7 @@ export function DockPanel({
   children,
 }: Props) {
   const yieldsToInbox = useInboxPanelOpen() && !isInbox
-  const shown = !hidden && !isInbox
-  const unmounting = useRef(false)
-  useEffect(() => {
-    unmounting.current = false
-    return () => {
-      unmounting.current = true
-    }
-  }, [])
-  useEffect(() => {
-    if (!shown) return
-    if (panelShown(panelKey)) closeInboxIfOpen()
-    return () => panelLeft(panelKey, unmounting.current)
-  }, [shown, panelKey])
+  useInboxClosesFor(panelKey, !hidden && !isInbox)
   const [frame, setFrame] = useState<HTMLElement | null>(null)
   const attach = useCallback(
     (node: HTMLElement | null) => {
@@ -108,58 +149,18 @@ export function DockPanel({
     [ref]
   )
   const viewport = useViewportWidth()
-  const narrow = isNarrow(viewport)
   const [peek, setPeek] = useState(false)
-  const mode =
-    stacked === "screen"
-      ? "screen"
-      : narrow || stacked === "sheet"
-        ? "sheet"
-        : stacked === "container" || stacked === "beside"
-          ? stacked
-          : stacked
-            ? "stacked"
-            : "docked"
+  const mode = dockMode(stacked, isNarrow(viewport))
   const resizable =
     mode === "docked" || mode === "container" || mode === "beside"
 
-  const roomId = useId()
-  const area = useAreaWidth(frame)
-  const claims = useRoomClaims()
-  const claimsRoom = resizable && !hidden && !yieldsToInbox
-  const sharesRoom = claimsRoom && claims.some(({ id }) => id !== roomId)
-  const alone = sizeBounds(
+  const { width, bounds, others, resize, storageKey } = useDockRoom({
+    frame,
     size,
-    area,
-    stacked === "container" || stacked === "beside" ? dashboardColumnMin : 0
-  )
-  const bounds = sharesRoom
-    ? {
-        ...alone,
-        max: Math.max(
-          alone.min,
-          Math.min(alone.max, mostWidth(area, claims, roomId))
-        ),
-      }
-    : alone
-  const remembered = usePanelWidth(size.kind, bounds)
-  const wanted = clampWidth(remembered.width, bounds, viewport)
-  const widths = sharedWidths(area, claims)
-  const width = sharesRoom ? (widths.get(roomId) ?? wanted) : wanted
-  const others = sharesRoom
-    ? [...widths].reduce(
-        (total, [id, other]) => (id === roomId ? total : total + other),
-        0
-      )
-    : 0
-  useLayoutEffect(() => {
-    if (claimsRoom)
-      claimRoom({ id: roomId, min: bounds.min, wanted, kind: size.kind })
-  }, [claimsRoom, roomId, bounds.min, wanted, size.kind])
-  useLayoutEffect(() => {
-    if (!claimsRoom) return
-    return () => releaseRoom(roomId)
-  }, [claimsRoom, roomId])
+    viewport,
+    besideDashboard: stacked === "container" || stacked === "beside",
+    claimsRoom: resizable && !hidden && !yieldsToInbox,
+  })
 
   return (
     <aside
@@ -168,44 +169,21 @@ export function DockPanel({
       hidden={hidden || yieldsToInbox}
       aria-labelledby={labelledBy}
       onKeyDown={onKeyDown}
-      data-sheet={mode === "sheet" ? "" : undefined}
-      data-peek={mode === "sheet" && peek ? "" : undefined}
-      data-conversation={isConversation ? "" : undefined}
-      data-drops={mode === "container" ? "" : undefined}
+      {...frameLook(mode, peek, isConversation, size.kind === "run")}
       style={{ "--dock-w": `${width}px`, "--dock-others": `${others}px` }}
-      className={cn(
-        "group/dock",
-        frameClass,
-        modeClass[mode],
-        isConversation
-          ? conversationOrder
-          : mode === "container" && besideMainChatOrder,
-        size.kind === "run" && traceOrder
-      )}
     >
       {mode === "sheet" ? (
-        <button
-          type="button"
-          data-slot="dock-grab"
-          aria-label={peek ? "Expand panel" : "Collapse panel"}
-          onClick={() => setPeek((current) => !current)}
-          className="grid h-5 w-full flex-none cursor-pointer place-items-center rounded-t-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        >
-          <span
-            aria-hidden="true"
-            className="h-1 w-9 rounded-sm bg-muted-foreground/45"
-          />
-        </button>
+        <SheetGrab
+          peek={peek}
+          onToggle={() => setPeek((current) => !current)}
+        />
       ) : null}
       {resizable ? (
         <ResizeHandle
           width={width}
           bounds={bounds}
-          onChange={(next) => {
-            claimRoomFirst(roomId)
-            remembered.setWidth(next)
-          }}
-          storageKey={remembered.storageKey}
+          onChange={resize}
+          storageKey={storageKey}
           label={`Resize ${size.name}`}
           className={mode === "container" ? "@max-[1000px]:hidden" : undefined}
         />

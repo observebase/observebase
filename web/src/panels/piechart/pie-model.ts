@@ -66,8 +66,8 @@ const legendColumnOrder: readonly LegendColumn[] = ["value", "percent"]
 const noneHidden: ReadonlySet<string> = new Set()
 
 function chosen<T extends string>(order: readonly T[], value: unknown): T[] {
-  const items: unknown[] = Array.isArray(value) ? value : []
-  return order.filter((id) => items.includes(id))
+  const items = new Set<unknown>(Array.isArray(value) ? value : [])
+  return order.filter((id) => items.has(id))
 }
 
 function size(value: unknown): number | undefined {

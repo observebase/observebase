@@ -94,7 +94,8 @@ export function prepareTimeSeries(
   const series = frames.filter(hasSeries)
   const [head, ...tail] = series
   if (head === undefined) return frames.map(copyFrame)
-  const rest = frames.filter((frame) => !series.includes(frame)).map(copyFrame)
+  const prepared = new Set(series)
+  const rest = frames.filter((frame) => !prepared.has(frame)).map(copyFrame)
   switch (format) {
     case "wide":
       return [...joinByField(series, { mode: "outer" }), ...rest]

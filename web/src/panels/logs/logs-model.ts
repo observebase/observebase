@@ -7,7 +7,7 @@ import {
   type PreparedField,
   type PreparedFrame,
 } from "../transforms"
-import { rowCount } from "../transforms/names"
+import { fieldsByName, rowCount } from "../transforms/names"
 import { isRecord } from "@/lib/parse"
 import { flag, oneOf, optionalOneOf, wireText } from "../display-read"
 
@@ -141,9 +141,12 @@ type Columns = {
   severityNumber: PreparedField | undefined
 }
 
+type LineField = { name: string; field: PreparedField | undefined }
+
 type Located = {
   frame: PreparedFrame
   columns: Columns
+  line: readonly LineField[]
   row: number
   time: number | null
 }
@@ -167,6 +170,15 @@ function columnsOf(frame: PreparedFrame): Columns {
     level,
     severityNumber: named(frame, severityNumberNames),
   }
+}
+
+function lineFieldsOf(
+  frame: PreparedFrame,
+  names: readonly string[] | undefined
+): LineField[] {
+  if (!names?.length) return []
+  const byName = fieldsByName(frame)
+  return names.map((name) => ({ name, field: byName.get(name) }))
 }
 
 function timeOf(value: unknown): number | null {
@@ -214,13 +226,12 @@ function messageOf(
 function lineText(
   frame: PreparedFrame,
   row: number,
-  names: readonly string[],
+  line: readonly LineField[],
   fields: FieldResolver,
   zone: string | undefined
 ): string {
   const parts: string[] = []
-  for (const name of names) {
-    const field = frame.fields.find((candidate) => candidate.name === name)
+  for (const { name, field } of line) {
     const value = field?.values[row]
     const text = field
       ? value === null || value === undefined
@@ -412,11 +423,13 @@ export function logsModel(
   const located: Located[] = []
   for (const frame of frames) {
     const columns = columnsOf(frame)
+    const line = lineFieldsOf(frame, display.lineFields)
     const count = rowCount(frame)
     for (let row = 0; row < count; row++) {
       located.push({
         frame,
         columns,
+        line,
         row,
         time: timeOf(columns.time?.values[row]),
       })
@@ -428,12 +441,10 @@ export function logsModel(
   const deduplicating = display.dedup !== "none"
   const drafted = deduplicating
     ? deduplicate(
-        located.map((item) => entryOf(item, fields, display.lineFields, zone)),
+        located.map((item) => entryOf(item, fields, zone)),
         display.dedup
       )
-    : located
-        .slice(0, maxEntries)
-        .map((item) => entryOf(item, fields, display.lineFields, zone))
+    : located.slice(0, maxEntries).map((item) => entryOf(item, fields, zone))
   const total = deduplicating ? drafted.length : located.length
   const shown = drafted.slice(0, maxEntries)
 
@@ -486,14 +497,14 @@ type Drafted = {
 function entryOf(
   item: Located,
   fields: FieldResolver,
-  lineFields: readonly string[] | undefined,
   zone: string | undefined
 ): Drafted {
   return {
     item,
-    message: lineFields?.length
-      ? lineText(item.frame, item.row, lineFields, fields, zone)
-      : messageOf(item.frame, item.columns.message, item.row, fields),
+    message:
+      item.line.length > 0
+        ? lineText(item.frame, item.row, item.line, fields, zone)
+        : messageOf(item.frame, item.columns.message, item.row, fields),
     labels: item.frame.labels ?? {},
     repeats: 1,
   }

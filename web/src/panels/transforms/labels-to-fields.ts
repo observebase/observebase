@@ -16,9 +16,9 @@ function shownLabels(
   include: readonly string[] | undefined
 ): string[] {
   const keys = labelKeys(frame)
-  return include === undefined
-    ? keys
-    : include.filter((key) => keys.includes(key))
+  if (include === undefined) return keys
+  const present = new Set(keys)
+  return include.filter((key) => present.has(key))
 }
 
 function asColumns(

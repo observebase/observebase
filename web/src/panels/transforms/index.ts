@@ -137,7 +137,8 @@ function applyScoped(
   if (queries === undefined) {
     return applyTransform(frames, transform, vars, gazetteers)
   }
-  const selected = frames.filter((frame) => queries.includes(frame.ref))
+  const refs = new Set(queries)
+  const selected = frames.filter((frame) => refs.has(frame.ref))
   if (selected.length === 0) return frames.map(copyFrame)
   const chosen = new Set(selected)
   const transformed = applyTransform(selected, transform, vars, gazetteers)

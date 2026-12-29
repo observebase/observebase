@@ -12,6 +12,7 @@ import { anchorProps, NewTabMark } from "@/dashboards/dashboard-links"
 import { cn } from "@/lib/utils"
 
 import type { ResolvedLink } from "../field-config"
+import { withUniqueKeys } from "../frames"
 import { ActionMenuItems } from "./action-menu-items"
 import type { FieldAction } from "./field-actions"
 
@@ -53,16 +54,18 @@ export function LinksMenu({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-max">
-        {links.map((link, index) => (
-          <DropdownMenuItem
-            key={`${index}:${link.href}`}
-            render={<a {...anchorProps(link)} />}
-            className="justify-between gap-3"
-          >
-            {link.title}
-            {link.newTab ? <NewTabMark /> : null}
-          </DropdownMenuItem>
-        ))}
+        {withUniqueKeys(links, (link) => link.href).map(
+          ({ key, item: link }) => (
+            <DropdownMenuItem
+              key={key}
+              render={<a {...anchorProps(link)} />}
+              className="justify-between gap-3"
+            >
+              {link.title}
+              {link.newTab ? <NewTabMark /> : null}
+            </DropdownMenuItem>
+          )
+        )}
         {links.length > 0 && actions.length > 0 ? (
           <DropdownMenuSeparator />
         ) : null}

@@ -249,11 +249,12 @@ function yFields(
   mapping: SeriesMapping,
   excluded: readonly (PreparedField | undefined)[]
 ): PreparedField[] {
+  const used = new Set(excluded)
   const test = mapping.y === undefined ? null : nameTest(mapping.y)
   return frame.fields.filter(
     (field) =>
       field.type === "number" &&
-      !excluded.includes(field) &&
+      !used.has(field) &&
       (test === null || test(field.name) || test(seriesName(frame, field)))
   )
 }

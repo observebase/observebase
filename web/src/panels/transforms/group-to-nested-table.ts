@@ -18,11 +18,12 @@ function nestedFrame(
   keys: PreparedField[],
   rows: number[]
 ): PreparedFrame {
+  const grouped = new Set(keys)
   return {
     ref: frame.ref,
     ...frameName(frame),
     fields: frame.fields
-      .filter((field) => !keys.includes(field))
+      .filter((field) => !grouped.has(field))
       .map((field) => ({
         ...field,
         values: rows.map((row) => cell(field, row)),

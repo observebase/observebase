@@ -78,7 +78,7 @@ export function DescribeComposer({
   const queryClient = useQueryClient()
   const agent = useAgentInfo()
   const [text, setText] = useState(initialText)
-  const history = useRecall("prompts", text, setText)
+  const history = useRecall("prompts", text, changeText)
   const [unreachable, setUnreachable] = useState(false)
   const gate = deliveryGate(
     {
@@ -105,10 +105,6 @@ export function DescribeComposer({
     if (focusToken > 0) field.current?.focus()
   }, [focusToken])
 
-  useEffect(() => {
-    onTextChange?.(text)
-  }, [text, onTextChange])
-
   if (gate.kind === "no-model") return <NoAgentNote />
 
   async function send() {
@@ -123,9 +119,14 @@ export function DescribeComposer({
     setUnreachable(false)
     if (await onSend(text)) {
       history.record(text)
-      setText("")
+      changeText("")
     }
     field.current?.focus()
+  }
+
+  function changeText(next: string) {
+    setText(next)
+    onTextChange?.(next)
   }
 
   function onKeyDown(event: FieldKeyEvent) {
@@ -159,7 +160,7 @@ export function DescribeComposer({
           readOnly={pending}
           enterKeyHint={coarse ? "enter" : "send"}
           onChange={(value) => {
-            setText(value)
+            changeText(value)
             history.stopBrowsing()
           }}
           onClick={history.stopBrowsing}

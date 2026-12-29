@@ -335,7 +335,7 @@ export function useDashboardEvents(
       }
       checkedSinceReady = true
       void checkDashboard().then((dashboard) => {
-        if (dashboard === "kept") void recover()
+        if (dashboard === "kept" && !disposed) void recover()
       })
     }
 

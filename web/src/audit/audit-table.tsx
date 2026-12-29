@@ -1,4 +1,10 @@
-import { useMemo, useRef, type ReactElement } from "react"
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useRef,
+  type ReactElement,
+} from "react"
 
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { RelativeTime } from "@/components/relative-time"
@@ -19,6 +25,28 @@ function wrapped(text: string) {
   return text === "" ? null : <span className="py-2 wrap-anywhere">{text}</span>
 }
 
+const SelectEvent = createContext<(id: string) => void>(() => {})
+
+function EventButton({
+  event,
+  selected,
+}: {
+  event: AuditEvent
+  selected: boolean
+}) {
+  const select = useContext(SelectEvent)
+  return (
+    <button
+      type="button"
+      aria-current={selected ? "true" : undefined}
+      className="min-w-0 truncate rounded-control text-left font-mono text-xs outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={() => select(event.id)}
+    >
+      {event.action}
+    </button>
+  )
+}
+
 function auditColumns(
   selected: string | null,
   beside: boolean
@@ -30,14 +58,7 @@ function auditColumns(
       minWidth: 160,
       flex: 1.4,
       cell: (event) => (
-        <button
-          type="button"
-          aria-current={event.id === selected ? "true" : undefined}
-          data-event-id={event.id}
-          className="min-w-0 truncate rounded-control text-left font-mono text-xs outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {event.action}
-        </button>
+        <EventButton event={event} selected={event.id === selected} />
       ),
     },
     {
@@ -121,28 +142,19 @@ export function AuditTable({
     [selected, panelOpen, detailBeside]
   )
   return (
-    <div
-      ref={container}
-      onClick={(click) => {
-        const id =
-          click.target instanceof Element
-            ? click.target
-                .closest("[data-event-id]")
-                ?.getAttribute("data-event-id")
-            : undefined
-        if (id != null) onSelect(id)
-      }}
-    >
-      <DataGrid
-        label="Audit events"
-        rows={events}
-        columns={columns}
-        rowId={eventId}
-        highlightedRowId={selected}
-        revealRowId={selected}
-        keepScrollOnPrepend
-        pager={pager}
-      />
+    <div ref={container}>
+      <SelectEvent value={onSelect}>
+        <DataGrid
+          label="Audit events"
+          rows={events}
+          columns={columns}
+          rowId={eventId}
+          highlightedRowId={selected}
+          revealRowId={selected}
+          keepScrollOnPrepend
+          pager={pager}
+        />
+      </SelectEvent>
     </div>
   )
 }

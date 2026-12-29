@@ -30,12 +30,11 @@ function useColoredParts(
   useEffect(() => {
     if (language === null) return
     let current = true
-    void import("./code-colors").then(
-      ({ coloredParts }) => {
+    void import("./code-colors")
+      .then(({ coloredParts }) => {
         if (current) setColored({ code, parts: coloredParts(code, language) })
-      },
-      () => undefined
-    )
+      })
+      .catch(() => {})
     return () => {
       current = false
     }

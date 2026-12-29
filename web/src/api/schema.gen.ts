@@ -8184,7 +8184,6 @@ export interface components {
             redacted: boolean;
             continues_id: string | null;
             continue_note: string | null;
-            extra_calls: number;
             continued_by: string | null;
             retried_by: string | null;
             proposal_id: string | null;
@@ -8527,7 +8526,6 @@ export interface components {
         };
         ContinueRunRequest: {
             note?: string | null;
-            extra_calls?: number;
         };
         ResumeRunRequest: {
             note?: string | null;
@@ -8822,8 +8820,8 @@ export interface components {
             model: string | null;
             effort: string | null;
             activation: "manual";
-            cost_cap_usd: number;
-            monthly_cap_usd: number;
+            cost_cap_usd: number | null;
+            monthly_cap_usd: number | null;
             spent_this_month_usd: number;
             state: "active" | "paused" | "paused_budget" | "paused_admin" | "stopped_lost_access" | "unreachable";
             state_reason: "builtin_agent_off" | null;
@@ -8901,8 +8899,8 @@ export interface components {
             tell_team_ids: string[];
             model: string | null;
             effort: string | null;
-            cost_cap_usd: number;
-            monthly_cap_usd: number;
+            cost_cap_usd: number | null;
+            monthly_cap_usd: number | null;
             a2a: components["schemas"]["CustomAgentA2A"];
             triggers: {
                 id: string;
@@ -8952,8 +8950,8 @@ export interface components {
             tell_team_ids?: string[];
             model?: string;
             effort?: string;
-            cost_cap_usd?: number;
-            monthly_cap_usd?: number;
+            cost_cap_usd?: number | null;
+            monthly_cap_usd?: number | null;
             triggers?: components["schemas"]["CreateCustomAgentTriggerRequest"][];
             build_new?: boolean;
             draft_run_id?: string;
@@ -8968,8 +8966,8 @@ export interface components {
             tell_team_ids?: string[];
             model?: string;
             effort?: string;
-            cost_cap_usd?: number;
-            monthly_cap_usd?: number;
+            cost_cap_usd?: number | null;
+            monthly_cap_usd?: number | null;
             card_url?: string;
             auth_kind?: "bearer" | "api_key" | "oauth2_client_credentials" | "";
             secret?: string;
@@ -9103,7 +9101,7 @@ export interface components {
         BacktestDraftCustomAgentTriggerRequest: {
             trigger: components["schemas"]["CreateCustomAgentTriggerRequest"];
             datasource_uids?: string[];
-            cost_cap_usd?: number;
+            cost_cap_usd?: number | null;
         };
         UpdateCustomAgentTriggerRequest: {
             event?: components["schemas"]["CustomAgentEventFilter"];
@@ -9126,7 +9124,7 @@ export interface components {
             }[];
             threshold: number | null;
             estimated_spend_usd: number | null;
-            upper_bound_spend_usd: number;
+            upper_bound_spend_usd: number | null;
         };
         ServiceOwner: {
             kind: "user" | "user_group";
@@ -10144,8 +10142,8 @@ export interface components {
             model?: string;
             effort?: string;
             triggers?: components["schemas"]["CreateCustomAgentTriggerRequest"][];
-            cost_cap_usd?: number;
-            monthly_cap_usd?: number;
+            cost_cap_usd?: number | null;
+            monthly_cap_usd?: number | null;
         };
         CustomAgentChangeRow: {
             field: "name" | "instructions" | "reads" | "tools" | "tell" | "model" | "budget" | "trigger";
@@ -10186,8 +10184,8 @@ export interface components {
             model: string | null;
             effort: string | null;
             triggers: components["schemas"]["CreateCustomAgentTriggerRequest"][];
-            cost_cap_usd: number;
-            monthly_cap_usd: number;
+            cost_cap_usd: number | null;
+            monthly_cap_usd: number | null;
             acts_as: {
                 kind: string;
                 id: string;

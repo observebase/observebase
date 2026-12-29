@@ -40,7 +40,7 @@ const (
 	descCreateCustomAgent = "Save an agent that watches part of your data. It runs when someone calls run_custom_agent or presses Run now, and when one of its triggers fires. This key owns it. Saving makes its one observation, where its findings land. tools lists what its runs may call besides save_answer, note_hypotheses, list_more_tools, react, unreact and whats_changed: read tools such as query_range or log_patterns, each of which you may call yourself. An empty datasource_uids and folder_ids leave a run free to read all you can read. Pass triggers to save its event, rule and schedule triggers in the same step, all or nothing. Returns the agent with its observation_id."
 	descUpdateCustomAgent = "Change a custom agent: every field you send replaces the saved value whole (tools and the scope lists replace all their entries, so send every one to keep), and an empty model or effort clears it. Needs the agent's owner as an Editor, or an Admin. Returns the agent."
 	descPauseCustomAgent  = "Pause an active custom agent so Run now is refused and a run already waiting for it ends as failed. Needs the agent's owner or an Admin."
-	descResumeCustomAgent = "Resume a paused custom agent, or one stopped because its owner lost access once the owner can read its scope again. A paused_budget agent runs again when the month turns or its monthly_cap_usd is raised, and a paused_admin agent when an Admin resumes them all, so this is refused for both. Needs the agent's owner as an Editor, or an Admin."
+	descResumeCustomAgent = "Resume a paused custom agent, or one stopped because its owner lost access once the owner can read its scope again. A paused_budget agent runs again when the month turns or its monthly_cap_usd is raised or turned off, and a paused_admin agent when an Admin resumes them all, so this is refused for both. Needs the agent's owner as an Editor, or an Admin."
 	descRunCustomAgent    = "Run a custom agent now: starts an investigation as its owner with its instructions, scope, tool list, model and effort, and its finding lands in the agent's observation. Needs the agent's owner as an Editor, or an Admin, and the agent active and under its monthly budget; otherwise it says why and starts nothing. Returns the run's id, the chat_id of the agent's shared chat, which is read only, and the thread_id the run answers in; read it with get_run. To ask the agent a question instead, use open_chat and post_message. Needs a model set up on the server."
 
 	descListAgentVersions = "List the changes made to a custom agent's definition (instructions, scope, tools, who is told, model, budget, triggers added or removed), newest first. Each has its version number, who made it and when, the fields that changed and the full definition before and after; version 1 is the agent as created, with no before. Pausing, resuming and switching a trigger are not versions. Page with next_cursor; total_count is how many there are. A version too long for one answer keeps only the changed fields in before and after, and then a clipped instructions with truncated true; the custom-agents versions route of the API has the full text. Needs the agent's owner, an Admin or a key that can view the agent's observation."
@@ -56,8 +56,8 @@ const (
 		`"tell_team_ids":{"type":"array","maxItems":20,"items":{"type":"string","format":"uuid"},"description":"User groups whose members are told in the same way."},` +
 		`"model":{"type":"string","description":"A model{from_list_models}. Empty on an update clears it."},` +
 		`"effort":{"type":"string","description":"An effort that model takes. Empty on an update clears it."},` +
-		`"cost_cap_usd":{"type":"number","exclusiveMinimum":0,"maximum":10000,"description":"The most one run may cost in US dollars. Default 1. It may not exceed monthly_cap_usd."},` +
-		`"monthly_cap_usd":{"type":"number","exclusiveMinimum":0,"maximum":100000,"description":"The most its runs may cost in a calendar month (UTC) in US dollars. Default 50. At the limit the agent is paused_budget until the month turns or you raise this."}`
+		`"cost_cap_usd":{"type":["number","null"],"exclusiveMinimum":0,"maximum":10000,"description":"The most one run may cost in US dollars. Null, the default, for no limit. It may not exceed monthly_cap_usd."},` +
+		`"monthly_cap_usd":{"type":["number","null"],"exclusiveMinimum":0,"maximum":100000,"description":"What its runs may cost in a calendar month (UTC) in US dollars. Default 50, null for no budget. Once it is spent the agent is paused_budget and starts no run until the month turns or you raise this; a run that has started finishes."}`
 
 	schemaCreateCustomAgent = `{"type":"object","properties":{` + propAgentFields + `,` +
 		`"triggers":{"type":"array","maxItems":20,"items":` + schemaTriggerItem + `,"description":"Triggers saved with the agent in one step: all or nothing. Each is checked like create_agent_trigger, and on a server with a real model provider each starts paused."},` +
@@ -92,17 +92,17 @@ func (r *Registry) customAgentEntries() []entry {
 }
 
 type customAgentFields struct {
-	Name           *string   `json:"name"`
-	Instructions   *string   `json:"instructions"`
-	DatasourceUIDs *[]string `json:"datasource_uids"`
-	FolderIDs      *[]string `json:"folder_ids"`
-	Tools          *[]string `json:"tools"`
-	TellUserIDs    *[]string `json:"tell_user_ids"`
-	TellTeamIDs    *[]string `json:"tell_team_ids"`
-	Model          *string   `json:"model"`
-	Effort         *string   `json:"effort"`
-	CostCapUSD     *float64  `json:"cost_cap_usd"`
-	MonthlyCapUSD  *float64  `json:"monthly_cap_usd"`
+	Name           *string      `json:"name"`
+	Instructions   *string      `json:"instructions"`
+	DatasourceUIDs *[]string    `json:"datasource_uids"`
+	FolderIDs      *[]string    `json:"folder_ids"`
+	Tools          *[]string    `json:"tools"`
+	TellUserIDs    *[]string    `json:"tell_user_ids"`
+	TellTeamIDs    *[]string    `json:"tell_team_ids"`
+	Model          *string      `json:"model"`
+	Effort         *string      `json:"effort"`
+	CostCapUSD     studio.Limit `json:"cost_cap_usd"`
+	MonthlyCapUSD  studio.Limit `json:"monthly_cap_usd"`
 }
 
 type createCustomAgentInput struct {

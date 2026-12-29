@@ -13,7 +13,6 @@ import { minute, parseTime } from "./time"
 
 export type Mode = "off" | "enforce"
 
-export const maxFacts = 400
 export const maxValues = 2000
 export const maxValuesOfRead = 500
 export const maxNameBytes = 64
@@ -526,8 +525,5 @@ export function addFact(r: GroundingRecord, f: Omit<Fact, "id">): string {
   r.nextFact++
   const id = `f${r.nextFact}`
   r.facts.push({ id, ...f })
-  if (r.facts.length > maxFacts) {
-    r.facts.splice(0, r.facts.length - maxFacts)
-  }
   return id
 }

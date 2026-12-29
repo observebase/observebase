@@ -11,10 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const (
-	maxScopeNames = 20
-	maxExtraCalls = 20
-)
+const maxScopeNames = 20
 
 type scopeFlags struct {
 	datasources []string
@@ -297,7 +294,7 @@ func (a *app) concludeCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "conclude <run-id>",
 		Short: "Ask an investigation to save its answer now",
-		Long:  "conclude asks a running investigation of yours to stop exploring and save its answer now, with the evidence it already read.\nThe run keeps running and ends as any run does, usually within seconds; nothing is canceled and nothing it read is lost.\nAn investigation that failed at its call budget (call_ceiling, model_call_limit or budget_exhausted) concludes in a new run that keeps what it read and only saves the answer; conclude prints that run.\nobservebase status --wait follows it to its answer.",
+		Long:  "conclude asks a running investigation of yours to stop exploring and save its answer now, with the evidence it already read.\nThe run keeps running and ends as any run does, usually within seconds; nothing is canceled and nothing it read is lost.\nAn investigation that stopped at a limit (call_ceiling, model_call_limit or budget_exhausted) concludes in a new run that keeps what it read and only saves the answer; conclude prints that run.\nobservebase status --wait follows it to its answer.",
 		Args:  exactArgs(1, "one run id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseID(args[0])
@@ -382,7 +379,7 @@ func ownRunError(err error, id, verb string) error {
 	case api.status == http.StatusForbidden:
 		return fmt.Errorf("only the user who started run %s can %s it", id, verb)
 	case api.status == http.StatusConflict && api.code == "not_concludable":
-		return fmt.Errorf("run %s is not a running investigation or one stopped at its call budget, so it cannot be asked to conclude%s", id, stateAndReason(body.State, body.Reason))
+		return fmt.Errorf("run %s is not a running investigation or one stopped at a limit, so it cannot be asked to conclude%s", id, stateAndReason(body.State, body.Reason))
 	case api.status == http.StatusConflict && api.code == "not_continuable":
 		return fmt.Errorf("run %s cannot be resumed: only an investigation that failed on a model provider error, and that nothing continued or retried yet, can%s", id, stateAndReason(body.State, body.Reason))
 	case api.status == http.StatusConflict && api.code == "invalid_transition":

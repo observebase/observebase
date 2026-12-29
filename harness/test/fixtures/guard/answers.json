@@ -296,7 +296,7 @@
     {
       "name": "the absence send-back lets the next turn read past the limit",
       "source": "absence.go",
-      "start": {"mode":"investigate","agent":{"investigation_calls":6},"window_calls":6},
+      "start": {"mode":"investigate","task":"search","window_calls":6},
       "steps": [
         {"turn":{"saves":1}},
         {"call":{"name":"save_answer","input":{"markdown":"There was no deploy of checkout today."}},"expect":{"verdict":"refuse","message_has":"read it with tag deploy"}},

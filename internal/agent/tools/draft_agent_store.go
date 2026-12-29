@@ -27,15 +27,15 @@ type AgentDraftEdit struct {
 	Model          *string                  `json:"model"`
 	Effort         *string                  `json:"effort"`
 	Triggers       *[]studio.TriggerRequest `json:"triggers"`
-	CostCapUSD     *float64                 `json:"cost_cap_usd"`
-	MonthlyCapUSD  *float64                 `json:"monthly_cap_usd"`
+	CostCapUSD     studio.Limit             `json:"cost_cap_usd"`
+	MonthlyCapUSD  studio.Limit             `json:"monthly_cap_usd"`
 	WindowSeconds  *int64                   `json:"window_seconds"`
 }
 
 func (e AgentDraftEdit) empty() bool {
 	return e.Name == nil && e.Instructions == nil && e.DatasourceUIDs == nil && e.FolderIDs == nil && e.Tools == nil &&
 		e.TellUserIDs == nil && e.TellTeamIDs == nil && e.Model == nil && e.Effort == nil && e.Triggers == nil &&
-		e.CostCapUSD == nil && e.MonthlyCapUSD == nil
+		!e.CostCapUSD.Given && !e.MonthlyCapUSD.Given
 }
 
 func (e AgentDraftEdit) applyTo(d *AgentDraft) {
@@ -76,11 +76,11 @@ func (e AgentDraftEdit) applyTo(d *AgentDraft) {
 			d.Triggers[i] = t
 		}
 	}
-	if e.CostCapUSD != nil {
-		d.CostCapUSD = *e.CostCapUSD
+	if e.CostCapUSD.Given {
+		d.CostCapUSD = e.CostCapUSD
 	}
-	if e.MonthlyCapUSD != nil {
-		d.MonthlyCapUSD = *e.MonthlyCapUSD
+	if e.MonthlyCapUSD.Given {
+		d.MonthlyCapUSD = e.MonthlyCapUSD
 	}
 }
 

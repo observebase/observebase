@@ -260,8 +260,8 @@ func useOf(row dbsqlc.ListAgentsRow) *AgentUseJSON {
 	if row.MonthPriced > 0 || row.MonthUnpriced == 0 {
 		out.MonthCostUSD = &row.MonthCostUsd
 	}
-	if row.Kind == KindCustom || row.Kind == KindA2A {
-		out.MonthlyCapUSD = &row.MonthlyCapUsd
+	if (row.Kind == KindCustom || row.Kind == KindA2A) && row.MonthlyCapUsd.Valid {
+		out.MonthlyCapUSD = &row.MonthlyCapUsd.Float64
 	}
 	return out
 }

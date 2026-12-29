@@ -223,7 +223,7 @@ func cleanConnection(in A2AInput) (connection, error) {
 }
 
 func cleanA2AScope(name string, datasources []string, folderIDs, tellUsers, tellTeams []pgtype.UUID) (checked, error) {
-	out := checked{costCap: DefaultCostCapUSD, monthlyCap: DefaultMonthlyCapUSD}
+	out := a2aLimits()
 	var err error
 	if name != "" {
 		if out.name, err = cleanText("name", name, usertext.Line(MaxNameRunes)); err != nil {
@@ -348,7 +348,7 @@ func (s *Service) A2AAuth(ctx context.Context, row dbsqlc.Agent) (a2a.Auth, erro
 func optionalText(v string) pgtype.Text { return pgtype.Text{String: v, Valid: v != ""} }
 
 func (s *Service) checkNewA2A(ctx context.Context, by auth.Principal, in Input) (checked, connection, fetched, error) {
-	if err := refuseBuiltInFields(in.Instructions != "", len(in.Tools) > 0, in.Model != nil, in.Effort != nil, in.CostCapUSD != nil, in.MonthlyCapUSD != nil); err != nil {
+	if err := refuseBuiltInFields(in.Instructions != "", len(in.Tools) > 0, in.Model != nil, in.Effort != nil, in.CostCapUSD.Given, in.MonthlyCapUSD.Given); err != nil {
 		return checked{}, connection{}, fetched{}, err
 	}
 	conn, err := cleanConnection(*in.A2A)
@@ -400,7 +400,7 @@ func (s *Service) createA2A(ctx context.Context, by auth.Principal, in Input) (A
 	params := dbsqlc.InsertA2AAgentParams{
 		ID: pgtype.UUID{Bytes: uuid.New(), Valid: true}, Name: common.name, OwnerKind: string(by.Kind),
 		DatasourceUids: common.datasources, FolderIds: common.folders, TellUserIds: common.tellUsers, TellTeamIds: common.tellTeams,
-		CostCapUsd: common.costCap, MonthlyCapUsd: common.monthlyCap,
+		CostCapUsd: float(common.costCap), MonthlyCapUsd: float(common.monthlyCap),
 		Role: optionalText(string(conn.role)), WriteMode: optionalText(conn.writeMode), AllowPrivate: conn.allowPrivate, PrivateGranted: conn.granted,
 		CardUrl: optionalText(conn.cardURL), Card: card.card.Raw, Skills: card.skills, Binding: optionalText(string(card.card.Binding)),
 		EndpointUrl: optionalText(card.card.Endpoint), AuthKind: optionalText(string(conn.auth.Kind)),
@@ -463,7 +463,7 @@ type a2aChange struct {
 }
 
 func (s *Service) mergeA2A(ctx context.Context, by auth.Principal, row dbsqlc.Agent, p Patch, prefetched *fetched) (a2aChange, error) {
-	if err := refuseBuiltInFields(p.Instructions != nil, p.Tools != nil, p.Model != nil, p.Effort != nil, p.CostCapUSD != nil, p.MonthlyCapUSD != nil); err != nil {
+	if err := refuseBuiltInFields(p.Instructions != nil, p.Tools != nil, p.Model != nil, p.Effort != nil, p.CostCapUSD.Given, p.MonthlyCapUSD.Given); err != nil {
 		return a2aChange{}, err
 	}
 	in := merge(row, p)
@@ -471,7 +471,7 @@ func (s *Service) mergeA2A(ctx context.Context, by auth.Principal, row dbsqlc.Ag
 	if err != nil {
 		return a2aChange{}, err
 	}
-	common.costCap, common.monthlyCap = row.CostCapUsd, row.MonthlyCapUsd
+	common.costCap, common.monthlyCap = floatPtr(row.CostCapUsd), floatPtr(row.MonthlyCapUsd)
 	out := a2aChange{common: common, conn: storedConnection(row), secret: row.Secret}
 	out.changed = slices.DeleteFunc(common.differences(storedOf(row)), func(f string) bool { return f == "instructions" })
 	out.rescoped = slices.Contains(out.changed, "datasource_uids") || slices.Contains(out.changed, "folder_ids")
@@ -767,7 +767,7 @@ func (s *Service) A2ARunScope(ctx context.Context, by auth.Principal, id pgtype.
 	if !isA2A(row) || permit(by, row, ActionRun) != nil {
 		return revisions.AgentScope{}, false, nil
 	}
-	return agentRunScope(row, row.CostCapUsd), true, nil
+	return agentRunScope(row), true, nil
 }
 
 type A2ACardPreview struct {

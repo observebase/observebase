@@ -28,11 +28,11 @@ func TestAFindingsTextAndWindowsAreCheckedBeforeItIsSaved(t *testing.T) {
 		want     string
 	}{
 		{" ", 0, "markdown is required"},
-		{strings.Repeat("word ", answers.MaxWords), 1, fmt.Sprintf("the finding is %d words and the limit is %d; shorten the text by 34 words, keeping every figure the question asks for", answers.MaxWords, answers.MaxWords-34)},
+		{strings.Repeat("word ", answers.MaxWords), 1, fmt.Sprintf("the finding is %d words and the limit is %d; shorten the text by 35 words, keeping every figure the question asks for", answers.MaxWords, answers.MaxWords-35)},
 		{strings.Repeat("x", answers.MaxMarkdownRunes+1), 0, fmt.Sprintf("markdown must be at most %d characters", answers.MaxMarkdownRunes)},
 		{"a <b>bold</b> claim", 0, "markdown must be plain Markdown without HTML"},
 		{"a\x00b", 0, "markdown must not contain control characters other than line breaks and tabs; remove them"},
-		{"ok", 2, "ok\n\n_Reading stopped early: 2 reads were refused after the run reached its limit of model calls, so the counts above may be partial. Ask again about the part that matters to read it fully._"},
+		{"ok", 2, "ok\n\n_Reading stopped early: 2 reads were refused because the run was to answer with what it had, so the counts above may be partial. Ask again about the part that matters to read it fully._"},
 	} {
 		got, res, ok := findingMarkdown(tc.markdown, tc.refused, nil)
 		if !ok {

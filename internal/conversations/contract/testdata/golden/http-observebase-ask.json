@@ -35,7 +35,6 @@
     "draft": null,
     "effort": null,
     "error": null,
-    "extra_calls": 0,
     "failure_code": null,
     "finding": {
       "actor": {

@@ -42,7 +42,7 @@ var (
 		revisions.FailureNoToolCall, revisions.FailureNoFinding, revisions.FailureRefused, revisions.FailureNoFixture, revisions.FailureInternal,
 		revisions.FailureModelCallLimit,
 	}
-	guardFailures = []revisions.FailureCode{revisions.FailureValidationExhausted, revisions.FailureNoProgress, revisions.FailureRestrictedAnswer, revisions.FailureCallCeiling}
+	guardFailures = []revisions.FailureCode{revisions.FailureValidationExhausted, revisions.FailureNoProgress, revisions.FailureNothingNew, revisions.FailureRestrictedAnswer, revisions.FailureCallCeiling}
 )
 
 type endSpec struct {
@@ -340,7 +340,7 @@ func briefTask(req revisions.Request, mode tools.Mode) brief.Task {
 		Observations: observations,
 		Mode:         mode, Source: req.Source, Prompt: strings.TrimSpace(req.Prompt), PanelID: req.PanelID,
 		From: req.From, To: req.To, ContinueNote: req.ContinueNote, Continues: req.Continues, Attempt: req.Attempt,
-		ExtraCalls: req.ExtraCalls, Investigation: req.Investigation, TimeZone: req.TimeZone, AsOf: req.AsOf,
+		Investigation: req.Investigation, TimeZone: req.TimeZone, AsOf: req.AsOf,
 		Pointer:     brief.Pointer{Anchor: req.Anchor, BlockID: req.BlockID, ObservationID: observationOf(req), ThreadAsk: req.ThreadAsk},
 		Datasources: req.DatasourceUIDs, Services: req.Services, BuildNew: req.BuildNew, KindChanges: req.KindChanges(), Context: req.Context, MayAsk: req.MayAsk,
 	}

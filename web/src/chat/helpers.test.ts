@@ -856,6 +856,14 @@ describe("failure texts", () => {
       },
     ],
     [
+      { code: "nothing_new", steps: 14 },
+      {
+        where:
+          "The run ended because its last reads found nothing new after step 14.",
+        next: "Try again and name the metric, service or table you want.",
+      },
+    ],
+    [
       { code: "call_ceiling" },
       {
         where:

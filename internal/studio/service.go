@@ -167,11 +167,13 @@ func allowedInSomeState(a Action, allowed func(lifecycle.Who) bool) bool {
 	})
 }
 
+const didNotStart = "so this run did not start"
+
 var noRunReasons = map[State]string{
-	StatePaused:            "is paused, so this run did not start",
-	StatePausedBudget:      "has used its monthly budget, so this run did not start; it runs again when the month turns (UTC) or its budget is raised",
-	StateStoppedLostAccess: "is stopped because its owner lost access to part of its scope, so this run did not start",
-	StateUnreachable:       "did not answer at its endpoint, so this run did not start; it runs again once it answers or an Admin resumes it",
+	StatePaused:            "is paused, " + didNotStart,
+	StatePausedBudget:      "has used its monthly budget, " + didNotStart + "; it runs again when the month turns (UTC) or its budget is raised or turned off",
+	StateStoppedLostAccess: "is stopped because its owner lost access to part of its scope, " + didNotStart,
+	StateUnreachable:       "did not answer at its endpoint, " + didNotStart + "; it runs again once it answers or an Admin resumes it",
 }
 
 func needEditor() error {
@@ -246,7 +248,7 @@ func (s *Service) Create(ctx context.Context, by auth.Principal, in Input) (Agen
 	if err != nil {
 		return Agent{}, err
 	}
-	if err := s.checkAll(ctx, by, &checked, true, true, true); err != nil {
+	if err := s.checkAll(ctx, by, &checked, checks{scope: true, tools: true, choice: true, price: true}); err != nil {
 		return Agent{}, err
 	}
 	if err := s.checkTell(ctx, nil, nil, checked); err != nil {
@@ -345,22 +347,26 @@ func (s *Service) insertTriggers(ctx context.Context, q *dbsqlc.Queries, agent d
 	return nil
 }
 
-func (s *Service) checkAll(ctx context.Context, owner auth.Principal, in *checked, scope, tools, choice bool) error {
-	if scope {
+type checks struct{ scope, tools, choice, price bool }
+
+func (s *Service) checkAll(ctx context.Context, owner auth.Principal, in *checked, which checks) error {
+	if which.scope {
 		if err := s.checkScope(ctx, owner, in.datasources, in.folders); err != nil {
 			return err
 		}
 	}
-	if tools {
+	if which.tools {
 		if err := s.checkTools(ctx, owner, in.tools); err != nil {
 			return err
 		}
 	}
-	if !choice {
-		return nil
+	if which.choice {
+		if err := s.checkChoice(ctx, in); err != nil {
+			return err
+		}
 	}
-	if err := s.checkChoice(ctx, in); err != nil {
-		return err
+	if !which.price || !in.limited() {
+		return nil
 	}
 	return s.checkPriced(ctx, in.model)
 }
@@ -567,9 +573,12 @@ func (s *Service) Update(ctx context.Context, by auth.Principal, id pgtype.UUID,
 }
 
 func (s *Service) recheck(ctx context.Context, by auth.Principal, row dbsqlc.Agent, in *checked, changed []string) error {
-	scope := slices.Contains(changed, "datasource_uids") || slices.Contains(changed, "folder_ids")
-	tools := slices.Contains(changed, "tools")
-	choice := slices.Contains(changed, "model") || slices.Contains(changed, "effort")
+	which := checks{
+		scope:  slices.Contains(changed, "datasource_uids") || slices.Contains(changed, "folder_ids"),
+		tools:  slices.Contains(changed, "tools"),
+		choice: slices.Contains(changed, "model") || slices.Contains(changed, "effort"),
+	}
+	which.price = which.choice || !limited(row) && in.limited()
 	if row.Name != in.name {
 		taken, err := s.store.nameTaken(ctx, in.name, row.ID)
 		switch {
@@ -582,7 +591,7 @@ func (s *Service) recheck(ctx context.Context, by auth.Principal, row dbsqlc.Age
 	if err := s.checkTell(ctx, row.TellUserIds, row.TellTeamIds, *in); err != nil {
 		return err
 	}
-	if !scope && !tools && !choice {
+	if which == (checks{}) {
 		return nil
 	}
 	owner, err := s.ownerOf(ctx, by, row)
@@ -592,7 +601,7 @@ func (s *Service) recheck(ctx context.Context, by auth.Principal, row dbsqlc.Age
 	case err != nil:
 		return err
 	}
-	return s.checkAll(ctx, owner, in, scope, tools, choice)
+	return s.checkAll(ctx, owner, in, which)
 }
 
 func (s *Service) rename(ctx context.Context, by auth.Principal, row dbsqlc.Agent) {

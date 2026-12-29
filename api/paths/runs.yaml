@@ -773,7 +773,7 @@ runs-id-conclude:
     description: |-
       For the requester and Superusers. A running investigation stops reading and saves its finding from what it has read; a connected agent can ignore this.
 
-      An investigation that stopped at its call or cost limit concludes in a new run with 5 more model calls, answered with 201. On a private run only the requester can do that.
+      An investigation that stopped at a limit concludes in a new run, answered with 201. On a private run only the requester can do that.
     responses:
       "200":
         description: The running request, with `conclude_requested_at` set.
@@ -899,7 +899,7 @@ runs-id-continue:
     description: |-
       For the requester and Superusers, but not a Superuser on a private run. The new run belongs to the caller, uses the same agent and takes over the build, so the stopped run can no longer be saved. It counts against the limits of `POST /runs`.
 
-      A failed run with an unsaved build can be continued. So can an investigation that stopped at its call or cost limit, with `extra_calls` more model calls. A run with an `as_of` needs the Admin role.
+      A failed run with an unsaved build can be continued. So can an investigation that stopped at a limit. A run with an `as_of` needs the Admin role.
     requestBody:
       required: false
       content:
@@ -919,7 +919,7 @@ runs-id-continue:
             schema:
               $ref: "../openapi.yaml#/components/schemas/AgentRequestEnvelope"
       "400":
-        description: "`invalid_request`: the note breaks a text rule, or `extra_calls` is out of range or sent for a build."
+        description: "`invalid_request`: the note breaks a text rule."
         content:
           application/json:
             schema:

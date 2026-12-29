@@ -31,27 +31,21 @@ func monthStart(now time.Time) time.Time {
 	return time.Date(utc.Year(), utc.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
-const longestRun = 7 * 24 * time.Hour
-
-type spend struct{ spent, held float64 }
-
-func (s *Service) spendOf(ctx context.Context, rows []dbsqlc.Agent) (map[pgtype.UUID]spend, error) {
+func (s *Service) spendOf(ctx context.Context, rows []dbsqlc.Agent) (map[pgtype.UUID]float64, error) {
 	ids := make([]pgtype.UUID, len(rows))
 	for i, row := range rows {
 		ids[i] = row.ID
 	}
-	since := monthStart(s.now())
 	found, err := s.store.db.Queries().CustomAgentSpendSince(ctx, dbsqlc.CustomAgentSpendSinceParams{
-		AgentIds:     ids,
-		Since:        pgtype.Timestamptz{Time: since, Valid: true},
-		CreatedSince: pgtype.Timestamptz{Time: since.Add(-longestRun), Valid: true},
+		AgentIds: ids,
+		Since:    pgtype.Timestamptz{Time: monthStart(s.now()), Valid: true},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sum the month's spend of custom agents: %w", err)
 	}
-	out := make(map[pgtype.UUID]spend, len(found))
+	out := make(map[pgtype.UUID]float64, len(found))
 	for _, f := range found {
-		out[f.AgentID] = spend{spent: f.CostUsd, held: f.HeldUsd}
+		out[f.AgentID] = f.CostUsd
 	}
 	return out, nil
 }
@@ -62,11 +56,15 @@ type budgetMove struct {
 	event  audit.Action
 }
 
-func budgetMoveOf(state State, spent, monthlyCap float64) (budgetMove, bool) {
+func budgetSpent(spent float64, monthlyCap pgtype.Float8) bool {
+	return monthlyCap.Valid && spent >= monthlyCap.Float64
+}
+
+func budgetMoveOf(state State, spent float64, monthlyCap pgtype.Float8) (budgetMove, bool) {
 	switch {
-	case state == StateActive && spent >= monthlyCap:
+	case state == StateActive && budgetSpent(spent, monthlyCap):
 		return budgetMove{ActionBudgetPause, StatePausedBudget, auditPauseBudget}, true
-	case state == StatePausedBudget && spent < monthlyCap:
+	case state == StatePausedBudget && !budgetSpent(spent, monthlyCap):
 		return budgetMove{ActionBudgetResume, StateActive, auditResumeBudget}, true
 	}
 	return budgetMove{}, false
@@ -83,7 +81,7 @@ func (s *Service) settle(ctx context.Context, row dbsqlc.Agent, spent float64) (
 		}
 		return nil
 	}
-	data := map[string]any{"spent_usd": spent, "monthly_cap_usd": row.MonthlyCapUsd}
+	data := map[string]any{"spent_usd": spent, "monthly_cap_usd": floatPtr(row.MonthlyCapUsd)}
 	moved, err := s.store.setState(ctx, row.ID, mv.to, recorded(ctx, mv.event, data), verify)
 	switch {
 	case errors.Is(err, errStateMoved), errors.Is(err, ErrNotFound):
@@ -104,7 +102,7 @@ func (s *Service) resettle(ctx context.Context, row dbsqlc.Agent, changed []stri
 	if err != nil {
 		return row, err
 	}
-	return s.settle(ctx, row, found[row.ID].spent)
+	return s.settle(ctx, row, found[row.ID])
 }
 
 func (s *Service) EnforceBudgets(ctx context.Context) error {
@@ -121,28 +119,27 @@ func (s *Service) EnforceBudgets(ctx context.Context) error {
 	}
 	var errs []error
 	for _, row := range rows {
-		if _, err := s.settle(ctx, row, found[row.ID].spent); err != nil {
+		if _, err := s.settle(ctx, row, found[row.ID]); err != nil {
 			errs = append(errs, fmt.Errorf("custom agent %s: %w", row.ID, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func (s *Service) remainingOf(ctx context.Context, row dbsqlc.Agent) (remaining float64, err error) {
-	found, err := s.spendOf(ctx, []dbsqlc.Agent{row})
-	if err != nil {
-		return 0, err
+func (s *Service) spentBy(ctx context.Context, row dbsqlc.Agent) (float64, error) {
+	if !row.MonthlyCapUsd.Valid {
+		return 0, nil
 	}
-	return row.MonthlyCapUsd - found[row.ID].spent - found[row.ID].held, nil
+	found, err := s.spendOf(ctx, []dbsqlc.Agent{row})
+	return found[row.ID], err
 }
 
 func (s *Service) withinBudget(ctx context.Context, row dbsqlc.Agent) (bool, error) {
-	found, err := s.spendOf(ctx, []dbsqlc.Agent{row})
+	spent, err := s.spentBy(ctx, row)
 	if err != nil {
 		return false, err
 	}
-	spent := found[row.ID].spent
-	if spent < row.MonthlyCapUsd {
+	if !budgetSpent(spent, row.MonthlyCapUsd) {
 		return true, nil
 	}
 	if _, err := s.settle(ctx, row, spent); err != nil {
@@ -152,9 +149,5 @@ func (s *Service) withinBudget(ctx context.Context, row dbsqlc.Agent) (bool, err
 }
 
 func budgetSpentMessage(row dbsqlc.Agent) string {
-	return fmt.Sprintf("%s has used its monthly budget of $%.2f; it runs again when the month turns (UTC) or its budget is raised", row.Name, row.MonthlyCapUsd)
-}
-
-func budgetHeldMessage(row dbsqlc.Agent) string {
-	return fmt.Sprintf("what is left of the monthly budget of $%.2f is held by runs of %s that are still going; try again when they finish", row.MonthlyCapUsd, row.Name)
+	return fmt.Sprintf("%s has used its monthly budget of $%.2f; it runs again when the month turns (UTC) or its budget is raised or turned off", row.Name, row.MonthlyCapUsd.Float64)
 }

@@ -18,7 +18,7 @@ import {
   ConcludeButton,
   ConcludeStoppedButton,
   ContinueBuildButton,
-  MoreCallsButton,
+  ContinueButton,
   RerunControl,
   ResumeButton,
   RunStopButton,
@@ -58,7 +58,7 @@ describe("run controls", () => {
       <>
         <ConcludeButton request={none} />
         <ConcludeStoppedButton request={none} onConcluded={onDone} />
-        <MoreCallsButton request={none} onContinued={onDone} />
+        <ContinueButton request={none} onContinued={onDone} />
         <ResumeButton request={none} onResumed={onDone} />
         <RerunControl request={none} admin onRerun={onDone} />
         <StepRerunButton
@@ -74,7 +74,7 @@ describe("run controls", () => {
           request={run({ kind: "build", allowed_actions: ["conclude"] })}
           onContinued={onDone}
         />
-        <MoreCallsButton
+        <ContinueButton
           request={run({ kind: "build", allowed_actions: ["continue"] })}
           onContinued={onDone}
         />
@@ -116,11 +116,11 @@ describe("run controls", () => {
       ),
     ],
     [
-      "Continue with 20 more calls",
+      "Continue",
       "POST /runs/r1/continue",
       201,
       (onDone: () => void) => (
-        <MoreCallsButton
+        <ContinueButton
           request={run({ allowed_actions: ["continue"] })}
           onContinued={onDone}
         />
@@ -169,19 +169,19 @@ describe("run controls", () => {
     }
   )
 
-  it("asks for twenty more calls when continuing an investigation", async () => {
+  it("continues an investigation without naming a number of calls", async () => {
     const api = fakeApi({ "POST /runs/r1/continue": answer({}, 201) })
     const { user } = await show(
-      <MoreCallsButton
+      <ContinueButton
         request={run({ allowed_actions: ["continue"] })}
         onContinued={vi.fn()}
       />
     )
     await user.click(screen.getByRole("button"))
     await waitFor(() =>
-      expect(api.sent("POST", "/runs/r1/continue")[0]?.body).toEqual({
-        extra_calls: 20,
-      })
+      expect(api.sent("POST", "/runs/r1/continue")).toMatchObject([
+        { body: undefined },
+      ])
     )
   })
 
@@ -208,11 +208,11 @@ describe("run controls", () => {
       />,
     ],
     [
-      "Continue with 20 more calls",
+      "Continue",
       "POST /runs/r1/continue",
       problem(403, "forbidden_role"),
       "Only an Admin can continue a replay.",
-      <MoreCallsButton
+      <ContinueButton
         key="m"
         request={run({ allowed_actions: ["continue"] })}
         onContinued={vi.fn()}

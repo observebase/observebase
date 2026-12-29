@@ -371,7 +371,7 @@ func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principa
 		return Run{}, err
 	}
 	if State(row.State) == StateFailed && SourceOf(row) == SourceInvestigate {
-		return s.continueInvestigation(ctx, row, by, ActionConclude, continuation{conclude: true, extraCalls: ConcludeExtraCalls})
+		return s.continueInvestigation(ctx, row, by, ActionConclude, continuation{conclude: true})
 	}
 	if State(row.State) == StateRunning && row.ConcludeRequestedAt.Valid {
 		return row, nil
@@ -411,22 +411,12 @@ func (s *Service) canceledOrRefused(ctx context.Context, row Run, by auth.Princi
 }
 
 func (s *Service) Continue(ctx context.Context, id pgtype.UUID, by auth.Principal, note string) (Run, error) {
-	return s.ContinueWith(ctx, id, by, note, 0)
-}
-
-func (s *Service) ContinueWith(ctx context.Context, id pgtype.UUID, by auth.Principal, note string, extraCalls int) (Run, error) {
 	row, err := s.controlledRow(ctx, id, by, ActionContinue)
 	if err != nil {
 		return Run{}, err
 	}
 	if SourceOf(row) == SourceInvestigate {
-		if extraCalls <= 0 {
-			extraCalls = MaxExtraCalls
-		}
-		return s.continueInvestigation(ctx, row, by, ActionContinue, continuation{note: note, extraCalls: min(extraCalls, MaxExtraCalls)})
-	}
-	if extraCalls > 0 {
-		return Run{}, ErrExtraCallsNotInvestigation
+		return s.continueInvestigation(ctx, row, by, ActionContinue, continuation{note: note})
 	}
 	return s.continueBuild(ctx, row, by, note)
 }
@@ -520,10 +510,9 @@ func (s *Service) Resume(ctx context.Context, id pgtype.UUID, by auth.Principal,
 }
 
 type continuation struct {
-	from       pgtype.UUID
-	note       string
-	extraCalls int
-	conclude   bool
+	from     pgtype.UUID
+	note     string
+	conclude bool
 }
 
 func (s *Service) continueInvestigation(ctx context.Context, row Run, by auth.Principal, a Action, cont continuation) (Run, error) {
@@ -643,7 +632,6 @@ func (s *Service) resubmit(ctx context.Context, row Run, by auth.Principal, assi
 			RetriesID:        retries,
 			ContinuesID:      cont.from,
 			ContinueNote:     cont.note,
-			ExtraCalls:       cont.extraCalls,
 			Conclude:         cont.conclude,
 
 			Assignee:        assignee,

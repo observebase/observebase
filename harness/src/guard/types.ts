@@ -60,13 +60,6 @@ export type Stop = {
 export type Settled = {
   note?: string
   stop?: Stop
-  growth?: {
-    from: number
-    to: number
-    ceiling: number
-    reads: number
-    hypotheses: string[]
-  }
 }
 
 export type TurnEnd = {
@@ -83,9 +76,6 @@ export type GuardUsage = {
   stalled_turns: number
   one_panel_refusals: number
   repair_rounds: number
-  call_limit?: number
-  call_ceiling?: number
-  calls_used?: number
   stage?: Stage
   focus?: string
   stage_at_save?: Stage

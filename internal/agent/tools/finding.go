@@ -36,7 +36,7 @@ const (
 
 	defaultWindow = time.Hour
 
-	descFindingBase     = "Save your answer and end the run: markdown of at most 400 words answering with the names and numbers that show it, plus, with counts, 1 to 8 evidence panels whose queries return data. Call it once, after checking each evidence query. Open with a plain sentence, no query jargon. Write times in the context's time zone with its label, else in UTC; never mention another product. Give only counts you read; say what you did not check unless the request names a length or a form; before saying a signal is missing, list its metrics scoped to the service; a failed read is not empty. Reads are refused once the run's model-call limit passes without a save, so batch reads and name a refused read in the finding as not read. Cite an observation as a titled /o/<id> link."
+	descFindingBase     = "Save your answer and end the run: markdown of at most 400 words answering with the names and numbers that show it, plus, with counts, 1 to 8 evidence panels whose queries return data. Call it once, after checking each evidence query. Open with a plain sentence, no query jargon. Write times in the context's time zone with its label, else in UTC; never mention another product. Give only counts you read; say what you did not check unless the request names a length or a form; before saying a signal is missing, list its metrics scoped to the service; a failed read is not empty. Batch your reads, and name a refused read in the finding as not read. Cite an observation as a titled /o/<id> link."
 	descFindingAskOn    = " A request on Home to change an existing dashboard is made from its own chat: find it with list_dashboards; when exactly one matches, say so and pass its id as ask_on_dashboard_id, else list the candidates by title."
 	descFindingExisting = " When find_existing listed a dashboard or observation that already covers the request, answer with it instead of building another: pass up to 5 of them as existing."
 	descFindingFields   = " For an investigation also fill causes, onset (absolute time), impact (with numbers), confidence, ruled_out and next_steps, each in one or two sentences, or set no_incident when nothing was wrong; they must agree with the markdown."
@@ -525,7 +525,7 @@ func readsCaveat(refused int) string {
 	if refused == 0 {
 		return ""
 	}
-	return fmt.Sprintf("\n\n_Reading stopped early: %s refused after the run reached its limit of model calls, so the counts above may be partial. Ask again about the part that matters to read it fully._", plural(refused, "read was", "reads were"))
+	return fmt.Sprintf("\n\n_Reading stopped early: %s refused because the run was to answer with what it had, so the counts above may be partial. Ask again about the part that matters to read it fully._", plural(refused, "read was", "reads were"))
 }
 
 var uncheckedReasons = map[string]string{

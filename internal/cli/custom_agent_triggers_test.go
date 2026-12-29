@@ -156,8 +156,8 @@ func TestCustomAgentTriggers(t *testing.T) {
 		{
 			name:  "backtest notes a truncated count and an unknown estimate",
 			args:  []string{"agents", "triggers", "backtest", id1, "--kind", "schedule", "--interval", "60"},
-			calls: []call{{req: "POST custom-agents/" + id1 + "/triggers/backtest", body: `{"kind":"schedule","schedule":{"interval_seconds":60}}`, reply: `{"kind":"event","from":"` + at1 + `","to":"` + at1 + `","matching":1000,"would_wake":9,"truncated":true,"no_data":false,"series":[],"threshold":null,"estimated_spend_usd":null,"upper_bound_spend_usd":2}`}},
-			out:   "matched 1000, would have woken the agent 9 times since 2026-01-02T03:04Z (counted up to the first 1000 events)\nestimated model spend: unknown, the agent has no priced run yet  upper bound: $2.00\n",
+			calls: []call{{req: "POST custom-agents/" + id1 + "/triggers/backtest", body: `{"kind":"schedule","schedule":{"interval_seconds":60}}`, reply: `{"kind":"event","from":"` + at1 + `","to":"` + at1 + `","matching":1000,"would_wake":9,"truncated":true,"no_data":false,"series":[],"threshold":null,"estimated_spend_usd":null,"upper_bound_spend_usd":null}`}},
+			out:   "matched 1000, would have woken the agent 9 times since 2026-01-02T03:04Z (counted up to the first 1000 events)\nestimated model spend: unknown, the agent has no priced run yet  upper bound: no limit\n",
 		},
 	})
 }

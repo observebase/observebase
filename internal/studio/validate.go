@@ -20,8 +20,8 @@ type checked struct {
 	tellTeams    []pgtype.UUID
 	model        *string
 	effort       *string
-	costCap      float64
-	monthlyCap   float64
+	costCap      *float64
+	monthlyCap   *float64
 }
 
 func invalid(format string, args ...any) *InvalidInputError {
@@ -80,24 +80,20 @@ func cleanChoice(raw *string) *string {
 	return &trimmed
 }
 
-func cleanCostCap(raw *float64) (float64, error) {
-	if raw == nil {
-		return DefaultCostCapUSD, nil
+func cleanLimit(field string, usd *float64, most float64) (*float64, error) {
+	if usd != nil && (!(*usd > 0) || *usd > most) {
+		return nil, invalid("%s must be above 0 and at most %g, or null for no limit", field, most)
 	}
-	if !(*raw > 0) || *raw > MaxCostCapUSD {
-		return 0, invalid("cost_cap_usd must be above 0 and at most %g", MaxCostCapUSD)
-	}
-	return *raw, nil
+	return usd, nil
 }
 
-func cleanMonthlyCap(raw *float64) (float64, error) {
-	if raw == nil {
-		return DefaultMonthlyCapUSD, nil
-	}
-	if !(*raw > 0) || *raw > MaxMonthlyCapUSD {
-		return 0, invalid("monthly_cap_usd must be above 0 and at most %g", MaxMonthlyCapUSD)
-	}
-	return *raw, nil
+func cleanCostCap(usd *float64) (*float64, error) {
+	return cleanLimit("cost_cap_usd", usd, MaxCostCapUSD)
+}
+
+func cleanMonthlyCap(raw Limit) (*float64, error) {
+	usual := DefaultMonthlyCapUSD
+	return cleanLimit("monthly_cap_usd", raw.Or(&usual), MaxMonthlyCapUSD)
 }
 
 func clean(in Input) (checked, error) {
@@ -125,13 +121,13 @@ func clean(in Input) (checked, error) {
 		return checked{}, err
 	}
 	out.model, out.effort = cleanChoice(in.Model), cleanChoice(in.Effort)
-	if out.costCap, err = cleanCostCap(in.CostCapUSD); err != nil {
+	if out.costCap, err = cleanCostCap(in.CostCapUSD.USD); err != nil {
 		return checked{}, err
 	}
 	if out.monthlyCap, err = cleanMonthlyCap(in.MonthlyCapUSD); err != nil {
 		return checked{}, err
 	}
-	if out.costCap > out.monthlyCap {
+	if out.costCap != nil && out.monthlyCap != nil && *out.costCap > *out.monthlyCap {
 		return checked{}, invalid("cost_cap_usd cannot be above monthly_cap_usd")
 	}
 	return out, nil

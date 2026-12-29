@@ -51,30 +51,31 @@ export function sameKeys(a: readonly string[], b: readonly string[]): boolean {
 const maxCostCapUsd = 10000
 const maxMonthlyCapUsd = 100000
 
-function amountOf(text: string, most: number): number | null {
+function limitOf(text: string, most: number): number | null | undefined {
+  if (text.trim() === "") return null
   const value = Number(text)
-  const valid =
-    text.trim() !== "" && Number.isFinite(value) && value > 0 && value <= most
-  return valid ? value : null
+  return Number.isFinite(value) && value > 0 && value <= most
+    ? value
+    : undefined
 }
 
 export function budgetEdit(
   perRun: string,
   perMonth: string
 ): { edit: EditCustomAgentDraft } | { problem: string } {
-  const run = amountOf(perRun, maxCostCapUsd)
-  if (run === null) {
+  const run = limitOf(perRun, maxCostCapUsd)
+  if (run === undefined) {
     return {
-      problem: `The budget per run is more than $0 and at most $${maxCostCapUsd}.`,
+      problem: `The budget per run is more than $0 and at most $${maxCostCapUsd}. Leave it empty for no limit.`,
     }
   }
-  const month = amountOf(perMonth, maxMonthlyCapUsd)
-  if (month === null) {
+  const month = limitOf(perMonth, maxMonthlyCapUsd)
+  if (month === undefined) {
     return {
-      problem: `The budget per month is more than $0 and at most $${maxMonthlyCapUsd}.`,
+      problem: `The budget per month is more than $0 and at most $${maxMonthlyCapUsd}. Leave it empty for no limit.`,
     }
   }
-  if (run > month) {
+  if (run !== null && month !== null && run > month) {
     return {
       problem: "The budget per run cannot be more than the budget per month.",
     }

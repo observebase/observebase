@@ -62,8 +62,6 @@ import {
 import { ResolveManyDialog } from "./resolve-many-dialog"
 import { plainTitle } from "@/comments/plain-title"
 
-export type { ObservationStateFilter } from "./list-view"
-
 type Props = {
   view: ObservationListView
   creating: boolean

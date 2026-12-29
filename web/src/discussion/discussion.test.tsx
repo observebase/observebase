@@ -15,8 +15,10 @@ import { observerActor, runQuestion } from "@/test/run-question"
 
 import { Discussion, DiscussionFeed } from "./discussion"
 import {
+  askedTitle,
   discussionEntries,
   discussionModel,
+  firstReplyLine,
   foldPageEdits,
   messageVerb,
   quotedText,
@@ -192,6 +194,10 @@ describe("discussion model", () => {
     ).toBe("hi @Ada look")
   })
 
+  it("names a thread by the question, without the agent it asks", () => {
+    expect(askedTitle("Is it slow? @observer\nMore")).toBe("Is it slow?")
+  })
+
   it("orders changes before messages at the same moment", () => {
     const entries = discussionEntries(
       [
@@ -339,6 +345,9 @@ describe("Discussion", () => {
     const list = await screen.findByRole("list", { name: "Discussion" })
     expect(within(list).getByText("Latency is up")).toBeInTheDocument()
     expect(within(list).getByText("Latency @Ada")).toBeInTheDocument()
+    expect(
+      within(list).getByText("Latency is up").closest("li")
+    ).toHaveAttribute("data-shown-thread", "m1")
     expect(within(list).getByText("replied to Grace")).toBeInTheDocument()
     expect(within(list).getAllByText("edited")).toHaveLength(2)
     await user.click(within(list).getByRole("button", { name: "Show Latency" }))
@@ -551,7 +560,53 @@ describe("Discussion", () => {
       renderAuthed(<DiscussionFeed target={target} emptyText="Nothing yet" />)
       expect(await screen.findByText("Read the error logs")).toBeVisible()
       expect(screen.getByText("Triage")).toBeVisible()
-      expect(screen.getByRole("link", { name: "View the run" })).toBeVisible()
+    })
+
+    it("answers at once with the line of the thread a run works in", async () => {
+      serveApi({
+        "GET /threads": {
+          threads: [thread({ id: "m5" })],
+          messages: [
+            message({
+              id: "m5",
+              thread_id: "m5",
+              body: "Why the 5xx?",
+              run: { id: "r1", status: "running", assigned_kind: "builtin" },
+            }),
+          ],
+          can_comment: true,
+          next_cursor: null,
+        },
+        "GET /mentionables": { users: [], agents: [] },
+        "GET /runs/r1": {
+          request: fixture(componentSchemas.AgentRequest, {
+            id: "r1",
+            state: "running",
+            status: "running",
+          }),
+        },
+      })
+      const onOpen = vi.fn()
+      const { user } = renderAuthed(
+        <DiscussionFeed
+          target={target}
+          emptyText="Nothing yet"
+          blocks={{
+            items: [],
+            onShow: () => {},
+            thread: { onOpen, onHover: () => {} },
+          }}
+        />
+      )
+      expect(
+        await screen.findByText(/I'm working on this in a thread/)
+      ).toBeVisible()
+      const line = screen.getByRole("button", {
+        name: "Open thread: Why the 5xx?",
+      })
+      expect(line).toHaveAccessibleDescription("Working")
+      await user.click(line)
+      expect(onOpen).toHaveBeenCalledWith("m5")
     })
 
     it("offers to retry a failed answer and links to its run", async () => {
@@ -1293,7 +1348,6 @@ describe("Discussion", () => {
         <DiscussionFeed target={dashboardTarget} emptyText="Nothing yet" />
       )
       expect(await screen.findByText("Thinking")).toBeInTheDocument()
-      expect(screen.getByText("Asked Observer")).toBeVisible()
       ended = true
       await act(() => vi.advanceTimersByTimeAsync(10_000))
       await waitFor(() => expect(screen.queryByText("Thinking")).toBeNull())
@@ -1354,4 +1408,24 @@ describe("Discussion", () => {
       expect(reply.closest("li")).toHaveAttribute("aria-current", "true")
     })
   })
+})
+
+it.each([
+  ["Answered.", "Payment waited for the bank."],
+  ["Agreed, widening", "Agreed, widening"],
+])("names a thread whose reply says %s by %s", (body, line) => {
+  const reply = message({
+    id: "m2",
+    thread_id: "m1",
+    body,
+    answer: {
+      finding: fixture(componentSchemas.Finding, {
+        markdown: "Payment waited for the **bank**.\n\n- Read 12 traces.",
+      }),
+      can_save: false,
+      run: null,
+    },
+  })
+  const entry = { thread: thread({ id: "m1" }), messages: [reply] }
+  expect(firstReplyLine([entry], "m1")).toBe(line)
 })

@@ -39,6 +39,7 @@ type chatMessageJSON struct {
 	Thread    *chatMessageThreadJSON  `json:"thread"`
 	Threads   []chatThreadRunJSON     `json:"threads"`
 	Result    *threadResultRef        `json:"result"`
+	Opens     *string                 `json:"opens_thread"`
 	Reactions []reactionJSON          `json:"reactions"`
 	Question  *revisions.QuestionView `json:"question"`
 }
@@ -132,7 +133,7 @@ func NewChatMessagesJSON(p ChatMessagesPage) any {
 	for _, m := range p.Messages {
 		j := chatMessageJSON{
 			ID: m.ID, ChatID: m.ChatID, Kind: m.Kind, Body: m.Body, Actor: m.Author.JSON(), CreatedAt: httpapi.FormatTime(m.CreatedAt),
-			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
+			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Opens: m.Opens, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
 		}
 		if a := m.Automated; a != nil {
 			j.Automated = &automatedRunJSON{Trigger: a.Trigger, State: httpapi.OptionalString(a.State), ResultHidden: a.ResultHidden}

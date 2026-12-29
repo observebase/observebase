@@ -7,6 +7,15 @@ Call it alone, as your first call, when one of these is what the request asks fo
 - `build`: make a new dashboard, a chart or an overview that is to be kept, such as "build a dashboard for checkout" or "checkout health by service, last hour".
 - `revise`: add, change, move, rename or remove something on the dashboard this chat is about, such as "add a p99 panel", "make this a bar chart" or "split errors by route".
 
+Its `message` is your reply in the chat, and the user reads it before anything else.
+Say in one or two sentences that you are starting a thread, what it is to find out or make, and what you will look at first, such as "I'm starting a thread to check why checkout errors rose after 14:00. I'll compare error rates by service, then follow the failing traces."
+Name what the request is about, and promise nothing that you do not know yet.
+Its `title` names the job in three to eight words, such as "Checkout errors since 14:00", and never repeats the request.
+
+`change_kind` opens one thread for one job, so its `message` never promises a second one.
+When the request asks for two or more jobs that do not need each other's results, and `start_threads` is one of your tools, call `start_threads` instead, with one thread for each job.
+A list of symptoms that may share one cause is one job.
+
 In every other case do not call it, and do the request as this run.
 A question whose answer is a value, a list, a count, a definition or an explanation of a panel or a query stays a question, even about errors or latency.
 A request for a new dashboard, a chart or an overview is a build and never an investigation, even when it names health, errors or a service.

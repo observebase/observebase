@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { asksPerson, carrying, conversationToKeep, resumed } from "./asking"
 import { callableFromCode, codeModeIn, withCodeTool } from "./code/mode"
 import { log, type Fields } from "./log"
-import { type Made, madeAnswer, madeBy } from "./made"
+import { type Made, madeAnswer, madeBy, onlyStartedThreads } from "./made"
 import {
   type ClaimApi,
   type RunTools,
@@ -749,7 +749,7 @@ class RunLoop {
     reason: BriefReason,
     failure: FailureCode
   ): Promise<TurnStep> {
-    if (!this.answerNudged) {
+    if (!this.answerNudged && !onlyStartedThreads(this.made)) {
       this.answerNudged = true
       return this.compaction(reason, undefined)
     }

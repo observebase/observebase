@@ -62,7 +62,7 @@
       "services": [],
       "source": "investigate",
       "starts_threads": false,
-      "thread_context": "Other threads in this chat:\n- @observer what changed in checkout today? [succeeded, observation] - Nothing changed today (thread 11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa)\n\nEarlier in this chat (oldest first):\n\n[11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa] Observer: No version or datasource changed today.",
+      "thread_context": "Other threads in this chat:\n- @observer what changed in checkout today? [succeeded, observation] - Nothing changed today (thread 11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa, run b0161a08-7d31-418b-889e-36bd2e0d8d55)\n\nEarlier in this chat (oldest first):\n\n[11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa] Observer: No version or datasource changed today.",
       "time_zone": null,
       "to": null,
       "zone": null
@@ -106,6 +106,7 @@
             {
               "leading_cause": "",
               "result_kind": "observation",
+              "run_id": "b0161a08-7d31-418b-889e-36bd2e0d8d55",
               "state": "succeeded",
               "text": "@observer what changed in checkout today?",
               "thread_id": "11d1b6b9-e0ea-468e-8eb3-4f7b41f750aa",

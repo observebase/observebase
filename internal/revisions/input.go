@@ -41,6 +41,7 @@ type Input struct {
 	ThreadMessageID      pgtype.UUID
 	Retry                bool
 	AgentID              pgtype.UUID
+	ReplyThreadTitle     pgtype.Text
 }
 
 type inputWindow struct {
@@ -69,6 +70,8 @@ type inputWire struct {
 	ThreadMessageID string          `json:"thread_message_id,omitempty"`
 	Retry           bool            `json:"retry,omitempty"`
 	AgentID         string          `json:"agent_id,omitempty"`
+
+	ReplyThreadTitle string `json:"reply_thread_title,omitempty"`
 }
 
 func (in Input) MarshalJSON() ([]byte, error) {
@@ -76,7 +79,7 @@ func (in Input) MarshalJSON() ([]byte, error) {
 		Prompt: in.Prompt, Origin: in.Origin.String, OriginClient: in.OriginClient.String, TimeZone: in.TimeZone.String,
 		Scope: in.Scope, Context: in.Context, PanelID: in.PanelID.String, Anchor: in.Anchor,
 		ContinueNote: in.ContinueNote.String, BuildNew: in.BuildNew, KindOpen: in.KindOpen,
-		Retry: in.Retry,
+		Retry: in.Retry, ReplyThreadTitle: in.ReplyThreadTitle.String,
 	}
 	if in.AsOf.Valid {
 		wire.AsOf = &in.AsOf.Time
@@ -117,7 +120,7 @@ func (in *Input) UnmarshalJSON(raw []byte) error {
 		Prompt: wire.Prompt, Origin: text(wire.Origin), OriginClient: text(wire.OriginClient), TimeZone: text(wire.TimeZone),
 		Scope: present(wire.Scope), Context: present(wire.Context), PanelID: text(wire.PanelID), Anchor: present(wire.Anchor),
 		ContinueNote: text(wire.ContinueNote), BuildNew: wire.BuildNew, KindOpen: wire.KindOpen,
-		Retry: wire.Retry,
+		Retry: wire.Retry, ReplyThreadTitle: text(wire.ReplyThreadTitle),
 	}
 	if wire.AsOf != nil {
 		out.AsOf = pgtype.Timestamptz{Time: *wire.AsOf, Valid: true}

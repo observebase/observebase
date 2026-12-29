@@ -30,7 +30,7 @@ export function HiddenRunRow({
       aria-label={`${message.actor.label}, ${time}`}
       className={cn(
         "-mx-3 flex gap-2.5 rounded-card px-3 pt-1.5 pb-1",
-        highlighted && "bg-muted"
+        highlighted && "point-out"
       )}
     >
       <div className="pt-px">

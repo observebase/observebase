@@ -31,7 +31,10 @@ LIMIT @most::int;
 -- name: GetChatLayerRoot :one
 SELECT m.id, m.kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
-                 FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
+                 FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions,
+       CASE WHEN m.kind = 'run' AND m.run_id IS NOT NULL AND NOT run_answer_kept_with_admins(m.run_id, '{}')
+            THEN coalesce((SELECT a.markdown FROM answers a WHERE a.run_id = m.run_id), '')
+            ELSE '' END::text AS answer
 FROM messages m
 WHERE m.conversation_id = @conversation_id::uuid AND m.id = @id::uuid AND m.thread_id IS NULL AND m.state = 'sent';
 
@@ -66,7 +69,10 @@ LIMIT 1;
 -- name: ListChatLayerMessages :many
 SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)
-                 FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
+                 FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions,
+       CASE WHEN m.kind = 'run' AND m.run_id IS NOT NULL AND NOT run_answer_kept_with_admins(m.run_id, '{}')
+            THEN coalesce((SELECT a.markdown FROM answers a WHERE a.run_id = m.run_id), '')
+            ELSE '' END::text AS answer
 FROM messages m
 WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.state = 'sent' AND m.kind IN ('message', 'run')
   AND NOT m.refs ? 'started' AND NOT m.refs ? 'result'

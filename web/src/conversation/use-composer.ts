@@ -87,7 +87,7 @@ import {
   type GateInput,
   type Place,
 } from "./delivery"
-import type { CommentAsk } from "./comment-ask"
+import { shownAsk, type CommentAsk } from "./comment-ask"
 import { contextRefs, leftOutText, withContext } from "./context-refs"
 import { useSentChoice, withModelChoice } from "./model-choice"
 import { usePostChatMessage, type ChatPosted } from "./post-chat-message"
@@ -1049,7 +1049,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
         ? (askedAgentName(place) ?? shownRecipient(wire))
         : everyoneHere,
     responder,
-    ask: input.ask ?? null,
+    ask: shownAsk(typed, input.ask),
     landing: landingLabel(place),
     messagePlaceholder: responder.active
       ? placeholderFor(responder.current, place, responder.locked)

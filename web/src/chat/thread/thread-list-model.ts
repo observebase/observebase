@@ -1,3 +1,4 @@
+import { firstLine } from "@/runs/claims-model"
 import type { ThreadWithMessages } from "@/comments/thread-queries"
 import { plainTitle } from "@/comments/plain-title"
 import { threadDigest } from "@/discussion/thread-digest"
@@ -78,7 +79,9 @@ function fromStarted(
         ? thread.step
         : state === "failed"
           ? outcomeWord(startedDigest(thread))
-          : thread.result,
+          : thread.result === null
+            ? null
+            : firstLine(thread.result),
     at: thread.finished_at ?? thread.started_at ?? message.created_at,
     state,
     answerable,
@@ -157,10 +160,10 @@ export function discussionThreads(
 ): ListedThread[] {
   return threads.flatMap((entry) => {
     const { thread, messages } = entry
-    const root = messages.find((message) => message.is_root)
+    const [first] = messages
     const last = messages.findLast((message) => !message.is_root)
     const digest = threadDigest(entry)
-    if (root === undefined || !countsAsThread(entry)) return []
+    if (first === undefined || !countsAsThread(entry)) return []
     const question = messages.find(
       (each) => each.question?.state === "open"
     )?.question
@@ -168,13 +171,13 @@ export function discussionThreads(
       {
         id: thread.id,
         otherChatId: null,
-        title: digest?.title ?? plainTitle(root.body),
+        title: digest?.title ?? plainTitle(first.body),
         detail:
           question?.questions[0]?.question ??
           (last === undefined
             ? null
             : `${last.actor.label}: ${plainTitle(last.body)}`),
-        at: (last ?? root).created_at,
+        at: (last ?? first).created_at,
         state: digest?.state ?? "idle",
         answerable: question?.can_answer === true,
         resolved: thread.status === "resolved",

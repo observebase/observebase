@@ -1,3 +1,4 @@
+import { firstLine } from "@/runs/claims-model"
 import { useQuery } from "@tanstack/react-query"
 
 import { observebaseRequestQuery } from "@/observebase/queries"
@@ -66,7 +67,7 @@ function StartedThreadLine({
           />
         }
         runId={thread.run_id}
-        note={thread.result}
+        note={thread.result === null ? null : firstLine(thread.result)}
         stopAll={<StopThreadsButton chatId={chatId} threads={siblings} />}
       />
       {open || question === null ? null : (

@@ -45,7 +45,10 @@ export function threadStatusLine(
   request: ObservebaseRequest | undefined
 ): string {
   const digest = root.thread?.digest
-  const kind = runKindWord(root.run?.kind ?? request?.kind)
+  const kind =
+    request === undefined
+      ? runKindWord(root.run?.kind)
+      : requestKindWord(request, root.run?.kind)
   const progress =
     request !== undefined && isPaused(request)
       ? waitingWords(request.question)
@@ -224,15 +227,21 @@ function outcomeText(kind: string, request: ObservebaseRequest): string {
   return took === null ? verb.replace(/ (in|for)$/, "") : `${verb} ${took}`
 }
 
-export function answeredKind(
-  kind: string,
-  request: ObservebaseRequest
-): string {
+function answeredKind(kind: string, request: ObservebaseRequest): string {
   return (request.result_kind === "answer" ||
     request.result_kind === "observation") &&
     (kind === "build" || kind === "revise")
     ? "ask"
     : kind
+}
+
+export function requestKindWord(
+  request: ObservebaseRequest,
+  kind: string = request.kind
+): string | null {
+  const shown = answeredKind(kind, request)
+  const madeNoBuild = shown === "build" && request.build === null
+  return madeNoBuild ? null : runKindWord(shown)
 }
 
 export function answerLineText(
@@ -283,7 +292,7 @@ export function runLineText(
   models: readonly ModelName[] = []
 ): string {
   return [
-    runKindWord(request.kind),
+    requestKindWord(request),
     modelText(request, models),
     durationText(request.started_at, request.finished_at),
     costText(request),
@@ -338,11 +347,12 @@ export function tabAriaLabel(
 
 export function tabCounts(
   replies: number,
-  request: ObservebaseRequest | undefined
+  request: ObservebaseRequest | undefined,
+  traced: ObservebaseRequest | undefined
 ): Record<ThreadTab, number> {
   return {
     thread: replies,
-    trace: request?.steps.length ?? 0,
+    trace: traced?.steps.length ?? 0,
     evidence: request?.finding?.evidence.length ?? 0,
   }
 }

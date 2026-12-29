@@ -90,7 +90,11 @@ describe("a fixture that changes the run's kind", () => {
       {
         id: "replay_kind",
         name: "change_kind",
-        input: '{"kind":"investigate"}',
+        input: JSON.stringify({
+          kind: "investigate",
+          title: "Replayed work",
+          message: "I'm starting a thread for this.",
+        }),
       },
     ])
   })

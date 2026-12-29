@@ -105,6 +105,21 @@ describe("the list of threads in a chat", () => {
     expect(screen.queryByRole("complementary")).toBeNull()
   })
 
+  it("takes the place of an open thread", async () => {
+    vi.stubGlobal("innerWidth", 1440)
+    screenWidth(1440)
+    const { user, router } = renderApp("/chats/c1/t/t1", {
+      routes: chatRoutes(),
+    })
+    await screen.findByRole("complementary", { name: title })
+    await user.click(await screen.findByRole("button", threadsButton))
+    expect(
+      await screen.findByRole("complementary", { name: "Threads" })
+    ).toBeVisible()
+    expect(screen.queryByRole("complementary", { name: title })).toBeNull()
+    expect(router.state.location.pathname).toBe("/chats/c1")
+  })
+
   it("is not offered in a shared chat, where every message counts as a thread", async () => {
     renderApp("/chats/c1", {
       routes: {

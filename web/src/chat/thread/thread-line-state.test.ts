@@ -47,6 +47,9 @@ describe("the state of a thread line", () => {
   it("counts the replies of a thread without a run, and names a resolved one", () => {
     expect(threadLineWords("idle", thread(), now)).toBe("2 replies")
     expect(
+      threadLineWords("idle", thread(undefined, "none", { replies: 0 }), now)
+    ).toBe("No messages yet")
+    expect(
       threadLineWords(
         "done",
         thread("succeeded", "answer", { resolved_at: "2026-12-09T13:00:00Z" }),

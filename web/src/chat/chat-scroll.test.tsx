@@ -138,6 +138,21 @@ describe("chat scroll", () => {
     expect(parent.scrollTop).toBe(1700)
   })
 
+  it("stays at the end when a click elsewhere moves the page, and lets a scroll after it through", () => {
+    const { parent, list } = scroller()
+    const line = turn(list, "r1", () => ({ top: 0, height: 300 }))
+    renderHook(() => useChatScroll({ current: list }, ""))
+    line.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+    line.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    parent.scrollTop = 1200
+    parent.dispatchEvent(new Event("scroll"))
+    expect(parent.scrollTop).toBe(1500)
+    parent.dispatchEvent(new Event("wheel"))
+    parent.scrollTop = 1200
+    parent.dispatchEvent(new Event("scroll"))
+    expect(parent.scrollTop).toBe(1200)
+  })
+
   it("stops following when the user pages up with the keyboard", () => {
     const { parent, list, grow } = scroller()
     turn(list, "r1", () => ({ top: 0, height: 300 }))
@@ -229,6 +244,18 @@ describe("chat scroll", () => {
     turn(list, "a1", () => ({ top: 1660, height: 1200 }))
     resize()
     expect(parent.scrollTop).toBe(1600)
+  })
+
+  it("goes to the end when messages follow the answer to the last question", () => {
+    const { parent, list, grow } = scroller()
+    const question = turn(list, "r1", () => ({ top: 100, height: 40 }))
+    question.dataset.own = ""
+    turn(list, "r2", () => ({ top: 140, height: 300 }))
+    turn(list, "r3", () => ({ top: 440, height: 80 }))
+    renderHook(() => useChatScroll({ current: list }, ""))
+    grow(400)
+    resize()
+    expect(parent.scrollTop).toBe(1900)
   })
 
   it("says when the end is out of sight and goes back to it", () => {

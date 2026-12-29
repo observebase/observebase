@@ -94,6 +94,20 @@ describe("runSubline", () => {
     ).toBe("Investigation by Pager, started 13:52")
   })
 
+  it("does not call a failed question a build", () => {
+    expect(
+      runSubline(
+        request({
+          kind: "build",
+          state: "failed",
+          build: null,
+          started_at: "2026-12-09T13:52:00Z",
+          finished_at: "2026-12-09T13:54:30Z",
+        })
+      )
+    ).toBe("Run by Observer, 13:52 to 13:54")
+  })
+
   it("names the custom agent that ran it", () => {
     expect(
       runSubline(

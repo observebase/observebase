@@ -33,7 +33,7 @@ import type { ThreadOpensIn } from "./message-thread-link"
 import { useOpenSent } from "./open-sent"
 import type { ChatPanel } from "./panel-target"
 import { QueuedTurnRow } from "./queued-row"
-import { threadsByMessage } from "./started-threads"
+import { agentReplyOf, threadsByMessage } from "./started-threads"
 import { SharedChatComposer } from "./thread/thread-composer"
 
 type Size = "page" | "panel"
@@ -95,7 +95,7 @@ function Frame({
 
 const listClass: Record<Size, string> = {
   page: "flex w-full max-w-[820px] flex-1 flex-col pt-2 pb-6 outline-none",
-  panel: "flex flex-col pb-4 outline-none",
+  panel: "flex flex-col overflow-x-clip pr-2 pb-4 outline-none",
 }
 
 export function ConversationBody({
@@ -216,10 +216,11 @@ export function ConversationBody({
       key={message.id}
       chatId={chatId}
       message={message}
-      highlighted={message.id === highlight}
+      highlighted={message.id === highlight && message.id !== openThreadId}
       threadOpen={message.id === openThreadId}
       openThreadId={openThreadId}
       startedThreads={started.get(message.id)}
+      {...agentReplyOf(messages, message)}
       opensIn={
         message.automated === null || agentId === null
           ? opensIn
@@ -228,7 +229,6 @@ export function ConversationBody({
       onAskAboutRun={
         writes && insteadOfBox === undefined ? askAbout : undefined
       }
-      latest={message === messages.at(-1)}
       liveRunId={live.get(message.id)}
       stoppedByComposer={writes ? running : undefined}
       onReuse={writes ? (text) => reuse.current?.(text) : undefined}

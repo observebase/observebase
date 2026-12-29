@@ -233,6 +233,14 @@ func (s *store) runObservation(ctx context.Context, requestID pgtype.UUID) (pgty
 	return id, nil
 }
 
+func (s *store) observationAskedIn(ctx context.Context, requestID pgtype.UUID) (pgtype.UUID, error) {
+	id, err := s.db.Queries().ObservationRunIsAskedIn(ctx, requestID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return pgtype.UUID{}, fmt.Errorf("read the observation the run is asked in: %w", err)
+	}
+	return id, nil
+}
+
 func (s *store) keepInObservation(ctx context.Context, id, runID pgtype.UUID, conclude conclude, hold hold) (SaveOutcome, error) {
 	var outcome SaveOutcome
 	err := s.db.InTx(ctx, func(q *dbsqlc.Queries) error {

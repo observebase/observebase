@@ -9731,7 +9731,7 @@ components:
     ChatMessage:
       type: object
       additionalProperties: false
-      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, threads, result, reactions]
+      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, threads, result, opens_thread, reactions]
       properties:
         id:
           type: string
@@ -9804,6 +9804,11 @@ components:
               format: uuid
             title:
               type: string
+        opens_thread:
+          type: string
+          format: uuid
+          nullable: true
+          description: In a private chat, the thread that this reply of the agent starts. The body says what the thread is for.
         reactions:
           type: array
           description: One entry for each emoji, in the order of first use.

@@ -41,6 +41,7 @@ export function ChatPane({
   return (
     <DockPanel
       panelKey="chat"
+      isConversation
       ref={pane}
       labelledBy={headingId}
       size={{ kind: "chat", name: "the chat" }}

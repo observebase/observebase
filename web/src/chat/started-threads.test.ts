@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import { chatMessage } from "@/test/chat-messages"
-import { runQuestion } from "@/test/run-question"
+import { observerActor, runQuestion } from "@/test/run-question"
 import { answeredWith, startedThread } from "@/test/started-threads"
 
 import {
+  agentReplyOf,
   openerOf,
   startersToStop,
   threadsByMessage,
@@ -46,6 +47,38 @@ describe("where the threads of a question are drawn", () => {
       },
     })
     expect(threadsByMessage([drawn]).size).toBe(0)
+  })
+})
+
+describe("the agent's reply that starts a thread", () => {
+  const own = startedThread({ thread_id: "m1", parent_id: null })
+  const question = chatMessage({ id: "m1", threads: [own] })
+  const reply = chatMessage({
+    id: "m2",
+    actor: observerActor,
+    body: "I'm starting a thread to check the errors.",
+    opens_thread: "m1",
+  })
+
+  it("holds the thread instead of the question", () => {
+    expect([...threadsByMessage([question, reply])]).toEqual([["m2", [own]]])
+    expect(agentReplyOf([question, reply], question)).toEqual({
+      openedMessage: undefined,
+      hasAgentReply: true,
+    })
+    expect(agentReplyOf([question, reply], reply)).toEqual({
+      openedMessage: question,
+      hasAgentReply: false,
+    })
+  })
+
+  it("waits for the answer of a run that still writes it", () => {
+    const working = chatMessage({
+      id: "m1",
+      run: { id: "r1", kind: "ask", state: "running" },
+      threads: [startedThread()],
+    })
+    expect(threadsByMessage([working]).size).toBe(0)
   })
 })
 

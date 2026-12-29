@@ -52,25 +52,20 @@ func (r Request) KindChanges() []string {
 	return []string{KindInvestigate}
 }
 
-func (s *Service) ChangeKind(ctx context.Context, by auth.Principal, id pgtype.UUID, claimEpoch int, kind string) error {
+func (s *Service) ChangeKind(ctx context.Context, by auth.Principal, id pgtype.UUID, claimEpoch int, kind string, opener ThreadOpener) error {
+	opener, err := opener.checked()
+	if err != nil {
+		return err
+	}
 	row, err := LoadRun(ctx, s.db.Queries(), id)
 	if err != nil {
 		return fmt.Errorf("read the run that changes its kind: %w", err)
 	}
-	changed := dbsqlc.ChangeRunKindParams{ID: id, ClaimEpoch: httpapi.Int32(claimEpoch), FromStates: RunMachine.From(ActionRelease), Kind: kind, Intent: string(IntentAsk), BaseVersion: row.Input.BaseVersion}
-	target := RunTarget{Intent: IntentAsk, DashboardID: row.DashboardID, ObservationID: row.Input.SubjectObservationID, Private: true}
-	switch kind {
-	case KindInvestigate, KindBuild:
-	case KindRevise:
-		latest, _, err := s.baseVersionFor(ctx, row.DashboardID, nil)
-		if err != nil {
-			return err
-		}
-		changed.Intent, changed.BaseVersion = string(IntentApply), pgtype.Int4{Int32: httpapi.Int32(latest), Valid: true}
-		target = RunTarget{Intent: IntentApply, DashboardID: row.DashboardID}
-	default:
-		return ErrNoSuchKind
+	changed, target, err := s.kindChange(ctx, row, kind)
+	if err != nil {
+		return err
 	}
+	changed.ID, changed.ClaimEpoch = id, httpapi.Int32(claimEpoch)
 	if err := s.checkRun(ctx, target, by); err != nil {
 		return err
 	}
@@ -78,12 +73,8 @@ func (s *Service) ChangeKind(ctx context.Context, by auth.Principal, id pgtype.U
 		if err := checkRoomFor(ctx, q, kind, row); err != nil {
 			return err
 		}
-		_, err := q.ChangeRunKind(ctx, changed)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return ErrKindSettled
-		case err != nil:
-			return fmt.Errorf("change the kind of a run: %w", err)
+		if err := writeKind(ctx, q, changed); err != nil {
+			return err
 		}
 		if !row.ThreadID.Valid {
 			if err := s.freeChat(ctx, q, row); err != nil {
@@ -100,11 +91,45 @@ func (s *Service) ChangeKind(ctx context.Context, by auth.Principal, id pgtype.U
 		if err != nil {
 			return fmt.Errorf("read the run that changed its kind: %w", err)
 		}
+		if !row.ThreadID.Valid {
+			if err := openThread(ctx, q, queued, opener); err != nil {
+				return err
+			}
+		}
 		if err := recordRun(ctx, q, queued, ActionRelease); err != nil {
 			return err
 		}
 		return notifyWorkers(ctx, q, id.String())
 	})
+}
+
+func writeKind(ctx context.Context, q *dbsqlc.Queries, changed dbsqlc.ChangeRunKindParams) error {
+	_, err := q.ChangeRunKind(ctx, changed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrKindSettled
+	}
+	if err != nil {
+		return fmt.Errorf("change the kind of a run: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) kindChange(ctx context.Context, row Run, kind string) (dbsqlc.ChangeRunKindParams, RunTarget, error) {
+	changed := dbsqlc.ChangeRunKindParams{FromStates: RunMachine.From(ActionRelease), Kind: kind, Intent: string(IntentAsk), BaseVersion: row.Input.BaseVersion}
+	target := RunTarget{Intent: IntentAsk, DashboardID: row.DashboardID, ObservationID: row.Input.SubjectObservationID, Private: true}
+	switch kind {
+	case KindInvestigate, KindBuild:
+	case KindRevise:
+		latest, _, err := s.baseVersionFor(ctx, row.DashboardID, nil)
+		if err != nil {
+			return dbsqlc.ChangeRunKindParams{}, RunTarget{}, err
+		}
+		changed.Intent, changed.BaseVersion = string(IntentApply), pgtype.Int4{Int32: httpapi.Int32(latest), Valid: true}
+		target = RunTarget{Intent: IntentApply, DashboardID: row.DashboardID}
+	default:
+		return dbsqlc.ChangeRunKindParams{}, RunTarget{}, ErrNoSuchKind
+	}
+	return changed, target, nil
 }
 
 func (s *Service) freeChat(ctx context.Context, q *dbsqlc.Queries, row Run) error {

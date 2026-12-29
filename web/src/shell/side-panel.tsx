@@ -33,6 +33,7 @@ type Props = {
   trigger?: RefObject<HTMLElement | null> | undefined
   titleRef?: RefObject<HTMLHeadingElement | null>
   headless?: boolean
+  stacked?: "container" | "beside"
   children: ReactNode
 }
 
@@ -58,6 +59,7 @@ function PanelCard({
   trigger,
   titleRef: titleRefProp,
   headless = false,
+  stacked = "container",
   children,
 }: Props) {
   const titleId = useId()
@@ -104,7 +106,7 @@ function PanelCard({
       labelledBy={titleId}
       onKeyDown={onKeyDown}
       size={{ kind, name: title, initial: initialWidth }}
-      stacked="container"
+      stacked={stacked}
     >
       {headless ? (
         <div className="sr-only">

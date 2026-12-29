@@ -17,8 +17,13 @@ import type { ObservebaseRequest } from "@/observebase/queries"
 import { PanelHostContext } from "@/shell/side-panel"
 import { useSidebarStore } from "@/shell/sidebar-store"
 
+import { TracePanel } from "../run-panel/run-panel"
 import { threadLineOf } from "./thread-line-element"
-import { closeThreadList, useIsThreadListOpen } from "./thread-list-store"
+import {
+  closeThreadList,
+  useCoversThreadList,
+  useIsThreadListOpen,
+} from "./thread-list-store"
 import type { ThreadPlace } from "./thread-place"
 import type { ThreadPlacement } from "./thread-placement"
 import { ThreadView, type PanelToggle } from "./thread-view"
@@ -63,6 +68,7 @@ type Props = {
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
   ask?: ((runId: string) => ReactNode) | undefined
   phoneBar?: boolean
+  hidden?: boolean
   card?: {
     home: HTMLElement
     back: { label: string; onBack: () => void }
@@ -73,8 +79,9 @@ type Props = {
 }
 
 export function OpenThread({
-  placement: { at, foldsSidebar, canSwitch },
+  placement: { at, foldsSidebar, canSwitch, trace },
   phoneBar = false,
+  hidden = false,
   card,
   onClose,
   ...view
@@ -88,8 +95,15 @@ export function OpenThread({
   const pane = useRef<HTMLElement>(null)
   const beside = at === "beside"
   const listed = useIsThreadListOpen()
+  useCoversThreadList(onClose)
   const backLabel = listed ? "Back to threads" : undefined
-  useFoldSidebar(foldsSidebar)
+  const [traced, setTraced] = useState<{ threadId: string; runId: string }>()
+  const tracedRunId =
+    trace.beside && traced?.threadId === threadId ? traced.runId : undefined
+  useFoldSidebar(
+    !hidden &&
+      (foldsSidebar || (tracedRunId !== undefined && trace.foldsSidebar))
+  )
   const line = useCallback(() => threadLineOf(threadId), [threadId])
   const { close } = useDockFocus({
     pane,
@@ -99,7 +113,7 @@ export function OpenThread({
       closeThreadList()
       onClose()
     }, [onClose]),
-    active: beside,
+    active: beside && !hidden,
     modeKey: threadId,
   })
   const header = beside
@@ -131,7 +145,12 @@ export function OpenThread({
       {beside ? (
         host === null ? null : (
           createPortal(
-            <ThreadDock home={home} headingId={dockHeadingId} pane={pane} />,
+            <ThreadDock
+              home={home}
+              headingId={dockHeadingId}
+              pane={pane}
+              hidden={hidden}
+            />,
             host
           )
         )
@@ -152,8 +171,24 @@ export function OpenThread({
                 : "centre"
           }
           split={canSwitch ? beside : undefined}
+          tracePanel={
+            trace.beside
+              ? {
+                  runId: tracedRunId,
+                  onOpen: (runId) => setTraced({ threadId, runId }),
+                  onClose: () => setTraced(undefined),
+                }
+              : undefined
+          }
         />,
         home
+      )}
+      {tracedRunId === undefined || hidden ? null : (
+        <TracePanel
+          key={tracedRunId}
+          runId={tracedRunId}
+          onClose={() => setTraced(undefined)}
+        />
       )}
     </>
   )
@@ -163,10 +198,12 @@ function ThreadDock({
   home,
   headingId,
   pane,
+  hidden,
 }: {
   home: HTMLElement
   headingId: string
   pane: RefObject<HTMLElement | null>
+  hidden: boolean
 }) {
   return (
     <DockPanel
@@ -175,6 +212,7 @@ function ThreadDock({
       labelledBy={headingId}
       size={{ kind: "thread", name: "the thread", initial: initialWidth }}
       stacked="beside"
+      hidden={hidden}
     >
       <ThreadSlot home={home} />
     </DockPanel>

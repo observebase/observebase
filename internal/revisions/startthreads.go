@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/observebase/observebase/internal/actor"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
@@ -42,6 +41,10 @@ type ThreadRequest struct {
 	Request string
 }
 
+func opensEmptyThread(asked []ThreadRequest) bool {
+	return len(asked) == 1 && asked[0].Request == ""
+}
+
 type StartedThread struct {
 	ThreadID pgtype.UUID
 	RunID    pgtype.UUID
@@ -64,11 +67,7 @@ func (t *startedThread) refs() startedRefs {
 }
 
 func (t *startedThread) author() dbsqlc.InsertChatTurnMessageParams {
-	name := t.parent.AgentName
-	if name == "" {
-		name = actor.ObserverName
-	}
-	return dbsqlc.InsertChatTurnMessageParams{AuthorKind: startedAuthorKind, AuthorID: t.parent.AgentID, AuthorName: name}
+	return dbsqlc.InsertChatTurnMessageParams{AuthorKind: startedAuthorKind, AuthorID: t.parent.AgentID, AuthorName: agentNameOf(t.parent)}
 }
 
 func (t *startedThread) parentID() pgtype.UUID {
@@ -111,6 +110,10 @@ func checkThreadRequests(asked []ThreadRequest) ([]ThreadRequest, error) {
 		if title == "" {
 			return nil, refused("title must not be empty")
 		}
+		if len(asked) == 1 && strings.TrimSpace(ask.Request) == "" {
+			checked[i] = ThreadRequest{Title: title}
+			continue
+		}
 		request, err := CheckPrompt("request", ask.Request)
 		if err != nil {
 			return nil, &StartError{Message: err.Error(), Cause: err}
@@ -138,6 +141,9 @@ func (s *Service) StartThreads(ctx context.Context, by auth.Principal, id pgtype
 	if err := s.checkRun(ctx, targetOf(parent), by); err != nil {
 		return nil, err
 	}
+	if opensEmptyThread(asked) {
+		return nil, s.openEmptyThread(ctx, parent, claimEpoch, asked[0].Title)
+	}
 	ctx, err = s.againScope(ctx, by, parent)
 	if err != nil {
 		return nil, err
@@ -150,6 +156,17 @@ func (s *Service) StartThreads(ctx context.Context, by auth.Principal, id pgtype
 		return err
 	})
 	return started, err
+}
+
+func (s *Service) openEmptyThread(ctx context.Context, parent Run, claimEpoch int32, title string) error {
+	named, err := s.db.Queries().NameThreadOfReply(ctx, dbsqlc.NameThreadOfReplyParams{ID: parent.ID, ClaimEpoch: claimEpoch, Title: title})
+	if err != nil {
+		return fmt.Errorf("name the thread below the reply of a run: %w", err)
+	}
+	if named == 0 {
+		return ErrCannotStartThreads
+	}
+	return nil
 }
 
 func (s *Service) startThreadsIn(ctx context.Context, q *dbsqlc.Queries, by auth.Principal, parent Run, claimEpoch int32, asked []ThreadRequest) ([]StartedThread, error) {

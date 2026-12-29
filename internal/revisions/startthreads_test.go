@@ -87,16 +87,37 @@ func TestARunInTheMainChatStartsThreadsThatKeepItsAccessAgentAndScope(t *testing
 func TestAThreadRequestNeedsATitleAndARequestAndACallTakesFour(t *testing.T) {
 	t.Parallel()
 	for name, asked := range map[string][]ThreadRequest{
-		"none":             nil,
-		"five":             make([]ThreadRequest, 5),
-		"no title":         {{Title: "  ", Request: "x"}},
-		"a long title":     {{Title: strings.Repeat("a", MaxThreadTitleRunes+1), Request: "x"}},
-		"an empty request": {{Title: "Checkout", Request: " "}},
+		"none":                            nil,
+		"five":                            make([]ThreadRequest, 5),
+		"no title":                        {{Title: "  ", Request: "x"}},
+		"a long title":                    {{Title: strings.Repeat("a", MaxThreadTitleRunes+1), Request: "x"}},
+		"an empty request beside another": {{Title: "Checkout", Request: " "}, {Title: "Payments", Request: "x"}},
 	} {
 		var refusal *StartError
 		if _, err := checkThreadRequests(asked); !errors.As(err, &refusal) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestAThreadWithoutARequestIsLeftForTheReplyToOpen(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	parent := w.mainRun(ada, "Create a new thread")
+	empty := []ThreadRequest{{Title: "Cart checks", Request: " "}}
+	started, err := w.svc.StartThreads(t.Context(), ada, parent.Row.ID, httpapi.Int32(parent.Request.ClaimEpoch), empty)
+	if err != nil || len(started) != 0 {
+		t.Fatalf("started %+v, %v", started, err)
+	}
+	var title string
+	var children int
+	if err := w.d.SQLDB(t).QueryRowContext(t.Context(), `SELECT input ->> 'reply_thread_title', (SELECT count(*) FROM runs c WHERE c.parent_id = r.id) FROM runs r WHERE id = $1`, parent.Row.ID).Scan(&title, &children); err != nil || title != "Cart checks" || children != 0 {
+		t.Errorf("the reply opens %q beside %d runs, %v", title, children, err)
+	}
+	w.end(parent.Row)
+	if _, err := w.svc.StartThreads(t.Context(), ada, parent.Row.ID, httpapi.Int32(parent.Request.ClaimEpoch), empty); !errors.Is(err, ErrCannotStartThreads) {
+		t.Errorf("an ended run opened a thread: %v", err)
 	}
 }
 

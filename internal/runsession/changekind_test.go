@@ -18,7 +18,7 @@ import (
 
 func (w *world) changeKind(req revisions.Request, kind string) error {
 	w.t.Helper()
-	return w.runs.ChangeKind(w.t.Context(), req.RequestedBy, w.id(req), req.ClaimEpoch, kind)
+	return w.runs.ChangeKind(w.t.Context(), req.RequestedBy, w.id(req), req.ClaimEpoch, kind, revisions.ThreadOpener{})
 }
 
 func open(prompt string) revisions.StartRequest {

@@ -163,8 +163,6 @@ export function claimParts(claim: {
   )
 }
 
-const leadLength = 200
-
 function plainLine(line: string): string {
   return line
     .replace(/^[#>\-*+\s]+/, "")
@@ -177,23 +175,20 @@ function sameText(a: string, b: string): boolean {
   return flat(a) === flat(b)
 }
 
+export function firstLine(markdown: string): string {
+  const lines = markdown.split("\n").map((line) => line.trim())
+  return plainLine(lines.find((line) => line !== "") ?? "")
+}
+
 export function leadSentence(
   finding: Pick<Finding, "markdown" | "claims">
 ): string | null {
   const claims = finding.claims ?? []
   if (claims.length === 0) return null
-  const first = finding.markdown
-    .split("\n")
-    .map((line) => line.trim())
-    .find((line) => line !== "")
-  if (first === undefined) return null
-  const line = plainLine(first)
+  const line = firstLine(finding.markdown)
   if (line === "" || claims.some((claim) => sameText(claim.text, line)))
     return null
-  const chars = Array.from(line)
-  return chars.length > leadLength
-    ? chars.slice(0, leadLength).join("").trimEnd()
-    : line
+  return line
 }
 
 export function leadParts(

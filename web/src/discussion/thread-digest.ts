@@ -25,7 +25,6 @@ export function threadDigest({
   thread,
   messages,
 }: ThreadWithMessages): ThreadDigest | null {
-  if (!messages.some((message) => message.is_root)) return null
   const answer = messages
     .filter((message) => !message.is_root)
     .flatMap((message) => {

@@ -31,6 +31,7 @@ import {
 } from "@/test/signed-in"
 
 import { OpenThread } from "./open-thread"
+import type { ThreadPlacement } from "./thread-placement"
 import { ThreadView } from "./thread-view"
 
 afterEach(() => vi.restoreAllMocks())
@@ -82,6 +83,13 @@ function Hosts({ children }: { children: ReactNode }) {
 
 const place = { kind: "chat", chatId: "c1", threadId: "m1" } as const
 
+const besideTheChat: ThreadPlacement = {
+  at: "beside",
+  foldsSidebar: false,
+  canSwitch: true,
+  trace: { beside: false, foldsSidebar: false },
+}
+
 function pane(props: Partial<ComponentProps<typeof OpenThread>> = {}) {
   return (
     <OpenThread
@@ -89,7 +97,7 @@ function pane(props: Partial<ComponentProps<typeof OpenThread>> = {}) {
       threadId="m1"
       place={place}
       parentLabel="Checkout incident"
-      placement={{ at: "beside", foldsSidebar: false, canSwitch: true }}
+      placement={besideTheChat}
       onClose={() => undefined}
       {...props}
     />
@@ -137,6 +145,40 @@ describe("thread in the right pane", () => {
     ).toBeVisible()
   })
 
+  it("opens the trace of a run in the pane from the line that sums it up", async () => {
+    fakeApi(routes(request()))
+    const { user } = await renderSignedIn(pane())
+    await user.click(await screen.findByRole("button", { name: /^1 step · / }))
+    expect(
+      await screen.findByRole("tab", { name: "Trace, 1 step" })
+    ).toHaveAttribute("aria-selected", "true")
+    expect(await screen.findByLabelText("Run summary")).toBeVisible()
+  })
+
+  it("opens the trace in a panel of its own when there is room", async () => {
+    fakeApi(routes(request()))
+    const { user } = await renderSignedIn(
+      pane({
+        placement: {
+          ...besideTheChat,
+          trace: { beside: true, foldsSidebar: false },
+        },
+      })
+    )
+    await user.click(await screen.findByRole("button", { name: /^1 step · / }))
+    const panel = await screen.findByRole("complementary", { name: "Run" })
+    expect(await within(panel).findByLabelText("Run summary")).toBeVisible()
+    expect(
+      screen.getByRole("tab", { name: "Thread, 1 reply" })
+    ).toHaveAttribute("aria-selected", "true")
+    await user.click(
+      screen.getByRole("button", { name: /^Trace/, pressed: true })
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Run" })).toBeNull()
+    )
+  })
+
   it("replies in a shared thread as a comment through the thread's messages", async () => {
     const api = fakeApi(dashboardThreadRoutes())
     const { user } = await renderSignedIn(pane())
@@ -155,6 +197,46 @@ describe("thread in the right pane", () => {
     })
     expect(api.sent("POST", "/runs")).toHaveLength(0)
     expect(api.sent("POST", "/chats/c1/messages")).toHaveLength(0)
+  })
+
+  it("folds a long task an agent gave its thread", async () => {
+    const task = `Compare the two deploys. ${"Read every error. ".repeat(20)}`
+    fakeApi(
+      routes(request(), {
+        "GET /chats/c1/messages": chatMessages([
+          { ...root(), body: task, actor: observerActor },
+        ]),
+      })
+    )
+    const { user } = await renderSignedIn(pane())
+    const toggle = await screen.findByRole("button", { name: "Show all" })
+    expect(screen.getByText("Task from Observer")).toBeVisible()
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    await user.click(toggle)
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    )
+  })
+
+  it("adds an answer to the observation its thread discusses", async () => {
+    const api = fakeApi({
+      ...dashboardThreadRoutes({ target: { kind: "observation", id: "ob1" } }),
+      "POST /runs/r1/observation": {
+        observation_id: "ob1",
+        outcome: "created",
+      },
+    })
+    const { user } = await renderSignedIn(pane())
+    await user.click(
+      await screen.findByRole("button", { name: "Add to observation" })
+    )
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs/r1/observation")).toHaveLength(1)
+    )
+    expect(
+      screen.queryByRole("button", { name: "Save as observation" })
+    ).toBeNull()
   })
 
   it("asks the agent from a shared thread when Ask is ticked", async () => {
@@ -443,6 +525,24 @@ describe("thread in the centre", () => {
     await renderSignedIn(centre())
     const link = await screen.findByRole("link", { name: "Open dashboard" })
     expect(link).toHaveAttribute("href", "/d/d9")
+  })
+
+  it("says what a change to a dashboard came to", async () => {
+    fakeApi(
+      routes(
+        request({
+          finding: null,
+          error: null,
+          draft: fixture(componentSchemas.RunDraft, {
+            state: "saved",
+            summary: 'Added "Targets down"',
+            version: 2,
+          }),
+        })
+      )
+    )
+    await renderSignedIn(centre())
+    expect(await screen.findByText("Saved as version 2")).toBeVisible()
   })
 
   it("offers no dashboard for a run that saved none", async () => {
@@ -835,6 +935,36 @@ describe("thread in the centre", () => {
     ).toBeVisible()
   })
 
+  it("shows the agent at work under the reply that asked it", async () => {
+    fakeApi({
+      ...sharedRoutes(request(), {}, [
+        {
+          ...reply(),
+          run: { id: "r9", status: "running", assigned_kind: "builtin" },
+        },
+      ]),
+      "GET /runs/r9": {
+        request: request({
+          id: "r9",
+          state: "running",
+          status: "running",
+          started_at: "2026-12-09T14:10:00Z",
+          finished_at: null,
+          finding: null,
+          steps: [
+            fixture(componentSchemas.AgentStep, {
+              message: "Comparing the two deploys",
+              status: "ok",
+            }),
+          ],
+        }),
+      },
+    })
+    await renderSignedIn(centre())
+    const step = await screen.findByText("Comparing the two deploys")
+    expect(step.closest("article")).toHaveAccessibleName(/^Observer, /)
+  })
+
   it("shows the question a reply asked before its run, in a chat the detail route does not serve", async () => {
     const user = {
       kind: "user",
@@ -1053,7 +1183,7 @@ describe("thread in the centre", () => {
 })
 
 describe("thread on a phone", () => {
-  it("is its own page with the back button, Thread and Evidence tabs", async () => {
+  it("is its own page with the back button and the Thread, Trace and Evidence tabs", async () => {
     const real = window.matchMedia.bind(window)
     vi.spyOn(window, "matchMedia").mockImplementation((query) =>
       Object.defineProperty(real(query), "matches", {
@@ -1080,6 +1210,7 @@ describe("thread on a phone", () => {
     await waitFor(() =>
       expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
         "Thread1",
+        "Trace1",
         "Evidence1",
       ])
     )

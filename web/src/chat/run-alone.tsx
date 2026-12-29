@@ -8,7 +8,7 @@ import {
   type ObservebaseRequest,
 } from "@/observebase/queries"
 
-import { ThreadTrace } from "./thread/thread-trace"
+import { OneRunTrace } from "./thread/thread-trace"
 
 const noChatText = "This run has no chat you can open."
 
@@ -55,7 +55,7 @@ export function RunAlone({ requestId }: { requestId: string }) {
         <StatusLabel tone={status.tone}>{status.word}</StatusLabel>
         <span>{placeText(request)}</span>
       </p>
-      <ThreadTrace request={request} onCite={noCitations} />
+      <OneRunTrace request={request} onCite={noCitations} />
     </div>
   )
 }

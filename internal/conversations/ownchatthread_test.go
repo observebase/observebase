@@ -86,6 +86,10 @@ func TestTheOwnerResolvesAThreadUnderAnAnswerAndInAPrivateAgentChat(t *testing.T
 	chat := w.uuid(t, `INSERT INTO conversations (workspace_id, subject_kind, agent_id, visibility, owner_kind, owner_id) VALUES (`+workspaceLiteral+`, 'agent', $1, 'private', 'user', $2) RETURNING id`, agent, ed.ID)
 	answer := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body) VALUES (`+workspaceLiteral+`, $1, 'run', 'agent', $2, 'watcher', 'It was the cache') RETURNING id`, chat, agent)
 	w.setThread(t, "ed", answer, "resolve", http.StatusNotFound)
+	empty := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, kind, author_kind, author_id, author_name, body, refs) VALUES (`+workspaceLiteral+`, $1, 'run', 'agent', $2, 'watcher', 'Opened', '{"thread_title": "Cart checks"}') RETURNING id`, chat, agent)
+	if got := w.setThread(t, "ed", empty, "resolve", http.StatusOK); got.Status != "resolved" {
+		t.Errorf("the resolved empty thread = %+v", got)
+	}
 
 	reply := w.uuid(t, `INSERT INTO messages (workspace_id, conversation_id, thread_id, author_kind, author_id, author_name, body) VALUES (`+workspaceLiteral+`, $1, $2, 'user', $3, 'ed', 'Thanks') RETURNING id`, chat, answer, ed.ID)
 	if got := w.setThread(t, "ed", reply, "resolve", http.StatusOK); got.ID != answer.String() || got.Status != "resolved" {

@@ -1,8 +1,7 @@
 import { lazy, Suspense } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate, useRouteContext } from "@tanstack/react-router"
+import { Link, useRouteContext } from "@tanstack/react-router"
 import { BookmarkCheckIcon, BookmarkPlusIcon } from "lucide-react"
-import { toast } from "sonner"
 
 import { chatKeys, observebaseKeys } from "@/api/keys"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -10,39 +9,41 @@ import { observationLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import {
   useObservebaseRequest,
-  useSaveAnswer,
   type ObservebaseRequest,
 } from "@/observebase/queries"
 import { StepRerunButton } from "@/observebase/request-actions"
 import { maySaveAnswer } from "@/observebase/save-answer-access"
 
 import { rerunWindow } from "./run-panel/run-trace-model"
+import { useChat } from "./chats-queries"
+import { useKeepAnswer } from "./keep-answer"
 import { messageActionClass } from "./message-action-class"
 
 const ProposeAnswer = lazy(() =>
   import("@/studio/propose-answer").catch(() => ({ default: () => null }))
 )
 
-function SaveAnswer({ requestId }: { requestId: string }) {
-  const navigate = useNavigate()
-  const save = useSaveAnswer(requestId)
-  const busy = save.isPending || save.isSuccess
+function SaveAnswer({
+  requestId,
+  chatId,
+}: {
+  requestId: string
+  chatId: string
+}) {
+  const { label, busy, keep } = useKeepAnswer(
+    requestId,
+    useChat(chatId).data?.chat.subject
+  )
   return (
     <Button
       type="button"
       size="icon-sm"
-      aria-label="Save as observation"
-      title="Save as observation"
+      aria-label={label}
+      title={label}
       className={messageActionClass}
       disabled={busy}
       aria-busy={busy}
-      onClick={() =>
-        save.mutate(undefined, {
-          onSuccess: (saved) =>
-            void navigate(observationLink(saved.observation_id)),
-          onError: () => toast.error("The observation could not be saved"),
-        })
-      }
+      onClick={keep}
     >
       <BookmarkPlusIcon aria-hidden="true" />
     </Button>
@@ -79,7 +80,7 @@ function Actions({
       {finding === null ? null : finding.observation_id !== null ? (
         <SavedAnswer observationId={finding.observation_id} />
       ) : saves ? (
-        <SaveAnswer requestId={request.id} />
+        <SaveAnswer requestId={request.id} chatId={chatId} />
       ) : null}
       {window === null ? null : (
         <StepRerunButton

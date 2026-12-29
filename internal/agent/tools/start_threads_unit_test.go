@@ -17,13 +17,14 @@ import (
 
 type fakeRunThreads struct {
 	err   error
+	none  bool
 	asked []revisions.ThreadRequest
 	read  revisions.ChatRun
 }
 
 func (f *fakeRunThreads) StartThreads(_ context.Context, _ auth.Principal, id pgtype.UUID, _ int32, asked []revisions.ThreadRequest) ([]revisions.StartedThread, error) {
 	f.asked = asked
-	if f.err != nil {
+	if f.err != nil || f.none {
 		return nil, f.err
 	}
 	return []revisions.StartedThread{{ThreadID: id, RunID: id, Title: asked[0].Title}}, nil
@@ -67,6 +68,16 @@ func TestStartThreadsPassesTheJobsOnAndSaysWhyTheyWereRefused(t *testing.T) {
 				t.Errorf("asked %+v", threads.asked)
 			}
 		})
+	}
+}
+
+func TestStartThreadsOpensAnEmptyThreadBelowTheReply(t *testing.T) {
+	t.Parallel()
+	threads := &fakeRunThreads{none: true}
+	ctx := WithRun(t.Context(), Run{RequestID: threadRunID, StartsThreads: true})
+	res, err := New(Deps{RunThreads: threads}).startThreads(ctx, json.RawMessage(`{"threads":[{"title":"Cart checks"}],"message":"I opened an empty thread."}`))
+	if err != nil || res.IsError || res.Step != "Your reply opens an empty thread" {
+		t.Errorf("result = %+v, %v", res, err)
 	}
 }
 

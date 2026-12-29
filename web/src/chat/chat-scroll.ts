@@ -5,6 +5,7 @@ import { feedPlace, showFeedPlace, type FeedKeeper } from "@/lib/feed-place"
 const stickThreshold = 80
 const awayThreshold = 160
 const intentWindowMs = 1000
+const clickWindowMs = 1000
 
 function editable(target: EventTarget | null): boolean {
   return (
@@ -49,8 +50,10 @@ function followEnd(parent: HTMLElement, list: HTMLElement) {
   const question = Array.from(
     list.querySelectorAll<HTMLElement>("[data-own]")
   ).at(-1)
+  const newest = Array.from(list.children).slice(-2)
+  const answerIsLast = newest.some((turn) => turn.contains(question ?? null))
   const top =
-    question === undefined
+    question === undefined || !answerIsLast
       ? end
       : Math.min(end, parent.scrollTop + offsetIn(parent, question))
   if (top > parent.scrollTop) parent.scrollTop = top
@@ -79,12 +82,19 @@ export function useChatScroll(
     const noteAway = () => setAway(below() > awayThreshold)
     let lastTop = parent.scrollTop
     let lastIntent = -Infinity
+    let lastClick = -Infinity
+    let wasAtEnd = false
     const userMoves = () => {
       aimed.current = undefined
       lastIntent = performance.now()
     }
     const userKeys = (event: KeyboardEvent) => {
       if (!editable(event.target)) userMoves()
+    }
+    const clicks = (event: MouseEvent) => {
+      if (event.target === parent) return
+      lastClick = performance.now()
+      if (lastIntent !== -Infinity) lastIntent = lastClick - intentWindowMs
     }
     const keepPlace = () => place?.keep(feedPlace(parent, element))
     const measure = () => {
@@ -96,7 +106,15 @@ export function useChatScroll(
       if (aimed.current !== undefined) pinned.current = false
       else if (atEnd()) pinned.current = true
       else if (byUser) pinned.current = false
-      lastTop = top
+      else if (
+        pinned.current &&
+        wasAtEnd &&
+        performance.now() - lastClick < clickWindowMs
+      ) {
+        parent.scrollTop = parent.scrollHeight
+      }
+      wasAtEnd = atEnd()
+      lastTop = parent.scrollTop
       keepPlace()
     }
     const aimsElsewhere =
@@ -115,12 +133,14 @@ export function useChatScroll(
     else showSection(parent, section)
     lastTop = parent.scrollTop
     pinned.current = section === undefined && atEnd()
+    wasAtEnd = atEnd()
     keepPlace()
     parent.addEventListener("scroll", measure, { passive: true })
     parent.addEventListener("wheel", userMoves, { passive: true })
     parent.addEventListener("touchmove", userMoves, { passive: true })
     parent.addEventListener("pointerdown", userMoves)
     window.addEventListener("keydown", userKeys)
+    window.addEventListener("click", clicks, true)
     let lastTurn = element.lastElementChild
     let lastHeight = lastTurn?.getBoundingClientRect().height ?? 0
     const observer = new ResizeObserver(() => {
@@ -131,7 +151,8 @@ export function useChatScroll(
       lastHeight = height
       const busy = element.querySelector('[aria-busy="true"]') !== null
       if (aimed.current !== undefined) showSection(parent, aimed.current)
-      else if (pinned.current && (grew || busy)) followEnd(parent, element)
+      else if (pinned.current && (grew || busy || lastIntent === -Infinity))
+        followEnd(parent, element)
       noteAway()
     })
     observer.observe(element)
@@ -141,6 +162,7 @@ export function useChatScroll(
       parent.removeEventListener("touchmove", userMoves)
       parent.removeEventListener("pointerdown", userMoves)
       window.removeEventListener("keydown", userKeys)
+      window.removeEventListener("click", clicks, true)
       observer.disconnect()
     }
   }, [list, target, place, layout])

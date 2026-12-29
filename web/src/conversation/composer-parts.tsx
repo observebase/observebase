@@ -181,7 +181,14 @@ export function ModelControl({ compact }: { compact: boolean }) {
           <CpuIcon aria-hidden="true" className="size-[18px]" />
         ) : (
           <>
-            <span className="truncate">{text}</span>
+            <span className="truncate">
+              {choice.entry.label}
+              {choice.effort === null ? null : (
+                <span className="@max-[480px]/composer:hidden">
+                  {` · ${effortName(choice.effort)}`}
+                </span>
+              )}
+            </span>
             <ChevronDownIcon aria-hidden="true" className="size-3 flex-none" />
           </>
         )}

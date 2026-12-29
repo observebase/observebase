@@ -1,5 +1,6 @@
 import { Fragment, memo, useMemo } from "react"
 
+import { FigureText } from "@/answers/figure-text"
 import type { components } from "@/api/schema.gen"
 
 import {
@@ -38,7 +39,7 @@ function WithCodeSpans({ text }: { text: string }) {
     <>
       {parts.map((part, index) =>
         index % 2 === 0 ? (
-          <Fragment key={index}>{part}</Fragment>
+          <FigureText key={index} text={part} />
         ) : (
           <code key={index} className="font-mono text-xs">
             {part}

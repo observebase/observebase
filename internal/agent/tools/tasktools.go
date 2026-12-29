@@ -42,7 +42,7 @@ func subjectTools(run Run) []string {
 		names = append(names, nameGetPanels)
 	}
 	if len(run.Observations) > 0 {
-		names = append(names, nameGetObservation)
+		names = append(names, nameGetObservation, nameSuggestBlockChange, nameUpdateBlock, nameAddBlock)
 	}
 	return names
 }

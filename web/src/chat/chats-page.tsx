@@ -545,7 +545,7 @@ function ChatTable({
       {
         id: "readers",
         header: "Who reads",
-        width: 140,
+        width: 175,
         cell: (chat) => <ReadersLabel chat={chat} />,
       },
       {

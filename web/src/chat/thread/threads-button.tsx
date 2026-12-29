@@ -20,7 +20,9 @@ export function ThreadsButton({
   className?: string
   touch?: boolean
 }) {
-  const open = useThreadList((state) => state.chatId === chatId)
+  const closeThread = useThreadList((state) => state.closeThread)
+  const open =
+    useThreadList((state) => state.chatId === chatId) && closeThread === null
   const setOpenIn = useThreadList((state) => state.setOpenIn)
   if (total === 0) return null
   return (
@@ -33,6 +35,7 @@ export function ThreadsButton({
       aria-expanded={open}
       onClick={() => {
         announcePaneOpening()
+        closeThread?.()
         setOpenIn(open ? null : chatId)
       }}
     >

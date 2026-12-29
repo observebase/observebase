@@ -100,12 +100,13 @@ type FailedRequest = OriginFields &
     >
   >
 
-export type RunOpens = "chat" | "build"
+export type RunOpens = "chat" | "build" | "here"
 
 function newRunPage(
   request: OriginFields & Pick<ObservebaseRequest, "dashboard_id">,
   opens: RunOpens
-): RunOpens | null {
+): "chat" | "build" | null {
+  if (opens === "here") return null
   const origin = requestOrigin(request)
   if (origin === "observebase") return opens
   if (origin === "investigate" && request.dashboard_id === null) return "chat"

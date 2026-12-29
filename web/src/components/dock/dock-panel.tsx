@@ -43,6 +43,7 @@ type Props = {
   stacked: DockStacking
   hidden?: boolean | undefined
   isInbox?: boolean
+  isConversation?: boolean
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   ref?: Ref<HTMLElement>
   children: ReactNode
@@ -60,10 +61,14 @@ const modeClass = {
   docked:
     "motion-safe:slide-in-from-right-2 max-h-full max-w-full flex-[0_0_var(--dock-w)] border-l",
   beside:
-    "motion-safe:slide-in-from-right-2 max-h-full flex-[0_0_min(var(--dock-w),calc(100cqw_-_560px_-_var(--dock-others)))] border-l",
+    "motion-safe:slide-in-from-right-2 order-3 max-h-full flex-[0_0_min(var(--dock-w),calc(100cqw_-_560px_-_var(--dock-others)))] border-l",
   container:
-    "motion-safe:slide-in-from-right-2 order-1 max-h-full max-w-full flex-[0_0_min(var(--dock-w),calc(100cqw_-_560px_-_var(--dock-others)))] border-l @max-[1000px]:max-h-none @max-[1000px]:flex-[1_1_100%] @max-[1000px]:border-t @max-[1000px]:border-l-0",
+    "motion-safe:slide-in-from-right-2 max-h-full max-w-full flex-[0_0_min(var(--dock-w),calc(100cqw_-_560px_-_var(--dock-others)))] border-l @max-[1000px]:max-h-none @max-[1000px]:flex-[1_1_100%] @max-[1000px]:border-t @max-[1000px]:border-l-0",
 }
+
+const conversationOrder = "order-2"
+const besideMainChatOrder =
+  "order-4 [body:has(aside[data-conversation]:not([hidden]))_&]:order-1"
 
 export function DockPanel({
   panelKey,
@@ -73,6 +78,7 @@ export function DockPanel({
   stacked,
   hidden,
   isInbox = false,
+  isConversation = false,
   onKeyDown,
   ref,
   children,
@@ -162,9 +168,17 @@ export function DockPanel({
       onKeyDown={onKeyDown}
       data-sheet={mode === "sheet" ? "" : undefined}
       data-peek={mode === "sheet" && peek ? "" : undefined}
+      data-conversation={isConversation ? "" : undefined}
       data-drops={mode === "container" ? "" : undefined}
       style={{ "--dock-w": `${width}px`, "--dock-others": `${others}px` }}
-      className={cn("group/dock", frameClass, modeClass[mode])}
+      className={cn(
+        "group/dock",
+        frameClass,
+        modeClass[mode],
+        isConversation
+          ? conversationOrder
+          : mode === "container" && besideMainChatOrder
+      )}
     >
       {mode === "sheet" ? (
         <button

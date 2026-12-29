@@ -37,6 +37,26 @@ export function figureParts(text: string): FigurePart[] {
   return parts
 }
 
+export type PagePart = { text: string; href?: string }
+
+const observationPath =
+  /\[([^\]\n]+)\]\((\/o\/[0-9a-f-]{36})\)|(?<![\w/.:])(\/o\/[0-9a-f-]{36})(?![\w/-])/g
+
+export function pageParts(text: string): PagePart[] {
+  const parts: PagePart[] = []
+  let at = 0
+  for (const match of text.matchAll(observationPath)) {
+    const [whole, title, titled, bare] = match
+    const href = titled ?? bare
+    if (href === undefined) continue
+    if (match.index > at) parts.push({ text: text.slice(at, match.index) })
+    parts.push({ text: title ?? "observation", href })
+    at = match.index + whole.length
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) })
+  return parts
+}
+
 type Child = HastElement["children"][number]
 
 function readable(child: Child): Child[] {
@@ -47,7 +67,22 @@ function readable(child: Child): Child[] {
     return [child]
   }
   if (child.type !== "text") return [child]
-  return figureParts(child.value).map((part) => {
+  return pageParts(child.value).flatMap((page): Child[] =>
+    page.href === undefined
+      ? figures(page.text)
+      : [
+          {
+            type: "element",
+            tagName: "a",
+            properties: { href: page.href },
+            children: [{ type: "text", value: page.text }],
+          },
+        ]
+  )
+}
+
+function figures(value: string): Child[] {
+  return figureParts(value).map((part) => {
     const text: Child = { type: "text", value: part.text }
     if (part.exact === undefined) return text
     return {

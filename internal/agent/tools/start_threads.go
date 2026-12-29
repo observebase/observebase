@@ -20,14 +20,15 @@ const (
 
 	codeThreadsRefused = "threads_refused"
 
-	descStartThreads = "Start 1 to 4 threads in this chat, each a run of its own with a title and a request, for work that takes long, so that the chat stays free. A thread works with this run's access, agent, datasources and requester, and does not see this run's reads, so its request says everything it needs. Its result comes to the chat as a message when it ends, so do not wait for it: end this run with one sentence. Either all the threads start or none does."
+	descStartThreads = "Start 1 to 4 threads in this chat, each a run of its own with a title and a request, for work that takes long, so that the chat stays free. A thread works with this run's access, agent, datasources and requester, and does not see this run's reads, so its request says everything it needs. When the user wants a new or empty thread and names no job, start one thread without a request: it opens empty below your reply, and the user writes its first message. Its result comes to the chat as a message when it ends, so do not wait for it: end this run without more text. The user reads message as your reply, with the threads below it. Either all the threads start or none does."
 
 	schemaStartThreads = `{"type":"object","properties":{` +
 		`"threads":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","properties":{` +
 		`"title":{"type":"string","minLength":1,"maxLength":80,"description":"Three to eight words naming the job, such as Checkout errors since 14:00."},` +
-		`"request":{"type":"string","minLength":1,"maxLength":4000,"description":"The whole job in plain words, with the services, times and facts it needs."}` +
-		`},"required":["title","request"],"additionalProperties":false}}` +
-		`},"required":["threads"],"additionalProperties":false}`
+		`"request":{"type":"string","minLength":1,"maxLength":4000,"description":"The whole job in plain words, with the services, times and facts it needs. Left out only to open one empty thread, by itself."}` +
+		`},"required":["title"],"additionalProperties":false}},` +
+		`"message":{"type":"string","minLength":1,"maxLength":600,"description":"Your reply to the user, one to three sentences: that you are starting the threads, what each is to find out or make, and what it looks at first."}` +
+		`},"required":["threads","message"],"additionalProperties":false}`
 )
 
 var errRunThreadsNotConfigured = errors.New("run threads are not configured")
@@ -57,6 +58,7 @@ func (r *Registry) startThreads(ctx context.Context, input json.RawMessage) (Res
 			Title   string `json:"title"`
 			Request string `json:"request"`
 		} `json:"threads"`
+		Message string `json:"message"`
 	}
 	if res, ok := decodeInput(input, &in); !ok {
 		return res, nil
@@ -80,6 +82,9 @@ func (r *Registry) startThreads(ctx context.Context, input json.RawMessage) (Res
 	started, err := r.deps.RunThreads.StartThreads(ctx, by, id, httpapi.Int32(run.ClaimEpoch), asked)
 	if err != nil {
 		return threadsRefusal(err)
+	}
+	if len(started) == 0 {
+		return success("Your reply opens an empty thread", map[string]any{"threads": []startedThreadOut{}}), nil
 	}
 	out := make([]startedThreadOut, len(started))
 	for i, thread := range started {

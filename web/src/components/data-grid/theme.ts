@@ -1,6 +1,7 @@
 import { themeQuartz } from "ag-grid-community"
 
 export const gridTheme = themeQuartz.withParams({
+  browserColorScheme: "inherit",
   fontFamily: "inherit",
   fontSize: 13,
   dataFontSize: 13,

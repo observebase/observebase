@@ -115,12 +115,17 @@ export function digestTitle(
   request?: Pick<ObservebaseRequest, "finding">
 ): string {
   const digest = message.thread?.digest
+  const named = message.threads.find(
+    (thread) => thread.thread_id === message.id
+  )?.title
   const found =
     messageKind(message) === "answer" ? request?.finding?.title : undefined
   return (
+    digest?.title ||
     digest?.answer?.title ||
     digest?.proposal?.title ||
     found ||
+    named ||
     rootTitle(message, digest?.root || message.body)
   )
 }

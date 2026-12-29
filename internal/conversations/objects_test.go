@@ -169,8 +169,12 @@ func TestAPrivateChatIsACardForItsOwnerAndReadOnlyForAdmins(t *testing.T) {
 	if err := w.queue.ArchiveChat(ctxAs(t, ada), ada, first.ChatID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.card(t, ada, "chat", chat, 0); !errors.Is(err, objects.ErrNotFound) {
-		t.Errorf("an archived chat = %v, want not found", err)
+	card, err = w.card(t, ada, "chat", chat, 0)
+	if err != nil || !strings.HasPrefix(card.Text, "Chat, private, subject: home.") {
+		t.Errorf("an archived chat's card = %+v %v", card, err)
+	}
+	if _, err := w.card(t, admin, "chat", chat, 0); !errors.Is(err, objects.ErrNotFound) {
+		t.Errorf("an Admin's archived chat = %v, want not found", err)
 	}
 }
 

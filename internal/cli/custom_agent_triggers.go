@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/observebase/observebase/internal/cronspec"
 )
 
 const maxWakePage = 100
@@ -30,6 +32,8 @@ type triggerFlags struct {
 	threshold        float64
 	hold             int
 	interval         int
+	cron             string
+	timeZone         string
 	cooldown         int
 	state            string
 	pageOptions      pageOptions
@@ -50,13 +54,24 @@ type triggerRow struct {
 		Comparison string  `json:"comparison"`
 		Threshold  float64 `json:"threshold"`
 	} `json:"rule"`
-	Schedule *struct {
-		IntervalSeconds int `json:"interval_seconds"`
-	} `json:"schedule"`
+	Schedule   *scheduleRow `json:"schedule"`
 	RuleStatus *struct {
 		State string `json:"state"`
 	} `json:"rule_status"`
 	LastFiring *wakeRow `json:"last_firing"`
+}
+
+type scheduleRow struct {
+	Cron            string `json:"cron"`
+	TimeZone        string `json:"time_zone"`
+	IntervalSeconds int    `json:"interval_seconds"`
+}
+
+func (s scheduleRow) words(unit string) string {
+	if s.Cron != "" {
+		return cronspec.Words(s.Cron, s.TimeZone)
+	}
+	return "every " + strconv.Itoa(s.IntervalSeconds) + unit
 }
 
 type wakeRow struct {
@@ -117,6 +132,8 @@ func addTriggerFlags(cmd *cobra.Command, f *triggerFlags, kindRequired bool) {
 	flags.StringVar(&f.comparison, "comparison", "", "rule trigger: above or below")
 	flags.Float64Var(&f.threshold, "threshold", 0, "rule trigger: the value to compare against")
 	flags.IntVar(&f.hold, "hold", 0, "rule trigger: seconds the signal must stay past the threshold, default 0")
+	flags.StringVar(&f.cron, "cron", "", "schedule trigger: when to run, as five fields (minute, hour, day of month, month, day of week) or @hourly, @daily, @weekly or @monthly")
+	flags.StringVar(&f.timeZone, "time-zone", "", "schedule trigger: the IANA time zone of --cron, such as Asia/Kolkata")
 	flags.IntVar(&f.interval, "interval", 0, "rule or schedule trigger: seconds between reads or runs, at least 60")
 	flags.IntVar(&f.cooldown, "cooldown", 0, "seconds of quiet after a wake, default 1800 (none for a schedule)")
 	flags.StringVar(&f.state, "state", "", "active or paused")
@@ -137,8 +154,8 @@ func (f triggerFlags) payload(cmd *cobra.Command, withKind bool) map[string]any 
 			rule["interval_seconds"] = f.interval
 		}
 		payload["rule"] = rule
-	} else if flags.Changed("interval") {
-		payload["schedule"] = map[string]any{"interval_seconds": f.interval}
+	} else if schedule := f.schedule(cmd); len(schedule) > 0 {
+		payload["schedule"] = schedule
 	}
 	if flags.Changed("cooldown") {
 		payload["cooldown_seconds"] = f.cooldown
@@ -147,6 +164,19 @@ func (f triggerFlags) payload(cmd *cobra.Command, withKind bool) map[string]any 
 		payload["state"] = f.state
 	}
 	return payload
+}
+
+func (f triggerFlags) schedule(cmd *cobra.Command) map[string]any {
+	schedule := map[string]any{}
+	for flag, field := range map[string]struct {
+		name  string
+		value any
+	}{"cron": {"cron", f.cron}, "time-zone": {"time_zone", f.timeZone}, "interval": {"interval_seconds", f.interval}} {
+		if cmd.Flags().Changed(flag) {
+			schedule[field.name] = field.value
+		}
+	}
+	return schedule
 }
 
 func (f triggerFlags) event(cmd *cobra.Command) map[string]any {
@@ -224,7 +254,7 @@ func describeTrigger(t triggerRow) string {
 		}
 		return text(fmt.Sprintf("%s for %s %s %g (%s)", t.Rule.Signal, t.Rule.Service, t.Rule.Comparison, t.Rule.Threshold, status))
 	case t.Schedule != nil:
-		return fmt.Sprintf("every %ds", t.Schedule.IntervalSeconds)
+		return text(t.Schedule.words("s"))
 	}
 	return "-"
 }
@@ -250,8 +280,8 @@ func (a *app) triggersWriteCommand(verb string) *cobra.Command {
 	args := exactArgs(1, "one custom agent id")
 	use := verb + " <custom-agent-id> --kind event|rule|schedule [flags]"
 	short := "Add a trigger to a custom agent"
-	long := "create adds a trigger that wakes the agent as its owner.\nAn event trigger needs --event-type, a rule needs --datasource, --signal, --service, --comparison and --threshold, and a schedule needs --interval.\nUse backtest first to see how often it would have woken the agent over the last 7 days.\nIt needs the owner as an Editor, or an Admin."
-	example := "  observebase agents triggers create <id> --kind rule --datasource prom --signal error_rate --service checkout --comparison above --threshold 5 --hold 300\n  observebase agents triggers create <id> --kind event --event-type dashboard.version_created --folder <folder-id>"
+	long := "create adds a trigger that wakes the agent as its owner.\nAn event trigger needs --event-type, a rule needs --datasource, --signal, --service, --comparison and --threshold, and a schedule needs --cron with --time-zone, or --interval.\nUse backtest first to see how often it would have woken the agent over the last 7 days.\nIt needs the owner as an Editor, or an Admin."
+	example := "  observebase agents triggers create <id> --kind rule --datasource prom --signal error_rate --service checkout --comparison above --threshold 5 --hold 300\n  observebase agents triggers create <id> --kind event --event-type dashboard.version_created --folder <folder-id>\n  observebase agents triggers create <id> --kind schedule --cron '0 2 * * *' --time-zone Asia/Kolkata"
 	switch verb {
 	case "update":
 		args = exactArgs(2, "a custom agent id and a trigger id")

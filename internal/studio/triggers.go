@@ -81,10 +81,6 @@ type RuleFilter struct {
 	IntervalSeconds int     `json:"interval_seconds"`
 }
 
-type ScheduleFilter struct {
-	IntervalSeconds int `json:"interval_seconds"`
-}
-
 type RuleStatus struct {
 	State     string
 	Since     *time.Time
@@ -249,7 +245,7 @@ func (s *Service) cleanTriggerOf(ctx context.Context, owner auth.Principal, row 
 	case KindRule:
 		kindErr = s.cleanRuleTrigger(ctx, owner, row, rule, &out)
 	case KindSchedule:
-		kindErr = cleanScheduleTrigger(schedule, &out)
+		kindErr = cleanScheduleTrigger(schedule, s.now(), &out)
 	default:
 		kindErr = invalidTrigger("kind must be one of %s", strings.Join(kinds, ", "))
 	}
@@ -290,19 +286,6 @@ func (s *Service) cleanRuleTrigger(ctx context.Context, owner auth.Principal, ro
 	}
 	out.rule = &clean
 	out.filter, err = json.Marshal(clean)
-	return err
-}
-
-func cleanScheduleTrigger(schedule *ScheduleFilter, out *cleanTrigger) error {
-	if schedule == nil {
-		return invalidTrigger("a schedule trigger needs an interval")
-	}
-	interval, err := cleanInterval(schedule.IntervalSeconds, "interval_seconds")
-	if err != nil {
-		return err
-	}
-	out.schedule = &ScheduleFilter{IntervalSeconds: interval}
-	out.filter, err = json.Marshal(out.schedule)
 	return err
 }
 
@@ -480,7 +463,9 @@ func (s *Service) arm(ctx context.Context, params *dbsqlc.InsertAgentTriggerPara
 		params.NextDueAt = staggered(now, interval)
 		params.RuleState = pgtype.Text{String: RuleOK, Valid: true}
 	case KindSchedule:
-		params.NextDueAt = pgtype.Timestamptz{Time: now.Add(time.Duration(clean.schedule.IntervalSeconds) * time.Second), Valid: true}
+		due, err := clean.schedule.dueAfter(now)
+		params.NextDueAt = due
+		return err
 	}
 	return nil
 }
@@ -513,13 +498,10 @@ func (s *Service) UpdateTrigger(ctx context.Context, by auth.Principal, agentID,
 	if err != nil {
 		return Trigger{}, err
 	}
-	params := dbsqlc.UpdateAgentTriggerParams{
-		ID: id, AgentID: agentID, Filter: clean.filter, CooldownSeconds: httpapi.Int32(clean.cooldown), State: clean.state,
-		NextDueAt: current.NextDueAt, RuleState: current.RuleState, RuleSince: current.RuleSince, RuleFiringID: current.RuleFiringID, RuleValue: current.RuleValue,
-	}
 	resumed := current.State == TriggerPaused && clean.state == TriggerActive
-	if in.refilters() || resumed {
-		s.rearm(&params, clean)
+	params, err := s.updateParams(current, clean, in.refilters() || resumed)
+	if err != nil {
+		return Trigger{}, err
 	}
 	updated, err := s.saveTriggerUpdate(ctx, by, params, updateAction(in, current, clean, resumed), resumed && clean.kind == KindEvent, current, clean.redefines(current))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -532,6 +514,18 @@ func (s *Service) UpdateTrigger(ctx context.Context, by auth.Principal, agentID,
 		s.Resolve(ctx, row, current.RuleFiringID, closingCause(resumed))
 	}
 	return triggerOf(updated), nil
+}
+
+func (s *Service) updateParams(current dbsqlc.AgentTrigger, clean cleanTrigger, restarts bool) (dbsqlc.UpdateAgentTriggerParams, error) {
+	params := dbsqlc.UpdateAgentTriggerParams{
+		ID: current.ID, AgentID: current.AgentID, Filter: clean.filter, CooldownSeconds: httpapi.Int32(clean.cooldown), State: clean.state,
+		NextDueAt: current.NextDueAt, RuleState: current.RuleState, RuleSince: current.RuleSince, RuleFiringID: current.RuleFiringID, RuleValue: current.RuleValue,
+	}
+	if !restarts {
+		return params, nil
+	}
+	err := s.rearm(&params, clean)
+	return params, err
 }
 
 func (c cleanTrigger) redefines(current dbsqlc.AgentTrigger) bool {
@@ -605,7 +599,7 @@ func staggered(now time.Time, interval time.Duration) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: now.Add(rand.N(interval)), Valid: true} //nolint:gosec // staggering when triggers are due needs no secure randomness
 }
 
-func (s *Service) rearm(p *dbsqlc.UpdateAgentTriggerParams, clean cleanTrigger) {
+func (s *Service) rearm(p *dbsqlc.UpdateAgentTriggerParams, clean cleanTrigger) error {
 	now := s.now()
 	switch clean.kind {
 	case KindRule:
@@ -614,8 +608,11 @@ func (s *Service) rearm(p *dbsqlc.UpdateAgentTriggerParams, clean cleanTrigger) 
 		p.RuleState = pgtype.Text{String: RuleOK, Valid: true}
 		p.RuleSince, p.RuleValue, p.RuleFiringID = pgtype.Timestamptz{}, pgtype.Float8{}, pgtype.UUID{}
 	case KindSchedule:
-		p.NextDueAt = pgtype.Timestamptz{Time: now.Add(time.Duration(clean.schedule.IntervalSeconds) * time.Second), Valid: true}
+		due, err := clean.schedule.dueAfter(now)
+		p.NextDueAt = due
+		return err
 	}
+	return nil
 }
 
 func orEvent(in *EventFilter, current dbsqlc.AgentTrigger) *EventFilter {

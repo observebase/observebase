@@ -33,7 +33,9 @@ type ruleJSON struct {
 }
 
 type scheduleJSON struct {
-	IntervalSeconds int `json:"interval_seconds"`
+	Cron            string `json:"cron,omitempty"`
+	TimeZone        string `json:"time_zone,omitempty"`
+	IntervalSeconds int    `json:"interval_seconds,omitempty"`
 }
 
 type ruleStatusJSON struct {
@@ -163,6 +165,14 @@ func (s *scheduleJSON) filter() *ScheduleFilter {
 
 func (r TriggerRequest) Input() TriggerInput {
 	return TriggerInput{Kind: r.Kind, Event: r.Event.filter(), Rule: r.Rule.filter(), Schedule: r.Schedule.filter(), CooldownSeconds: r.CooldownSeconds, State: r.State}
+}
+
+func (r TriggerRequest) HasInterval() bool {
+	return r.Kind == KindSchedule && r.Schedule != nil && !r.Schedule.filter().onClock()
+}
+
+func (r TriggerRequest) SameSchedule(other TriggerRequest) bool {
+	return r.Schedule != nil && other.Schedule != nil && r.Schedule.filter().normal() == other.Schedule.filter().normal()
 }
 
 func (r TriggerPatchRequest) Patch() TriggerPatch {

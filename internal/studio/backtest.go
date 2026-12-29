@@ -135,11 +135,10 @@ func (s *Service) replay(ctx context.Context, owner auth.Principal, row dbsqlc.A
 	cooldown := time.Duration(clean.cooldown) * time.Second
 	switch clean.kind {
 	case KindSchedule:
-		out.Matching = int(window / (time.Duration(clean.schedule.IntervalSeconds) * time.Second))
-		out.WouldWake = out.Matching
-		if cooldown > 0 {
-			out.WouldWake = min(out.Matching, int(window/cooldown))
-		}
+		var runs []time.Time
+		runs, err = clean.schedule.runsBetween(out.From, out.To)
+		out.Matching = len(runs)
+		out.WouldWake = len(spaced(runs, cooldown))
 	case KindEvent:
 		err = s.backtestEvents(ctx, owner, *clean.event, cooldown, &out)
 	case KindRule:

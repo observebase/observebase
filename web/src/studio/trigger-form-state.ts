@@ -1,10 +1,13 @@
+import { namedZone } from "@/lib/time"
 import type { WakingEventType } from "@/settings/webhooks/event-types"
 
+import { cronProblem, normalCron } from "./cron"
 import type { CreateTrigger, CustomAgentTrigger } from "./triggers"
 
 type Kind = CustomAgentTrigger["kind"]
 type EventFilter = NonNullable<CustomAgentTrigger["event"]>
 type RuleFilter = NonNullable<CustomAgentTrigger["rule"]>
+type ScheduleFilter = NonNullable<CustomAgentTrigger["schedule"]>
 
 export type ScopeKind =
   "any" | "dashboard" | "folder" | "observation" | "alert_rule"
@@ -20,7 +23,9 @@ export type TriggerFormState = {
   comparison: RuleFilter["comparison"]
   threshold: string
   holdMinutes: string
-  everyMinutes: string
+  cron: string
+  timeZone: string
+  savedInterval: number | null
   cooldownMinutes: string
 }
 
@@ -35,11 +40,12 @@ export const emptyTriggerForm: TriggerFormState = {
   comparison: "above",
   threshold: "",
   holdMinutes: "5",
-  everyMinutes: "10",
+  cron: "",
+  timeZone: namedZone("browser"),
+  savedInterval: null,
   cooldownMinutes: "",
 }
 
-const minSeconds = 60
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -78,9 +84,7 @@ function seconds(text: string): number | null {
 }
 
 type Filter =
-  | { event: EventFilter }
-  | { rule: RuleFilter }
-  | { schedule: { interval_seconds: number } }
+  { event: EventFilter } | { rule: RuleFilter } | { schedule: ScheduleFilter }
 
 function eventFilter(form: TriggerFormState): EventFilter | string {
   if (form.eventTypes.length === 0) return "Pick at least one event type."
@@ -127,6 +131,14 @@ function ruleFilter(form: TriggerFormState): RuleFilter | string {
   }
 }
 
+export function scheduleOf(form: TriggerFormState): ScheduleFilter | string {
+  const cron = normalCron(form.cron)
+  if (cron === "" && form.savedInterval !== null) {
+    return { interval_seconds: form.savedInterval }
+  }
+  return cronProblem(cron) ?? { cron, time_zone: form.timeZone }
+}
+
 function filterOf(form: TriggerFormState): Filter | string {
   if (form.kind === "event") {
     const event = eventFilter(form)
@@ -136,11 +148,8 @@ function filterOf(form: TriggerFormState): Filter | string {
     const rule = ruleFilter(form)
     return typeof rule === "string" ? rule : { rule }
   }
-  const every = seconds(form.everyMinutes)
-  if (every === null || every < minSeconds) {
-    return "Give an interval of at least 1 minute."
-  }
-  return { schedule: { interval_seconds: every } }
+  const schedule = scheduleOf(form)
+  return typeof schedule === "string" ? schedule : { schedule }
 }
 
 function cooldownOf(
@@ -186,6 +195,8 @@ export function triggerFormOfDraft(trigger: CreateTrigger): TriggerFormState {
         }),
     ...(trigger.schedule === undefined
       ? {}
-      : { everyMinutes: minutesText(trigger.schedule.interval_seconds) }),
+      : "cron" in trigger.schedule
+        ? { cron: trigger.schedule.cron, timeZone: trigger.schedule.time_zone }
+        : { savedInterval: trigger.schedule.interval_seconds }),
   }
 }

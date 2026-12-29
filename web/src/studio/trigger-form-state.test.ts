@@ -105,11 +105,11 @@ describe("createTriggerBody", () => {
       "Give how long it must hold, in minutes, or 0.",
     ],
     [
-      form({ kind: "schedule", everyMinutes: "0.5" }),
-      "Give an interval of at least 1 minute.",
+      form({ kind: "schedule", cron: "0 0 9 * * *" }),
+      "Use five fields: minute, hour, day of month, month and day of week.",
     ],
     [
-      form({ kind: "schedule", everyMinutes: "5", cooldownMinutes: "x" }),
+      form({ kind: "schedule", cron: "@daily", cooldownMinutes: "x" }),
       "Give the quiet time in minutes, or leave it empty.",
     ],
   ])("explains what is missing", (state, problem) => {
@@ -141,9 +141,18 @@ describe("createTriggerBody", () => {
       },
     })
     expect(
-      createTriggerBody(form({ kind: "schedule", everyMinutes: "60" }))
+      createTriggerBody(
+        form({
+          kind: "schedule",
+          cron: " 0  2 * * * ",
+          timeZone: "Asia/Kolkata",
+        })
+      )
     ).toEqual({
-      body: { kind: "schedule", schedule: { interval_seconds: 3600 } },
+      body: {
+        kind: "schedule",
+        schedule: { cron: "0 2 * * *", time_zone: "Asia/Kolkata" },
+      },
     })
   })
 })
@@ -179,6 +188,16 @@ describe("triggerSentence", () => {
         folder
       )
     ).toBe("Every minute")
+    expect(
+      triggerSentence(
+        {
+          ...base,
+          kind: "schedule",
+          schedule: { cron: "0 2 * * *", time_zone: "Asia/Kolkata" },
+        },
+        folder
+      )
+    ).toBe("Every day at 02:00 (Asia/Kolkata)")
     expect(
       triggerSentence(
         {
@@ -259,6 +278,31 @@ describe("triggerFormOfDraft", () => {
         kind: "schedule",
         schedule: { interval_seconds: 3600 },
       })
-    ).toMatchObject({ kind: "schedule", everyMinutes: "60" })
+    ).toMatchObject({ kind: "schedule", cron: "", savedInterval: 3600 })
+  })
+
+  it("keeps a saved interval until a cron replaces it", () => {
+    const saved = {
+      kind: "schedule",
+      schedule: { interval_seconds: 600 },
+      cooldown_seconds: 0,
+    } as const
+    const filled = triggerFormOfDraft(saved)
+    expect(createTriggerBody(filled)).toEqual({ body: saved })
+    expect(
+      createTriggerBody({ ...filled, cron: "@hourly", timeZone: "UTC" })
+    ).toEqual({
+      body: { ...saved, schedule: { cron: "@hourly", time_zone: "UTC" } },
+    })
+  })
+
+  it("reads a cron schedule back into the form and builds the same trigger", () => {
+    const saved = {
+      kind: "schedule",
+      schedule: { cron: "0 9 * * 1-5", time_zone: "Europe/London" },
+    } as const
+    expect(createTriggerBody(triggerFormOfDraft(saved))).toEqual({
+      body: saved,
+    })
   })
 })

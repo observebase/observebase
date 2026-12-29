@@ -145,7 +145,7 @@ func (e *triggerEnv) row(t Trigger) dbsqlc.AgentTrigger {
 
 func (e *triggerEnv) evaluate() {
 	e.t.Helper()
-	if err := e.service.EvaluateTriggers(e.t.Context()); err != nil {
+	if err := errors.Join(e.service.EvaluateTriggers(e.t.Context()), e.service.EvaluateSchedules(e.t.Context())); err != nil {
 		e.t.Fatalf("evaluate triggers: %v", err)
 	}
 }
@@ -713,14 +713,14 @@ func TestAScheduleWakeWhoseFiringIsNotRecordedAfterItsRunWasQueuedIsNotReplayed(
 	e.after(2 * time.Minute)
 
 	restore := e.refuseFirings()
-	if err := e.service.EvaluateTriggers(t.Context()); err != nil {
+	if err := e.service.EvaluateSchedules(t.Context()); err != nil {
 		t.Errorf("evaluate with the firing refused: %v, want the queued run taken as a wake", err)
 	}
 	restore()
 	if due := e.row(trigger).NextDueAt.Time; !due.After(e.service.now()) {
 		t.Errorf("next due %v, want the schedule moved on past now", due)
 	}
-	if err := e.service.EvaluateTriggers(t.Context()); err != nil {
+	if err := e.service.EvaluateSchedules(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if len(e.runs.started) != 1 {

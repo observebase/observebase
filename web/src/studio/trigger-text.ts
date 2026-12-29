@@ -1,6 +1,7 @@
 import type { StatusTone } from "@/components/status-label"
 import { eventTypeSummary } from "@/settings/webhooks/event-types"
 
+import { cronWords } from "./cron"
 import type { CustomAgentTrigger } from "./triggers"
 
 type Kind = CustomAgentTrigger["kind"]
@@ -75,6 +76,12 @@ function ruleSentence(rule: RuleFilter): string {
   return `${signalText[rule.signal]} of ${rule.service} ${rule.comparison} ${rule.threshold}${signalUnit[rule.signal]}${hold}`
 }
 
+export function scheduleSentence(schedule: ScheduleFilter): string {
+  return "cron" in schedule
+    ? cronWords(schedule.cron, schedule.time_zone)
+    : `Every ${durationText(schedule.interval_seconds).replace(/^1 /, "")}`
+}
+
 function scopeText(
   event: EventFilter,
   folderTitle: (id: string) => string
@@ -100,7 +107,7 @@ export function triggerSentence(
     schedule !== null &&
     schedule !== undefined
   ) {
-    return `Every ${durationText(schedule.interval_seconds).replace(/^1 /, "")}`
+    return scheduleSentence(schedule)
   }
   if (event !== null && event !== undefined) {
     return `${eventTypeSummary(event.types)}${scopeText(event, folderTitle)}`

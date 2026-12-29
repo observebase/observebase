@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -65,6 +66,7 @@ const (
 		`"build_new":{"type":"boolean","description":"Draft a new agent even when an existing one watches the same rule. The draft carries it into its revisions."},` +
 		`"agent_id":{"type":"string","format":"uuid","description":"A custom agent to change instead of a new one; the draft starts from it."},` +
 		`"base_version":{"type":"integer","minimum":1,"description":"With agent_id, the version the change starts from; a later version answers version_conflict."},` +
+		`"time_zone":{"type":"string","maxLength":64,"description":"The user's IANA time zone, such as Asia/Kolkata, for a schedule whose request names no other. UTC when left out."},` +
 		`"window_seconds":{"type":"integer","minimum":3600,"maximum":2592000,"description":"How far back to backtest the draft's new triggers, in seconds. Default 604800 (7 days)."}},` +
 		`"required":["request"],"additionalProperties":false}`
 
@@ -93,6 +95,7 @@ type AgentDraftInput struct {
 	BuildNew      bool        `json:"build_new"`
 	AgentID       string      `json:"agent_id"`
 	BaseVersion   *int        `json:"base_version"`
+	TimeZone      string      `json:"time_zone"`
 	WindowSeconds *int64      `json:"window_seconds"`
 }
 
@@ -212,6 +215,7 @@ type agentAsk struct {
 	previous *AgentDraft
 	base     *studio.Base
 	buildNew bool
+	timeZone string
 	window   time.Duration
 	charge   DraftCharge
 }
@@ -228,8 +232,12 @@ func (r *Registry) agentAsk(ctx context.Context, principal auth.Principal, in Ag
 	if err != nil {
 		return agentAsk{}, err
 	}
+	zone, err := revisions.CheckTimeZone(in.TimeZone)
+	if err != nil {
+		return agentAsk{}, invalidDraftf("%s", err)
+	}
 	base, previous, err := r.changeBase(ctx, principal, in, previous)
-	return agentAsk{request: request, previous: previous, base: base, buildNew: in.BuildNew, window: window}, err
+	return agentAsk{request: request, previous: previous, base: base, buildNew: in.BuildNew, timeZone: cmp.Or(zone, "UTC"), window: window}, err
 }
 
 func (r *Registry) CheckAgentDraft(ctx context.Context, in AgentDraftInput) error {
@@ -299,6 +307,7 @@ func (r *Registry) draftAgent(ctx context.Context, principal auth.Principal, ask
 	}
 	offer.base = ask.base
 	offer.previous = ask.previous
+	offer.timeZone = ask.timeZone
 	session, err := r.deps.Drafts.Start(ctx, DraftRequest{System: draftAgentSystem, Tools: agentDraftTools(), Prompt: ask.request, Context: offer.text(ask.previous), Charge: ask.charge})
 	if err != nil {
 		return AgentDraftResult{}, stats, modelFailure(err)
@@ -450,6 +459,9 @@ func (r *Registry) checkAgent(ctx context.Context, principal auth.Principal, off
 	draft.FolderIDs, draft.LeftOut = keepOffered(in.FolderIDs, offer.folderIDs(), "folder", draft.LeftOut)
 	draft.Tools, draft.LeftOut = keepOffered(in.Tools, offer.toolNames(), "tool", draft.LeftOut)
 	for _, t := range in.Triggers {
+		if t.HasInterval() && !offer.alreadyHas(t) {
+			return AgentDraft{}, &checkFailure{text: "a new schedule takes cron and time_zone, not interval_seconds"}
+		}
 		t.State = nil
 		draft.Triggers = append(draft.Triggers, t)
 	}
@@ -602,6 +614,7 @@ type agentOffer struct {
 	tools           []AllowableTool
 	base            *studio.Base
 	previous        *AgentDraft
+	timeZone        string
 }
 
 func (o agentOffer) folderIDs() []string {
@@ -618,6 +631,10 @@ func (o agentOffer) toolNames() []string {
 		out[i] = t.Name
 	}
 	return out
+}
+
+func (o agentOffer) alreadyHas(t studio.TriggerRequest) bool {
+	return o.previous != nil && slices.ContainsFunc(o.previous.Triggers, t.SameSchedule)
 }
 
 func (r *Registry) agentOffer(ctx context.Context, principal auth.Principal) (agentOffer, error) {
@@ -673,6 +690,7 @@ func (o agentOffer) text(previous *AgentDraft) string {
 	})
 	fmt.Fprintf(&b, "limits: cost_cap_usd above 0 and at most %g or null, monthly_cap_usd above 0 and at most %g or null, at most %d triggers, a rule is checked at most once a minute\n",
 		studio.MaxCostCapUSD, studio.MaxMonthlyCapUSD, studio.MaxTriggersPerAgent)
+	b.WriteString("the user's time zone: " + o.timeZone + "\n")
 	b.WriteString("event types a trigger can read: " + strings.Join(watchableEventTypes(), ", ") + "\n")
 	if previous != nil {
 		raw, _ := json.Marshal(previous)

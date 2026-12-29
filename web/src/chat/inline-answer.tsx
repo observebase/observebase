@@ -181,7 +181,7 @@ export function InlineAnswer({
   if (request === undefined) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-sm leading-[1.55] whitespace-pre-wrap">{body}</p>
+        <AgentAnswerText markdown={body} />
         {switcher}
       </div>
     )
@@ -201,9 +201,7 @@ export function InlineAnswer({
       <div className={cn("flex flex-col gap-2", arrived && arrivingClass)}>
         {draft !== null && draft.kind !== "kept" ? null : request.error ===
           null ? (
-          <p className="text-sm leading-[1.55] wrap-anywhere whitespace-pre-wrap">
-            {body}
-          </p>
+          <AgentAnswerText markdown={body} />
         ) : (
           <TurnFailure
             request={request}

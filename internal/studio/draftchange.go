@@ -188,7 +188,8 @@ func triggerKey(kind string, event *EventFilter, rule *RuleFilter, schedule *Sch
 		r.IntervalSeconds = intervalOr(r.IntervalSeconds)
 		key.Rule = &r
 	case kind == KindSchedule && schedule != nil:
-		key.Schedule = &ScheduleFilter{IntervalSeconds: intervalOr(schedule.IntervalSeconds)}
+		normal := schedule.normal()
+		key.Schedule = &normal
 	}
 	raw, _ := json.Marshal(key)
 	return string(raw)

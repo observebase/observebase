@@ -66,7 +66,7 @@ func refusalText(reason string, c Cause, now time.Time) string {
 	if reason != ReasonCooldown || !last.Valid {
 		return ReasonText(reason)
 	}
-	until := last.Time.Add(time.Duration(c.Trigger.CooldownSeconds) * time.Second)
+	until := cooldownStart(c.Trigger).Add(time.Duration(c.Trigger.CooldownSeconds) * time.Second)
 	return fmt.Sprintf("the trigger woke the agent %s ago and is cooling down until %s", elapsed(now.Sub(last.Time)), until.UTC().Format("15:04 UTC"))
 }
 
@@ -189,8 +189,7 @@ func (s *Service) admit(ctx context.Context, row dbsqlc.Agent, c Cause, hop int)
 func (s *Service) repeated(ctx context.Context, c Cause) (string, error) {
 	now := s.now()
 	cooldown := time.Duration(c.Trigger.CooldownSeconds) * time.Second
-	if c.Alert == nil && c.Trigger.LastWokeAt.Valid && cooldown > 0 &&
-		now.Before(c.Trigger.LastWokeAt.Time.Add(cooldown)) {
+	if c.Alert == nil && c.Trigger.LastWokeAt.Valid && cooldown > 0 && now.Before(cooldownStart(c.Trigger).Add(cooldown)) {
 		return ReasonCooldown, nil
 	}
 	window := dedupeWindow
@@ -219,6 +218,13 @@ func (s *Service) repeated(ctx context.Context, c Cause) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+func cooldownStart(t dbsqlc.AgentTrigger) time.Time {
+	if t.Kind == KindSchedule {
+		return t.LastWokeAt.Time.Truncate(time.Minute)
+	}
+	return t.LastWokeAt.Time
 }
 
 func alertWindow(cooldown time.Duration) time.Duration { return max(cooldown, dedupeWindow) }

@@ -12,6 +12,7 @@ func TestCustomAgentTriggers(t *testing.T) {
 		return `{"id":"` + id3 + `","agent_id":"` + id1 + `","kind":"` + kind + `","state":"active","cooldown_seconds":0,"event":null,"rule":null,"schedule":null,"rule_status":null,"next_due_at":null,"last_woke_at":null,"last_firing":` + last + `,"created_at":"` + at1 + `","updated_at":"` + at1 + `"` + fields + `}`
 	}
 	schedule := trigger("schedule", `,"schedule":{"interval_seconds":300}`, woke("schedule"))
+	nightly := trigger("schedule", `,"schedule":{"cron":"0 2 * * *","time_zone":"Asia/Kolkata"}`, "null")
 	rule := `{"id":"` + id3 + `","agent_id":"` + id1 + `","kind":"rule","state":"paused","cooldown_seconds":1800,"event":null,"rule":{"datasource_uid":"prom","signal":"error_rate","service":"checkout","comparison":"above","threshold":5,"hold_seconds":0,"interval_seconds":60},"schedule":null,"rule_status":{"state":"firing","since":null,"value":9,"checked_at":null},"next_due_at":null,"last_woke_at":null,"last_firing":` + refused + `,"created_at":"` + at1 + `","updated_at":"` + at1 + `"}`
 	event := `{"id":"` + id3 + `","agent_id":"` + id1 + `","kind":"event","state":"active","cooldown_seconds":1800,"event":{"types":["dashboard.version_created","observation.created"],"dashboard_id":null,"folder_id":null,"observation_id":null},"rule":null,"schedule":null,"rule_status":null,"next_due_at":null,"last_woke_at":null,"last_firing":null,"created_at":"` + at1 + `","updated_at":"` + at1 + `"}`
 	backtest := func(fields string) string {
@@ -21,9 +22,10 @@ func TestCustomAgentTriggers(t *testing.T) {
 		{
 			name:  "list shows each trigger with its last firing",
 			args:  []string{"agents", "triggers", "list", id1},
-			calls: []call{{req: "GET custom-agents/" + id1 + "/triggers", reply: `{"triggers":[` + schedule + `,` + rule + `,` + event + `]}`}},
+			calls: []call{{req: "GET custom-agents/" + id1 + "/triggers", reply: `{"triggers":[` + schedule + `,` + nightly + `,` + rule + `,` + event + `]}`}},
 			out: tab("ID\tKIND\tSTATE\tWHEN\tLAST FIRING",
 				id3+"\tschedule\tactive\tevery 300s\twoke 2026-01-02T03:04Z",
+				id3+"\tschedule\tactive\tevery day at 02:00 (Asia/Kolkata)\t-",
 				id3+"\trule\tpaused\terror_rate for checkout above 5 (firing)\trefused 2026-01-02T03:04Z: the agent is paused",
 				id3+"\tevent\tactive\tdashboard.version_created, observation.created\t-"),
 		},
@@ -47,6 +49,12 @@ func TestCustomAgentTriggers(t *testing.T) {
 			name:  "create sends a schedule",
 			args:  []string{"agents", "triggers", "create", id1, "--kind", "schedule", "--interval", "300"},
 			calls: []call{{req: "POST custom-agents/" + id1 + "/triggers", body: `{"kind":"schedule","schedule":{"interval_seconds":300}}`, status: 201, reply: schedule}},
+			out:   id3 + "  active\n", err: "Added trigger " + id3 + "\n",
+		},
+		{
+			name:  "create sends a cron schedule with its time zone",
+			args:  []string{"agents", "triggers", "create", id1, "--kind", "schedule", "--cron", "0 2 * * *", "--time-zone", "Asia/Kolkata"},
+			calls: []call{{req: "POST custom-agents/" + id1 + "/triggers", body: `{"kind":"schedule","schedule":{"cron":"0 2 * * *","time_zone":"Asia/Kolkata"}}`, status: 201, reply: nightly}},
 			out:   id3 + "  active\n", err: "Added trigger " + id3 + "\n",
 		},
 		{name: "create needs a kind", args: []string{"agents", "triggers", "create", id1, "--interval", "60"}, code: 2, err: "--kind event, rule or schedule is required\n"},

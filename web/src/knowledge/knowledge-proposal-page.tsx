@@ -8,18 +8,19 @@ import { ApiError, loadProblemText, problemText } from "@/api/errors"
 import { AuthorMark } from "@/components/author-mark"
 import { BylineName } from "@/components/byline-name"
 import { LoadProblem } from "@/components/load-problem"
+import { MoreActions } from "@/components/more-actions"
 import { PageHeader } from "@/components/page-header"
 import { RelativeTime } from "@/components/relative-time"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { useDisabledReason } from "@/components/ui/disabled-reason"
+import { DropdownMenuLinkItem } from "@/components/ui/dropdown-menu"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import { actingLine, markOf } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
 import { knowledgeLink } from "@/lib/links"
-import { cn } from "@/lib/utils"
 import { mergeProblems } from "@/proposals/merge-problem"
 import { DiscardButton } from "@/proposals/proposal-actions"
 import { anyProposalQuery } from "@/proposals/queries"
@@ -169,14 +170,6 @@ function LoadedProposal({ proposal }: { proposal: KnowledgeProposal }) {
         title={proposal.title}
         actions={
           <>
-            {proposal.knowledge_id === null ? null : (
-              <Link
-                {...knowledgeLink(proposal.knowledge_id)}
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                Open entry
-              </Link>
-            )}
             {proposal.allowed_actions.includes("discard") ? (
               <DiscardButton proposalId={proposal.id} onStale={setProblem} />
             ) : null}
@@ -197,6 +190,15 @@ function LoadedProposal({ proposal }: { proposal: KnowledgeProposal }) {
                 Merge
               </Button>
             ) : null}
+            {proposal.knowledge_id === null ? null : (
+              <MoreActions>
+                <DropdownMenuLinkItem
+                  render={<Link {...knowledgeLink(proposal.knowledge_id)} />}
+                >
+                  Open entry
+                </DropdownMenuLinkItem>
+              </MoreActions>
+            )}
           </>
         }
       />

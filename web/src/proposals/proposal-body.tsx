@@ -5,9 +5,10 @@ import { ChevronRightIcon } from "lucide-react"
 
 import { AuthorMark } from "@/components/author-mark"
 import { BylineName } from "@/components/byline-name"
+import { MoreActions } from "@/components/more-actions"
+import { DropdownMenuLinkItem } from "@/components/ui/dropdown-menu"
 import { PageHeader } from "@/components/page-header"
 import { RelativeTime } from "@/components/relative-time"
-import { buttonVariants } from "@/components/ui/button"
 import {
   dashboardVersionQuery,
   latestDashboardQuery,
@@ -17,7 +18,6 @@ import { DiffGroupList } from "@/history/version-diff"
 import { Skeleton } from "@/components/ui/skeleton"
 import { actingLine, markOf } from "@/lib/author"
 import { dashboardLink, proposalPreviewLink } from "@/lib/links"
-import { cn } from "@/lib/utils"
 
 import { ConflictChoices, type Side } from "./conflict-choices"
 import {
@@ -138,22 +138,28 @@ export function ProposalBody({
         title={proposal.title}
         actions={
           <>
-            {preview === null ? null : (
-              <Link
-                {...proposalPreviewLink(proposal.id)}
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                {preview}
-              </Link>
-            )}
-            <Link
-              {...dashboardLink(proposal.dashboard_id)}
-              search={link.version === null ? {} : { version: link.version }}
-              className={cn(buttonVariants({ variant: "outline" }))}
-            >
-              {link.label}
-            </Link>
             {actions}
+            <MoreActions>
+              {preview === null ? null : (
+                <DropdownMenuLinkItem
+                  render={<Link {...proposalPreviewLink(proposal.id)} />}
+                >
+                  {preview}
+                </DropdownMenuLinkItem>
+              )}
+              <DropdownMenuLinkItem
+                render={
+                  <Link
+                    {...dashboardLink(proposal.dashboard_id)}
+                    search={
+                      link.version === null ? {} : { version: link.version }
+                    }
+                  />
+                }
+              >
+                {link.label}
+              </DropdownMenuLinkItem>
+            </MoreActions>
           </>
         }
       />

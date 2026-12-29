@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
+import { pickAction } from "@/test/menus"
 
 import {
   changesOf,
@@ -201,7 +202,7 @@ describe("An entry", () => {
       [`DELETE /knowledge/${entryId}`]: () =>
         new Response(null, { status: 204 }),
     })
-    await user.click(await screen.findByRole("button", { name: "Delete" }))
+    await pickAction(user, "Delete entry")
     expect(calls("DELETE", `/knowledge/${entryId}`)).toHaveLength(0)
     await user.click(
       await screen.findByRole("button", { name: "Delete entry" })

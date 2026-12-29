@@ -3,46 +3,41 @@ import { describe, expect, it, vi } from "vitest"
 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { renderRouted } from "@/test/app-router"
+import { openMenu, pickAction } from "@/test/menus"
 
 import { MoreMenu } from "./more-menu"
 import { MovedToolsProvider } from "./moved-tools"
 
-function menu(annotations: boolean) {
+function menu(annotations: boolean, mayEdit = true) {
   return (
     <MovedToolsProvider
       value={[
         {
-          key: "pin",
-          name: "pin",
-          item: <DropdownMenuItem>Pin to sidebar</DropdownMenuItem>,
+          key: "share",
+          item: <DropdownMenuItem>Share</DropdownMenuItem>,
         },
       ]}
     >
       <MoreMenu
         dashboardId="d1"
         annotations={
-          annotations
-            ? {
-                names: ["add annotation", "annotation filter"],
-                items: (
-                  <>
-                    <DropdownMenuItem>Add annotation</DropdownMenuItem>
-                    <DropdownMenuItem>Annotations: All</DropdownMenuItem>
-                  </>
-                ),
-              }
-            : null
+          annotations ? (
+            <>
+              <DropdownMenuItem>Add annotation</DropdownMenuItem>
+              <DropdownMenuItem>Annotations: All</DropdownMenuItem>
+            </>
+          ) : null
         }
-        mayEdit
-        mayDelete={false}
+        mayEdit={mayEdit}
+        mayDelete={mayEdit}
         detailsBlockedBy={null}
-        onAddPanel={null}
+        onAddPanel={mayEdit ? vi.fn() : null}
         onEditJson={vi.fn()}
         duplicateBlockedBy={null}
         deleteBlockedBy={null}
         exportBlockedBy={null}
         onEditDetails={vi.fn()}
-        onDuplicate={null}
+        onDuplicate={mayEdit ? vi.fn() : null}
         onDelete={vi.fn()}
         onExport={vi.fn()}
         onTvMode={vi.fn()}
@@ -54,35 +49,60 @@ function menu(annotations: boolean) {
   )
 }
 
-describe("the dashboard's More menu", () => {
-  it("lists the moved tools, then the annotation tools, before its own items", async () => {
+function shownItems() {
+  return screen.getAllByRole("menuitem").map((item) => item.textContent)
+}
+
+describe("the dashboard's three-dot menu", () => {
+  it("lists the moved tools, then what is added often, then the submenus and delete last", async () => {
     const { user } = renderRouted(menu(true))
-    const button = await screen.findByRole("button", {
-      name: /^More: pin, add annotation, annotation filter, edit details/,
-    })
-    await user.click(button)
-    await screen.findByRole("menu")
-    expect(
-      screen
-        .getAllByRole("menuitem")
-        .slice(0, 4)
-        .map((item) => item.textContent)
-    ).toEqual([
-      "Pin to sidebar",
+    await openMenu(user)
+    expect(shownItems()).toEqual([
+      "Share",
+      "Add panel",
       "Add annotation",
       "Annotations: All",
       "Edit details",
+      "Duplicate...",
+      "Pin to sidebar",
+      "Open on sign-in",
+      "Display",
+      "Export",
+      "Code",
+      "Delete dashboard...",
     ])
   })
 
-  it("leaves the annotation group out when there is nothing to annotate", async () => {
+  it.each([
+    ["Display", "TV mode"],
+    ["Export", "Print or save as PDF"],
+    ["Export", "Download as image"],
+    ["Code", "Edit Spec JSON"],
+    ["Code", "Export spec JSON"],
+    ["Code", "Dashboards as code"],
+  ])("keeps under %s: %s", async (group, item) => {
     const { user } = renderRouted(menu(false))
-    await user.click(
-      await screen.findByRole("button", { name: /^More: pin, edit details/ })
-    )
-    await screen.findByRole("menu")
+    await pickAction(user, group)
     expect(
-      screen.queryByRole("menuitem", { name: "Add annotation" })
+      await screen.findByRole("menuitem", { name: item })
+    ).toBeInTheDocument()
+  })
+
+  it("offers a viewer nothing that changes the dashboard", async () => {
+    const { user } = renderRouted(menu(false, false))
+    await openMenu(user)
+    expect(shownItems()).toEqual([
+      "Share",
+      "Pin to sidebar",
+      "Open on sign-in",
+      "Display",
+      "Export",
+      "Code",
+    ])
+    await user.click(screen.getByRole("menuitem", { name: "Code" }))
+    await screen.findByRole("menuitem", { name: "Export spec JSON" })
+    expect(
+      screen.queryByRole("menuitem", { name: "Edit Spec JSON" })
     ).toBeNull()
   })
 })

@@ -12,7 +12,6 @@ import { useDocumentTitle } from "@/lib/document-title"
 import { madeByBreadcrumb } from "@/lib/origin"
 import { cn } from "@/lib/utils"
 import { ActionProvider } from "@/panels/actions/action-context"
-import { PinItem, PinToggle } from "@/pins/pin-toggle"
 import { ShareItem, ShareToggle } from "@/share/share-pane"
 import { InboxPanel } from "@/inbox/inbox-panel"
 import { TraceHost } from "@/chat/run-panel/trace-host"
@@ -35,7 +34,7 @@ import { takesCanvasComments } from "./comment-key"
 import { DashboardGrid, type PanelItem } from "./dashboard-grid"
 import { DashboardLinks } from "./dashboard-links"
 import { DashboardFrame } from "./dashboard-frame"
-import { DashboardTopRow, ToolDivider, type Tool } from "./dashboard-top-row"
+import { DashboardTopRow, type Tool } from "./dashboard-top-row"
 import { DraftBar, DraftGrid } from "./draft-bar"
 import { duplicateBlockReason } from "./duplicate"
 import { detailsBlockReason } from "./edit/details"
@@ -368,24 +367,6 @@ export function DashboardView({
     onToggle: toggleShare,
   }
   const tools: Tool[] = [
-    ...timeTools({
-      dashboardId,
-      spec,
-      version,
-      range,
-      defaultRange:
-        permissions.edit && detailsBlockedBy === null
-          ? { spec: envelopeSpec, version: envelopeVersion }
-          : null,
-    }),
-    { key: "time-divider", row: <ToolDivider /> },
-    {
-      key: "share",
-      row: (
-        <ShareToggle {...share} pressed={search.share === true && !editing} />
-      ),
-      menu: <ShareItem {...share} />,
-    },
     {
       key: "activity",
       row: (
@@ -398,6 +379,23 @@ export function DashboardView({
         />
       ),
     },
+    ...timeTools({
+      dashboardId,
+      spec,
+      version,
+      range,
+      defaultRange:
+        permissions.edit && detailsBlockedBy === null
+          ? { spec: envelopeSpec, version: envelopeVersion }
+          : null,
+    }),
+    {
+      key: "share",
+      row: (
+        <ShareToggle {...share} pressed={search.share === true && !editing} />
+      ),
+      menu: <ShareItem {...share} />,
+    },
     ...(openProposals === null
       ? []
       : [
@@ -407,11 +405,6 @@ export function DashboardView({
             menu: <ProposalsItem open={openProposals} />,
           } satisfies Tool,
         ]),
-    {
-      key: "pin",
-      row: <PinToggle dashboardId={dashboardId} />,
-      menu: <PinItem dashboardId={dashboardId} />,
-    },
     {
       key: "more",
       row: (

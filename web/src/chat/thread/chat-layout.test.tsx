@@ -5,6 +5,7 @@ import { useSidebarStore } from "@/shell/sidebar-store"
 import { screenWidth } from "@/test/screen-width"
 import { routes, request } from "@/test/thread-fixtures"
 import { problem, renderApp } from "@/test/web-app"
+import { pickAction } from "@/test/menus"
 
 import { useThreadLayout } from "./thread-layout"
 
@@ -99,11 +100,9 @@ describe("chat with a thread beside it", () => {
     await user.type(reply, "Check the pool size")
     expect(sidebarWidth()).toBe("52px")
 
-    await user.click(
-      within(pane).getByRole("button", { name: "Open in same pane" })
-    )
-    const split = screen.getByRole("button", { name: "Open in split pane" })
-    expect(split).toHaveFocus()
+    await pickAction(user, "Open in same pane", "Thread menu", pane)
+    const menu = screen.getByRole("button", { name: "Thread menu" })
+    await waitFor(() => expect(menu).toHaveFocus())
     expect(screen.queryByRole("complementary", { name: title })).toBeNull()
     expect(screen.queryByRole("link", { name: /^Open thread:/ })).toBeNull()
     expect(screen.queryByRole("button", { name: "Close thread" })).toBeNull()
@@ -116,11 +115,13 @@ describe("chat with a thread beside it", () => {
     expect(sidebarWidth()).toBe("320px")
     expect(router.state.location.href).toBe("/chats/c1/t/m1")
 
-    await user.click(split)
+    await pickAction(user, "Open in split pane", "Thread menu")
     const again = screen.getByRole("complementary", { name: title })
-    expect(
-      within(again).getByRole("button", { name: "Open in same pane" })
-    ).toHaveFocus()
+    await waitFor(() =>
+      expect(
+        within(again).getByRole("button", { name: "Thread menu" })
+      ).toHaveFocus()
+    )
     expect(within(again).getByRole("textbox", { name: "Message" })).toHaveValue(
       "Check the pool size"
     )
@@ -134,9 +135,7 @@ describe("chat with a thread beside it", () => {
     vi.stubGlobal("innerWidth", 1440)
     screenWidth(1440)
     const { user } = renderApp("/chats/c1/t/m1", { routes: routes(request()) })
-    await user.click(
-      await screen.findByRole("button", { name: "Open in same pane" })
-    )
+    await pickAction(user, "Open in same pane", "Thread menu")
     await user.click(
       screen.getByRole("link", { name: "Back to Checkout incident" })
     )
@@ -157,9 +156,7 @@ describe("chat with a thread beside it", () => {
       expect(
         await screen.findByRole("heading", { level: 1, name: title })
       ).toBeVisible()
-      expect(
-        screen.queryByRole("button", { name: /^Open in (same|split) pane$/ })
-      ).toBeNull()
+      expect(screen.queryByRole("button", { name: "Thread menu" })).toBeNull()
       expect(useThreadLayout.getState().layout).toBe(layout)
       expect(localStorage.getItem("observebase-thread-layout")).toBe(saved)
     }
@@ -171,9 +168,7 @@ describe("chat with a thread beside it", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: title })
     ).toBeVisible()
-    expect(
-      screen.queryByRole("button", { name: /^Open in (same|split) pane$/ })
-    ).toBeNull()
+    expect(screen.queryByRole("button", { name: "Thread menu" })).toBeNull()
   })
 
   it("fills the page with the thread on a phone", async () => {

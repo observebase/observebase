@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { act, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -18,7 +19,7 @@ import {
   PinnedDashboards,
   useVisiblePins,
 } from "./pinned-dashboards"
-import { PinItem, PinToggle } from "./pin-toggle"
+import { PinItem } from "./pin-item"
 import { withPin, type Pin } from "./pins"
 
 const one = "11111111-1111-4111-8111-111111111111"
@@ -85,7 +86,15 @@ describe("pinProblemText", () => {
   })
 })
 
-describe("PinToggle", () => {
+describe("PinItem", () => {
+  function OpenMenu({ children }: { children: ReactNode }) {
+    return (
+      <DropdownMenu open>
+        <DropdownMenuContent>{children}</DropdownMenuContent>
+      </DropdownMenu>
+    )
+  }
+
   function serveDashboard(initial: Pin[]) {
     let pins = initial
     return serveApi({
@@ -108,14 +117,16 @@ describe("PinToggle", () => {
   it("pins the dashboard with its folder and shows it pinned at once", async () => {
     const api = serveDashboard([])
     const { user, queryClient } = renderWithProviders(
-      <PinToggle dashboardId={one} />
+      <OpenMenu>
+        <PinItem dashboardId={one} />
+      </OpenMenu>
     )
-    const button = await screen.findByRole("button", { name: "Pin to sidebar" })
-    await waitFor(() => expect(button).toBeEnabled())
-    await user.click(button)
+    const item = await screen.findByRole("menuitem", { name: "Pin to sidebar" })
+    await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"))
+    await user.click(item)
     expect(
-      await screen.findByRole("button", { name: "Unpin from sidebar" })
-    ).toHaveAttribute("aria-pressed", "true")
+      await screen.findByRole("menuitem", { name: "Unpin from sidebar" })
+    ).toBeInTheDocument()
     await waitFor(() =>
       expect(api.calls("PUT", `/dashboards/${one}/star`)).toHaveLength(1)
     )
@@ -127,33 +138,18 @@ describe("PinToggle", () => {
     })
   })
 
-  it("pins the dashboard from the More menu when the row has no room for it", async () => {
-    const api = serveDashboard([])
-    const { user } = renderWithProviders(
-      <DropdownMenu open>
-        <DropdownMenuContent>
-          <PinItem dashboardId={one} />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    )
-    const item = await screen.findByRole("menuitem", { name: "Pin to sidebar" })
-    await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"))
-    await user.click(item)
-    await waitFor(() =>
-      expect(api.calls("PUT", `/dashboards/${one}/star`)).toHaveLength(1)
-    )
-  })
-
   it("restores the pin and says so when unpinning fails", async () => {
     serveDashboard([pin(one, "Checkout")])
     const { user, queryClient } = renderWithProviders(
-      <PinToggle dashboardId={one} />
+      <OpenMenu>
+        <PinItem dashboardId={one} />
+      </OpenMenu>
     )
-    const button = await screen.findByRole("button", {
+    const item = await screen.findByRole("menuitem", {
       name: "Unpin from sidebar",
     })
-    await waitFor(() => expect(button).toBeEnabled())
-    await user.click(button)
+    await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"))
+    await user.click(item)
     await waitFor(() =>
       expect(queryClient.getQueryData<Pin[]>(pinKeys.list())).toHaveLength(1)
     )

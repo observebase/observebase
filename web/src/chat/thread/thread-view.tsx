@@ -1,17 +1,10 @@
 import { useEffect, useRef, type ReactNode, type Ref } from "react"
-import {
-  ArrowLeftIcon,
-  EllipsisIcon,
-  Maximize2Icon,
-  PanelRightIcon,
-  XIcon,
-} from "lucide-react"
+import { ArrowLeftIcon, EllipsisIcon, XIcon } from "lucide-react"
 
 import { loadProblemText } from "@/api/errors"
 import { ComposerDock } from "@/components/composer-dock"
 import { LoadProblem } from "@/components/load-problem"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Count } from "@/components/ui/count"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,10 +25,10 @@ import {
   topRowTitleClass,
 } from "@/shell/top-row-title"
 
-import { LayoutSwitch } from "./layout-switch"
 import { PlaceLink, type ThreadPlace } from "./thread-place"
 import type { ReuseText } from "../reuse-text"
 import { aimRun } from "../run-panel/run-target"
+import { ThreadMenu, type PanelToggle } from "./thread-menu"
 import { ThreadFeed } from "./thread-feed"
 import { ThreadComposer } from "./thread-composer"
 import {
@@ -56,13 +49,6 @@ import { useThread, type ThreadState } from "./use-thread"
 type Placement = "pane" | "centre" | "phone"
 
 export type TraceOpening = "trace" | "evidence"
-
-export type PanelToggle = {
-  label: string
-  shown: boolean
-  count?: number
-  onToggle: () => void
-}
 
 type ViewProps = {
   chatId: string
@@ -265,16 +251,7 @@ function PaneHeader({
         {title}
       </h2>
       <ResolveButton controls={controls} size="sm" />
-      {split === undefined ? null : <LayoutSwitch split={split} />}
-      <PlaceLink
-        place={place}
-        to="expand"
-        aria-label="Open as a page"
-        title="Open as a page"
-        className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))}
-      >
-        <Maximize2Icon aria-hidden="true" />
-      </PlaceLink>
+      <ThreadMenu split={split} place={place} size="icon-sm" />
       {onClose === undefined ? null : (
         <Button
           type="button"
@@ -346,22 +323,7 @@ function CentreHeader({
       </TopRowTitle>
       <TopRowActions>
         <ThreadActionButtons request={request} controls={controls} />
-        {split === undefined ? null : <LayoutSwitch split={split} />}
-        {panel === undefined ? null : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-pressed={panel.shown}
-            aria-label={`${panel.label} panel, ${panel.shown ? "shown" : "hidden"}`}
-            className={cn(panel.shown && "bg-muted")}
-            onClick={panel.onToggle}
-          >
-            <PanelRightIcon aria-hidden="true" />
-            {panel.label}
-            {panel.count ? <Count value={panel.count} /> : null}
-          </Button>
-        )}
+        <ThreadMenu split={split} panel={panel} size="icon" />
       </TopRowActions>
     </>
   )

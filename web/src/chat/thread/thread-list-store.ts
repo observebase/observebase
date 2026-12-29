@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent } from "react"
 import { create } from "zustand"
 
+import { announcePaneOpening } from "@/components/dock/dock-focus"
+
 type ThreadListState = {
   chatId: string | null
   closeThread: (() => void) | null
@@ -12,6 +14,21 @@ export const useThreadList = create<ThreadListState>()((set) => ({
   closeThread: null,
   setOpenIn: (chatId) => set({ chatId }),
 }))
+
+export function useThreadsToggle(chatId: string) {
+  const closeThread = useThreadList((state) => state.closeThread)
+  const listed = useThreadList((state) => state.chatId === chatId)
+  const setOpenIn = useThreadList((state) => state.setOpenIn)
+  const open = listed && closeThread === null
+  return {
+    open,
+    toggle: () => {
+      announcePaneOpening()
+      closeThread?.()
+      setOpenIn(open ? null : chatId)
+    },
+  }
+}
 
 export function closeThreadList(): void {
   useThreadList.getState().setOpenIn(null)

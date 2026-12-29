@@ -1,9 +1,10 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { LoaderCircleIcon } from "lucide-react"
+import { LoaderCircleIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
+import { MoreActions } from "@/components/more-actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -15,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 
 import {
   knowledgeProblems,
@@ -29,6 +30,7 @@ export function DeleteKnowledge({ entry }: { entry: KnowledgeEntry }) {
     toast.success(`Deleted ${entry.title}`)
     void navigate({ to: "/knowledge", replace: true })
   })
+  const menu = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
 
   function changeOpen(next: boolean) {
@@ -39,11 +41,14 @@ export function DeleteKnowledge({ entry }: { entry: KnowledgeEntry }) {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Delete
-      </Button>
+      <MoreActions ref={menu}>
+        <DropdownMenuItem variant="destructive" onClick={() => setOpen(true)}>
+          <Trash2Icon aria-hidden="true" />
+          Delete entry
+        </DropdownMenuItem>
+      </MoreActions>
       <AlertDialog open={open} onOpenChange={changeOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={menu}>
           <AlertDialogHeader>
             <AlertDialogTitle className="wrap-anywhere">
               Delete {entry.title}?

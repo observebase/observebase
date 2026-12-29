@@ -9,6 +9,7 @@ import { renderAuthed } from "@/test/authed-render"
 import { FakeEventSource } from "@/test/fake-event-source"
 import { must } from "@/test/must"
 import { ActivityStreamProvider } from "@/live/activity-stream"
+import { openMenu } from "@/test/menus"
 
 import { mergeLeftProposalStale } from "./merge-problem"
 import { ProposalPage } from "./proposal-page"
@@ -463,12 +464,14 @@ describe("ProposalPage", () => {
     expect(
       await screen.findByRole("link", { name: "Checkout" })
     ).toBeInTheDocument()
+    await openMenu(user)
     expect(
-      screen.getByRole("link", { name: "Preview version 5" })
+      screen.getByRole("menuitem", { name: "Preview version 5" })
     ).toHaveAttribute("href", `/proposals/${id}/preview`)
     expect(
-      screen.getByRole("link", { name: "Open the dashboard at version 4" })
+      screen.getByRole("menuitem", { name: "Open the dashboard at version 4" })
     ).toHaveAttribute("href", `/d/${dashboardId}?version=4`)
+    await user.keyboard("{Escape}")
     expect(
       await screen.findByText("What changes from version 4")
     ).toBeInTheDocument()

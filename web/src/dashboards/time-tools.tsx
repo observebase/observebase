@@ -37,6 +37,7 @@ export function timeTools({
   }
   if (!range.pickerShown) return [refresh]
   return [
+    refresh,
     {
       key: "time",
       row: (
@@ -53,6 +54,5 @@ export function timeTools({
         />
       ),
     },
-    refresh,
   ]
 }

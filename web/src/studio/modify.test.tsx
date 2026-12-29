@@ -616,7 +616,7 @@ describe("Modify agent", () => {
         allowed_actions: ["update"],
       }),
     })
-    await screen.findByRole("button", { name: "Edit" })
+    await screen.findByRole("button", { name: "More actions" })
     expect(screen.queryByRole("button", { name: "Modify agent" })).toBeNull()
   })
 

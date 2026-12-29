@@ -29,6 +29,7 @@ import {
   renderSignedIn,
   type SentRequest,
 } from "@/test/signed-in"
+import { openMenu, pickAction } from "@/test/menus"
 
 import { useRunTarget } from "../run-panel/run-target"
 import { OpenThread } from "./open-thread"
@@ -391,9 +392,12 @@ describe("thread in the right pane", () => {
     fakeApi(routes(request()))
     const onClose = vi.fn()
     const { user } = await renderSignedIn(pane({ onClose }))
+    await openMenu(user, "Thread menu")
     expect(
-      await screen.findByRole("link", { name: "Open as a page" })
+      screen.getByRole("menuitem", { name: "Open as a page" })
     ).toHaveAttribute("href", "/chats/c1/t/m1?view=page")
+    await user.keyboard("{Escape}")
+    expect(onClose).not.toHaveBeenCalled()
     await user.click(screen.getByRole("button", { name: "Close thread" }))
     expect(onClose).toHaveBeenCalledOnce()
     await user.click(screen.getByRole("textbox", { name: "Message" }))
@@ -417,9 +421,10 @@ describe("thread in the right pane", () => {
     ],
   ] as const)("opens as a page from %j", async (from, href) => {
     fakeApi(routes(request()))
-    await renderSignedIn(pane({ place: from }))
+    const { user } = await renderSignedIn(pane({ place: from }))
+    await openMenu(user, "Thread menu")
     expect(
-      await screen.findByRole("link", { name: "Open as a page" })
+      screen.getByRole("menuitem", { name: "Open as a page" })
     ).toHaveAttribute("href", href)
   })
 
@@ -723,9 +728,7 @@ describe("thread in the centre", () => {
         />
       </Hosts>
     )
-    await user.click(
-      await screen.findByRole("button", { name: "Observation panel, shown" })
-    )
+    await pickAction(user, "Hide observation", "Thread menu")
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
@@ -733,7 +736,7 @@ describe("thread in the centre", () => {
     fakeApi(routes(request()))
     await renderSignedIn(centre())
     await screen.findByRole("heading", { level: 1 })
-    expect(screen.queryByRole("button", { name: /panel, / })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Thread menu" })).toBeNull()
   })
 
   it("shows the replies of a private chat's thread", async () => {

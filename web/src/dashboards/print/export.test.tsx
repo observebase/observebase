@@ -8,6 +8,7 @@ import {
   renderRoute,
   session,
 } from "@/test/dashboard-app"
+import { pickFromSubmenu } from "@/test/menus"
 
 import { useExportStore } from "./export-store"
 
@@ -58,11 +59,6 @@ function open() {
   return renderRoute("/d/dash1/checkout")
 }
 
-async function exportAs(user: ReturnType<typeof open>["user"], item: string) {
-  await user.click(await screen.findByRole("button", { name: /^More/ }))
-  await user.click(await screen.findByRole("menuitem", { name: item }))
-}
-
 afterEach(() => {
   useExportStore.getState().finish()
   vi.restoreAllMocks()
@@ -74,7 +70,7 @@ describe("exporting a dashboard", () => {
     vi.stubGlobal("print", print)
     const { user } = open()
     await screen.findByText("Errors in prod")
-    await exportAs(user, "Print or save as PDF")
+    await pickFromSubmenu(user, "Export", "Print or save as PDF")
     expect(
       await screen.findByRole("heading", { name: "Checkout" })
     ).toBeInTheDocument()
@@ -112,7 +108,7 @@ describe("exporting a dashboard", () => {
     })
     const { user } = open()
     await screen.findByText("Errors in prod")
-    await exportAs(user, "Download as image")
+    await pickFromSubmenu(user, "Export", "Download as image")
     expect(await screen.findByText(message)).toBeInTheDocument()
     await waitFor(() => expect(useExportStore.getState().mode).toBeNull())
     expect(downloads).toEqual(blob === null ? [] : ["checkout-v3.png"])
@@ -121,7 +117,7 @@ describe("exporting a dashboard", () => {
   it("returns to the dashboard from the sheet", async () => {
     vi.stubGlobal("print", vi.fn())
     const { user } = open()
-    await exportAs(user, "Print or save as PDF")
+    await pickFromSubmenu(user, "Export", "Print or save as PDF")
     const back = await screen.findByRole("button", {
       name: "Back to dashboard",
     })

@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
-import { ArrowLeftIcon, HistoryIcon, MessageSquareIcon } from "lucide-react"
+import { ArrowLeftIcon, MessageSquareIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -16,11 +16,7 @@ import { cn } from "@/lib/utils"
 import { TopRowActions } from "@/shell/top-row-actions"
 
 import { blockWriteProblem } from "./errors"
-import {
-  ObservationMenu,
-  ShareButton,
-  type RcaAction,
-} from "./observation-menu"
+import { ObservationMenu, type RcaAction } from "./observation-menu"
 import {
   useUpdateObservation,
   type Observation,
@@ -41,7 +37,6 @@ type HeaderProps = {
   threadCount: number
   discussionButtonRef: RefObject<HTMLButtonElement | null>
   onToggleDiscussion: () => void
-  historyButtonRef: RefObject<HTMLButtonElement | null>
   onOpenHistory: () => void
   onMove: () => void
   moreButtonRef: RefObject<HTMLButtonElement | null>
@@ -169,7 +164,6 @@ export function ObservationHeader({
   threadCount,
   discussionButtonRef,
   onToggleDiscussion,
-  historyButtonRef,
   onOpenHistory,
   onMove,
   moreButtonRef,
@@ -194,20 +188,10 @@ export function ObservationHeader({
         <span className="@max-[40rem]/top:sr-only">Discussion</span>
         {threadCount > 0 ? <Count value={threadCount} /> : null}
       </Button>
-      <Button
-        ref={historyButtonRef}
-        size="icon-sm"
-        className="narrow:size-11"
-        aria-label="Version history"
-        title="Version history"
-        onClick={onOpenHistory}
-      >
-        <HistoryIcon aria-hidden="true" />
-      </Button>
       <StateAction observation={observation} />
-      <ShareButton observationId={observation.id} />
       <ObservationMenu
         observation={observation}
+        onOpenHistory={onOpenHistory}
         onMove={onMove}
         moreButtonRef={moreButtonRef}
         rca={rca}

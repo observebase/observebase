@@ -3,6 +3,7 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
+  useQuery,
 } from "@tanstack/react-query"
 
 import { api } from "@/api/client"
@@ -134,7 +135,7 @@ export function customAgentRunThreadsQuery(id: string, show: RunThreadShow) {
   })
 }
 
-export function ownAgentChatQuery(agentId: string) {
+function ownAgentChatQuery(agentId: string) {
   return queryOptions({
     queryKey: customAgentKeys.ownChat(agentId),
     queryFn: async ({ client, signal }) => {
@@ -150,6 +151,20 @@ export function ownAgentChatQuery(agentId: string) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
+}
+
+export function useShownAgentChat(agent: CustomAgent | CustomAgentSummary) {
+  const ended =
+    isWholeAgent(agent) && agent.deleted_at !== undefined ? agent : null
+  const opened = useQuery({
+    ...ownAgentChatQuery(agent.id),
+    enabled: ended === null,
+  })
+  return {
+    deleted: ended !== null,
+    opened,
+    chatId: ended === null ? opened.data : ended.chat_id,
+  }
 }
 
 export function customAgentToolsQuery() {

@@ -1,9 +1,10 @@
+import { useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { ChevronLeftIcon, HistoryIcon, LockIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { ChatTitle } from "./chat-title"
+import { ChatTitle, ChatTitleMenu } from "./chat-title"
 import { useChat, useChatName, type Chat } from "./chats-queries"
 import { useHistoryPanel } from "./history-store"
 import { ChatThreadsButton } from "./thread/threads-button"
@@ -32,6 +33,8 @@ function ChatTopBar({
   visibility: Visibility | null
 }) {
   const narrow = useNarrow()
+  const titleRef = useRef<HTMLSpanElement>(null)
+  const [renaming, setRenaming] = useState(false)
   const historyOpen = useHistoryPanel((state) => state.open)
   const setHistoryOpen = useHistoryPanel((state) => state.setOpen)
   return (
@@ -42,25 +45,39 @@ function ChatTopBar({
             {title}
           </span>
         ) : (
-          <ChatTitle chat={chat} />
+          <ChatTitle
+            chat={chat}
+            title={titleRef}
+            renaming={renaming}
+            onRenamed={() => setRenaming(false)}
+          />
         )}
       </TopRowTitle>
-      {narrow || visibility === null ? null : (
-        <TopRowActions>
-          <div className="order-last flex items-center gap-1.5">
-            <Badge title={visibility.title}>
-              <LockIcon aria-hidden="true" />
-              {visibility.text}
-            </Badge>
-          </div>
-        </TopRowActions>
-      )}
       {narrow || chatId === undefined ? null : (
         <TopRowActions>
           <ChatThreadsButton
             chatId={chatId}
             className="-order-1 h-[30px] gap-1.5 text-13"
           />
+        </TopRowActions>
+      )}
+      {narrow ? null : (
+        <TopRowActions>
+          <div className="order-last flex items-center gap-1.5 empty:hidden">
+            {visibility === null ? null : (
+              <Badge title={visibility.title}>
+                <LockIcon aria-hidden="true" />
+                {visibility.text}
+              </Badge>
+            )}
+            {chat === undefined ? null : (
+              <ChatTitleMenu
+                chat={chat}
+                title={titleRef}
+                onRename={() => setRenaming(true)}
+              />
+            )}
+          </div>
         </TopRowActions>
       )}
       <PhoneHeader>

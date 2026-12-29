@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { Toaster } from "@/components/ui/sonner"
 import { useCanvasTool } from "@/dashboards/canvas-tools"
+import { must } from "@/test/must"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import {
   editor as editorPrincipal,
@@ -26,6 +27,7 @@ import type { Reveal } from "../block-list"
 import { observationQuery, type Block } from "../queries"
 import { findQuotes } from "../text-quote"
 import { findRow } from "./page-commands"
+import { heightOf } from "./page-rows"
 import PageEditor from "./page-editor"
 
 const actor = {
@@ -357,6 +359,29 @@ describe("the page editor", () => {
         ).toMatchObject({ blocks: [{ id: "b" }, { id: "a" }] }),
       { timeout: 3000 }
     )
+    unmount()
+  })
+
+  it("undoes a resize from the block's handle, which keeps the focus", async () => {
+    server([run("r"), text("a", "Below")])
+    const { editor, unmount } = await open()
+    const handle = () =>
+      screen.getByRole("button", { name: "Move or resize Run" })
+    const height = () =>
+      heightOf(must(findRow(editor.state.doc, "r") ?? undefined).row)
+    const before = height()
+    const block = await screen.findByRole("region", { name: "Run" })
+    const grip = must(block.querySelector(".cursor-nwse-resize") ?? undefined)
+    fireEvent.pointerDown(grip, { button: 0, clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(grip, { clientX: 0, clientY: 200 })
+    fireEvent.pointerUp(grip, { clientX: 0, clientY: 200 })
+    const after = height()
+    expect(after).not.toBe(before)
+    await waitFor(() => expect(handle()).toHaveFocus())
+    fireEvent.keyDown(handle(), { key: "z", metaKey: true })
+    expect(height()).toBe(before)
+    fireEvent.keyDown(handle(), { key: "z", metaKey: true, shiftKey: true })
+    expect(height()).toBe(after)
     unmount()
   })
 

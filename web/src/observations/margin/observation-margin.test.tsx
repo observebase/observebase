@@ -335,7 +335,9 @@ describe("a suggested change", () => {
 
   it("is rejected by an editor, and the page stays as it is", async () => {
     const { api, held } = server({
-      suggestions: [suggestion()],
+      suggestions: [
+        suggestion({ allowed_actions: ["accept", "reject", "withdraw"] }),
+      ],
       routes: {
         "POST /suggestions/s1/reject": () => {
           held.suggestions = []
@@ -347,6 +349,7 @@ describe("a suggested change", () => {
     const page = await screen.findByRole("textbox", { name: "Page" })
     await waitFor(() => expect(page.querySelector("ins")).not.toBeNull())
     const card = screen.getByRole("article", { name: /Suggested change/ })
+    expect(within(card).queryByRole("button", { name: "Withdraw" })).toBeNull()
     await user.click(within(card).getByRole("button", { name: "Reject" }))
     await waitFor(() => expect(card).not.toBeInTheDocument())
     expect(api.sent("POST", "/suggestions/s1/reject")).toHaveLength(1)

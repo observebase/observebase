@@ -123,16 +123,22 @@ function pairedSteps<T, M>(
   let fresh: T[] = []
   const settle = () => {
     const added = [...fresh]
+    const addFirst = (count: number) =>
+      added
+        .splice(0, count)
+        .forEach((item) => paired.push({ kind: "add", item }))
     for (const item of gone) {
-      const [first] = added
-      const both = first === undefined ? null : merge(item, first)
+      const at = added.findIndex((each) => merge(item, each) !== null)
+      const partner = added[at]
+      const both = partner === undefined ? null : merge(item, partner)
       if (both === null) paired.push({ kind: "del", item })
       else {
-        paired.push({ kind: "changed", item: both })
+        addFirst(at)
         added.shift()
+        paired.push({ kind: "changed", item: both })
       }
     }
-    paired.push(...added.map((item) => ({ kind: "add" as const, item })))
+    addFirst(added.length)
     gone = []
     fresh = []
   }

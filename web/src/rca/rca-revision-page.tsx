@@ -84,7 +84,7 @@ export function RcaRevisionPage({
   if (!valid) return <RevisionNotFound observationId={observationId} />
   if (rca !== undefined) {
     return (
-      <div className="flex w-full max-w-[720px] flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
         <BackToObservation observationId={observationId} />
         <RcaDocument
           rca={{
@@ -122,7 +122,10 @@ export function RcaRevisionPage({
     )
   }
   return (
-    <div aria-busy="true" className="flex w-full max-w-[720px] flex-col gap-6">
+    <div
+      aria-busy="true"
+      className="mx-auto flex w-full max-w-[720px] flex-col gap-6"
+    >
       <Skeleton className="h-7 w-1/2" />
       <Skeleton className="h-40 rounded-card" />
     </div>

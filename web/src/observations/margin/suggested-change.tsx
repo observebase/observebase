@@ -88,8 +88,10 @@ export function SuggestedChange({
   const decide = useDecideSuggestion(suggestion)
   const { action, out_of_date: isOld, thread_id: threadId } = suggestion
   const title = blockTitle(block)
-  const allowed = order.filter((each) =>
-    suggestion.allowed_actions.includes(each)
+  const allowed = order.filter(
+    (each) =>
+      suggestion.allowed_actions.includes(each) &&
+      !(each === "withdraw" && suggestion.allowed_actions.includes("reject"))
   )
   const shown = allowed.filter((each) => each !== "accept" || mayChangePage)
 

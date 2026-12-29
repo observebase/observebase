@@ -19,6 +19,7 @@ import {
   useCreateObservebaseRequest,
 } from "@/observebase/queries"
 
+import { markCreated } from "./just-created"
 import { FolderSelect } from "./folder-select"
 import {
   dashboardPanelBody,
@@ -243,6 +244,7 @@ export function NewObservationForm({
         links: noteLinks(text, appUrl("")),
         prompt: agentStart ? text || cleanText(title) : null,
       })
+      markCreated(observationId)
       void navigate(observationLink(observationId))
     } catch (error) {
       setProblem(loadProblemText(error))

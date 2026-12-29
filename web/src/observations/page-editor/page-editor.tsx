@@ -12,6 +12,7 @@ import { createPortal } from "react-dom"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import type { Editor } from "@tiptap/core"
+import { TextSelection } from "@tiptap/pm/state"
 import {
   EditorContent,
   ReactNodeViewRenderer,
@@ -37,6 +38,7 @@ import { RemoveBlockDialog } from "../remove-block-dialog"
 import { usePersonId } from "../unsent-text"
 import { showChanges, type RowChange, type RowChanges } from "./change-marks"
 import { EditorBar } from "./editor-bar"
+import { takeCreated } from "../just-created"
 import { makeRoom } from "./insert-piece"
 import { openPage, viewPage, type KeptPage } from "./kept-pages"
 import { MentionList } from "./mention-list"
@@ -153,6 +155,12 @@ function goToRow(
   return true
 }
 
+function focusEnd({ state, view }: Editor): void {
+  const { tr } = state
+  view.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView())
+  view.focus()
+}
+
 function RevealRow({
   page,
   reveal,
@@ -246,6 +254,7 @@ function rowChanges(
 
 export type PageHandle = {
   makeRoom: () => Promise<number>
+  focusEnd: () => void
   flush: () => Promise<void>
 }
 
@@ -293,9 +302,16 @@ export default function PageEditor({
   const { editor } = session
   useImperativeHandle(
     ref,
-    () => ({ makeRoom: () => makeRoom(page), flush: () => session.flush() }),
+    () => ({
+      makeRoom: () => makeRoom(page),
+      focusEnd: () => focusEnd(session.editor),
+      flush: () => session.flush(),
+    }),
     [page, session]
   )
+  useEffect(() => {
+    if (takeCreated(observation.id)) focusEnd(session.editor)
+  }, [observation.id, session])
   const view = useSyncExternalStore(session.subscribe, session.current)
   const arrange = useRowArrange(editor)
   const hostOf = useObjectHosts()

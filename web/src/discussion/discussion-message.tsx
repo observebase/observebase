@@ -26,10 +26,11 @@ import { actingLine, markOf } from "@/lib/author"
 
 import { AnchorChip } from "./anchor-chip"
 import {
-  askedAgent,
+  plainFromTheBubble,
   askedTitle,
   openingLine,
   quotedText,
+  staysOnItsBlock,
   type BlockRef,
 } from "./discussion-model"
 import {
@@ -109,7 +110,9 @@ export function DiscussionMessage({
   const blockId = blockIdOf(message, thread)
   const block = blocks?.items.find((item) => item.id === blockId)
   const blockThread =
-    message.is_root && thread?.block_id != null ? blocks?.thread : undefined
+    message.is_root && home !== undefined && staysOnItsBlock(home)
+      ? blocks?.thread
+      : undefined
 
   const openHere = blocks?.thread?.onOpen ?? onOpenThread
   const HomeThreadLine = onDashboard
@@ -236,7 +239,7 @@ export function DiscussionMessage({
     return (
       <OwnEntry
         {...about}
-        verb={verb === askedAgent ? undefined : verb}
+        verb={plainFromTheBubble(verb) ? undefined : verb}
         actions={
           <>
             {react}

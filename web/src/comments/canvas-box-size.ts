@@ -9,9 +9,9 @@ export type BoxSize = { width: number; height: number }
 export type BoxRoom = { width: number; height: number }
 
 const boxDefaultWidth: Record<CanvasBox, number> = {
-  comment: 320,
-  ask: 384,
-  thread: 320,
+  comment: 420,
+  ask: 420,
+  thread: 420,
 }
 
 const boxMinWidth = 280

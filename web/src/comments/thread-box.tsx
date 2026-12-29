@@ -1,3 +1,5 @@
+import { useEffect } from "react"
+
 import { clientNameFrom } from "@/activity/client-name"
 import { useCommentAsk } from "@/conversation/comment-ask"
 import { Composer } from "@/conversation/composer"
@@ -14,7 +16,7 @@ import { cn } from "@/lib/utils"
 import { useBoxSized } from "./canvas-box-grip"
 import type { CanvasSubject } from "./canvas-host"
 import { threadParticipants } from "./mentions"
-import type { ThreadWithMessages } from "./thread-queries"
+import { useMarkThreadRead, type ThreadWithMessages } from "./thread-queries"
 
 export function ThreadBox({
   entry,
@@ -23,6 +25,7 @@ export function ThreadBox({
   panelTitle,
   gateInput,
   draft,
+  scrolls = true,
 }: {
   entry: ThreadWithMessages
   note?: string | null
@@ -30,6 +33,7 @@ export function ThreadBox({
   panelTitle: string | null
   gateInput: GateInput
   draft?: { value: string; onChange: (text: string) => void }
+  scrolls?: boolean
 }) {
   const { thread, messages } = entry
   const users = threadParticipants(messages.map((message) => message.actor))
@@ -50,12 +54,18 @@ export function ThreadBox({
   })
   const gate = deliveryGate(gateInput, { to: "agent", visibleTo: "everyone" })
   const sized = useBoxSized()
+  const { mutate: markRead } = useMarkThreadRead(threadTargetOf(subject))
+  const unreadId = thread.unread ? thread.id : null
+  useEffect(() => {
+    if (unreadId !== null) markRead(unreadId)
+  }, [unreadId, markRead])
   return (
     <div
       data-shown-thread={thread.id}
       className={cn(
-        "flex flex-col gap-2 overflow-y-auto",
-        sized ? "min-h-0 flex-auto" : "max-h-[min(32rem,70vh)]"
+        "flex flex-col gap-2 [&_[data-own]]:pt-1 [&_[data-own]]:pl-10",
+        scrolls && "overflow-y-auto",
+        scrolls && (sized ? "min-h-0 flex-auto" : "max-h-[min(32rem,70vh)]")
       )}
     >
       {note === null ? null : (

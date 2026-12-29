@@ -26,7 +26,7 @@ import { citeLabel } from "../block-rows"
 import { runBlockBody } from "./block-data"
 
 const unavailableText = "This run is no longer available."
-const clearOfBlockToolbar = "pr-16"
+const clearOfBlockToolbar = "pr-8"
 
 type Props = {
   block: Block
@@ -196,7 +196,7 @@ function RunProgress({
                 ) : (
                   <ChevronRightIcon aria-hidden="true" />
                 )}
-                Run details
+                <span className="@max-lg:sr-only">Run details</span>
               </Button>
             ) : null}
           </>

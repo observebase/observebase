@@ -150,7 +150,13 @@ export function ResponderPicker({
         )}
       >
         {current === null ? null : <ResponderMark responder={current} />}
-        <span className={cn("truncate", comment && "font-medium")}>
+        <span
+          className={cn(
+            "truncate",
+            comment && "font-medium",
+            comment && current !== null && "narrow:sr-only"
+          )}
+        >
           {name ?? chooseAgentText}
         </span>
         <ChevronDownIcon aria-hidden="true" className="size-3 flex-none" />

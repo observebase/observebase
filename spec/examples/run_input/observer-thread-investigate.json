@@ -120,6 +120,7 @@
         "links": []
       }
     ],
+    "notes": [],
     "changes": [
       "2 dashboards changed (Checkout latency: 1 new panel)",
       "1 observation opened (Redis failover)"
@@ -133,6 +134,7 @@
     "chat": 0,
     "siblings": 0,
     "references": 0,
+    "notes": 0,
     "changes": 0
   },
   "finish": { "result": "save_answer", "tool": "finish_run" }

@@ -411,7 +411,7 @@ func (s *Service) createA2A(ctx context.Context, by auth.Principal, in Input) (A
 	if params.Secret, err = s.sealCredential(ctx, params.ID, conn.auth); err != nil {
 		return Agent{}, err
 	}
-	row, err := s.saveNew(ctx, by, common.name, func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error) {
+	row, err := s.saveNew(ctx, by, common.name, in.ObservationFolderID, func(q *dbsqlc.Queries, observation pgtype.UUID) (dbsqlc.Agent, error) {
 		return s.store.insertA2AIn(ctx, q, by, params, observation)
 	}, triggers)
 	if err != nil {

@@ -428,7 +428,7 @@ func listFilter(c *gin.Context) (ListFilter, bool) {
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "created_by must be me")
 		return filter, false
 	}
-	return filter, listOrder(c, &filter)
+	return filter, listOrder(c, &filter) && listAgents(c, &filter)
 }
 
 func listOrder(c *gin.Context, filter *ListFilter) bool {

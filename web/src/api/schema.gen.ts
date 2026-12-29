@@ -3261,6 +3261,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeRunAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/answer": {
         parameters: {
             query?: never;
@@ -7941,6 +7959,12 @@ export interface components {
             replayed: boolean;
             outcome: "created" | "unchanged";
         };
+        AnswerProposed: {
+            observation_id: string;
+            block_id: string;
+            state: "live" | "requested";
+            replayed: boolean;
+        };
         AgentBuildSaved: {
             dashboard_id: string;
             version: number;
@@ -8760,6 +8784,7 @@ export interface components {
             allow_private?: boolean;
             datasource_uids?: string[];
             folder_ids?: string[];
+            observation_folder_id?: string;
             tools?: string[];
             tell_user_ids?: string[];
             tell_team_ids?: string[];
@@ -10494,6 +10519,7 @@ export interface components {
             chat: number;
             siblings: number;
             references: number;
+            notes: number;
             changes: number;
         };
         RunInputLayers: {
@@ -10504,7 +10530,16 @@ export interface components {
             chat: components["schemas"]["RunInputChat"];
             siblings: components["schemas"]["RunInputDigest"][];
             references: components["schemas"]["RunInputCard"][];
+            notes: components["schemas"]["RunInputNote"][];
             changes: string[];
+        };
+        RunInputNote: {
+            id: string;
+            observation_id: string;
+            kind: "text" | "panel" | "snapshot" | "run";
+            title: string;
+            text: string;
+            written_at: string;
         };
         RunInputDefinition: {
             kind: "observer" | "custom_agent" | "connected_agent" | "service_account" | "a2a";
@@ -20526,6 +20561,48 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    proposeRunAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerProposed"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerProposed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
     getObservebaseAnswer: {
         parameters: {
             query?: never;
@@ -20835,6 +20912,7 @@ export interface operations {
                 state?: components["schemas"]["ObservationState"];
                 q?: string;
                 created_by?: "me";
+                include_agents?: boolean;
                 sort?: "updated" | "created" | "title";
                 order?: "asc" | "desc";
                 limit?: components["parameters"]["PageLimit"];

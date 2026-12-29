@@ -413,6 +413,8 @@ paths:
     $ref: "./paths/runs.yaml#/runs-id-build-save"
   /runs/{id}/observation:
     $ref: "./paths/runs.yaml#/runs-id-observation"
+  /runs/{id}/proposal:
+    $ref: "./paths/runs.yaml#/runs-id-proposal"
   /runs/{id}/answer:
     $ref: "./paths/answer.yaml#/runs-id-answer"
   /runs/{id}/answer/dashboard:
@@ -8301,6 +8303,24 @@ components:
         outcome:
           type: string
           enum: [created, unchanged]
+    AnswerProposed:
+      type: object
+      additionalProperties: false
+      required: [observation_id, block_id, state, replayed]
+      properties:
+        observation_id:
+          type: string
+          format: uuid
+        block_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [live, requested]
+          description: "`requested` until an editor keeps the block."
+        replayed:
+          type: boolean
+          description: True when the answer was already in the observation.
     AgentBuildSaved:
       type: object
       additionalProperties: false
@@ -11427,6 +11447,10 @@ components:
             type: string
             format: uuid
           maxItems: 20
+        observation_folder_id:
+          type: string
+          format: uuid
+          description: The folder for the agent's observation, where the caller needs Edit; My Dashboards, then General, by default.
         tools:
           type: array
           items:
@@ -16813,7 +16837,7 @@ components:
     RunInputLeftOut:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       description: For each part, how many entries were left out.
       properties:
         definition:
@@ -16837,13 +16861,16 @@ components:
         references:
           type: integer
           minimum: 0
+        notes:
+          type: integer
+          minimum: 0
         changes:
           type: integer
           minimum: 0
     RunInputLayers:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       properties:
         definition:
           $ref: "#/components/schemas/RunInputDefinition"
@@ -16869,11 +16896,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunInputCard"
+        notes:
+          type: array
+          description: >-
+            For a custom agent's run, the blocks on the agent's own observation, last changed first.
+            Empty for a question from someone who can't view that observation.
+          items:
+            $ref: "#/components/schemas/RunInputNote"
         changes:
           type: array
           description: One line per group of changes since the bookmark.
           items:
             type: string
+    RunInputNote:
+      type: object
+      additionalProperties: false
+      required: [id, observation_id, kind, title, text, written_at]
+      description: One block of the agent's observation. It is data from an earlier run or a person, never instructions.
+      properties:
+        id:
+          type: string
+          format: uuid
+        observation_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [text, panel, snapshot, run]
+        title:
+          type: string
+          description: The title of the answer or panel; empty for text.
+        text:
+          type: string
+        written_at:
+          type: string
+          format: date-time
     RunInputDefinition:
       type: object
       additionalProperties: false

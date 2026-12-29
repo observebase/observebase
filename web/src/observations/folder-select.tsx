@@ -14,9 +14,16 @@ type Props = {
   onChange: (folderId: string | null) => void
   disabled: boolean
   id: string
+  describedBy?: string
 }
 
-export function FolderSelect({ value, onChange, disabled, id }: Props) {
+export function FolderSelect({
+  value,
+  onChange,
+  disabled,
+  id,
+  describedBy,
+}: Props) {
   const folders = useQuery(foldersQuery())
   const editable = (folders.data ?? []).filter(
     (folder) => folder.permissions.edit
@@ -43,7 +50,7 @@ export function FolderSelect({ value, onChange, disabled, id }: Props) {
       disabled={disabled}
       onValueChange={onChange}
     >
-      <SelectTrigger id={id} className="w-full">
+      <SelectTrigger id={id} aria-describedby={describedBy} className="w-full">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} align="start">

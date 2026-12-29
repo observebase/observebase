@@ -164,6 +164,7 @@ export function ConversationComposer({
   runningRequestId,
   size = "full",
   reuse,
+  autoFocus = false,
   onSent,
 }: {
   chatId: string | null
@@ -174,6 +175,7 @@ export function ConversationComposer({
   runningRequestId?: string | undefined
   size?: "full" | "line"
   reuse?: RefObject<ReuseText | null>
+  autoFocus?: boolean
   onSent: (request: ObservebaseRequest, opens: Opens) => Promise<void>
 }) {
   const narrow = useNarrow()
@@ -222,6 +224,7 @@ export function ConversationComposer({
       model={model}
       size={size}
       rows={2}
+      autoFocus={autoFocus}
       queues={state.active}
       contextChips={contextChips}
       things={things}

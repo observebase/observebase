@@ -75,6 +75,17 @@ describe("thread model", () => {
     expect(runAtText(root(), request())).toMatch(/^Run at \d\d:\d\d$/)
   })
 
+  it("calls a thread without a run a thread, not a run", () => {
+    const comment = chatMessage({
+      id: "m2",
+      created_at: "2026-12-09T13:41:00Z",
+      run: null,
+    })
+    expect(runAtText(comment, undefined)).toMatch(/^Thread at \d\d:\d\d$/)
+    expect(threadStatusLine(comment, undefined)).toMatch(/^Thread at/)
+    expect(runAtText(root(), undefined)).toMatch(/^Run at/)
+  })
+
   it("shows the step instead of the outcome while the run works", () => {
     const working = request({
       state: "running",

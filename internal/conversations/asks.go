@@ -73,13 +73,6 @@ func (a *Asks) OpenThread(ctx context.Context, by auth.Principal, in OpenInput, 
 	if err != nil {
 		return Sent{}, err
 	}
-	page, err := a.service.pageDiscussionOf(ctx, sc, in)
-	if err != nil {
-		return Sent{}, err
-	}
-	if page.Valid {
-		return a.Reply(ctx, by, page, ReplyInput{Body: in.Body, BlockID: in.BlockID, ClientID: in.ClientID}, to)
-	}
 	req := a.newAsk(ctx, by, sc, to)
 	if err := req.precheck(threadAgent{}, in.Body); err != nil {
 		return Sent{}, err

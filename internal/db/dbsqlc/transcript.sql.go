@@ -274,9 +274,11 @@ func (q *Queries) GetWakeFiring(ctx context.Context, id pgtype.UUID) (GetWakeFir
 }
 
 const listChatLayerDigests = `-- name: ListChatLayerDigests :many
-SELECT m.id, m.digest, m.created_at
+SELECT m.id, m.body, m.digest, m.created_at
 FROM messages m
-WHERE m.conversation_id = $1::uuid AND m.thread_id IS NULL AND m.digest IS NOT NULL AND m.state = 'sent'
+JOIN conversations c ON c.id = m.conversation_id
+WHERE m.conversation_id = $1::uuid AND m.thread_id IS NULL AND m.state = 'sent'
+  AND (m.digest IS NOT NULL OR (m.kind = 'message' AND c.subject_kind = 'observation' AND c.visibility = 'shared'))
   AND m.id <> $2::uuid AND m.created_at <= $3::timestamptz
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT $4::int
@@ -291,6 +293,7 @@ type ListChatLayerDigestsParams struct {
 
 type ListChatLayerDigestsRow struct {
 	ID        pgtype.UUID
+	Body      string
 	Digest    []byte
 	CreatedAt pgtype.Timestamptz
 }
@@ -309,7 +312,12 @@ func (q *Queries) ListChatLayerDigests(ctx context.Context, arg ListChatLayerDig
 	var items []ListChatLayerDigestsRow
 	for rows.Next() {
 		var i ListChatLayerDigestsRow
-		if err := rows.Scan(&i.ID, &i.Digest, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Digest,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -28,7 +28,9 @@ export function runAtText(
   root: ChatMessage,
   request: ObservebaseRequest | undefined
 ): string {
-  return `Run at ${clockTime(request?.started_at ?? root.created_at)}`
+  const label =
+    request === undefined && root.run == null ? "Thread at" : "Run at"
+  return `${label} ${clockTime(request?.started_at ?? root.created_at)}`
 }
 
 export function threadStatusLine(

@@ -1,3 +1,4 @@
+import { useRef, type RefObject } from "react"
 import { Link } from "@tanstack/react-router"
 import { ChevronDownIcon } from "lucide-react"
 
@@ -18,6 +19,8 @@ import { cn } from "@/lib/utils"
 
 import { markOfResponder, responderOf, type Responder } from "./responder"
 import type { ResponderState } from "./use-responder"
+
+type FieldRef = RefObject<HTMLTextAreaElement | null>
 
 const connectAgentText = "Connect an agent"
 const chooseAgentText = "Choose who answers"
@@ -53,10 +56,13 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
 function ResponderItems({
   state,
   label,
+  field,
 }: {
   state: ResponderState
   label: string
+  field: FieldRef | undefined
 }) {
+  const chose = useRef(false)
   const { current, groups, choose } = state
   const value = current?.id ?? ""
   return (
@@ -65,10 +71,12 @@ function ResponderItems({
       align="start"
       aria-label={label}
       className="w-72"
+      finalFocus={() => (chose.current ? (field?.current ?? true) : true)}
     >
       <DropdownMenuRadioGroup
         value={value}
         onValueChange={(id) => {
+          chose.current = true
           for (const group of groups) {
             const option = group.options.find((one) => one.agent.id === id)
             if (option !== undefined) choose(option.agent)
@@ -82,6 +90,7 @@ function ResponderItems({
               <DropdownMenuRadioItem
                 key={option.agent.id}
                 value={option.agent.id}
+                closeOnClick
                 className="rounded-control text-13"
               >
                 <ResponderMark responder={responderOf(option.agent)} />
@@ -102,9 +111,11 @@ function ResponderItems({
 
 export function ResponderPicker({
   state,
+  field,
   variant,
 }: {
   state: ResponderState
+  field?: FieldRef
   variant: "line" | "comment"
 }) {
   const { current, groups } = state
@@ -146,6 +157,7 @@ export function ResponderPicker({
       </DropdownMenuTrigger>
       <ResponderItems
         state={state}
+        field={field}
         label={comment ? "Which agent answers" : "Who answers this chat"}
       />
     </DropdownMenu>

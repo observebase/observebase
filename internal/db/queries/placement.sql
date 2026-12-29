@@ -56,6 +56,8 @@ WHERE (sqlc.narg('folder_id')::uuid IS NULL OR o.folder_id = sqlc.narg('folder_i
   AND o.id > @after_id::uuid
   AND (EXISTS (SELECT 1 FROM observation_blocks b, unnest(@uids::text[]) AS u(uid)
       WHERE b.observation_id = o.id AND b.kind = 'panel' AND position('"' || u.uid || '"' IN b.body::text) > 0)
+    OR EXISTS (SELECT 1 FROM observation_block_versions v, unnest(@uids::text[]) AS u(uid)
+      WHERE v.observation_id = o.id AND v.kind = 'panel' AND position('"' || u.uid || '"' IN v.body::text) > 0)
     OR EXISTS (SELECT 1 FROM snapshots s WHERE s.observation_id = o.id
       AND (s.datasource_uids && @uids::text[]
         OR EXISTS (SELECT 1 FROM unnest(@uids::text[]) AS u(uid)
@@ -80,7 +82,9 @@ UNION ALL
 SELECT r.spec FROM proposal_revisions r JOIN proposals p ON p.id = r.proposal_id WHERE p.dashboard_id = @id;
 
 -- name: PlacementObservationPanels :many
-SELECT body FROM observation_blocks WHERE observation_id = @id AND kind = 'panel';
+SELECT b.body FROM observation_blocks b WHERE b.observation_id = @id AND b.kind = 'panel'
+UNION
+SELECT v.body FROM observation_block_versions v WHERE v.observation_id = @id AND v.kind = 'panel';
 
 -- name: PlacementObservationSnapshots :many
 SELECT panel, query, datasource_uids FROM snapshots WHERE observation_id = @id;
@@ -124,6 +128,8 @@ ORDER BY r.created_at, r.id LIMIT 1;
 SELECT r.id, run_prompt(r.input, r.message_id)::text AS prompt, r.requested_by_kind, r.requested_by_id FROM runs r
 WHERE r.id IN (
     SELECT b.run_id FROM observation_blocks b WHERE b.observation_id = @id::uuid
+    UNION SELECT v.run_id FROM observation_block_versions v WHERE v.observation_id = @id::uuid
+    UNION SELECT v.edited_by_run FROM observation_block_versions v WHERE v.observation_id = @id::uuid
     UNION SELECT f.run_id FROM answers f WHERE f.observation_id = @id::uuid
     UNION SELECT m.run_id FROM messages m JOIN conversations c ON c.id = m.conversation_id
       WHERE m.run_id IS NOT NULL AND c.visibility = 'shared' AND c.observation_id = @id::uuid

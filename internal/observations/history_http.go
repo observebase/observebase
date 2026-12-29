@@ -8,21 +8,25 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/observebase/observebase/internal/actor"
+	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/httpapi"
 )
 
 type BlockVersionJSON struct {
-	BlockID    string          `json:"block_id"`
-	Version    int             `json:"version"`
-	Kind       string          `json:"kind"`
-	State      string          `json:"state"`
-	Body       json.RawMessage `json:"body"`
-	SnapshotID *string         `json:"snapshot_id"`
-	RunID      *string         `json:"run_id"`
-	AgentText  bool            `json:"agent_text"`
-	Removed    bool            `json:"removed"`
-	Author     actor.JSON      `json:"author"`
-	CreatedAt  string          `json:"created_at"`
+	BlockID     string          `json:"block_id"`
+	Version     int             `json:"version"`
+	Kind        string          `json:"kind"`
+	State       string          `json:"state"`
+	Body        json.RawMessage `json:"body"`
+	Position    int             `json:"position"`
+	Width       string          `json:"width"`
+	SnapshotID  *string         `json:"snapshot_id"`
+	RunID       *string         `json:"run_id"`
+	AgentText   bool            `json:"agent_text"`
+	Removed     bool            `json:"removed"`
+	Author      actor.JSON      `json:"author"`
+	SuggestedBy *actor.JSON     `json:"suggested_by"`
+	CreatedAt   string          `json:"created_at"`
 }
 
 type HistoryJSON struct {
@@ -44,6 +48,8 @@ func HistoryOf(history History) HistoryJSON {
 			Kind:       string(v.Kind),
 			State:      string(v.State),
 			Body:       v.Body,
+			Position:   v.Position,
+			Width:      string(v.Width),
 			SnapshotID: httpapi.OptionalString(v.SnapshotID),
 			RunID:      httpapi.OptionalString(v.RunID),
 			AgentText:  v.AgentText,
@@ -51,8 +57,17 @@ func HistoryOf(history History) HistoryJSON {
 			Author:     v.Author.JSON(),
 			CreatedAt:  httpapi.FormatTime(v.CreatedAt),
 		}
+		if v.Suggested != nil {
+			body.Versions[i].SuggestedBy = new(v.Suggested.JSON())
+		}
 	}
 	return body
+}
+
+func (h *Handler) registerHistory(api auth.Routes) {
+	api.GET("/observations/:id/history", auth.RoleViewer, auth.Read, h.history)
+	api.POST("/observations/:id/history/restore", auth.RoleViewer, auth.Write, h.restorePage)
+	api.POST("/blocks/:id/restore", auth.RoleViewer, auth.Write, h.restoreBlock)
 }
 
 func (h *Handler) history(c *gin.Context) {

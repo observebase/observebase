@@ -55,6 +55,7 @@ var knownFailures = []knownFailure{
 	{ErrNotFound, http.StatusNotFound, "not_found", ErrNotFound.Error()},
 	{ErrVersionNotFound, http.StatusNotFound, "not_found", ErrVersionNotFound.Error()},
 	{ErrHistoryChanged, http.StatusConflict, codeVersionConflict, ErrHistoryChanged.Error()},
+	{ErrSuggestionOutOfDate, http.StatusConflict, codeVersionConflict, ErrSuggestionOutOfDate.Error()},
 	{ErrFolderNotFound, http.StatusNotFound, "not_found", ErrFolderNotFound.Error()},
 	{ErrInvalidCursor, http.StatusBadRequest, "invalid_request", "cursor is not valid"},
 	{ErrCursorOrder, http.StatusBadRequest, "invalid_request", ErrCursorOrder.Error()},

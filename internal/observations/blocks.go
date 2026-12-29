@@ -763,15 +763,20 @@ func takeOffPage(ctx context.Context, q *dbsqlc.Queries, current dbsqlc.Observat
 }
 
 func (s *Service) blockChanged(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock, by actor.Actor, event string) error {
+	if err := s.contentChanged(ctx, q, parent, changed); err != nil {
+		return err
+	}
+	return appendBlockEvent(ctx, q, parent, changed, by, event)
+}
+
+func (s *Service) contentChanged(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock) error {
 	if err := q.TouchObservation(ctx, parent.ID); err != nil {
 		return fmt.Errorf("touch observation: %w", err)
 	}
 	if inTerms(changed) {
-		if err := s.reindexTerms(ctx, q, parent); err != nil {
-			return err
-		}
+		return s.reindexTerms(ctx, q, parent)
 	}
-	return appendBlockEvent(ctx, q, parent, changed, by, event)
+	return nil
 }
 
 func appendBlockEvent(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, changed dbsqlc.ObservationBlock, by actor.Actor, event string) error {

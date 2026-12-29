@@ -1,28 +1,45 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
+import { EditorBoundary } from "@/activity/editor-boundary"
 import { loadProblemText } from "@/api/errors"
-import { OpenThread } from "@/chat/thread/open-thread"
+import { OpenThread, useThreadHome } from "@/chat/thread/open-thread"
+import { threadLineOf } from "@/chat/thread/thread-line-element"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
+import { plainTitle } from "@/comments/plain-title"
 import { useThreads, type ThreadWithMessages } from "@/comments/thread-queries"
-import { editWidth, opensByDefault } from "@/components/dock/card-width"
+import { editWidth, isNarrow } from "@/components/dock/card-width"
 import { rightPanelMin } from "@/components/dock/panel-width"
 import { LoadProblem } from "@/components/load-problem"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useDatasources } from "@/datasources/queries"
 import { couldNotLoad } from "@/lib/copy"
+import { useMeasuredWidth } from "@/lib/use-measured-width"
+import { useAgentInfo } from "@/observebase/queries"
 import { useDocumentTitle } from "@/lib/document-title"
 import { useFeedKeeper } from "@/lib/feed-place"
 import { observationsLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
+import { guardLoad } from "@/panels/renderer-load"
 import { RcaPanel } from "@/rca/rca-panel"
 import { rcasQuery } from "@/rca/queries"
 
-import { AddBlockRow } from "./add-block-row"
+import type { AskedAbout } from "./asked-about"
 import {
   BlockEditorContext,
   BlockEditorDock,
+  newQueryPanel,
   type BlockEditRequest,
   type ReplaceGuard,
 } from "./block-editor"
@@ -34,33 +51,66 @@ import {
   useBlockInspectState,
 } from "./blocks/block-inspect"
 import { PageRangeContext } from "./blocks/block-data"
+import { DiscussionPanel } from "./discussion-panel"
 import { observationIsMissing } from "./errors"
 import { FollowUps } from "./follow-ups"
+import { useAgentEdits } from "./margin/agent-edits"
+import type { MarginHost } from "./margin/margin-context"
+import { notesOf, suggestionsOnPage, threadKey } from "./margin/margin-notes"
+import { useMarginStore } from "./margin/margin-store"
+import { PageMargin } from "./margin/page-margin"
 import { MovePanel } from "./move-panel"
 import { ObservationDiscussion } from "./observation-discussion"
-import { ObservationHeader, ObservationTitle } from "./observation-header"
+import {
+  HistoryHeader,
+  ObservationHeader,
+  ObservationTitle,
+  titleType,
+} from "./observation-header"
 import type { RcaAction } from "./observation-menu"
-import { ObservationPanel } from "./observation-panel"
 import { ObservationTimeline } from "./observation-timeline"
-import { panelHiddenByChoice, rememberPanelHidden } from "./panel-preference"
+import { AskBar } from "./page-bar"
+import type { PageHandle } from "./page-editor/page-editor"
+import { modesFor, PageModeMenu, type PageMode } from "./page-mode"
+import { PanelPicker } from "./panel-picker"
 import {
   useObservation,
   useObservationLive,
+  type Block,
   type ObservationEnvelope,
 } from "./queries"
-import { plainTitle } from "@/comments/plain-title"
+import { SuggestBar } from "./suggest-bar"
+import { startSuggestion, SuggestingProvider } from "./suggesting"
+import { noSuggestions, suggestionsQuery } from "./suggestion-queries"
+import { usePersonId } from "./unsent-text"
 
-const columnClass = "flex w-full flex-col gap-8"
+const PageEditor = lazy(guardLoad(() => import("./page-editor/page-editor")))
+const PageHistory = lazy(guardLoad(() => import("./page-editor/page-history")))
+
+const columnClass = "mx-auto flex w-full max-w-[720px] flex-col"
+const columnWithMarginClass = "max-w-[1046px] pr-[326px]"
+const roomForMargin = 1046
+
+const noThreads: readonly ThreadWithMessages[] = []
+const noKeys: readonly string[] = []
+
+const askObserverText = "@observer "
+
+function BlocksSkeleton() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-6">
+      {[0, 1, 2].map((row) => (
+        <Skeleton key={row} className="h-40 rounded-card" />
+      ))}
+    </div>
+  )
+}
 
 function ObservationSkeleton() {
   return (
-    <div aria-busy="true" className={columnClass}>
+    <div aria-busy="true" className={cn(columnClass, "gap-8")}>
       <Skeleton className="h-7 w-1/2" />
-      <div className="flex flex-col gap-6">
-        {[0, 1, 2].map((row) => (
-          <Skeleton key={row} className="h-40 rounded-card" />
-        ))}
-      </div>
+      <BlocksSkeleton />
     </div>
   )
 }
@@ -82,7 +132,19 @@ function ObservationNotFound() {
   )
 }
 
+function withoutDecisions(block: Block): Block {
+  return {
+    ...block,
+    allowed_actions: block.allowed_actions.filter(
+      (action) => action !== "keep" && action !== "discard"
+    ),
+  }
+}
+
 type RcaControl = { open: boolean; onOpenChange: (open: boolean) => void }
+
+type FocusTarget =
+  "discussion" | "discussion-button" | "history-button" | { lineOf: string }
 
 function LoadedObservation({
   envelope,
@@ -96,9 +158,15 @@ function LoadedObservation({
   onThreadChange: (threadId: string | null) => void
 }) {
   const { observation, permissions } = envelope
-  const blocks = observation.blocks ?? []
+  const blocks = useMemo(() => observation.blocks ?? [], [observation.blocks])
+  const canWrite = observation.allowed_actions.includes("update")
   const canAdd = permissions.edit || permissions.comment
   const canPublish = observation.allowed_actions.includes("publish")
+  const modes = modesFor({ write: canWrite, comment: permissions.comment })
+  const [wantedMode, setWantedMode] = useState<PageMode>(modes[0])
+  const mode = modes.includes(wantedMode) ? wantedMode : modes[0]
+  const isEditing = mode === "editing"
+  const canAddHere = isEditing || (mode === "suggesting" && !canWrite && canAdd)
   const isPrivate = envelope.folder.personal
   const mustMoveToPublish =
     isPrivate && observation.allowed_actions.includes("move")
@@ -114,36 +182,62 @@ function LoadedObservation({
           onSelect: () => rca.onOpenChange(true),
         }
       : null
-  const [panelShown, setShown] = useState(
-    () => opensByDefault(window.innerWidth) && !panelHiddenByChoice()
-  )
-  const setPanelShown = useCallback((shown: boolean) => {
-    rememberPanelHidden(!shown)
-    setShown(shown)
-  }, [])
+  const [discussionOpen, setDiscussionOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [moving, setMoving] = useState(false)
   const [picking, setPicking] = useState(false)
   const [editing, setEditing] = useState<BlockEditRequest | null>(null)
   const [editorKey, setEditorKey] = useState(0)
+  const [draft, setDraft] = useState("")
+  const [composerWanted, setComposerWanted] = useState(false)
+  const [about, setAbout] = useState<AskedAbout | null>(null)
   const replaceGuard = useRef<ReplaceGuard | null>(null)
   const [reveal, setReveal] = useState<Reveal | null>(null)
-  const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null)
-  const toggleRef = useRef<HTMLButtonElement>(null)
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
+  const page = useRef<PageHandle>(null)
+  const discussionButton = useRef<HTMLButtonElement>(null)
+  const historyButton = useRef<HTMLButtonElement>(null)
+  const discussionHeadingId = useId()
+  const discussionHeading = useRef<HTMLHeadingElement>(null)
+  const threadHome = useThreadHome()
+  const feedPlace = useFeedKeeper(observation.id)
   const moreButton = useRef<HTMLButtonElement>(null)
-  const focusAfterToggle = useRef<"toggle" | "heading" | null>(null)
+  const focusNext = useRef<FocusTarget | null>(null)
   useObservationLive(observation)
+  const datasources = useDatasources()
   const { threads } = useThreads(`observation:${observation.id}`)
   const [hoveredThread, setHoveredThread] = useState<string | null>(null)
+  const { containerRef: roomRef, width } = useMeasuredWidth()
+  const hasRoom = width >= roomForMargin
+  const { data: suggestions = noSuggestions } = useQuery(
+    suggestionsQuery(observation.id)
+  )
+  const edits = useAgentEdits(observation, blocks)
+  const activeNote = useMarginStore((state) => state.active)
+  const notes = useMemo(
+    () => notesOf({ blocks, threads, suggestions, edits }),
+    [blocks, threads, suggestions, edits]
+  )
+  const [placedNotes, setPlacedNotes] = useState(noKeys)
+  const suggesting = useMemo(
+    () => ({
+      canSuggest: mode === "suggesting",
+      shown: suggestionsOnPage(suggestions, notes, activeNote),
+    }),
+    [mode, suggestions, notes, activeNote]
+  )
+  const agentAvailable = useAgentInfo().data?.available
   const threadsByBlock = useMemo(() => {
-    const byBlock = new Map<string, ThreadWithMessages[]>()
+    const byBlock = new Map<string, readonly ThreadWithMessages[]>()
     for (const entry of threads) {
       const blockId = entry.thread.block_id
       if (blockId === null) continue
-      byBlock.set(blockId, [...(byBlock.get(blockId) ?? []), entry])
+      if (placedNotes.includes(threadKey(entry.thread.id))) continue
+      byBlock.set(blockId, [...(byBlock.get(blockId) ?? noThreads), entry])
     }
     return byBlock
-  }, [threads])
+  }, [threads, placedNotes])
   const openedThread = threads.find(
     (entry) => entry.thread.id === focusedThreadId
   )
@@ -162,55 +256,76 @@ function LoadedObservation({
     [observation.from, observation.to]
   )
   const inspecting = inspect.block !== undefined
+  const discussionShown = discussionOpen || focusedThreadId !== undefined
+  const placement = useThreadPlacement({
+    otherPanels: [editing === null ? rightPanelMin : editWidth.min],
+  })
+  const thread =
+    chatId === null || focusedThreadId === undefined || historyOpen
+      ? null
+      : { chatId, threadId: focusedThreadId }
+  const threadBeside = discussionOpen && placement.at === "beside"
+  const threadInPanel = threadBeside ? undefined : thread?.threadId
+  const sideHidden =
+    rca.open || moving || picking || inspecting || editing !== null
   const replaceEditor = useCallback((replace: () => void) => {
     if (replaceGuard.current === null) replace()
     else replaceGuard.current(replace)
   }, [])
+  const openEditor = useCallback(
+    (request: BlockEditRequest) => {
+      if (
+        request.kind === "edit" &&
+        editing?.kind === "edit" &&
+        editing.blockId === request.blockId
+      ) {
+        return
+      }
+      replaceEditor(() => {
+        setPicking(false)
+        setEditing(request)
+        setEditorKey((key) => key + 1)
+      })
+    },
+    [editing, replaceEditor]
+  )
   const blockEditor = useMemo(
-    () => ({
-      open: (request: BlockEditRequest) => {
-        if (
-          request.kind === "edit" &&
-          editing?.kind === "edit" &&
-          editing.blockId === request.blockId
-        ) {
-          return
-        }
-        replaceEditor(() => {
-          setPicking(false)
-          setEditing(request)
-          setEditorKey((key) => key + 1)
-        })
-      },
-      canSuggest: permissions.comment,
-    }),
-    [permissions.comment, editing, replaceEditor]
+    () => ({ open: openEditor, canSuggest: permissions.comment }),
+    [permissions.comment, openEditor]
   )
   const closeEditor = useCallback(() => setEditing(null), [])
   const closeInspect = inspect.close
   const setRcaOpen = rca.onOpenChange
-  const savedFromEditor = useCallback(
-    (blockId: string) => {
-      setEditing(null)
-      closeInspect()
-      setPanelShown(true)
-      setReveal({ id: blockId, focus: true })
-    },
-    [closeInspect, setPanelShown]
-  )
-
-  useEffect(() => {
-    const target = focusAfterToggle.current
-    focusAfterToggle.current = null
-    if (target === "toggle") toggleRef.current?.focus()
-    if (target === "heading") headingRef.current?.focus()
-  }, [panelShown])
-
-  const revealed = useCallback(() => setReveal(null), [])
   const added = useCallback(
     (blockId: string) => setReveal({ id: blockId, focus: true }),
     []
   )
+  const savedFromEditor = useCallback(
+    (blockId: string) => {
+      setEditing(null)
+      closeInspect()
+      added(blockId)
+    },
+    [closeInspect, added]
+  )
+  const roomAtCursor = useCallback(
+    () => page.current?.makeRoom() ?? Promise.resolve(undefined),
+    []
+  )
+
+  useEffect(() => {
+    const target = focusNext.current
+    focusNext.current = null
+    if (target === "discussion") discussionHeading.current?.focus()
+    if (target === "discussion-button") discussionButton.current?.focus()
+    if (target === "history-button") historyButton.current?.focus()
+    if (target !== null && typeof target === "object") {
+      const line = threadLineOf(target.lineOf) ?? discussionHeading.current
+      line?.focus()
+    }
+  }, [discussionShown, historyOpen, threadInPanel])
+
+  const revealed = useCallback(() => setReveal(null), [])
   const showBlock = useCallback(
     (blockId: string, focus: boolean) =>
       replaceEditor(() => {
@@ -219,10 +334,10 @@ function LoadedObservation({
         setMoving(false)
         closeInspect()
         setRcaOpen(false)
-        setPanelShown(true)
+        if (isNarrow(window.innerWidth)) setDiscussionOpen(false)
         setReveal({ id: blockId, focus })
       }),
-    [replaceEditor, closeInspect, setRcaOpen, setPanelShown]
+    [replaceEditor, closeInspect, setRcaOpen]
   )
   const onShowBlock = useCallback(
     (blockId: string) => showBlock(blockId, true),
@@ -238,62 +353,273 @@ function LoadedObservation({
       const blockId = threads.find((entry) => entry.thread.id === threadId)
         ?.thread.block_id
       setHoveredThread(null)
+      if (!threadBeside) focusNext.current = "discussion"
       if (blockId !== null && blockId !== undefined) {
         setReveal({ id: blockId, focus: false })
       }
       onThreadChange(threadId)
     },
-    [threads, onThreadChange]
+    [threads, threadBeside, onThreadChange]
   )
 
-  function onToggle() {
-    if (panelShown) {
-      focusAfterToggle.current = "toggle"
-      setPanelShown(false)
+  const marginHost = useMemo<MarginHost>(
+    () => ({
+      subject: { kind: "observation", id: observation.id },
+      gate: {
+        canComment: permissions.comment,
+        agentAvailable,
+        pinned: false,
+        layoutEditing: false,
+      },
+      mayChangePage: isEditing,
+      beforeWrite: () => page.current?.flush() ?? Promise.resolve(),
+      onOpenThread: openThread,
+      onReturn: (blockId) => setReveal({ id: blockId, focus: true }),
+    }),
+    [observation.id, permissions.comment, agentAvailable, isEditing, openThread]
+  )
+
+  function showWords(threadId: string) {
+    const blockId = threads.find(({ thread }) => thread.id === threadId)?.thread
+      .block_id
+    if (blockId === null || blockId === undefined) return
+    showBlock(blockId, false)
+    const key = threadKey(threadId)
+    if (placedNotes.includes(key)) {
+      useMarginStore.getState().show(key, { focus: true })
+    }
+  }
+
+  function changeMode(next: PageMode) {
+    replaceEditor(() => {
+      setEditing(null)
+      setPicking(false)
+      const saved = page.current?.flush() ?? Promise.resolve()
+      void saved.then(() => setWantedMode(next))
+    })
+  }
+
+  const personId = usePersonId()
+  const suggestOn = useCallback(
+    (block: Block) => {
+      startSuggestion(block, personId)
+      setWantedMode("suggesting")
+    },
+    [setWantedMode, personId]
+  )
+
+  function closeDiscussion() {
+    focusNext.current = thread === null ? "discussion-button" : "discussion"
+    setDiscussionOpen(false)
+    if (thread === null && focusedThreadId !== undefined) onThreadChange(null)
+  }
+
+  function backToDiscussion() {
+    if (focusedThreadId === undefined) return
+    focusNext.current = { lineOf: focusedThreadId }
+    setDiscussionOpen(true)
+    onThreadChange(null)
+  }
+
+  function toggleDiscussion() {
+    if (discussionShown) {
+      focusNext.current = "discussion-button"
+      setDiscussionOpen(false)
+      if (focusedThreadId !== undefined) onThreadChange(null)
       return
     }
-    focusAfterToggle.current = "heading"
-    setPanelShown(true)
+    focusNext.current = "discussion"
+    setDiscussionOpen(true)
   }
 
-  function onClosePane() {
-    focusAfterToggle.current = "toggle"
-    setPanelShown(false)
+  function askObserver(subject: AskedAbout | null) {
+    replaceEditor(() => {
+      setEditing(null)
+      setPicking(false)
+      closeInspect()
+      if (focusedThreadId !== undefined) onThreadChange(null)
+      setAbout(subject)
+      setDraft((text) => (text.trim() === "" ? askObserverText : text))
+      setDiscussionOpen(true)
+      setComposerWanted(true)
+    })
   }
 
-  const otherPanels =
-    editing !== null
-      ? [editWidth.min]
-      : panelShown || inspecting || rca.open || moving
-        ? [rightPanelMin]
-        : []
-  const placement = useThreadPlacement({ otherPanels })
-  const feedPlace = useFeedKeeper(observation.id)
-  const [comment, setComment] = useState("")
-  const thread =
-    chatId === null || focusedThreadId === undefined
-      ? null
-      : {
-          chatId,
-          threadId: focusedThreadId,
-          place: {
-            kind: "observation" as const,
-            observationId: observation.id,
-            chatId,
-            threadId: focusedThreadId,
-          },
-          parentLabel: plainTitle(observation.title),
-          quote:
-            openBlock === undefined ? null : <BlockQuote block={openBlock} />,
-        }
+  function openHistory() {
+    replaceEditor(() => {
+      setEditing(null)
+      setPicking(false)
+      setMoving(false)
+      closeInspect()
+      setDiscussionOpen(false)
+      if (focusedThreadId !== undefined) onThreadChange(null)
+      const saved = page.current?.flush() ?? Promise.resolve()
+      void saved.then(() => setHistoryOpen(true))
+    })
+  }
+
+  const closeHistory = useCallback(() => {
+    focusNext.current = "history-button"
+    setHistoryOpen(false)
+  }, [])
+
+  const newPanel = newQueryPanel(datasources.data ?? [])
+  const panels = {
+    onNewQuery:
+      newPanel === null
+        ? null
+        : () => openEditor({ kind: "new", panel: newPanel }),
+    onFromDashboard: () =>
+      replaceEditor(() => {
+        setEditing(null)
+        setPicking(true)
+      }),
+  }
+
+  const list = (
+    <BlockList
+      observation={observation}
+      blocks={canWrite && !isEditing ? blocks.map(withoutDecisions) : blocks}
+      canAdd={canAddHere}
+      canComment={permissions.comment && mode !== "viewing"}
+      onlyYou={isPrivate}
+      reveal={reveal}
+      onRevealed={revealed}
+      onAdded={added}
+      threads={threadsByBlock}
+      highlightedBlockId={highlightedBlockId}
+      onOpenThread={openThread}
+    />
+  )
 
   return (
     <>
-      {thread === null || placement.at === "beside" ? (
-        <>
-          <ObservationHeader
-            panel={{ shown: panelShown, onToggle, toggleRef }}
-          />
+      {historyOpen ? (
+        <HistoryHeader onBack={closeHistory} />
+      ) : (
+        <ObservationHeader
+          observation={observation}
+          modeMenu={
+            <PageModeMenu mode={mode} allowed={modes} onChange={changeMode} />
+          }
+          saveRef={setSaveSlot}
+          discussionShown={discussionShown}
+          threadCount={threads.length}
+          discussionButtonRef={discussionButton}
+          onToggleDiscussion={toggleDiscussion}
+          historyButtonRef={historyButton}
+          onOpenHistory={openHistory}
+          onMove={() => setMoving(true)}
+          moreButtonRef={moreButton}
+          rca={rcaAction}
+        />
+      )}
+      <PageRangeContext value={pageRange}>
+        {historyOpen ? (
+          <div className={cn(columnClass, "gap-6")}>
+            <h1 className={titleType}>{plainTitle(observation.title)}</h1>
+            <EditorBoundary subject="the version history">
+              <Suspense fallback={<BlocksSkeleton />}>
+                <PageHistory
+                  observation={observation}
+                  canRestore={canWrite}
+                  onClose={closeHistory}
+                />
+              </Suspense>
+            </EditorBoundary>
+          </div>
+        ) : null}
+        <div ref={roomRef} aria-hidden="true" />
+        <div
+          className={cn(
+            columnClass,
+            "min-h-full",
+            hasRoom && placedNotes.length > 0 && columnWithMarginClass
+          )}
+          hidden={historyOpen}
+        >
+          <div className="flex flex-col gap-8">
+            <ObservationTitle envelope={envelope} canEdit={isEditing} />
+            <ObservationTimeline
+              observation={observation}
+              onShowBlock={onShowBlock}
+            />
+            <BlockEditorContext value={canAddHere ? blockEditor : null}>
+              <BlockInspectContext value={inspect.context}>
+                <SuggestingProvider value={suggesting}>
+                  <PageMargin
+                    notes={notes}
+                    hasRoom={hasRoom}
+                    host={marginHost}
+                    onPlaced={setPlacedNotes}
+                  >
+                    {isEditing ? (
+                      <EditorBoundary subject="the page editor" fallback={list}>
+                        <Suspense fallback={<BlocksSkeleton />}>
+                          <PageEditor
+                            ref={page}
+                            observation={observation}
+                            canComment={permissions.comment}
+                            onlyYou={isPrivate}
+                            suggestions={suggesting.shown}
+                            edits={edits}
+                            onSuggest={suggestOn}
+                            threads={threadsByBlock}
+                            highlightedBlockId={highlightedBlockId}
+                            onOpenThread={openThread}
+                            reveal={reveal}
+                            onRevealed={revealed}
+                            onAdded={added}
+                            panels={panels}
+                            onAsk={askObserver}
+                            saveSlot={saveSlot}
+                            barSlot={barSlot}
+                          />
+                        </Suspense>
+                      </EditorBoundary>
+                    ) : (
+                      list
+                    )}
+                  </PageMargin>
+                </SuggestingProvider>
+              </BlockInspectContext>
+            </BlockEditorContext>
+            <FollowUps
+              observationId={observation.id}
+              canEdit={permissions.edit}
+            />
+          </div>
+          {isEditing ? (
+            <div ref={setBarSlot} className="contents" />
+          ) : mode === "viewing" ? null : canWrite ? (
+            <AskBar onAsk={() => askObserver(null)} />
+          ) : canAdd ? (
+            <SuggestBar
+              observation={observation}
+              panels={panels}
+              onAdded={added}
+              onAsk={() => askObserver(null)}
+            />
+          ) : null}
+        </div>
+      </PageRangeContext>
+      {discussionShown && !historyOpen ? (
+        <DiscussionPanel
+          isPrivate={isPrivate}
+          hidden={sideHidden}
+          headingId={discussionHeadingId}
+          headingRef={discussionHeading}
+          thread={
+            threadInPanel === undefined
+              ? null
+              : {
+                  home: threadHome,
+                  fillsScreen: placement.at === "phone",
+                  onBack: backToDiscussion,
+                }
+          }
+          onClose={closeDiscussion}
+        >
           <ObservationDiscussion
             observation={observation}
             folderTitle={envelope.folder.title}
@@ -301,83 +627,60 @@ function LoadedObservation({
             canAdd={canAdd}
             canEdit={permissions.edit}
             focusedThreadId={focusedThreadId}
+            place={feedPlace}
+            draft={{ value: draft, onChange: setDraft }}
+            composerFocus={{
+              wanted: composerWanted,
+              onFocused: () => setComposerWanted(false),
+            }}
+            about={about}
+            onAboutRemoved={() => setAbout(null)}
             onShowBlock={onShowBlock}
             onAdded={addedFromDiscussion}
             onOpenThread={openThread}
             onHoverThread={setHoveredThread}
-            place={feedPlace}
-            draft={{ value: comment, onChange: setComment }}
+            onShowWords={showWords}
           />
-        </>
+        </DiscussionPanel>
       ) : null}
       {thread === null ? null : (
         <OpenThread
           {...thread}
-          placement={placement}
-          panel={{ label: "Observation", shown: panelShown, onToggle }}
+          place={{
+            kind: "observation",
+            observationId: observation.id,
+            ...thread,
+          }}
+          placement={
+            discussionOpen
+              ? placement
+              : {
+                  at: placement.at === "phone" ? "phone" : "instead",
+                  foldsSidebar: false,
+                  canSwitch: false,
+                }
+          }
+          parentLabel={plainTitle(observation.title)}
+          quote={
+            openBlock === undefined ? null : <BlockQuote block={openBlock} />
+          }
+          card={{
+            home: threadHome,
+            back: { label: "Back to discussion", onBack: backToDiscussion },
+            headingId: discussionHeadingId,
+            headingRef: discussionHeading,
+          }}
           onClose={() => onThreadChange(null)}
         />
       )}
-      {panelShown ? (
-        <ObservationPanel
+      {picking ? (
+        <PanelPicker
           observation={observation}
-          onMove={() => setMoving(true)}
-          moreButtonRef={moreButton}
-          rca={rcaAction}
-          hidden={
-            rca.open || moving || picking || inspecting || editing !== null
-          }
-          headingRef={headingRef}
-          footerRef={setFooterSlot}
-          onClose={onClosePane}
-        >
-          <ObservationTitle envelope={envelope} />
-          <ObservationTimeline
-            observation={observation}
-            onShowBlock={onShowBlock}
-          />
-          <BlockEditorContext value={canAdd ? blockEditor : null}>
-            <PageRangeContext value={pageRange}>
-              <BlockInspectContext value={inspect.context}>
-                <BlockList
-                  observation={observation}
-                  blocks={blocks}
-                  canAdd={canAdd}
-                  canComment={permissions.comment}
-                  reveal={reveal}
-                  onRevealed={revealed}
-                  onAdded={added}
-                  footerSlot={footerSlot}
-                  threads={threadsByBlock}
-                  highlightedBlockId={highlightedBlockId}
-                  onOpenThread={openThread}
-                />
-              </BlockInspectContext>
-            </PageRangeContext>
-            {canAdd ? (
-              <AddBlockRow
-                observation={observation}
-                blocks={blocks}
-                canEdit={permissions.edit}
-                picking={picking}
-                onPickingChange={(next) => {
-                  if (!next) setPicking(false)
-                  else {
-                    replaceEditor(() => {
-                      setEditing(null)
-                      setPicking(true)
-                    })
-                  }
-                }}
-                onAdded={added}
-              />
-            ) : null}
-          </BlockEditorContext>
-          <FollowUps
-            observationId={observation.id}
-            canEdit={permissions.edit}
-          />
-        </ObservationPanel>
+          verb={canWrite ? "Add" : "Suggest"}
+          {...(canWrite ? { place: roomAtCursor } : {})}
+          onPicked={added}
+          onClose={() => setPicking(false)}
+        />
       ) : null}
       {editing !== null ? (
         <PageRangeContext value={pageRange}>
@@ -388,6 +691,7 @@ function LoadedObservation({
             blocks={blocks}
             request={editing}
             canEdit={permissions.edit}
+            {...(canWrite ? { place: roomAtCursor } : {})}
             onClose={closeEditor}
             onSaved={savedFromEditor}
             replaceGuardRef={replaceGuard}
@@ -446,6 +750,7 @@ export function ObservationPage({
   onThreadChange: (threadId: string | null) => void
 }) {
   const query = useObservation(observationId)
+  const personId = usePersonId()
   const title =
     query.data === undefined
       ? undefined
@@ -458,6 +763,7 @@ export function ObservationPage({
   if (query.data !== undefined)
     return (
       <LoadedObservation
+        key={personId}
         envelope={query.data}
         rca={rca}
         focusedThreadId={focusedThreadId}

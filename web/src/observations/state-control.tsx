@@ -14,7 +14,7 @@ import { PageRangeControl } from "./page-range-control"
 import { ResolveDialog, stateActionId } from "./resolve-dialog"
 import { useReopenObservation, type Observation } from "./queries"
 
-export function StateLabel({ observation }: { observation: Observation }) {
+function StateLabel({ observation }: { observation: Observation }) {
   return observation.state === "open" ? (
     <StatusLabel tone="ok">Open</StatusLabel>
   ) : (
@@ -80,6 +80,7 @@ export function ObservationByline({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-13">
+        <StateLabel observation={observation} />
         <AuthorMark mark={markOf(observation.created_by)} size={20} />
         <span className="text-muted-foreground">
           Started by{" "}

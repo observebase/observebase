@@ -5,15 +5,22 @@ import { Button } from "@/components/ui/button"
 import { PanelFields, type ChosenPanel } from "@/dashboards/panel-fields"
 import { SidePanel } from "@/shell/side-panel"
 
+import { addPanelTriggerId } from "./block-editor"
 import { addProblemText, newPanelBody } from "./block-rows"
-import { useAddBlock, type Observation } from "./queries"
+import { useAddBlock, type FindPlace, type Observation } from "./queries"
 
 type Props = {
   observation: Observation
   verb: "Add" | "Suggest"
+  place?: FindPlace
   onPicked: (blockId: string) => void
   onClose: () => void
-  trigger: RefObject<HTMLElement | null>
+}
+
+const trigger: RefObject<HTMLElement | null> = {
+  get current() {
+    return document.getElementById(addPanelTriggerId)
+  },
 }
 
 const followsPage = { from: null, to: null }
@@ -21,11 +28,11 @@ const followsPage = { from: null, to: null }
 export function PanelPicker({
   observation,
   verb,
+  place,
   onPicked,
   onClose,
-  trigger,
 }: Props) {
-  const addBlock = useAddBlock(observation.id)
+  const addBlock = useAddBlock(observation.id, place)
   const [chosen, setChosen] = useState<ChosenPanel | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 

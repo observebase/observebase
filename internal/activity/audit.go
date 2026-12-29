@@ -80,6 +80,9 @@ var auditActions = map[string]auditMapping{
 	TypeObservationBlockDiscarded:  {action: "observation.block_discard"},
 	TypeObservationBlockRemoved:    {action: "observation.block_remove"},
 	TypeObservationVersionRestored: {action: "observation.version_restore"},
+	TypeObservationChangeSuggested: {action: "observation.change_suggest"},
+	TypeObservationChangeRejected:  {action: "observation.change_reject"},
+	TypeObservationChangeWithdrawn: {action: "observation.change_withdraw"},
 	TypeObservationFollowUp:        {action: "observation.follow_up"},
 
 	TypeProposalOpened:    {action: "proposal.open"},

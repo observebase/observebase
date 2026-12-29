@@ -3658,6 +3658,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/blocks/{id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suggestObservationChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks/{id}/discard": {
         parameters: {
             query?: never;
@@ -3797,6 +3815,78 @@ export interface paths {
         get: operations["getObservationHistory"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/observations/{id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listObservationSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suggestions/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptObservationSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suggestions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectObservationSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suggestions/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawObservationSuggestion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6880,8 +6970,8 @@ export interface components {
                 deleted?: boolean;
             } | null;
         };
-        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "alert.recovery_checked" | "action_request.opened" | "action_request.approval_added" | "action_request.approved" | "action_request.rejected" | "action_request.expired" | "action_request.succeeded" | "action_request.failed" | "action_request.unknown" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "observation.version_restored" | "observation.follow_up_changed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.provisioned" | "user.identity_changed" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
-        WakingActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "alert.recovery_checked" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "observation.version_restored" | "observation.follow_up_changed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled";
+        ActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "home_dashboard.set" | "home_dashboard.cleared" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "alert.recovery_checked" | "action_request.opened" | "action_request.approval_added" | "action_request.approved" | "action_request.rejected" | "action_request.expired" | "action_request.succeeded" | "action_request.failed" | "action_request.unknown" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "observation.version_restored" | "observation.change_suggested" | "observation.change_rejected" | "observation.change_withdrawn" | "observation.follow_up_changed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled" | "custom_agent.created" | "custom_agent.updated" | "custom_agent.paused" | "custom_agent.resumed" | "custom_agent.woke" | "custom_agent.wake_refused" | "custom_agent.found" | "user.role_changed" | "user.signed_out_everywhere" | "user.invited" | "user.invite_updated" | "user.invite_withdrawn" | "user.provisioned" | "user.identity_changed" | "user.deactivated" | "user.reactivated" | "user.removed" | "service_account.created" | "service_account.updated" | "service_account.deleted" | "service_account.key_created" | "service_account.key_updated" | "service_account.key_revoked" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "mcp_client.connected" | "mcp_client.disconnected" | "outbound_domain.added" | "outbound_domain.removed" | "grafana_connection.created" | "grafana_connection.updated" | "grafana_connection.deleted" | "datasource.created" | "datasource.updated" | "datasource.audience_changed" | "datasource.deleted";
+        WakingActivityType: "dashboard.created" | "dashboard.version_created" | "dashboard.restored" | "dashboard.moved" | "dashboard.deleted" | "dashboard.undeleted" | "folder.created" | "folder.renamed" | "annotation.created" | "annotation.updated" | "annotation.deleted" | "finding.created" | "alert.opened" | "alert.resolved" | "alert.verdict_given" | "alert.recovery_checked" | "saved_search.created" | "saved_search.updated" | "saved_search.moved" | "saved_search.deleted" | "service.created" | "service.updated" | "service.deleted" | "observation.created" | "observation.updated" | "observation.moved" | "observation.deleted" | "observation.undeleted" | "observation.resolved" | "observation.reopened" | "observation.published" | "observation.rca_withdrawn" | "observation.rca_undeleted" | "observation.block_added" | "observation.block_updated" | "observation.block_kept" | "observation.block_discarded" | "observation.block_removed" | "observation.version_restored" | "observation.change_suggested" | "observation.change_rejected" | "observation.change_withdrawn" | "observation.follow_up_changed" | "proposal.opened" | "proposal.updated" | "proposal.merged" | "proposal.discarded" | "knowledge.created" | "knowledge.updated" | "knowledge.deleted" | "thread.opened" | "thread.replied" | "thread.edited" | "thread.deleted" | "thread.resolved" | "thread.reopened" | "thread.mentioned" | "run.queued" | "run.started" | "run.succeeded" | "run.failed" | "run.canceled" | "run.canceling" | "run.released" | "run.kept" | "run.input_requested" | "public_link.created" | "public_link.updated" | "public_link.revoked" | "access_request.opened" | "access_request.granted" | "datasource_access.requested" | "datasource_access.granted" | "datasource_access.declined" | "datasource_access.canceled";
         ActivityEvent: {
             seq: number;
             type: components["schemas"]["ActivityType"];
@@ -6943,7 +7033,7 @@ export interface components {
             actor: components["schemas"]["Actor"];
             data: Record<string, unknown>;
             created_at: string;
-            reason: "proposal" | "requested_block" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | null;
+            reason: "proposal" | "requested_block" | "suggested_change" | "mention" | "reply" | "run_failed" | "repaired" | "proposal_closed" | "access_request" | "datasource_access" | "custom_agent_wake" | "custom_agent_finding" | null;
             unread: boolean;
             state: "done" | "unread" | "read";
             target_title: string | null;
@@ -10323,6 +10413,44 @@ export interface components {
             run_id: string | null;
             actor: components["schemas"]["Actor"] | null;
         };
+        SuggestObservationChangeRequest: {
+            version: number;
+            action: components["schemas"]["ObservationSuggestedAction"];
+            body?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        ObservationSuggestedAction: "replace" | "remove";
+        ObservationSuggestionList: {
+            suggestions: components["schemas"]["ObservationSuggestion"][];
+        };
+        ObservationSuggestionEnvelope: {
+            suggestion: components["schemas"]["ObservationSuggestion"];
+        };
+        AcceptedObservationSuggestion: {
+            suggestion: components["schemas"]["ObservationSuggestion"];
+            block: components["schemas"]["ObservationBlock"] | null;
+        };
+        ObservationSuggestion: {
+            id: string;
+            observation_id: string;
+            block_id: string;
+            block_kind: components["schemas"]["ObservationBlockKind"];
+            base_version: number;
+            action: components["schemas"]["ObservationSuggestedAction"];
+            body: {
+                [key: string]: unknown;
+            } | null;
+            agent_text: boolean;
+            state: "open" | "accepted" | "rejected" | "withdrawn";
+            out_of_date: boolean;
+            thread_id: string | null;
+            author: components["schemas"]["Actor"];
+            created_at: string;
+            decided_by: components["schemas"]["Actor"] | null;
+            decided_at: string | null;
+            allowed_actions: ("accept" | "reject" | "withdraw")[];
+        };
         ObservationHistory: {
             versions: components["schemas"]["ObservationBlockVersion"][];
             updated_at: string;
@@ -10336,11 +10464,14 @@ export interface components {
             body: {
                 [key: string]: unknown;
             };
+            position: number;
+            width: components["schemas"]["ObservationBlockWidth"];
             snapshot_id: string | null;
             run_id: string | null;
             agent_text: boolean;
             removed: boolean;
             author: components["schemas"]["Actor"];
+            suggested_by: components["schemas"]["Actor"] | null;
             created_at: string;
         };
         RestoreObservationHistoryRequest: {
@@ -21766,6 +21897,46 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    suggestObservationChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestObservationChangeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationSuggestionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockConflict"] | components["schemas"]["InvalidTransition"] | components["schemas"]["Error"] | components["schemas"]["RestrictedContentError"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["ObservationInvalid"];
+            500: components["responses"]["Internal"];
+        };
+    };
     discardObservationBlock: {
         parameters: {
             query?: never;
@@ -22127,6 +22298,135 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listObservationSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationSuggestionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    acceptObservationSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedObservationSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockConflict"] | components["schemas"]["InvalidTransition"] | components["schemas"]["Error"] | components["schemas"]["RestrictedContentError"];
+                };
+            };
+            422: components["responses"]["ObservationInvalid"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    rejectObservationSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationSuggestionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidTransition"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
+    withdrawObservationSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationSuggestionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidTransition"];
+                };
+            };
             500: components["responses"]["Internal"];
         };
     };

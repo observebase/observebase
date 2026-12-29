@@ -91,12 +91,12 @@ export function threadPlacement({
 
 export function useThreadPlacement({
   otherPanels = [],
-  rail = false,
+  sidebarCollapsed = false,
   inPlace = false,
   besideThread = false,
 }: {
   otherPanels?: readonly number[]
-  rail?: boolean
+  sidebarCollapsed?: boolean
   inPlace?: boolean
   besideThread?: boolean
 } = {}): ThreadPlacement {
@@ -112,7 +112,7 @@ export function useThreadPlacement({
     sidebar: shownSidebarWidth({
       width,
       collapsed,
-      folded: rail || foldedByWidth,
+      folded: sidebarCollapsed || foldedByWidth,
     }),
     otherPanels,
     layout,

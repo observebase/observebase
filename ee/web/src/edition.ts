@@ -9,15 +9,11 @@ import { UserGroupAudience } from "./datasources/user-group-audience"
 import { UserGroupPicker } from "./datasources/user-group-picker"
 import { LicenseNotice } from "./license/license-notice"
 import { LicenseSection } from "./license/license-section"
-import {
-  RailWorkspaceSwitcher,
-  WorkspaceSwitcher,
-} from "./workspaces/workspace-switcher"
+import { WorkspaceSwitcher } from "./workspaces/workspace-switcher"
 
 export const edition: Edition = {
   namesWorkspace: true,
   SidebarWorkspace: WorkspaceSwitcher,
-  RailWorkspace: RailWorkspaceSwitcher,
   Notice: LicenseNotice,
   datasourceUserGroups: {
     Audience: UserGroupAudience,

@@ -1,11 +1,9 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Outlet, useRouteContext } from "@tanstack/react-router"
 
-import { narrowQuery } from "@/lib/use-narrow"
 import { TraceHost } from "@/chat/run-panel/trace-host"
 import { edition } from "@/edition"
 import { InboxPanel } from "@/inbox/inbox-panel"
-import { isModChord } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 
 import { AuditorBar } from "./auditor-bar"
@@ -15,39 +13,11 @@ import { PhoneBar } from "./phone-bar"
 import { PhoneHeaderHostContext } from "./phone-header"
 import { Sidebar } from "./sidebar"
 import { PanelHostContext } from "./side-panel"
-import { sidebarChordKey, sidebarShortcut } from "./sidebar-shortcut"
-import { useSidebarStore } from "./sidebar-store"
 import { TopRow } from "./top-row"
 import { ActionsHostContext } from "./top-row-actions"
 import { LeadHostContext } from "./top-row-lead"
 import { TitleHostContext } from "./top-row-title"
-import { useSidebarFolded } from "./use-folded"
-
-function useSidebarShortcut() {
-  const forced = useSidebarFolded()
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!isModChord(event, sidebarChordKey)) return
-      event.preventDefault()
-      const { collapsed, sheetOpen, setCollapsed, setSheetOpen } =
-        useSidebarStore.getState()
-      const action = sidebarShortcut({
-        phone: window.matchMedia(narrowQuery).matches,
-        forced,
-        collapsed,
-        sheetOpen,
-      })
-      if (action === "collapse") setCollapsed(true)
-      else if (action === "expand") setCollapsed(false)
-      else if (action === "open-sheet") setSheetOpen(true)
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [forced])
-  useEffect(() => {
-    if (!forced) useSidebarStore.getState().setSheetOpen(false)
-  }, [forced])
-}
+import { useSidebarShortcut } from "./use-sidebar-shortcut"
 
 export function AppShell() {
   useSidebarShortcut()

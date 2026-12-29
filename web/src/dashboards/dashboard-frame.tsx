@@ -20,7 +20,7 @@ export function DashboardFrame({
 }) {
   return (
     <div className="flex min-h-svh bg-chrome">
-      {kiosk ? null : <Sidebar rail />}
+      {kiosk ? null : <Sidebar alwaysCollapsed />}
       <div className="flex min-w-0 flex-1 flex-col">
         {kiosk ? null : (
           <>

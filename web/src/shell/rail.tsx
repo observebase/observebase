@@ -1,38 +1,13 @@
 import { useRef, type ReactNode } from "react"
 import { Link, useRouteContext } from "@tanstack/react-router"
-import {
-  BookMarkedIcon,
-  BotIcon,
-  ChartGanttIcon,
-  ChartLineIcon,
-  DatabaseIcon,
-  HouseIcon,
-  KeyIcon,
-  LayoutDashboardIcon,
-  LogsIcon,
-  NotebookTextIcon,
-  PanelLeftOpenIcon,
-  ScrollTextIcon,
-  SettingsIcon,
-  SirenIcon,
-  ShieldCheckIcon,
-  Trash2Icon,
-  UsersIcon,
-  WaypointsIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { PanelLeftOpenIcon } from "lucide-react"
 
 import { useServerOffers } from "@/api/me"
 import { Mark } from "@/components/brand/mark"
 import { useNavPathname } from "@/signals/chat-signal"
-import { SourceFlyoutItems } from "@/datasources/source-menu"
-import { useBrowsableSources } from "@/datasources/use-sources"
-import { edition } from "@/edition"
 import { modChordLabel } from "@/lib/shortcuts"
-import { DashboardsFlyoutItems } from "@/pins/pinned-dashboards"
 
 import { AccountMenu } from "./account-menu"
-import { AuditFlyoutItems } from "./audit-list"
 import {
   countLabel,
   isNavItemActive,
@@ -40,34 +15,15 @@ import {
   type NavItem,
   type NavPath,
 } from "./nav"
+import { navIcons } from "./nav-icons"
 import {
   useOpenObservationsPage,
   useUnreadOpenCount,
 } from "./open-observations"
-import { RailFlyout, RailTip, railItemClass } from "./rail-flyout"
+import { RailTip, railItemClass } from "./rail-tip"
 import { SidebarSheet } from "./sidebar-sheet"
 import { sidebarChordKey, sidebarKeyShortcuts } from "./sidebar-shortcut"
 import { useSidebarStore } from "./sidebar-store"
-
-export const navIcons: Record<NavPath, LucideIcon> = {
-  "/": HouseIcon,
-  "/observations": NotebookTextIcon,
-  "/alerts": SirenIcon,
-  "/dashboards": LayoutDashboardIcon,
-  "/knowledge": BookMarkedIcon,
-  "/logs": LogsIcon,
-  "/traces": ChartGanttIcon,
-  "/explore/metrics": ChartLineIcon,
-  "/services": WaypointsIcon,
-  "/agents": BotIcon,
-  "/action-requests": ShieldCheckIcon,
-  "/datasources": DatabaseIcon,
-  "/keys": KeyIcon,
-  "/users": UsersIcon,
-  "/audit": ScrollTextIcon,
-  "/trash": Trash2Icon,
-  "/settings": SettingsIcon,
-}
 
 type RailBadge = {
   hint: string | null
@@ -185,53 +141,22 @@ export function RailContent({ forced }: { forced: boolean }) {
   const main = items.filter((item) => item.group !== "manage")
   const manage = items.filter((item) => item.group === "manage")
   const badges = useRailBadges()
-  const logs = useBrowsableSources("logs").sources.length > 1
-  const traces = useBrowsableSources("traces").sources.length > 1
-  const metrics = useBrowsableSources("metrics").sources.length > 1
-  const flyouts: Partial<Record<NavPath, ReactNode>> = {
-    "/dashboards": <DashboardsFlyoutItems />,
-    "/audit": <AuditFlyoutItems />,
-    ...(logs ? { "/logs": <SourceFlyoutItems kind="logs" /> } : {}),
-    ...(traces ? { "/traces": <SourceFlyoutItems kind="traces" /> } : {}),
-    ...(metrics
-      ? { "/explore/metrics": <SourceFlyoutItems kind="metrics" /> }
-      : {}),
-  }
 
   function renderItems(list: readonly NavItem[]) {
-    return list.map((item) => {
-      const active = isNavItemActive(item.to, pathname)
-      const flyout = flyouts[item.to]
-      if (flyout !== undefined) {
-        const Icon = navIcons[item.to]
-        return (
-          <RailFlyout
-            key={item.to}
-            label={item.label}
-            icon={
-              <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-            }
-            active={active}
-          >
-            {flyout}
-          </RailFlyout>
-        )
-      }
-      return (
-        <RailLink
-          key={item.to}
-          item={item}
-          active={active}
-          badge={
-            badges[item.to] ?? {
-              hint: null,
-              ariaLabel: item.label,
-              decoration: null,
-            }
+    return list.map((item) => (
+      <RailLink
+        key={item.to}
+        item={item}
+        active={isNavItemActive(item.to, pathname)}
+        badge={
+          badges[item.to] ?? {
+            hint: null,
+            ariaLabel: item.label,
+            decoration: null,
           }
-        />
-      )
-    })
+        }
+      />
+    ))
   }
 
   return (
@@ -245,7 +170,6 @@ export function RailContent({ forced }: { forced: boolean }) {
           <Mark size={22} />
         </Link>
       </RailTip>
-      {edition.RailWorkspace ? <edition.RailWorkspace /> : null}
       {renderItems(main)}
       <span aria-hidden="true" className="my-2 h-px w-5 bg-border" />
       {renderItems(manage)}

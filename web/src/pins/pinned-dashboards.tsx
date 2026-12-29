@@ -2,15 +2,9 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
-import {
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuLinkItem,
-} from "@/components/ui/dropdown-menu"
 import { dashboardsHealthQuery } from "@/health/queries"
 import { dashboardLink, dashboardPath } from "@/lib/links"
 import { cn } from "@/lib/utils"
-import { railFlyoutItemClass, railFlyoutLabelClass } from "@/shell/rail-flyout"
 import type { SubNavRow } from "@/shell/nav"
 import {
   SubNavList,
@@ -125,42 +119,5 @@ export function PinnedDashboards({
         </li>
       ) : null}
     </SubNavList>
-  )
-}
-
-export function DashboardsFlyoutItems() {
-  const pins = usePins().data
-  const shownPins = pins?.slice(0, shown) ?? []
-  const health = usePinHealth(shownPins)
-  return (
-    <>
-      <DropdownMenuLinkItem
-        render={<Link to="/dashboards" />}
-        className={cn(railFlyoutItemClass, "font-semibold")}
-      >
-        Dashboards
-      </DropdownMenuLinkItem>
-      {shownPins.length === 0 ? null : (
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className={railFlyoutLabelClass}>
-            Pinned
-          </DropdownMenuLabel>
-          {shownPins.map((pin) => {
-            const text = pinProblemText(health?.get(pin.id))
-            return (
-              <DropdownMenuLinkItem
-                key={pin.id}
-                render={<Link {...dashboardLink(pin.id, pin.title)} />}
-                title={text === null ? pin.title : `${pin.title}, ${text}`}
-                className={railFlyoutItemClass}
-              >
-                <span className="truncate">{pin.title}</span>
-                <ProblemText text={text} />
-              </DropdownMenuLinkItem>
-            )
-          })}
-        </DropdownMenuGroup>
-      )}
-    </>
   )
 }

@@ -14,11 +14,7 @@ import { problem, serveApi } from "@/test/api-routes"
 import { renderWithProviders, testQueryClient } from "@/test/render"
 
 import { pinProblemText } from "./pin-problems"
-import {
-  DashboardsFlyoutItems,
-  PinnedDashboards,
-  useVisiblePins,
-} from "./pinned-dashboards"
+import { PinnedDashboards, useVisiblePins } from "./pinned-dashboards"
 import { PinItem } from "./pin-item"
 import { withPin, type Pin } from "./pins"
 
@@ -227,31 +223,6 @@ describe("PinnedDashboards", () => {
       />
     )
     expect(screen.queryByRole("list")).not.toBeInTheDocument()
-  })
-})
-
-describe("DashboardsFlyoutItems", () => {
-  it("lists the pinned dashboards under the Dashboards link", async () => {
-    serveApi({
-      "GET /stars": { items: [pin(one, "Checkout")] },
-      "GET /dashboard-health": { dashboards: [health(one, ["query_failed"])] },
-    })
-    renderWithProviders(
-      <DropdownMenu open>
-        <DropdownMenuContent>
-          <DashboardsFlyoutItems />
-        </DropdownMenuContent>
-      </DropdownMenu>,
-      { route }
-    )
-    const item = await screen.findByRole("menuitem", { name: /Checkout/ })
-    await waitFor(() =>
-      expect(item).toHaveAttribute("title", "Checkout, 1 problem")
-    )
-    expect(
-      screen.getByRole("menuitem", { name: "Dashboards" })
-    ).toBeInTheDocument()
-    expect(screen.getByText("Pinned")).toBeInTheDocument()
   })
 })
 

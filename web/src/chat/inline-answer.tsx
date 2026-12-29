@@ -1,12 +1,15 @@
 import { useMemo, type ReactNode } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 
-import { sentence } from "@/api/errors"
 import { AgentAnswerText } from "@/answers/agent-answer-text"
 import { EvidenceList, useEvidenceFolds } from "@/answers/evidence-list"
 import { evidencePanels, type Answer } from "@/answers/queries"
-import { FigureText } from "@/answers/figure-text"
-import { evidenceItems, type EvidenceItem } from "@/runs/claims-model"
+import { ClaimText } from "@/answers/claim-text"
+import {
+  evidenceItems,
+  leadSentence,
+  type EvidenceItem,
+} from "@/runs/claims-model"
 import { citeButtonClass } from "@/components/cite-chip"
 import { evidenceNumeral } from "@/conversation/thread-answer-model"
 import { cardsShown } from "@/signals/result-model"
@@ -28,6 +31,7 @@ import { isWorking } from "./chat-messages"
 import { ExistingMatches } from "./existing-matches"
 import { OpenSavedDashboard } from "./open-saved-dashboard"
 import { LiveRun, RunLine } from "./run-line"
+import { TurnFailure } from "./turn-failure"
 
 function CiteChip({
   item,
@@ -68,6 +72,7 @@ function AnswerText({
   onPick: (id: string) => void
 }) {
   const claims = finding.claims ?? []
+  const lead = leadSentence(finding)
   if (claims.length === 0) {
     return (
       <div className="text-sm leading-[1.6]">
@@ -77,10 +82,15 @@ function AnswerText({
   }
   return (
     <p className="text-sm leading-[1.6] wrap-anywhere">
+      {lead === null ? null : (
+        <>
+          <ClaimText text={lead} />{" "}
+        </>
+      )}
       {claims.map((claim, index) => (
         <span key={index}>
           {index === 0 ? "" : " "}
-          <FigureText text={claim.text} />
+          <ClaimText text={claim.text} />
           {claim.inferred
             ? null
             : claim.evidence.map((id) => (
@@ -136,16 +146,20 @@ export function InlineAnswer({
   origin,
   body,
   onOpenRun,
+  onRetried,
   stoppable = true,
   switcher,
+  startedThreads = false,
 }: {
   runId: string
   runKind: string
   origin: ExplorerOrigin | null
   body: string
   onOpenRun?: (() => void) | undefined
+  onRetried: () => void
   stoppable?: boolean
   switcher?: ReactNode
+  startedThreads?: boolean
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const request = useObservebaseRequest(runId).data
@@ -185,11 +199,17 @@ export function InlineAnswer({
   if (finding === null) {
     return (
       <div className={cn("flex flex-col gap-2", arrived && arrivingClass)}>
-        {request.state === "canceled" ||
-        (draft !== null && draft.kind !== "kept") ? null : (
+        {draft !== null && draft.kind !== "kept" ? null : request.error ===
+          null ? (
           <p className="text-sm leading-[1.55] wrap-anywhere whitespace-pre-wrap">
-            {request.error === null ? body : sentence(request.error)}
+            {body}
           </p>
+        ) : (
+          <TurnFailure
+            request={request}
+            onRetried={onRetried}
+            opensRunsIn="here"
+          />
         )}
         <DraftOutcomeView run={request} mayAct={own && !request.read_only} />
         <ResultCards cards={cards} origin={origin} />
@@ -222,9 +242,13 @@ export function InlineAnswer({
         panels={panels}
         folds={folds}
       />
-      <BesideSwitcher switcher={switcher}>
-        <RunLine kind={runKind} request={request} onOpen={onOpenRun} />
-      </BesideSwitcher>
+      {startedThreads ? (
+        switcher
+      ) : (
+        <BesideSwitcher switcher={switcher}>
+          <RunLine kind={runKind} request={request} onOpen={onOpenRun} />
+        </BesideSwitcher>
+      )}
       <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
         <SavedWork request={request} applies={own && !request.read_only} />
       </div>

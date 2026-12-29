@@ -55,6 +55,7 @@ export function DiscussionPanel({
     <>
       <DockPanel
         panelKey="observation-discussion"
+        isConversation
         labelledBy={headingId}
         size={{
           kind: "observation-discussion",
@@ -94,7 +95,7 @@ export function DiscussionPanel({
           <ThreadSlot home={thread.home} />
         )}
       </DockPanel>
-      {isBeside ? <DiscussionThreads list={list} /> : null}
+      {isBeside && !hidden ? <DiscussionThreads list={list} /> : null}
     </>,
     host
   )

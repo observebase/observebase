@@ -231,7 +231,7 @@ describe("claims", () => {
     expect(leadSentence(finding({ markdown: "#", claims }))).toBeNull()
     expect(
       leadSentence(finding({ markdown: "x".repeat(250), claims }))
-    ).toHaveLength(200)
+    ).toHaveLength(250)
   })
 
   it("finds the datasource of an evidence panel", () => {

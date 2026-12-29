@@ -2,7 +2,12 @@ import { isRecord } from "./narrow"
 import { isReaction, isSave } from "./phase"
 import type { ToolCall, ToolResult, ToolSpec } from "./session/types"
 
-export type Made = { tool: string; title: string; url: string }
+export type Made = {
+  tool: string
+  title: string
+  url: string
+  message?: string
+}
 
 export const maxMadeLines = 10
 
@@ -19,6 +24,14 @@ function objectOf(text: string): Record<string, unknown> {
 
 function textOf(value: unknown): string {
   return typeof value === "string" ? value.trim() : ""
+}
+
+function startedThreads(tool: string): boolean {
+  return tool === "start_threads"
+}
+
+export function onlyStartedThreads(made: readonly Made[]): boolean {
+  return made.length > 0 && made.every(({ tool }) => startedThreads(tool))
 }
 
 export function madeBy(
@@ -41,10 +54,12 @@ export function madeBy(
     }
     const input = objectOf(call.input)
     const output = objectOf(result.content.split(noteStart)[0] ?? "")
+    const message = startedThreads(call.name) ? textOf(input.message) : ""
     made.push({
       tool: call.name,
       title: textOf(input.title) || textOf(input.name),
       url: textOf(output.url),
+      ...(message === "" ? {} : { message }),
     })
   }
   return made
@@ -67,8 +82,11 @@ function madeLine({ tool, title, url }: Made): string {
 }
 
 export function madeAnswer(made: readonly Made[]): string {
-  if (made.every(({ tool }) => tool === "start_threads")) {
-    return "The work is running in threads. Each result comes here when its thread ends."
+  if (onlyStartedThreads(made)) {
+    const said = made.flatMap(({ message }) => message ?? [])
+    return said.length > 0
+      ? said.join("\n\n")
+      : "The work is running in threads. Each result comes here when its thread ends."
   }
   const lines = made.slice(0, maxMadeLines).map(madeLine)
   const more = made.length - lines.length

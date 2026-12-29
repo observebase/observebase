@@ -1,13 +1,15 @@
-import { useEffect } from "react"
+import { useEffect, useEffectEvent } from "react"
 import { create } from "zustand"
 
 type ThreadListState = {
   chatId: string | null
+  closeThread: (() => void) | null
   setOpenIn: (chatId: string | null) => void
 }
 
 export const useThreadList = create<ThreadListState>()((set) => ({
   chatId: null,
+  closeThread: null,
   setOpenIn: (chatId) => set({ chatId }),
 }))
 
@@ -25,4 +27,12 @@ export function useIsThreadListOpen(): boolean {
 
 export function useThreadListEndsWith(place: string): void {
   useEffect(() => closeThreadList, [place])
+}
+
+export function useCoversThreadList(onClose: () => void): void {
+  const close = useEffectEvent(onClose)
+  useEffect(() => {
+    useThreadList.setState({ closeThread: () => close() })
+    return () => useThreadList.setState({ closeThread: null })
+  }, [])
 }

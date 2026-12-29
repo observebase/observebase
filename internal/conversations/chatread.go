@@ -69,6 +69,7 @@ type ChatMessage struct {
 	Thread    *ChatMessageThread
 	Threads   []ChatThreadRun
 	Result    *threadResultRef
+	Opens     *string
 	Reactions []Reaction
 	Question  *revisions.QuestionView
 }
@@ -442,6 +443,7 @@ func chatMessageOf(row dbsqlc.ListChatMessagesRow) ChatMessage {
 		Wake:      wakeOf(row.Kind, row.Refs),
 		RunNow:    runNowOf(row.Kind, row.Refs),
 		Result:    resultOf(row.Refs),
+		Opens:     openedThreadOf(row.Refs),
 	}
 	if row.RunID.Valid {
 		m.Run = &ChatMessageRun{ID: row.RunID.String(), Kind: row.RunKind, State: row.RunState}
@@ -450,6 +452,9 @@ func chatMessageOf(row dbsqlc.ListChatMessagesRow) ChatMessage {
 	var d digest.Digest
 	if len(row.Digest) > 0 && json.Unmarshal(row.Digest, &d) == nil && d.V == digest.Version {
 		thread.Digest = &d
+	} else if title := threadTitleOf(row.Refs); row.Kind == "run" && title != "" {
+		named := digest.Build(digest.Facts{Title: title, Root: row.Body})
+		thread.Digest = &named
 	}
 	if thread.Replies > 0 || thread.Digest != nil || thread.ResolvedAt != nil {
 		m.Thread = &thread

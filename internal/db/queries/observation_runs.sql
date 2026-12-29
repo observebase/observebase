@@ -1,6 +1,11 @@
 -- name: RunObservation :one
 SELECT observation_id FROM runs WHERE id = @id;
 
+-- name: ObservationRunIsAskedIn :one
+SELECT c.observation_id::uuid FROM runs r
+JOIN conversations c ON c.id = r.conversation_id
+WHERE r.id = @run_id AND c.subject_kind = 'observation' AND c.observation_id IS NOT NULL;
+
 -- name: ObservationHasActiveRun :one
 SELECT EXISTS (
   SELECT 1 FROM runs r

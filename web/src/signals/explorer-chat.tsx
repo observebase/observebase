@@ -12,7 +12,7 @@ import { ChatMessageRow } from "@/chat/chat-message-row"
 import { useChatMessages } from "@/chat/chat-messages"
 import { liveRuns } from "@/chat/message-model"
 import { useChat } from "@/chat/chats-queries"
-import { threadsByMessage } from "@/chat/started-threads"
+import { agentReplyOf, threadsByMessage } from "@/chat/started-threads"
 import type { ContextChip } from "@/chat/context-chips"
 import { Composer } from "@/conversation/composer"
 import { ungated } from "@/conversation/delivery"
@@ -102,6 +102,7 @@ function Messages({
           highlighted={entry.id === message}
           liveRunId={live.get(entry.id)}
           startedThreads={started.get(entry.id)}
+          {...agentReplyOf(messages, entry)}
         />
       ))}
       <div ref={end} />

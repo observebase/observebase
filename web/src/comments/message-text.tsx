@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import type { QueryKey } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
 import { EntryBody } from "@/activity/entry-frame"
 import type { components } from "@/api/schema.gen"
+import {
+  floatingActionsClass,
+  shownOnHoverClass,
+} from "@/chat/message-action-class"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -39,6 +43,7 @@ export function MessageText({
   root = false,
   folded = false,
   bodyHidden = false,
+  tools,
 }: {
   message: {
     id: string
@@ -54,6 +59,7 @@ export function MessageText({
   root?: boolean
   folded?: boolean
   bodyHidden?: boolean
+  tools?: ReactNode
 }) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -87,9 +93,76 @@ export function MessageText({
       ? null
       : chatAnswerLink(message.body, message.actor.run_id)
   const menu = (message.can_edit || message.can_delete) && !folded
+  const menuTool = menu ? (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          ref={menuButton}
+          render={
+            <Button
+              type="button"
+              size="icon-xs"
+              aria-label={root ? "Thread actions" : "Comment actions"}
+              className={cn(
+                "flex-none text-muted-foreground hover:text-foreground",
+                tools === undefined && [
+                  "-mt-0.5 group-data-own/message:absolute group-data-own/message:top-0 group-data-own/message:-left-10",
+                  shownOnHoverClass,
+                ]
+              )}
+            />
+          }
+        >
+          <EllipsisIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {message.can_edit ? (
+            <DropdownMenuItem onClick={() => setEditing(true)}>
+              <PencilIcon aria-hidden="true" />
+              Edit
+            </DropdownMenuItem>
+          ) : null}
+          {message.can_delete ? (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => setDeleting(true)}
+            >
+              <Trash2Icon aria-hidden="true" />
+              Delete
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DeleteMessageDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        messageId={message.id}
+        wholeThread={root}
+        queryKey={queryKey}
+        finalFocus={menuButton}
+      />
+    </>
+  ) : null
+  const toolbar =
+    tools === undefined || folded ? null : (
+      <div
+        role="toolbar"
+        aria-label="Message actions"
+        className={floatingActionsClass}
+      >
+        {tools}
+        {menuTool}
+      </div>
+    )
+  if (bodyHidden && toolbar !== null) return toolbar
   if (bodyHidden && !menu) return null
   return (
-    <div className="relative flex items-start gap-1">
+    <div
+      className={cn(
+        "flex items-start gap-1",
+        tools === undefined && "relative"
+      )}
+    >
       {bodyHidden ? (
         <span className="flex-1" />
       ) : (
@@ -117,50 +190,7 @@ export function MessageText({
           )}
         </EntryBody>
       )}
-      {menu ? (
-        <>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              ref={menuButton}
-              render={
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  aria-label={root ? "Thread actions" : "Comment actions"}
-                  className="-mt-0.5 flex-none text-muted-foreground opacity-0 group-focus-within/entry:opacity-100 group-focus-within/message:opacity-100 group-hover/entry:opacity-100 group-hover/message:opacity-100 group-data-own/message:absolute group-data-own/message:top-0 group-data-own/message:-left-10 hover:text-foreground focus-visible:opacity-100 data-popup-open:opacity-100 motion-safe:transition-opacity motion-safe:duration-100 [@media(hover:none)]:opacity-100"
-                />
-              }
-            >
-              <EllipsisIcon aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {message.can_edit ? (
-                <DropdownMenuItem onClick={() => setEditing(true)}>
-                  <PencilIcon aria-hidden="true" />
-                  Edit
-                </DropdownMenuItem>
-              ) : null}
-              {message.can_delete ? (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setDeleting(true)}
-                >
-                  <Trash2Icon aria-hidden="true" />
-                  Delete
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DeleteMessageDialog
-            open={deleting}
-            onOpenChange={setDeleting}
-            messageId={message.id}
-            wholeThread={root}
-            queryKey={queryKey}
-            finalFocus={menuButton}
-          />
-        </>
-      ) : null}
+      {toolbar ?? menuTool}
     </div>
   )
 }

@@ -13,7 +13,12 @@ export type ThreadPlacement = {
   at: "beside" | "instead" | "phone"
   foldsSidebar: boolean
   canSwitch: boolean
+  trace: TracePlacement
 }
+
+type TracePlacement = { beside: boolean; foldsSidebar: boolean }
+
+const noTracePanel: TracePlacement = { beside: false, foldsSidebar: false }
 
 export function threadPlacement({
   phone,
@@ -21,27 +26,62 @@ export function threadPlacement({
   sidebar,
   otherPanels,
   layout,
+  inPlace = false,
 }: {
   phone: boolean
   viewport: number
   sidebar: number
   otherPanels: readonly number[]
   layout: ThreadLayout
+  inPlace?: boolean
 }): ThreadPlacement {
-  if (phone) return { at: "phone", foldsSidebar: false, canSwitch: false }
+  if (phone) {
+    return {
+      at: "phone",
+      foldsSidebar: false,
+      canSwitch: false,
+      trace: noTracePanel,
+    }
+  }
+  const room = (panels: readonly number[]) => {
+    const fits = pageAndPanelsFit(viewport - sidebar, panels)
+    return {
+      beside:
+        fits || pageAndPanelsFit(viewport - sidebarCollapsedWidth, panels),
+      foldsSidebar: !fits,
+    }
+  }
+  const traceNextTo = (panels: readonly number[]): TracePlacement => {
+    const trace = room([...panels, rightPanelMin])
+    return trace.beside ? trace : noTracePanel
+  }
   const panels = [...otherPanels, rightPanelMin]
-  const fits = pageAndPanelsFit(viewport - sidebar, panels)
-  const canSwitch =
-    fits || pageAndPanelsFit(viewport - sidebarCollapsedWidth, panels)
+  const thread = room(panels)
+  const canSwitch = thread.beside && !inPlace
   return canSwitch && layout === "split"
-    ? { at: "beside", foldsSidebar: !fits, canSwitch }
-    : { at: "instead", foldsSidebar: false, canSwitch }
+    ? {
+        at: "beside",
+        foldsSidebar: thread.foldsSidebar,
+        canSwitch,
+        trace: traceNextTo(panels),
+      }
+    : {
+        at: "instead",
+        foldsSidebar: false,
+        canSwitch,
+        trace: traceNextTo(otherPanels),
+      }
 }
 
 export function useThreadPlacement({
   otherPanels = [],
   rail = false,
-}: { otherPanels?: readonly number[]; rail?: boolean } = {}): ThreadPlacement {
+  inPlace = false,
+}: {
+  otherPanels?: readonly number[]
+  rail?: boolean
+  inPlace?: boolean
+} = {}): ThreadPlacement {
   const phone = useNarrow()
   const viewport = useViewportWidth()
   const foldedByWidth = useFoldedByWidth()
@@ -58,5 +98,6 @@ export function useThreadPlacement({
     }),
     otherPanels,
     layout,
+    inPlace,
   })
 }

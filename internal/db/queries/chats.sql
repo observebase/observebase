@@ -287,7 +287,8 @@ CROSS JOIN LATERAL (
     WHERE m.conversation_id = q.id AND m.thread_id IS NULL AND m.state = 'sent' AND m.kind IN ('message', 'run')
       AND (EXISTS (SELECT 1 FROM conversations c WHERE c.id = m.conversation_id AND m.kind = 'message' AND c.visibility = 'shared' AND c.subject_kind <> 'agent' AND (c.subject_kind = 'home' OR COALESCE(c.dashboard_id, c.observation_id, c.proposal_id) IS NOT NULL))
         OR EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation_id AND x.thread_id = m.id AND x.state = 'sent' AND x.kind IN ('message', 'run'))
-        OR EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = m.conversation_id AND r.thread_id = m.id))
+        OR EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = m.conversation_id AND r.thread_id = m.id)
+        OR m.kind = 'run' AND m.refs ? 'thread_title')
   ) t
 ) th
 CROSS JOIN LATERAL (

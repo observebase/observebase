@@ -20,7 +20,7 @@ type Props = {
   added?: boolean
   open: boolean
   onOpen: ((threadId: string) => void) | undefined
-  onHover?: (threadId: string | null) => void
+  onHover?: ((threadId: string | null) => void) | undefined
 }
 
 function lineWords(
@@ -86,7 +86,7 @@ export function DiscussionThreadLine({
   )
 }
 
-export function DashboardThreadLine(props: Omit<Props, "added" | "onHover">) {
+export function DashboardThreadLine(props: Props) {
   const card = useQuery(cardQuery("thread", props.entry.thread.id))
   const inChat = card.data?.links.some((link) => link.kind === "chat") === true
   return (

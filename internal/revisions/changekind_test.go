@@ -46,7 +46,7 @@ func TestAQuestionInAChatsThreadIsLeftToTheAgentToo(t *testing.T) {
 	if got := held.Request.KindChanges(); !slices.Equal(got, []string{KindInvestigate}) {
 		t.Errorf("a question in a thread may change to %v", got)
 	}
-	if err := w.svc.ChangeKind(t.Context(), held.Request.RequestedBy, held.Row.ID, held.Request.ClaimEpoch, KindInvestigate); err != nil {
+	if err := w.svc.ChangeKind(t.Context(), held.Request.RequestedBy, held.Row.ID, held.Request.ClaimEpoch, KindInvestigate, ThreadOpener{}); err != nil {
 		t.Fatal(err)
 	}
 	if again := w.claim(builtin); again.Request.ID != held.Request.ID || !again.Request.Investigation || again.Row.ThreadID != held.Row.ThreadID {
@@ -86,7 +86,7 @@ func TestAQuestionThatBecomesLongWorkMovesToAThreadAndFreesTheChat(t *testing.T)
 			held := w.claim(builtin)
 			w.want(ada, http.MethodPut, "/chats/"+chat+"/queued-turn", map[string]any{"prompt": "What is an SLO?"}, http.StatusOK)
 
-			if err := w.svc.ChangeKind(t.Context(), ada, held.Row.ID, held.Request.ClaimEpoch, kind); err != nil {
+			if err := w.svc.ChangeKind(t.Context(), ada, held.Row.ID, held.Request.ClaimEpoch, kind, ThreadOpener{}); err != nil {
 				t.Fatal(err)
 			}
 			moved := w.row(held.Request.ID)

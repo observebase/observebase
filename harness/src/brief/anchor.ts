@@ -185,15 +185,25 @@ function ofObservation(p: Pointer): string {
   return p.observation_id ? " of observation " + p.observation_id : ""
 }
 
+const suggestOnBlock =
+  " When it asks to change that block, such as to rewrite, correct or remove text, suggest the change with suggest_block_change; the answer then says in one sentence what you suggested."
+
+const changePage =
+  " When it asks to change the page, change it with update_block or add_block; the answer then says in one sentence what you changed."
+
+function blockChange(p: Pointer): string {
+  return p.block_id && p.observation_id ? suggestOnBlock : ""
+}
+
 export function anchorNote(p: Pointer): string {
   if (!p.anchor) {
     if (!p.block_id) {
       if (!p.observation_id || !p.thread_ask) {
         return ""
       }
-      return `The request was asked on observation ${p.observation_id}; 'this' means that page.`
+      return `The request was asked on observation ${p.observation_id}; 'this' means that page.${changePage}`
     }
-    return `The request is about the whole of block ${p.block_id}${ofObservation(p)}.`
+    return `The request is about the whole of block ${p.block_id}${ofObservation(p)}.${blockChange(p)}`
   }
   let what = fields(describeAnchor(p.anchor)).join(" ")
   const runes = Array.from(what)
@@ -202,5 +212,5 @@ export function anchorNote(p: Pointer): string {
   }
   what = tagSafe(what)
   const where = p.block_id ? " on block " + p.block_id + ofObservation(p) : ""
-  return `The request points at ${goQuote(what)}${where}.`
+  return `The request points at ${goQuote(what)}${where}.${blockChange(p)}`
 }

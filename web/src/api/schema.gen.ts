@@ -8442,6 +8442,7 @@ export interface components {
                 thread_id: string;
                 title: string;
             } | null;
+            opens_thread: string | null;
             reactions: components["schemas"]["Reaction"][];
             question?: components["schemas"]["RunQuestion"] | null;
         };

@@ -192,6 +192,17 @@ describe("the comment box", () => {
     ).toEqual(["Why the dip?"])
   })
 
+  it("shows Ask ticked while the text names an agent", async () => {
+    serveApi(routes())
+    const { user } = renderAuthed(<Harness place={newComment} />)
+    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    await user.type(field(), "@observer is this the cause")
+    expect(tick).toBeChecked()
+    expect(tick).toHaveAttribute("aria-disabled", "true")
+    await user.clear(field())
+    expect(tick).not.toBeChecked()
+  })
+
   it("posts a plain comment when Ask is unticked", async () => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)

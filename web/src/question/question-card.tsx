@@ -14,9 +14,7 @@ import {
   MessageCircleQuestionIcon,
 } from "lucide-react"
 
-import { AuthorMark } from "@/components/author-mark"
 import { Button } from "@/components/ui/button"
-import { namedAgentMark } from "@/lib/author"
 import { cn } from "@/lib/utils"
 import {
   describeSubmitError,
@@ -213,11 +211,7 @@ export function QuestionCard({ question, agent, thread }: QuestionCardProps) {
       ? null
       : request.requested_by.name
   const words = stateWords(shown, principal.id, asked, now)
-  const title =
-    thread ??
-    (shown.state === "open" && !mine && asked !== null
-      ? `${agent} asks ${asked}`
-      : `${agent} asks`)
+  const askedPerson = shown.state === "open" && !mine ? asked : null
 
   let body: ReactNode
   switch (shown.state) {
@@ -270,8 +264,6 @@ export function QuestionCard({ question, agent, thread }: QuestionCardProps) {
               aria-hidden="true"
               className="size-3.5 flex-none text-status-ok"
             />
-          ) : thread === undefined ? (
-            <AuthorMark mark={namedAgentMark(agent)} size={20} />
           ) : (
             <MessageCircleIcon
               aria-hidden="true"
@@ -279,7 +271,20 @@ export function QuestionCard({ question, agent, thread }: QuestionCardProps) {
             />
           )}
           <span id={titleId} className="min-w-0 truncate">
-            {title}
+            {thread ?? (
+              <>
+                <span className="sr-only">
+                  {askedPerson === null
+                    ? `${agent} asks`
+                    : `${agent} asks ${askedPerson}`}
+                </span>
+                <span aria-hidden="true">
+                  {askedPerson === null
+                    ? "Question"
+                    : `Question for ${askedPerson}`}
+                </span>
+              </>
+            )}
           </span>
           <span id={stateId} className="ml-auto flex-none">
             {mine ? <WaitingOnYou /> : words}

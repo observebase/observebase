@@ -102,3 +102,12 @@ export function runLineText(
 export function replyCountText(count: number): string {
   return count === 1 ? "1 reply" : `${count} replies`
 }
+
+const answeredReply = "Answered."
+
+export function answerCoversBody(
+  message: Pick<Message, "body">,
+  answer: Message["answer"]
+): boolean {
+  return answer != null && message.body === answeredReply
+}

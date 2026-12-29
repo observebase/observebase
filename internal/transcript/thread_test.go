@@ -148,8 +148,8 @@ func TestTheChatLayerOfAThreadHoldsItsRootAndTheChatsLastTenDigests(t *testing.T
 	if first.Text != "wake 2" || last.Text != "wake 11" {
 		t.Errorf("digests run from %q to %q, want the last ten before the cause, oldest first", first.Text, last.Text)
 	}
-	if last.State != "succeeded" || last.ResultKind != "observation" || last.Title != "finding 11" || last.ThreadID == "" {
-		t.Errorf("a digest = %+v, want its run's state, result kind and answer title", last)
+	if last.State != "succeeded" || last.ResultKind != "observation" || last.Title != "finding 11" || last.ThreadID == "" || last.RunID != "r11" {
+		t.Errorf("a digest = %+v, want its run's id, state, result kind and answer title", last)
 	}
 }
 
@@ -731,6 +731,35 @@ func TestTheThreadLayerShowsTheAnswerOfARunMessageCutAndNotOneKeptWithAdmins(t *
 	thread, _, err = ReadThread(t.Context(), e.d.Queries(), PlaceRequest{ConversationID: e.conversationID(t), ThreadID: kept, CauseID: keptCause, Before: at(3)})
 	if err != nil || len(thread) != 1 || thread[0].ID != hidden.String() || thread[0].Body != "Answered." {
 		t.Errorf("thread = %+v, %v, want the run message as written", thread, err)
+	}
+}
+
+func TestTheChatLayerShowsTheAnswerAThreadHangsFromAndTheAnswersOfEarlierTurns(t *testing.T) {
+	e := newCauseEnv(t)
+	prose := strings.Repeat("Seven services call flagd. ", 110)
+	open := e.post(t, chatMessage{kind: "message", body: "Which has the most callers?", at: at(0)})
+	answered := e.answeredRun(t, open, prose, false)
+	kept := e.post(t, chatMessage{kind: "message", body: "Who got paid?", at: at(0)})
+	hidden := e.answeredRun(t, kept, "Payroll leak", true)
+	if _, err := e.d.SQLDB(t).ExecContext(t.Context(), `UPDATE messages SET thread_id = NULL WHERE id = ANY($1::uuid[])`, []string{answered.String(), hidden.String()}); err != nil {
+		t.Fatal(err)
+	}
+	for root, want := range map[pgtype.UUID]string{answered: objects.Cut(prose, lastAnswerCut), hidden: "Answered."} {
+		chat, err := ReadChat(t.Context(), e.d.Queries(), PlaceRequest{ConversationID: e.conversationID(t), ThreadID: root, Before: at(3)})
+		if err != nil || chat.Root == nil || chat.Root.Body != want {
+			t.Errorf("root = %+v, %v, want %d characters of the answer", chat.Root, err, len(want))
+		}
+	}
+	chat, err := ReadChat(t.Context(), e.d.Queries(), PlaceRequest{ConversationID: e.conversationID(t), Before: at(3)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodies := map[string]string{}
+	for _, m := range chat.Messages {
+		bodies[m.ID] = m.Body
+	}
+	if bodies[answered.String()] != objects.Cut(prose, chatAnswerCut) || bodies[hidden.String()] != "Answered." {
+		t.Errorf("messages = %+v, want the earlier answer cut to %d and not the one kept with admins", chat.Messages, chatAnswerCut)
 	}
 }
 

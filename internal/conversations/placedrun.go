@@ -89,6 +89,12 @@ func writeDigest(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, hidd
 	if err != nil {
 		return err
 	}
+	if facts.Title == "" && !hidden && facts.Answer != nil && facts.Answer.Title != "" {
+		facts.Title = facts.Answer.Title
+		if err := q.SetThreadTitle(ctx, dbsqlc.SetThreadTitleParams{ThreadID: run.ThreadID, Title: facts.Title}); err != nil {
+			return fmt.Errorf("name a thread by its first answer: %w", err)
+		}
+	}
 	built := digest.Build(facts)
 	encoded, err := json.Marshal(built)
 	if err != nil {
@@ -102,7 +108,7 @@ func writeDigest(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, hidd
 
 func digestFacts(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, root dbsqlc.GetDigestRootRow, hidden bool) (digest.Facts, error) {
 	facts := digest.Facts{
-		Title: startedOf(root.Refs).Title,
+		Title: threadTitleOf(root.Refs),
 		Root:  root.Body,
 		Run:   &digest.Run{ID: run.ID.String(), State: run.State, ResultKind: run.ResultKind},
 		Refs:  refsOfRoot(root.Refs),

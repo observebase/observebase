@@ -636,7 +636,11 @@ function ComposerBox({
             event.preventDefault()
             send()
           }}
-          className={cn(composerFrameClass, fill && "min-h-0 flex-auto")}
+          className={cn(
+            composerFrameClass,
+            "@container/composer",
+            fill && "min-h-0 flex-auto"
+          )}
         >
           {comment && context !== undefined ? (
             <CommentContext text={context} />

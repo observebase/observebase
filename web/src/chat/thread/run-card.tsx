@@ -1,13 +1,13 @@
-import { useState } from "react"
-import { useNavigate, useRouteContext } from "@tanstack/react-router"
-import { CheckIcon, ChevronDownIcon, MinusIcon } from "lucide-react"
-import { toast } from "sonner"
+import { useRouteContext } from "@tanstack/react-router"
+import { CheckIcon, ChevronRightIcon, MinusIcon } from "lucide-react"
 
 import { AgentAnswerText } from "@/answers/agent-answer-text"
+import { ClaimText } from "@/answers/claim-text"
 import type { Answer } from "@/answers/queries"
 import {
   datasourceNames,
   evidenceItems,
+  leadSentence,
   ruledOutItems,
   type EvidenceItem,
 } from "@/runs/claims-model"
@@ -17,12 +17,10 @@ import { citeButtonClass } from "@/components/cite-chip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { evidenceNumeral } from "@/conversation/thread-answer-model"
-import { observationLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import {
   useModelCatalogue,
   useObservebaseRequest,
-  useSaveAnswer,
   type ObservebaseRequest,
 } from "@/observebase/queries"
 import { StepRerunButton } from "@/observebase/request-actions"
@@ -31,10 +29,17 @@ import { maySaveAnswer } from "@/observebase/save-answer-access"
 import { cardsShown, type ExplorerOrigin } from "@/signals/result-model"
 import { ResultCards } from "@/signals/result-cards"
 
+import { ApplyProposal } from "../apply-proposal"
+import { DraftOutcomeView } from "../draft-outcome"
 import { LiveRun } from "../run-line"
 import { OpenSavedDashboard } from "../open-saved-dashboard"
+import { useKeepAnswer } from "../keep-answer"
+import { TurnFailure } from "../turn-failure"
+import { StateMark } from "./thread-line"
+import type { ThreadLineState } from "./thread-line-state"
 import { runCardMeta, threadWorking } from "./thread-model"
-import { StepList } from "./thread-steps"
+
+export type ThreadSubject = { kind: string; id: string | null } | undefined
 
 const confidenceWords = {
   high: "High confidence",
@@ -81,21 +86,29 @@ function Claims({
       </div>
     )
   }
+  const lead = leadSentence(finding)
   return (
-    <ul className="m-0 mb-2.5 flex list-disc flex-col gap-1.5 pl-[18px] text-sm leading-[1.55]">
-      {claims.map((claim, index) => (
-        <li key={index}>
-          {claim.text}{" "}
-          {claim.inferred ? (
-            <Badge>Inferred</Badge>
-          ) : (
-            claim.evidence.map((id) => (
-              <Cite key={id} id={id} items={items} onCite={onCite} />
-            ))
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      {lead === null ? null : (
+        <p className="text-sm leading-[1.55] wrap-anywhere">
+          <ClaimText text={lead} />
+        </p>
+      )}
+      <ul className="m-0 mb-2.5 flex list-disc flex-col gap-1.5 pl-[18px] text-sm leading-[1.55]">
+        {claims.map((claim, index) => (
+          <li key={index}>
+            <ClaimText text={claim.text} />{" "}
+            {claim.inferred ? (
+              <Badge>Inferred</Badge>
+            ) : (
+              claim.evidence.map((id) => (
+                <Cite key={id} id={id} items={items} onCite={onCite} />
+              ))
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -118,25 +131,23 @@ function Coverage({ finding }: { finding: Answer }) {
   )
 }
 
-function SaveAsObservation({ requestId }: { requestId: string }) {
-  const navigate = useNavigate()
-  const save = useSaveAnswer(requestId)
-  const busy = save.isPending || save.isSuccess
+function KeepAnswer({
+  requestId,
+  subject,
+}: {
+  requestId: string
+  subject: ThreadSubject
+}) {
+  const { label, busy, keep } = useKeepAnswer(requestId, subject)
   return (
     <Button
       type="button"
       size="sm"
       disabled={busy}
       aria-busy={busy}
-      onClick={() =>
-        save.mutate(undefined, {
-          onSuccess: (saved) =>
-            void navigate(observationLink(saved.observation_id)),
-          onError: () => toast.error("The observation could not be saved"),
-        })
-      }
+      onClick={keep}
     >
-      Save as observation
+      {label}
     </Button>
   )
 }
@@ -145,12 +156,14 @@ function AnswerSection({
   request,
   finding,
   origin,
+  subject,
   onCite,
   onRerun,
 }: {
   request: ObservebaseRequest
   finding: Answer
   origin: ExplorerOrigin
+  subject: ThreadSubject
   onCite: (evidenceId: string) => void
   onRerun: (next: ObservebaseRequest) => void
 }) {
@@ -170,7 +183,7 @@ function AnswerSection({
       aria-label="Answer"
       className="mt-2 flex flex-col gap-2 rounded-card border bg-card px-4 py-3.5"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Badge variant="ok">
           <CheckIcon aria-hidden="true" />
           {answerOutcome(finding.no_incident)}
@@ -179,7 +192,7 @@ function AnswerSection({
           <Badge>{confidenceWords[finding.confidence]}</Badge>
         )}
         {window === null ? null : (
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
             {window}
           </span>
         )}
@@ -212,7 +225,7 @@ function AnswerSection({
       />
       <Coverage finding={finding} />
       <div className="flex flex-wrap gap-1.5 pt-1">
-        {saves ? <SaveAsObservation requestId={request.id} /> : null}
+        {saves ? <KeepAnswer requestId={request.id} subject={subject} /> : null}
         {rerunWindow === null ? null : (
           <StepRerunButton
             request={request}
@@ -227,55 +240,85 @@ function AnswerSection({
   )
 }
 
+function endedState(state: string): ThreadLineState {
+  if (state === "failed") return "failed"
+  return state === "canceled" ? "idle" : "done"
+}
+
+function UnansweredResult({
+  request,
+  onRetried,
+}: {
+  request: ObservebaseRequest
+  onRetried: (next: ObservebaseRequest) => void
+}) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const mayAct = request.requested_by.id === principal.id && !request.read_only
+  if (request.error !== null) {
+    return (
+      <TurnFailure request={request} onRetried={onRetried} opensRunsIn="here" />
+    )
+  }
+  return (
+    <div className="mt-1 flex flex-col items-start gap-2 empty:hidden">
+      <DraftOutcomeView run={request} mayAct={mayAct} />
+      {mayAct &&
+      request.result_kind === "proposal" &&
+      request.proposal_id !== null ? (
+        <ApplyProposal proposalId={request.proposal_id} />
+      ) : null}
+    </div>
+  )
+}
+
 export function RunCard({
   runId,
   origin,
+  subject,
   onCite,
+  onOpenTrace,
   onRerun,
 }: {
   runId: string
   origin: ExplorerOrigin
+  subject: ThreadSubject
   onCite: (evidenceId: string) => void
+  onOpenTrace: () => void
   onRerun: (next: ObservebaseRequest) => void
 }) {
   const request = useObservebaseRequest(runId).data
   const models = useModelCatalogue().data?.models ?? []
-  const [open, setOpen] = useState(false)
   if (request === undefined) return null
   if (threadWorking(request))
-    return <LiveRun request={request} stoppable={false} />
+    return <LiveRun request={request} stoppable={false} onOpen={onOpenTrace} />
   const finding = request.finding
   return (
     <div className="flex flex-col">
       {request.steps.length === 0 ? null : (
-        <>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-            className="-mx-2 flex h-8 w-full items-center gap-2 rounded-control px-2 text-13 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <CheckIcon aria-hidden="true" className="size-3.5 text-status-ok" />
+        <button
+          type="button"
+          title="Open the trace"
+          onClick={onOpenTrace}
+          className="-mx-2 flex min-h-8 w-[calc(100%+1rem)] items-center gap-2 rounded-control px-2 py-1 text-left text-13 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <StateMark state={endedState(request.state)} />
+          <span className="min-w-0 truncate">
             {runCardMeta(request, models)}
-            <ChevronDownIcon
-              aria-hidden="true"
-              className={cn("ml-auto size-3.5", open && "rotate-180")}
-            />
-          </button>
-          {open ? <StepList request={request} /> : null}
-        </>
+          </span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="ml-auto size-3.5 flex-none"
+          />
+        </button>
       )}
       {finding === null ? (
-        request.error === null ? null : (
-          <p className="text-sm leading-[1.55] wrap-anywhere whitespace-pre-wrap">
-            {request.error}
-          </p>
-        )
+        <UnansweredResult request={request} onRetried={onRerun} />
       ) : (
         <AnswerSection
           request={request}
           finding={finding}
           origin={origin}
+          subject={subject}
           onCite={onCite}
           onRerun={onRerun}
         />

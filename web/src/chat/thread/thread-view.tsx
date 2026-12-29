@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type Ref } from "react"
+import { useQuery } from "@tanstack/react-query"
 import {
   ArrowLeftIcon,
   EllipsisIcon,
@@ -23,7 +24,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
-import type { ObservebaseRequest } from "@/observebase/queries"
+import {
+  observebaseRequestQuery,
+  type ObservebaseRequest,
+} from "@/observebase/queries"
 import { PhoneHeader } from "@/shell/phone-header"
 import { TopRowActions } from "@/shell/top-row-actions"
 import { TopRowLead } from "@/shell/top-row-lead"
@@ -67,6 +71,12 @@ export type PanelToggle = {
   onToggle: () => void
 }
 
+type TracePanelToggle = {
+  runId: string | undefined
+  onOpen: (runId: string) => void
+  onClose: () => void
+}
+
 type ViewProps = {
   chatId: string
   threadId: string
@@ -80,6 +90,7 @@ type ViewProps = {
   headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
   split?: boolean | undefined
+  tracePanel?: TracePanelToggle | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
   ask?: ((runId: string) => ReactNode) | undefined
@@ -93,11 +104,8 @@ const tabLabels: Record<ThreadTab, string> = {
   evidence: "Evidence",
 }
 
-function tabsOf(placement: Placement): readonly ThreadTab[] {
-  return placement === "centre"
-    ? ["thread", "trace", "evidence"]
-    : ["thread", "evidence"]
-}
+const allTabs: readonly ThreadTab[] = ["thread", "trace", "evidence"]
+const tabsBesideTrace: readonly ThreadTab[] = ["thread", "evidence"]
 
 function ThreadMissing({
   state,
@@ -137,8 +145,9 @@ function ThreadTabsBody({
   placement,
   state,
   controls,
-  tab,
+  tab: wantedTab,
   onTab,
+  tracePanel,
   wake,
   ask,
   place,
@@ -153,21 +162,39 @@ function ThreadTabsBody({
   controls: ThreadControls
   tab: ThreadTab
   onTab: (tab: ThreadTab) => void
+  tracePanel: TracePanelToggle | undefined
 }) {
   const { request } = state
   const takesReply =
     !state.readOnly &&
     (place.kind !== "agent" ||
       state.root?.thread?.question?.agent.kind === "a2a")
+  const [tracedId, setTracedId] = useState<string | null>(null)
+  const traced = useQuery({
+    ...observebaseRequestQuery(tracedId ?? ""),
+    enabled: tracedId !== null,
+    retry: false,
+  }).data
   const counts = tabCounts(
     state.root?.thread?.replies ?? state.posted.length + state.chatPostedTotal,
-    request
+    request,
+    tracedId === null ? request : traced
   )
   const waiting = state.root?.thread?.queued_turn ?? null
   const pick = useRailStore((store) => store.pick)
   const cite = (run: string, evidenceId: string) => {
     pick(run, evidenceId)
     onTab("evidence")
+  }
+  const tabs = tracePanel === undefined ? allTabs : tabsBesideTrace
+  const tab = tabs.includes(wantedTab) ? wantedTab : "thread"
+  const openTrace = (runId: string) => {
+    if (tracePanel !== undefined) {
+      tracePanel.onOpen(runId)
+      return
+    }
+    setTracedId(runId)
+    onTab("trace")
   }
   const centre = placement === "centre"
   const gutter = placement === "pane" ? "overflow-auto px-5" : ""
@@ -176,29 +203,55 @@ function ThreadTabsBody({
       <Tabs
         value={tab}
         onValueChange={(next) => {
-          const found = tabsOf(placement).find((entry) => entry === next)
-          if (found !== undefined) onTab(found)
+          const found = tabs.find((entry) => entry === next)
+          if (found === undefined) return
+          setTracedId(null)
+          onTab(found)
         }}
         className="min-h-0 flex-1 gap-0"
       >
-        <TabsList
+        <div
           className={cn(
-            placement === "phone" ? "w-full" : "self-start",
+            "flex flex-none items-center justify-between gap-2",
             placement === "pane" && "mx-5 mb-2.5"
           )}
         >
-          {tabsOf(placement).map((entry) => (
-            <TabsTrigger
-              key={entry}
-              value={entry}
-              aria-label={tabAriaLabel(tabLabels[entry], entry, counts[entry])}
-              className={placement === "phone" ? "flex-1" : undefined}
+          <TabsList className={placement === "phone" ? "w-full" : undefined}>
+            {tabs.map((entry) => (
+              <TabsTrigger
+                key={entry}
+                value={entry}
+                aria-label={tabAriaLabel(
+                  tabLabels[entry],
+                  entry,
+                  counts[entry]
+                )}
+                className={placement === "phone" ? "flex-1" : undefined}
+              >
+                {tabLabels[entry]}
+                {counts[entry] > 0 ? <Count value={counts[entry]} /> : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {tracePanel === undefined || request === undefined ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-pressed={tracePanel.runId !== undefined}
+              className={cn(tracePanel.runId !== undefined && "bg-muted")}
+              onClick={() =>
+                tracePanel.runId === undefined
+                  ? tracePanel.onOpen(request.id)
+                  : tracePanel.onClose()
+              }
             >
-              {tabLabels[entry]}
-              {counts[entry] > 0 ? <Count value={counts[entry]} /> : null}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+              <PanelRightIcon aria-hidden="true" />
+              Trace
+              {counts.trace > 0 ? <Count value={counts.trace} /> : null}
+            </Button>
+          )}
+        </div>
         <TabsContent
           value="thread"
           className={cn("min-h-0 flex-1 py-2", gutter)}
@@ -211,25 +264,19 @@ function ThreadTabsBody({
             state={state}
             queued={waiting}
             onCite={cite}
+            onOpenTrace={openTrace}
             onRerun={controls.afterRerun}
           />
         </TabsContent>
-        {centre ? (
-          <TabsContent
-            value="trace"
-            className="min-h-0 flex-1 overflow-auto py-2"
-          >
-            {request === undefined ? null : (
-              <ThreadTrace
-                request={request}
-                onCite={(evidenceId) => cite(request.id, evidenceId)}
-              />
-            )}
-            {waiting === null ? null : (
-              <QueuedTurnRow chatId={chatId} queued={waiting} />
-            )}
-          </TabsContent>
-        ) : null}
+        <TabsContent
+          value="trace"
+          className={cn("min-h-0 flex-1 overflow-auto py-2", gutter)}
+        >
+          <ThreadTrace latest={request} runId={tracedId} onCite={cite} />
+          {waiting === null ? null : (
+            <QueuedTurnRow chatId={chatId} queued={waiting} />
+          )}
+        </TabsContent>
         <TabsContent
           value="evidence"
           className={cn("min-h-0 flex-1 overflow-auto py-2", gutter)}
@@ -488,6 +535,7 @@ export function ThreadView({
   headingRef,
   panel,
   split,
+  tracePanel,
   quote,
   wake,
   ask,
@@ -497,8 +545,7 @@ export function ThreadView({
   const state = useThread(chatId, threadId)
   const controls = useThreadControls(chatId, threadId, state)
   const [ownTab, setOwnTab] = useState<ThreadTab>("thread")
-  const wantedTab = shownTab ?? ownTab
-  const tab = tabsOf(placement).includes(wantedTab) ? wantedTab : "thread"
+  const tab = shownTab ?? ownTab
   const setTab = onTab ?? setOwnTab
   const { root, request } = state
   const body: ReactNode =
@@ -514,6 +561,7 @@ export function ThreadView({
         controls={controls}
         tab={tab}
         onTab={setTab}
+        tracePanel={tracePanel}
         wake={placement === "centre" ? wake?.(request) : null}
         ask={ask}
       />
@@ -521,7 +569,7 @@ export function ThreadView({
   const centre = placement === "centre"
   const title = root === undefined ? "" : threadTitle(root, state.rootRequest)
   return (
-    <div className={frameClass[placement]}>
+    <div data-shown-thread={threadId} className={frameClass[placement]}>
       {placement === "pane" ? (
         <PaneHeader
           headingId={headingId}

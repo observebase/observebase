@@ -473,7 +473,7 @@ export function useSaveAnswer(id: string) {
       api
         .POST("/runs/{id}/observation", { params: { path: { id } } })
         .then(unwrap),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       void queryClient.invalidateQueries({
         queryKey: observebaseKeys.request(id),
       })
@@ -481,6 +481,9 @@ export function useSaveAnswer(id: string) {
         queryKey: observebaseKeys.mineAll(),
       })
       void queryClient.invalidateQueries({ queryKey: observationKeys.lists() })
+      void queryClient.invalidateQueries({
+        queryKey: observationKeys.one(saved.observation_id),
+      })
     },
   })
 }

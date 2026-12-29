@@ -10,8 +10,9 @@ import { envelopeFixture } from "@/test/fake-server"
 import { must } from "@/test/must"
 import { pageOf } from "@/test/paged"
 import { observerActor, runQuestion } from "@/test/run-question"
+import { request } from "@/test/thread-fixtures"
 import { answeredWith, startedThread } from "@/test/started-threads"
-import { editor, fakeApi, renderSignedIn } from "@/test/signed-in"
+import { editor, fakeApi, renderSignedIn, respond } from "@/test/signed-in"
 import type { ObservebaseRequest } from "@/observebase/queries"
 
 import { ChatPage } from "./chat-page"
@@ -150,7 +151,10 @@ function serve(
         run === null
           ? {}
           : {
-              kind: run.state === "failed" ? "run" : "message",
+              kind:
+                run.state === "failed" || run.state === "canceled"
+                  ? "run"
+                  : "message",
               run: { id: run.id, kind: "ask", state: run.state },
             }
       ),
@@ -191,6 +195,83 @@ describe.each(places)("The conversation on $name", (place) => {
     )
   })
 
+  it("draws a thread under the agent's reply, and its actions only on hover", async () => {
+    serve(
+      place,
+      null,
+      {},
+      {
+        "GET /chats/c1/messages": chatMessages([
+          chatMessage({
+            id: "m2",
+            body: "I'm starting a thread to check the errors.",
+            actor: { ...observerActor, label: place.answeredBy },
+            opens_thread: "m1",
+          }),
+          chatMessage({
+            id: "m1",
+            body: "What is going on?",
+            threads: [
+              startedThread({
+                thread_id: "m1",
+                parent_id: null,
+                title: "Checkout errors since 14:00",
+              }),
+            ],
+          }),
+        ]),
+      }
+    )
+    await renderSignedIn(place.ui)
+    const line = await screen.findByRole("link", {
+      name: "Open thread: Checkout errors since 14:00",
+    })
+    const reply = must(line.closest<HTMLElement>("article") ?? undefined)
+    expect(
+      await within(reply).findByText(
+        "I'm starting a thread to check the errors."
+      )
+    ).toBeVisible()
+    expect(reply).not.toHaveAttribute("data-own")
+    expect(
+      within(reply).getByRole("toolbar", { name: "Message actions" })
+    ).not.toHaveClass("opacity-100")
+  })
+
+  it("draws an empty thread under the reply that opened it", async () => {
+    serve(
+      place,
+      null,
+      {},
+      {
+        "GET /chats/c1/messages": chatMessages([
+          chatMessage({
+            id: "m2",
+            body: "I opened an empty thread.",
+            actor: { ...observerActor, label: place.answeredBy },
+            thread: {
+              replies: 0,
+              last_reply_at: null,
+              resolved_at: null,
+              digest: { v: 1, title: "Cart checks", root: "Answered." },
+              queued_turn: null,
+              question: null,
+            },
+          }),
+          chatMessage({ id: "m1", body: "Create a new thread" }),
+        ]),
+      }
+    )
+    await renderSignedIn(place.ui)
+    const line = await screen.findByRole("link", {
+      name: "Open thread: Cart checks",
+    })
+    expect(line).toHaveTextContent("No messages yet")
+    expect(line.closest("article")).toHaveTextContent(
+      "I opened an empty thread."
+    )
+  })
+
   function asking(question = runQuestion(), after: ChatMessage[] = []) {
     const waits = question.state === "open"
     const state = waits ? "input_required" : "running"
@@ -222,7 +303,7 @@ describe.each(places)("The conversation on $name", (place) => {
     ] as const
   }
 
-  it("shows the question of the run once, under a run that is paused", async () => {
+  it("shows only the question while the run waits for its answer", async () => {
     const [run, routes] = asking()
     serve(place, run, {}, routes)
     await renderSignedIn(place.ui)
@@ -230,10 +311,7 @@ describe.each(places)("The conversation on $name", (place) => {
       name: `${place.answeredBy} asks Waiting on you`,
     })
     expect(card).toHaveTextContent("Which one should I look into first?")
-    const paused = await screen.findByText("Paused after 40 s · 1 step")
-    expect(
-      paused.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
+    expect(screen.queryByText(/^Paused after/)).toBeNull()
     expect(screen.queryByText(/Reading checkout error logs/)).toBeNull()
   })
 
@@ -568,6 +646,39 @@ describe.each(places)("The conversation on $name", (place) => {
     expect(await screen.findByText("The model did not answer.")).toBeVisible()
     expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull()
   })
+
+  it("tries a stopped run again without leaving the place", async () => {
+    const api = serve(
+      place,
+      runOf(place, {
+        state: "canceled",
+        status: "failed",
+        can_cancel: false,
+        finished_at: "2026-11-25T14:01:00Z",
+        error: "the run was canceled",
+        failure_code: "canceled",
+        canceled_by: { kind: "user", id: editor.id, name: editor.name },
+        allowed_actions: ["retry"],
+      }),
+      {},
+      {
+        "POST /runs/r1/retry": respond(202, {
+          request: runOf(place, { id: "r2" }),
+        }),
+      }
+    )
+    const { user } = await renderSignedIn(place.ui)
+    expect(await screen.findByText("You stopped this run.")).toBeVisible()
+    expect(screen.queryByText("the run was canceled")).toBeNull()
+    const read = api.sent("GET", "/chats/c1/messages").length
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() =>
+      expect(api.sent("POST", "/runs/r1/retry")).toHaveLength(1)
+    )
+    await waitFor(() =>
+      expect(api.sent("GET", "/chats/c1/messages").length).toBeGreaterThan(read)
+    )
+  })
 })
 
 describe("An agent's own runs in the chat with it", () => {
@@ -651,6 +762,42 @@ describe("An agent's own runs in the chat with it", () => {
       }
     )
   }
+
+  it("shows a run that still works as one reply above its thread", async () => {
+    const working = {
+      ...wake("w5", 50, ""),
+      run: {
+        id: "run-w5",
+        kind: "investigate" as const,
+        state: "running" as const,
+      },
+      automated: {
+        trigger: "schedule" as const,
+        state: "running" as const,
+        result_hidden: false,
+      },
+      thread: null,
+    }
+    serve(
+      place,
+      null,
+      {},
+      {
+        "GET /chats/c1/messages": chatMessages([working]),
+        "GET /custom-agents/a1/threads": { threads: [], next_cursor: null },
+        "GET /runs/run-w5": {
+          request: request({ id: "run-w5", state: "running" }),
+        },
+      }
+    )
+    await renderSignedIn(place.ui)
+    expect(
+      await screen.findByRole("link", { name: /^Open thread:/ })
+    ).toBeVisible()
+    expect(screen.getByText(/working on this in a thread/)).toBeVisible()
+    expect(screen.getAllByRole("article")).toHaveLength(1)
+    expect(screen.queryByText("Running")).toBeNull()
+  })
 
   it("shows a run under its trigger with its result, and folds the ones that found nothing new", async () => {
     serveRuns()

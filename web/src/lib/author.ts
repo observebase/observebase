@@ -63,6 +63,11 @@ export function markOfAuthor(
   author: Pick<Actor, "kind" | "id" | "name">
 ): AuthorMarkModel {
   if (author.kind === "service_account") return keyAgentMark(author.name)
+  if (author.kind === "agent") {
+    return author.name === "Observer"
+      ? observebaseAgentMark
+      : customAgentMark(author.name)
+  }
   if (author.kind === "alert_rule")
     return { kind: "alert-rule", text: initials(author.name), tint: null }
   return {

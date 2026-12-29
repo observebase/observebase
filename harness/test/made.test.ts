@@ -62,6 +62,21 @@ describe("madeAnswer", () => {
     )
   })
 
+  it("answers with the reply the agent gave when it started threads", () => {
+    const threads: ToolSpec = {
+      name: "start_threads",
+      description: "",
+      inputSchema: {},
+      readOnly: false,
+    }
+    const made = madeBy(
+      [threads],
+      [{ id: "a", name: "start_threads", input: '{"message":"Two threads."}' }],
+      [ok("{}")]
+    )
+    expect(madeAnswer(made)).toBe("Two threads.")
+  })
+
   it("links what has a title and URL and escapes brackets in titles", () => {
     expect(
       madeAnswer([

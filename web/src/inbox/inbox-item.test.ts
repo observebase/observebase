@@ -62,6 +62,8 @@ const text = (partial: Partially<InboxItem>) => {
   return [actor, verb, object].filter((part) => part !== "").join(" ")
 }
 
+const home = { path: "/", showsThread: () => false }
+
 describe("itemText", () => {
   it.each<[Partially<InboxItem>, string]>([
     [
@@ -683,7 +685,7 @@ describe("live toasts", () => {
       inboxItem({ seq: 5, reason: null }),
       inboxItem({ seq: 2, reason: "mention" }),
     ]
-    const plan = planLiveToasts(items, 3)
+    const plan = planLiveToasts(items, 3, home)
     expect(plan.seen).toBe(6)
     expect(plan.items.map((item) => item.seq)).toEqual([4, 6])
     expect(plan.overflow).toBe(0)
@@ -693,10 +695,36 @@ describe("live toasts", () => {
     const items = [5, 6, 7, 8].map((seq) =>
       inboxItem({ seq, reason: "mention" })
     )
-    expect(planLiveToasts(items, 1)).toEqual({
+    expect(planLiveToasts(items, 1, home)).toEqual({
       seen: 8,
       items: [],
       overflow: 4,
     })
   })
+})
+
+it.each([
+  ["/chats/c1", 0],
+  ["/chats/c1/t/t1", 0],
+  ["/chats/c10", 1],
+  ["/", 1],
+])("on %s shows %i toasts about a run in the chat c1", (path, shown) => {
+  const item = inboxItem({
+    seq: 5,
+    reason: "question",
+    chat_id: "c1",
+    target: { kind: "run", id: "r1" },
+  })
+  const plan = planLiveToasts([item], 4, { ...home, path })
+  expect(plan.items).toHaveLength(shown)
+  expect(plan.seen).toBe(5)
+})
+
+it.each([
+  ["t1", 0],
+  ["t2", 1],
+])("with the thread %s open shows %i toasts about t1", (open, shown) => {
+  const item = inboxItem({ seq: 5, reason: "reply", thread_id: "t1" })
+  const screen = { path: "/o/o1", showsThread: (id: string) => id === open }
+  expect(planLiveToasts([item], 4, screen).items).toHaveLength(shown)
 })

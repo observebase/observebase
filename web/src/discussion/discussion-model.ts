@@ -1,7 +1,9 @@
 import type { components } from "@/api/schema.gen"
 import { mentionSegments } from "@/comments/mentions"
 import type { Message, ThreadWithMessages } from "@/comments/thread-queries"
+import { answerCoversBody } from "@/conversation/thread-state"
 import { actorText } from "@/lib/author"
+import { firstLine } from "@/runs/claims-model"
 import { plainText } from "@/search/plain-text"
 
 type Actor = components["schemas"]["Actor"]
@@ -63,7 +65,11 @@ export function firstReplyLine(
   const reply = threads
     .find(({ thread }) => thread.id === threadId)
     ?.messages.find((message) => !message.is_root)
-  return reply === undefined ? null : plainText(reply.body)
+  if (reply === undefined) return null
+  const answered = answerCoversBody(reply, reply.answer)
+    ? firstLine(reply.answer?.finding.markdown ?? "")
+    : ""
+  return plainText(answered || reply.body)
 }
 
 function postingOf(
@@ -93,6 +99,8 @@ export function discussionModel(
   }
 }
 
+export const askedAgent = "asked the agent"
+
 export function messageVerb(message: Message): string {
   if (message.reply_to !== null) {
     return `replied to ${actorText(message.reply_to.actor)}`
@@ -101,7 +109,7 @@ export function messageVerb(message: Message): string {
   if (!message.mentions.some((mention) => mention.kind !== "user")) {
     return "commented"
   }
-  return message.run ? "asked the agent" : "mentioned the agent"
+  return message.run ? askedAgent : "mentioned the agent"
 }
 
 function byTime(a: DiscussionEntry, b: DiscussionEntry): number {
@@ -121,6 +129,16 @@ export function quotedText(excerpt: string): string {
       segment.kind === "text" ? segment.text : `@${segment.name}`
     )
     .join("")
+}
+
+export function askedTitle(body: string): string {
+  const line = openingLine(body)
+  const words = mentionSegments(line)
+    .map((segment) => (segment.kind === "text" ? segment.text : ""))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+  return words === "" ? quotedText(line) : words
 }
 
 export function discussionEntries(

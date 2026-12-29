@@ -10,10 +10,17 @@ export function AudienceLabel({
   className?: string
 }) {
   const Icon = onlyYou ? LockIcon : UsersIcon
+  const words = onlyYou ? "Only you" : "Everyone with access"
   return (
-    <span className={cn("inline-flex items-center gap-1", className)}>
-      <Icon aria-hidden="true" className="size-3" />
-      {onlyYou ? "Only you" : "Everyone with access"}
+    <span
+      title={words}
+      className={cn(
+        "inline-flex flex-none items-center gap-1 whitespace-nowrap",
+        className
+      )}
+    >
+      <Icon aria-hidden="true" className="size-3 flex-none" />
+      <span className="@max-[480px]/composer:sr-only">{words}</span>
     </span>
   )
 }

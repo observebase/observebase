@@ -265,6 +265,7 @@ export function ActivityCard({
   const card = (
     <DockPanel
       panelKey="activity"
+      isConversation
       id={activityCardId}
       ref={pane}
       labelledBy={headingId}

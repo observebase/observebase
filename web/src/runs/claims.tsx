@@ -8,6 +8,7 @@ import { TruncatedText } from "@/components/data-grid/truncated-text"
 import { datasourcesQuery } from "@/datasources/queries"
 import { describeRange } from "@/lib/time"
 import { citeButtonClass, citeChipClass } from "@/components/cite-chip"
+import { FigureText } from "@/answers/figure-text"
 import { cn } from "@/lib/utils"
 import type { Panel } from "@/spec"
 
@@ -54,7 +55,7 @@ export function RichText({ parts }: { parts: readonly TextPart[] }) {
   return parts.map((part, index) =>
     part.kind === "figure" ? (
       <strong key={index} className="font-mono text-13 font-semibold">
-        {part.text}
+        <FigureText text={part.text} />
       </strong>
     ) : part.kind === "code" ? (
       <code
@@ -64,7 +65,9 @@ export function RichText({ parts }: { parts: readonly TextPart[] }) {
         {part.text}
       </code>
     ) : (
-      <span key={index}>{part.text}</span>
+      <span key={index}>
+        <FigureText text={part.text} />
+      </span>
     )
   )
 }

@@ -6,7 +6,7 @@ import * as z from "zod/mini"
 import { api } from "@/api/client"
 import { unwrap } from "@/api/errors"
 import { agentKeys } from "@/api/keys"
-import { agentToken, observerAgent } from "@/comments/mentions"
+import { agentMentionsIn, agentToken, observerAgent } from "@/comments/mentions"
 import { parseJson } from "@/lib/parse"
 import { scopedKey } from "@/lib/scoped-storage"
 
@@ -180,6 +180,20 @@ export function asksBlocked(
   const delivery = { to: "agent", visibleTo: "everyone" } as const
   if (deliveryGate(gate, delivery).kind === "blocked") return true
   return takesModel(responder) && gate.agentAvailable === false
+}
+
+export function shownAsk(
+  typed: string,
+  ask: CommentAsk | undefined
+): CommentAsk | null {
+  if (ask === undefined) return null
+  if (agentMentionsIn(typed) === 0) return ask
+  return {
+    ...ask,
+    ticked: true,
+    tickable: false,
+    picker: { ...ask.picker, current: null },
+  }
 }
 
 type Choices = { scope: string; wanted: boolean | null; picked: string | null }

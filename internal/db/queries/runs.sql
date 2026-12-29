@@ -633,6 +633,10 @@ SELECT r.id FROM runs r
 WHERE r.id = @id AND r.state = 'running' AND r.claim_epoch = @claim_epoch AND r.cancel_requested_at IS NULL
 FOR NO KEY UPDATE OF r;
 
+-- name: NameThreadOfReply :execrows
+UPDATE runs SET input = input || jsonb_build_object('reply_thread_title', @title::text)
+WHERE id = @id AND state = 'running' AND claim_epoch = @claim_epoch AND cancel_requested_at IS NULL;
+
 -- name: ListStartedThreads :many
 SELECT r.id AS run_id, m.id AS thread_id, m.body AS request, COALESCE(m.refs #>> '{started,title}', '')::text AS title
 FROM runs r

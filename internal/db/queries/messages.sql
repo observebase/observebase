@@ -43,14 +43,16 @@ RETURNING created_at;
 
 -- name: InsertRunReplyMessage :one
 WITH posted AS (
-INSERT INTO messages (id, conversation_id, thread_id, kind, state, run_id, author_kind, author_id, author_name, origin, origin_client, body, created_at)
+INSERT INTO messages (id, conversation_id, thread_id, kind, state, run_id, author_kind, author_id, author_name, origin, origin_client, body, refs, created_at)
 SELECT @id::uuid, @conversation_id::uuid, sqlc.narg('thread_id')::uuid, 'run', 'sent', @run_id::uuid, @author_kind::text, @author_id::uuid, @author_name::text,
-  sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, @body::text, clock_timestamp()
-WHERE NOT EXISTS (
+  sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, @body::text,
+  CASE WHEN sqlc.narg('thread_id')::uuid IS NULL AND r.input ? 'reply_thread_title' THEN jsonb_build_object('thread_title', r.input -> 'reply_thread_title') ELSE '{}'::jsonb END,
+  clock_timestamp()
+FROM runs r
+WHERE r.id = @run_id::uuid AND NOT EXISTS (
     SELECT 1 FROM messages WHERE run_id = @run_id::uuid AND kind = 'run'
       AND conversation_id = @conversation_id::uuid AND thread_id IS NOT DISTINCT FROM sqlc.narg('thread_id')::uuid
   )
-  AND EXISTS (SELECT 1 FROM runs WHERE id = @run_id::uuid)
 RETURNING run_id, thread_id, created_at
 ), replied AS (
   UPDATE runs r SET thread_replied_at = p.created_at
@@ -110,7 +112,21 @@ VALUES (@id::uuid, @conversation_id::uuid, 'run', 'sent', @run_id::uuid, @author
   sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, @body::text, @refs::jsonb, clock_timestamp());
 
 -- name: UpdateThreadResult :exec
-UPDATE messages SET run_id = @run_id::uuid, body = @body::text, refs = @refs::jsonb WHERE id = @id::uuid;
+UPDATE messages SET body = @body::text, refs = @refs::jsonb, run_id = @run_id::uuid,
+  created_at = CASE WHEN run_id IS DISTINCT FROM @run_id::uuid THEN clock_timestamp() ELSE created_at END
+WHERE id = @id::uuid;
+
+-- name: SetThreadTitle :exec
+UPDATE messages SET refs = refs || jsonb_build_object('thread_title', @title::text) WHERE id = @thread_id::uuid;
+
+-- name: InsertThreadOpener :one
+INSERT INTO messages (id, conversation_id, kind, state, author_kind, author_id, author_name, body, refs, created_at)
+SELECT gen_random_uuid(), m.conversation_id, 'message', 'sent', 'agent', sqlc.narg('agent_id')::uuid, @agent_name::text, @body::text, jsonb_build_object('opens_thread', m.id), clock_timestamp()
+FROM messages m
+JOIN conversations c ON c.id = m.conversation_id AND c.visibility = 'private'
+WHERE m.id = @thread_id::uuid AND m.thread_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation_id AND x.thread_id IS NULL AND x.refs ->> 'opens_thread' = m.id::text)
+RETURNING id;
 
 -- name: DeleteThreadMessages :exec
 DELETE FROM messages WHERE id = @thread_id::uuid OR thread_id = @thread_id::uuid;

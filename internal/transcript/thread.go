@@ -52,6 +52,17 @@ type layerRow struct {
 	CreatedAt  pgtype.Timestamptz
 	Body       string
 	Reactions  string
+	Answer     string
+}
+
+func (row layerRow) text(mostBody, mostAnswer int) string {
+	if row.Answer != "" {
+		return objects.Cut(row.Answer, mostAnswer)
+	}
+	if mostBody > 0 {
+		return cutKeepingAnswer(row.Body, mostBody)
+	}
+	return row.Body
 }
 
 var ErrNoCutoff = errors.New("a run's place needs the time its cause was written")
@@ -75,11 +86,7 @@ func ReadThread(ctx context.Context, q ThreadReads, in PlaceRequest) ([]Message,
 	}
 	out := make([]Message, len(rows))
 	for i, row := range rows {
-		body := row.Body
-		if row.Answer != "" {
-			body = objects.Cut(row.Answer, chatAnswerCut)
-		}
-		m := messageOf(layerRow{ID: row.ID, Kind: row.Kind, AuthorName: row.AuthorName, CreatedAt: row.CreatedAt, Body: body, Reactions: row.Reactions}, 0)
+		m := messageOf(layerRow{ID: row.ID, Kind: row.Kind, AuthorName: row.AuthorName, CreatedAt: row.CreatedAt, Body: row.Body, Reactions: row.Reactions, Answer: row.Answer}, 0, chatAnswerCut)
 		if len(m.Body) > threaddigest.MaxText {
 			m.Digest = cutKeepingAnswer(m.Body, threaddigest.MaxText)
 		}
@@ -110,7 +117,7 @@ func ReadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, error)
 		if row.Kind == "run" {
 			most = chatAnswerCut
 		}
-		messages[len(rows)-1-i] = messageOf(layerRow(row), most)
+		messages[len(rows)-1-i] = messageOf(layerRow(row), most, chatAnswerCut)
 	}
 	last, err := q.GetLastInlineTurn(ctx, dbsqlc.GetLastInlineTurnParams{ConversationID: in.ConversationID, CauseID: in.CauseID, Before: timestamp(in.Before)})
 	switch {
@@ -157,7 +164,7 @@ func readThreadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, 
 		case err != nil:
 			return Chat{}, fmt.Errorf("read the root of the run's thread: %w", err)
 		default:
-			root := messageOf(layerRow(row), chatPromptCut)
+			root := messageOf(layerRow(row), chatPromptCut, lastAnswerCut)
 			chat.Root = &root
 		}
 	}
@@ -244,7 +251,7 @@ func lastTurnResult(r dbsqlc.GetChatLayerResultRow) string {
 func digestOf(threadID string, d threaddigest.Digest) Digest {
 	out := Digest{ThreadID: threadID, Text: d.Root}
 	if d.Run != nil {
-		out.State, out.ResultKind = d.Run.State, d.Run.ResultKind
+		out.RunID, out.State, out.ResultKind = d.Run.ID, d.Run.State, d.Run.ResultKind
 	}
 	switch {
 	case d.Answer != nil:
@@ -273,14 +280,10 @@ func cutKeepingAnswer(body string, most int) string {
 	return objects.Cut(body[:at], most-len(answer)) + answer
 }
 
-func messageOf(row layerRow, most int) Message {
-	body := row.Body
-	if most > 0 {
-		body = cutKeepingAnswer(body, most)
-	}
+func messageOf(row layerRow, mostBody, mostAnswer int) Message {
 	return Message{
 		ID: uuidText(row.ID), Author: row.AuthorName, Kind: row.Kind, CreatedAt: row.CreatedAt.Time,
-		Body: body, Reactions: row.Reactions,
+		Body: row.text(mostBody, mostAnswer), Reactions: row.Reactions,
 	}
 }
 

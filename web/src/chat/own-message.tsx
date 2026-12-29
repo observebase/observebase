@@ -37,11 +37,10 @@ export function OwnMessage({
         className
       )}
     >
-      <div className={cn(ownBubbleClass, highlighted && "bg-accent")}>
+      <div className={cn(ownBubbleClass, highlighted && "point-out")}>
         {children}
       </div>
       <div className="mt-0.5 flex min-h-7 items-center gap-1.5">
-        {status}
         <div className={cn(messageActionsClass, actionsShown && "opacity-100")}>
           <time
             dateTime={createdAt}
@@ -51,6 +50,7 @@ export function OwnMessage({
           </time>
           {actions}
         </div>
+        {status}
       </div>
       {after === undefined ? null : (
         <div className="flex w-full flex-col items-end">{after}</div>

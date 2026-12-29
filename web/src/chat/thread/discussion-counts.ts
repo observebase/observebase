@@ -1,10 +1,7 @@
 import type { ThreadWithMessages } from "@/comments/thread-queries"
 
 export function countsAsThread({ messages }: ThreadWithMessages): boolean {
-  return (
-    messages.some((message) => message.is_root) &&
-    messages.some((message) => !message.is_root || message.run != null)
-  )
+  return messages.some((message) => !message.is_root || message.run != null)
 }
 
 export function discussionCounts(threads: readonly ThreadWithMessages[]): {

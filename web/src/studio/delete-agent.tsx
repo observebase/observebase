@@ -105,10 +105,8 @@ export function DeleteAgentDialog({
 
 export function DeleteAgentMenu({
   agent,
-  size = "icon",
 }: {
   agent: Pick<CustomAgent, "id" | "name">
-  size?: "icon" | "icon-sm"
 }) {
   const navigate = useNavigate()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -120,8 +118,8 @@ export function DeleteAgentMenu({
           render={
             <Button
               ref={trigger}
-              variant="ghost"
-              size={size}
+              variant="outline"
+              size="icon"
               aria-label="More"
               title="More"
             />

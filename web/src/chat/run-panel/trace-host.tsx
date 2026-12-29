@@ -18,6 +18,7 @@ type Opened = TracedAnswer & {
   besideThread: boolean
 }
 
+const traceAndThread = new Set(["run", "thread"])
 const isThread = ({ kind }: { kind?: string }) => kind === "thread"
 
 export function TraceHost({ children }: { children: ReactNode }) {
@@ -34,7 +35,7 @@ export function TraceHost({ children }: { children: ReactNode }) {
       setOpened({
         ...traced,
         path,
-        otherPanels: openPanelMins(["run", "thread"]),
+        otherPanels: openPanelMins(traceAndThread),
         besideThread: threadShown,
       })
     },

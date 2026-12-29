@@ -1,28 +1,17 @@
-import { useState, type SubmitEvent, type SyntheticEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { XIcon } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { labelValuesQuery } from "@/panel-editor/queries"
 
+import {
+  OperatorField,
+  SuggestBox,
+  ValueField,
+  withValue,
+} from "./filter-fields"
 import {
   pillOptions,
   type NewPill,
@@ -40,7 +29,6 @@ const operatorLabels: { value: FormOperator; label: string }[] = [
   { value: "exists", label: "exists" },
   { value: "between", label: "between" },
 ]
-const typedReasons = new Set<string>(["input-change", "input-paste"])
 
 function offeredOperators(type: string) {
   const { kinds } = pillOptions(type)
@@ -84,7 +72,7 @@ function boundOf(
   initial: Pill | undefined,
   exclusive: RangeOperator,
   inclusive: RangeOperator
-): { op: RangeOperator; value: string } {
+): Bound {
   return initial?.op === exclusive || initial?.op === inclusive
     ? { op: initial.op, value: initial.value ?? "" }
     : { op: inclusive, value: "" }
@@ -95,56 +83,100 @@ function countText(count: number, truncated: boolean): string {
   return `${count.toLocaleString("en")}${truncated ? "+" : ""} ${noun} in the range`
 }
 
-function SuggestBox({
+const suggestionsClass = "min-w-(--anchor-width)"
+
+type Bound = { op: RangeOperator; value: string }
+
+type Answers = {
+  name: string
+  operator: FormOperator
+  value: string
+  values: string[]
+  bounds: Bound[]
+}
+
+function isComplete({ name, operator, value, values, bounds }: Answers) {
+  if (name === "") return false
+  switch (operator) {
+    case "exists":
+      return true
+    case "between":
+      return bounds.some((bound) => bound.value !== "")
+    case "is one of":
+      return values.length > 0 || value !== ""
+    case "is":
+    case "is not":
+      return value !== ""
+  }
+}
+
+function pillsOf(
+  initial: Pill | undefined,
+  { name, operator, value, values, bounds }: Answers
+): NewPill[] {
+  const kept = {
+    field: name,
+    pinned: initial?.pinned ?? false,
+    paused: initial?.paused ?? false,
+    ...(initial?.line === true && initial.field === name
+      ? { line: true as const }
+      : {}),
+  }
+  switch (operator) {
+    case "is":
+    case "is not":
+      return [
+        {
+          ...kept,
+          kind: "is",
+          value,
+          negate: operator === "is not",
+        },
+      ]
+    case "is one of":
+      return [{ ...kept, kind: "oneOf", values, negate: false }]
+    case "exists":
+      return [
+        {
+          ...kept,
+          kind: "exists",
+          negate: initial?.kind === "exists" && initial.negate,
+        },
+      ]
+    case "between":
+      return bounds
+        .filter((bound) => bound.value !== "")
+        .map((bound) => ({
+          ...kept,
+          kind: "range",
+          op: bound.op,
+          value: bound.value,
+          negate: false,
+        }))
+  }
+}
+
+function BoundField({
   label,
   value,
   onChange,
-  onEnter,
-  items,
   placeholder,
-  autoFocus,
 }: {
   label: string
   value: string
   onChange: (next: string) => void
-  onEnter?: ((event: SyntheticEvent) => void) | undefined
-  items: readonly string[]
-  placeholder?: string | undefined
-  autoFocus?: boolean
+  placeholder: string
 }) {
   return (
-    <Combobox<string>
-      items={items}
-      value={null}
-      inputValue={value}
-      onInputValueChange={(next, details) => {
-        if (typedReasons.has(details.reason)) onChange(next)
-      }}
-      onValueChange={(item) => {
-        if (item !== null) onChange(item)
-      }}
-    >
-      <ComboboxInput
+    <div className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <Input
         aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        showTrigger={false}
-        autoFocus={autoFocus}
-        className="w-full"
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && onEnter !== undefined) onEnter(event)
-        }}
       />
-      <ComboboxContent className="min-w-(--anchor-width)">
-        <ComboboxEmpty>No suggestions</ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem key={item} value={item}>
-              {item}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+    </div>
   )
 }
 
@@ -188,84 +220,29 @@ export function FilterForm({
     enabled: suggestsValues && known,
   })
   const pending = value.trim()
-  const complete =
-    name !== "" &&
-    (operator === "exists" ||
-      (operator === "between"
-        ? lower.trim() !== "" || upper.trim() !== ""
-        : oneOf
-          ? values.length > 0 || pending !== ""
-          : pending !== ""))
-
-  function addPendingValue() {
-    if (pending !== "" && !values.includes(pending)) {
-      setValues([...values, pending])
-    }
-    setValue("")
-  }
+  const bounds: Bound[] = [
+    { op: lowerOp, value: lower.trim() },
+    { op: upperOp, value: upper.trim() },
+  ]
+  const complete = isComplete({
+    name,
+    operator,
+    value: pending,
+    values,
+    bounds,
+  })
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (oneOf && pending !== "") {
-      addPendingValue()
+      setValues(withValue(values, pending))
+      setValue("")
       return
     }
     if (!complete) return
-    const kept = {
-      field: name,
-      pinned: initial?.pinned ?? false,
-      paused: initial?.paused ?? false,
-      ...(initial?.line === true && initial.field === name
-        ? { line: true as const }
-        : {}),
-    }
-    switch (operator) {
-      case "is":
-      case "is not":
-        onSubmit([
-          {
-            ...kept,
-            kind: "is",
-            value: pending,
-            negate: operator === "is not",
-          },
-        ])
-        return
-      case "is one of":
-        onSubmit([{ ...kept, kind: "oneOf", values, negate: false }])
-        return
-      case "exists":
-        onSubmit([
-          {
-            ...kept,
-            kind: "exists",
-            negate: initial?.kind === "exists" && initial.negate,
-          },
-        ])
-        return
-      case "between": {
-        const bounds: NewPill[] = []
-        if (lower.trim() !== "") {
-          bounds.push({
-            ...kept,
-            kind: "range",
-            op: lowerOp,
-            value: lower.trim(),
-            negate: false,
-          })
-        }
-        if (upper.trim() !== "") {
-          bounds.push({
-            ...kept,
-            kind: "range",
-            op: upperOp,
-            value: upper.trim(),
-            negate: false,
-          })
-        }
-        onSubmit(bounds)
-      }
-    }
+    onSubmit(
+      pillsOf(initial, { name, operator, value: pending, values, bounds })
+    )
   }
 
   return (
@@ -279,89 +256,40 @@ export function FilterForm({
           items={fields}
           placeholder="service.name"
           autoFocus
+          contentClassName={suggestionsClass}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>Operator</Label>
-        <Select
-          items={operators}
-          value={operator}
-          onValueChange={(next) => {
-            if (next !== null) setOperator(next)
-          }}
-        >
-          <SelectTrigger aria-label="Operator" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {operators.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <OperatorField
+        operators={operators}
+        value={operator}
+        onChange={setOperator}
+      />
       {operator === "exists" ? null : operator === "between" ? (
         <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1.5">
-            <Label>{boundLabels[lowerOp]}</Label>
-            <Input
-              aria-label={boundLabels[lowerOp]}
-              value={lower}
-              onChange={(event) => setLower(event.target.value)}
-              placeholder="400"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>{boundLabels[upperOp]}</Label>
-            <Input
-              aria-label={boundLabels[upperOp]}
-              value={upper}
-              onChange={(event) => setUpper(event.target.value)}
-              placeholder="599"
-            />
-          </div>
+          <BoundField
+            label={boundLabels[lowerOp]}
+            value={lower}
+            onChange={setLower}
+            placeholder="400"
+          />
+          <BoundField
+            label={boundLabels[upperOp]}
+            value={upper}
+            onChange={setUpper}
+            placeholder="599"
+          />
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          <Label>{oneOf ? "Values" : "Value"}</Label>
-          {oneOf && values.length > 0 ? (
-            <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
-              {values.map((item) => (
-                <li key={item}>
-                  <Badge variant="outline" className="gap-0.5 pr-0.5">
-                    {item}
-                    <button
-                      type="button"
-                      aria-label={`Remove value ${item}`}
-                      className="inline-flex size-4 items-center justify-center rounded-control hover:bg-muted"
-                      onClick={() =>
-                        setValues(values.filter((other) => other !== item))
-                      }
-                    >
-                      <XIcon aria-hidden="true" />
-                    </button>
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <SuggestBox
-            label={oneOf ? "Add a value" : "Value"}
-            value={value}
-            onChange={setValue}
-            onEnter={
-              oneOf && pending !== ""
-                ? (event) => {
-                    event.preventDefault()
-                    addPendingValue()
-                  }
-                : undefined
-            }
-            items={suggestions.data?.values ?? []}
-            placeholder={oneOf ? "Type a value, press Enter" : "checkout"}
-          />
+        <ValueField
+          oneOf={oneOf}
+          values={values}
+          onValuesChange={setValues}
+          value={value}
+          onChange={setValue}
+          suggestions={suggestions.data?.values ?? []}
+          placeholder="checkout"
+          contentClassName={suggestionsClass}
+        >
           {suggestions.data !== undefined ? (
             <p className="text-xs text-muted-foreground">
               {countText(
@@ -370,7 +298,7 @@ export function FilterForm({
               )}
             </p>
           ) : null}
-        </div>
+        </ValueField>
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>

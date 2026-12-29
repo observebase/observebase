@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useState,
+  type ComponentProps,
+} from "react"
 import { Link } from "@tanstack/react-router"
 
 import { useNarrow } from "@/lib/use-narrow"
@@ -29,18 +35,18 @@ import {
   type ColumnSort,
   type LogSelection,
   type LogsViewModel,
-  type NewSince,
 } from "@/panels/logs/logs-panel"
 import type { DataPanel } from "@/spec"
 
 import { anchorNs, serviceNameOf } from "./context-query"
 import { ColumnsHeader, FieldsMenu } from "./fields-menu"
-import { defaultColumns, fieldNames, lineId } from "./line-fields"
+import { defaultColumns, fieldNames } from "./line-fields"
 import { usePrepared } from "./prepared"
 import { sortsRangeOldestFirst } from "./search"
 import { volumeKindNames, volumeKinds } from "./volume"
 import { spanIdOf, traceIdOf, traceRangeAround } from "./trace-link"
 import { useFirstRowShortcut } from "./row-shortcut"
+import { useLinkedLine } from "./use-linked-line"
 import { useElementSize } from "@/lib/use-element-size"
 
 type ExploreLogsProps = {
@@ -49,18 +55,10 @@ type ExploreLogsProps = {
   title: string
   height: number
   display: Record<string, unknown>
-  detailActions?: ((selection: LogSelection) => React.ReactNode) | undefined
-  isMarked?: ((entry: LogEntry) => boolean) | undefined
-  isNew?: ((entry: LogEntry) => boolean) | undefined
-  newSince?: NewSince | undefined
-  selectedKey?: string | null | undefined
-  onSelectedChange?: ((selection: LogSelection | null) => void) | undefined
-  detailsId?: string | undefined
-  columns?: readonly string[] | undefined
-  columnSort?: ColumnSort | null | undefined
-  hiddenLevels?: ReadonlySet<LogLevelKind> | undefined
-  onModel?: ((model: LogsViewModel) => void) | undefined
-}
+} & Omit<
+  ComponentProps<typeof LogsView>,
+  "panelTitle" | "frames" | "fields" | "zone" | "display" | "width" | "height"
+>
 
 export function ExploreLogs({
   frames,
@@ -68,17 +66,7 @@ export function ExploreLogs({
   title,
   height,
   display,
-  detailActions,
-  isMarked,
-  isNew,
-  newSince,
-  selectedKey,
-  onSelectedChange,
-  detailsId,
-  columns,
-  columnSort,
-  hiddenLevels,
-  onModel,
+  ...list
 }: ExploreLogsProps) {
   const panel = useMemo<DataPanel>(
     () => ({
@@ -106,17 +94,7 @@ export function ExploreLogs({
           display={logs}
           width={width}
           height={height}
-          {...(detailActions === undefined ? {} : { detailActions })}
-          {...(isMarked === undefined ? {} : { isMarked })}
-          {...(isNew === undefined ? {} : { isNew })}
-          {...(newSince === undefined ? {} : { newSince })}
-          {...(selectedKey === undefined ? {} : { selectedKey })}
-          {...(onSelectedChange === undefined ? {} : { onSelectedChange })}
-          {...(detailsId === undefined ? {} : { detailsId })}
-          {...(columns === undefined ? {} : { columns })}
-          {...(columnSort === undefined ? {} : { columnSort })}
-          {...(hiddenLevels === undefined ? {} : { hiddenLevels })}
-          {...(onModel === undefined ? {} : { onModel })}
+          {...list}
         />
       ) : null}
     </div>
@@ -255,6 +233,162 @@ export function newestLevelsLabel(hidden: ReadonlySet<LogLevelKind>): string {
   return `Show the newest ${levelPhrase(hidden)} lines`
 }
 
+function SortSelect({
+  view,
+  type,
+  locked,
+  onViewChange,
+}: {
+  view: ResultsView
+  type: string
+  locked: boolean
+  onViewChange: (change: Partial<ResultsView>) => void
+}) {
+  const sortId = useId()
+  const options = sortOptions(view.columnSort, type)
+  const sortLocked = useDisabledReason(locked ? orderLockedReason : null)
+  return (
+    <div className="flex items-center gap-2">
+      <Label htmlFor={sortId} className="text-xs font-normal">
+        Sort
+      </Label>
+      <Select
+        disabled={locked}
+        items={options}
+        value={view.columnSort === null ? view.order : columnSortValue}
+        onValueChange={(next) => {
+          if (next === "newest" || next === "oldest") {
+            onViewChange({ order: next, columnSort: null })
+          }
+        }}
+      >
+        <SelectTrigger
+          id={sortId}
+          className="h-6 py-0 text-xs narrow:h-11"
+          {...sortLocked.props}
+        >
+          <SelectValue placeholder="Sort order" />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="start">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <span className="sr-only">{sortLocked.hint}</span>
+    </div>
+  )
+}
+
+function MissingLine({ onClear }: { onClear: () => void }) {
+  return (
+    <div className="shrink-0 px-2 pb-2">
+      <Alert>
+        <AlertDescription className="flex items-center justify-between gap-2">
+          The linked line is not in these results.
+          <Button type="button" variant="outline" size="xs" onClick={onClear}>
+            Clear
+          </Button>
+        </AlertDescription>
+      </Alert>
+    </div>
+  )
+}
+
+function NoLinesAtLevels({
+  hidden,
+  onNewest,
+  onShowAll,
+}: {
+  hidden: ReadonlySet<LogLevelKind>
+  onNewest: (() => void) | undefined
+  onShowAll: () => void
+}) {
+  return (
+    <div className="absolute inset-0 z-10 bg-background">
+      <EmptyState
+        title={levelEmptyTitle(hidden)}
+        action={
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {onNewest === undefined ? null : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onNewest}
+              >
+                {newestLevelsLabel(hidden)}
+              </Button>
+            )}
+            <Button type="button" variant="ghost" size="sm" onClick={onShowAll}>
+              Show every level
+            </Button>
+          </div>
+        }
+      >
+        The level chips filter only the lines loaded here.
+      </EmptyState>
+    </div>
+  )
+}
+
+function LineActions({
+  selection,
+  datasource,
+  traceDatasource,
+  onContext,
+}: {
+  selection: LogSelection
+  datasource: DatasourceStatus
+  traceDatasource: string | null
+  onContext: (selection: LogSelection) => void
+}) {
+  const { entry } = selection
+  const traceId = traceIdOf(entry)
+  const noContext = contextBlocker(datasource, entry)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="xs"
+        className="narrow:h-11"
+        disabled={noContext !== undefined}
+        title={noContext}
+        onClick={() => onContext(selection)}
+      >
+        Show context
+      </Button>
+      {traceId !== null && traceDatasource !== null && entry.time !== null ? (
+        <OpenTraceLink
+          traceId={traceId}
+          traceDatasource={traceDatasource}
+          time={entry.time}
+          spanId={spanIdOf(entry)}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "xs" }),
+            "narrow:h-11"
+          )}
+        >
+          Open trace
+        </OpenTraceLink>
+      ) : null}
+      <CopyButton
+        text={entry.message}
+        label="Copy line"
+        variant="outline"
+        size="xs"
+        className="narrow:h-11"
+        icon={false}
+      >
+        Copy line
+      </CopyButton>
+    </>
+  )
+}
+
 export function LogsResults({
   frames,
   datasource,
@@ -276,9 +410,7 @@ export function LogsResults({
   listTitle = "Query results",
   orderLocked = false,
   onRendered,
-  isMarked,
-  isNew,
-  newSince,
+  ...marks
 }: {
   frames: WireFrame[]
   datasource: DatasourceStatus
@@ -294,19 +426,15 @@ export function LogsResults({
   onColumnsChange: (names: string[]) => void
   linkedId: string | undefined
   onLinkedChange: (id: string | undefined) => void
-  hiddenLevels?: ReadonlySet<LogLevelKind> | undefined
-  onShowAllLevels?: (() => void) | undefined
-  onNewestLevels?: (() => void) | undefined
+  hiddenLevels: ReadonlySet<LogLevelKind>
+  onShowAllLevels: () => void
+  onNewestLevels: (() => void) | undefined
   listTitle?: string | undefined
   orderLocked?: boolean | undefined
   onRendered?: (() => void) | undefined
-  isMarked?: ((entry: LogEntry) => boolean) | undefined
-  isNew?: ((entry: LogEntry) => boolean) | undefined
-  newSince?: NewSince | undefined
-}) {
+} & Pick<ComponentProps<typeof LogsView>, "isMarked" | "isNew" | "newSince">) {
   const phone = useNarrow()
   useFirstRowShortcut()
-  const sortId = useId()
   const { ref: rowsRef, height: rowsHeight } = useElementSize<HTMLDivElement>()
   const [emitted, setEmitted] = useState<ResultsModel | null>(null)
   const model = emitted?.frames === frames ? emitted : null
@@ -331,53 +459,14 @@ export function LogsResults({
     [model]
   )
 
-  const linked = useMemo(
-    () =>
-      model === null || linkedId === undefined
-        ? undefined
-        : model.entries.find((entry) => lineId(entry) === linkedId),
-    [model, linkedId]
-  )
-  const selectedId = useMemo(() => {
-    const entry =
-      selectedKey === null
-        ? undefined
-        : model?.entries.find((candidate) => candidate.key === selectedKey)
-    return entry === undefined ? null : lineId(entry)
-  }, [model, selectedKey])
-  const linkedMissing =
-    !phone && model !== null && linkedId !== undefined && linked === undefined
-  const opened = useRef<string | undefined>(undefined)
-  const hadSelection = useRef(false)
-
-  useEffect(() => {
-    if (linkedId === undefined) {
-      opened.current = undefined
-      return
-    }
-    if (phone || model === null || linked === undefined) return
-    if (opened.current === linkedId) return
-    opened.current = linkedId
-    const selection = model.selectionFor(linked.key)
-    if (selection !== null) onSelect(selection)
-  }, [linkedId, phone, model, linked, onSelect])
-
-  useEffect(() => {
-    if (phone) return
-    if (selectedKey === null) {
-      if (!hadSelection.current) return
-      hadSelection.current = false
-      if (linkedId !== undefined) onLinkedChange(undefined)
-      return
-    }
-    if (selectedId === null) return
-    hadSelection.current = true
-    if (selectedId !== linkedId) {
-      opened.current = selectedId
-      onLinkedChange(selectedId)
-    }
-  }, [phone, selectedKey, selectedId, linkedId, onLinkedChange])
-
+  const linkedMissing = useLinkedLine({
+    model,
+    phone,
+    linkedId,
+    selectedKey,
+    onSelect,
+    onLinkedChange,
+  })
   const display = useMemo(
     () => ({
       ...resultsDisplay,
@@ -388,56 +477,16 @@ export function LogsResults({
     [view.order, view.wrap, view.prettify]
   )
   const detailActions = useCallback(
-    (selection: LogSelection) => {
-      const { entry } = selection
-      const traceId = traceIdOf(entry)
-      const noContext = contextBlocker(datasource, entry)
-      return (
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="narrow:h-11"
-            disabled={noContext !== undefined}
-            title={noContext}
-            onClick={() => onContext(selection)}
-          >
-            Show context
-          </Button>
-          {traceId !== null &&
-          traceDatasource !== null &&
-          entry.time !== null ? (
-            <OpenTraceLink
-              traceId={traceId}
-              traceDatasource={traceDatasource}
-              time={entry.time}
-              spanId={spanIdOf(entry)}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "xs" }),
-                "narrow:h-11"
-              )}
-            >
-              Open trace
-            </OpenTraceLink>
-          ) : null}
-          <CopyButton
-            text={entry.message}
-            label="Copy line"
-            variant="outline"
-            size="xs"
-            className="narrow:h-11"
-            icon={false}
-          >
-            Copy line
-          </CopyButton>
-        </>
-      )
-    },
+    (selection: LogSelection) => (
+      <LineActions
+        selection={selection}
+        datasource={datasource}
+        traceDatasource={traceDatasource}
+        onContext={onContext}
+      />
+    ),
     [datasource, onContext, traceDatasource]
   )
-  const options = sortOptions(view.columnSort, datasource.type)
-  const sortLocked = useDisabledReason(orderLocked ? orderLockedReason : null)
   return (
     <div className="flex flex-col" style={{ height }}>
       <div
@@ -445,37 +494,12 @@ export function LogsResults({
         aria-label="Results view"
         className="@container/toolbar flex h-8 shrink-0 items-center gap-3 px-4 text-13 narrow:h-11 narrow:border-b narrow:border-border"
       >
-        <div className="flex items-center gap-2">
-          <Label htmlFor={sortId} className="text-xs font-normal">
-            Sort
-          </Label>
-          <Select
-            disabled={orderLocked}
-            items={options}
-            value={view.columnSort === null ? view.order : columnSortValue}
-            onValueChange={(next) => {
-              if (next === "newest" || next === "oldest") {
-                onViewChange({ order: next, columnSort: null })
-              }
-            }}
-          >
-            <SelectTrigger
-              id={sortId}
-              className="h-6 py-0 text-xs narrow:h-11"
-              {...sortLocked.props}
-            >
-              <SelectValue placeholder="Sort order" />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} align="start">
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <span className="sr-only">{sortLocked.hint}</span>
-        </div>
+        <SortSelect
+          view={view}
+          type={datasource.type}
+          locked={orderLocked}
+          onViewChange={onViewChange}
+        />
         <TogglePill
           pressed={view.wrap}
           onToggle={() => onViewChange({ wrap: !view.wrap })}
@@ -496,28 +520,14 @@ export function LogsResults({
             onChange={onColumnsChange}
           />
         )}
-        {hiddenLevels === undefined || hiddenLevels.size === 0 ? null : (
+        {hiddenLevels.size === 0 ? null : (
           <span className="text-xs whitespace-nowrap text-muted-foreground">
             {levelFilterText(hiddenLevels)}
           </span>
         )}
       </div>
       {linkedMissing ? (
-        <div className="shrink-0 px-2 pb-2">
-          <Alert>
-            <AlertDescription className="flex items-center justify-between gap-2">
-              The linked line is not in these results.
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => onLinkedChange(undefined)}
-              >
-                Clear
-              </Button>
-            </AlertDescription>
-          </Alert>
-        </div>
+        <MissingLine onClear={() => onLinkedChange(undefined)} />
       ) : null}
       {phone ? null : (
         <div className="shrink-0 bg-background">
@@ -542,40 +552,12 @@ export function LogsResults({
         </div>
       )}
       <div ref={rowsRef} className="relative min-h-0 flex-1">
-        {hiddenLevels !== undefined &&
-        hiddenLevels.size > 0 &&
-        model?.entries.length === 0 ? (
-          <div className="absolute inset-0 z-10 bg-background">
-            <EmptyState
-              title={levelEmptyTitle(hiddenLevels)}
-              action={
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {onNewestLevels === undefined ? null : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={onNewestLevels}
-                    >
-                      {newestLevelsLabel(hiddenLevels)}
-                    </Button>
-                  )}
-                  {onShowAllLevels === undefined ? null : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={onShowAllLevels}
-                    >
-                      Show every level
-                    </Button>
-                  )}
-                </div>
-              }
-            >
-              The level chips filter only the lines loaded here.
-            </EmptyState>
-          </div>
+        {hiddenLevels.size > 0 && model?.entries.length === 0 ? (
+          <NoLinesAtLevels
+            hidden={hiddenLevels}
+            onNewest={onNewestLevels}
+            onShowAll={onShowAllLevels}
+          />
         ) : null}
         {rowsHeight > 0 ? (
           <ExploreLogs
@@ -584,14 +566,12 @@ export function LogsResults({
             title={listTitle}
             height={rowsHeight}
             display={display}
-            isMarked={isMarked}
-            isNew={isNew}
-            newSince={newSince}
-            {...(phone ? { detailActions } : {})}
+            {...marks}
+            {...(phone
+              ? { detailActions }
+              : { onSelectedChange: onSelect, columns: shownColumns })}
             selectedKey={selectedKey}
-            onSelectedChange={phone ? undefined : onSelect}
             detailsId={detailsId}
-            columns={phone ? undefined : shownColumns}
             columnSort={view.columnSort}
             hiddenLevels={hiddenLevels}
             onModel={handleModel}

@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearch } from "@tanstack/react-router"
-import { LayoutDashboardIcon, NotebookTextIcon } from "lucide-react"
 
 import { loadProblemText } from "@/api/errors"
-import { useInputMode } from "@/ask/input-mode"
 import { LoadProblem } from "@/components/load-problem"
-import { Button } from "@/components/ui/button"
 import { useSourceMemory } from "@/datasources/datasource-memory"
 import { NoDatasource } from "@/datasources/no-datasource"
 import type { DatasourceStatus } from "@/datasources/queries"
@@ -16,48 +13,37 @@ import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
 import { liveRegionText } from "@/lib/live-region"
 import { useAgentInfo } from "@/observebase/queries"
-import { AddToObservationPanel } from "@/observations/add-to-observation-panel"
-import type { LogSelection } from "@/panels/logs/logs-panel"
 
 import { logsDraft, logsTitle } from "@/saved-searches/draft"
 import { OpenSavedSearch } from "@/saved-searches/open-saved-search"
 import { ExploreActions } from "@/saved-searches/explore-actions"
-import { useLeaveAskOnSavedOpen } from "@/saved-searches/saved-open"
 import { SaveSearchDialog } from "@/saved-searches/save-search-dialog"
 import { exploreRange } from "@/lib/time"
 import { ExplorerChat } from "@/signals/explorer-chat"
 
-import { logsPanelFor } from "./add-panel"
-import { AddToDashboardPanel } from "./add-to-dashboard-panel"
+import { AddToActions, AddToPanel, useAddTo } from "./add-to"
+import { useEditorMode } from "./use-editor-mode"
+import { useLineDetail } from "./use-line-detail"
+import { useLogTail } from "./use-log-tail"
 import { openingQuery } from "./context-query"
 import { shownError } from "./explore"
 import { DetailDrawer } from "./detail-drawer"
 import { FieldsAside, FieldsDrawer } from "./fields-aside"
 import { FilterPills } from "./filter-pills"
-import { rowCount } from "./frames"
 import { hiddenLevels, levelsParam, parseLevels, pickLevel } from "./levels"
 import { applyPills, decodePills } from "./pills"
-import { defaultLanguage, editableQuery } from "./query-form"
+import { defaultLanguage } from "./query-form"
 import { unreadableKql } from "./query-problem"
 import { QueryBar } from "./query-bar"
 import { ResultSkeleton, ResultsSection } from "./results-section"
-import {
-  editorPatch,
-  isSearchFamily,
-  openingEditor,
-  runPatch,
-  searchAfter,
-  type LogsSearch,
-} from "./search"
-import { canBuild } from "./builder"
-import { useLiveTail } from "./use-live-tail"
+import { runPatch, searchAfter, type LogsSearch } from "./search"
 import { useFocusQueryShortcut } from "./use-focus-query-shortcut"
 import { isPlainResult } from "./plain-table"
 import { VolumeStrip } from "./volume-strip"
 import {
   LogsWorkspaceContext,
   useLogsResults,
-  type DetailTab,
+  useLogsWorkspace,
   type LogsWorkspace,
 } from "./workspace"
 
@@ -151,6 +137,95 @@ function saveHint(savable: ReturnType<typeof logsDraft>): string | undefined {
     : "Filters are not applied: switch the query to KQL."
 }
 
+function useAnnouncement() {
+  const [announcement, setAnnouncement] = useState({ text: "", count: 0 })
+  const announce = (text: string) =>
+    setAnnouncement((current) => ({ text, count: current.count + 1 }))
+  return { announcement, announce }
+}
+
+function useQueryDraft(q: string | undefined, opening: string | undefined) {
+  const [draft, setDraft] = useState(() => q ?? opening ?? "")
+  const [seenQuery, setSeenQuery] = useState(q)
+  if (seenQuery !== q) {
+    setSeenQuery(q)
+    if (q !== undefined) setDraft(q)
+  }
+  return [draft, setDraft] as const
+}
+
+function useQueryFocus() {
+  const [focusTick, setFocusTick] = useState(0)
+  const queryFocus = useRef<() => void>(() => {})
+  useEffect(() => {
+    if (focusTick > 0) queryFocus.current()
+  }, [focusTick])
+
+  const focusQuery = () => setFocusTick((tick) => tick + 1)
+  useFocusQueryShortcut(focusQuery)
+
+  const registerQueryFocus = useCallback((focus: () => void) => {
+    queryFocus.current = focus
+  }, [])
+  return { focusQuery, registerQueryFocus }
+}
+
+function useLevels({
+  search,
+  update,
+}: Pick<LogsWorkspace, "search" | "update">): LogsWorkspace["levels"] {
+  const shownLevels = useMemo(() => parseLevels(search.levels), [search.levels])
+  const hiddenLevelSet = useMemo(() => hiddenLevels(shownLevels), [shownLevels])
+  return {
+    shown: shownLevels,
+    hidden: hiddenLevelSet,
+    pick: (kind, additive) =>
+      update(
+        { levels: levelsParam(pickLevel(shownLevels, kind, additive)) },
+        { replace: true }
+      ),
+    clear: () => update({ levels: undefined }, { replace: true }),
+  }
+}
+
+function RunVolume() {
+  const { datasource, effectiveQuery, range, results, tail } =
+    useLogsWorkspace()
+  if (effectiveQuery === undefined || tail.shown) return null
+  if (results.data !== undefined && isPlainResult(results.data)) return null
+  return (
+    <VolumeStrip
+      uid={datasource.uid}
+      query={effectiveQuery}
+      from={range.from}
+      to={range.to}
+    />
+  )
+}
+
+function actionBlockOf(q: string | undefined, runFailed: boolean) {
+  if (q === undefined) return notRunText
+  return runFailed ? failedRunText : undefined
+}
+
+function useAskedQuery(datasource: DatasourceStatus, search: LogsSearch) {
+  const { type } = datasource
+  const language = defaultLanguage(datasource)
+  const { q, f: filters } = search
+  const range = exploreRange({
+    ...(search.from === undefined ? {} : { from: search.from }),
+    ...(search.to === undefined ? {} : { to: search.to }),
+  })
+  const effectiveQuery = useMemo(
+    () =>
+      q === undefined || unreadableKql(q, type, language) !== null
+        ? undefined
+        : (applyPills(q, type, decodePills(filters), language) ?? q),
+    [q, type, filters, language]
+  )
+  return { effectiveQuery, range }
+}
+
 function LogsWorkspaceView({
   datasource,
   search,
@@ -164,80 +239,23 @@ function LogsWorkspaceView({
   const uid = datasource.uid
   const type = datasource.type
   const language = defaultLanguage(datasource)
-  const range = exploreRange({
-    ...(search.from === undefined ? {} : { from: search.from }),
-    ...(search.to === undefined ? {} : { to: search.to }),
-  })
   const q = search.q
-  const filters = search.f
-  const effectiveQuery = useMemo(
-    () =>
-      q === undefined || unreadableKql(q, type, language) !== null
-        ? undefined
-        : (applyPills(q, type, decodePills(filters), language) ?? q),
-    [q, type, filters, language]
-  )
+  const { effectiveQuery, range } = useAskedQuery(datasource, search)
+  const describedBy = q === undefined ? notRunId : undefined
   const opening = openingQuery(type)
-  const [draft, setDraft] = useState(() => q ?? opening ?? "")
-  const [seenQuery, setSeenQuery] = useState(q)
-  if (seenQuery !== q) {
-    setSeenQuery(q)
-    if (q !== undefined) setDraft(q)
-  }
-  const shownLevels = useMemo(() => parseLevels(search.levels), [search.levels])
-  const hiddenLevelSet = useMemo(() => hiddenLevels(shownLevels), [shownLevels])
-  const [tailSession, setTailSession] = useState(0)
-  const [tailing, setTailing] = useState(false)
-  const [tailShown, setTailShown] = useState(false)
-  const [held, setHeld] = useState<{
-    selection: LogSelection
-    tab: DetailTab
-    scope: string
-  } | null>(null)
-  const drawerId = useId()
+  const [draft, setDraft] = useQueryDraft(q, opening)
+  const levels = useLevels({ search, update })
   const resultsScope = `${effectiveQuery ?? ""}|${range.from}|${range.to}`
-  const [tailScope, setTailScope] = useState(resultsScope)
-  if (tailScope !== resultsScope) {
-    setTailScope(resultsScope)
-    setTailing(false)
-    setTailShown(false)
-  }
-  const current = held?.scope === resultsScope ? held : null
-  const selection = current?.selection ?? null
-  const detailTab = current?.tab ?? "table"
-  const [adding, setAdding] = useState(false)
-  const [addingToObservation, setAddingToObservation] = useState(false)
+  const adding = useAddTo()
+  const { detail, trigger: detailTrigger } = useLineDetail(
+    resultsScope,
+    adding.close
+  )
   const [saving, setSaving] = useState(false)
   const saveTrigger = useRef<HTMLButtonElement>(null)
   const savable = logsDraft({ uid, type, language, search, range })
-  const [labelsOpen, setLabelsOpen] = useState(search.editor === "builder")
-  const [announcement, setAnnouncement] = useState({ text: "", count: 0 })
-  const [focusTick, setFocusTick] = useState(0)
-  const queryFocus = useRef<() => void>(() => {})
-  const selectionTrigger = useRef<HTMLElement | null>(null)
-  const addTrigger = useRef<HTMLButtonElement>(null)
-  const observationTrigger = useRef<HTMLButtonElement>(null)
-  const agentAvailable = useAgentInfo().data?.available === true
-  const [mode, setInputMode] = useInputMode({
-    agentAvailable,
-    builderCanShow:
-      search.editor === "builder" &&
-      isSearchFamily(type) &&
-      canBuild(editableQuery(q ?? "", language)),
-    ...openingEditor(search),
-  })
-  const [editorChosen, setEditorChosen] = useState(false)
-  const setMode: typeof setInputMode = (next, remember) => {
-    setEditorChosen(true)
-    setInputMode(next, remember)
-  }
-  useLeaveAskOnSavedOpen(mode, setMode)
-  const shownEditor =
-    type === "loki" && mode !== "ask" ? (labelsOpen ? "builder" : "code") : mode
-  useEffect(() => {
-    const patch = editorChosen ? editorPatch(search, shownEditor) : null
-    if (patch !== null) update(patch, { replace: true })
-  }, [editorChosen, search, shownEditor, update])
+  const { announcement, announce } = useAnnouncement()
+  const editor = useEditorMode({ datasource, search, update })
 
   const { results, paging, rerun } = useLogsResults({
     datasource,
@@ -247,15 +265,14 @@ function LogsWorkspaceView({
     update,
   })
   const runFailed = shownError(results) !== null && results.data === undefined
-  const actionBlock =
-    q === undefined ? notRunText : runFailed ? failedRunText : undefined
-  const liveTail = useLiveTail({
+  const actionBlock = actionBlockOf(q, runFailed)
+  const tail = useLogTail({
     uid,
-    query: effectiveQuery ?? "",
-    seed: paging.page === 1 ? (results.data?.frames ?? []) : [],
-    running: tailing,
-    session: tailSession,
-    onFailed: () => setTailing(false),
+    query: effectiveQuery,
+    scope: resultsScope,
+    results,
+    page: paging.page,
+    announce,
   })
 
   useEffect(() => {
@@ -264,67 +281,15 @@ function LogsWorkspaceView({
     }
   }, [opening, q, update])
 
-  useEffect(() => {
-    if (focusTick > 0) queryFocus.current()
-  }, [focusTick])
-
-  const focusQuery = () => setFocusTick((tick) => tick + 1)
-  useFocusQueryShortcut(focusQuery)
-
-  const registerQueryFocus = useCallback((focus: () => void) => {
-    queryFocus.current = focus
-  }, [])
-
-  const shownLines = tailShown
-    ? rowCount(liveTail.buffer.frames)
-    : results.data
-      ? rowCount(results.data.frames)
-      : 0
-  function announce(text: string) {
-    setAnnouncement((current) => ({ text, count: current.count + 1 }))
-  }
-
-  function stopTail() {
-    if (!tailing) return
-    setTailing(false)
-    announce(`Live tail stopped, ${shownLines.toLocaleString("en")} lines`)
-  }
-
-  function startTail() {
-    setTailSession((session) => session + 1)
-    setTailing(true)
-    setTailShown(true)
-    announce("Live tail on")
-  }
+  const { focusQuery, registerQueryFocus } = useQueryFocus()
 
   function run(raw?: string, asked?: string, alongside?: Partial<LogsSearch>) {
     const text = (raw ?? draft).trim()
     if (text === "") return
-    setTailing(false)
-    setTailShown(false)
+    tail.leave()
     const next = runPatch({ text, current: search, asked, alongside })
     if (Object.keys(next).length === 0) rerun()
     else update(next)
-  }
-
-  function selectLine(next: LogSelection | null, tab?: DetailTab) {
-    if (next === null) {
-      setHeld(null)
-      return
-    }
-    if (selection === null) {
-      selectionTrigger.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null
-    }
-    setAdding(false)
-    setAddingToObservation(false)
-    setHeld({ selection: next, tab: tab ?? detailTab, scope: resultsScope })
-  }
-
-  function setDetailTab(tab: DetailTab) {
-    setHeld((current) => (current === null ? null : { ...current, tab }))
   }
 
   const workspace: LogsWorkspace = {
@@ -338,46 +303,13 @@ function LogsWorkspaceView({
     range,
     results,
     paging,
-    tail: {
-      ...liveTail,
-      on: tailing,
-      shown: tailShown,
-      start: startTail,
-      stop: stopTail,
-      leave: () => {
-        setTailing(false)
-        setTailShown(false)
-      },
-    },
-    mode,
-    setMode,
+    tail,
+    ...editor,
     announce,
     focusQuery,
     registerQueryFocus,
-    labels: {
-      open: labelsOpen,
-      setOpen: (open) => {
-        setEditorChosen(true)
-        setLabelsOpen(open)
-      },
-    },
-    levels: {
-      shown: shownLevels,
-      hidden: hiddenLevelSet,
-      pick: (kind, additive) =>
-        update(
-          { levels: levelsParam(pickLevel(shownLevels, kind, additive)) },
-          { replace: true }
-        ),
-      clear: () => update({ levels: undefined }, { replace: true }),
-    },
-    detail: {
-      selection,
-      tab: detailTab,
-      drawerId,
-      select: selectLine,
-      setTab: setDetailTab,
-    },
+    levels,
+    detail,
   }
 
   return (
@@ -386,19 +318,18 @@ function LogsWorkspaceView({
         kind="logs"
         range={range}
         onRangeChange={(next) => {
-          setTailing(false)
-          setTailShown(false)
+          tail.leave()
           update(next)
         }}
         tail={{
-          on: tailing,
-          blocked: tailing ? undefined : actionBlock,
-          toggle: () => (tailing ? stopTail() : startTail()),
+          on: tail.on,
+          blocked: tail.on ? undefined : actionBlock,
+          toggle: () => (tail.on ? tail.stop() : tail.start()),
         }}
         saveBlocked={
           saveHint(savable) ?? (runFailed ? failedRunText : undefined)
         }
-        {...(q === undefined ? { describedBy: notRunId } : {})}
+        {...(describedBy === undefined ? {} : { describedBy })}
         saveTrigger={saveTrigger}
         onSave={() => setSaving(true)}
       />
@@ -442,58 +373,22 @@ function LogsWorkspaceView({
           </div>
           <QueryBar filters={<FilterPills />} />
         </section>
-        {effectiveQuery !== undefined &&
-        !tailShown &&
-        (results.data === undefined || !isPlainResult(results.data)) ? (
-          <VolumeStrip
-            uid={uid}
-            query={effectiveQuery}
-            from={range.from}
-            to={range.to}
-          />
-        ) : null}
+        <RunVolume />
         <div className="flex min-h-[34rem] min-w-0 flex-1 overflow-hidden rounded-card border bg-card narrow:min-h-[48rem]">
           <FieldsAside />
           <ResultsSection
             actions={
               <>
                 <FieldsDrawer />
-                <Button
-                  ref={addTrigger}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="narrow:h-11"
-                  disabled={actionBlock !== undefined}
-                  title={actionBlock}
-                  aria-describedby={q === undefined ? notRunId : undefined}
-                  onClick={() => {
-                    selectLine(null)
-                    setAddingToObservation(false)
-                    setAdding(true)
+                <AddToActions
+                  adding={adding}
+                  blocked={actionBlock}
+                  describedBy={describedBy}
+                  onOpen={(target) => {
+                    detail.select(null)
+                    adding.setTarget(target)
                   }}
-                >
-                  <LayoutDashboardIcon aria-hidden="true" />
-                  Add to dashboard
-                </Button>
-                <Button
-                  ref={observationTrigger}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="narrow:h-11"
-                  disabled={actionBlock !== undefined}
-                  title={actionBlock}
-                  aria-describedby={q === undefined ? notRunId : undefined}
-                  onClick={() => {
-                    selectLine(null)
-                    setAdding(false)
-                    setAddingToObservation(true)
-                  }}
-                >
-                  <NotebookTextIcon aria-hidden="true" />
-                  Add to observation
-                </Button>
+                />
               </>
             }
           />
@@ -502,14 +397,14 @@ function LogsWorkspaceView({
           {liveRegionText(announcement.text, announcement.count)}
         </span>
       </div>
-      {selection ? (
+      {detail.selection ? (
         <DetailDrawer
-          selection={selection}
-          tab={detailTab}
-          onTabChange={setDetailTab}
-          onClose={() => selectLine(null)}
-          trigger={selectionTrigger}
-          id={drawerId}
+          selection={detail.selection}
+          tab={detail.tab}
+          onTabChange={detail.setTab}
+          onClose={() => detail.select(null)}
+          trigger={detailTrigger}
+          id={detail.drawerId}
         />
       ) : null}
       {"draft" in savable ? (
@@ -522,30 +417,7 @@ function LogsWorkspaceView({
           onSaved={(saved) => update({ saved: saved.id }, { replace: true })}
         />
       ) : null}
-      {adding && effectiveQuery !== undefined ? (
-        <AddToDashboardPanel
-          datasource={uid}
-          query={effectiveQuery}
-          onClose={() => setAdding(false)}
-          trigger={addTrigger}
-        />
-      ) : null}
-      {addingToObservation && effectiveQuery !== undefined ? (
-        <AddToObservationPanel
-          panel={logsPanelFor({
-            id: "logs",
-            title: "Logs",
-            datasource: uid,
-            query: effectiveQuery,
-            y: 0,
-          })}
-          from={range.from}
-          to={range.to}
-          defaultObservationId={search.observation}
-          onClose={() => setAddingToObservation(false)}
-          trigger={observationTrigger}
-        />
-      ) : null}
+      <AddToPanel adding={adding} />
     </LogsWorkspaceContext>
   )
 }

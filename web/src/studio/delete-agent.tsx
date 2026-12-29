@@ -2,17 +2,8 @@ import { useState, type RefObject } from "react"
 import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { DeleteDialogContent } from "@/components/delete-dialog-content"
+import { AlertDialog } from "@/components/ui/alert-dialog"
 
 import {
   customAgentProblems,
@@ -59,37 +50,18 @@ export function DeleteAgentDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={changeOpen}>
-      <AlertDialogContent finalFocus={returnFocus}>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="wrap-anywhere">
-            Delete {agent.name}?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            The agent stops and leaves the list. Its runs, cost and audit events
-            are kept, and its chat threads and replies stay, read only and
-            marked deleted.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {problem === null ? null : (
-          <Alert variant="destructive">
-            <AlertDescription>{problem}</AlertDescription>
-          </Alert>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel aria-disabled={remove.isPending}>
-            Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={remove.isPending}
-            focusableWhenDisabled
-            aria-busy={remove.isPending}
-            onClick={confirm}
-          >
-            Delete agent
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+      <DeleteDialogContent
+        name={agent.name}
+        actionLabel="Delete agent"
+        problem={problem}
+        isDeleting={remove.isPending}
+        finalFocus={returnFocus}
+        onConfirm={confirm}
+      >
+        The agent stops and leaves the list. Its runs, cost and audit events are
+        kept, and its chat threads and replies stay, read only and marked
+        deleted.
+      </DeleteDialogContent>
     </AlertDialog>
   )
 }

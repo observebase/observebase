@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { rectWithin, surfaceOf, useAnchorPublisher } from "../anchor-layout"
 import { clip, type Size } from "../anchors"
 import type { FieldResolver } from "../field-config"
+import { withUniqueKeys } from "../frames"
 import { scrollWithin, visibleBand } from "../list-anchors"
 import { thresholdIcons } from "../thresholds"
 import type { PanelRenderer } from "../types"
@@ -189,21 +190,23 @@ export function LogDetails({
             : "grid-cols-[minmax(5rem,max-content)_minmax(0,1fr)] px-2 pt-0.5 pb-2"
         )}
       >
-        {details.map((detail, index) => (
-          <div key={`${index}:${detail.name}`} className="contents">
-            <dt
-              className={cn(
-                "text-muted-foreground",
-                layout === "drawer" && "font-mono [overflow-wrap:anywhere]"
-              )}
-            >
-              <BreakableName name={detail.name} />
-            </dt>
-            <dd className="font-mono [overflow-wrap:anywhere] whitespace-pre-wrap">
-              {detailText(fields, detail, zone)}
-            </dd>
-          </div>
-        ))}
+        {withUniqueKeys(details, (detail) => detail.name).map(
+          ({ key, item: detail }) => (
+            <div key={key} className="contents">
+              <dt
+                className={cn(
+                  "text-muted-foreground",
+                  layout === "drawer" && "font-mono [overflow-wrap:anywhere]"
+                )}
+              >
+                <BreakableName name={detail.name} />
+              </dt>
+              <dd className="font-mono [overflow-wrap:anywhere] whitespace-pre-wrap">
+                {detailText(fields, detail, zone)}
+              </dd>
+            </div>
+          )
+        )}
       </dl>
     </>
   )

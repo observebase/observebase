@@ -77,6 +77,16 @@ export function labelKeys(frame: PreparedFrame): string[] {
   return Object.keys(frame.labels ?? {}).sort()
 }
 
+export function fieldsByName(
+  frame: PreparedFrame
+): ReadonlyMap<string, PreparedField> {
+  const byName = new Map<string, PreparedField>()
+  for (const field of frame.fields) {
+    if (!byName.has(field.name)) byName.set(field.name, field)
+  }
+  return byName
+}
+
 export function firstTimeField(
   frame: PreparedFrame
 ): PreparedField | undefined {

@@ -11,12 +11,11 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
-import { MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-
+import { withUniqueKeys } from "../frames"
 import { slicePath } from "../piechart/pie-model"
 import type { PanelRenderer } from "../types"
+import { ZoomToolbar } from "../zoom-toolbar"
 import {
   edgeRows,
   graphModel,
@@ -420,8 +419,8 @@ function Details({
       ) : null}
       {rows.length > 0 ? (
         <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-          {rows.map((row, index) => (
-            <div key={`${row.name}#${index}`} className="contents">
+          {withUniqueKeys(rows, (row) => row.name).map(({ key, item: row }) => (
+            <div key={key} className="contents">
               <dt className="text-muted-foreground">{row.name}</dt>
               <dd className="m-0 break-words tabular-nums">{row.text}</dd>
             </div>
@@ -670,35 +669,13 @@ export function Graph({
           })}
         </g>
       </svg>
-      <div
-        role="toolbar"
-        aria-label="Zoom"
-        className="absolute top-2 left-2 flex gap-1"
-      >
-        <Button
-          size="icon-xs"
-          aria-label="Zoom in"
-          disabled={view.zoom >= maxZoom}
-          onClick={() => zoomBy(zoomStep)}
-        >
-          <ZoomInIcon />
-        </Button>
-        <Button
-          size="icon-xs"
-          aria-label="Zoom out"
-          disabled={view.zoom <= minZoom}
-          onClick={() => zoomBy(1 / zoomStep)}
-        >
-          <ZoomOutIcon />
-        </Button>
-        <Button
-          size="icon-xs"
-          aria-label="Reset zoom"
-          onClick={() => setView(initialView)}
-        >
-          <MaximizeIcon />
-        </Button>
-      </div>
+      <ZoomToolbar
+        canZoomIn={view.zoom < maxZoom}
+        canZoomOut={view.zoom > minZoom}
+        onZoomIn={() => zoomBy(zoomStep)}
+        onZoomOut={() => zoomBy(1 / zoomStep)}
+        onReset={() => setView(initialView)}
+      />
       {note ? (
         <p className="absolute bottom-2 left-2 m-0 text-xs text-muted-foreground">
           {note}

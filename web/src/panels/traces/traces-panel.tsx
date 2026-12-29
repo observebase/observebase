@@ -40,6 +40,7 @@ import { highlightText } from "@/traces/trace-toolbar"
 import { rectWithin, surfaceOf, useAnchorPublisher } from "../anchor-layout"
 import { clip } from "../anchors"
 import { styleForSlot } from "../colors"
+import { withUniqueKeys } from "../frames"
 import { visibleBand } from "../list-anchors"
 import { thresholdIcons } from "../thresholds"
 import type { PanelRenderer } from "../types"
@@ -328,9 +329,9 @@ function SpanRow({
               }}
             />
           ) : null}
-          {ticks.map((at, index) => (
+          {withUniqueKeys(ticks, String).map(({ key, item: at }) => (
             <span
-              key={index}
+              key={key}
               aria-hidden="true"
               className="absolute top-[13px] size-1.5 -translate-x-1/2 rounded-full bg-foreground narrow:top-px"
               style={{ left: `${at * 100}%` }}
@@ -567,9 +568,12 @@ function EventList({
     <section className="flex flex-col gap-1">
       <SectionHeading title="Events" count={span.events.length} />
       <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {span.events.map((event, index) => (
+        {withUniqueKeys(
+          span.events,
+          (event) => `${event.time}:${event.name}`
+        ).map(({ key, item: event }) => (
           <li
-            key={index}
+            key={key}
             className="flex flex-col gap-0.5 rounded-control border border-border px-2 py-1.5"
           >
             <div className="flex justify-between gap-2">
@@ -621,9 +625,12 @@ function LinkList({
     <section className="flex flex-col gap-1">
       <SectionHeading title="Links" count={span.links.length} />
       <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {span.links.map((link, index) => (
+        {withUniqueKeys(
+          span.links,
+          (link) => `${link.traceId}:${link.spanId}`
+        ).map(({ key, item: link }) => (
           <li
-            key={index}
+            key={key}
             className="flex flex-col gap-0.5 rounded-control border border-border px-2 py-1.5"
           >
             <div className="flex flex-wrap gap-x-2 gap-y-0.5">
@@ -731,13 +738,15 @@ function AttributeSection({
   return (
     <section className="flex flex-col gap-0.5">
       <SectionHeading title={title} count={items.length} />
-      {items.map((attribute, index) => (
-        <AttributeRow
-          key={`${index}:${attribute.key}`}
-          attribute={attribute}
-          searchLink={searchLink}
-        />
-      ))}
+      {withUniqueKeys(items, (attribute) => attribute.key).map(
+        ({ key, item: attribute }) => (
+          <AttributeRow
+            key={key}
+            attribute={attribute}
+            searchLink={searchLink}
+          />
+        )
+      )}
     </section>
   )
 }
@@ -794,16 +803,18 @@ function SpanAttributes({
               aria-labelledby={`${headingId}-${group.source}`}
               className="m-0 grid grid-cols-[minmax(5rem,max-content)_minmax(0,1fr)] gap-x-3 gap-y-0.5"
             >
-              {group.items.map((attribute, index) => (
-                <div key={`${index}:${attribute.key}`} className="contents">
-                  <dt className="[overflow-wrap:anywhere] text-muted-foreground">
-                    <BreakableName name={attribute.key} />
-                  </dt>
-                  <dd className="m-0 font-mono [overflow-wrap:anywhere] whitespace-pre-wrap">
-                    {attribute.text}
-                  </dd>
-                </div>
-              ))}
+              {withUniqueKeys(group.items, (attribute) => attribute.key).map(
+                ({ key, item: attribute }) => (
+                  <div key={key} className="contents">
+                    <dt className="[overflow-wrap:anywhere] text-muted-foreground">
+                      <BreakableName name={attribute.key} />
+                    </dt>
+                    <dd className="m-0 font-mono [overflow-wrap:anywhere] whitespace-pre-wrap">
+                      {attribute.text}
+                    </dd>
+                  </div>
+                )
+              )}
             </dl>
           </div>
         ))
@@ -1135,6 +1146,7 @@ export function TraceView(props: TraceViewProps) {
     setFocusedId(id)
     setOpenId(openId === id ? null : id)
   }
+  const openPath = new Set(openAncestors)
   const showFold = (group: FoldGroup, count: number) => {
     const next = new Map(shown)
     if (count > 0) {
@@ -1142,7 +1154,7 @@ export function TraceView(props: TraceViewProps) {
     } else {
       next.delete(group.id)
       const holdsOpen = group.spans.some(
-        (span) => span.id === openId || openAncestors.includes(span.id)
+        (span) => span.id === openId || openPath.has(span.id)
       )
       if (holdsOpen) setOpenId(null)
     }

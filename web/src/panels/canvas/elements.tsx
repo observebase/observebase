@@ -20,6 +20,7 @@ import { assetImageUrl } from "@/lib/remote-assets"
 import { cn } from "@/lib/utils"
 
 import type { ResolvedLink } from "../field-config"
+import { withUniqueKeys } from "../frames"
 import { RemoteImage } from "../remote-image"
 import { thresholdIcons } from "../thresholds"
 import {
@@ -396,14 +397,11 @@ function ElementControl({
         }
       />
       <DropdownMenuContent className="min-w-max">
-        {interaction.targets.map((target, index) => (
-          <MenuItem
-            key={`${index}:${targetTitle(target)}`}
-            target={target}
-            reason={reason}
-            onRun={onRun}
-          />
-        ))}
+        {withUniqueKeys(interaction.targets, targetTitle).map(
+          ({ key, item: target }) => (
+            <MenuItem key={key} target={target} reason={reason} onRun={onRun} />
+          )
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

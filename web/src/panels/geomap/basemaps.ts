@@ -44,7 +44,12 @@ const esriAttribution = "Tiles © Esri"
 const osmAttribution = "© OpenStreetMap contributors"
 const placeholderOrigin = "https://app.invalid"
 
-export const tileLayerTypes: readonly string[] = ["carto", "esri", "osm", "xyz"]
+export const tileLayerTypes: ReadonlySet<string> = new Set([
+  "carto",
+  "esri",
+  "osm",
+  "xyz",
+])
 
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined
@@ -127,7 +132,7 @@ export function basemapOf(
 ): Basemap {
   const type = display.basemap
   if (type === "none") return { kind: "none" }
-  if (typeof type !== "string" || !tileLayerTypes.includes(type)) {
+  if (typeof type !== "string" || !tileLayerTypes.has(type)) {
     return { kind: "outline" }
   }
   const source = tileSource(

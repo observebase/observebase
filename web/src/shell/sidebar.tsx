@@ -73,14 +73,10 @@ type SubList = Omit<NavChildren, "count" | "list"> & {
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 function HomeLink({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
-  const linkProps = useLinkProps({ to: "/" })
+  const linkProps = useLinkProps({ to: "/", onClick: onNavigate })
   return (
     <a
       {...linkProps}
-      onClick={(event) => {
-        linkProps.onClick?.(event)
-        onNavigate?.()
-      }}
       aria-label="Observebase home"
       aria-current={undefined}
       className={cn(

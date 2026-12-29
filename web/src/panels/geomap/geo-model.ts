@@ -457,8 +457,9 @@ function firstNumber(
   frame: PreparedFrame,
   taken: readonly PreparedField[]
 ): PreparedField | undefined {
+  const used = new Set(taken)
   return frame.fields.find(
-    (field) => field.type === "number" && !taken.includes(field)
+    (field) => field.type === "number" && !used.has(field)
   )
 }
 
@@ -599,8 +600,9 @@ function detailsOf(
   row: number,
   zone: string | undefined
 ): Detail[] {
+  const left = new Set(hidden)
   return frame.fields.flatMap((field) => {
-    if (hidden.includes(field)) return []
+    if (left.has(field)) return []
     if (fields.configFor(frame, field).hidden) return []
     return [
       {
@@ -1184,8 +1186,14 @@ function buildTiles(config: Layer, name: string, theme: AppTheme): Built {
   })
 }
 
-const locatingTypes = ["markers", "heatmap", "route", "photos", "network"]
-const standaloneTypes = ["geojson", "dayNight"]
+const locatingTypes: ReadonlySet<string> = new Set([
+  "markers",
+  "heatmap",
+  "route",
+  "photos",
+  "network",
+])
+const standaloneTypes: ReadonlySet<string> = new Set(["geojson", "dayNight"])
 
 export function geoModel(
   frames: PreparedFrame[],
@@ -1236,13 +1244,13 @@ export function geoModel(
         result = buildDayNight(config, name, env)
         break
       default:
-        result = tileLayerTypes.includes(type)
+        result = tileLayerTypes.has(type)
           ? buildTiles(config, name, theme)
           : built({ notes: [`Layer ${name} is not a layer this map knows.`] })
     }
-    if (locatingTypes.includes(type)) locating++
+    if (locatingTypes.has(type)) locating++
     standalone ||=
-      standaloneTypes.includes(type) ||
+      standaloneTypes.has(type) ||
       result.layers.some((layer) => layer.kind === "tiles")
     found ||= result.found
     env.budget -= result.used

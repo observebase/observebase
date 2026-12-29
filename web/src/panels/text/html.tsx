@@ -326,7 +326,10 @@ export const components: Components = {
   ),
   th: styled("th", "border px-2 py-1 text-left font-semibold"),
   td: styled("td", "border px-2 py-1"),
-  blockquote: styled("blockquote", cn(block, "pl-3 text-muted-foreground")),
+  blockquote: styled(
+    "blockquote",
+    cn(block, "border-l-2 pl-3 text-muted-foreground")
+  ),
 }
 
 export function renderHtml(html: string): ReactNode {

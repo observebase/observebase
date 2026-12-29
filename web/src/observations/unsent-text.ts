@@ -9,8 +9,8 @@ type Draft = { text: string; startedFrom: string; version: number }
 
 type UnsentState = {
   drafts: Readonly<Record<string, Draft>>
-  opened: string | null
-  open: (key: string, draft: Draft) => void
+  opened: { key: string; lettersBefore: number | null } | null
+  open: (key: string, draft: Draft, lettersBefore: number | null) => void
   focused: () => void
   write: (key: string, draft: Draft | null) => void
 }
@@ -18,9 +18,9 @@ type UnsentState = {
 export const useUnsent = create<UnsentState>()((set) => ({
   drafts: {},
   opened: null,
-  open: (key, draft) =>
+  open: (key, draft, lettersBefore) =>
     set(({ drafts }) => ({
-      opened: key,
+      opened: { key, lettersBefore },
       drafts: { ...drafts, [key]: drafts[key] ?? draft },
     })),
   focused: () => set({ opened: null }),

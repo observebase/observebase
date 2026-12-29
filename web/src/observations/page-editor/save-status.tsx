@@ -21,7 +21,7 @@ export function SaveStatus() {
     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
       <span
         title={save.kind === "failed" ? save.text : undefined}
-        className={isBehind ? "text-destructive" : undefined}
+        className={isBehind ? "text-destructive" : "narrow:sr-only"}
       >
         {statusText(view)}
       </span>

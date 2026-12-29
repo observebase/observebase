@@ -29,7 +29,8 @@ import { useAgentInfo } from "@/observebase/queries"
 
 import { addPanelTriggerId } from "./block-editor"
 import { blockTitle } from "./block-rows"
-import type { Block } from "./queries"
+import { forgetPlace, keepPlace } from "./kept-place"
+import type { Block, FindPlace } from "./queries"
 
 export type BarItem = { label: string; icon: ReactNode; onSelect: () => void }
 
@@ -224,6 +225,7 @@ export type PageBarProps = {
   onAsk: () => void
   canComment: boolean
   arranging: boolean
+  place?: FindPlace
 }
 
 export function PageBar({
@@ -238,11 +240,13 @@ export function PageBar({
   onAsk,
   canComment,
   arranging,
+  place,
 }: PageBarProps) {
   const navigate = useNavigate()
   const narrow = useNarrow()
   const mayAsk = useAgentInfo().data?.available === true && canComment
   const pointing = usePointing()
+  useEffect(forgetPlace, [])
 
   if (pointing) {
     return (
@@ -252,8 +256,11 @@ export function PageBar({
       />
     )
   }
-  const open = (to: "/logs" | "/traces" | "/explore/metrics") => () =>
-    void navigate({ to, search: { observation: observationId } })
+  async function leaveFor(to: "/logs" | "/traces" | "/explore/metrics") {
+    keepPlace(observationId, await place?.())
+    await navigate({ to, search: { observation: observationId } })
+  }
+  const open = (to: Parameters<typeof leaveFor>[0]) => () => void leaveFor(to)
   const more: readonly BarItem[] = [
     ...(narrow ? lists : noItems),
     ...pieces,

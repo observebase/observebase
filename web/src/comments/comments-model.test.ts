@@ -739,7 +739,7 @@ describe("canvas boxes", () => {
 
   it("styles a box at its default or chosen size", () => {
     expect(boxStyle("ask", null)).toEqual({
-      width: "min(384px, calc(100vw - 16px))",
+      width: "min(420px, calc(100vw - 16px))",
     })
     expect(boxStyle("comment", { width: 300, height: 320 })).toEqual({
       width: "min(300px, calc(100vw - 16px))",

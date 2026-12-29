@@ -23,7 +23,7 @@ describe("leaving the page with unsent text", () => {
   it("asks only while the text differs from where it started", () => {
     const { open, write } = useUnsent.getState()
     expect(asksToStay()).toBe(false)
-    open(key, { ...draft, text: "Errors rose." })
+    open(key, { ...draft, text: "Errors rose." }, null)
     expect(asksToStay()).toBe(false)
     write(key, { ...draft, text: "Errors fell." })
     expect(asksToStay()).toBe(true)

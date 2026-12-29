@@ -25,7 +25,7 @@ function AskControls({ ask, field }: { ask: CommentAsk; field: FieldRef }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 pl-1 text-13",
+        "inline-flex min-w-0 items-center gap-2 pl-1 text-13",
         ask.ticked ? "text-foreground" : "text-muted-foreground"
       )}
     >
@@ -35,7 +35,7 @@ function AskControls({ ask, field }: { ask: CommentAsk; field: FieldRef }) {
         disabled={!ask.tickable}
         onCheckedChange={ask.setTicked}
       />
-      <Label htmlFor={id} className="text-13 font-normal">
+      <Label htmlFor={id} className="flex-none text-13 font-normal">
         Ask
       </Label>
       {ask.picker.current === null ? null : (

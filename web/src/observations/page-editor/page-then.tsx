@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -93,6 +93,11 @@ export function PageThen({
   observation: Observation
   page: readonly BlockThen[]
 }) {
+  const firstChange = useRef<HTMLElement>(null)
+  const firstChangedId = page.find((then) => changeOf(then) !== null)?.id
+  useEffect(() => {
+    firstChange.current?.scrollIntoView({ block: "center" })
+  }, [page])
   if (page.length === 0) {
     return (
       <p className="text-13 text-muted-foreground">
@@ -110,6 +115,7 @@ export function PageThen({
           return (
             <section
               key={then.id}
+              ref={then.id === firstChangedId ? firstChange : undefined}
               aria-label={blockTitle(
                 blockAsOf(observation.id, version, onPage)
               )}

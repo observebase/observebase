@@ -146,10 +146,13 @@ function AgentTopBar({
           <Link
             to="/agents/custom/$customAgentId/setup"
             params={{ customAgentId: agent.id }}
-            className={cn(buttonVariants({ variant: "outline" }))}
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "narrow:w-8 narrow:px-0"
+            )}
           >
             <SlidersHorizontalIcon aria-hidden="true" />
-            Setup
+            <span className="narrow:sr-only">Setup</span>
           </Link>
         )}
         <PauseOrResume agent={agent} />
@@ -166,7 +169,9 @@ function AgentTopBar({
           >
             <PanelRightIcon aria-hidden="true" />
             <span className={panelLabelWhenRoomy}>{panel.label}</span>
-            {panel.count ? <Count value={panel.count} /> : null}
+            {panel.count ? (
+              <Count value={panel.count} className="narrow:hidden" />
+            ) : null}
           </Button>
         )}
         {mayDo(agent, "delete") ? <DeleteAgentMenu agent={agent} /> : null}

@@ -27,6 +27,19 @@ describe("textDiff", () => {
     ])
   })
 
+  it("still marks the words of a line after a line that was rewritten", () => {
+    expect(
+      shown(
+        "# Cause\n\nErrors rose.",
+        "# Timeline\n\nErrors rose. It was slow."
+      )
+    ).toEqual([
+      "removed: # Cause",
+      "added: # Timeline",
+      "<p>Errors rose.<ins> It was slow.</ins></p>",
+    ])
+  })
+
   it("keeps bold and links inside a changed line", () => {
     const [line = ""] = shown(
       "Errors **rose** at noon today.",

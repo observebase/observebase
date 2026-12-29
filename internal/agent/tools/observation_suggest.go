@@ -12,7 +12,7 @@ import (
 const (
 	nameSuggestBlockChange = "suggest_block_change"
 
-	suggestedChangeNote = "the block stays as it is until a user who can edit accepts the suggestion"
+	suggestedChangeNote = "the block stays as it is until a user who can edit accepts the suggestion; answer in one or two sentences what you suggested and why, and name the block by its words, never by an id"
 
 	descSuggestBlockChange = "Suggest new content for a text or panel block, or the removal of a block, for a user who can edit to accept or reject. In a comment or a discussion, suggest. When a user who can edit asks you to change the page, edit it directly with update_block."
 

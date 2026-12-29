@@ -149,7 +149,6 @@ describe("ThreadView", () => {
 
     expect(screen.getByText("Why is checkout slow?")).toBeVisible()
     expect(screen.getByText("It is the deploy.")).toBeInTheDocument()
-    expect(screen.getByText("Open")).toBeVisible()
 
     await user.click(screen.getByRole("button", { name: "Reply" }))
     expect(onReplyHere).toHaveBeenCalledOnce()
@@ -261,7 +260,7 @@ describe("ThreadView", () => {
   it("says the thread waits for a client without a model", async () => {
     fakeApi({})
     await view(entry([message()]), { gate: { kind: "no-model" } })
-    expect(screen.getByText("Open, waiting for Claude")).toBeVisible()
+    expect(screen.getByText("Waiting for Claude")).toBeVisible()
   })
 
   it("follows the built-in agent's unanswered run and can stop it", async () => {
@@ -370,11 +369,7 @@ describe("ThreadView", () => {
     expect(screen.queryByText("Answered.")).toBeNull()
     expect(screen.getByText("Errors rose after the deploy.")).toBeVisible()
     expect(screen.getByText("Inferred")).toBeVisible()
-    expect(await screen.findByText("1 step · 4s")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open chat" })).toHaveAttribute(
-      "href",
-      "/c/r1"
-    )
+    expect(await screen.findByTitle("Open the run")).toHaveTextContent("1 step")
     expect(
       screen.getByRole("button", { name: "Create observation" })
     ).toBeVisible()
@@ -449,7 +444,7 @@ describe("ThreadView", () => {
         screen.getByText("Suggested change: Add a latency panel")
       ).toBeVisible()
       expect(screen.getByText("2 MCP calls · connected agent")).toBeVisible()
-      expect(screen.queryByRole("link", { name: "Open chat" })).toBeNull()
+      expect(screen.queryByTitle("Open the run")).toBeNull()
       await user.click(
         await screen.findByRole("button", { name: "Revise the dashboard" })
       )

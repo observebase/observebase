@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { dashboardLink, observationPath } from "@/lib/links"
+import { useNarrow } from "@/lib/use-narrow"
 import { appUrl } from "@/lib/workspace-base"
 
 import { DeleteObservationsDialog } from "./delete-dialog"
@@ -35,10 +36,10 @@ async function copyLink(id: string) {
 }
 
 export function ShareButton({ observationId }: { observationId: string }) {
+  if (useNarrow()) return null
   return (
     <Button
       size="icon-sm"
-      className="narrow:size-11"
       aria-label="Share"
       title="Share"
       onClick={() => void copyLink(observationId)}
@@ -66,6 +67,7 @@ export function ObservationMenu({
   const canMake = (observation.blocks ?? []).some(
     (block) => block.kind === "panel" && block.state === "live"
   )
+  const narrow = useNarrow()
   const [deleting, setDeleting] = useState(false)
   const navigate = useNavigate()
   const pin = usePinObservation(observation.id)
@@ -75,7 +77,13 @@ export function ObservationMenu({
 
   return (
     <>
-      {canDraft || canMove || canDelete || canPin || canMake || rca !== null ? (
+      {narrow ||
+      canDraft ||
+      canMove ||
+      canDelete ||
+      canPin ||
+      canMake ||
+      rca !== null ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -91,6 +99,11 @@ export function ObservationMenu({
             <MoreHorizontalIcon aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-max">
+            {narrow ? (
+              <DropdownMenuItem onClick={() => void copyLink(observation.id)}>
+                Copy link
+              </DropdownMenuItem>
+            ) : null}
             {rca === null ? null : (
               <DropdownMenuItem onClick={rca.onSelect}>
                 {rca.label}

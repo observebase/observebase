@@ -105,6 +105,7 @@ export function MessageText({
               aria-label={root ? "Thread actions" : "Comment actions"}
               className={cn(
                 "flex-none text-muted-foreground hover:text-foreground",
+                bodyHidden && "bg-card",
                 tools === undefined && [
                   "-mt-0.5 group-data-own/message:absolute group-data-own/message:top-0 group-data-own/message:-left-10",
                   shownOnHoverClass,
@@ -160,6 +161,7 @@ export function MessageText({
     <div
       className={cn(
         "flex items-start gap-1",
+        bodyHidden && "z-10 h-0",
         tools === undefined && "relative"
       )}
     >

@@ -21,11 +21,17 @@ export function useSuggesting(): Suggesting {
   return useContext(SuggestingContext)
 }
 
-export function startSuggestion(block: Block, personId: string) {
+export function startSuggestion(
+  block: Block,
+  personId: string,
+  lettersBefore: number | null = null
+) {
   const text = markdownIn(block.body)
-  useUnsent.getState().open(changeDraftKey(personId, block.id), {
-    text,
-    startedFrom: text,
-    version: block.version,
-  })
+  useUnsent
+    .getState()
+    .open(
+      changeDraftKey(personId, block.id),
+      { text, startedFrom: text, version: block.version },
+      lettersBefore
+    )
 }

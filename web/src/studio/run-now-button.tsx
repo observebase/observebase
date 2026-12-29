@@ -44,7 +44,11 @@ export function RunNowButton({ agent, iconOnly = false }: Props) {
       }
     >
       <PlayIcon aria-hidden="true" />
-      {iconOnly ? null : "Run now"}
+      {iconOnly ? null : (
+        <span>
+          Run<span className="narrow:hidden"> now</span>
+        </span>
+      )}
     </Button>
   )
 }

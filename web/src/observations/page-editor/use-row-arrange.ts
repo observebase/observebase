@@ -53,7 +53,17 @@ export function handleId(rowId: string): string {
 }
 
 function focusHandle(rowId: string) {
-  requestAnimationFrame(() => document.getElementById(handleId(rowId))?.focus())
+  requestAnimationFrame(() =>
+    document.getElementById(handleId(rowId))?.focus({ preventScroll: true })
+  )
+}
+
+function isUndoKey(event: KeyboardEvent): boolean {
+  return (
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey &&
+    event.key.toLowerCase() === "z"
+  )
 }
 
 function holdPointer(element: HTMLElement, pointerId: number) {
@@ -181,6 +191,7 @@ export function useRowArrange(editor: Editor) {
         if (tr === null) return
         editor.view.dispatch(tr)
         announcePlace(row)
+        focusHandle(row.id)
       },
       cancelDrag: () => {
         dragged.current = null
@@ -237,12 +248,21 @@ export function useRowArrange(editor: Editor) {
         const tr = resized(editor, current.id, { width, height })
         if (tr !== null) editor.view.dispatch(tr)
         announce(`${current.title}: ${describeSize(size, hasHeight)}`)
+        focusHandle(current.id)
       },
       cancelResize: () => {
         const current = stopResizing()
         if (current !== null) preview(current.id, current.before)
       },
       onKeyDown: (row: ArrangedRow) => (event: KeyboardEvent<HTMLElement>) => {
+        if (isUndoKey(event)) {
+          event.preventDefault()
+          event.stopPropagation()
+          if (event.shiftKey) editor.commands.redo()
+          else editor.commands.undo()
+          focusHandle(row.id)
+          return
+        }
         if (event.altKey || event.ctrlKey || event.metaKey) return
         const horizontal =
           event.key === "ArrowLeft" || event.key === "ArrowRight"

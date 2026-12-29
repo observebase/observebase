@@ -99,15 +99,31 @@ export function discussionModel(
   }
 }
 
-export const askedAgent = "asked the agent"
+export function staysOnItsBlock({
+  thread,
+  messages,
+}: ThreadWithMessages): boolean {
+  return (
+    thread.block_id !== null &&
+    !messages.some((message) => message.is_root && message.run != null)
+  )
+}
+
+const commented = "commented"
+const replied = "replied"
+const askedAgent = "asked the agent"
+
+export function plainFromTheBubble(verb: string): boolean {
+  return [commented, replied, askedAgent].includes(verb)
+}
 
 export function messageVerb(message: Message): string {
   if (message.reply_to !== null) {
     return `replied to ${actorText(message.reply_to.actor)}`
   }
-  if (!message.is_root) return "replied"
+  if (!message.is_root) return replied
   if (!message.mentions.some((mention) => mention.kind !== "user")) {
-    return "commented"
+    return commented
   }
   return message.run ? askedAgent : "mentioned the agent"
 }

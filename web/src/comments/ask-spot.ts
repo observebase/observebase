@@ -115,11 +115,12 @@ export function panelName(panelTitle: string): string {
 export function askChips(
   panelTitle: string,
   anchor: Anchor | null,
-  zone: string | undefined
+  zone: string | undefined,
+  whole: "panel" | "block" = "panel"
 ): ContextChip[] {
   const panel = panelName(panelTitle)
   if (anchor === null) {
-    return [{ id: "panel", label: `${panel}, whole panel` }]
+    return [{ id: "panel", label: `${panel}, whole ${whole}` }]
   }
   const parts = chipParts(anchor, zone)
   return [
@@ -139,9 +140,10 @@ export function askChips(
 export function commentContext(
   panelTitle: string,
   anchor: Anchor | null,
-  zone: string | undefined
+  zone: string | undefined,
+  whole: "panel" | "block"
 ): string {
-  return askChips(panelTitle, anchor, zone)
+  return askChips(panelTitle, anchor, zone, whole)
     .filter((chip) => chip.time !== true)
     .map((chip) => chip.label)
     .join(" · ")

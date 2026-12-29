@@ -447,6 +447,9 @@ describe("RcaPanel", () => {
       expect(
         await screen.findByRole("heading", { name: "RCA revisions" })
       ).toBeVisible()
+      expect(
+        screen.queryByText(/Move it to a shared folder to publish/) !== null
+      ).toBe(offered)
       const move = screen.queryByRole("button", { name: "Move to folder" })
       expect(move !== null).toBe(offered)
     }

@@ -49,7 +49,7 @@ function jsonOf(node: Node): JSONContent {
   return json
 }
 
-function isEmptyParagraph(node: Node): boolean {
+export function isEmptyParagraph(node: Node): boolean {
   return node.type.name === "paragraph" && node.content.size === 0
 }
 

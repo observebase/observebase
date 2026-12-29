@@ -51,8 +51,18 @@ export function ThreadCard({
   const { subject, gate, onOpenThread } = useMarginHost()
   const { entry, suggestions, block } = note
   const draft = useUnsentText(`reply:${entry.thread.id}`)
+  const changes = suggestions.map((suggestion) => (
+    <SuggestedChange
+      key={suggestion.id}
+      suggestion={{ ...suggestion, thread_id: null }}
+      block={block}
+    />
+  ))
   return (
     <div className="flex flex-col gap-2">
+      {changes.length === 0 ? null : (
+        <div className="flex flex-col gap-2 border-b pb-2">{changes}</div>
+      )}
       {isOpen ? (
         <>
           <ThreadBox
@@ -61,6 +71,7 @@ export function ThreadCard({
             panelTitle={null}
             gateInput={gate}
             draft={draft}
+            scrolls={false}
           />
           <Button
             variant="ghost"
@@ -74,14 +85,6 @@ export function ThreadCard({
       ) : (
         <ShortThread note={note} onOpen={onOpen} />
       )}
-      {suggestions.map((suggestion) => (
-        <div key={suggestion.id} className="border-t pt-2">
-          <SuggestedChange
-            suggestion={{ ...suggestion, thread_id: null }}
-            block={block}
-          />
-        </div>
-      ))}
     </div>
   )
 }

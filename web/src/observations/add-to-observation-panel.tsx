@@ -26,6 +26,8 @@ import { panelTitle, type DataPanel, type Variable } from "@/spec"
 
 import { addProblemText, newPanelBody } from "./block-rows"
 import { FolderSelect } from "./folder-select"
+import { markAdded } from "./just-added"
+import { keptPlace } from "./kept-place"
 import { blockPanelFrom, blockRange } from "./panel-input"
 import {
   observationQuery,
@@ -141,26 +143,33 @@ export function AddToObservationPanel({
   const ready = mode === "open" ? selected !== null : title.trim() !== ""
 
   function addTo(target: Observation) {
+    const returns = target.id === defaultObservationId
+    const position = returns ? keptPlace(target.id) : undefined
     const body = newPanelBody(
       blockPanelFrom(panel),
       blockRange(from, to, Date.now()),
       variables
     )
     addBlock.mutate(
-      { observationId: target.id, kind: "panel", body },
+      {
+        observationId: target.id,
+        kind: "panel",
+        body,
+        ...(position === undefined ? {} : { position }),
+      },
       {
         onSuccess: ({ block }) => {
           const verb = block.state === "live" ? "Added to" : "Suggested on"
-          toast.success(`${verb} ${target.title}`, {
-            action: {
-              label: "Open",
-              onClick: () => void navigate(observationLink(target.id)),
-            },
-          })
-          onClose()
-          if (target.id === defaultObservationId) {
+          const showBlock = () => {
+            markAdded(target.id, block.id)
             void navigate(observationLink(target.id))
           }
+          toast.success(
+            `${verb} ${target.title}`,
+            returns ? {} : { action: { label: "Open", onClick: showBlock } }
+          )
+          onClose()
+          if (returns) showBlock()
         },
         onError: (error) => setProblem(problemText(error)),
       }

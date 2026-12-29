@@ -88,6 +88,10 @@ func (s *Service) reply(ctx context.Context, by auth.Principal, row threadRoot, 
 	if err != nil {
 		return written{}, err
 	}
+	runnable, err := s.runnableAmong(ctx, by, mentions)
+	if err != nil {
+		return written{}, err
+	}
 	author := actorOf(ctx, by)
 	var message Message
 	var current threadRoot
@@ -106,7 +110,7 @@ func (s *Service) reply(ctx context.Context, by auth.Principal, row threadRoot, 
 		if err := markRead(ctx, q, by, current.ID); err != nil {
 			return err
 		}
-		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil)
+		recorded, err := s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, nil, runnable)
 		if err != nil {
 			return err
 		}
@@ -158,6 +162,10 @@ func (s *Service) Edit(ctx context.Context, by auth.Principal, messageID pgtype.
 	if err != nil {
 		return Thread{}, Message{}, false, err
 	}
+	runnable, err := s.runnableAmong(ctx, by, mentions)
+	if err != nil {
+		return Thread{}, Message{}, false, err
+	}
 	author := actorOf(ctx, by)
 	changed := false
 	var recorded []Mention
@@ -181,7 +189,7 @@ func (s *Service) Edit(ctx context.Context, by auth.Principal, messageID pgtype.
 		if err != nil {
 			return err
 		}
-		if recorded, err = s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, before); err != nil {
+		if recorded, err = s.recordMentions(ctx, q, by, sc.target, messageRow.ID, mentions, before, runnable); err != nil {
 			return err
 		}
 		return emitter{scope: sc, thread: row, actor: author}.edited(ctx, q, messageRow)

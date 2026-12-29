@@ -27,11 +27,16 @@ type ThreadComposerProps = {
 function chatThreadPlace(
   chatId: string,
   threadId: string,
+  place: ThreadPlace,
   question: { agent: { name: string } } | null
 ): Place {
-  return question === null
-    ? { kind: "chat", chatId, threadId }
-    : { kind: "chat", chatId, threadId, asking: { name: question.agent.name } }
+  return {
+    kind: "chat",
+    chatId,
+    threadId,
+    ...(question === null ? {} : { asking: { name: question.agent.name } }),
+    ...(place.kind === "agent" ? { ownChatWith: place.customAgentId } : {}),
+  }
 }
 
 function useOwnRunningRequest(request: ThreadState["request"]) {
@@ -120,6 +125,7 @@ function SharedThreadComposer({
 function ChatThreadComposer({
   chatId,
   threadId,
+  place,
   state,
   size,
   placeholder,
@@ -131,6 +137,7 @@ function ChatThreadComposer({
     place: chatThreadPlace(
       chatId,
       threadId,
+      place,
       state.root?.thread?.question ?? null
     ),
     gate: ungated,

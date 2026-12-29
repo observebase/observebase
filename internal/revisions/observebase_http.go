@@ -322,10 +322,6 @@ func (h *ObservebaseHandler) createObservebase(c *gin.Context) {
 		var agent ChosenAgent
 		var err error
 		if ctx, agent, err = h.service.chooseResponder(ctx, httpapi.Caller(c), *body.Agent); err != nil {
-			if reply, refused := refusalReplyFor(err); refused {
-				httpapi.AbortError(c, reply.Status, reply.Code, reply.Message)
-				return
-			}
 			h.service.fail(c, "choose the agent of an agent request", err, principalAttrs(c)...)
 			return
 		}

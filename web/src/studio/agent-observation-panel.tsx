@@ -34,7 +34,7 @@ import {
 import { PanelHostContext } from "@/shell/side-panel"
 import type { PanelToggle } from "@/chat/thread/thread-view"
 
-import { customAgentQuery, type CustomAgent } from "./queries"
+import { customAgentQuery, isWholeAgent, type CustomAgent } from "./queries"
 import {
   observationSections,
   sectionRunLink,
@@ -363,7 +363,8 @@ export function useAgentObservation(
   const agentGone =
     query.error instanceof ApiError && query.error.status === 404
   const [shown, setShown] = useState(() => opensByDefault(window.innerWidth))
-  const observed = agent !== undefined && agent.observation_id !== null
+  const observed =
+    agent !== undefined && isWholeAgent(agent) && agent.observation_id !== null
   return {
     toggle: observed
       ? {

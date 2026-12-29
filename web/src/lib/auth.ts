@@ -243,12 +243,12 @@ export async function signInWithLink(using: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(using),
     })
-    if (response.ok) {
-      invalidateSession()
-      return null
+    if (!response.ok) {
+      const refusal = z.safeParse(refusalSchema, await response.json())
+      return refusal.success ? refusal.data.code : "session_unavailable"
     }
-    const refusal = z.safeParse(refusalSchema, await response.json())
-    return refusal.success ? refusal.data.code : "session_unavailable"
+    invalidateSession()
+    return null
   } catch {
     return "session_unavailable"
   }

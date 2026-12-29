@@ -263,6 +263,25 @@ describe("Folder settings", () => {
     expect(name).toHaveValue("Payments EU 2")
   })
 
+  it("follows a rename made elsewhere until the user types", async () => {
+    let title = "Payments"
+    const { user, queryClient } = folderPage(undefined, {
+      "GET /folders/f1": () => ({ ...folder, title }),
+    })
+    const name = await screen.findByLabelText("Folder name")
+    title = "Billing"
+    await queryClient.invalidateQueries()
+    await waitFor(() => expect(name).toHaveValue("Billing"))
+    expect(screen.getByRole("button", { name: "Rename" })).toBeDisabled()
+    await user.type(name, " EU")
+    title = "Invoices"
+    await queryClient.invalidateQueries()
+    expect(
+      await screen.findByRole("heading", { name: "Invoices", level: 1 })
+    ).toBeInTheDocument()
+    expect(name).toHaveValue("Billing EU")
+  })
+
   it("lists who can see the folder and changes a level", async () => {
     const { user, calls } = folderPage(undefined, {
       "PUT /folders/f1/permissions": {

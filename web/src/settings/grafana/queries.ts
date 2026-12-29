@@ -9,7 +9,7 @@ import {
 
 import { api } from "@/api/client"
 import { unwrap } from "@/api/errors"
-import { grafanaKeys, repairKeys } from "@/api/keys"
+import { dashboardKeys, folderKeys, grafanaKeys, repairKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
 import { followCursor } from "@/lib/follow-cursor"
 
@@ -24,6 +24,12 @@ export type StartImportBody = components["schemas"]["StartGrafanaImportRequest"]
 const syncPollMs = 3000
 const folderPageSize = 250
 const folderPageLimit = 100
+const listsChangedByImport = [
+  grafanaKeys.connections(),
+  repairKeys.all,
+  dashboardKeys.list(),
+  folderKeys.all,
+]
 
 export function connectionsPageQuery(page: number, pageSize: number) {
   return queryOptions({
@@ -210,8 +216,9 @@ export function useImportSync(connectionId: string, syncId: string) {
   const finished = query.data !== undefined && query.data.status !== "running"
   useEffect(() => {
     if (!finished) return
-    void queryClient.invalidateQueries({ queryKey: grafanaKeys.connections() })
-    void queryClient.invalidateQueries({ queryKey: repairKeys.all })
+    for (const queryKey of listsChangedByImport) {
+      void queryClient.invalidateQueries({ queryKey })
+    }
   }, [finished, queryClient])
   return query
 }

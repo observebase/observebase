@@ -337,6 +337,7 @@ POST	/api/v1/observations	viewer	write
 POST	/api/v1/observations/{id}/blocks	viewer	write
 POST	/api/v1/observations/{id}/blocks/preview	viewer	read
 POST	/api/v1/observations/{id}/dashboard	viewer	write
+POST	/api/v1/observations/{id}/edits	viewer	write
 POST	/api/v1/observations/{id}/follow-ups	viewer	write
 POST	/api/v1/observations/{id}/history/restore	viewer	write
 POST	/api/v1/observations/{id}/move	viewer	write

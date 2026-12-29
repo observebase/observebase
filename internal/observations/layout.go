@@ -207,12 +207,6 @@ func changedLayout(rows []dbsqlc.ObservationBlock, placed []placedBlock) []strin
 	return changed
 }
 
-func unchangedLayout(rows []dbsqlc.ObservationBlock, placed []placedBlock) bool {
-	return slices.EqualFunc(rows, placed, func(row dbsqlc.ObservationBlock, block placedBlock) bool {
-		return row.ID == block.id && Width(row.Width) == block.width && equalHeights(heightOf(row.Height), block.height)
-	})
-}
-
 func equalHeights(a, b *int) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -252,6 +246,29 @@ func shownBlocks(ctx context.Context, q *dbsqlc.Queries, sight *actor.Sight, row
 	return shown, actor.Resolve(ctx, q, sight, authors...)
 }
 
+func arrangeRows(ctx context.Context, q *dbsqlc.Queries, parent dbsqlc.Observation, rows []dbsqlc.ObservationBlock, items []BlockLayout, abilities folders.Abilities, who actor.Actor) ([]string, error) {
+	if err := permit(BlockMachine, BlockLive, BlockUpdate, can(abilities, false)); err != nil {
+		return nil, err
+	}
+	if refused := unknownLayoutBlock(rows, items, abilities, who); refused != nil {
+		return nil, refused
+	}
+	if refused := heightsFit(rows, items); refused != nil {
+		return nil, refused
+	}
+	placed := arrangedBlocks(rows, items)
+	changed := changedLayout(rows, placed)
+	if len(changed) == 0 {
+		return nil, nil
+	}
+	params := layoutArrays(placed)
+	params.ObservationID = parent.ID
+	if err := q.ArrangeBlocks(ctx, params); err != nil {
+		return nil, fmt.Errorf("arrange observation blocks: %w", err)
+	}
+	return changed, nil
+}
+
 func (s *Service) Arrange(ctx context.Context, by auth.Principal, observationID pgtype.UUID, items []BlockLayout, runID pgtype.UUID) ([]Block, error) {
 	if err := validateLayout(items); err != nil {
 		return nil, err
@@ -260,21 +277,15 @@ func (s *Service) Arrange(ctx context.Context, by auth.Principal, observationID 
 	var unchanged *audit.Result
 	sight := s.access.Sight(by)
 	err := s.write(ctx, by, observationID, runID, func(q *dbsqlc.Queries, parent dbsqlc.Observation, abilities folders.Abilities, who actor.Actor) error {
-		if err := permit(BlockMachine, BlockLive, BlockUpdate, can(abilities, false)); err != nil {
-			return err
-		}
 		rows, err := q.BlocksOfObservation(ctx, parent.ID)
 		if err != nil {
 			return fmt.Errorf("list observation blocks: %w", err)
 		}
-		if refused := unknownLayoutBlock(rows, items, abilities, who); refused != nil {
-			return refused
+		changed, err := arrangeRows(ctx, q, parent, rows, items, abilities, who)
+		if err != nil {
+			return err
 		}
-		if refused := heightsFit(rows, items); refused != nil {
-			return refused
-		}
-		placed := arrangedBlocks(rows, items)
-		if unchangedLayout(rows, placed) {
+		if len(changed) == 0 {
 			unchanged = &audit.Result{
 				Action:  auditArranged,
 				Outcome: audit.OutcomeSuccess,
@@ -283,11 +294,6 @@ func (s *Service) Arrange(ctx context.Context, by auth.Principal, observationID 
 				Data:    map[string]any{"title": parent.Title},
 			}
 		} else {
-			params := layoutArrays(placed)
-			params.ObservationID = parent.ID
-			if err := q.ArrangeBlocks(ctx, params); err != nil {
-				return fmt.Errorf("arrange observation blocks: %w", err)
-			}
 			if err := q.TouchObservation(ctx, parent.ID); err != nil {
 				return fmt.Errorf("touch observation: %w", err)
 			}
@@ -298,7 +304,7 @@ func (s *Service) Arrange(ctx context.Context, by auth.Principal, observationID 
 				Actor:       who,
 				Data:        eventData{Title: parent.Title},
 				AuditAction: auditArranged,
-				AuditOnly:   map[string]any{"changed": changedLayout(rows, placed)},
+				AuditOnly:   map[string]any{"changed": changed},
 			}, nil)
 			if err != nil {
 				return err

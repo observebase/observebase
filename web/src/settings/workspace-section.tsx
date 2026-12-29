@@ -101,6 +101,24 @@ function EnvironmentNote({ name }: { name: string | null }) {
   )
 }
 
+const limitWords = {
+  discard: "Discard changes to the limits?",
+  saved: "Saved the agent limits",
+}
+
+const partWords: Record<
+  FormPart,
+  { form: string; discard: string; saved: string }
+> = {
+  general: {
+    form: "General settings",
+    discard: "Discard changes to the settings?",
+    saved: "Saved the settings",
+  },
+  agents: { form: "Agent limits", ...limitWords },
+  runs: { form: "Run limits", ...limitWords },
+}
+
 function SettingsForm({
   workspace,
   part,
@@ -109,6 +127,7 @@ function SettingsForm({
   part: FormPart
 }) {
   const save = useSaveWorkspaceSettings()
+  const words = partWords[part]
   const [draft, setDraft] = useState<Form | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const saved = formOf(workspace)
@@ -122,10 +141,7 @@ function SettingsForm({
   const blocked = Object.keys(problems).length > 0
   const guard = useDiscardGuard({
     unsaved: shown.some((id) => form[id] !== saved[id]),
-    title:
-      part === "general"
-        ? "Discard changes to the settings?"
-        : "Discard changes to the limits?",
+    title: words.discard,
   })
 
   function edit(id: FieldId, value: string) {
@@ -149,9 +165,7 @@ function SettingsForm({
       onSuccess: () => {
         setDraft(null)
         setSubmitted(false)
-        toast.success(
-          part === "general" ? "Saved the settings" : "Saved the agent limits"
-        )
+        toast.success(words.saved)
       },
       onError: (error) =>
         toast.error(problemText(error, workspaceSettingsProblems)),
@@ -185,13 +199,7 @@ function SettingsForm({
     <form
       onSubmit={submit}
       noValidate
-      aria-label={
-        part === "general"
-          ? "General settings"
-          : part === "agents"
-            ? "Agent limits"
-            : "Run limits"
-      }
+      aria-label={words.form}
       className="flex flex-col gap-4"
     >
       {part === "general" ? (

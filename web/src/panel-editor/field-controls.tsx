@@ -118,12 +118,13 @@ export function CheckboxGroup({
   onToggle: (value: string, on: boolean) => void
   disabled: boolean
 }) {
+  const chosen = new Set(selected)
   const full = max !== undefined && selected.length >= max
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
       <legend className="mb-1.5 p-0 text-13 font-medium">{label}</legend>
       {options.map((option) => {
-        const checked = selected.includes(option.value)
+        const checked = chosen.has(option.value)
         return (
           <CheckboxField
             key={option.value}

@@ -237,13 +237,15 @@ export function groupCountText(
   selected: readonly ActivityType[],
   group: EventTypeGroup
 ): string {
-  const chosen = group.types.filter((type) => selected.includes(type)).length
+  const picked = new Set(selected)
+  const chosen = group.types.filter((type) => picked.has(type)).length
   return `${chosen} of ${group.types.length}`
 }
 
 export function openGroupPrefixes(selected: readonly ActivityType[]): string[] {
+  const picked = new Set(selected)
   return eventTypeGroups
-    .filter((group) => group.types.some((type) => selected.includes(type)))
+    .filter((group) => group.types.some((type) => picked.has(type)))
     .map((group) => group.prefix)
 }
 

@@ -1,10 +1,11 @@
 import {
-  useCallback,
   useEffect,
   useEffectEvent,
+  useImperativeHandle,
   useRef,
   useState,
   type Dispatch,
+  type Ref,
 } from "react"
 import { CircleAlertIcon } from "lucide-react"
 
@@ -23,6 +24,7 @@ import type { Dashboard } from "@/spec"
 import type { DraftAction, EditablePanel } from "./draft"
 import { JsonEditor } from "./json-editor"
 import { appliedKey, evaluateJson, issueRows, textForDraft } from "./json-edit"
+import { keyed } from "./keyed"
 import { formatPanel, type JsonIssue } from "./panel-json"
 
 export type LeaveGuard = (leave: () => void, stay?: () => void) => void
@@ -33,7 +35,7 @@ export type JsonViewProps = {
   dispatch: Dispatch<DraftAction>
   readOnly: boolean
   onValidityChange: (valid: boolean) => void
-  onLeaveRequest: (guard: LeaveGuard) => void
+  leaveGuardRef: Ref<LeaveGuard>
 }
 
 type PendingLeave = { leave: () => void; stay?: (() => void) | undefined }
@@ -46,14 +48,15 @@ export function JsonView({
   dispatch,
   readOnly,
   onValidityChange,
-  onLeaveRequest,
+  leaveGuardRef,
 }: JsonViewProps) {
   const validate = useSpecValidator()
   const [text, setText] = useState(() => formatPanel(draft))
   const [issues, setIssues] = useState<JsonIssue[]>([])
   const [asking, setAsking] = useState(false)
   const pending = useRef<PendingLeave | null>(null)
-  const applied = useRef(appliedKey(draft))
+  const [openedKey] = useState(() => appliedKey(draft))
+  const applied = useRef(openedKey)
   const draftRef = useRef(draft)
   const uncheckedEdit = useRef(false)
   const unvalidated = useRef<string | null>(null)
@@ -114,18 +117,19 @@ export function JsonView({
     [onValidityChange]
   )
 
-  const guard = useCallback<LeaveGuard>((leave, stay) => {
-    flushRef.current()
-    if (!invalidRef.current) {
-      leave()
-      return
-    }
-    pending.current = { leave, stay }
-    setAsking(true)
-  }, [])
-  useEffect(() => {
-    onLeaveRequest(guard)
-  }, [guard, onLeaveRequest])
+  useImperativeHandle<LeaveGuard, LeaveGuard>(
+    leaveGuardRef,
+    () => (leave, stay) => {
+      flushRef.current()
+      if (!invalidRef.current) {
+        leave()
+        return
+      }
+      pending.current = { leave, stay }
+      setAsking(true)
+    },
+    []
+  )
 
   function edit(next: string) {
     setText(next)
@@ -176,9 +180,12 @@ export function JsonView({
     <div className="flex flex-col gap-1.5">
       {invalid ? (
         <ul aria-live="polite" className="flex flex-col gap-1">
-          {rows.map((row, index) => (
+          {keyed(
+            rows,
+            (row) => `${row.location?.text ?? ""} ${row.message}`
+          ).map(({ key, item: row }) => (
             <li
-              key={index}
+              key={key}
               className="flex items-start gap-1.5 text-xs text-status-critical"
             >
               <CircleAlertIcon

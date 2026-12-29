@@ -176,9 +176,9 @@ function setOption(panel: DataPanel, key: string, value: unknown) {
 
 function setType(panel: DataPanel, type: DataPanelType) {
   panel.type = type
-  const allowed = displayKeysFor(type)
+  const allowed = new Set<string>(displayKeysFor(type))
   const kept = Object.entries({ ...panel.display }).filter(([key]) =>
-    allowed.includes(key)
+    allowed.has(key)
   )
   if (kept.length === 0) delete panel.display
   else panel.display = Object.fromEntries(kept)

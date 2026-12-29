@@ -45,6 +45,7 @@ type Entry = {
 type NameList = {
   items: string[] | undefined
   truncated: boolean
+  manyInScope: boolean
   isError: boolean
   refetch: () => void
 }
@@ -94,6 +95,84 @@ function insertTextFor(type: string | undefined, selection: Selection) {
     : metricInsert(type, selection.name)
 }
 
+function useScopedNames(
+  datasourceUid: string,
+  scope: NameScope | null,
+  label: string | null,
+  search: string
+): NameList {
+  const enabled = scope !== null
+  const rootScope = scope ?? {}
+  const labelsEnabled = enabled && label === null
+  const valuesEnabled = enabled && label !== null
+  const labelsBase = useQuery({
+    ...labelNamesQuery(datasourceUid, rootScope),
+    enabled: labelsEnabled,
+  })
+  const labelsShown = useQuery({
+    ...labelNamesQuery(datasourceUid, {
+      ...rootScope,
+      search: search || undefined,
+    }),
+    enabled: labelsEnabled,
+  })
+  const valuesBase = useQuery({
+    ...labelValuesQuery(datasourceUid, label ?? "", rootScope),
+    enabled: valuesEnabled,
+  })
+  const valuesShown = useQuery({
+    ...labelValuesQuery(datasourceUid, label ?? "", {
+      ...rootScope,
+      search: search || undefined,
+    }),
+    enabled: valuesEnabled,
+  })
+
+  if (label === null) {
+    return {
+      items: labelsShown.data?.labels,
+      truncated: labelsShown.data?.truncated ?? false,
+      manyInScope: labelsBase.data?.truncated ?? false,
+      isError: labelsShown.isError,
+      refetch: () => void labelsShown.refetch(),
+    }
+  }
+  return {
+    items: valuesShown.data?.values,
+    truncated: valuesShown.data?.truncated ?? false,
+    manyInScope: valuesBase.data?.truncated ?? false,
+    isError: valuesShown.isError,
+    refetch: () => void valuesShown.refetch(),
+  }
+}
+
+function ScopedNames({
+  title,
+  names,
+  onPick,
+}: {
+  title: "Labels" | "Values"
+  names: NameList
+  onPick: (name: string) => void
+}) {
+  return (
+    <>
+      <ul aria-label={title} className={listClass}>
+        <ListState
+          items={names.items}
+          isError={names.isError}
+          onRetry={names.refetch}
+          empty={`No ${title.toLowerCase()} found.`}
+        />
+        {names.items?.map((item) => (
+          <NameRow key={item} text={item} onClick={() => onPick(item)} />
+        ))}
+      </ul>
+      <TruncatedNote show={names.truncated} />
+    </>
+  )
+}
+
 function BrowserBody({
   datasourceUid,
   datasourceType,
@@ -113,53 +192,8 @@ function BrowserBody({
 
   const metrics = useQuery(metricNamesQuery(datasourceUid, metricsSearch))
   const scope = selectionScope(selected)
-  const enabled = scope !== null
-  const rootScope = scope ?? {}
-
-  const labelsEnabled = enabled && label === null
-  const valuesEnabled = enabled && label !== null
-  const labelsBase = useQuery({
-    ...labelNamesQuery(datasourceUid, rootScope),
-    enabled: labelsEnabled,
-  })
-  const labelsShown = useQuery({
-    ...labelNamesQuery(datasourceUid, {
-      ...rootScope,
-      search: rightSearch || undefined,
-    }),
-    enabled: labelsEnabled,
-  })
-  const valuesBase = useQuery({
-    ...labelValuesQuery(datasourceUid, label ?? "", rootScope),
-    enabled: valuesEnabled,
-  })
-  const valuesShown = useQuery({
-    ...labelValuesQuery(datasourceUid, label ?? "", {
-      ...rootScope,
-      search: rightSearch || undefined,
-    }),
-    enabled: valuesEnabled,
-  })
-
-  const right: NameList =
-    label === null
-      ? {
-          items: labelsShown.data?.labels,
-          truncated: labelsShown.data?.truncated ?? false,
-          isError: labelsShown.isError,
-          refetch: () => void labelsShown.refetch(),
-        }
-      : {
-          items: valuesShown.data?.values,
-          truncated: valuesShown.data?.truncated ?? false,
-          isError: valuesShown.isError,
-          refetch: () => void valuesShown.refetch(),
-        }
-  const rightTruncated =
-    (label === null
-      ? labelsBase.data?.truncated
-      : valuesBase.data?.truncated) ?? false
-  const narrowing = enabled && rightTruncated
+  const names = useScopedNames(datasourceUid, scope, label, rightSearch)
+  const narrowing = scope !== null && names.manyInScope
   const searchTarget = narrowing
     ? label === null
       ? "labels"
@@ -240,33 +274,15 @@ function BrowserBody({
               Select a metric to see its labels.
             </p>
           ) : (
-            <>
-              <ul
-                aria-label={label === null ? "Labels" : "Values"}
-                className={listClass}
-              >
-                <ListState
-                  items={right.items}
-                  isError={right.isError}
-                  onRetry={right.refetch}
-                  empty={
-                    label === null ? "No labels found." : "No values found."
-                  }
-                />
-                {right.items?.map((item) => (
-                  <NameRow
-                    key={item}
-                    text={item}
-                    onClick={() =>
-                      label === null
-                        ? openLabel(item)
-                        : onInsert(matcherPlan(datasourceType, label, item))
-                    }
-                  />
-                ))}
-              </ul>
-              <TruncatedNote show={right.truncated} />
-            </>
+            <ScopedNames
+              title={label === null ? "Labels" : "Values"}
+              names={names}
+              onPick={(item) =>
+                label === null
+                  ? openLabel(item)
+                  : onInsert(matcherPlan(datasourceType, label, item))
+              }
+            />
           )}
         </div>
       </div>

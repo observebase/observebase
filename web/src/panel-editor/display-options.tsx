@@ -618,12 +618,8 @@ export function DisplayOptions({
   return (
     <div className="flex flex-col gap-3.5">
       <h3 className="pt-1 text-13 font-semibold">Display</h3>
-      {options.map((option, index) => (
-        <OptionControl
-          key={"key" in option ? option.key : index}
-          option={option}
-          controls={controls}
-        />
+      {options.map((option) => (
+        <OptionControl key={option.key} option={option} controls={controls} />
       ))}
     </div>
   )

@@ -731,9 +731,9 @@ function rebaseDisplay(
   latest: EditablePanel,
   type: DisplayPanelType
 ): Fields {
-  const allowed: readonly string[] = displayKeysByType[type] ?? []
+  const allowed = new Set<string>(displayKeysByType[type] ?? [])
   const theirs = Object.fromEntries(
-    Object.entries(displayOf(latest)).filter(([key]) => allowed.includes(key))
+    Object.entries(displayOf(latest)).filter(([key]) => allowed.has(key))
   )
   const yours = displayOf(draft)
   return withKeysOf(theirs, yours, changedKeys(displayOf(base), yours))

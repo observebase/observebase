@@ -107,7 +107,7 @@ export function UnitSelect({
   const selectId = useId()
   const textId = useId()
   const [pending, setPending] = useState<CustomUnitKind | null>(null)
-  const [text, setText] = useState(customText(unit))
+  const [text, setText] = useState(() => customText(unit))
   const [synced, setSynced] = useState(unit)
   if (unit !== synced) {
     setSynced(unit)

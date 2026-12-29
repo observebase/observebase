@@ -13,6 +13,7 @@ import { toast } from "sonner"
 
 import { loadProblemText, problemText } from "@/api/errors"
 import { datasourceKeys } from "@/api/keys"
+import type { components } from "@/api/schema.gen"
 import { useDiscardGuard, type DiscardGuard } from "@/components/discard-guard"
 import { LoadProblem } from "@/components/load-problem"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -174,74 +175,74 @@ type TestOutcome =
     }
   | { kind: "failed"; message: string }
 
-function Editor({
-  target,
-  initial,
-  saved,
-  onClose,
-  trigger,
-  onPickMcp,
-  types,
-  confirmLeave,
-}: Props & {
-  initial: FormValues
-  saved: SavedCredentials
-}) {
-  const formId = useId()
-  const firstInput = useRef<HTMLElement>(null)
-  const mode = target.mode
-  const uid = target.mode === "edit" ? target.uid : ""
-  const [values, setValues] = useState(initial)
-  const [chosenGroups, setChosenGroups] = useState<string[]>()
-  const [problems, setProblems] = useState<Problems>({})
-  const [general, setGeneral] = useState<string[]>([])
-  const [outcome, setOutcome] = useState<TestOutcome | null>(null)
-  const create = useCreateDatasource()
-  const update = useUpdateDatasource(uid)
-  const test = useTestDatasource()
-  const save = mode === "create" ? create : update
-  const GroupPicker =
-    mode === "edit" && values.audience === "admins"
-      ? edition.datasourceUserGroups?.Picker
-      : undefined
-  const userGroups = GroupPicker === undefined ? undefined : chosenGroups
-  const busy = save.isPending || test.isPending
-  const feedback = useRef<HTMLDivElement>(null)
+function testOutcomeOf(
+  result: components["schemas"]["DatasourceTestResult"]
+): TestOutcome {
+  if (result.healthy) return { kind: "healthy" }
+  return {
+    kind: "unhealthy",
+    message: result.message ?? "The datasource did not answer.",
+    detail: result.detail,
+    advice: failureAdvice(result.failure_kind, result.message),
+  }
+}
+
+function useListedLabel(uid: string, name: string): string {
   const listed =
     useQueryClient().getQueryData<{ datasources: DatasourceStatus[] }>(
       datasourceKeys.list()
     )?.datasources ?? []
-  const label = rowLabel(
-    { uid, name: initial.name === "" ? uid : initial.name },
-    listed
-  )
-  const guard = useDiscardGuard({
-    unsaved: !deepEqual(values, initial) || userGroups !== undefined,
-    title:
-      mode === "create"
-        ? "Discard this datasource?"
-        : `Discard changes to ${label}?`,
-  })
-  const { confirm } = guard
-  useImperativeHandle(confirmLeave, () => confirm, [confirm])
-  const close = () => confirm(onClose)
+  return rowLabel({ uid, name: name === "" ? uid : name }, listed)
+}
 
-  function change(next: Partial<FormValues>) {
+function editorWords(mode: Target["mode"], label: string) {
+  return mode === "create"
+    ? {
+        title: "Add a source",
+        submit: "Add datasource",
+        discard: "Discard this datasource?",
+      }
+    : {
+        title: `Edit ${label}`,
+        submit: "Save changes",
+        discard: `Discard changes to ${label}?`,
+      }
+}
+
+function saveFailureOf(error: Error | null): {
+  refusal: DatasourceError | null
+  saveError: string | null
+} {
+  if (error === null) return { refusal: null, saveError: null }
+  if (error instanceof DatasourceError && error.code === "restricted_content") {
+    return { refusal: error, saveError: null }
+  }
+  return { refusal: null, saveError: problemText(error, saveProblems) }
+}
+
+function useCheckedValues(
+  initial: FormValues,
+  mode: Target["mode"],
+  formId: string
+) {
+  const [values, setValues] = useState(initial)
+  const [problems, setProblems] = useState<Problems>({})
+  const [general, setGeneral] = useState<string[]>([])
+
+  function edit(next: Partial<FormValues>) {
     const merged = { ...values, ...next }
     setValues(merged)
     setProblems((current) =>
       recheckProblems(current, Object.keys(next), merged, mode)
     )
-    setOutcome(null)
-    if (next.audience !== undefined) save.reset()
   }
 
-  function showServerProblem(error: unknown, type: FormValues["type"]) {
+  function showServerProblem(error: unknown) {
     if (
       error instanceof DatasourceError &&
       error.code === "invalid_datasource"
     ) {
-      const split = splitProblems(error.fields, type, mode)
+      const split = splitProblems(error.fields, values.type, mode)
       setProblems(split.inline)
       setGeneral(split.general)
       return
@@ -260,6 +261,56 @@ function Editor({
     return valid
   }
 
+  return { values, problems, general, edit, check, showServerProblem }
+}
+
+function Editor({
+  target,
+  initial,
+  saved,
+  onClose,
+  trigger,
+  onPickMcp,
+  types,
+  confirmLeave,
+}: Props & {
+  initial: FormValues
+  saved: SavedCredentials
+}) {
+  const formId = useId()
+  const firstInput = useRef<HTMLElement>(null)
+  const mode = target.mode
+  const uid = target.mode === "edit" ? target.uid : ""
+  const { values, problems, general, edit, check, showServerProblem } =
+    useCheckedValues(initial, mode, formId)
+  const [chosenGroups, setChosenGroups] = useState<string[]>()
+  const [outcome, setOutcome] = useState<TestOutcome | null>(null)
+  const create = useCreateDatasource()
+  const update = useUpdateDatasource(uid)
+  const test = useTestDatasource()
+  const save = mode === "create" ? create : update
+  const GroupPicker =
+    mode === "edit" && values.audience === "admins"
+      ? edition.datasourceUserGroups?.Picker
+      : undefined
+  const userGroups = GroupPicker === undefined ? undefined : chosenGroups
+  const busy = save.isPending || test.isPending
+  const label = useListedLabel(uid, initial.name)
+  const words = editorWords(mode, label)
+  const guard = useDiscardGuard({
+    unsaved: !deepEqual(values, initial) || userGroups !== undefined,
+    title: words.discard,
+  })
+  const { confirm } = guard
+  useImperativeHandle(confirmLeave, () => confirm, [confirm])
+  const close = () => confirm(onClose)
+
+  function change(next: Partial<FormValues>) {
+    edit(next)
+    setOutcome(null)
+    if (next.audience !== undefined) save.reset()
+  }
+
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !check()) return
@@ -273,7 +324,7 @@ function Editor({
         )
         guard.leave(onClose)
       },
-      onError: (error: Error) => showServerProblem(error, values.type),
+      onError: (error: Error) => showServerProblem(error),
     }
     if (mode === "create") create.mutate(draft, done)
     else update.mutate({ draft, userGroups }, done)
@@ -288,19 +339,9 @@ function Editor({
         base: mode === "edit" ? uid : undefined,
       },
       {
-        onSuccess: (result) =>
-          setOutcome(
-            result.healthy
-              ? { kind: "healthy" }
-              : {
-                  kind: "unhealthy",
-                  message: result.message ?? "The datasource did not answer.",
-                  detail: result.detail,
-                  advice: failureAdvice(result.failure_kind, result.message),
-                }
-          ),
+        onSuccess: (result) => setOutcome(testOutcomeOf(result)),
         onError: (error) => {
-          showServerProblem(error, values.type)
+          showServerProblem(error)
           setOutcome({
             kind: "failed",
             message: problemText(error, saveProblems),
@@ -310,68 +351,25 @@ function Editor({
     )
   }
 
-  const refusal =
-    save.error instanceof DatasourceError &&
-    save.error.code === "restricted_content"
-      ? save.error
-      : null
-  const saveError =
-    save.isError && refusal === null
-      ? problemText(save.error, saveProblems)
-      : null
-  const hasFeedback =
-    outcome !== null ||
-    refusal !== null ||
-    saveError !== null ||
-    general.length > 0
-
-  useEffect(() => {
-    const shown: Partial<HTMLDivElement> | null = feedback.current
-    if (hasFeedback) shown?.scrollIntoView?.({ block: "nearest" })
-  }, [hasFeedback, outcome, saveError, refusal, general])
+  const { refusal, saveError } = saveFailureOf(save.error)
 
   return (
     <SidePanel
-      title={mode === "create" ? "Add a source" : `Edit ${label}`}
-      panelKey={panelKeyOf(mode === "edit" ? uid : "")}
+      title={words.title}
+      panelKey={panelKeyOf(uid)}
       onClose={close}
       closeDisabled={save.isPending}
       initialFocus={firstInput}
       trigger={trigger}
       footer={
-        <>
-          <Button
-            type="submit"
-            form={formId}
-            disabled={busy}
-            aria-busy={save.isPending}
-          >
-            {save.isPending ? (
-              <LoaderCircleIcon
-                aria-hidden="true"
-                className="motion-safe:animate-spin"
-              />
-            ) : null}
-            {mode === "create" ? "Add datasource" : "Save changes"}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy}
-            aria-busy={test.isPending}
-            onClick={runTest}
-          >
-            {test.isPending ? (
-              <LoaderCircleIcon
-                aria-hidden="true"
-                className="motion-safe:animate-spin"
-              />
-            ) : null}
-            Test connection
-          </Button>
-          <Button variant="outline" onClick={close} disabled={save.isPending}>
-            Cancel
-          </Button>
-        </>
+        <EditorActions
+          formId={formId}
+          submitLabel={words.submit}
+          saving={save.isPending}
+          testing={test.isPending}
+          onTest={runTest}
+          onCancel={close}
+        />
       }
     >
       <form
@@ -399,29 +397,110 @@ function Editor({
           }
           {...(types === undefined ? {} : { types })}
         />
-        <div ref={feedback} aria-live="polite" className="flex flex-col gap-2">
-          {outcome === null ? null : <TestResult outcome={outcome} />}
-          {refusal === null ? null : <RestrictedHolders error={refusal} />}
-          {saveError === null ? null : (
-            <Alert variant="destructive">
-              <AlertDescription>{saveError}</AlertDescription>
-            </Alert>
-          )}
-          {general.length === 0 ? null : (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <ul className="list-disc pl-4">
-                  {general.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-        </div>
+        <Feedback
+          outcome={outcome}
+          refusal={refusal}
+          saveError={saveError}
+          general={general}
+        />
       </form>
       {guard.dialog}
     </SidePanel>
+  )
+}
+
+function EditorActions({
+  formId,
+  submitLabel,
+  saving,
+  testing,
+  onTest,
+  onCancel,
+}: {
+  formId: string
+  submitLabel: string
+  saving: boolean
+  testing: boolean
+  onTest: () => void
+  onCancel: () => void
+}) {
+  const busy = saving || testing
+  return (
+    <>
+      <Button type="submit" form={formId} disabled={busy} aria-busy={saving}>
+        {saving ? (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="motion-safe:animate-spin"
+          />
+        ) : null}
+        {submitLabel}
+      </Button>
+      <Button
+        variant="outline"
+        disabled={busy}
+        aria-busy={testing}
+        onClick={onTest}
+      >
+        {testing ? (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="motion-safe:animate-spin"
+          />
+        ) : null}
+        Test connection
+      </Button>
+      <Button variant="outline" onClick={onCancel} disabled={saving}>
+        Cancel
+      </Button>
+    </>
+  )
+}
+
+function Feedback({
+  outcome,
+  refusal,
+  saveError,
+  general,
+}: {
+  outcome: TestOutcome | null
+  refusal: DatasourceError | null
+  saveError: string | null
+  general: readonly string[]
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const hasFeedback =
+    outcome !== null ||
+    refusal !== null ||
+    saveError !== null ||
+    general.length > 0
+
+  useEffect(() => {
+    const shown: Partial<HTMLDivElement> | null = box.current
+    if (hasFeedback) shown?.scrollIntoView?.({ block: "nearest" })
+  }, [hasFeedback, outcome, saveError, refusal, general])
+
+  return (
+    <div ref={box} aria-live="polite" className="flex flex-col gap-2">
+      {outcome === null ? null : <TestResult outcome={outcome} />}
+      {refusal === null ? null : <RestrictedHolders error={refusal} />}
+      {saveError === null ? null : (
+        <Alert variant="destructive">
+          <AlertDescription>{saveError}</AlertDescription>
+        </Alert>
+      )}
+      {general.length === 0 ? null : (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <ul className="list-disc pl-4">
+              {general.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
   )
 }
 

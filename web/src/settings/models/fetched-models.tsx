@@ -37,6 +37,8 @@ export function FetchedModels({ target, list, typed }: Props) {
     )
   }
 
+  const typedIds = new Set(typed)
+
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <p className="text-xs text-muted-foreground" id={headingId}>
@@ -67,7 +69,7 @@ export function FetchedModels({ target, list, typed }: Props) {
               id={model.id}
               label={model.label}
               shown={!model.hidden}
-              always={typed.includes(model.id)}
+              always={typedIds.has(model.id)}
               disabled={setHidden.isPending}
               onChange={(shown) => toggle(model.id, model.label, shown)}
             />

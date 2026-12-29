@@ -28,9 +28,9 @@ export function levelsParam(shown: ShownLevels): string | undefined {
 }
 
 export function hiddenLevels(shown: ShownLevels): ReadonlySet<LogLevelKind> {
-  return shown === undefined
-    ? new Set()
-    : new Set(volumeKinds.filter((kind) => !shown.includes(kind)))
+  if (shown === undefined) return new Set()
+  const shownKinds = new Set(shown)
+  return new Set(volumeKinds.filter((kind) => !shownKinds.has(kind)))
 }
 
 export function pickLevel(

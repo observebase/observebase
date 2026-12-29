@@ -39,10 +39,12 @@ export function FieldsMenu({
   const [filter, setFilter] = useState("")
   const listed = useMemo(() => {
     const needle = filter.trim().toLowerCase()
-    return [...names, ...chosen.filter((name) => !names.includes(name))].filter(
+    const known = new Set(names)
+    return [...names, ...chosen.filter((name) => !known.has(name))].filter(
       (name) => name.toLowerCase().includes(needle)
     )
   }, [names, chosen, filter])
+  const chosenNames = new Set(chosen)
   const full = chosen.length >= maxColumns
 
   return (
@@ -91,7 +93,7 @@ export function FieldsMenu({
             className="flex max-h-64 flex-col gap-1 overflow-auto text-13"
           >
             {listed.map((name) => {
-              const checked = chosen.includes(name)
+              const checked = chosenNames.has(name)
               return (
                 <li key={name}>
                   <label className="flex items-center gap-2 font-mono text-xs break-all">

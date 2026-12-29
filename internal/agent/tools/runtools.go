@@ -297,7 +297,7 @@ var webActions = map[string]string{
 	nameRenameFolder:         "Rename on the folder's menu",
 	nameSaveSearch:           "Save search on the search page",
 	nameUpdateSavedSearch:    "editing the saved search",
-	nameSuggestKnowledge:     "New entry on the Knowledge page",
+	nameSuggestKnowledge:     "New entry on the Knowledge Base page",
 	nameDiscardProposal:      "Discard on the proposal",
 	nameSetInboxItemDone:     "Done in the inbox",
 	nameRequestCommentAccess: "Request access on the page",

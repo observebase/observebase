@@ -43,7 +43,7 @@ export function KnowledgeNotFound({ what }: { what: string }) {
           to="/knowledge"
           className={cn(buttonVariants({ variant: "outline" }))}
         >
-          Back to Knowledge
+          Back to Knowledge Base
         </Link>
       }
     />

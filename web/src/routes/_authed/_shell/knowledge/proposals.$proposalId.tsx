@@ -6,7 +6,10 @@ export const Route = createFileRoute(
   "/_authed/_shell/knowledge/proposals/$proposalId"
 )({
   staticData: {
-    crumbs: [{ label: "Knowledge", to: "/knowledge" }, { label: "Suggestion" }],
+    crumbs: [
+      { label: "Knowledge Base", to: "/knowledge" },
+      { label: "Suggestion" },
+    ],
     pageTitle: true,
   },
   component: KnowledgeProposalRoute,

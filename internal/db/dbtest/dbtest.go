@@ -31,6 +31,8 @@ const (
 	setupTimeout = 2 * time.Minute
 )
 
+var withoutCrashSafety = []string{"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"}
+
 var (
 	postgres *tcpostgres.PostgresContainer
 	baseURL  string
@@ -110,6 +112,7 @@ func runPostgres(ctx context.Context) (*tcpostgres.PostgresContainer, error) {
 			tcpostgres.WithPassword("observebase"),
 			tcpostgres.BasicWaitStrategies(),
 			testcontainers.WithCmdArgs("-c", "max_connections=400"),
+			testcontainers.WithCmdArgs(withoutCrashSafety...),
 		)
 	})
 }

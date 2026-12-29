@@ -1,6 +1,6 @@
 # Web app
 
-Run `bun run dev` for a server on port 5173 that proxies to port 8080, and `bun run typecheck`, `bun run lint` and `bun run test` to check a change.
+Run `bun run dev` for a server on port 5173 that proxies to port 8080, and `bun run typecheck`, `bun run lint`, `bun run doctor` and `bun run test` to check a change.
 [DESIGN.md](DESIGN.md) describes colors, type, spacing and motion; follow it for every change to the interface.
 
 - Import `@/edition` and `@/routeTree.gen` by these names, never by a relative path, or the Enterprise build can't replace them.

@@ -168,6 +168,7 @@ if [[ "$half" != go ]] && touches '^(web|spec|api)/'; then
     if ((${#code[@]})); then
       check web-lint in_dir web bunx eslint --max-warnings 0 --no-warn-ignored "${code[@]}"
       check web-unused in_dir web bun run knip
+      check web-doctor in_dir web bun run doctor
     fi
   fi
 fi

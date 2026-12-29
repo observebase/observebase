@@ -1,12 +1,16 @@
 import "@testing-library/jest-dom/vitest"
 import { cleanup } from "@testing-library/react"
-import { afterEach } from "vitest"
+import { afterEach, vi } from "vitest"
 
 import { loadApiSchemas } from "@/api/schemas"
 import { useRevisionsAsked } from "@/conversation/revisions-asked"
 
 import { FakeEventSource } from "./fake-event-source"
 import { VisibleObserver } from "./visible-observer"
+
+vi.mock("@/message-field/load-rich-field", () => ({
+  loadRichField: () => new Promise(() => undefined),
+}))
 
 await loadApiSchemas()
 

@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react"
+import { useEffect, useId, useState, type ReactNode } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 
 import { ContextChips, type ContextChip } from "@/chat/context-chips"
@@ -26,6 +19,8 @@ import { useServerOffers } from "@/api/me"
 import { useAgentInfo } from "@/observebase/queries"
 import { StopRequestButton } from "@/observebase/request-actions"
 import { PromptPicker } from "@/prompts/prompt-picker"
+import { MessageField } from "@/message-field/message-field"
+import type { FieldKeyEvent } from "@/message-field/text-field"
 import { observebaseAgentMark, type AuthorMarkModel } from "@/lib/author"
 import { usePromptPicker } from "@/prompts/use-prompt-picker"
 
@@ -35,7 +30,6 @@ import {
   composerFullTextClass,
   composerMentionClass,
   composerRoundButtonClass,
-  composerTextareaClass,
   ModelControl,
   RecipientLine,
   SignalKindChip,
@@ -44,7 +38,6 @@ import { CommentContext, CommentFooter } from "./comment-box"
 import { DeliveryNote } from "./delivery-note"
 import { ResponderPicker } from "./responder-menu"
 import { ThingPicker } from "./thing-picker"
-import { followScroll, TokenMirror } from "./token-mirror"
 import {
   chipsWithTime,
   contextSummary,
@@ -136,10 +129,7 @@ function sendLabel(
   return `Send and ask ${model.recipient}`
 }
 
-function cancelsHold(
-  model: ComposerModel,
-  event: KeyboardEvent<HTMLTextAreaElement>
-): boolean {
+function cancelsHold(model: ComposerModel, event: FieldKeyEvent): boolean {
   if (event.key !== "Escape" || !model.holding) return false
   event.preventDefault()
   model.cancelHold()
@@ -149,10 +139,10 @@ function cancelsHold(
 function useKeyDown(
   model: ComposerModel,
   send: () => void,
-  extra: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean
+  extra: (event: FieldKeyEvent) => boolean
 ) {
   const coarse = useCoarsePointer()
-  return (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  return (event: FieldKeyEvent) => {
     if (extra(event)) return
     if (
       (isModEnter(event) && !event.nativeEvent.isComposing) ||
@@ -178,14 +168,12 @@ function useKeyDown(
   }
 }
 
-function deletesToken(
-  model: ComposerModel,
-  event: KeyboardEvent<HTMLTextAreaElement>
-): boolean {
+function deletesToken(model: ComposerModel, event: FieldKeyEvent): boolean {
   if (event.key !== "Backspace" && event.key !== "Delete") return false
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
     return false
-  const element = event.currentTarget
+  const element = model.field.current
+  if (element === null) return false
   const span = spanToRemove(
     [...model.tokens, ...model.mentions],
     { start: element.selectionStart, end: element.selectionEnd },
@@ -425,7 +413,6 @@ function ComposerBox({
   const hintId = useId()
   const counterId = useId()
   const contextId = useId()
-  const mirror = useRef<HTMLDivElement | null>(null)
   const [caret, setCaret] = useState<number | null>(null)
   const [timeOpen, setTimeOpen] = useState(false)
   const tokenPicker = useThingPicker({
@@ -467,14 +454,7 @@ function ComposerBox({
       deletesToken(model, event)
   )
   const counter = promptCounter(model.wire)
-
-  useEffect(() => {
-    if (!autoFocus) return
-    const element = field.current
-    if (element === null) return
-    element.focus()
-    element.setSelectionRange(element.value.length, element.value.length)
-  }, [autoFocus, field])
+  const marks = marksOf(model)
   useSlashFocus(model, full)
 
   const { time } = model
@@ -538,54 +518,6 @@ function ComposerBox({
       <ContextChips chips={allChips} />
     </div>
   ) : null
-  const fieldText = composerFullTextClass
-  const textarea = (
-    <textarea
-      ref={field}
-      aria-label={label}
-      value={model.text}
-      rows={full && !narrow ? rows : 1}
-      placeholder={
-        model.answering
-          ? placeholder
-          : (model.messagePlaceholder ?? placeholder)
-      }
-      readOnly={model.pending}
-      disabled={unavailable}
-      aria-invalid={
-        model.failure?.invalid === true || counter?.over === true || undefined
-      }
-      aria-describedby={describedBy}
-      {...(tokenPicker.open
-        ? tokenPicker.textareaAttributes
-        : picker.textareaAttributes)}
-      enterKeyHint={coarse ? "enter" : "send"}
-      className={cn(
-        composerTextareaClass,
-        fieldText,
-        full ? "max-h-60" : "max-h-64",
-        fill && "h-full max-h-none"
-      )}
-      onChange={(event) => {
-        model.setText(event.target.value, event.target.selectionStart)
-        picker.onValueChange(event.target.value)
-        setCaret(event.target.selectionEnd)
-      }}
-      onSelect={(event) => setCaret(event.currentTarget.selectionEnd)}
-      onScroll={(event) => followScroll(mirror.current, event.currentTarget)}
-      onClick={(event) => {
-        if (model.browsingHistory) model.stopBrowsing()
-        const at = event.currentTarget.selectionStart
-        const { time } = model
-        if (time !== null && at > time.start && at < time.end) setTimeOpen(true)
-      }}
-      onBlur={() => {
-        picker.dismiss()
-        setCaret(null)
-      }}
-      onKeyDown={onKeyDown}
-    />
-  )
   const mentionButton = (
     <MentionButton
       agents={model.agents}
@@ -609,14 +541,52 @@ function ComposerBox({
         fill && "flex min-h-0 flex-auto self-stretch"
       )}
     >
-      <TokenMirror
-        mirror={mirror}
+      <MessageField
         field={field}
-        text={model.text}
-        marks={marksOf(model)}
-        className={fieldText}
+        label={label}
+        value={model.text}
+        rows={full && !narrow ? rows : 1}
+        placeholder={
+          model.answering
+            ? placeholder
+            : (model.messagePlaceholder ?? placeholder)
+        }
+        marks={marks}
+        readOnly={model.pending}
+        disabled={unavailable}
+        autoFocus={autoFocus}
+        invalid={model.failure?.invalid === true || counter?.over === true}
+        attributes={{
+          ...(describedBy === undefined
+            ? {}
+            : { "aria-describedby": describedBy }),
+          ...(tokenPicker.open
+            ? tokenPicker.textareaAttributes
+            : picker.textareaAttributes),
+        }}
+        enterKeyHint={coarse ? "enter" : "send"}
+        textClassName={composerFullTextClass}
+        heightClassName={full ? "max-h-60" : "max-h-64"}
+        fill={fill}
+        onChange={(value, at) => {
+          model.setText(value, at)
+          picker.onValueChange(value)
+          setCaret(at)
+        }}
+        onCaret={setCaret}
+        onClick={(at) => {
+          if (model.browsingHistory) model.stopBrowsing()
+          const { time } = model
+          if (time !== null && at > time.start && at < time.end) {
+            setTimeOpen(true)
+          }
+        }}
+        onBlur={() => {
+          picker.dismiss()
+          setCaret(null)
+        }}
+        onKeyDown={onKeyDown}
       />
-      {textarea}
     </div>
   )
 

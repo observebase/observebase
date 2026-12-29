@@ -1,4 +1,5 @@
 import { plainTitle } from "@/comments/plain-title"
+import { plainText } from "@/search/plain-text"
 
 import { isWorking, type ChatMessage } from "./chat-messages"
 import { digestMood, messageKind, type DigestMood } from "./message-model"
@@ -10,7 +11,7 @@ const noThreads: readonly StartedThread[] = []
 export function startedTitle(
   thread: Pick<StartedThread, "title" | "request">
 ): string {
-  return plainTitle(thread.title || thread.request)
+  return plainText(plainTitle(thread.title || thread.request))
 }
 
 export function startedDigest(thread: StartedThread) {

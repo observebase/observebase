@@ -1,6 +1,7 @@
 import { firstLine } from "@/runs/claims-model"
 import type { ThreadWithMessages } from "@/comments/thread-queries"
 import { plainTitle } from "@/comments/plain-title"
+import { plainText } from "@/search/plain-text"
 import { threadDigest } from "@/discussion/thread-digest"
 
 import type { ChatMessage } from "../chat-messages"
@@ -174,12 +175,12 @@ export function discussionThreads(
       {
         id: thread.id,
         otherChatId: null,
-        title: digest?.title ?? plainTitle(first.body),
+        title: digest?.title ?? plainText(plainTitle(first.body)),
         detail:
           question?.questions[0]?.question ??
           (last === undefined
             ? null
-            : `${last.actor.label}: ${plainTitle(last.body)}`),
+            : `${last.actor.label}: ${plainText(plainTitle(last.body))}`),
         at: (last ?? first).created_at,
         state: digest?.state ?? "idle",
         answerable: question?.can_answer === true,

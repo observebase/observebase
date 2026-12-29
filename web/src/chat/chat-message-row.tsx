@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react"
+import { useMemo, useRef, useState, type PointerEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 import {
@@ -14,6 +14,13 @@ import {
 } from "lucide-react"
 
 import { AgentAnswerText } from "@/answers/agent-answer-text"
+import {
+  CommentMarkdown,
+  markerFor,
+  withoutMarkers,
+  type Chip,
+} from "@/comments/comment-markdown"
+import { MentionChip } from "@/comments/message-body"
 import { MessageReactions, ReactButton } from "@/comments/message-reactions"
 import { AuthorMark } from "@/components/author-mark"
 import { BylineName } from "@/components/byline-name"
@@ -105,27 +112,45 @@ function ContextToken({
   )
 }
 
+function textOf(
+  body: string,
+  context: readonly ContextRef[]
+): { markdown: string; chips: Chip[]; unplaced: ContextRef[] } {
+  const { parts, unplaced } = bodyParts(body, context)
+  const chips: Chip[] = []
+  const markdown = parts
+    .map((part) => {
+      if (part.kind === "text") return withoutMarkers(part.text)
+      chips.push({
+        label: part.text,
+        node:
+          part.kind === "mention" ? (
+            <MentionChip name={part.text.slice(1)} kind="" />
+          ) : (
+            <ContextToken text={part.text} kind={part.ref.kind} />
+          ),
+      })
+      return markerFor(chips.length - 1)
+    })
+    .join("")
+  return { markdown, chips, unplaced }
+}
+
 function MessageBodyText({ message }: { message: ChatMessage }) {
-  const { parts, unplaced } = bodyParts(message.body, message.context)
+  const { body, context } = message
+  const { markdown, chips, unplaced } = useMemo(
+    () => textOf(body, context),
+    [body, context]
+  )
   const tokens = unplaced.filter((ref) => ref.kind !== "time_range")
   return (
     <>
-      <div className="text-sm leading-[1.55] wrap-anywhere whitespace-pre-wrap">
-        {parts.map((part, index) =>
-          part.kind === "text" ? (
-            <span key={index}>{part.text}</span>
-          ) : part.kind === "mention" ? (
-            <span
-              key={index}
-              data-mention=""
-              className="rounded-chip bg-primary-container px-[3px] font-semibold text-on-primary-container"
-            >
-              {part.text}
-            </span>
-          ) : (
-            <ContextToken key={index} text={part.text} kind={part.ref.kind} />
-          )
-        )}
+      <div className="text-sm leading-[1.55]">
+        <CommentMarkdown
+          markdown={markdown}
+          chips={chips}
+          showsAddresses={message.actor.kind !== "user"}
+        />
       </div>
       {tokens.length === 0 ? null : (
         <ul

@@ -2,6 +2,7 @@ import { Link, useRouteContext } from "@tanstack/react-router"
 
 import { isOwnMessage } from "@/chat/message-model"
 import { tookText } from "@/chat/turn-model"
+import { MessageBody, noMentions } from "@/comments/message-body"
 import { versionChangesSearch } from "@/history/search"
 import { markOfAuthor } from "@/lib/author"
 import { privateChatText, runWords } from "@/observebase/run-words"
@@ -98,7 +99,16 @@ export function RequestEntry({
       {took !== undefined ? <MetaState>Took {took}</MetaState> : null}
     </EntryMeta>
   )
-  const body = <EntryBody>{runWords(request) ?? privateChatText}</EntryBody>
+  const body = (
+    <EntryBody className="whitespace-normal">
+      <MessageBody
+        body={runWords(request) ?? privateChatText}
+        mentions={noMentions}
+        markdown
+        showsAddresses={request.origin === "mcp"}
+      />
+    </EntryBody>
+  )
   const requester = { ...request.requested_by, run_id: null, agent: null }
 
   if (request.origin !== "mcp" && isOwnMessage(requester, principal.id)) {

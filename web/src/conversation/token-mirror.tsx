@@ -1,10 +1,11 @@
 import { useLayoutEffect, type RefObject } from "react"
 
 import { cn } from "@/lib/utils"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 import { segmentsOf, type Mark, type MarkKind } from "./tokens"
 
-const markClass: Record<MarkKind, string> = {
+export const markClass: Record<MarkKind, string> = {
   thing: "rounded-chip bg-primary-container",
   mention: "rounded-chip bg-primary-container",
   unreadable: "rounded-chip bg-status-warning-container",
@@ -29,7 +30,7 @@ export function TokenMirror({
   marks: readonly Mark[]
   className: string
   mirror: RefObject<HTMLDivElement | null>
-  field: RefObject<HTMLTextAreaElement | null>
+  field: TextFieldRef
 }) {
   const shown = marks.length > 0
   useLayoutEffect(() => {

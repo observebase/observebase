@@ -1,5 +1,6 @@
-import { useEffect, type RefObject } from "react"
+import { useEffect } from "react"
 import { create } from "zustand"
+import type { TextFieldRef } from "@/message-field/text-field"
 
 const useReplyFocus = create<{ threadId: string | null }>()(() => ({
   threadId: null,
@@ -9,10 +10,7 @@ export function focusReplyIn(threadId: string): void {
   useReplyFocus.setState({ threadId })
 }
 
-export function useFocusReply(
-  threadId: string,
-  field: RefObject<HTMLTextAreaElement | null>
-): void {
+export function useFocusReply(threadId: string, field: TextFieldRef): void {
   const wanted = useReplyFocus((state) => state.threadId === threadId)
   useEffect(() => {
     if (!wanted) return

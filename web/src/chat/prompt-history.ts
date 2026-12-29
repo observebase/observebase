@@ -1,8 +1,9 @@
-import { useState, useSyncExternalStore, type KeyboardEvent } from "react"
+import { useState, useSyncExternalStore } from "react"
 import * as z from "zod/mini"
 
 import { parseJson } from "@/lib/parse"
 import { scopedKey } from "@/lib/scoped-storage"
+import type { FieldKeyEvent } from "@/message-field/text-field"
 
 export type HistoryList = "prompts" | "comments"
 
@@ -143,7 +144,7 @@ export function useRecall(
   const [cursor, setCursor] = useState(freshCursor)
   const browsing = cursor.index !== -1
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
+  function onKeyDown(event: FieldKeyEvent): boolean {
     const direction = historyStep(event, text === "", browsing)
     if (direction === null) return false
     const step = stepHistory(entries, cursor, direction, text)

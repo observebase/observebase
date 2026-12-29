@@ -1,5 +1,6 @@
 import { useId, useState } from "react"
 
+import { MessageBody, noMentions } from "@/comments/message-body"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -33,15 +34,17 @@ export function ThreadTask({
       <p className="text-xs text-muted-foreground">
         Task from {message.actor.label}
       </p>
-      <p
+      <div
         id={bodyId}
-        className={cn(
-          "leading-relaxed wrap-anywhere whitespace-pre-wrap",
-          !shown && "line-clamp-3"
-        )}
+        className={cn("w-full leading-relaxed", !shown && "line-clamp-3")}
       >
-        {message.body}
-      </p>
+        <MessageBody
+          body={message.body}
+          mentions={noMentions}
+          markdown
+          showsAddresses={message.actor.kind !== "user"}
+        />
+      </div>
       <Button
         type="button"
         variant="ghost"

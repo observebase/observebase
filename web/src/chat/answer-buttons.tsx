@@ -81,6 +81,14 @@ function useRevisedDashboard(
     : null
 }
 
+function isOwn(request: ObservebaseRequest, userId: string): boolean {
+  return request.requested_by.id === userId && !request.read_only
+}
+
+function hasEvidence(finding: Answer | null): boolean {
+  return finding !== null && finding.evidence.length > 0
+}
+
 export function AnswerButtons({
   finding,
   request,
@@ -91,10 +99,7 @@ export function AnswerButtons({
   at: AnswerPlace
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
-  const own =
-    request !== undefined &&
-    request.requested_by.id === principal.id &&
-    !request.read_only
+  const own = request !== undefined && isOwn(request, principal.id)
   const saved = request === undefined ? null : savedDashboardOf(request)
   const onSaved = useOnDashboard(saved ?? "")
   const requestId = request?.id ?? finding?.agent_request_id ?? null
@@ -106,9 +111,8 @@ export function AnswerButtons({
     observationId: finding?.observation_id ?? null,
     discussedId: at.subject?.kind === "observation" ? at.subject.id : null,
     canSave:
-      finding !== null &&
-      finding.evidence.length > 0 &&
       requestId !== null &&
+      hasEvidence(finding) &&
       (at.canSave ??
         (request !== undefined && maySaveAnswer(request, principal))),
   })

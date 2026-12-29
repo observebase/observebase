@@ -1,5 +1,5 @@
 import { threadStatusChange } from "@/comments/thread-status"
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useRef, useState, type Ref } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 import {
   CheckIcon,
@@ -119,6 +119,145 @@ function MessageRow({
   )
 }
 
+type ShownStatus = ReturnType<typeof threadStatus>
+
+function StatusWords({ status }: { status: ShownStatus }) {
+  if (status.kind === "resolved") return <ResolvedState text={status.text} />
+  return status.text === null ? null : <MetaState>{status.text}</MetaState>
+}
+
+function StatusAction({
+  ref,
+  reopens,
+  pending,
+  onClick,
+}: {
+  ref: Ref<HTMLButtonElement>
+  reopens: boolean
+  pending: boolean
+  onClick: () => void
+}) {
+  return (
+    <EntryAction
+      ref={ref}
+      icon={
+        reopens ? (
+          <RotateCcwIcon aria-hidden="true" />
+        ) : (
+          <CheckIcon aria-hidden="true" />
+        )
+      }
+      aria-disabled={pending || undefined}
+      aria-busy={pending || undefined}
+      onClick={onClick}
+    >
+      {reopens ? "Reopen" : "Resolve"}
+    </EntryAction>
+  )
+}
+
+function ThreadFooter({
+  thread,
+  target,
+  status,
+  replies,
+  folded,
+  onExpandedChange,
+  onReplyHere,
+}: {
+  thread: ThreadWithMessages["thread"]
+  target: string
+  status: ShownStatus
+  replies: number
+  folded: boolean
+  onExpandedChange: (expanded: boolean) => void
+  onReplyHere: () => void
+}) {
+  const replyButton = useRef<HTMLButtonElement>(null)
+  const statusButton = useRef<HTMLButtonElement | null>(null)
+  const toggleButton = useRef<HTMLButtonElement>(null)
+  const setStatus = useSetThreadStatus(target)
+  const statusChange = threadStatusChange(thread)
+  const canReopen = statusChange === "open"
+
+  const statusRef = useCallback((node: HTMLButtonElement | null) => {
+    statusButton.current = node
+    if (node === null) return
+    return () => {
+      statusButton.current = null
+      if (document.activeElement === node) replyButton.current?.focus()
+    }
+  }, [])
+
+  function replyHere() {
+    if (folded) onExpandedChange(true)
+    onReplyHere()
+  }
+
+  function toggleStatus() {
+    if (setStatus.isPending) return
+    const status = canReopen ? "open" : "resolved"
+    setStatus.mutate(
+      { threadId: thread.id, status },
+      {
+        onSuccess: () => {
+          if (status === "open") {
+            onExpandedChange(true)
+            return
+          }
+          const focusedOnStatus =
+            document.activeElement !== null &&
+            document.activeElement === statusButton.current
+          onExpandedChange(false)
+          if (focusedOnStatus) toggleButton.current?.focus()
+        },
+      }
+    )
+  }
+
+  return (
+    <EntryMeta>
+      <StatusWords status={status} />
+      {folded && replies > 0 ? <span>{replyCountText(replies)}</span> : null}
+      <span className="flex flex-wrap items-center gap-0.5">
+        {thread.allowed_actions.includes("reply") ? (
+          <EntryAction
+            ref={replyButton}
+            icon={<ReplyIcon aria-hidden="true" />}
+            onClick={replyHere}
+          >
+            Reply
+          </EntryAction>
+        ) : null}
+        {statusChange === "resolved" || canReopen ? (
+          <StatusAction
+            ref={statusRef}
+            reopens={canReopen}
+            pending={setStatus.isPending}
+            onClick={toggleStatus}
+          />
+        ) : null}
+        {thread.status === "resolved" ? (
+          <EntryAction
+            ref={toggleButton}
+            icon={
+              folded ? (
+                <ChevronDownIcon aria-hidden="true" />
+              ) : (
+                <ChevronUpIcon aria-hidden="true" />
+              )
+            }
+            aria-expanded={!folded}
+            onClick={() => onExpandedChange(folded)}
+          >
+            {folded ? "Show thread" : "Hide thread"}
+          </EntryAction>
+        ) : null}
+      </span>
+    </EntryMeta>
+  )
+}
+
 type Props = {
   entry: ThreadWithMessages
   target: string
@@ -144,32 +283,13 @@ export function ThreadView({
   const [firstSeen] = useState(
     () => new Set(messages.map((message) => message.id))
   )
-  const replyButton = useRef<HTMLButtonElement>(null)
-  const statusButton = useRef<HTMLButtonElement | null>(null)
-  const toggleButton = useRef<HTMLButtonElement>(null)
-  const setStatus = useSetThreadStatus(target)
   const markRead = useMarkThreadRead(target)
   const reading = useRef(false)
   const users = threadParticipants(messages.map((message) => message.actor))
-  const allowed = thread.allowed_actions
-  const canReply = allowed.includes("reply")
-  const statusChange = threadStatusChange(thread)
-  const canResolve = statusChange === "resolved"
-  const canReopen = statusChange === "open"
-  const resolved = thread.status === "resolved"
-  const folded = resolved && !expanded
+  const folded = thread.status === "resolved" && !expanded
   const panelId = thread.panel_id
   const panel =
     panelId !== null && panelTitle !== null ? { title: panelTitle } : undefined
-
-  const statusRef = useCallback((node: HTMLButtonElement | null) => {
-    statusButton.current = node
-    if (node === null) return
-    return () => {
-      statusButton.current = null
-      if (document.activeElement === node) replyButton.current?.focus()
-    }
-  }, [])
 
   if (root === undefined) return null
 
@@ -183,33 +303,6 @@ export function ThreadView({
     })
   }
 
-  function replyHere() {
-    if (folded) setExpanded(true)
-    onReplyHere()
-  }
-
-  function toggleStatus() {
-    if (setStatus.isPending) return
-    const status = canReopen ? "open" : "resolved"
-    setStatus.mutate(
-      { threadId: thread.id, status },
-      {
-        onSuccess: () => {
-          if (status === "open") {
-            setExpanded(true)
-            return
-          }
-          const focusedOnStatus =
-            document.activeElement !== null &&
-            document.activeElement === statusButton.current
-          setExpanded(false)
-          if (focusedOnStatus) toggleButton.current?.focus()
-        },
-      }
-    )
-  }
-
-  const status = threadStatus(thread, gate, clientName)
   const pending = unansweredRun(root, messages)
 
   const text = (
@@ -244,60 +337,15 @@ export function ThreadView({
           </ol>
         </Fold>
       )}
-      <EntryMeta>
-        {status.kind === "resolved" ? (
-          <ResolvedState text={status.text} />
-        ) : status.text === null ? null : (
-          <MetaState>{status.text}</MetaState>
-        )}
-        {folded && replies.length > 0 ? (
-          <span>{replyCountText(replies.length)}</span>
-        ) : null}
-        <span className="flex flex-wrap items-center gap-0.5">
-          {canReply ? (
-            <EntryAction
-              ref={replyButton}
-              icon={<ReplyIcon aria-hidden="true" />}
-              onClick={replyHere}
-            >
-              Reply
-            </EntryAction>
-          ) : null}
-          {canResolve || canReopen ? (
-            <EntryAction
-              ref={statusRef}
-              icon={
-                canReopen ? (
-                  <RotateCcwIcon aria-hidden="true" />
-                ) : (
-                  <CheckIcon aria-hidden="true" />
-                )
-              }
-              aria-disabled={setStatus.isPending || undefined}
-              aria-busy={setStatus.isPending || undefined}
-              onClick={toggleStatus}
-            >
-              {canReopen ? "Reopen" : "Resolve"}
-            </EntryAction>
-          ) : null}
-          {resolved ? (
-            <EntryAction
-              ref={toggleButton}
-              icon={
-                folded ? (
-                  <ChevronDownIcon aria-hidden="true" />
-                ) : (
-                  <ChevronUpIcon aria-hidden="true" />
-                )
-              }
-              aria-expanded={!folded}
-              onClick={() => setExpanded(folded)}
-            >
-              {folded ? "Show thread" : "Hide thread"}
-            </EntryAction>
-          ) : null}
-        </span>
-      </EntryMeta>
+      <ThreadFooter
+        thread={thread}
+        target={target}
+        status={threadStatus(thread, gate, clientName)}
+        replies={replies.length}
+        folded={folded}
+        onExpandedChange={setExpanded}
+        onReplyHere={onReplyHere}
+      />
     </>
   )
   const about = {

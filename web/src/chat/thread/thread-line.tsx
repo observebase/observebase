@@ -159,23 +159,17 @@ export type ThreadLineProps = {
   stopAll?: ReactNode
 }
 
-export function ThreadLine({
-  threadId,
+function LineContent({
+  stateId,
   title,
-  label,
   state,
   words,
   open,
-  trigger,
-  runId,
-  note = null,
-  stopAll = null,
-}: ThreadLineProps) {
-  const stateId = useId()
-  const frame = useRef<HTMLDivElement>(null)
-  const [detailed, setDetailed] = useState(false)
+}: Pick<ThreadLineProps, "title" | "state" | "words" | "open"> & {
+  stateId: string
+}) {
   const strong = state === "working" || state === "waiting"
-  const content = (
+  return (
     <>
       <MessageCircleIcon aria-hidden="true" className="size-3.5 flex-none" />
       <span
@@ -199,6 +193,32 @@ export function ThreadLine({
         )}
       </span>
     </>
+  )
+}
+
+export function ThreadLine({
+  threadId,
+  title,
+  label,
+  state,
+  words,
+  open,
+  trigger,
+  runId,
+  note = null,
+  stopAll = null,
+}: ThreadLineProps) {
+  const stateId = useId()
+  const frame = useRef<HTMLDivElement>(null)
+  const [detailed, setDetailed] = useState(false)
+  const content = (
+    <LineContent
+      stateId={stateId}
+      title={title}
+      state={state}
+      words={words}
+      open={open}
+    />
   )
   const lineClass = cn(
     "flex h-[26px] max-w-full min-w-0 items-center gap-1.5 rounded-control px-[7px] text-13",

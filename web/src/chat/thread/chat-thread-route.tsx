@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react"
 import { Outlet, useMatch, useNavigate } from "@tanstack/react-router"
 
 import { ChatHeader } from "@/chat/chat-header"
-import { useFeedKeeper } from "@/lib/feed-place"
+import { useFeedKeeper, type FeedKeeper } from "@/lib/feed-place"
 import { chatLink } from "@/lib/links"
 
 import { ChatPage } from "../chat-page"
@@ -11,11 +11,47 @@ import { RunPanel } from "../run-panel/run-panel"
 import { OpenThread } from "./open-thread"
 import { OpenThreadList } from "./open-thread-list"
 import { useThreadListEndsWith, useThreadListOf } from "./thread-list-store"
-import { useThreadPlacement } from "./thread-placement"
+import { useThreadPlacement, type ThreadPlacement } from "./thread-placement"
 
 export type ThreadViewSearch = { view?: "page" }
 
 const threadRouteId = "/_authed/_shell/_chat/chats/$chatId/t/$threadId"
+
+function threadOwnsPage(
+  at: ThreadPlacement["at"],
+  view: ThreadViewSearch["view"],
+  runOpen: boolean
+): boolean {
+  return at === "phone" || view === "page" || (at === "instead" && !runOpen)
+}
+
+function ChatBehind({
+  chatId,
+  covered,
+  run,
+  ...page
+}: {
+  chatId: string
+  covered: boolean
+  highlight: string | undefined
+  openThreadId: string | undefined
+  place: FeedKeeper
+  run: string | undefined
+}) {
+  return (
+    <>
+      {covered ? null : <ChatHeader key={`header-${chatId}`} chatId={chatId} />}
+      <div className={covered ? "hidden" : "contents"}>
+        <ChatPage
+          key={chatId}
+          chatId={chatId}
+          run={covered ? undefined : run}
+          {...page}
+        />
+      </div>
+    </>
+  )
+}
 
 export function ChatLayout({
   chatId,
@@ -46,28 +82,19 @@ export function ChatLayout({
   const ownsPage =
     (listShown && at !== "beside") ||
     (thread !== undefined &&
-      (at === "phone" ||
-        thread.search.view === "page" ||
-        (run === undefined && at === "instead")))
+      threadOwnsPage(at, thread.search.view, run !== undefined))
   const runShownAsPage = run !== undefined && runPage && at !== "phone"
   return (
     <>
       {ownsPage ? null : (
-        <>
-          {runShownAsPage ? null : (
-            <ChatHeader key={`header-${chatId}`} chatId={chatId} />
-          )}
-          <div className={runShownAsPage ? "hidden" : "contents"}>
-            <ChatPage
-              key={chatId}
-              chatId={chatId}
-              highlight={threadId ?? message}
-              openThreadId={threadId}
-              place={place}
-              run={runShownAsPage ? undefined : run}
-            />
-          </div>
-        </>
+        <ChatBehind
+          chatId={chatId}
+          covered={runShownAsPage}
+          highlight={threadId ?? message}
+          openThreadId={threadId}
+          place={place}
+          run={run}
+        />
       )}
       {runShownAsPage ? (
         <RunPanel key={run} chatId={chatId} runId={run} page />

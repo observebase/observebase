@@ -10,6 +10,7 @@ export function TraceFrame({
   id,
   title = "Run",
   from,
+  threadId = null,
   place,
   stacked = place.beside ? "beside" : "screen",
   description,
@@ -20,6 +21,7 @@ export function TraceFrame({
   id: string
   title?: string
   from: string
+  threadId?: string | null
   place: TracePlacement
   stacked?: "beside" | "screen" | "container"
   description?: string | undefined
@@ -27,15 +29,15 @@ export function TraceFrame({
   onClose: () => void
   children: ReactNode
 }) {
-  useReportTrace(id, place)
+  useReportTrace(id, threadId, place)
   const close = () => {
     onClose()
-    if (place.insteadOfThread) goToTraceLine(id)
+    if (place.insteadOfThread) goToTraceLine(id, threadId)
   }
   const goToSource = () => {
-    const isCovered = traceLineOf(id)?.closest("[hidden]") != null
+    const isCovered = traceLineOf(id, threadId)?.closest("[hidden]") != null
     if (stacked === "screen" || isCovered) onClose()
-    goToTraceLine(id)
+    goToTraceLine(id, threadId)
   }
   return (
     <SidePanel

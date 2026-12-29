@@ -10,12 +10,14 @@ import { useRunBody } from "./use-run-body"
 export function TracePanel({
   runId,
   from,
+  threadId = null,
   place,
   onClose,
   unread,
 }: {
   runId: string
   from: string
+  threadId?: string | null
   place: TracePlacement
   onClose: () => void
   unread?: ReactNode
@@ -25,6 +27,7 @@ export function TracePanel({
     <TraceFrame
       id={runId}
       from={from}
+      threadId={threadId}
       place={place}
       description={description}
       onClose={onClose}
@@ -34,27 +37,29 @@ export function TracePanel({
   )
 }
 
+export type TracedThread = { id: string; title: string }
+
 export function useTracePanel(
   place: TracePlacement,
   owner: string,
   { foldsSidebar = false, hidden = false } = {}
 ): {
-  openTrace: (runId: string, threadTitle?: string) => void
+  openTrace: (runId: string, thread?: TracedThread) => void
   tracePanel: ReactNode
 } {
   const [opened, setOpened] = useState<{
     owner: string
     runId: string
-    from: string
+    thread: TracedThread | undefined
   }>()
   const { held, hold } = useHoldTrace()
   const givesWay = useGivesWayToThread(place)
   const shown =
     held && !hidden && !givesWay && opened?.owner === owner ? opened : undefined
   const openTrace = useCallback(
-    (runId: string, threadTitle?: string) => {
+    (runId: string, thread?: TracedThread) => {
       hold()
-      setOpened({ owner, runId, from: threadTitle ?? "from chat" })
+      setOpened({ owner, runId, thread })
     },
     [owner, hold]
   )
@@ -70,7 +75,8 @@ export function useTracePanel(
         <TracePanel
           key={shown.runId}
           runId={shown.runId}
-          from={shown.from}
+          from={shown.thread?.title ?? "from chat"}
+          threadId={shown.thread?.id ?? null}
           place={place}
           onClose={() => setOpened(undefined)}
         />

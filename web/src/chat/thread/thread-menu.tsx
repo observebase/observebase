@@ -14,6 +14,7 @@ import {
   DropdownMenuShortcut,
 } from "@/components/ui/dropdown-menu"
 
+import { bringThreadForward } from "../run-panel/trace-holder"
 import { useThreadLayout } from "./thread-layout"
 import { PlaceLink, type ThreadPlace } from "./thread-place"
 
@@ -72,6 +73,7 @@ export function ThreadMenu({
           onClick={() => {
             switching = true
             keepFocusThroughPaneSwitch()
+            bringThreadForward()
             setLayout(split ? "same" : "split")
           }}
         >

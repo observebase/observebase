@@ -1,9 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { useSidebarStore } from "@/shell/sidebar-store"
+import { chatMessages } from "@/test/chat-messages"
 import { screenWidth } from "@/test/screen-width"
-import { routes, request } from "@/test/thread-fixtures"
+import { routes, request, root } from "@/test/thread-fixtures"
+import type { SentRequest } from "@/test/signed-in"
 import { problem, renderApp } from "@/test/web-app"
 import { pickAction } from "@/test/menus"
 
@@ -102,6 +104,96 @@ describe("chat with a thread beside it", () => {
       await screen.findByRole("complementary", { name: title })
     ).toBeVisible()
     expect(screen.queryByRole("complementary", { name: /^Run:/ })).toBeNull()
+  })
+
+  it("keeps the thread that was opened last when the window gets too small for both", async () => {
+    vi.stubGlobal("innerWidth", 1728)
+    screenWidth(1728)
+    const { user } = renderApp("/chats/c1?run=r1", {
+      routes: routes(request()),
+    })
+    await screen.findByRole("complementary", { name: /^Run:/ })
+    await user.click(await screen.findByRole("link", { name: /^Open thread:/ }))
+    await screen.findByRole("complementary", { name: title })
+    vi.restoreAllMocks()
+    vi.stubGlobal("innerWidth", 1220)
+    screenWidth(1220)
+    act(() => void window.dispatchEvent(new Event("resize")))
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: /^Run:/ })).toBeNull()
+    )
+    expect(screen.getByRole("complementary", { name: title })).toBeVisible()
+  })
+
+  it("shows the thread when it moves to the chat's place while a trace is open", async () => {
+    vi.stubGlobal("innerWidth", 1728)
+    screenWidth(1728)
+    const { user } = renderApp("/chats/c1/t/m1?run=r1", {
+      routes: routes(request()),
+    })
+    await screen.findByRole("complementary", { name: /^Run:/ })
+    const thread = await screen.findByRole("complementary", { name: title })
+    await pickAction(user, "Open in same pane", "Thread menu", thread)
+    expect(
+      await screen.findByRole("heading", { level: 1, name: title })
+    ).toBeVisible()
+  })
+
+  it("goes from one open run to another", async () => {
+    const run = { ...root(), kind: "run", thread: null }
+    const { user, router } = renderApp("/chats/c1?run=r1", {
+      routes: {
+        ...routes(request()),
+        "GET /runs/r2": { request: request({ id: "r2" }) },
+        "GET /chats/c1/messages": () =>
+          chatMessages([
+            { ...run, id: "m8" },
+            { ...run, id: "m9", run: { ...run.run!, id: "r2" } },
+          ]),
+      },
+    })
+    await screen.findByRole("complementary", { name: /^Run:/ })
+    await waitFor(() =>
+      expect(document.querySelector('[data-trace-line="r2"]')).not.toBeNull()
+    )
+    await user.click(
+      document.querySelector<HTMLElement>('[data-trace-line="r2"]')!
+    )
+    await waitFor(() =>
+      expect(router.state.location.href).toBe("/chats/c1?run=r2")
+    )
+    expect(
+      await screen.findByRole("complementary", { name: /^Run:/ })
+    ).toBeVisible()
+    expect(router.state.location.href).toBe("/chats/c1?run=r2")
+  })
+
+  it("lights and focuses the thread's own line of a run that the chat shows too", async () => {
+    vi.stubGlobal("innerWidth", 1220)
+    screenWidth(1220)
+    const answered = {
+      ...root(),
+      kind: "run",
+      actor: { ...root().actor, kind: "agent" as const, label: "Observer" },
+    }
+    const { user } = renderApp("/chats/c1/t/m1", {
+      routes: {
+        ...routes(request()),
+        "GET /chats/c1/messages": ({ search }: SentRequest) =>
+          chatMessages(search.get("thread_id") === null ? [answered] : []),
+      },
+    })
+    const lines = () => [
+      ...document.querySelectorAll<HTMLElement>('[data-trace-line="r1"]'),
+    ]
+    await waitFor(() => expect(lines()).toHaveLength(2))
+    const [inChat, inThread] = lines()
+    await user.click(inThread!)
+    await screen.findByRole("complementary", { name: /^Run:/ })
+    expect(inThread).toHaveAttribute("aria-current", "true")
+    expect(inChat).not.toHaveAttribute("aria-current")
+    await user.click(screen.getByRole("button", { name: title }))
+    await waitFor(() => expect(inThread).toHaveFocus())
   })
 
   it("puts the thread in the place of the chat in a narrow window, with a way back", async () => {

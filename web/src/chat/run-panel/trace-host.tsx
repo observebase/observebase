@@ -3,7 +3,7 @@ import { useLocation } from "@tanstack/react-router"
 
 import { openPanelMins, useRoomClaims } from "@/components/dock/panel-room"
 
-import { useHoldTrace } from "./trace-holder"
+import { useHoldTrace, useIsThreadBeside } from "./trace-holder"
 import { OpenTraceContext, type TracedAnswer } from "./trace-context"
 
 const AnswerTracePanel = lazy(() =>
@@ -15,7 +15,7 @@ const AnswerTracePanel = lazy(() =>
 type Opened = TracedAnswer & {
   path: string
   otherPanels: readonly number[]
-  besideThread: boolean
+  threadId: string | null
 }
 
 const traceAndThread = new Set(["run", "thread"])
@@ -26,20 +26,20 @@ export function TraceHost({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<Opened | null>(null)
   const { held, hold } = useHoldTrace()
   const claims = useRoomClaims()
-  const threadShown = claims.some(isThread)
+  const threadBeside = useIsThreadBeside()
   if (opened !== null && opened.path !== path) setOpened(null)
   const shown = held && opened !== null && opened.path === path
   const open = useCallback(
-    (traced: TracedAnswer) => {
+    (traced: TracedAnswer, threadId: string | null) => {
       hold()
       setOpened({
         ...traced,
         path,
         otherPanels: openPanelMins(traceAndThread),
-        besideThread: threadShown,
+        threadId,
       })
     },
-    [path, hold, threadShown]
+    [path, hold]
   )
   return (
     <OpenTraceContext value={open}>
@@ -49,8 +49,9 @@ export function TraceHost({ children }: { children: ReactNode }) {
           <AnswerTracePanel
             key={opened.runId ?? opened.answer.id}
             traced={opened}
+            threadId={opened.threadId}
             otherPanels={opened.otherPanels}
-            besideThread={opened.besideThread || threadShown}
+            besideThread={threadBeside || claims.some(isThread)}
             onClose={() => setOpened(null)}
           />
         </Suspense>

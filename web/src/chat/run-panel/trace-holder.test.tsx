@@ -1,15 +1,27 @@
-import { useContext, useState } from "react"
-import { screen, waitFor } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { useContext, useId, useState } from "react"
+import { render, screen, waitFor } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { DockPanel } from "@/components/dock/dock-panel"
 import { fixture } from "@/test/api-fixtures"
+import { screenWidth } from "@/test/screen-width"
 import { fakeApi, problem, renderSignedIn } from "@/test/signed-in"
 
 import { OpenLine } from "../run-line"
 import { OpenTraceContext } from "./trace-context"
-import { useThreadBehindTrace } from "./trace-holder"
+import {
+  useIsTraceOpen,
+  useReportThread,
+  useReportTrace,
+  useThreadBehindTrace,
+} from "./trace-holder"
 import { useTracePanel } from "./use-trace-panel"
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 const answer = fixture(componentSchemas.Finding, {
   id: "f1",
@@ -21,7 +33,8 @@ const besideAll = { beside: true, foldsSidebar: false, insteadOfThread: false }
 const insteadOfThread = { ...besideAll, insteadOfThread: true }
 
 function Thread({ id }: { id: string }) {
-  return <p hidden={useThreadBehindTrace(id)}>Thread {id}</p>
+  useReportThread(id)
+  return <p hidden={useThreadBehindTrace()}>Thread {id}</p>
 }
 
 function Page({
@@ -41,7 +54,10 @@ function Page({
       <button onClick={() => chat.openTrace("r1")}>From the chat</button>
       <button
         onClick={() =>
-          open({ runId: null, answer, summary: null, from: "from discussion" })
+          open(
+            { runId: null, answer, summary: null, from: "from discussion" },
+            null
+          )
         }
       >
         From a comment
@@ -67,7 +83,72 @@ const panels = () =>
     return document.getElementById(id)?.textContent
   })
 
+function Reported({ id }: { id: string }) {
+  useReportTrace(id, null, besideAll)
+  return null
+}
+
+function Lit({ id }: { id: string }) {
+  return <p>{useIsTraceOpen(id, null) ? `${id} is lit` : `${id} is not lit`}</p>
+}
+
+function ThreadPanel() {
+  const headingId = useId()
+  return (
+    <DockPanel
+      panelKey="thread"
+      labelledBy={headingId}
+      size={{ kind: "thread", name: "the thread", initial: 400 }}
+      stacked="beside"
+      hidden={useThreadBehindTrace()}
+    >
+      <h2 id={headingId}>Thread</h2>
+    </DockPanel>
+  )
+}
+
+function DiscussionPage() {
+  const open = useContext(OpenTraceContext)
+  const traceOf = (id: string) => () =>
+    open(
+      { runId: null, answer: { ...answer, id }, summary: null, from: id },
+      null
+    )
+  return (
+    <>
+      <button onClick={traceOf("first")}>Trace 1</button>
+      <button onClick={traceOf("second")}>Trace 2</button>
+      <ThreadPanel />
+    </>
+  )
+}
+
 describe("the trace panel of a page", () => {
+  it("opens a second trace while the first one covers the thread", async () => {
+    vi.stubGlobal("innerWidth", 1220)
+    screenWidth(1220)
+    const { user } = await show(<DiscussionPage />)
+    await user.click(screen.getByText("Trace 1"))
+    await waitFor(() => expect(panels()).toEqual(["Answer: first"]))
+    await user.click(screen.getByText("Trace 2"))
+    await waitFor(() => expect(panels()).toEqual(["Answer: second"]))
+  })
+
+  it("keeps the line of a new trace lit when the old panel leaves after it opened", () => {
+    const panel = (ids: string[]) => (
+      <>
+        {ids.map((id) => (
+          <Reported key={id} id={id} />
+        ))}
+        <Lit id="new" />
+      </>
+    )
+    const { rerender } = render(panel(["old"]))
+    rerender(panel(["old", "new"]))
+    rerender(panel(["new"]))
+    expect(screen.getByText("new is lit")).toBeInTheDocument()
+  })
+
   it("closes the one that is open when another opens", async () => {
     const { user } = await show()
     await user.click(screen.getByText("From a comment"))

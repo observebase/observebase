@@ -58,16 +58,16 @@ export function DockHeader({
           {source === undefined ? (
             title
           ) : (
-            <>
-              {`${title}: `}
+            <span className="flex min-w-0">
+              <span className="flex-none whitespace-pre">{`${title}: `}</span>
               <button
                 type="button"
                 onClick={source.onOpen}
-                className="inline cursor-pointer rounded-sm font-medium text-on-primary-container outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="min-w-0 cursor-pointer truncate rounded-sm font-medium text-on-primary-container outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 {source.name}
               </button>
-            </>
+            </span>
           )}
         </h2>
         {description ? (

@@ -63,7 +63,7 @@ type ViewProps = {
   headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
   split?: boolean | undefined
-  onOpenTrace: (runId: string) => void
+  onOpenTrace: (runId: string, threadTitle: string) => void
   opensAt?: TraceOpening | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
@@ -134,14 +134,9 @@ function ThreadBody({
   place,
 }: Pick<
   ViewProps,
-  | "ask"
-  | "chatId"
-  | "threadId"
-  | "placement"
-  | "place"
-  | "onOpenTrace"
-  | "opensAt"
+  "ask" | "chatId" | "threadId" | "placement" | "place" | "opensAt"
 > & {
+  onOpenTrace: (runId: string) => void
   wake: ReactNode
   state: ThreadState
   controls: ThreadControls
@@ -411,6 +406,7 @@ export function ThreadView({
   const state = useThread(chatId, threadId)
   const controls = useThreadControls(chatId, threadId, state)
   const { root, request } = state
+  const title = root === undefined ? "" : threadTitle(root, state.rootRequest)
   const body: ReactNode =
     root === undefined ? (
       <ThreadMissing state={state} threadId={threadId} />
@@ -422,14 +418,13 @@ export function ThreadView({
         place={place}
         state={state}
         controls={controls}
-        onOpenTrace={onOpenTrace}
+        onOpenTrace={(runId) => onOpenTrace(runId, title || "from thread")}
         opensAt={opensAt}
         wake={placement === "centre" ? wake?.(request) : null}
         ask={ask}
       />
     )
   const centre = placement === "centre"
-  const title = root === undefined ? "" : threadTitle(root, state.rootRequest)
   return (
     <div data-shown-thread={threadId} className={frameClass[placement]}>
       {placement === "pane" ? (

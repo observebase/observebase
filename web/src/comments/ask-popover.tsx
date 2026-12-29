@@ -306,6 +306,7 @@ function AgentPart({
     <div className={cn(arrived && arrivingClass)}>
       <RecordedAnswer
         finding={request.finding}
+        from="from your question"
         request={request}
         at={{
           ...placeInChat(request.chat_id, undefined, subject),

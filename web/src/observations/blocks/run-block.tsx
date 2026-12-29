@@ -108,6 +108,7 @@ function AnswerCard({ answer }: { answer: Answer }) {
     <div className="rounded-card border px-3.5 py-3">
       <RecordedAnswer
         finding={answer}
+        from="from observation"
         runId={answer.agent_request_id}
         at={answerPlaceOf(answer)}
       />
@@ -121,6 +122,7 @@ function RunAnswerCard({ request }: { request: ObservebaseRequest }) {
   return (
     <RecordedAnswer
       finding={answer}
+      from="from observation"
       request={request}
       at={answerPlaceOf(answer)}
     />

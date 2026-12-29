@@ -16,15 +16,23 @@ export function RecordedAnswer({
   request,
   runId = request?.id ?? null,
   summary = null,
+  from,
   at,
 }: {
   finding: Answer
   request?: ObservebaseRequest | undefined
   runId?: string | null
   summary?: TracedAnswer["summary"]
+  from: string
   at: AnswerPlace
 }) {
-  const openTrace = useOpenAnswerTrace({ runId, answer: finding, summary })
+  const openTrace = useOpenAnswerTrace({
+    runId,
+    answer: finding,
+    summary,
+    from,
+  })
+  const traceId = runId ?? finding.id
   const opens = runId !== null || finding.evidence.length > 0
   const onOpen = opens ? () => openTrace(null) : undefined
   return (
@@ -34,9 +42,14 @@ export function RecordedAnswer({
       {request !== undefined ? (
         <RunLine kind={request.kind} request={request} onOpen={onOpen} />
       ) : summary !== null ? (
-        <OpenLine text={runSummaryText(summary)} onOpen={onOpen} />
+        <OpenLine
+          traceId={traceId}
+          text={runSummaryText(summary)}
+          onOpen={onOpen}
+        />
       ) : opens ? (
         <OpenLine
+          traceId={traceId}
           text={runId === null ? "Evidence" : "Trace"}
           onOpen={onOpen}
         />

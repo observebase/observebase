@@ -10,7 +10,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 
-import { DockHeader } from "@/components/dock/dock-header"
+import { DockHeader, type PanelSource } from "@/components/dock/dock-header"
 import { DockPanel } from "@/components/dock/dock-panel"
 import { rightPanelWidth } from "@/components/dock/panel-width"
 import { cn } from "@/lib/utils"
@@ -19,6 +19,7 @@ export const PanelHostContext = createContext<HTMLElement | null>(null)
 
 type Props = {
   title: string
+  source?: PanelSource
   panelKey?: string
   kind?: string
   initialWidth?: number
@@ -46,6 +47,7 @@ export function SidePanel(props: Props) {
 
 function PanelCard({
   title,
+  source,
   panelKey,
   kind = "side-panel",
   initialWidth = rightPanelWidth,
@@ -123,6 +125,7 @@ function PanelCard({
           headingId={titleId}
           headingRef={titleRef}
           title={title}
+          source={source}
           description={description}
           controls={controls}
           onClose={onClose}

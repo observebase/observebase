@@ -142,10 +142,8 @@ export function ConversationBody({
   const reuse = useRef<ReuseText | null>(null)
   const today = useToday()
   const { trace } = useThreadPlacement({
-    otherPanels: [
-      ...(size === "panel" ? [rightPanelMin] : []),
-      ...(openThreadId === undefined ? [] : [rightPanelMin]),
-    ],
+    otherPanels: size === "panel" ? [rightPanelMin] : [],
+    besideThread: openThreadId !== undefined,
     inPlace: true,
   })
   const { openTrace, tracePanel } = useTracePanel(trace, chatId, { hidden })

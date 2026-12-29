@@ -70,6 +70,40 @@ describe("chat with a thread beside it", () => {
     expect(sidebarWidth()).toBe("248px")
   })
 
+  it("puts a thread opened after a trace between the chat and that trace", async () => {
+    vi.stubGlobal("innerWidth", 1728)
+    screenWidth(1728)
+    const { user, router } = renderApp("/chats/c1?run=r1", {
+      routes: routes(request()),
+    })
+    const trace = await screen.findByRole("complementary", { name: /^Run:/ })
+    await user.click(await screen.findByRole("link", { name: /^Open thread:/ }))
+    const thread = await screen.findByRole("complementary", { name: title })
+    expect(thread).toBeVisible()
+    expect(thread).toHaveClass("order-3")
+    expect(trace).toBeVisible()
+    expect(trace).toHaveClass("order-5")
+    await user.click(screen.getByRole("button", { name: "Close thread" }))
+    await waitFor(() =>
+      expect(router.state.location.href).toBe("/chats/c1?run=r1")
+    )
+    expect(trace).toBeVisible()
+  })
+
+  it("closes the trace for the thread when only one of them fits", async () => {
+    vi.stubGlobal("innerWidth", 1220)
+    screenWidth(1220)
+    const { user } = renderApp("/chats/c1?run=r1", {
+      routes: routes(request()),
+    })
+    await screen.findByRole("complementary", { name: /^Run:/ })
+    await user.click(await screen.findByRole("link", { name: /^Open thread:/ }))
+    expect(
+      await screen.findByRole("complementary", { name: title })
+    ).toBeVisible()
+    expect(screen.queryByRole("complementary", { name: /^Run:/ })).toBeNull()
+  })
+
   it("puts the thread in the place of the chat in a narrow window, with a way back", async () => {
     vi.stubGlobal("innerWidth", 940)
     const { user, router } = renderApp("/chats/c1/t/m1", {

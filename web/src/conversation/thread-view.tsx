@@ -107,6 +107,7 @@ function MessageRow({
       )}
       {answer === null ? null : (
         <RunAnswer
+          from="from comment"
           answer={answer}
           thread={entry.thread}
           gate={gate}

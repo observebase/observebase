@@ -159,7 +159,7 @@ describe("BuildPage", () => {
       screen.getByRole("button", { name: "Save what was built" })
     ).toBeEnabled()
     await user.click(screen.getByRole("button", { name: /\d steps?$/ }))
-    const trace = await screen.findByRole("complementary", { name: "Run" })
+    const trace = await screen.findByRole("complementary", { name: /^Run:/ })
     expect(trace.closest("[data-panel-host]")).not.toBeNull()
     await user.click(screen.getByRole("button", { name: "Continue" }))
     await user.click(screen.getByRole("button", { name: "Continue build" }))

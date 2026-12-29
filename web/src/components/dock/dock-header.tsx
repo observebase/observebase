@@ -3,10 +3,13 @@ import { ArrowLeftIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
+export type PanelSource = { name: string; onOpen: () => void }
+
 type Props = {
   headingId: string
   headingRef: Ref<HTMLHeadingElement>
   title: string
+  source?: PanelSource | undefined
   description?: string | undefined
   back?: (() => void) | undefined
   controls?: ReactNode
@@ -19,6 +22,7 @@ export function DockHeader({
   headingId,
   headingRef,
   title,
+  source,
   description,
   back,
   controls,
@@ -48,10 +52,23 @@ export function DockHeader({
           id={headingId}
           ref={headingRef}
           tabIndex={-1}
-          title={title}
+          title={source === undefined ? title : `${title}: ${source.name}`}
           className="truncate text-sm leading-[18px] font-semibold outline-none"
         >
-          {title}
+          {source === undefined ? (
+            title
+          ) : (
+            <>
+              {`${title}: `}
+              <button
+                type="button"
+                onClick={source.onOpen}
+                className="inline cursor-pointer rounded-sm font-medium text-on-primary-container outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                {source.name}
+              </button>
+            </>
+          )}
         </h2>
         {description ? (
           <p

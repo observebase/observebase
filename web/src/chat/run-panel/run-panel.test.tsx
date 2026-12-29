@@ -64,7 +64,7 @@ function openRun(run = runWithSteps()) {
 describe("the Run panel", () => {
   it("shows the run, its summary and every step", async () => {
     openRun()
-    expect(await screen.findByRole("heading", { name: "Run" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: /^Run:/ })).toBeVisible()
     expect(
       await screen.findByText("Investigation by Observer, 13:52 to 13:54")
     ).toBeVisible()
@@ -278,17 +278,17 @@ describe("the Run panel", () => {
     const { user, router } = openRun()
     await user.click(await screen.findByRole("button", { name: "Close" }))
     await waitFor(() => expect(router.state.location.search).toEqual({}))
-    expect(screen.queryByRole("heading", { name: "Run" })).toBeNull()
+    expect(screen.queryByRole("heading", { name: /^Run:/ })).toBeNull()
     expect(router.state.location.pathname).toBe("/chats/c1")
   })
 
   it("hides the thread pane while a run is open", async () => {
     renderApp("/chats/c1/t/m1?run=r1", { routes: routes(runWithSteps()) })
-    expect(await screen.findByRole("heading", { name: "Run" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: /^Run:/ })).toBeVisible()
     expect(screen.queryByRole("heading", { name: "Thread" })).toBeNull()
   })
 
-  it("opens from the hook and keeps the thread out of the way", async () => {
+  it("opens from the hook over the thread when only one of them fits", async () => {
     function Opener() {
       const open = useOpenRun()
       return (
@@ -307,8 +307,8 @@ describe("the Run panel", () => {
       </RouterContextProvider>
     )
     await user.click(screen.getByRole("button", { name: "Open the run" }))
-    expect(await screen.findByRole("heading", { name: "Run" })).toBeVisible()
-    expect(router.state.location.pathname).toBe("/chats/c1")
+    expect(await screen.findByRole("heading", { name: /^Run:/ })).toBeVisible()
+    expect(router.state.location.pathname).toBe("/chats/c1/t/m1")
     expect(router.state.location.search).toEqual({ run: "r1" })
     expect(screen.queryByRole("heading", { name: "Thread" })).toBeNull()
   })

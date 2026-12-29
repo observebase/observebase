@@ -101,8 +101,9 @@ export function ChatThreadRoute({
   const placement = useThreadPlacement({ inPlace: view === "page" })
   const navigate = useNavigate()
   const title = useChatName(chatId).title ?? "Chat"
-  if (run !== undefined && view !== "page" && placement.at !== "phone")
+  if (run !== undefined && view !== "page" && placement.at === "instead") {
     return null
+  }
   return (
     <OpenThread
       chatId={chatId}
@@ -111,7 +112,7 @@ export function ChatThreadRoute({
       placement={placement}
       parentLabel={title}
       phoneBar
-      onClose={() => void navigate(chatLink(chatId))}
+      onClose={() => void navigate({ ...chatLink(chatId), search: { run } })}
     />
   )
 }

@@ -20,6 +20,7 @@ export function FindingEntry({ entry }: Props) {
     >
       <RecordedAnswer
         finding={entry.finding}
+        from="from activity"
         runId={entry.finding.agent_request_id}
         at={placeInRecord()}
       />

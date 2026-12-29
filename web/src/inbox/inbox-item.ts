@@ -57,6 +57,7 @@ const kindWords: Record<TargetKind, string> = {
 const reasonLabels: Record<InboxReason, string> = {
   proposal: "Proposal",
   requested_block: "Suggested block",
+  suggested_change: "Suggested change",
   mention: "Mention",
   reply: "Reply",
   run_failed: "Run failed",

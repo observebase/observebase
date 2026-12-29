@@ -177,6 +177,11 @@ chmod 600 "$STATE/keys/astronomy.key"
 expect "a second prepare fetches nothing" 0 '' astronomy -- prepare
 if [[ "$(cat "$STATE/keys/astronomy.key")" == "$key" && "$(mode "$STATE/keys/astronomy.key")" == 640 ]]; then pass; else fail "a second prepare keeps the key and restores its mode"; fi
 
+printf 'an-old-key\n' >"$STATE/keys/astronomy.key"
+expect "prepare replaces a key that the server would refuse" 0 "astronomy: $STATE/keys/astronomy.key does not hold a valid key; making a new one" astronomy -- prepare
+key="$(cat "$STATE/keys/astronomy.key")"
+if [[ "$key" =~ ^obk_[A-Za-z0-9_-]{43}$ && "$(mode "$STATE/keys/astronomy.key")" == 640 ]]; then pass; else fail "the new key is valid and readable by the group" "$key"; fi
+
 git -C "$U" reset -q --hard HEAD
 git -C "$U" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q --allow-empty -m local
 expect "a checkout moved off the pin is reset to it" 0 'astronomy: fetching opentelemetry-demo 9.9.9' astronomy -- prepare

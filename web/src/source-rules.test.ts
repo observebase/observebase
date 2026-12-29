@@ -1,15 +1,32 @@
+import { globSync, readFileSync } from "node:fs"
+import { resolve } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
-const sources = import.meta.glob<string>(
-  ["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./**/*.gen.ts", "!./test/**"],
-  { eager: true, query: "?raw", import: "default" }
-)
+function textsOf(
+  pick: (file: string) => boolean,
+  folder = "."
+): Record<string, string> {
+  const root = resolve(import.meta.dirname, folder)
+  return Object.fromEntries(
+    globSync("**/*.{ts,tsx}", { cwd: root })
+      .filter(pick)
+      .sort()
+      .map((file) => [
+        `${folder}/${file}`,
+        readFileSync(resolve(root, file), "utf8"),
+      ])
+  )
+}
 
-const tests = import.meta.glob<string>("./**/*.test.{ts,tsx}", {
-  eager: true,
-  query: "?raw",
-  import: "default",
-})
+const isTest = (file: string) => /\.test\.tsx?$/.test(file)
+
+const isShipped = (file: string) =>
+  !isTest(file) && !file.endsWith(".gen.ts") && !file.startsWith("test/")
+
+const sources = textsOf(isShipped)
+
+const tests = textsOf(isTest)
 
 const files = Object.entries(sources)
 
@@ -126,16 +143,7 @@ const filesOverBudget: Record<string, number> = {
   "./traces/traces-page.tsx": 929,
 }
 
-const shippedSources = import.meta.glob<string>(
-  [
-    "./**/*.{ts,tsx}",
-    "../../ee/web/src/**/*.{ts,tsx}",
-    "!**/*.test.{ts,tsx}",
-    "!**/*.gen.ts",
-    "!./test/**",
-  ],
-  { eager: true, query: "?raw", import: "default" }
-)
+const shippedSources = { ...sources, ...textsOf(isShipped, "../../ee/web/src") }
 
 function lineCount(text: string): number {
   return text.split("\n").length - 1

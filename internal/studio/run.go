@@ -13,6 +13,7 @@ import (
 	"github.com/observebase/observebase/internal/activity"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/observations"
 	"github.com/observebase/observebase/internal/revisions"
 )
@@ -123,7 +124,7 @@ func (s *Service) queueRun(ctx context.Context, owner auth.Principal, row dbsqlc
 		if remaining <= 0 {
 			return errOverBudget
 		}
-		scope := scopeOf(current, remaining)
+		scope := agentRunScope(current, remaining)
 		scope.TriggerID, scope.Hop = via.triggerID, via.hop
 		if via.about != nil && via.triggerText != activity.TypeAlertVerdictGiven {
 			scope.AlertID = via.about.ID
@@ -132,7 +133,7 @@ func (s *Service) queueRun(ctx context.Context, owner auth.Principal, row dbsqlc
 		if err != nil {
 			return err
 		}
-		run, err = s.Runs.Start(revisions.WithPost(revisions.WithAgent(ctx, scope), post), owner, requestFor(current, observation, via.cause))
+		run, err = s.Runs.Start(revisions.WithPost(revisions.WithAgent(ctx, scope), post), owner, requestFor(current, scope, observation, via.cause))
 		return err
 	})
 	if err == nil {
@@ -153,20 +154,23 @@ func (s *Service) queueRun(ctx context.Context, owner auth.Principal, row dbsqlc
 	return run, &InvalidInputError{Code: CodeBudgetSpent, Message: budgetSpentMessage(row)}
 }
 
-func scopeOf(row dbsqlc.Agent, remaining float64) revisions.AgentScope {
-	return revisions.AgentScope{ID: row.ID.String(), Name: row.Name, Tools: row.Tools, FolderIDs: uuidStrings(row.FolderIds), CostCapUSD: min(row.CostCapUsd, remaining), A2A: isA2A(row)}
+func agentRunScope(row dbsqlc.Agent, remaining float64) revisions.AgentScope {
+	return revisions.AgentScope{
+		ID: row.ID.String(), Name: row.Name, Tools: row.Tools, DatasourceUIDs: row.DatasourceUids, FolderIDs: uuidStrings(row.FolderIds),
+		CostCapUSD: min(row.CostCapUsd, remaining), A2A: isA2A(row), Model: textPtr(row.Model), Effort: textPtr(row.Effort),
+	}
 }
 
-func requestFor(row dbsqlc.Agent, observation pgtype.UUID, cause string) revisions.StartRequest {
+func requestFor(row dbsqlc.Agent, scope revisions.AgentScope, observation pgtype.UUID, cause string) revisions.StartRequest {
 	kind, observationID, instructions := revisions.KindInvestigate, observation.String(), row.Instructions.String
 	if isA2A(row) {
 		instructions = cause
 	}
 	req := revisions.StartRequest{Prompt: &instructions, Kind: &kind, ObservationID: &observationID}
-	if len(row.DatasourceUids) > 0 {
-		req.DatasourceUIDs = &row.DatasourceUids
+	if len(scope.DatasourceUIDs) > 0 {
+		req.DatasourceUIDs = &scope.DatasourceUIDs
 	}
-	req.Model, req.Effort = textPtr(row.Model), textPtr(row.Effort)
+	req.Model, req.Effort = scope.Model, scope.Effort
 	return req
 }
 
@@ -201,6 +205,7 @@ func (s *Service) withLiveObservation(ctx context.Context, q *dbsqlc.Queries, ro
 }
 
 func (s *Service) observationOf(ctx context.Context, owner auth.Principal, row dbsqlc.Agent) (pgtype.UUID, error) {
+	last := row.ObservationID
 	row, err := s.withLiveObservation(ctx, s.store.db.Queries(), row)
 	switch {
 	case err != nil:
@@ -208,8 +213,12 @@ func (s *Service) observationOf(ctx context.Context, owner auth.Principal, row d
 	case row.ObservationID.Valid:
 		return row.ObservationID, nil
 	}
+	folder, err := s.folderOfDeleted(ctx, owner, last)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
 	var existing pgtype.UUID
-	created, err := s.Observations.CreateWith(ctx, owner, observations.CreateInput{Title: row.Name}, func(q *dbsqlc.Queries, id pgtype.UUID) error {
+	created, err := s.Observations.CreateWith(ctx, owner, observations.CreateInput{Title: row.Name, FolderID: folder}, func(q *dbsqlc.Queries, id pgtype.UUID) error {
 		current, err := q.LockCustomAgent(ctx, row.ID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -240,6 +249,21 @@ func (s *Service) observationOf(ctx context.Context, owner auth.Principal, row d
 	return id, nil
 }
 
+func (s *Service) folderOfDeleted(ctx context.Context, owner auth.Principal, observation pgtype.UUID) (pgtype.UUID, error) {
+	deleted, err := s.store.db.Queries().TrashedObservation(ctx, observation)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return pgtype.UUID{}, nil
+	case err != nil:
+		return pgtype.UUID{}, fmt.Errorf("read the deleted observation of a custom agent: %w", err)
+	}
+	folder, err := s.Access.CreationFolder(ctx, owner, deleted.FolderID)
+	if errors.Is(err, folders.ErrNotFound) || errors.Is(err, folders.ErrForbidden) {
+		return pgtype.UUID{}, nil
+	}
+	return folder.ID, err
+}
+
 func (s *Service) noteRun(ctx context.Context, row dbsqlc.Agent, runID string) error {
 	return s.store.db.InTx(ctx, func(q *dbsqlc.Queries) error {
 		return record(ctx, q, auditRun, row, map[string]any{"run_id": runID})
@@ -266,9 +290,9 @@ func (s *Service) stop(ctx context.Context, row dbsqlc.Agent, why string, cause 
 	return &InvalidInputError{Code: CodeStopped, Message: fmt.Sprintf("%s is stopped: %s", row.Name, why), Cause: cause}
 }
 
-func (s *Service) Admit(ctx context.Context, agentID string) error {
+func (s *Service) Admit(ctx context.Context, agent revisions.AgentScope, by auth.Principal) error {
 	var id pgtype.UUID
-	if err := id.Scan(agentID); err != nil {
+	if err := id.Scan(agent.ID); err != nil {
 		return &revisions.CustomAgentRefusal{Message: "the custom agent this run was started for does not exist"}
 	}
 	row, err := s.store.get(ctx, id)
@@ -281,7 +305,11 @@ func (s *Service) Admit(ctx context.Context, agentID string) error {
 	if s.offFor(ctx, row) {
 		return &revisions.CustomAgentRefusal{Message: row.Name + " cannot run: " + ReasonText(ReasonBuiltinAgentOff)}
 	}
-	if why, blocked := noRunReasons[State(row.State)]; blocked {
+	why := noRunReasons[State(row.State)]
+	if agent.Asked {
+		why = noWakeReason(State(row.State))
+	}
+	if why != "" {
 		return &revisions.CustomAgentRefusal{Message: row.Name + " " + why}
 	}
 	if isA2A(row) {
@@ -298,7 +326,19 @@ func (s *Service) Admit(ctx context.Context, agentID string) error {
 	case !priced:
 		return &revisions.CustomAgentRefusal{Message: row.Name + ": " + unpricedMessage}
 	}
+	if agent.Asked {
+		return s.admitAsker(ctx, agent, by)
+	}
 	return s.admitOwner(ctx, row)
+}
+
+func (s *Service) admitAsker(ctx context.Context, agent revisions.AgentScope, by auth.Principal) error {
+	_, err := s.forAsker(ctx, by, agent)
+	var refusal *revisions.AgentRefusal
+	if errors.As(err, &refusal) {
+		return &revisions.CustomAgentRefusal{Message: refusal.Message}
+	}
+	return err
 }
 
 func (s *Service) admitOwner(ctx context.Context, row dbsqlc.Agent) error {

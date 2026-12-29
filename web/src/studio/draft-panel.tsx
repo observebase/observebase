@@ -6,7 +6,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { DockHeader } from "@/components/dock/dock-header"
 import { DockPanel } from "@/components/dock/dock-panel"
+import { Label } from "@/components/ui/label"
 import { foldersQuery } from "@/folders/queries"
+import { FolderSelect } from "@/observations/folder-select"
 import { SidePanel } from "@/shell/side-panel"
 import { useNarrow } from "@/lib/use-narrow"
 
@@ -25,6 +27,8 @@ type Props = {
   onDiscard: () => void
   onEdit?: (edit: EditCustomAgentDraft) => Promise<string | null>
   inline?: boolean
+  observationFolderId: string | null
+  onObservationFolderChange: (folderId: string | null) => void
 }
 
 type EditHandler = NonNullable<Props["onEdit"]>
@@ -83,6 +87,38 @@ export function useEditControls(
   }
 }
 
+function ObservationFolderField({
+  folderId,
+  disabled,
+  onChange,
+}: {
+  folderId: string | null
+  disabled: boolean
+  onChange: (folderId: string | null) => void
+}) {
+  const id = useId()
+  const folders = useQuery(foldersQuery()).data
+  const folder = folders?.find((f) => f.id === folderId)
+  const shared = folder !== undefined && !folder.own
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Folder for its observation</Label>
+      <FolderSelect
+        id={id}
+        value={folderId}
+        disabled={disabled}
+        onChange={onChange}
+        describedBy={`${id}-hint`}
+      />
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {shared
+          ? `Everyone who can open ${folder.title} can read what the agent finds.`
+          : "The agent keeps what it finds in an observation. Choose a shared folder so that your team can read it."}
+      </p>
+    </div>
+  )
+}
+
 function useDraftParts({
   draft,
   drafting,
@@ -91,6 +127,8 @@ function useDraftParts({
   onSave,
   onDiscard,
   onEdit,
+  observationFolderId,
+  onObservationFolderChange,
 }: Props) {
   const folders = useQuery(foldersQuery()).data
   const edit = useEditControls(onEdit, draft?.number, drafting || saving)
@@ -133,6 +171,13 @@ function useDraftParts({
         <DraftRows draft={draft} edit={edit} />
         <WakesOn draft={draft} folderTitle={folderTitle} edit={edit} />
       </div>
+      {draft === null ? null : (
+        <ObservationFolderField
+          folderId={observationFolderId}
+          disabled={busy}
+          onChange={onObservationFolderChange}
+        />
+      )}
       {draft === null || draft.left_out.length === 0 ? null : (
         <Muted>Left out: {draft.left_out.join(", ")}</Muted>
       )}

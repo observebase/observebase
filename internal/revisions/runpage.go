@@ -17,6 +17,7 @@ type runPage struct {
 	runs        func() (map[pgtype.UUID]Run, error)
 	kept        func() (map[pgtype.UUID]bool, error)
 	threads     func() map[pgtype.UUID]bool
+	proposals   func() (map[pgtype.UUID]bool, error)
 	dashboard   func(pgtype.UUID) (struct{}, error)
 	observation func(pgtype.UUID) (struct{}, error)
 }
@@ -40,6 +41,9 @@ func (s *Service) pageOf(ctx context.Context, by auth.Principal, ids ...pgtype.U
 			}
 			return s.readableThreads(ctx, by, threads...)
 		}),
+		proposals: sync.OnceValues(func() (map[pgtype.UUID]bool, error) {
+			return ProposedTo(ctx, s.db.Queries(), s.access, by, ids)
+		}),
 		dashboard: once.PerKey(func(id pgtype.UUID) (struct{}, error) { return struct{}{}, s.checkVisible(ctx, id, by) }),
 		observation: once.PerKey(func(id pgtype.UUID) (struct{}, error) {
 			return struct{}{}, s.checkObservationVisible(ctx, id, by)
@@ -53,6 +57,19 @@ func (s *Service) MayReadRun(ctx context.Context, by auth.Principal, id pgtype.U
 		return false, nil
 	}
 	return err == nil, err
+}
+
+func (s *Service) ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error) {
+	page := s.pageOf(ctx, by, ids...)
+	readable := make(map[pgtype.UUID]bool, len(ids))
+	for _, id := range ids {
+		_, _, err := page.resolve(id)
+		if err != nil && !errors.Is(err, ErrRequestNotFound) {
+			return nil, err
+		}
+		readable[id] = err == nil
+	}
+	return readable, nil
 }
 
 func (s *Service) runsByID(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]Run, error) {
@@ -144,6 +161,9 @@ func (p runPage) resolve(id pgtype.UUID) (Run, bool, error) {
 	if shared, ok, sharedErr := p.sharedWith(id); sharedErr != nil || ok {
 		return shared, ok, sharedErr
 	}
+	if proposed, ok, proposedErr := p.proposed(id); proposedErr != nil || ok {
+		return proposed, ok, proposedErr
+	}
 	if !p.by.Superuser() {
 		return Run{}, false, err
 	}
@@ -187,6 +207,22 @@ func (p runPage) sharedWith(id pgtype.UUID) (Run, bool, error) {
 		return Run{}, false, nil
 	}
 	return row, true, nil
+}
+
+func (p runPage) proposed(id pgtype.UUID) (Run, bool, error) {
+	row, err := p.stored(id)
+	if err != nil || SourceOf(row) == SourceSuggest {
+		return Run{}, false, err
+	}
+	if hidden, err := p.hides(row); err != nil || hidden {
+		return Run{}, false, err
+	}
+	open, err := p.proposals()
+	if err != nil {
+		return Run{}, false, err
+	}
+	row.proposed = open[id]
+	return row, row.proposed, nil
 }
 
 func (p runPage) view(row Run) runView {

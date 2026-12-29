@@ -1,6 +1,8 @@
 import {
   useCallback,
   useEffect,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -15,6 +17,14 @@ import { cn } from "@/lib/utils"
 import { clampWidth, isNarrow } from "./card-width"
 import { panelLeft, panelShown } from "./open-panels"
 import {
+  claimRoom,
+  claimRoomFirst,
+  mostWidth,
+  releaseRoom,
+  sharedWidths,
+  useRoomClaims,
+} from "./panel-room"
+import {
   dashboardColumnMin,
   sizeBounds,
   useAreaWidth,
@@ -23,7 +33,7 @@ import {
 } from "./panel-width"
 import { ResizeHandle } from "./resize-handle"
 
-type DockStacking = boolean | "container" | "sheet"
+type DockStacking = boolean | "container" | "sheet" | "beside" | "screen"
 
 type Props = {
   panelKey: string
@@ -42,14 +52,17 @@ const frameClass =
   "relative flex min-h-0 min-w-0 flex-col bg-background ease-panel motion-safe:animate-in motion-safe:animation-duration-(--duration-panel) motion-safe:fade-in-0"
 
 const modeClass = {
+  screen: "fixed inset-0 z-40",
   sheet:
     "motion-safe:slide-in-from-bottom-2 fixed inset-x-0 bottom-0 z-40 h-[85svh] rounded-t-card border-t data-[peek]:h-14 data-[peek]:overflow-hidden data-[peek]:[&>:not([data-slot^=dock])]:invisible",
   stacked:
     "motion-safe:slide-in-from-right-2 h-[70svh] w-full flex-none border-t",
   docked:
     "motion-safe:slide-in-from-right-2 max-h-full max-w-full flex-[0_0_var(--dock-w)] border-l",
+  beside:
+    "motion-safe:slide-in-from-right-2 max-h-full flex-[0_0_min(var(--dock-w),calc(100cqw_-_560px_-_var(--dock-others)))] border-l",
   container:
-    "motion-safe:slide-in-from-right-2 max-h-full max-w-full flex-[0_0_min(var(--dock-w),calc(100cqw_-_560px))] border-l @max-[1000px]:max-h-none @max-[1000px]:flex-[1_1_100%] @max-[1000px]:border-t @max-[1000px]:border-l-0",
+    "motion-safe:slide-in-from-right-2 order-1 max-h-full max-w-full flex-[0_0_min(var(--dock-w),calc(100cqw_-_560px_-_var(--dock-others)))] border-l @max-[1000px]:max-h-none @max-[1000px]:flex-[1_1_100%] @max-[1000px]:border-t @max-[1000px]:border-l-0",
 }
 
 export function DockPanel({
@@ -88,24 +101,57 @@ export function DockPanel({
     [ref]
   )
   const viewport = useViewportWidth()
-  const bounds = sizeBounds(
-    size,
-    useAreaWidth(frame),
-    stacked === "container" ? dashboardColumnMin : 0
-  )
-  const remembered = usePanelWidth(size.kind, bounds)
-  const width = clampWidth(remembered.width, bounds, viewport)
   const narrow = isNarrow(viewport)
   const [peek, setPeek] = useState(false)
   const mode =
-    narrow || stacked === "sheet"
-      ? "sheet"
-      : stacked === "container"
-        ? "container"
-        : stacked
-          ? "stacked"
-          : "docked"
-  const resizable = mode === "docked" || mode === "container"
+    stacked === "screen"
+      ? "screen"
+      : narrow || stacked === "sheet"
+        ? "sheet"
+        : stacked === "container" || stacked === "beside"
+          ? stacked
+          : stacked
+            ? "stacked"
+            : "docked"
+  const resizable =
+    mode === "docked" || mode === "container" || mode === "beside"
+
+  const roomId = useId()
+  const area = useAreaWidth(frame)
+  const claims = useRoomClaims()
+  const claimsRoom = resizable && !hidden && !yieldsToInbox
+  const sharesRoom = claimsRoom && claims.some(({ id }) => id !== roomId)
+  const alone = sizeBounds(
+    size,
+    area,
+    stacked === "container" || stacked === "beside" ? dashboardColumnMin : 0
+  )
+  const bounds = sharesRoom
+    ? {
+        ...alone,
+        max: Math.max(
+          alone.min,
+          Math.min(alone.max, mostWidth(area, claims, roomId))
+        ),
+      }
+    : alone
+  const remembered = usePanelWidth(size.kind, bounds)
+  const wanted = clampWidth(remembered.width, bounds, viewport)
+  const widths = sharedWidths(area, claims)
+  const width = sharesRoom ? (widths.get(roomId) ?? wanted) : wanted
+  const others = sharesRoom
+    ? [...widths].reduce(
+        (total, [id, other]) => (id === roomId ? total : total + other),
+        0
+      )
+    : 0
+  useLayoutEffect(() => {
+    if (claimsRoom) claimRoom({ id: roomId, min: bounds.min, wanted })
+  }, [claimsRoom, roomId, bounds.min, wanted])
+  useLayoutEffect(() => {
+    if (!claimsRoom) return
+    return () => releaseRoom(roomId)
+  }, [claimsRoom, roomId])
 
   return (
     <aside
@@ -116,7 +162,8 @@ export function DockPanel({
       onKeyDown={onKeyDown}
       data-sheet={mode === "sheet" ? "" : undefined}
       data-peek={mode === "sheet" && peek ? "" : undefined}
-      style={{ "--dock-w": `${width}px` }}
+      data-drops={mode === "container" ? "" : undefined}
+      style={{ "--dock-w": `${width}px`, "--dock-others": `${others}px` }}
       className={cn("group/dock", frameClass, modeClass[mode])}
     >
       {mode === "sheet" ? (
@@ -137,7 +184,10 @@ export function DockPanel({
         <ResizeHandle
           width={width}
           bounds={bounds}
-          onChange={remembered.setWidth}
+          onChange={(next) => {
+            claimRoomFirst(roomId)
+            remembered.setWidth(next)
+          }}
           storageKey={remembered.storageKey}
           label={`Resize ${size.name}`}
           className={mode === "container" ? "@max-[1000px]:hidden" : undefined}

@@ -14,6 +14,7 @@ import (
 	"github.com/observebase/observebase/internal/a2a"
 	"github.com/observebase/observebase/internal/a2a/a2atest"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/folders/foldertest"
 )
 
 func (e *env) engine() *gin.Engine {
@@ -216,6 +217,17 @@ func TestTheAPICreatesAnAgentFromItsStoredDraftForItsDrafterOnly(t *testing.T) {
 
 	decodeBody(t, e.do("Eve", http.MethodPost, "/custom-agents", `{"draft_run_id":"`+runID+`"}`), http.StatusNotFound)
 	decodeBody(t, e.do("Ed", http.MethodPost, "/custom-agents", `{"draft_run_id":"`+runID+`"}`), http.StatusUnprocessableEntity)
+}
+
+func TestTheAPICreatesAnAgentFromADraftWithTheChosenObservationFolder(t *testing.T) {
+	e := newEnv(t)
+	shared := foldertest.Open(t, e.d, "Payments").String()
+	runID := e.record("Ed", nil, `{"agent":{"number":1,"name":"From a draft","instructions":"Watch it","cost_cap_usd":2,"monthly_cap_usd":30}}`)
+	created := decodeBody(t, e.do("Ed", http.MethodPost, "/custom-agents", `{"draft_run_id":"`+runID+`","observation_folder_id":"`+shared+`"}`), http.StatusCreated)
+	if got := e.folderOf(created["observation_id"].(string)); got != shared {
+		t.Errorf("the observation is in %s, want %s", got, shared)
+	}
+	decodeBody(t, e.do("Ed", http.MethodPost, "/custom-agents", `{"name":"a","instructions":"x","observation_folder_id":"nope"}`), http.StatusBadRequest)
 }
 
 func TestTheAPIRefusesADraftRunItCannotCreateAnAgentFrom(t *testing.T) {

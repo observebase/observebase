@@ -362,6 +362,7 @@ var exceptions = map[string]missing{
 	"POST /oauth/requests/{id}/deny":                                  {mcp: browserBound, cli: browserBound},
 	"POST /observations/{id}/blocks/preview":                          {mcp: notBuilt, cli: notBuilt},
 	"POST /runs/{id}/build/save":                                      {mcp: draftsRequesterOnly, cli: notBuilt},
+	"POST /runs/{id}/proposal":                                        {mcp: notBuilt, cli: notBuilt},
 	"POST /runs/{id}/resume":                                          {mcp: notBuilt},
 	"POST /outbound-domains":                                          {mcp: adminHumanOnly, cli: browserOnlyRoutes},
 	"POST /prompts":                                                   {mcp: notBuilt, cli: notBuilt},

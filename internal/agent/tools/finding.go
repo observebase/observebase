@@ -649,6 +649,13 @@ func (r *Registry) evidenceDashboardWith(ctx context.Context, principal auth.Pri
 	if issues := importOnlyIssues(d, nil); len(issues) > 0 {
 		return nil, suggestionRejected(issues), false, nil
 	}
+	for _, e := range d.DataPanels() {
+		for _, uid := range panelDatasources(*e.Panel) {
+			if res, refused := datasourceScopeRefusal(ctx, uid); refused {
+				return nil, res, false, nil
+			}
+		}
+	}
 	issues, err := r.checkEvidence(ctx, principal, d, save.Windows, ids, now)
 	if err != nil {
 		return nil, Result{}, false, err

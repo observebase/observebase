@@ -12,9 +12,8 @@ import (
 )
 
 const (
-	PostWake    = "wake"
-	PostSystem  = "system"
-	PostMessage = "message"
+	PostWake   = "wake"
+	PostSystem = "system"
 )
 
 type Post struct {
@@ -38,8 +37,8 @@ func postFrom(ctx context.Context) (Post, bool) {
 	return post, ok
 }
 
-func insertPost(ctx context.Context, q *dbsqlc.Queries, post Post, p newRun, origin string, requesterID pgtype.UUID) (message, thread pgtype.UUID, err error) {
-	if message, err = writePost(ctx, q, post, p, requesterID); err != nil {
+func insertPost(ctx context.Context, q *dbsqlc.Queries, post Post, p newRun, origin string) (message, thread pgtype.UUID, err error) {
+	if message, err = writePost(ctx, q, post); err != nil {
 		return pgtype.UUID{}, pgtype.UUID{}, err
 	}
 	at, err := place.For(place.Request{
@@ -62,20 +61,8 @@ func postOrigin(post Post, origin string) place.Origin {
 	return place.Origin(origin)
 }
 
-func writePost(ctx context.Context, q *dbsqlc.Queries, post Post, p newRun, requesterID pgtype.UUID) (pgtype.UUID, error) {
+func writePost(ctx context.Context, q *dbsqlc.Queries, post Post) (pgtype.UUID, error) {
 	id := pgtype.UUID{Bytes: uuid.New(), Valid: true}
-	if post.Kind == PostMessage {
-		asked := p
-		asked.chat = post.ConversationID
-		message, err := insertChatTurn(ctx, q, id, asked, requesterID)
-		if err != nil {
-			return pgtype.UUID{}, err
-		}
-		if err := q.TouchConversation(ctx, post.ConversationID); err != nil {
-			return pgtype.UUID{}, fmt.Errorf("mark the conversation as changed: %w", err)
-		}
-		return message, nil
-	}
 	refs := post.Refs
 	if len(refs) == 0 {
 		refs = []byte("{}")

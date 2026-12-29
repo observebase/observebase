@@ -284,6 +284,7 @@ var catalog = map[Action]Spec{
 	"run.withdraw":                change(CategoryConversation, []string{"finding_id"}),
 	"finding.apply":               change(CategoryConversation, []string{"run_id"}),
 	"finding.save_as_observation": change(CategoryConversation),
+	"finding.propose":             change(CategoryConversation),
 
 	"run.queue":         change(CategoryAgent, runKeys),
 	"run.start":         change(CategoryAgent, runKeys),

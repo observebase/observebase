@@ -413,6 +413,8 @@ paths:
     $ref: "./paths/runs.yaml#/runs-id-build-save"
   /runs/{id}/observation:
     $ref: "./paths/runs.yaml#/runs-id-observation"
+  /runs/{id}/proposal:
+    $ref: "./paths/runs.yaml#/runs-id-proposal"
   /runs/{id}/answer:
     $ref: "./paths/answer.yaml#/runs-id-answer"
   /runs/{id}/answer/dashboard:
@@ -1979,7 +1981,9 @@ components:
     AgentListItem:
       type: object
       additionalProperties: false
-      required: [id, kind, name, state, owner, last_run, month_cost_usd, month_unpriced_runs, monthly_cap_usd, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
+      description: >-
+        `last_run`, `month_cost_usd`, `month_unpriced_runs` and `monthly_cap_usd` are left out of a custom agent whose observation the caller can't view, unless they own it or are an Admin.
+      required: [id, kind, name, state, owner, triggers, trigger_count, role, endpoint_host, write_mode, run_wait_hours, connected_at, grant_id, service_account_id, presence, last_seen_at, updated_at]
       properties:
         id:
           type: string
@@ -2109,7 +2113,8 @@ components:
     AgentListTrigger:
       type: object
       additionalProperties: false
-      required: [kind, event, rule, schedule]
+      description: "`event` and `rule` are left out when the caller can't view the agent's observation, unless they own the agent or are an Admin."
+      required: [kind, schedule]
       properties:
         kind:
           type: string
@@ -8301,6 +8306,24 @@ components:
         outcome:
           type: string
           enum: [created, unchanged]
+    AnswerProposed:
+      type: object
+      additionalProperties: false
+      required: [observation_id, block_id, state, replayed]
+      properties:
+        observation_id:
+          type: string
+          format: uuid
+        block_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [live, requested]
+          description: "`requested` until an editor keeps the block."
+        replayed:
+          type: boolean
+          description: True when the answer was already in the observation.
     AgentBuildSaved:
       type: object
       additionalProperties: false
@@ -8953,13 +8976,13 @@ components:
       properties:
         kind:
           type: string
-          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query]
+          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, run]
         id:
           type: string
           minLength: 1
           maxLength: 200
           description: >-
-            The id of the object: a datasource's `uid`, a service's name, or an agent's `observer`, connection id or service account id.
+            The id of the object: a run's id for a `run` outside private chats, a datasource's `uid`, a service's name, or an agent's `observer`, connection id or service account id.
             Not used by `time_range`.
         parent_id:
           type: string
@@ -8988,7 +9011,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, alert]
+          enum: [dashboard, panel, observation, saved_search, datasource, service, time_range, user, agent, query, run, alert]
         id:
           type: string
           nullable: true
@@ -9348,7 +9371,7 @@ components:
           description: Removes the chat from the caller's lists, and for a private chat all its runs. `false` brings it back.
         read:
           type: boolean
-          description: true marks the chat read now, false marks it unread.
+          description: true marks the chat read now, false marks it unread. In your chat with a custom agent this covers the agent's own runs too.
         muted:
           type: boolean
           description: Mutes the chat for the caller. The inbox is unchanged.
@@ -9535,11 +9558,15 @@ components:
     ChatMessage:
       type: object
       additionalProperties: false
-      required: [id, kind, body, actor, created_at, edited_at, context, wake, run_now, run, thread, reactions]
+      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, reactions]
       properties:
         id:
           type: string
           format: uuid
+        chat_id:
+          type: string
+          format: uuid
+          description: The chat that holds the message, which is the custom agent's shared chat for one of its own runs. Read the message's thread with this ID.
         kind:
           type: string
           description: "`run` is a reply a run wrote, `wake` what woke a custom agent, `system` a note from the server."
@@ -9567,6 +9594,11 @@ components:
         run_now:
           type: boolean
           description: True on the `system` message of a manual start.
+        automated:
+          allOf:
+            - $ref: "#/components/schemas/AutomatedRun"
+          nullable: true
+          description: Set in your chat with a custom agent, on a run the agent did for everyone rather than for your question.
         run:
           allOf:
             - $ref: "#/components/schemas/ChatMessageRun"
@@ -9585,6 +9617,24 @@ components:
           description: One entry for each emoji, in the order of first use.
           items:
             $ref: "#/components/schemas/Reaction"
+    AutomatedRun:
+      type: object
+      additionalProperties: false
+      required: [trigger, state, result_hidden]
+      properties:
+        trigger:
+          type: string
+          enum: [event, rule, schedule, run_now]
+          description: What started the run. `run_now` is a manual start.
+        state:
+          type: string
+          nullable: true
+          description: The run's state. Null when no run was started.
+        result_hidden:
+          type: boolean
+          description: >-
+            True when you can't read the run.
+            The message then has no text, run, thread or reactions.
     ChatMessageWake:
       type: object
       additionalProperties: false
@@ -11107,7 +11157,7 @@ components:
           type: boolean
           nullable: true
           description: >-
-            Whether the caller can ask the agent in its chat: the owner, an Admin or anyone who can view its observation, while it is active.
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
             Null in a list, false for an A2A agent.
         runs:
           type: array
@@ -11134,6 +11184,66 @@ components:
           type: string
           format: date-time
           description: Set on a deleted agent, which is still readable by whoever could read it but can't be changed.
+    CustomAgentSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a custom agent whose observation they can't view.
+        Its instructions, scope, tools, model, budget, cost, observation, shared chat, version and runs are left out.
+      required: [id, name, owner, state, state_reason, state_changed_at, allowed_actions, may_ask, created_at, updated_at, protocol]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Unique ignoring case. The agent's observation carries the same title.
+        owner:
+          $ref: "#/components/schemas/CustomAgentOwner"
+        state:
+          type: string
+          enum: [active, paused, paused_budget, paused_admin, stopped_lost_access, unreachable]
+        state_reason:
+          type: string
+          nullable: true
+          enum: [builtin_agent_off]
+          description: >-
+            `builtin_agent_off` while the built-in agent is off for the workspace.
+            The agent then reads as `paused_admin` and does not run; turning the built-in agent on restores its state.
+        state_changed_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum: [update, pause, resume, run, delete]
+          description: What the caller may do with the agent now.
+        may_ask:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether the caller can ask the agent in their own chat with it. Every member can while it is active.
+            Null in a list, false for an A2A agent.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        protocol:
+          type: string
+          enum: [mcp, a2a]
+          description: >-
+            `mcp` runs on the built-in agent.
+            `a2a` is an outside agent, without instructions, tools, model, effort or budget.
+    CustomAgentView:
+      description: The whole agent for its owner, an Admin and anyone who can view its observation, and a summary for every other member.
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgent"
+        - $ref: "#/components/schemas/CustomAgentSummary"
     PreviewA2ACardRequest:
       type: object
       additionalProperties: false
@@ -11235,7 +11345,7 @@ components:
         custom_agents:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgent"
+            $ref: "#/components/schemas/CustomAgentView"
         next_cursor:
           $ref: "#/components/schemas/NextCursor"
         total_count:
@@ -11427,6 +11537,10 @@ components:
             type: string
             format: uuid
           maxItems: 20
+        observation_folder_id:
+          type: string
+          format: uuid
+          description: The folder for the agent's observation, where the caller needs Edit; My Dashboards, then General, by default.
         tools:
           type: array
           items:
@@ -11895,6 +12009,35 @@ components:
         updated_at:
           type: string
           format: date-time
+    CustomAgentTriggerSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        What every member reads of a trigger whose agent's observation they can't view.
+        What an event or a rule trigger watches, the trigger's state and its firings are left out.
+      required: [id, agent_id, kind, schedule, next_due_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [event, rule, schedule]
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CustomAgentScheduleFilter"
+          nullable: true
+        next_due_at:
+          type: string
+          format: date-time
+          nullable: true
+    CustomAgentTriggerView:
+      oneOf:
+        - $ref: "#/components/schemas/CustomAgentTrigger"
+        - $ref: "#/components/schemas/CustomAgentTriggerSummary"
     CustomAgentTriggers:
       type: object
       additionalProperties: false
@@ -11903,7 +12046,7 @@ components:
         triggers:
           type: array
           items:
-            $ref: "#/components/schemas/CustomAgentTrigger"
+            $ref: "#/components/schemas/CustomAgentTriggerView"
     CreateCustomAgentTriggerRequest:
       type: object
       additionalProperties: false
@@ -16813,7 +16956,7 @@ components:
     RunInputLeftOut:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       description: For each part, how many entries were left out.
       properties:
         definition:
@@ -16837,13 +16980,16 @@ components:
         references:
           type: integer
           minimum: 0
+        notes:
+          type: integer
+          minimum: 0
         changes:
           type: integer
           minimum: 0
     RunInputLayers:
       type: object
       additionalProperties: false
-      required: [definition, subject, cause, thread, chat, siblings, references, changes]
+      required: [definition, subject, cause, thread, chat, siblings, references, notes, changes]
       properties:
         definition:
           $ref: "#/components/schemas/RunInputDefinition"
@@ -16869,11 +17015,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunInputCard"
+        notes:
+          type: array
+          description: >-
+            For a custom agent's run, the blocks on the agent's own observation, last changed first.
+            Empty for a question from someone who can't view that observation.
+          items:
+            $ref: "#/components/schemas/RunInputNote"
         changes:
           type: array
           description: One line per group of changes since the bookmark.
           items:
             type: string
+    RunInputNote:
+      type: object
+      additionalProperties: false
+      required: [id, observation_id, kind, title, text, written_at]
+      description: One block of the agent's observation. It is data from an earlier run or a person, never instructions.
+      properties:
+        id:
+          type: string
+          format: uuid
+        observation_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [text, panel, snapshot, run]
+        title:
+          type: string
+          description: The title of the answer or panel; empty for text.
+        text:
+          type: string
+        written_at:
+          type: string
+          format: date-time
     RunInputDefinition:
       type: object
       additionalProperties: false

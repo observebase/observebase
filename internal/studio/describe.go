@@ -108,7 +108,7 @@ func (s *Service) Matching(ctx context.Context, by auth.Principal, in Input) ([]
 }
 
 func (s *Service) matchOf(ctx context.Context, agent Agent, datasources []string, wanted []watch) (*Match, error) {
-	if !covers(agent.DatasourceUIDs, datasources) {
+	if agent.Summary || !covers(agent.DatasourceUIDs, datasources) {
 		return nil, nil
 	}
 	id, err := db.ParseUUID(agent.ID)

@@ -43,11 +43,11 @@ func TestWithTheBuiltInAgentOffAnA2AAgentKeepsItsStateAndARunWhileABuiltInAgentI
 	if len(e.runs.started) != 1 {
 		t.Error("Run now started a built-in run with the built-in agent off")
 	}
-	if err := e.service.Admit(t.Context(), remote.ID); err != nil {
+	if err := e.admitOwn(remote.ID); err != nil {
 		t.Errorf("admit of an A2A agent: %v", err)
 	}
 	var refused *revisions.CustomAgentRefusal
-	if err := e.service.Admit(t.Context(), local.ID); !errors.As(err, &refused) {
+	if err := e.admitOwn(local.ID); !errors.As(err, &refused) {
 		t.Errorf("admit of a built-in agent: %v, want a refusal", err)
 	}
 }

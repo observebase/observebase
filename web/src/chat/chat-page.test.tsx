@@ -174,9 +174,63 @@ describe("ChatPage", () => {
       name: "Open thread: Deploy raised latency",
     })
     expect(card).toHaveAttribute("href", "/chats/c1/t/m1")
-    const row = card.closest("article")
-    await waitFor(() => expect(row).toHaveTextContent("Finding"))
-    expect(row).toHaveTextContent("3 replies · last 2 min ago")
+    expect(card).toHaveAccessibleDescription("Done")
+    expect(card).not.toHaveAttribute("aria-current")
+    act(() => card.focus())
+    expect(await screen.findByText("3 replies · last 2 min ago")).toBeVisible()
+  })
+
+  it("opens the thread of an automated run in the chat that holds it", async () => {
+    serve([
+      chatMessage({
+        id: "m1",
+        chat_id: "feed1",
+        automated: {
+          trigger: "schedule",
+          state: "succeeded",
+          result_hidden: false,
+        },
+        thread: thread(),
+      }),
+    ])
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    expect(
+      await screen.findByRole("link", {
+        name: "Open thread: Deploy raised latency",
+      })
+    ).toHaveAttribute("href", "/chats/feed1/t/m1")
+    expect(screen.queryByRole("link", { name: "Reply in thread" })).toBeNull()
+  })
+
+  it("shows only the trigger, time and state of a run whose result is hidden", async () => {
+    serve([
+      chatMessage({
+        id: "m1",
+        chat_id: "feed1",
+        kind: "wake",
+        body: "",
+        actor: {
+          ...chatMessage().actor,
+          id: "a1",
+          name: "Watcher",
+          label: "Watcher",
+        },
+        automated: {
+          trigger: "schedule",
+          state: "failed",
+          result_hidden: true,
+        },
+      }),
+    ])
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    const row = await screen.findByRole("article", { name: /^Watcher, / })
+    expect(row).toHaveTextContent("Started on a schedule · Failed")
+    expect(row.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-11-25T14:00:00Z"
+    )
+    expect(within(row).queryByRole("link")).toBeNull()
+    expect(within(row).queryByRole("button")).toBeNull()
   })
 
   it("offers the dashboard a build saved from its digest", async () => {
@@ -200,12 +254,11 @@ describe("ChatPage", () => {
       "GET /runs/r2": { request: request({ id: "r2" }) },
     })
     await renderSignedIn(<ChatPage chatId="c1" />)
-    const card = await screen.findByRole("link", {
+    const line = await screen.findByRole("link", {
       name: "Open thread: Deploy raised latency",
     })
-    await waitFor(() =>
-      expect(card.closest("article")).toHaveTextContent("Finding")
-    )
+    act(() => line.focus())
+    await screen.findByRole("group", { name: "About Deploy raised latency" })
     expect(screen.queryByRole("link", { name: "Open dashboard" })).toBeNull()
   })
 
@@ -244,9 +297,11 @@ describe("ChatPage", () => {
     const card = await screen.findByRole("link", {
       name: "Open thread: Why is checkout slow?",
     })
-    await waitFor(() =>
-      expect(card).toHaveTextContent("Reading cart traces from 13:30 to 14:00")
-    )
+    expect(card).toHaveAccessibleDescription("Working")
+    act(() => card.focus())
+    expect(
+      await screen.findByText("Reading cart traces from 13:30 to 14:00")
+    ).toBeVisible()
   })
 
   it("applies a proposal from its digest", async () => {

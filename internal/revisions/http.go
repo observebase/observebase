@@ -183,7 +183,10 @@ func (s *Service) fail(c *gin.Context, action string, err error, idAttrs ...any)
 	if clientgone.Handle(c, s.logger, action, err) {
 		return
 	}
-	reply, known := failureReplyFor(err)
+	reply, known := refusalReplyFor(err)
+	if !known {
+		reply, known = failureReplyFor(err)
+	}
 	switch {
 	case known && errors.Is(err, ErrForbidden):
 		c.AbortWithStatusJSON(reply.Status, forbidden.BodyOf(err))
@@ -248,6 +251,9 @@ func StartReplyFor(err error) Reply {
 	var invalid *StartError
 	if errors.As(err, &invalid) {
 		return Reply{Status: http.StatusBadRequest, Code: "invalid_request", Message: invalid.Error()}
+	}
+	if reply, refused := refusalReplyFor(err); refused {
+		return reply
 	}
 	if reply, known := failureReplyFor(err); known {
 		return reply

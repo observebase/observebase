@@ -3261,6 +3261,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeRunAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/answer": {
         parameters: {
             query?: never;
@@ -6028,16 +6046,16 @@ export interface components {
                 id: string;
                 name: string;
             } | null;
-            last_run: {
+            last_run?: {
                 id: string;
                 state: components["schemas"]["RunState"];
                 result_kind: components["schemas"]["RunResultKind"];
                 investigation: boolean;
                 created_at: string;
             } | null;
-            month_cost_usd: number | null;
-            month_unpriced_runs: number;
-            monthly_cap_usd: number | null;
+            month_cost_usd?: number | null;
+            month_unpriced_runs?: number;
+            monthly_cap_usd?: number | null;
             triggers: components["schemas"]["AgentListTrigger"][];
             trigger_count: number;
             role: "superuser" | "admin" | "editor" | "commenter" | "viewer" | null;
@@ -6056,8 +6074,8 @@ export interface components {
         };
         AgentListTrigger: {
             kind: "event" | "rule" | "schedule";
-            event: components["schemas"]["CustomAgentEventFilter"] | null;
-            rule: components["schemas"]["CustomAgentRuleFilter"] | null;
+            event?: components["schemas"]["CustomAgentEventFilter"] | null;
+            rule?: components["schemas"]["CustomAgentRuleFilter"] | null;
             schedule: components["schemas"]["CustomAgentScheduleFilter"] | null;
         };
         AgentConnectedList: {
@@ -7941,6 +7959,12 @@ export interface components {
             replayed: boolean;
             outcome: "created" | "unchanged";
         };
+        AnswerProposed: {
+            observation_id: string;
+            block_id: string;
+            state: "live" | "requested";
+            replayed: boolean;
+        };
         AgentBuildSaved: {
             dashboard_id: string;
             version: number;
@@ -8075,7 +8099,7 @@ export interface components {
             created_at: string;
         };
         ContextRefInput: {
-            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query";
+            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "run";
             id?: string;
             parent_id?: string;
             from?: string;
@@ -8084,7 +8108,7 @@ export interface components {
             query?: string;
         };
         ContextRef: {
-            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "alert";
+            kind: "dashboard" | "panel" | "observation" | "saved_search" | "datasource" | "service" | "time_range" | "user" | "agent" | "query" | "run" | "alert";
             id: string | null;
             parent_id: string | null;
             name: string;
@@ -8247,6 +8271,7 @@ export interface components {
         };
         ChatMessage: {
             id: string;
+            chat_id: string;
             kind: string;
             body: string;
             actor: components["schemas"]["Actor"];
@@ -8255,9 +8280,15 @@ export interface components {
             context: components["schemas"]["ContextRef"][];
             wake: components["schemas"]["ChatMessageWake"] | null;
             run_now: boolean;
+            automated: components["schemas"]["AutomatedRun"] | null;
             run: components["schemas"]["ChatMessageRun"] | null;
             thread: components["schemas"]["ChatMessageThread"] | null;
             reactions: components["schemas"]["Reaction"][];
+        };
+        AutomatedRun: {
+            trigger: "event" | "rule" | "schedule" | "run_now";
+            state: string | null;
+            result_hidden: boolean;
         };
         ChatMessageWake: {
             trigger_id: string;
@@ -8668,6 +8699,20 @@ export interface components {
             a2a: components["schemas"]["CustomAgentA2A"];
             deleted_at?: string;
         };
+        CustomAgentSummary: {
+            id: string;
+            name: string;
+            owner: components["schemas"]["CustomAgentOwner"];
+            state: "active" | "paused" | "paused_budget" | "paused_admin" | "stopped_lost_access" | "unreachable";
+            state_reason: "builtin_agent_off" | null;
+            state_changed_at: string;
+            allowed_actions: ("update" | "pause" | "resume" | "run" | "delete")[];
+            may_ask: boolean | null;
+            created_at: string;
+            updated_at: string;
+            protocol: "mcp" | "a2a";
+        };
+        CustomAgentView: components["schemas"]["CustomAgent"] | components["schemas"]["CustomAgentSummary"];
         PreviewA2ACardRequest: {
             card_url: string;
             allow_private: boolean;
@@ -8701,7 +8746,7 @@ export interface components {
             card_fetched_at: string;
         } | null;
         CustomAgentList: {
-            custom_agents: components["schemas"]["CustomAgent"][];
+            custom_agents: components["schemas"]["CustomAgentView"][];
             next_cursor: components["schemas"]["NextCursor"];
             total_count: components["schemas"]["TotalCount"];
         };
@@ -8760,6 +8805,7 @@ export interface components {
             allow_private?: boolean;
             datasource_uids?: string[];
             folder_ids?: string[];
+            observation_folder_id?: string;
             tools?: string[];
             tell_user_ids?: string[];
             tell_team_ids?: string[];
@@ -8894,8 +8940,16 @@ export interface components {
             created_at: string;
             updated_at: string;
         };
+        CustomAgentTriggerSummary: {
+            id: string;
+            agent_id: string;
+            kind: "event" | "rule" | "schedule";
+            schedule: components["schemas"]["CustomAgentScheduleFilter"] | null;
+            next_due_at: string | null;
+        };
+        CustomAgentTriggerView: components["schemas"]["CustomAgentTrigger"] | components["schemas"]["CustomAgentTriggerSummary"];
         CustomAgentTriggers: {
-            triggers: components["schemas"]["CustomAgentTrigger"][];
+            triggers: components["schemas"]["CustomAgentTriggerView"][];
         };
         CreateCustomAgentTriggerRequest: {
             kind: "event" | "rule" | "schedule";
@@ -10494,6 +10548,7 @@ export interface components {
             chat: number;
             siblings: number;
             references: number;
+            notes: number;
             changes: number;
         };
         RunInputLayers: {
@@ -10504,7 +10559,16 @@ export interface components {
             chat: components["schemas"]["RunInputChat"];
             siblings: components["schemas"]["RunInputDigest"][];
             references: components["schemas"]["RunInputCard"][];
+            notes: components["schemas"]["RunInputNote"][];
             changes: string[];
+        };
+        RunInputNote: {
+            id: string;
+            observation_id: string;
+            kind: "text" | "panel" | "snapshot" | "run";
+            title: string;
+            text: string;
+            written_at: string;
         };
         RunInputDefinition: {
             kind: "observer" | "custom_agent" | "connected_agent" | "service_account" | "a2a";
@@ -19431,6 +19495,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -20526,6 +20598,48 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    proposeRunAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerProposed"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerProposed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
     getObservebaseAnswer: {
         parameters: {
             query?: never;
@@ -20835,6 +20949,7 @@ export interface operations {
                 state?: components["schemas"]["ObservationState"];
                 q?: string;
                 created_by?: "me";
+                include_agents?: boolean;
                 sort?: "updated" | "created" | "title";
                 order?: "asc" | "desc";
                 limit?: components["parameters"]["PageLimit"];
@@ -22588,7 +22703,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomAgent"];
+                    "application/json": components["schemas"]["CustomAgentView"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -25903,7 +26018,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "saved_search" | "knowledge" | "service" | "thread";
+                kind: "alert" | "answer" | "block" | "chat" | "dashboard" | "datasource" | "observation" | "panel" | "proposal" | "custom_agent" | "run" | "saved_search" | "knowledge" | "service" | "thread";
             };
             cookie?: never;
         };

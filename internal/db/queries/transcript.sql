@@ -74,7 +74,7 @@ ORDER BY m.created_at DESC, m.id DESC
 LIMIT @most::int;
 
 -- name: GetSiblingChat :one
-SELECT h.subject_kind, s.id AS shared_id
+SELECT h.subject_kind, (h.visibility = 'private')::boolean AS private, h.agent_id, s.id AS shared_id
 FROM conversations h
 LEFT JOIN conversations s ON s.visibility = 'shared' AND s.subject_kind = h.subject_kind
   AND coalesce(s.dashboard_id, s.observation_id, s.proposal_id, s.agent_id) = coalesce(h.dashboard_id, h.observation_id, h.proposal_id, h.agent_id)
@@ -92,7 +92,7 @@ LIMIT @most::int;
 -- name: ListWakeDigests :many
 SELECT m.id, m.body, m.digest, m.created_at
 FROM messages m
-WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.kind = 'wake' AND m.state = 'sent'
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND (m.kind = 'wake' OR (@run_now::boolean AND m.kind = 'system')) AND m.state = 'sent'
   AND m.id IS DISTINCT FROM sqlc.narg('thread_id')::uuid AND m.created_at <= @before::timestamptz
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT @most::int;
@@ -110,6 +110,26 @@ LIMIT @most::int;
 -- name: GetTranscriptSubject :one
 SELECT c.subject_kind, c.visibility, coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) AS subject_id
 FROM conversations c WHERE c.id = @id::uuid;
+
+-- name: GetAgentNotebook :one
+SELECT o.id, o.folder_id, f.admins_only
+FROM agents a
+JOIN live_observations o ON o.id = a.observation_id
+JOIN folders f ON f.id = o.folder_id
+WHERE a.id = @agent_id::uuid AND a.deleted_at IS NULL;
+
+-- name: ListAgentNotes :many
+SELECT b.id, b.kind, b.body, b.updated_at, coalesce(s.panel, b.body -> 'panel', '{}'::jsonb)::jsonb AS panel,
+  coalesce(f.title, '')::text AS answer_title, coalesce(f.markdown, '')::text AS answer_markdown
+FROM observation_blocks b
+LEFT JOIN snapshots s ON s.id = b.snapshot_id
+LEFT JOIN answers f ON b.kind = 'run' AND f.run_id = b.run_id
+WHERE b.observation_id = @observation_id::uuid AND b.state = 'live'
+  AND (b.kind <> 'run' OR (f.id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM observation_blocks t WHERE t.observation_id = b.observation_id AND t.run_id = b.run_id AND t.kind = 'text')))
+  AND (b.run_id IS NULL OR NOT coalesce(run_answer_kept_with_admins(b.run_id, ARRAY[@observation_id::uuid]), false)
+    OR EXISTS (SELECT 1 FROM live_observations o JOIN folders d ON d.id = o.folder_id WHERE o.id = b.observation_id AND d.admins_only))
+ORDER BY b.updated_at DESC, b.position DESC;
 
 -- name: GetAgentBookmark :one
 SELECT a.seen_xid, a.seen_seq, a.owner_id FROM agents a WHERE a.id = @id::uuid;

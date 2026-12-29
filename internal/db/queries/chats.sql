@@ -7,16 +7,31 @@ VALUES (@id,
   CASE WHEN @owner_kind::text = 'user' THEN 'user' ELSE 'agent' END,
   CASE WHEN @owner_kind::text = 'user' THEN @owner_id::uuid ELSE (SELECT a.id FROM agents a WHERE a.service_account_id = @owner_id::uuid) END,
   sqlc.narg('title')::text,
-  (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL),
+  coalesce(sqlc.narg('agent_id')::uuid, (SELECT a.id FROM agents a WHERE a.builtin AND a.owner_id IS NULL)),
   sqlc.narg('scope')::jsonb)
 ON CONFLICT DO NOTHING;
+
+-- name: GetPrivateAgentChat :one
+SELECT v.id FROM conversations v
+WHERE v.agent_id = @agent_id::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private' AND CASE @owner_kind::text
+      WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = @owner_id
+      WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
+      ELSE false
+    END;
+
+-- name: GetAgentFeed :one
+SELECT feed.id, a.id AS agent_id, a.name AS agent_name, a.observation_id
+FROM conversations v
+JOIN agents a ON a.id = v.agent_id
+JOIN conversations feed ON feed.subject_kind = 'agent' AND feed.agent_id = v.agent_id AND feed.visibility = 'shared'
+WHERE v.id = @chat_id::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private';
 
 -- name: ChatSubjectViewable :one
 SELECT CASE @kind::text
   WHEN 'dashboard' THEN EXISTS (SELECT 1 FROM live_dashboards d WHERE d.id = @id::uuid AND d.folder_id = ANY(sqlc.arg('folders')::uuid[]))
   WHEN 'observation' THEN EXISTS (SELECT 1 FROM live_observations o WHERE o.id = @id::uuid AND o.folder_id = ANY(sqlc.arg('folders')::uuid[]))
   WHEN 'proposal' THEN EXISTS (SELECT 1 FROM proposals p JOIN live_dashboards d ON d.id = p.dashboard_id WHERE p.id = @id::uuid AND d.folder_id = ANY(sqlc.arg('folders')::uuid[]))
-  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = @id::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND (@reader_admin::boolean OR (a.owner_kind = @reader_kind::text AND a.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY(sqlc.arg('folders')::uuid[]))))
+  WHEN 'agent' THEN EXISTS (SELECT 1 FROM agents a WHERE a.id = @id::uuid AND a.owner_id IS NOT NULL AND a.deleted_at IS NULL AND (a.kind = 'custom' OR @reader_admin::boolean OR (a.owner_kind = @reader_kind::text AND a.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations ao WHERE ao.id = a.observation_id AND ao.folder_id = ANY(sqlc.arg('folders')::uuid[]))))
   ELSE false
 END::boolean AS viewable;
 
@@ -175,7 +190,7 @@ LEFT JOIN LATERAL (
   WHERE p.id = c.proposal_id AND pd.folder_id = ANY(sqlc.arg('folders')::uuid[])
 ) pr ON true
 LEFT JOIN agents sa ON sa.id = c.agent_id AND sa.owner_id IS NOT NULL
-  AND (@reader_admin::boolean OR (sa.owner_kind = @reader_kind::text AND sa.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY(sqlc.arg('folders')::uuid[])))
+  AND ((sa.kind = 'custom' AND sa.deleted_at IS NULL) OR @reader_admin::boolean OR (sa.owner_kind = @reader_kind::text AND sa.owner_id = @reader_id::uuid) OR EXISTS (SELECT 1 FROM live_observations so WHERE so.id = sa.observation_id AND so.folder_id = ANY(sqlc.arg('folders')::uuid[])))
 CROSS JOIN LATERAL (SELECT count(*) AS count FROM runs t WHERE t.conversation_id = c.id) turns
 LEFT JOIN LATERAL (
   SELECT run_prompt(t.input, t.message_id)::text AS prompt, t.requested_by_name FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at, t.id LIMIT 1
@@ -308,7 +323,8 @@ CROSS JOIN LATERAL (
 SELECT id FROM runs WHERE conversation_id = @chat_id ORDER BY created_at, id;
 
 -- name: GetOwnChatScope :one
-SELECT v.scope FROM conversations v
+SELECT v.scope, a.id AS agent_id, a.kind AS agent_kind FROM conversations v
+LEFT JOIN agents a ON a.id = v.agent_id
 WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'user' THEN v.owner_kind = 'user' AND v.owner_id = @owner_id
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)

@@ -105,7 +105,7 @@ A block is one item on an observation's page: Markdown, a live panel, a frozen s
 | State | Meaning | Actions |
 | --- | --- | --- |
 | `live` | On the page for everyone who can see the observation. | `update`, `remove` |
-| `requested` | Asked for by someone who can comment but not edit; an editor keeps it or discards it. | `update`, `keep`, `discard` |
+| `requested` | Suggested for the page; an editor keeps it or discards it. | `update`, `keep`, `discard` |
 | `deleted` | Gone: the row is deleted, so this state is never stored. Final. | - |
 
 | Action | From | To | Event | By |

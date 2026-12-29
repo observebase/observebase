@@ -144,7 +144,7 @@ func TestWithTheModuleOffNoPurposeOffersObserverOrACustomAgentAndThereIsNoDefaul
 	}
 }
 
-func TestAnAgentTheCallerCannotSeeIsNeverOffered(t *testing.T) {
+func TestEveryMemberIsOfferedACustomAgentButNotAnA2AAgentTheyCannotSee(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	ada := f.user("ada", auth.RoleEditor)
@@ -153,8 +153,8 @@ func TestAnAgentTheCallerCannotSeeIsNeverOffered(t *testing.T) {
 	f.customAgentWatching(ada, "Hidden", closed.String())
 	f.a2aAgent(ada, "Remote")
 	r := roster{f: f, ada: ada, bob: bob}
-	if got := names(r.choose(bob, Observebase{}, "?purpose=comment_agent")); !slices.Equal(got, []string{"Observer"}) {
-		t.Errorf("bob may choose %v, want only Observer", got)
+	if got := names(r.choose(bob, Observebase{}, "?purpose=comment_agent")); !slices.Equal(got, []string{"Hidden", "Observer"}) {
+		t.Errorf("bob may choose %v, want Observer and the custom agent", got)
 	}
 }
 
@@ -172,6 +172,7 @@ func TestASubjectIsReadWithTheCallersOwnAccess(t *testing.T) {
 	f.d.Exec(t, `UPDATE dashboards SET folder_id = $2 WHERE id = $1`, hidden, closed.String())
 	openAgent := f.customAgentWatching(ada, "Open agent", open.String())
 	closedAgent := f.customAgentWatching(ada, "Closed agent", closed.String())
+	closedRemote := f.a2aAgent(ada, "Remote")
 	for _, c := range []struct {
 		who     auth.Principal
 		subject string
@@ -183,7 +184,8 @@ func TestASubjectIsReadWithTheCallersOwnAccess(t *testing.T) {
 		{root, "dashboard:" + hidden, http.StatusOK},
 		{bob, "dashboard:00000000-0000-0000-0000-0000000000aa", http.StatusNotFound},
 		{bob, "agent:" + openAgent, http.StatusOK},
-		{bob, "agent:" + closedAgent, http.StatusNotFound},
+		{bob, "agent:" + closedAgent, http.StatusOK},
+		{bob, "agent:" + closedRemote, http.StatusNotFound},
 		{ada, "agent:" + closedAgent, http.StatusOK},
 		{bob, "observation:00000000-0000-0000-0000-0000000000aa", http.StatusNotFound},
 		{bob, "proposal:00000000-0000-0000-0000-0000000000aa", http.StatusNotFound},

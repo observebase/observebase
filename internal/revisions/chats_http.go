@@ -212,16 +212,17 @@ func (r *RunDesk) Chat(ctx context.Context, caller auth.Principal, id pgtype.UUI
 	return marshalChat(body)
 }
 
-func (r *RunDesk) OpenChat(ctx context.Context, caller auth.Principal, in OpenChatInput) (json.RawMessage, error) {
-	chat, err := r.service.OpenChat(ctx, caller, in)
+func (r *RunDesk) OpenChat(ctx context.Context, caller auth.Principal, in OpenChatInput) (chat json.RawMessage, created bool, err error) {
+	opened, created, err := r.service.OpenChat(ctx, caller, in)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	shown, err := r.shownChat(ctx, caller, chat)
+	shown, err := r.shownChat(ctx, caller, opened)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return marshalChat(shown)
+	chat, err = marshalChat(shown)
+	return chat, created, err
 }
 
 func (r *RunDesk) SetChatState(ctx context.Context, caller auth.Principal, id pgtype.UUID, in ChatStateInput) (json.RawMessage, error) {
@@ -446,7 +447,7 @@ func (h *ObservebaseHandler) openChat(c *gin.Context) {
 		}
 		in.Subject.ID = id
 	}
-	raw, err := h.runs.OpenChat(c.Request.Context(), httpapi.Caller(c), in)
+	raw, created, err := h.runs.OpenChat(c.Request.Context(), httpapi.Caller(c), in)
 	var invalid *StartError
 	if errors.As(err, &invalid) {
 		httpapi.AbortText(c, http.StatusBadRequest, "invalid_request", invalid)
@@ -456,7 +457,11 @@ func (h *ObservebaseHandler) openChat(c *gin.Context) {
 		h.service.fail(c, "open chat", err, principalAttrs(c)...)
 		return
 	}
-	c.Data(http.StatusCreated, "application/json; charset=utf-8", raw)
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	c.Data(status, "application/json; charset=utf-8", raw)
 }
 
 func (h *ObservebaseHandler) setChatState(c *gin.Context) {

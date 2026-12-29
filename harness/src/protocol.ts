@@ -216,6 +216,15 @@ const runInputDigest = z.object({
   leading_cause: z.string().default(""),
 })
 
+const runInputNote = z.object({
+  id: z.string(),
+  observation_id: z.string(),
+  kind: z.enum(["text", "panel", "snapshot", "run"]),
+  title: z.string(),
+  text: z.string(),
+  written_at: z.string(),
+})
+
 export const runInput = z.object({
   version: z.literal(runInputVersion),
   run: z.object({
@@ -271,6 +280,7 @@ export const runInput = z.object({
     }),
     siblings: z.array(runInputDigest),
     references: z.array(runInputCard),
+    notes: z.array(runInputNote),
     changes: z.array(z.string()),
   }),
   left_out: z.object({
@@ -281,6 +291,7 @@ export const runInput = z.object({
     chat: count,
     siblings: count,
     references: count,
+    notes: count,
     changes: count,
   }),
   finish: z.object({
@@ -332,6 +343,7 @@ export const runBrief = z.object({
             "user",
             "agent",
             "query",
+            "run",
           ]),
           id: z.string().nullish(),
           parent_id: z.string().nullish(),

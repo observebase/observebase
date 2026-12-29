@@ -6,7 +6,12 @@ import { RendererLoadError } from "@/panels/renderer-load"
 
 type State = { failed: boolean; error: unknown }
 
-type Props = { children: ReactNode; subject?: string; fallback?: ReactNode }
+type Props = {
+  children: ReactNode
+  subject?: string
+  fallback?: ReactNode
+  onRetry?: () => void
+}
 
 export class EditorBoundary extends Component<Props, State> {
   state: State = { failed: false, error: undefined }
@@ -17,7 +22,10 @@ export class EditorBoundary extends Component<Props, State> {
 
   retry = () => {
     if (this.state.error instanceof RendererLoadError) location.reload()
-    else this.setState({ failed: false, error: undefined })
+    else {
+      this.props.onRetry?.()
+      this.setState({ failed: false, error: undefined })
+    }
   }
 
   render() {

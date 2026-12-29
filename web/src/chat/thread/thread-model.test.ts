@@ -20,9 +20,6 @@ import {
   runCardId,
   runAtText,
   sharedRepliesBesideRunCard,
-  runCardMeta,
-  tabAriaLabel,
-  tabCounts,
   threadActions,
   threadStatusLine,
   threadTitle,
@@ -70,9 +67,9 @@ function root(resolvedAt: string | null = null) {
 }
 
 describe("thread model", () => {
-  it("names the run time, kind and outcome in the status line", () => {
+  it("names the run time and kind in the status line", () => {
     const line = threadStatusLine(root(), request())
-    expect(line).toMatch(/^Run at \d\d:\d\d · Investigation · Finding$/)
+    expect(line).toMatch(/^Run at \d\d:\d\d · Investigation$/)
     expect(runAtText(root(), request())).toMatch(/^Run at \d\d:\d\d$/)
   })
 
@@ -103,21 +100,6 @@ describe("thread model", () => {
   it("titles the thread by its answer", () => {
     expect(threadTitle(root(), undefined)).toBe(
       "payment timed out after its deploy"
-    )
-  })
-
-  it("summarises a finished run's steps, time, cost and model", () => {
-    const done = request({
-      steps: [
-        fixture(componentSchemas.AgentStep, { status: "ok" }),
-        fixture(componentSchemas.AgentStep, { status: "ok" }),
-      ],
-      usage: fixture(componentSchemas.AgentUsage, { cost_usd: 0.384 }),
-      model: "Sonnet 5.5",
-      effort: "High",
-    })
-    expect(runCardMeta(done)).toBe(
-      "2 steps · 2 min 10 s · $0.38 · Sonnet 5.5, High"
     )
   })
 
@@ -163,16 +145,7 @@ describe("thread model", () => {
     ).toBe(false)
   })
 
-  it("counts the replies, the steps and the evidence", () => {
-    const traced = request({
-      steps: [fixture(componentSchemas.AgentStep, { message: "Read" })],
-    })
-    expect(tabCounts(2, request(), traced)).toEqual({
-      thread: 2,
-      trace: 1,
-      evidence: 0,
-    })
-    expect(tabCounts(0, undefined, undefined).trace).toBe(0)
+  it("says when a queued reply starts", () => {
     expect(queuedLineText).toBe("Queued: starts when this step ends")
   })
 
@@ -182,15 +155,6 @@ describe("thread model", () => {
     expect(replyRunStatus({ run: { status: "succeeded" } })).toBeNull()
     expect(replyRunStatus({ run: null })).toBeNull()
     expect(replyRunStatus({})).toBeNull()
-  })
-
-  it("names a tab with its count for a screen reader", () => {
-    expect(tabAriaLabel("Thread", "thread", 3)).toBe("Thread, 3 replies")
-    expect(tabAriaLabel("Thread", "thread", 1)).toBe("Thread, 1 reply")
-    expect(tabAriaLabel("Evidence", "evidence", 2)).toBe("Evidence, 2 items")
-    expect(tabAriaLabel("Evidence", "evidence", 0)).toBe("Evidence")
-    expect(tabAriaLabel("Trace", "trace", 0)).toBe("Trace")
-    expect(tabAriaLabel("Trace", "trace", 2)).toBe("Trace, 2 steps")
   })
 
   it("leaves out the reply that carries the thread's own run and counts the rest", () => {

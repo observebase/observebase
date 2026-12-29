@@ -22,13 +22,3 @@ export function emptyPromptText(input: { dashboardId?: string }): string {
     ? "Ask a question or describe a dashboard first."
     : "Describe the change you want first."
 }
-
-const longPromptLines = 6
-const longPromptCharacters = 600
-
-export function isLongPrompt(text: string): boolean {
-  return (
-    Array.from(text).length > longPromptCharacters ||
-    text.split("\n").length > longPromptLines
-  )
-}

@@ -18,6 +18,7 @@ import {
 import type { Dashboard } from "@/spec"
 
 import { ChatPage } from "./chat-page"
+import { ConversationBody } from "./conversation-body"
 
 const agent = fixture(componentSchemas.AgentInfo, {
   available: true,
@@ -159,7 +160,7 @@ describe("the actions under an inline run", () => {
     expect(screen.queryByRole("link", { name: "Open dashboard" })).toBeNull()
   })
 
-  it("shows every piece of evidence open, and each can be collapsed", async () => {
+  it("shows evidence only in the trace panel, at the number that was clicked", async () => {
     const { panel, data } = showPanelResult.structuredContent
     const claim = (text: string, evidence: string) => ({
       text,
@@ -194,39 +195,33 @@ describe("the actions under an inline run", () => {
         "GET /runs/f1/answer/panels/E2/data": data,
       }
     )
-    const { user } = await renderSignedIn(<ChatPage chatId="c1" />)
+    const { user } = await renderSignedIn(
+      <ConversationBody chatId="c1" size="page" />
+    )
+    const second = await screen.findByRole("button", {
+      name: "Evidence 2: Latency",
+    })
+    expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull()
+    expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(0)
+
+    await user.click(second)
     const list = within(await screen.findByRole("list", { name: "Evidence" }))
-    for (const id of ["E1", "E2"]) {
-      await waitFor(() =>
-        expect(
-          api.sent("GET", `/runs/f1/answer/panels/${id}/data`)
-        ).toHaveLength(1)
-      )
-    }
     const errors = list.getByRole("button", { name: "Error rate" })
     const latency = list.getByRole("button", { name: "Latency" })
-    expect(errors).toHaveAttribute("aria-expanded", "true")
-    expect(latency).toHaveAttribute("aria-expanded", "true")
+    expect(latency.closest("li")).toHaveAttribute("aria-current", "true")
 
-    await user.click(errors)
-    expect(errors).toHaveAttribute("aria-expanded", "false")
-    expect(latency).toHaveAttribute("aria-expanded", "true")
-
-    await user.click(screen.getByRole("button", { name: "Collapse all" }))
+    await user.click(latency)
     expect(latency).toHaveAttribute("aria-expanded", "false")
+    expect(errors).toHaveAttribute("aria-expanded", "true")
+    await user.click(second)
+    expect(latency).toHaveAttribute("aria-expanded", "true")
 
     await user.click(
-      screen.getByRole("button", { name: "Evidence 2: Latency" })
+      list.getByRole("button", { name: /^Evidence actions: .*Latency/ })
     )
-    expect(errors).toHaveAttribute("aria-expanded", "false")
-    expect(latency).toHaveAttribute("aria-expanded", "true")
-    await waitFor(() => expect(latency.closest("li")).toHaveFocus())
-
-    await user.click(screen.getByRole("button", { name: "Collapse all" }))
-    await user.click(screen.getByRole("button", { name: "Expand all" }))
-    expect(errors).toHaveAttribute("aria-expanded", "true")
-    expect(latency).toHaveAttribute("aria-expanded", "true")
-    expect(api.sent("GET", "/runs/f1/answer/panels/E1/data")).toHaveLength(1)
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent)
+    ).toEqual(["Add to dashboard", "Add to observation", "Copy query"])
   })
 
   it("points to the dashboard that already covers the request, and can build anyway", async () => {

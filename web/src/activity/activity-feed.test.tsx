@@ -568,7 +568,7 @@ describe("ActivityFeed", () => {
         finding: {
           ...finding,
           id,
-          root_cause: { component: "checkout", kind: "deploy", summary },
+          markdown: summary,
           created_at: at(5),
         },
       })
@@ -608,11 +608,7 @@ describe("ActivityFeed", () => {
         finding: {
           ...finding,
           id,
-          root_cause: {
-            component: "checkout",
-            kind: "deploy",
-            summary: `Cause of ${id}`,
-          },
+          markdown: `Cause of ${id}`,
           created_at: at(minutes),
         },
       }),

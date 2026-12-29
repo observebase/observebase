@@ -1,17 +1,3 @@
-export function orderTurns(
-  rootId: string,
-  revisions: readonly { id: string; created_at: string }[] | undefined
-): string[] {
-  if (revisions === undefined) return [rootId]
-  const sorted = [...revisions].sort((a, b) =>
-    a.created_at === b.created_at
-      ? compareText(a.id, b.id)
-      : compareText(a.created_at, b.created_at)
-  )
-  const ids = [...new Set(sorted.map((revision) => revision.id))]
-  return ids.includes(rootId) ? ids : [rootId, ...ids]
-}
-
 type RunTurn = {
   id: string
   status: string
@@ -60,30 +46,11 @@ export function latestTurn(
   )
 }
 
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0
-}
-
 export function costText(cost: number | null | undefined): string | undefined {
   if (cost === null || cost === undefined) return undefined
   if (cost === 0) return "$0.00"
   if (cost < 0.01) return "under $0.01"
   return `about $${cost.toFixed(2)}`
-}
-
-export function stepSummary(
-  steps: readonly { phase: string }[],
-  took?: string,
-  cost?: string
-): string {
-  if (steps.length === 0) return "No steps recorded"
-  const retries = steps.filter((step) => step.phase === "repair").length
-  const counted = `Ran ${steps.length} ${steps.length === 1 ? "step" : "steps"}`
-  const timed = took === undefined ? counted : `${counted} in ${took}`
-  const ran = cost === undefined ? timed : `${timed} for ${cost}`
-  return retries === 0
-    ? ran
-    : `${ran}, retried ${retries} ${retries === 1 ? "time" : "times"}`
 }
 
 export function shortRequestId(id: string): string {

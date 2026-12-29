@@ -4,9 +4,7 @@ import { browserZoneName } from "@/lib/time"
 
 type AgentRequest = components["schemas"]["AgentRequest"]
 type AgentUsage = components["schemas"]["AgentUsage"]
-type AgentStep = components["schemas"]["AgentStep"]
 type Stage = NonNullable<AgentUsage["stage"]>
-type Hypothesis = components["schemas"]["AgentHypothesis"]
 type NotChecked = components["schemas"]["FindingNotChecked"]
 
 export type RunKind = "Ask" | "Investigate" | "Revise" | "Build"
@@ -73,7 +71,7 @@ type Waiting = {
   assigned_to?: AgentRequest["assigned_to"] | undefined
 }
 
-export function waitingText(request: Waiting): string | null {
+function waitingText(request: Waiting): string | null {
   return request.waits_until == null
     ? null
     : `Waiting for ${request.assigned_to?.name ?? "its agent"}`
@@ -147,10 +145,6 @@ export function stageMarks(
     if (index < at) return "done"
     return index === at ? "current" : "todo"
   })
-}
-
-export function callsText(usage: Pick<AgentUsage, "model_calls">): string {
-  return `${usage.model_calls} model ${usage.model_calls === 1 ? "call" : "calls"}`
 }
 
 const monthNames = [
@@ -263,91 +257,6 @@ export function runMetaText(parts: {
   return items.filter((item) => item !== undefined).join(" · ")
 }
 
-export type TickKind = "done" | "empty" | "failed" | "current"
-
-export type StepTally = { ticks: TickKind[]; text: string }
-
-export function stepTally(
-  steps: readonly AgentStep[],
-  running: boolean,
-  testing: string | null
-): StepTally {
-  const ticks: TickKind[] = steps.map((step) =>
-    step.status === "error"
-      ? "failed"
-      : step.query?.empty === true
-        ? "empty"
-        : "done"
-  )
-  const failed = ticks.filter((tick) => tick === "failed").length
-  const empty = ticks.filter((tick) => tick === "empty").length
-  const done = ticks.length - failed
-  const text = [
-    `${done} done`,
-    failed > 0 ? `${failed} failed` : undefined,
-    running
-      ? testing === null
-        ? "1 running"
-        : `testing ${testing}`
-      : undefined,
-    empty > 0 ? `${empty} returned no rows` : undefined,
-  ]
-    .filter((item) => item !== undefined)
-    .join(" · ")
-  return { ticks: running ? [...ticks, "current"] : ticks, text }
-}
-
-export function evidenceSoFar(steps: readonly AgentStep[]): number {
-  return steps.filter(
-    (step) =>
-      step.status === "ok" && step.query !== undefined && !step.query.empty
-  ).length
-}
-
-export function hypothesisLabel(
-  hypotheses: readonly Pick<Hypothesis, "id">[],
-  id: string | undefined
-): string | null {
-  const index = hypotheses.findIndex((item) => item.id === id)
-  return index < 0 ? null : `H${index + 1}`
-}
-
-export type LeadingHypothesis = { label: string; text: string }
-
-export function leadingHypothesis(
-  usage: Pick<AgentUsage, "hypotheses" | "focus"> | null
-): LeadingHypothesis | null {
-  const hypotheses = usage?.hypotheses ?? []
-  const lead =
-    hypotheses.find((item) => item.id === usage?.focus) ??
-    hypotheses.find((item) => item.status === "supported") ??
-    hypotheses.find((item) => item.status === "open")
-  if (lead === undefined) return null
-  return {
-    label: `H${hypotheses.indexOf(lead) + 1}`,
-    text: lead.text,
-  }
-}
-
-export function ledgerCountsText(
-  usage: Pick<AgentUsage, "hypotheses" | "focus"> | null,
-  finished: boolean
-): string[] {
-  const words = (usage?.hypotheses ?? []).map((item) =>
-    hypothesisWord(item, usage?.focus, finished).toLowerCase()
-  )
-  const order = ["testing", "supported", "confirmed", "open", "ruled out"]
-  return order.flatMap((word) => {
-    const count = words.filter((item) => item === word).length
-    return count === 0 ? [] : [`${count} ${word}`]
-  })
-}
-
-export function evidenceLabel(evidenceId: string): string {
-  const number = /^evidence-([0-9]+)$/.exec(evidenceId)?.[1]
-  return number === undefined ? evidenceId : `E${number}`
-}
-
 export function queryResultText(
   query: Pick<
     components["schemas"]["AgentStepQuery"],
@@ -361,28 +270,4 @@ export function queryResultText(
     return `${query.series} series, ${query.points} ${query.points === 1 ? "point" : "points"}`
   }
   return `${query.points} ${query.points === 1 ? "point" : "points"}`
-}
-
-export function durationText(ms: number): string {
-  if (ms < 50) return "<0.1s"
-  return `${(ms / 1000).toFixed(1)}s`
-}
-
-export function evidenceElementId(requestId: string, evidenceId: string) {
-  return `run-${requestId}-${evidenceId}`
-}
-
-function hypothesisWord(
-  hypothesis: { id: string; status: "open" | "supported" | "ruled_out" },
-  focus: string | undefined,
-  finished: boolean
-): string {
-  switch (hypothesis.status) {
-    case "open":
-      return hypothesis.id === focus ? "Testing" : "Open"
-    case "supported":
-      return finished ? "Confirmed" : "Supported"
-    case "ruled_out":
-      return "Ruled out"
-  }
 }

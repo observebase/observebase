@@ -7,7 +7,6 @@ import { must } from "@/test/must"
 import { request } from "@/test/thread-fixtures"
 
 import {
-  citedEvidence,
   codeGroupMetaText,
   evidenceNumber,
   evidenceRows,
@@ -20,7 +19,7 @@ import {
   runWindowText,
   runStateWord,
   runSubline,
-  runSummary,
+  runFacts,
   stepCallBlocks,
   stepCallCutText,
   stepDurationText,
@@ -193,9 +192,14 @@ describe("step text", () => {
   })
 })
 
-describe("runSummary", () => {
-  it("lists duration, steps, tokens, cost, model and window", () => {
-    const { state, parts } = runSummary(
+describe("runFacts", () => {
+  const values = (...args: Parameters<typeof runFacts>) =>
+    Object.fromEntries(
+      runFacts(...args).map(({ label, value }) => [label, value])
+    )
+
+  it("lists the time, cost, model, confidence, window and what was checked", () => {
+    const facts = values(
       request({
         started_at: "2026-12-09T13:52:00Z",
         finished_at: "2026-12-09T13:54:00Z",
@@ -206,47 +210,51 @@ describe("runSummary", () => {
           output_tokens: 1_200,
           cost_usd: 0.38,
         }),
-      })
+        finding: {
+          ...must(request().finding),
+          confidence: "medium",
+          checked: ["prom", "gone"],
+          not_checked: [
+            fixture(componentSchemas.FindingNotChecked, {
+              name: "Loki",
+              datasource: null,
+            }),
+          ],
+        },
+      }),
+      [],
+      new Map([["prom", "Prometheus"]])
     )
-    expect(state.word).toBe("Done")
-    expect(parts.slice(0, 5)).toEqual([
-      "2 min",
-      "1 step",
-      "41.2k tokens",
-      "$0.38",
-      "sonnet, High",
-    ])
-    expect(parts[5]).toMatch(/^Window /)
+    expect(facts.Window).toMatch(/ to /)
+    expect({ ...facts, Window: "" }).toEqual({
+      Time: "2 min, 1 step",
+      Cost: "$0.38, 41.2k tokens",
+      Model: "sonnet, High",
+      Confidence: "Medium",
+      Window: "",
+      Checked: "Prometheus, gone",
+      "Not checked": "Loki",
+    })
   })
 
-  it("hides tokens and cost without usage", () => {
-    const { parts } = runSummary(
-      request({
-        usage: null,
-        from: null,
-        to: null,
-        finished_at: null,
-        finding: null,
-      })
-    )
-    expect(parts).toEqual(["1 step"])
+  it("leaves out what is not known", () => {
+    expect(
+      values(
+        request({
+          model: null,
+          usage: null,
+          from: null,
+          to: null,
+          finished_at: null,
+          finding: null,
+        })
+      )
+    ).toEqual({ Time: "1 step" })
   })
 
-  it("hides a null cost", () => {
-    const { parts } = runSummary(
-      request({
-        usage: fixture(componentSchemas.AgentUsage, {
-          input_tokens: 10,
-          output_tokens: 5,
-          cost_usd: null,
-        }),
-        from: null,
-        to: null,
-        finished_at: null,
-        finding: null,
-      })
-    )
-    expect(parts).toEqual(["1 step", "15 tokens"])
+  it("names the state of a run that did not finish", () => {
+    expect(values(request({ state: "failed" })).State).toBe("Failed")
+    expect(values(request({ state: "canceled" })).State).toBe("Stopped")
   })
 })
 
@@ -297,7 +305,7 @@ describe("runWindowText", () => {
           }),
         })
       )
-    ).toMatch(/^Window .*to/)
+    ).toMatch(/ to /)
   })
 })
 
@@ -326,7 +334,7 @@ describe("evidence and steps", () => {
     expect(evidenceStepIndex(again, "evidence-1")).toBe(4)
   })
 
-  it("lists only evidence a claim cites, with its producing step", () => {
+  it("lists every evidence item with its producing step", () => {
     const run = request({
       steps,
       finding: {
@@ -347,12 +355,8 @@ describe("evidence and steps", () => {
         ],
       },
     })
-    expect(citedEvidence(run).map((item) => item.id)).toEqual([
-      "evidence-1",
-      "evidence-2",
-    ])
     expect(
-      evidenceRows(run).map((row) => [
+      evidenceRows(run.finding, run.steps).map((row) => [
         row.item.label,
         row.stepIndex,
         row.stepMessage,
@@ -360,25 +364,19 @@ describe("evidence and steps", () => {
     ).toEqual([
       ["E1", 0, "first"],
       ["E2", 2, "second"],
+      ["E3", null, null],
     ])
   })
 
   it("marks evidence with no producing step", () => {
     const run = request({ steps: [] })
-    expect(evidenceRows(run)).toEqual([
+    expect(evidenceRows(run.finding, run.steps)).toEqual([
       expect.objectContaining({ stepIndex: null, stepMessage: null }),
     ])
   })
 
-  it("lists every evidence item when the finding has no claims", () => {
-    const run = request({
-      finding: { ...must(request().finding), claims: [] },
-    })
-    expect(citedEvidence(run)).toHaveLength(1)
-  })
-
   it("has nothing without a finding", () => {
-    expect(evidenceRows(request({ finding: null }))).toEqual([])
+    expect(evidenceRows(null, [])).toEqual([])
   })
 })
 

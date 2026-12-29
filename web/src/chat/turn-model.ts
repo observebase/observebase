@@ -1,29 +1,4 @@
 import type { ObservebaseRequest } from "@/observebase/queries"
-import type { Step } from "@/observebase/request-model"
-
-export function resultFinishedAt(
-  request: Pick<
-    ObservebaseRequest,
-    "result_kind" | "finished_at" | "build_saved_at"
-  >
-): string | null {
-  return request.result_kind === "partial_version"
-    ? request.build_saved_at
-    : request.finished_at
-}
-
-export function mayHaveFinding(
-  request: { kind?: ObservebaseRequest["kind"] | undefined } & Pick<
-    ObservebaseRequest,
-    "result_kind"
-  >
-): boolean {
-  return (
-    request.kind === "investigate" ||
-    request.result_kind === "observation" ||
-    request.result_kind === "answer"
-  )
-}
 
 export function noFindingText(
   request: { kind?: ObservebaseRequest["kind"] | undefined } & Pick<
@@ -76,32 +51,4 @@ export function tookText(
   if (finishedAt === null) return undefined
   const ms = turnDurationMs(startedAt, finishedAt, 0)
   return ms === null ? undefined : formatRunDuration(ms)
-}
-
-export function offersFollowUps({
-  turnCount,
-  latest,
-  viewerId,
-  aboutDashboard,
-}: {
-  turnCount: number
-  latest: { status: string; requested_by: { id: string } } | undefined
-  viewerId: string
-  aboutDashboard: boolean
-}): boolean {
-  return (
-    aboutDashboard &&
-    turnCount === 1 &&
-    latest?.status === "succeeded" &&
-    latest.requested_by.id === viewerId
-  )
-}
-
-export function stepEnd(steps: readonly Step[], startedAt: string | null) {
-  const last = steps.at(-1)
-  if (last === undefined) return startedAt
-  const at = Date.parse(last.at)
-  return Number.isNaN(at)
-    ? startedAt
-    : new Date(at + last.duration_ms).toISOString()
 }

@@ -1,87 +1,33 @@
 import { lazy, Suspense } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, useRouteContext } from "@tanstack/react-router"
-import { BookmarkCheckIcon, BookmarkPlusIcon } from "lucide-react"
 
 import { chatKeys, observebaseKeys } from "@/api/keys"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { observationLink } from "@/lib/links"
-import { cn } from "@/lib/utils"
 import {
   useObservebaseRequest,
   type ObservebaseRequest,
 } from "@/observebase/queries"
 import { StepRerunButton } from "@/observebase/request-actions"
-import { maySaveAnswer } from "@/observebase/save-answer-access"
 
 import { rerunWindow } from "./run-panel/run-trace-model"
-import { useChat } from "./chats-queries"
-import { useKeepAnswer } from "./keep-answer"
-import { messageActionClass } from "./message-action-class"
 
 const ProposeAnswer = lazy(() =>
   import("@/studio/propose-answer").catch(() => ({ default: () => null }))
 )
 
-function SaveAnswer({
-  requestId,
-  chatId,
-}: {
-  requestId: string
-  chatId: string
-}) {
-  const { label, busy, keep } = useKeepAnswer(
-    requestId,
-    useChat(chatId).data?.chat.subject
-  )
-  return (
-    <Button
-      type="button"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      className={messageActionClass}
-      disabled={busy}
-      aria-busy={busy}
-      onClick={keep}
-    >
-      <BookmarkPlusIcon aria-hidden="true" />
-    </Button>
-  )
-}
-
-function SavedAnswer({ observationId }: { observationId: string }) {
-  return (
-    <Link
-      {...observationLink(observationId)}
-      aria-label="Open the observation"
-      title="Open the observation"
-      className={cn(buttonVariants({ size: "icon-sm" }), messageActionClass)}
-    >
-      <BookmarkCheckIcon aria-hidden="true" />
-    </Link>
-  )
-}
-
 function Actions({
   chatId,
   request,
+  onRerun,
 }: {
   chatId: string
   request: ObservebaseRequest
+  onRerun: ((next: ObservebaseRequest) => void) | undefined
 }) {
-  const { principal } = useRouteContext({ from: "/_authed" })
   const queryClient = useQueryClient()
   const finding = request.finding ?? null
-  const saves = maySaveAnswer(request, principal)
   const window = rerunWindow(request)
   return (
     <>
-      {finding === null ? null : finding.observation_id !== null ? (
-        <SavedAnswer observationId={finding.observation_id} />
-      ) : saves ? (
-        <SaveAnswer requestId={request.id} chatId={chatId} />
-      ) : null}
       {window === null ? null : (
         <StepRerunButton
           request={request}
@@ -95,6 +41,7 @@ function Actions({
             void queryClient.invalidateQueries({
               queryKey: observebaseKeys.request(next.id),
             })
+            onRerun?.(next)
           }}
         />
       )}
@@ -110,11 +57,13 @@ function Actions({
 export function RunMessageActions({
   chatId,
   runId,
+  onRerun,
 }: {
   chatId: string
   runId: string
+  onRerun?: (next: ObservebaseRequest) => void
 }) {
   const request = useObservebaseRequest(runId).data
   if (request === undefined) return null
-  return <Actions chatId={chatId} request={request} />
+  return <Actions chatId={chatId} request={request} onRerun={onRerun} />
 }

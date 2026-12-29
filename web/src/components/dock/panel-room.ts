@@ -63,6 +63,10 @@ export function useRoomClaims(): readonly RoomClaim[] {
   return useSyncExternalStore(subscribe, () => latestFirst)
 }
 
+export function openPanelMins(): readonly number[] {
+  return latestFirst.map(({ min }) => min)
+}
+
 export function claimRoom(claim: RoomClaim): void {
   setClaims(
     latestFirst.some(({ id }) => id === claim.id)

@@ -371,7 +371,13 @@ describe("ChatPage", () => {
         }),
       ],
       {
-        "GET /runs/r1": { request: request({ finding: answer() }) },
+        "GET /runs/r1": {
+          request: request({
+            finding: answer({
+              evidence: [{ id: "evidence-1", title: "Latency" }],
+            }),
+          }),
+        },
       }
     )
     const { user, router } = await renderSignedIn(<ChatPage chatId="c1" />, {
@@ -379,7 +385,7 @@ describe("ChatPage", () => {
     })
     expect(await screen.findByText("The deploy raised latency.")).toBeVisible()
     expect(
-      await screen.findByRole("button", { name: "Save as observation" })
+      await screen.findByRole("button", { name: "Save to observation" })
     ).toBeVisible()
     await user.click(screen.getByRole("link", { name: "Reply in thread" }))
     await waitFor(() =>
@@ -387,7 +393,7 @@ describe("ChatPage", () => {
     )
   })
 
-  it("saves an inline answer as an observation", async () => {
+  it("saves an inline answer to an observation", async () => {
     const api = serve(
       [
         chatMessage({
@@ -397,7 +403,13 @@ describe("ChatPage", () => {
         }),
       ],
       {
-        "GET /runs/r1": { request: request({ finding: answer() }) },
+        "GET /runs/r1": {
+          request: request({
+            finding: answer({
+              evidence: [{ id: "evidence-1", title: "Latency" }],
+            }),
+          }),
+        },
         "POST /runs/r1/observation": fixture(componentSchemas.AnswerSaved, {
           observation_id: "o1",
         }),
@@ -405,7 +417,7 @@ describe("ChatPage", () => {
     )
     const { user } = await renderSignedIn(<ChatPage chatId="c1" />)
     await user.click(
-      await screen.findByRole("button", { name: "Save as observation" })
+      await screen.findByRole("button", { name: "Save to observation" })
     )
     await waitFor(() =>
       expect(api.sent("POST", "/runs/r1/observation")).toHaveLength(1)

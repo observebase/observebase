@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils"
 import { draftOutcome } from "@/observebase/draft"
 import { observebaseRequestQuery } from "@/observebase/queries"
 
-import { ApplyProposal } from "./apply-proposal"
+import { AnswerButtons } from "./answer-buttons"
+import { placeInChat } from "./answer-place"
 import {
   chatMessagesQuery,
   oldestFirst,
@@ -23,7 +24,6 @@ import {
 import { DraftOutcomeView } from "./draft-outcome"
 import { clockTime, outcomeWord } from "./message-model"
 import { MessageThreadLink, type ThreadOpensIn } from "./message-thread-link"
-import { OpenSavedDashboard } from "./open-saved-dashboard"
 import { threadTitles } from "./started-threads"
 
 const aboveClass =
@@ -69,8 +69,6 @@ export function ThreadResult({
           run: { id: run.id, state: run.state, result_kind: "" },
         })
       : null
-  const proposalId =
-    request?.result_kind === "proposal" ? request.proposal_id : null
   const draft =
     request === undefined || request.finding != null
       ? null
@@ -115,11 +113,12 @@ export function ThreadResult({
         />
       )}
       {request === undefined ? null : (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
-          {proposalId == null ? null : (
-            <ApplyProposal proposalId={proposalId} />
-          )}
-          <OpenSavedDashboard run={request} size="sm" />
+        <div className="mt-1.5 empty:hidden">
+          <AnswerButtons
+            finding={null}
+            request={request}
+            at={placeInChat(chatId, undefined, undefined)}
+          />
         </div>
       )}
     </div>

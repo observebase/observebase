@@ -283,7 +283,6 @@ export function DiscussionMessage({
       ) : (
         <RunAnswer
           answer={answer}
-          target={target}
           thread={thread}
           gate={{ kind: "allowed" }}
           builtinRunId={message.actor.run_id ?? null}

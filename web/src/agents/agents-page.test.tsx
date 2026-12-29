@@ -278,7 +278,7 @@ describe("Agent Studio list", () => {
     expect(
       within(observer).getByText("Answers chats, comments and mentions")
     ).toBeInTheDocument()
-    expect(within(observer).getByText("Finding")).toBeInTheDocument()
+    expect(within(observer).getByText("Finished")).toBeInTheDocument()
     expect(within(observer).getByText("No cap")).toBeInTheDocument()
 
     const watcher = cellOf(grid, "Checkout watcher")

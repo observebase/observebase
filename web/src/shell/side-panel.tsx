@@ -33,7 +33,7 @@ type Props = {
   trigger?: RefObject<HTMLElement | null> | undefined
   titleRef?: RefObject<HTMLHeadingElement | null>
   headless?: boolean
-  stacked?: "container" | "beside"
+  stacked?: "container" | "beside" | "screen"
   isConversation?: boolean
   children: ReactNode
 }

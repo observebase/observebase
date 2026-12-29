@@ -1,17 +1,7 @@
-import { useMemo, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 
 import { AgentAnswerText } from "@/answers/agent-answer-text"
-import { EvidenceList, useEvidenceFolds } from "@/answers/evidence-list"
-import { evidencePanels, type Answer } from "@/answers/queries"
-import { ClaimText } from "@/answers/claim-text"
-import {
-  evidenceItems,
-  leadSentence,
-  type EvidenceItem,
-} from "@/runs/claims-model"
-import { citeButtonClass } from "@/components/cite-chip"
-import { evidenceNumeral } from "@/conversation/thread-answer-model"
 import { cardsShown } from "@/signals/result-model"
 import { ResultCards } from "@/signals/result-cards"
 import type { ExplorerOrigin } from "@/signals/result-model"
@@ -24,105 +14,16 @@ import {
 import { draftOutcome } from "@/observebase/draft"
 import { runWords } from "@/observebase/run-words"
 
-import { ApplyProposal } from "./apply-proposal"
+import { AnswerButtons } from "./answer-buttons"
+import type { AnswerPlace } from "./answer-place"
+import { AnswerText } from "./answer-text"
 import { DraftOutcomeView } from "./draft-outcome"
 import { useArrival } from "./arrival"
 import { isWorking } from "./chat-messages"
 import { ExistingMatches } from "./existing-matches"
-import { OpenSavedDashboard } from "./open-saved-dashboard"
 import { LiveRun, RunLine } from "./run-line"
+import { aimRun } from "./run-panel/run-target"
 import { TurnFailure } from "./turn-failure"
-
-function CiteChip({
-  item,
-  picked,
-  onPick,
-}: {
-  item: EvidenceItem | undefined
-  picked: boolean
-  onPick: () => void
-}) {
-  const numeral = evidenceNumeral(item?.label ?? "")
-  return (
-    <button
-      type="button"
-      aria-pressed={picked}
-      aria-label={
-        item === undefined
-          ? `Evidence ${numeral}`
-          : `Evidence ${numeral}: ${item.title}`
-      }
-      onClick={onPick}
-      className={cn(citeButtonClass, "mx-0.5 align-[1px]")}
-    >
-      {numeral}
-    </button>
-  )
-}
-
-function AnswerText({
-  finding,
-  items,
-  picked,
-  onPick,
-}: {
-  finding: Answer
-  items: readonly EvidenceItem[]
-  picked: string | null
-  onPick: (id: string) => void
-}) {
-  const claims = finding.claims ?? []
-  const lead = leadSentence(finding)
-  if (claims.length === 0) {
-    return (
-      <div className="text-sm leading-[1.6]">
-        <AgentAnswerText markdown={finding.markdown} />
-      </div>
-    )
-  }
-  return (
-    <p className="text-sm leading-[1.6] wrap-anywhere">
-      {lead === null ? null : (
-        <>
-          <ClaimText text={lead} />{" "}
-        </>
-      )}
-      {claims.map((claim, index) => (
-        <span key={index}>
-          {index === 0 ? "" : " "}
-          <ClaimText text={claim.text} />
-          {claim.inferred
-            ? null
-            : claim.evidence.map((id) => (
-                <CiteChip
-                  key={id}
-                  item={items.find((entry) => entry.id === id)}
-                  picked={picked === id}
-                  onPick={() => onPick(id)}
-                />
-              ))}
-        </span>
-      ))}
-    </p>
-  )
-}
-
-function SavedWork({
-  request,
-  applies,
-}: {
-  request: ObservebaseRequest
-  applies: boolean
-}) {
-  const proposalId =
-    applies && request.result_kind === "proposal" ? request.proposal_id : null
-  return (
-    <>
-      {proposalId === null ? null : <ApplyProposal proposalId={proposalId} />}
-      <OpenSavedDashboard run={request} size="sm" />
-    </>
-  )
-}
 
 function BesideSwitcher({
   switcher,
@@ -145,6 +46,7 @@ export function InlineAnswer({
   runKind,
   origin,
   body,
+  at,
   onOpenRun,
   onRetried,
   stoppable = true,
@@ -155,28 +57,29 @@ export function InlineAnswer({
   runKind: string
   origin: ExplorerOrigin | null
   body: string
+  at: AnswerPlace
   onOpenRun?: (() => void) | undefined
-  onRetried: () => void
+  onRetried: (next: ObservebaseRequest) => void
   stoppable?: boolean
   switcher?: ReactNode
   startedThreads?: boolean
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const request = useObservebaseRequest(runId).data
-  const folds = useEvidenceFolds()
   const arrived = useArrival(
     runId,
     request !== undefined && isWorking(request.state)
   )
   const finding = request?.finding ?? null
-  const panels = useMemo(
-    () => (finding === null ? [] : evidencePanels(finding)),
-    [finding]
-  )
-  const items = useMemo(
-    () => (finding === null ? [] : evidenceItems(finding)),
-    [finding]
-  )
+
+  const openAt =
+    onOpenRun === undefined
+      ? undefined
+      : (evidenceId: string | null) => {
+          aimRun(runId, evidenceId)
+          onOpenRun()
+        }
+  const openTrace = openAt === undefined ? undefined : () => openAt(null)
 
   if (request === undefined) {
     return (
@@ -189,7 +92,7 @@ export function InlineAnswer({
   if (isWorking(request.state)) {
     return (
       <BesideSwitcher switcher={switcher}>
-        <LiveRun request={request} stoppable={stoppable} onOpen={onOpenRun} />
+        <LiveRun request={request} stoppable={stoppable} onOpen={openTrace} />
       </BesideSwitcher>
     )
   }
@@ -211,45 +114,30 @@ export function InlineAnswer({
         )}
         <DraftOutcomeView run={request} mayAct={own && !request.read_only} />
         <ResultCards cards={cards} origin={origin} />
+        <AnswerButtons finding={null} request={request} at={at} />
         <BesideSwitcher switcher={switcher}>
-          <RunLine kind={runKind} request={request} onOpen={onOpenRun} />
+          <RunLine kind={runKind} request={request} onOpen={openTrace} />
         </BesideSwitcher>
-        <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-          <SavedWork request={request} applies={own && !request.read_only} />
-        </div>
       </div>
     )
   }
   return (
     <div className={cn("mt-1 flex flex-col gap-2", arrived && arrivingClass)}>
-      <AnswerText
-        finding={finding}
-        items={items}
-        picked={folds.picked}
-        onPick={folds.pick}
-      />
+      <AnswerText finding={finding} onPick={(id) => openAt?.(id)} />
       <ExistingMatches
         matches={finding.existing ?? []}
         prompt={own && request.dashboard_id === null ? runWords(request) : null}
         request={request}
       />
       <ResultCards cards={cards} origin={origin} />
-      <EvidenceList
-        answerId={finding.id}
-        items={items}
-        panels={panels}
-        folds={folds}
-      />
+      <AnswerButtons finding={finding} request={request} at={at} />
       {startedThreads ? (
         switcher
       ) : (
         <BesideSwitcher switcher={switcher}>
-          <RunLine kind={runKind} request={request} onOpen={onOpenRun} />
+          <RunLine kind={runKind} request={request} onOpen={openTrace} />
         </BesideSwitcher>
       )}
-      <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-        <SavedWork request={request} applies={own && !request.read_only} />
-      </div>
     </div>
   )
 }

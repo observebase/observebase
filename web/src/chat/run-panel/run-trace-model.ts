@@ -1,8 +1,17 @@
-import { evidenceItems, type EvidenceItem } from "@/runs/claims-model"
+import type { Answer } from "@/answers/queries"
+import {
+  datasourceNames,
+  evidenceItems,
+  type EvidenceItem,
+} from "@/runs/claims-model"
 import { queryResultText, windowText } from "@/runs/run-record"
 import { sameWindow, type RerunWindow } from "@/runs/step-model"
 import type { StatusTone } from "@/components/status-label"
 import type { ExploreKind } from "@/datasources/sources"
+import {
+  runSummaryText,
+  runToolsText,
+} from "@/conversation/thread-answer-model"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import type { Step } from "@/observebase/request-model"
 
@@ -118,29 +127,110 @@ export function runWindowText(request: ObservebaseRequest): string | null {
           as_of: finding.as_of,
           scope: request.scope ?? null,
         }))
-  return shown === null ? null : `Window ${shown}`
+  return shown
 }
 
 function stepCountText(count: number): string {
   return `${count} ${count === 1 ? "step" : "steps"}`
 }
 
-export function runSummary(
+const confidenceWords = { high: "High", medium: "Medium", low: "Low" } as const
+
+type RunSummary = Parameters<typeof runSummaryText>[0] &
+  Parameters<typeof runToolsText>[0]
+
+export type RunFact = { label: string; value: string }
+
+function joined(...parts: (string | null)[]): string | null {
+  const shown = parts.filter((part) => part !== null)
+  return shown.length === 0 ? null : shown.join(", ")
+}
+
+type MaybeFact = { label: string; value: string | null }
+
+function known(facts: readonly MaybeFact[]): RunFact[] {
+  return facts.flatMap(({ label, value }) =>
+    value === null ? [] : [{ label, value }]
+  )
+}
+
+function answerFacts(
+  finding: Answer,
+  datasources: ReadonlyMap<string, string>
+): MaybeFact[] {
+  const names = datasourceNames(finding, datasources)
+  const { checked, not_checked: notChecked, confidence } = finding
+  return [
+    {
+      label: "Confidence",
+      value: confidence == null ? null : confidenceWords[confidence],
+    },
+    {
+      label: "Checked",
+      value: joined(...(checked ?? []).map((uid) => names.get(uid) ?? uid)),
+    },
+    {
+      label: "Not checked",
+      value: joined(
+        ...(notChecked ?? []).map(({ datasource, name }) =>
+          datasource === null ? name : (names.get(datasource) ?? name)
+        )
+      ),
+    },
+  ]
+}
+
+export function factsOfAnswer(
+  finding: Answer,
+  summary: RunSummary | null,
+  datasources: ReadonlyMap<string, string>
+): RunFact[] {
+  return known([
+    {
+      label: "Work",
+      value: summary === null ? null : runSummaryText(summary),
+    },
+    {
+      label: "Read through MCP",
+      value: summary === null ? null : runToolsText(summary),
+    },
+    {
+      label: "Window",
+      value: windowText({
+        from: finding.from,
+        to: finding.to,
+        as_of: finding.as_of,
+        scope: null,
+      }),
+    },
+    ...answerFacts(finding, datasources),
+  ])
+}
+
+export function runFacts(
   request: ObservebaseRequest,
-  models: ModelNames = []
-): {
-  state: RunStateWord
-  parts: string[]
-} {
-  const parts = [
-    durationText(request.started_at, request.finished_at),
-    stepCountText(request.steps.length),
-    tokenText(request.usage),
-    costText(request),
-    modelEffortText(request, models),
-    runWindowText(request),
-  ].filter((part) => part !== null)
-  return { state: runStateWord(request), parts }
+  models: ModelNames = [],
+  datasources: ReadonlyMap<string, string> = new Map()
+): RunFact[] {
+  const finding = request.finding ?? null
+  const state = runStateWord(request)
+  return known([
+    { label: "State", value: state.tone === "ok" ? null : state.word },
+    {
+      label: "Time",
+      value: joined(
+        durationText(request.started_at, request.finished_at),
+        stepCountText(request.steps.length)
+      ),
+    },
+    {
+      label: "Cost",
+      value: joined(costText(request), tokenText(request.usage)),
+    },
+    { label: "Model", value: modelEffortText(request, models) },
+    { label: "Window", value: runWindowText(request) },
+    ...(finding === null ? [] : answerFacts(finding, datasources)),
+  ])
 }
 
 const shortestShownStepMs = 50
@@ -185,24 +275,18 @@ export function evidenceStepIndex(
   return index < 0 ? null : index
 }
 
-export function citedEvidence(request: ObservebaseRequest): EvidenceItem[] {
-  const finding = request.finding
+export function evidenceRows(
+  finding: Answer | null,
+  steps: readonly Step[]
+): EvidenceRow[] {
   if (finding === null) return []
-  const items = evidenceItems(finding)
-  const claims = finding.claims ?? []
-  if (claims.length === 0) return items
-  const cited = new Set(claims.flatMap((claim) => claim.evidence))
-  return items.filter((item) => cited.has(item.id))
-}
-
-export function evidenceRows(request: ObservebaseRequest): EvidenceRow[] {
-  return citedEvidence(request).map((item) => {
-    const stepIndex = evidenceStepIndex(request.steps, item.id)
+  return evidenceItems(finding).map((item) => {
+    const stepIndex = evidenceStepIndex(steps, item.id)
     return {
       item,
       stepIndex,
       stepMessage:
-        stepIndex === null ? null : (request.steps[stepIndex]?.message ?? null),
+        stepIndex === null ? null : (steps[stepIndex]?.message ?? null),
     }
   })
 }

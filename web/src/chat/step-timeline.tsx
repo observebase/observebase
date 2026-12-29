@@ -24,7 +24,7 @@ export const phaseLabels: Record<Step["phase"], string> = {
   stage: "Investigation stage",
 }
 
-export type AnswerTarget = { observationId: string | null; elementId: string }
+type AnswerTarget = { observationId: string | null; elementId: string }
 
 const noneExpanded: ReadonlySet<string> = new Set()
 

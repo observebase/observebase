@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { ApiError, loadProblemText } from "@/api/errors"
+import { rightPanelMin } from "@/components/dock/panel-width"
 import { LoadProblem } from "@/components/load-problem"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
@@ -9,23 +10,27 @@ import { AskAboutRun } from "@/studio/ask-about-run"
 import { customAgentQuery, isWholeAgent } from "@/studio/queries"
 import { takesQuestions } from "@/studio/state"
 
-import type { ThreadTab } from "./thread-model"
-import { ThreadView, type PanelToggle } from "./thread-view"
+import { useTracePanel } from "../run-panel/use-trace-panel"
+import { useThreadPlacement } from "./thread-placement"
+import { ThreadView, type PanelToggle, type TraceOpening } from "./thread-view"
 import { WakeCard } from "./wake-card"
 
 export function AgentRunRoute({
   customAgentId,
   threadId,
   panel,
-  tab,
-  onTab,
+  opensAt,
 }: {
   customAgentId: string
   threadId: string
   panel?: PanelToggle | undefined
-  tab?: ThreadTab
-  onTab?: (tab: ThreadTab) => void
+  opensAt?: TraceOpening | undefined
 }) {
+  const { trace } = useThreadPlacement({
+    otherPanels: panel?.shown === true ? [rightPanelMin] : [],
+    inPlace: true,
+  })
+  const { openTrace, tracePanel } = useTracePanel(trace, threadId)
   const agent = useQuery(customAgentQuery(customAgentId))
   if (agent.error instanceof ApiError && agent.error.status === 404) {
     return <AgentDeleted kept={false} />
@@ -63,8 +68,8 @@ export function AgentRunRoute({
         place={{ kind: "agent", customAgentId, threadId }}
         parentLabel={whole.name}
         panel={panel}
-        tab={tab}
-        onTab={onTab}
+        onOpenTrace={openTrace}
+        opensAt={opensAt}
         ask={
           takesQuestions(whole)
             ? (runId) => <AskAboutRun agentId={customAgentId} runId={runId} />
@@ -74,6 +79,7 @@ export function AgentRunRoute({
           <WakeCard agent={whole} threadId={threadId} request={request} />
         )}
       />
+      {tracePanel}
     </>
   )
 }

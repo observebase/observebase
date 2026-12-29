@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import type { ContextChip } from "@/chat/context-chips"
 
 import {
-  contextLabel,
   contextRefs,
   leftOutText,
   maxContextRefs,
@@ -200,77 +199,9 @@ describe("the references a message carries", () => {
     ).toEqual([ref])
   })
 
-  it("turns a recorded query back into one to send and labels it by its text", () => {
-    const recorded = {
-      kind: "query" as const,
-      id: null,
-      parent_id: "loki",
-      name: "loki",
-      from: "now-1h",
-      to: "now",
-      language: "logql" as const,
-      query: '{app="cart"}\n|= "x"',
-    }
-    expect(refInputsOf([recorded])[0]).toEqual({
-      kind: "query",
-      parent_id: "loki",
-      from: "now-1h",
-      to: "now",
-      language: "logql",
-      query: recorded.query,
-    })
-    expect(contextLabel(recorded)).toEqual({
-      label: '{app="cart"} |= "x"',
-      title: 'Query: {app="cart"} |= "x"',
-    })
-  })
-
   it("shortens a long query to one line", () => {
     expect(queryText("a".repeat(80))).toBe(`${"a".repeat(60)}...`)
     expect(queryText("  up\n  and down ")).toBe("up and down")
-  })
-
-  it("labels a recorded reference by what the server read, falling back to its id", () => {
-    expect(
-      contextLabel({
-        kind: "dashboard",
-        id: "d1",
-        parent_id: null,
-        name: "Checkout",
-        from: null,
-        to: null,
-      })
-    ).toEqual({ label: "Checkout", title: "Dashboard: Checkout" })
-    expect(
-      contextLabel({
-        kind: "datasource",
-        id: "prom",
-        parent_id: null,
-        name: "",
-        from: null,
-        to: null,
-      }).label
-    ).toBe("prom")
-    expect(
-      contextLabel({
-        kind: "time_range",
-        id: null,
-        parent_id: null,
-        name: "",
-        from: "now-6h",
-        to: "now",
-      })
-    ).toEqual({ label: "Last 6 hours", title: "Time range: Last 6 hours" })
-    expect(
-      contextLabel({
-        kind: "user",
-        id: "u1",
-        parent_id: null,
-        name: "Ann",
-        from: null,
-        to: null,
-      })
-    ).toEqual({ label: "Ann", title: "User: Ann" })
   })
 })
 

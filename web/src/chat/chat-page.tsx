@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 
-import { EvidenceRail } from "@/runs/evidence-rail"
 import { EmptyState } from "@/components/empty-state"
 import { buttonVariants } from "@/components/ui/button"
 import type { FeedKeeper } from "@/lib/feed-place"
@@ -57,10 +56,6 @@ export function ChatPage({
     chatWorks(chat.data?.chat)
   )
   useFollowBuild(messages)
-  const turns = (chat.data?.turns ?? []).map((summary) => ({
-    id: summary.id,
-    summary,
-  }))
   const name = useChatName(chatId)
   useDocumentTitle(
     `${name.title ?? (name.missing ? "Chat not found" : "Chat")} - Observebase`
@@ -69,11 +64,7 @@ export function ChatPage({
     return <ChatNotFound />
   }
   return (
-    <EvidenceRail
-      chatId={chat.data === undefined ? null : chatId}
-      turns={turns}
-      enabled={false}
-    >
+    <>
       <ConversationBody
         chatId={chatId}
         size="page"
@@ -86,6 +77,6 @@ export function ChatPage({
       {run === undefined ? null : (
         <RunPanel key={run} chatId={chatId} runId={run} />
       )}
-    </EvidenceRail>
+    </>
   )
 }

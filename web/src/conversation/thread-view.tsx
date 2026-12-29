@@ -108,7 +108,6 @@ function MessageRow({
       {answer === null ? null : (
         <RunAnswer
           answer={answer}
-          target={target}
           thread={entry.thread}
           gate={gate}
           builtinRunId={builtinRunId}

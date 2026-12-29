@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture, type Partially } from "@/test/api-fixtures"
-import { editor, fakeApi, problem, renderSignedIn } from "@/test/signed-in"
+import { chatMessage, chatMessages } from "@/test/chat-messages"
+import {
+  created,
+  editor,
+  fakeApi,
+  problem,
+  renderSignedIn,
+} from "@/test/signed-in"
 
 import { BuildPage } from "./build-page"
 import type { ObservebaseRequest } from "./queries"
@@ -42,19 +49,23 @@ const spec = {
   ],
 }
 
+function builtSoFar() {
+  return {
+    build: fixture(componentSchemas.AgentBuild, {
+      request_id: "r1",
+      saves: 1,
+      panels: 1,
+      planned_panels: 3,
+      spec,
+    }),
+  }
+}
+
 describe("BuildPage", () => {
   it("shows the panels saved so far while the build runs", async () => {
     const api = fakeApi({
       "GET /runs/r1": run({ build }),
-      "GET /runs/r1/build": {
-        build: fixture(componentSchemas.AgentBuild, {
-          request_id: "r1",
-          saves: 1,
-          panels: 1,
-          planned_panels: 3,
-          spec,
-        }),
-      },
+      "GET /runs/r1/build": builtSoFar(),
     })
     await renderSignedIn(<BuildPage requestId="r1" />, { url: "/b/r1" })
 
@@ -107,4 +118,82 @@ describe("BuildPage", () => {
     })
     await waitFor(() => expect(router.state.location.pathname).toBe("/c/r1"))
   })
+
+  it("shows the chat of a failed build beside what it built, and continues it", async () => {
+    const failed = run({
+      build,
+      chat_id: "c1",
+      state: "failed",
+      status: "failed",
+      result_kind: "none",
+      error: "the model did not answer",
+      allowed_actions: ["keep_build", "continue"],
+    })
+    const next = run({ id: "r2", chat_id: "c1", build }).request
+    const api = fakeApi({
+      "GET /runs/r1": failed,
+      "GET /runs/r1/build": builtSoFar(),
+      "POST /runs/r1/continue": created({ request: next }),
+      "GET /chats/c1": fixture(componentSchemas.ChatDetail, {
+        chat: { id: "c1", queued_turn: null },
+        turns: [failed.request],
+      }),
+      "GET /chats/c1/messages": chatMessages([
+        chatMessage({
+          kind: "run",
+          body: "",
+          run: { id: "r1", kind: "build", state: "failed" },
+        }),
+      ]),
+    })
+    const { user, router } = await renderSignedIn(
+      <BuildPage requestId="r1" />,
+      { url: "/b/r1" }
+    )
+    expect(await screen.findByText("Built by the agent")).toBeInTheDocument()
+    expect(
+      await screen.findByRole("region", { name: "Conversation" })
+    ).toBeVisible()
+    expect(await screen.findByText(/model did not answer/i)).toBeVisible()
+    expect(
+      screen.getByRole("button", { name: "Save what was built" })
+    ).toBeEnabled()
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+    await user.click(screen.getByRole("button", { name: "Continue build" }))
+    await waitFor(() => expect(router.state.location.pathname).toBe("/b/r2"))
+    expect(api.sent("POST", "/runs/r1/continue")).toHaveLength(1)
+  })
+
+  it.each([
+    ["running", "running", "Building"],
+    ["failed", "failed", "Failed"],
+  ] as const)(
+    "shows a %s run without its chat to a viewer who may not read it",
+    async (state, status, text) => {
+      const api = fakeApi({
+        "GET /runs/r1": run({
+          build,
+          chat_id: null,
+          state,
+          status,
+          failure_code: null,
+          result_version: null,
+          result_kind: "none",
+          requested_by: { kind: "user", id: "u2", name: "Grace" },
+          allowed_actions: [],
+        }),
+        "GET /runs/r1/build": problem(404, "not_found"),
+      })
+      await renderSignedIn(<BuildPage requestId="r1" />, { url: "/b/r1" })
+      expect(
+        await screen.findByText("Only the user who asked can watch this build.")
+      ).toBeVisible()
+      expect(screen.getByText(text)).toBeVisible()
+      expect(screen.queryByRole("heading", { name: "Chat" })).toBeNull()
+      expect(screen.queryByRole("alert")).toBeNull()
+      expect(
+        api.requests.filter((sent) => sent.path.startsWith("/chats"))
+      ).toEqual([])
+    }
+  )
 })

@@ -5,17 +5,15 @@ import { toast } from "sonner"
 import { observationLink } from "@/lib/links"
 import { useSaveAnswer } from "@/observebase/queries"
 
+import type { AnswerSubject } from "./answer-place"
 import { KeptAnswerContext } from "./kept-answer-context"
 
-type Subject = { kind: string; id: string | null } | undefined
-
-export function useKeepAnswer(requestId: string, subject: Subject) {
+export function useKeepAnswer(requestId: string, subject: AnswerSubject) {
   const navigate = useNavigate()
   const save = useSaveAnswer(requestId)
   const onKept = useContext(KeptAnswerContext)
   const discussed = subject?.kind === "observation" ? subject.id : null
   return {
-    label: discussed === null ? "Save as observation" : "Add to observation",
     busy: save.isPending || save.isSuccess,
     keep: () =>
       save.mutate(undefined, {
@@ -28,11 +26,7 @@ export function useKeepAnswer(requestId: string, subject: Subject) {
           }
         },
         onError: () =>
-          toast.error(
-            discussed === null
-              ? "The observation could not be saved"
-              : "The answer could not be added"
-          ),
+          toast.error("The answer could not be saved to an observation"),
       }),
   }
 }

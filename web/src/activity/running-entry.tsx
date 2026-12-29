@@ -6,7 +6,11 @@ import { phaseLabels, StepTimeline } from "@/chat/step-timeline"
 import { announcePaneOpening } from "@/components/dock/dock-focus"
 import { namedAgentMark } from "@/lib/author"
 import { buildStatusText } from "@/observebase/build"
-import { isTerminal, observebaseRequestQuery } from "@/observebase/queries"
+import {
+  isTerminal,
+  observebaseRequestQuery,
+  type ObservebaseRequest,
+} from "@/observebase/queries"
 import { CancelRequestButton } from "@/observebase/request-actions"
 import { runWords } from "@/observebase/run-words"
 import { useRunEvents } from "@/observebase/use-run-events"
@@ -49,6 +53,28 @@ function RunningLinkContent({ stepText }: { stepText: string }) {
   )
 }
 
+function runningStepText(
+  status: ObservebaseRequest["status"],
+  request: ObservebaseRequest | undefined
+): string {
+  const canceling = request?.state === "canceling"
+  if (request?.build != null || status === "queued" || canceling) {
+    return buildStatusText({
+      status,
+      build: request?.build ?? null,
+      failureCode: request?.failure_code ?? null,
+      queuePosition: request?.queue_position ?? null,
+      canceling,
+    })
+  }
+  const steps = request?.steps ?? []
+  const last = steps.at(-1)
+  if (request === undefined || last === undefined) return "Starting"
+  const text =
+    runWords(request) === null ? phaseLabels[last.phase] : last.message
+  return `${text}, step ${currentStep(steps)}`
+}
+
 export function RunningEntry({ entry }: Props) {
   const { request } = entry
   const { principal } = useRouteContext({ from: "/_authed" })
@@ -56,9 +82,7 @@ export function RunningEntry({ entry }: Props) {
   useRunEvents(data)
   const agent = data?.scope?.custom_agent?.name ?? "Observer"
   const steps = data?.steps ?? []
-  const last = steps.at(-1)
   const status = data?.status ?? request.status
-  const canceling = data?.state === "canceling"
   const words = data === undefined ? null : runWords(data)
   useSettledRefresh({
     active: !isTerminal(data),
@@ -69,18 +93,6 @@ export function RunningEntry({ entry }: Props) {
     data?.build != null &&
     (data.requested_by.id === principal.id || data.read_only)
   const chatId = data?.chat_id ?? request.id
-  const stepText =
-    data?.build != null || status === "queued" || canceling
-      ? buildStatusText({
-          status,
-          build: data?.build ?? null,
-          failureCode: data?.failure_code ?? null,
-          queuePosition: data?.queue_position ?? null,
-          canceling,
-        })
-      : last === undefined
-        ? "Starting"
-        : `${words === null ? phaseLabels[last.phase] : last.message}, step ${currentStep(steps)}`
 
   return (
     <EntryFrame
@@ -99,7 +111,7 @@ export function RunningEntry({ entry }: Props) {
           rel="noopener"
           className="flex min-w-0 flex-1 items-center gap-2 rounded-control no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <RunningLinkContent stepText={stepText} />
+          <RunningLinkContent stepText={runningStepText(status, data)} />
         </Link>
         {watchable ? (
           <Link

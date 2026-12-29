@@ -22,7 +22,7 @@ import { noCursor } from "@/lib/paging"
 
 export type CustomAgent = components["schemas"]["CustomAgent"]
 export type CustomAgentSummary = components["schemas"]["CustomAgentSummary"]
-type CustomAgentView = components["schemas"]["CustomAgentView"]
+export type CustomAgentView = components["schemas"]["CustomAgentView"]
 export type CustomAgentState = CustomAgent["state"]
 export type CustomAgentVersion = components["schemas"]["CustomAgentVersion"]
 export type CreateCustomAgent =

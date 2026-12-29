@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router"
 import { ChevronRightIcon, CompassIcon } from "lucide-react"
-import { useCallback, useMemo, useState, type ReactNode } from "react"
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react"
 
 import { citeChipClass } from "@/components/cite-chip"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -14,7 +20,7 @@ import {
   PanelChrome,
   type PanelState,
 } from "@/dashboards/panel-chrome"
-import { exploreTarget } from "@/dashboards/explore-link"
+import { exploreTarget, type ExploreOpening } from "@/dashboards/explore-link"
 import { useInView } from "@/dashboards/use-in-view"
 import { maxDataPointsFor } from "@/dashboards/use-panel-data"
 import { datasourceTypeOf, useDatasources } from "@/datasources/queries"
@@ -29,6 +35,7 @@ import {
   panelTitle,
   isRowPanel,
   resolveDatasourceRef,
+  type DataPanel,
   type Panel,
 } from "@/spec"
 
@@ -59,48 +66,18 @@ type Props = {
   actions?: ReactNode
 }
 
-export function EvidencePanel({
-  answerId,
-  panel,
-  from,
-  to,
-  height,
-  header = true,
-  numeral,
-  source,
-  highlighted,
-  fold,
-  actions,
-}: Props) {
-  const open = fold?.open ?? true
-  const { width, mounted, containerRef } = useMeasuredWidth()
-  const { seen } = useInView(containerRef)
-  const [wanted, setWanted] = useState(false)
-  if (open && seen && !wanted) setWanted(true)
-  const [cursor] = useState(createSharedCursor)
-  const dataPanel = isDataPanel(panel) ? panel : undefined
-  const supported = !isRowPanel(panel) && isRenderable(panel.type)
-  const body = panelBodySize(
-    Math.floor(width),
-    Math.floor(height),
-    false,
-    header
-  )
-  const query = useAnswerPanelData({
-    answerId,
-    panel,
-    maxDataPoints: maxDataPointsFor(panel, body.width),
-    enabled: dataPanel !== undefined && supported && mounted && wanted,
-  })
-  const fields = useMemo(
-    () => (dataPanel ? createFieldResolver(dataPanel, noVars) : undefined),
-    [dataPanel]
-  )
+type AnswerPanelData = ReturnType<typeof useAnswerPanelData>["data"]
+
+function useExploreOpening(
+  dataPanel: DataPanel | undefined,
+  data: AnswerPanelData,
+  { from, to }: { from: string; to: string }
+): ExploreOpening | undefined {
   const datasources = useDatasources().data
   const executed = useCallback(
     (ref: string) =>
-      query.data?.meta.queries.find((entry) => entry.ref === ref)?.executed,
-    [query.data]
+      data?.meta.queries.find((entry) => entry.ref === ref)?.executed,
+    [data]
   )
   const explore = useMemo(
     () =>
@@ -117,7 +94,14 @@ export function EvidencePanel({
           ),
     [dataPanel, datasources, from, to, executed]
   )
-  const columnOverrides = useMemo(
+  return explore !== undefined && "opening" in explore
+    ? explore.opening
+    : undefined
+}
+
+function useColumnOverrides(dataPanel: DataPanel | undefined) {
+  const datasources = useDatasources().data
+  return useMemo(
     () =>
       dataPanel && datasources
         ? (frames: readonly PreparedFrame[], resolver: FieldResolver) =>
@@ -125,23 +109,172 @@ export function EvidencePanel({
         : undefined,
     [dataPanel, datasources]
   )
-  const populated = useMemo(
+}
+
+function usePopulated(
+  dataPanel: DataPanel | undefined,
+  data: AnswerPanelData
+): boolean {
+  const fields = useMemo(
+    () => (dataPanel ? createFieldResolver(dataPanel, noVars) : undefined),
+    [dataPanel]
+  )
+  return useMemo(
     () =>
       dataPanel !== undefined &&
       fields !== undefined &&
-      query.data !== undefined &&
-      panelHasData(dataPanel, query.data.frames, fields),
-    [dataPanel, fields, query.data]
+      data !== undefined &&
+      panelHasData(dataPanel, data.frames, fields),
+    [dataPanel, fields, data]
   )
+}
+
+function useWanted(element: RefObject<HTMLElement | null>, open: boolean) {
+  const { seen } = useInView(element)
+  const [wanted, setWanted] = useState(false)
+  if (open && seen && !wanted) setWanted(true)
+  return wanted
+}
+
+function EvidenceMenu({
+  panel,
+  fold,
+  opening,
+  actions,
+}: Pick<Props, "panel" | "fold" | "actions"> & {
+  opening: ExploreOpening | undefined
+}) {
+  return (
+    <>
+      {fold === undefined ? null : (
+        <Button
+          type="button"
+          size="icon-xs"
+          aria-label={panelTitle(panel)}
+          aria-expanded={fold.open}
+          className="relative text-muted-foreground after:absolute after:-inset-1 not-hover:aria-expanded:bg-transparent narrow:after:-inset-2.5"
+          onClick={fold.onToggle}
+        >
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+              fold.open && "rotate-90"
+            )}
+          />
+        </Button>
+      )}
+      {opening === undefined ? null : (
+        <Link
+          {...opening.target}
+          title={opening.label}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "xs" }),
+            "text-muted-foreground"
+          )}
+        >
+          <CompassIcon aria-hidden="true" />
+          <span className="@max-[24rem]/panel:sr-only">Open in Explore</span>
+        </Link>
+      )}
+      {actions}
+    </>
+  )
+}
+
+function EvidenceBody({
+  answerId,
+  panel,
+  data,
+  size,
+  from,
+  to,
+}: Pick<Props, "answerId" | "panel" | "from" | "to"> & {
+  data: AnswerPanelData
+  size: { width: number; height: number }
+}) {
+  const [cursor] = useState(createSharedCursor)
+  const dataPanel = isDataPanel(panel) ? panel : undefined
+  const columnOverrides = useColumnOverrides(dataPanel)
+  if (dataPanel !== undefined) {
+    if (data === undefined) return null
+    return (
+      <PanelBody
+        panel={dataPanel}
+        data={data}
+        width={size.width}
+        height={size.height}
+        stateScope={`answer:${answerId}`}
+        cursor={cursor}
+        onTimeRangeSelect={ignoreRangeSelect}
+        vars={noVars}
+        timezone={undefined}
+        from={from}
+        to={to}
+        {...(columnOverrides === undefined ? {} : { columnOverrides })}
+      />
+    )
+  }
+  if (!isStaticPanel(panel)) return null
+  return (
+    <StaticPanelBody
+      panel={panel}
+      width={size.width}
+      height={size.height}
+      vars={noVars}
+      from={from}
+      to={to}
+    />
+  )
+}
+
+function evidenceState(
+  panel: Panel,
+  open: boolean,
+  query: ReturnType<typeof useAnswerPanelData>,
+  populated: boolean
+): PanelState {
+  if (!open) return "ready"
+  if (!isRenderable(panel.type)) return "unsupported"
+  if (!isDataPanel(panel)) return "ready"
+  if (query.data) return populated ? "ready" : "empty"
+  return query.isError ? "error" : "loading"
+}
+
+export function EvidencePanel({
+  answerId,
+  panel,
+  from,
+  to,
+  height,
+  header = true,
+  numeral,
+  source,
+  highlighted,
+  fold,
+  actions,
+}: Props) {
+  const open = fold?.open ?? true
+  const { width, mounted, containerRef } = useMeasuredWidth()
+  const wanted = useWanted(containerRef, open)
+  const dataPanel = isDataPanel(panel) ? panel : undefined
+  const body = panelBodySize(
+    Math.floor(width),
+    Math.floor(height),
+    false,
+    header
+  )
+  const query = useAnswerPanelData({
+    answerId,
+    panel,
+    maxDataPoints: maxDataPointsFor(panel, body.width),
+    enabled:
+      dataPanel !== undefined && isRenderable(panel.type) && mounted && wanted,
+  })
+  const opening = useExploreOpening(dataPanel, query.data, { from, to })
+  const populated = usePopulated(dataPanel, query.data)
 
   if (isRowPanel(panel)) return null
-
-  let state: PanelState = "loading"
-  if (!open) state = "ready"
-  else if (!supported) state = "unsupported"
-  else if (!dataPanel) state = "ready"
-  else if (query.data) state = populated ? "ready" : "empty"
-  else if (query.isError) state = "error"
 
   return (
     <div
@@ -154,7 +287,7 @@ export function EvidencePanel({
       {mounted ? (
         <PanelChrome
           panel={panel}
-          state={state}
+          state={evidenceState(panel, open, query, populated)}
           error={query.error}
           refreshing={open && query.isFetching && query.data !== undefined}
           onRetry={() => void query.refetch()}
@@ -172,66 +305,20 @@ export function EvidencePanel({
             )
           }
           menu={
-            <>
-              {fold === undefined ? null : (
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  aria-label={panelTitle(panel)}
-                  aria-expanded={fold.open}
-                  className="relative text-muted-foreground after:absolute after:-inset-1 not-hover:aria-expanded:bg-transparent narrow:after:-inset-2.5"
-                  onClick={fold.onToggle}
-                >
-                  <ChevronRightIcon
-                    aria-hidden="true"
-                    className={cn(
-                      "motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
-                      fold.open && "rotate-90"
-                    )}
-                  />
-                </Button>
-              )}
-              {explore !== undefined && "opening" in explore ? (
-                <Link
-                  {...explore.opening.target}
-                  title={explore.opening.label}
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "xs" }),
-                    "text-muted-foreground"
-                  )}
-                >
-                  <CompassIcon aria-hidden="true" />
-                  <span className="@max-[24rem]/panel:sr-only">
-                    Open in Explore
-                  </span>
-                </Link>
-              ) : null}
-              {actions}
-            </>
+            <EvidenceMenu
+              panel={panel}
+              fold={fold}
+              opening={opening}
+              actions={actions}
+            />
           }
         >
-          {open && dataPanel && query.data ? (
-            <PanelBody
-              panel={dataPanel}
-              data={query.data}
-              width={body.width}
-              height={body.height}
-              stateScope={`answer:${answerId}`}
-              cursor={cursor}
-              onTimeRangeSelect={ignoreRangeSelect}
-              vars={noVars}
-              timezone={undefined}
-              from={from}
-              to={to}
-              {...(columnOverrides === undefined ? {} : { columnOverrides })}
-            />
-          ) : null}
-          {open && isStaticPanel(panel) && supported ? (
-            <StaticPanelBody
+          {open ? (
+            <EvidenceBody
+              answerId={answerId}
               panel={panel}
-              width={body.width}
-              height={body.height}
-              vars={noVars}
+              data={query.data}
+              size={body}
               from={from}
               to={to}
             />

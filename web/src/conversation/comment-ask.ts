@@ -166,11 +166,17 @@ export function chosenCommentAgent(
     sticky: string | undefined
   }
 ): AgentListItem | null {
-  for (const id of [ids.picked, ids.seed, ids.sticky]) {
-    const found = agents.find((agent) => agent.id === id)
-    if (found !== undefined) return found
-  }
-  return agents.find((agent) => agent.id === defaultId) ?? agents[0] ?? null
+  const byId = new Map<string | null | undefined, AgentListItem>(
+    agents.map((agent) => [agent.id, agent])
+  )
+  return (
+    byId.get(ids.picked) ??
+    byId.get(ids.seed) ??
+    byId.get(ids.sticky) ??
+    byId.get(defaultId) ??
+    agents[0] ??
+    null
+  )
 }
 
 export function asksBlocked(
@@ -241,7 +247,7 @@ export function useCommentAsk(
     useSyncExternalStore(subscribe, readRaw, () => null)
   )
   const scope = thread?.id ?? "new"
-  const [own, setOwn] = useState(fresh(scope))
+  const [own, setOwn] = useState(() => fresh(scope))
   const choices = own.scope === scope ? own : fresh(scope)
   const agents = listed?.agents ?? []
   const seeded = threadAgentIn(agents, thread)

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type RefObject } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 import { EllipsisIcon, LoaderCircleIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -90,47 +90,106 @@ function destructive(action: UserAction): boolean {
   return action !== "reactivate" && action !== "grant_superuser"
 }
 
-export function UserMenu({ user }: { user: User }) {
-  const { principal } = useRouteContext({ from: "/_authed" })
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [confirming, setConfirming] = useState<UserAction | null>(null)
-  const [signingOut, setSigningOut] = useState(false)
+function ConfirmUserAction({
+  user,
+  action,
+  trigger,
+  onClose,
+}: {
+  user: User
+  action: UserAction | null
+  trigger: RefObject<HTMLButtonElement | null>
+  onClose: () => void
+}) {
   const change = useUserAction()
   const scope = useUsersScope()
-  const actions = actionsFor(user, principal.id, scope)
-
-  const signsOut = withinReach(user, scope) && !isDeactivated(user)
-
-  if (actions.length === 0 && !signsOut) return null
 
   function changeOpen(next: boolean) {
     if (!next && change.isPending) return
     if (!next) {
-      setConfirming(null)
+      onClose()
       change.reset()
     }
   }
 
   function confirm() {
-    if (confirming === null) return
-    const action = confirming
+    if (action === null) return
     change.mutateAsync({ id: user.id, action }).then(
       () => {
         toast.success(doneText(action, user, scope.workspace))
-        setConfirming(null)
+        onClose()
       },
       () => {}
     )
   }
 
   const consequence =
-    confirming === "remove"
+    action === "remove"
       ? [deletedWithUser(user.personal_items), closesFolders]
           .filter((part) => part !== null)
           .join(" ")
-      : confirming === null
+      : action === null
         ? null
-        : (consequences[confirming] ?? null)
+        : (consequences[action] ?? null)
+
+  return (
+    <AlertDialog open={action !== null} onOpenChange={changeOpen}>
+      <AlertDialogContent finalFocus={trigger}>
+        {action !== null ? (
+          <>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="wrap-anywhere">
+                {title(action, user, scope.workspace)}
+              </AlertDialogTitle>
+              {consequence !== null ? (
+                <AlertDialogDescription>{consequence}</AlertDialogDescription>
+              ) : null}
+            </AlertDialogHeader>
+            {change.isError ? (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {problemText(change.error, lifecycleProblems)}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel aria-disabled={change.isPending}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                variant={destructive(action) ? "destructive" : "default"}
+                disabled={change.isPending}
+                focusableWhenDisabled
+                aria-busy={change.isPending}
+                onClick={confirm}
+              >
+                {change.isPending ? (
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    className="motion-safe:animate-spin"
+                  />
+                ) : null}
+                {labels[action]}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </>
+        ) : null}
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+export function UserMenu({ user }: { user: User }) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [confirming, setConfirming] = useState<UserAction | null>(null)
+  const [signingOut, setSigningOut] = useState(false)
+  const scope = useUsersScope()
+  const actions = actionsFor(user, principal.id, scope)
+
+  const signsOut = withinReach(user, scope) && !isDeactivated(user)
+
+  if (actions.length === 0 && !signsOut) return null
 
   return (
     <>
@@ -171,49 +230,12 @@ export function UserMenu({ user }: { user: User }) {
         open={signingOut}
         onOpenChange={setSigningOut}
       />
-      <AlertDialog open={confirming !== null} onOpenChange={changeOpen}>
-        <AlertDialogContent finalFocus={trigger}>
-          {confirming !== null ? (
-            <>
-              <AlertDialogHeader>
-                <AlertDialogTitle className="wrap-anywhere">
-                  {title(confirming, user, scope.workspace)}
-                </AlertDialogTitle>
-                {consequence !== null ? (
-                  <AlertDialogDescription>{consequence}</AlertDialogDescription>
-                ) : null}
-              </AlertDialogHeader>
-              {change.isError ? (
-                <Alert variant="destructive">
-                  <AlertDescription>
-                    {problemText(change.error, lifecycleProblems)}
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-              <AlertDialogFooter>
-                <AlertDialogCancel aria-disabled={change.isPending}>
-                  Cancel
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  variant={destructive(confirming) ? "destructive" : "default"}
-                  disabled={change.isPending}
-                  focusableWhenDisabled
-                  aria-busy={change.isPending}
-                  onClick={confirm}
-                >
-                  {change.isPending ? (
-                    <LoaderCircleIcon
-                      aria-hidden="true"
-                      className="motion-safe:animate-spin"
-                    />
-                  ) : null}
-                  {labels[confirming]}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </>
-          ) : null}
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmUserAction
+        user={user}
+        action={confirming}
+        trigger={trigger}
+        onClose={() => setConfirming(null)}
+      />
     </>
   )
 }

@@ -152,14 +152,14 @@ export function bodyParts(
 ): { parts: BodyPart[]; unplaced: ContextRef[] } {
   const found: { at: number; end: number; part: BodyPart }[] = []
   const unplaced: ContextRef[] = []
-  const mentioned: ContextRef[] = []
+  const mentioned = new Set<ContextRef>()
   let at = 0
   for (const segment of mentionSegments(body)) {
     const end =
       at + (segment.kind === "text" ? segment.text : segment.raw).length
     if (segment.kind === "mention") {
       const ref = context.find((each) => mentionedRef(each, segment))
-      if (ref !== undefined) mentioned.push(ref)
+      if (ref !== undefined) mentioned.add(ref)
       const name =
         ref === undefined || ref.name === "" ? segment.name : ref.name
       found.push({ at, end, part: { kind: "mention", text: `@${name}` } })
@@ -167,7 +167,7 @@ export function bodyParts(
     at = end
   }
   const longestFirst = context
-    .filter((ref) => !mentioned.includes(ref))
+    .filter((ref) => !mentioned.has(ref))
     .sort((a, b) => b.name.length - a.name.length)
   for (const ref of longestFirst) {
     if (!named(ref)) {

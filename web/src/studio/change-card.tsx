@@ -230,6 +230,74 @@ function Value({
   }
 }
 
+type RowProps = {
+  row: ChangeRow
+  kept?: boolean
+  draft: CustomAgentDraft
+  edit: EditControls
+  label: (field: string, key: string) => string
+  folderTitle: (id: string) => string
+  models: readonly { id: string; label: string }[]
+}
+
+function targetOf(row: ChangeRow): EditTarget | null {
+  if (row.field !== "trigger") return { row: rowIds[row.field] }
+  return row.trigger_index === null ? null : { trigger: row.trigger_index }
+}
+
+function isEdited(active: EditTarget | null, row: ChangeRow): boolean {
+  if (row.field !== "trigger") return isRow(active, rowIds[row.field])
+  return (
+    row.trigger_index !== null &&
+    active !== null &&
+    "trigger" in active &&
+    active.trigger === row.trigger_index
+  )
+}
+
+function EditedRow({
+  row,
+  value,
+  draft,
+  edit,
+}: Pick<RowProps, "row" | "draft" | "edit"> & { value: RowValue }) {
+  const { trigger_index: triggerIndex } = row
+  const editorProps = {
+    draft,
+    busy: edit.frozen,
+    problem: edit.problem,
+    onDone: edit.commit,
+    onCancel: edit.cancel,
+  }
+  return (
+    <div className="-mx-2 my-0.5 grid grid-cols-[76px_minmax(0,1fr)] items-start gap-2 rounded-card bg-muted p-2 text-13">
+      <span className="leading-6 text-muted-foreground">
+        {rowLabel[row.field]}
+      </span>
+      <div className="min-w-0">
+        {row.field !== "trigger" ? (
+          <FieldEditor field={row.field} {...editorProps} />
+        ) : value.field === "trigger" && triggerIndex !== null ? (
+          <TriggerEditor
+            trigger={value.trigger}
+            datasourceUids={draft.datasource_uids}
+            busy={edit.frozen}
+            problem={edit.problem}
+            onCancel={edit.cancel}
+            onDone={(next) =>
+              edit.commit(
+                next === null
+                  ? null
+                  : triggerEdit(draft.triggers, triggerIndex, next)
+              )
+            }
+          />
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 function Row({
   row,
   draft,
@@ -238,67 +306,14 @@ function Row({
   folderTitle,
   models,
   kept = false,
-}: {
-  row: ChangeRow
-  kept?: boolean
-  draft: CustomAgentDraft
-  edit: EditControls
-  label: (field: string, key: string) => string
-  folderTitle: (id: string) => string
-  models: readonly { id: string; label: string }[]
-}) {
+}: RowProps) {
   const value = rowValue(row)
   if (value === null) return null
-  const name = rowLabel[row.field]
-  const editable = row.state !== "removed"
-  const active =
-    row.field === "trigger"
-      ? row.trigger_index !== null &&
-        edit.active !== null &&
-        "trigger" in edit.active &&
-        edit.active.trigger === row.trigger_index
-      : isRow(edit.active, rowIds[row.field])
-
-  if (active) {
-    const editorProps = {
-      draft,
-      busy: edit.frozen,
-      problem: edit.problem,
-      onDone: edit.commit,
-      onCancel: edit.cancel,
-    }
-    return (
-      <div className="-mx-2 my-0.5 grid grid-cols-[76px_minmax(0,1fr)] items-start gap-2 rounded-card bg-muted p-2 text-13">
-        <span className="leading-6 text-muted-foreground">{name}</span>
-        <div className="min-w-0">
-          {row.field !== "trigger" ? (
-            <FieldEditor field={row.field} {...editorProps} />
-          ) : value.field === "trigger" && row.trigger_index !== null ? (
-            <TriggerEditor
-              trigger={value.trigger}
-              datasourceUids={draft.datasource_uids}
-              busy={edit.frozen}
-              problem={edit.problem}
-              onCancel={edit.cancel}
-              onDone={(next) =>
-                edit.commit(
-                  next === null
-                    ? null
-                    : triggerEdit(draft.triggers, row.trigger_index ?? 0, next)
-                )
-              }
-            />
-          ) : null}
-        </div>
-      </div>
-    )
+  if (isEdited(edit.active, row)) {
+    return <EditedRow row={row} value={value} draft={draft} edit={edit} />
   }
-  const target =
-    row.field === "trigger"
-      ? row.trigger_index === null
-        ? null
-        : { trigger: row.trigger_index }
-      : { row: rowIds[row.field] }
+  const name = rowLabel[row.field]
+  const target = row.state === "removed" ? null : targetOf(row)
   return (
     <div className="grid grid-cols-[16px_76px_minmax(0,1fr)_24px] items-start gap-2 py-1.5 text-13">
       <span
@@ -321,13 +336,13 @@ function Row({
         />
       </div>
       <div className="flex">
-        {editable && target !== null ? (
+        {target === null ? null : (
           <EditButton
             label={`Edit ${name.toLowerCase()}`}
             disabled={edit.frozen}
             onClick={() => edit.open(target)}
           />
-        ) : null}
+        )}
       </div>
     </div>
   )
@@ -403,6 +418,71 @@ function Backtests({
   )
 }
 
+function CardTitle({
+  id,
+  agentName,
+  change,
+}: {
+  id: string
+  agentName: string
+  change: Change
+}) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span
+        aria-hidden="true"
+        className="grid size-7 flex-none place-items-center rounded-full bg-primary-container text-on-primary-container"
+      >
+        <BotIcon className="size-3.5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 id={id} className="text-[15px] font-semibold wrap-anywhere">
+          Modify {agentName}
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Version {change.from_version} to {change.to_version} · not applied
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function CardActions({
+  busy,
+  applying,
+  appliable,
+  onApply,
+  onDiscard,
+}: {
+  busy: boolean
+  applying: boolean
+  appliable: boolean
+  onApply: () => void
+  onDiscard: () => void
+}) {
+  return (
+    <div className="mt-2.5 flex gap-2">
+      <Button
+        disabled={busy || !appliable}
+        aria-busy={applying}
+        onClick={onApply}
+      >
+        {applying ? (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="motion-safe:animate-spin"
+          />
+        ) : null}
+        Apply
+      </Button>
+      <span className="flex-1" />
+      <Button variant="ghost" disabled={busy} onClick={onDiscard}>
+        Discard
+      </Button>
+    </div>
+  )
+}
+
 export function ChangeCard({
   agentName,
   draft,
@@ -451,25 +531,7 @@ export function ChangeCard({
       className="flex flex-col rounded-card border bg-card px-4 py-3.5"
     >
       {headless ? null : (
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="grid size-7 flex-none place-items-center rounded-full bg-primary-container text-on-primary-container"
-          >
-            <BotIcon className="size-3.5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3
-              id={titleId}
-              className="text-[15px] font-semibold wrap-anywhere"
-            >
-              Modify {agentName}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Version {change.from_version} to {change.to_version} · not applied
-            </p>
-          </div>
-        </div>
+        <CardTitle id={titleId} agentName={agentName} change={change} />
       )}
       {shownProblem === null ? null : (
         <Alert variant="destructive" className="mt-2">
@@ -477,9 +539,9 @@ export function ChangeCard({
         </Alert>
       )}
       <div className={cn("flex flex-col", !headless && "mt-1.5")}>
-        {change.rows.map((row, index) => (
+        {change.rows.map((row) => (
           <Row
-            key={`${row.field}:${row.trigger_id ?? row.trigger_index ?? index}`}
+            key={`${row.field}:${row.trigger_id ?? row.trigger_index ?? ""}`}
             row={row}
             draft={draft}
             edit={edit}
@@ -496,9 +558,9 @@ export function ChangeCard({
         folderTitle={folderTitle}
       />
       <div className="mt-1.5 flex flex-col border-t pt-1.5">
-        {unchangedRows(draft, change.rows).map((row, index) => (
+        {unchangedRows(draft, change.rows).map((row) => (
           <Row
-            key={`${row.field}:${row.trigger_index ?? index}`}
+            key={`${row.field}:${row.trigger_index ?? ""}`}
             kept
             row={row}
             draft={draft}
@@ -525,25 +587,13 @@ export function ChangeCard({
       {draft.left_out.length === 0 ? null : (
         <Muted>Left out: {draft.left_out.join(", ")}</Muted>
       )}
-      <div className="mt-2.5 flex gap-2">
-        <Button
-          disabled={busy || stale || change.rows.length === 0}
-          aria-busy={applying}
-          onClick={onApply}
-        >
-          {applying ? (
-            <LoaderCircleIcon
-              aria-hidden="true"
-              className="motion-safe:animate-spin"
-            />
-          ) : null}
-          Apply
-        </Button>
-        <span className="flex-1" />
-        <Button variant="ghost" disabled={busy} onClick={onDiscard}>
-          Discard
-        </Button>
-      </div>
+      <CardActions
+        busy={busy}
+        applying={applying}
+        appliable={!stale && change.rows.length > 0}
+        onApply={onApply}
+        onDiscard={onDiscard}
+      />
     </section>
   )
 }

@@ -1,4 +1,4 @@
-import type { HeldRole } from "@/lib/roles"
+import type { HeldRole, Role } from "@/lib/roles"
 
 import { defaultExpiry, type ExpiryValue } from "./key-status"
 import type { ServiceAccount } from "./queries"
@@ -48,6 +48,44 @@ export const emptyKeyPanel: KeyPanelState = {
   expiry: defaultExpiry,
   submitted: false,
   createdAccount: null,
+}
+
+export const newAccountChoice = "new"
+
+const newAccountRole: Role = "editor"
+
+export type KeyChoices = {
+  accounts: ServiceAccount[]
+  choice: string | null
+  account: ServiceAccount | undefined
+  role: HeldRole
+  takesRuns: boolean
+  takesA2ATasks: boolean
+  runsSetInFile: boolean
+}
+
+export function keyChoices(
+  state: KeyPanelState,
+  loaded: readonly ServiceAccount[],
+  loading: boolean
+): KeyChoices {
+  const { createdAccount } = state
+  const listed =
+    createdAccount === null || loaded.some(({ id }) => id === createdAccount.id)
+      ? loaded
+      : [...loaded, createdAccount]
+  const accounts = listed.toSorted((a, b) => a.name.localeCompare(b.name))
+  const choice = state.accountChoice ?? (loading ? null : newAccountChoice)
+  const account = accounts.find(({ id }) => id === choice)
+  return {
+    accounts,
+    choice,
+    account,
+    role: state.roleChoice ?? account?.role ?? newAccountRole,
+    takesRuns: state.takesRunsChoice ?? account?.takes_runs ?? false,
+    takesA2ATasks: state.takesA2AChoice ?? account?.takes_a2a_tasks ?? false,
+    runsSetInFile: account?.provisioned === true,
+  }
 }
 
 function editable(state: KeyPanelState): boolean {

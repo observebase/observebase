@@ -131,3 +131,26 @@ func TestAMemberWhoCannotViewTheObservationAsksTheAgentButReadsNoneOfItsRuns(t *
 	wantStatus(t, w.api.do(t, "Vic", http.MethodGet, messagesOf(shared.String()), ""), http.StatusNotFound)
 	wantCode(t, w, "Vic", messagesOf(shared.String()), `{"body":"hi"}`, http.StatusNotFound, "not_found")
 }
+
+func TestAMessageTakesAChatWithAnAgentOutOfTheArchive(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ada := w.user(t, "Ada", auth.RoleEditor)
+	agent, _ := w.customAgent(t, "Watcher", ada, w.observation(t, ada, w.general, "Payments"))
+	chat := w.ownAgentChat(t, "Ada", agent)
+	archived := func() int {
+		return w.count(t, `SELECT count(*) FROM user_bookmarks WHERE kind = 'archive' AND conversation_id = $1`, id(t, chat))
+	}
+	if err := w.queue.ArchiveChat(ctxAs(t, ada), ada, id(t, chat)); err != nil {
+		t.Fatal(err)
+	}
+
+	wantStatus(t, w.api.do(t, "Ada", http.MethodGet, messagesOf(chat), ""), http.StatusOK)
+	if archived() != 1 {
+		t.Error("reading the archived chat took it out of the archive")
+	}
+	w.postTo(t, "Ada", chat, `{"body":"What moved?"}`, http.StatusCreated)
+	if archived() != 0 {
+		t.Error("the chat is still archived after its owner wrote in it")
+	}
+}

@@ -91,6 +91,7 @@ type SaveInput struct {
 	Windows         map[string]Window
 	ClaimEpoch      int
 	Verdict         *alerts.VerdictOn
+	Threads         []pgtype.UUID
 }
 
 func (s *Service) Save(ctx context.Context, by auth.Principal, in SaveInput) (Answer, bool, error) {
@@ -107,6 +108,9 @@ func (s *Service) Save(ctx context.Context, by auth.Principal, in SaveInput) (An
 		if err := s.viewable(ctx, by, id); err != nil {
 			return Answer{}, false, err
 		}
+	}
+	if err := s.store.checkThreads(ctx, in.AgentRequestID, in.Threads); err != nil {
+		return Answer{}, false, err
 	}
 	if in.Evidence == nil {
 		in.Evidence = []spec.Panel{}

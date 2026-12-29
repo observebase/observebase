@@ -116,13 +116,7 @@ func openedChat(ctx context.Context, q *dbsqlc.Queries, reader chatReader, openi
 	if err != nil {
 		return id, false, fmt.Errorf("read the chat with the agent: %w", err)
 	}
-	if id == opening.ID {
-		return id, true, nil
-	}
-	if _, err := q.UnarchiveChat(ctx, dbsqlc.UnarchiveChatParams{ID: id, OwnerKind: reader.kind, OwnerID: reader.id}); err != nil {
-		return id, false, fmt.Errorf("unarchive the chat with the agent: %w", err)
-	}
-	return id, false, nil
+	return id, id == opening.ID, nil
 }
 
 func (s *Service) OpenChat(ctx context.Context, by auth.Principal, in OpenChatInput) (chat Chat, created bool, err error) {

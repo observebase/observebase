@@ -7571,6 +7571,17 @@ export interface components {
                 name: string;
             }[];
         };
+        ThreadStatusEnvelope: components["schemas"]["ThreadEnvelope"] | components["schemas"]["OwnChatThreadEnvelope"];
+        OwnChatThreadEnvelope: {
+            thread: {
+                id: string;
+                chat_id: string;
+                status: "open" | "resolved";
+                allowed_actions: ("reply" | "resolve" | "reopen")[];
+                resolved_at: string | null;
+                resolved_actor: components["schemas"]["Actor"] | null;
+            };
+        };
         ThreadEnvelope: {
             thread: components["schemas"]["Thread"];
         };
@@ -8109,6 +8120,10 @@ export interface components {
         RunQuestion: {
             id: string;
             run_id: string;
+            thread: {
+                id: string;
+                title: string;
+            } | null;
             state: "open" | "answered" | "withdrawn" | "expired";
             questions: {
                 label: string;
@@ -8422,8 +8437,28 @@ export interface components {
             automated: components["schemas"]["AutomatedRun"] | null;
             run: components["schemas"]["ChatMessageRun"] | null;
             thread: components["schemas"]["ChatMessageThread"] | null;
+            threads: components["schemas"]["ChatThreadRun"][];
+            result: {
+                thread_id: string;
+                title: string;
+            } | null;
             reactions: components["schemas"]["Reaction"][];
             question?: components["schemas"]["RunQuestion"] | null;
+        };
+        ChatThreadRun: {
+            thread_id: string;
+            title: string | null;
+            request: string;
+            run_id: string;
+            parent_id: string | null;
+            kind: string;
+            state: string;
+            step: string | null;
+            resolved_at: string | null;
+            started_at: string | null;
+            finished_at: string | null;
+            cost_usd: number | null;
+            result: string | null;
         };
         AutomatedRun: {
             trigger: "event" | "rule" | "schedule" | "run_now";
@@ -8454,6 +8489,7 @@ export interface components {
         };
         ThreadDigest: {
             v: number;
+            title?: string;
             root: string;
             run?: {
                 id: string;
@@ -8462,6 +8498,7 @@ export interface components {
             };
             answer?: {
                 title?: string;
+                first_line?: string;
                 leading_cause?: string;
             };
             proposal?: {
@@ -8753,6 +8790,7 @@ export interface components {
             checked_datasources?: components["schemas"]["FindingCheckedDatasource"][];
             not_checked?: components["schemas"]["FindingNotChecked"][];
             reads_refused?: number;
+            threads: string[];
             suggested_change: string | null;
             observe_worthy: boolean;
             restricted: boolean;
@@ -15875,7 +15913,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ThreadEnvelope"];
+                    "application/json": components["schemas"]["ThreadStatusEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -15911,7 +15949,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ThreadEnvelope"];
+                    "application/json": components["schemas"]["ThreadStatusEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];

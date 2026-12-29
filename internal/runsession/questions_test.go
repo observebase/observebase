@@ -14,6 +14,7 @@ import (
 	"github.com/observebase/observebase/internal/agent/brief"
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/revisions"
 )
 
@@ -198,6 +199,41 @@ func TestStopEndsAWaitingRunAndDropsItsConversation(t *testing.T) {
 	}
 	if state, kept := w.row(run).State, w.savedConversations(run); state != "canceled" || kept != 0 || w.questionState(run) != "withdrawn" {
 		t.Errorf("after Stop the run is %s with %d conversations and a question that is %s", state, kept, w.questionState(run))
+	}
+}
+
+func TestAStartedThreadAsksUnderItsNameAndEndsWithTheRunThatStartedIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	ada := w.user("Ada")
+	parent := w.claimed(ada, open("Look at checkout"))
+	started, err := w.runs.StartThreads(t.Context(), ada, w.id(parent), httpapi.Int32(parent.ClaimEpoch), []revisions.ThreadRequest{{Title: "Checkout errors", Request: "Find out why checkout fails"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	thread := w.claim()
+	if thread.ID != started[0].RunID.String() || !thread.MayAsk {
+		t.Fatalf("claimed %s, which may ask: %v", thread.ID, thread.MayAsk)
+	}
+	w.waits(thread, "x", environment("Environment"))
+	asked, err := revisions.AskedByRun(t.Context(), w.d.Queries(), w.id(thread))
+	if err != nil || len(asked) != 1 {
+		t.Fatalf("the thread asked %+v, %v", asked, err)
+	}
+	if view := asked[0].View(ada); view.Thread == nil || view.Thread.ID != started[0].ThreadID.String() || view.Thread.Title != "Checkout errors" || !view.CanAnswer {
+		t.Errorf("the question reads %+v from thread %+v", view, view.Thread)
+	}
+
+	w.waits(parent, "y", environment("Cluster"))
+	asked, err = revisions.AskedByRun(t.Context(), w.d.Queries(), w.id(parent))
+	if err != nil || len(asked) != 1 || asked[0].View(ada).Thread != nil {
+		t.Errorf("the main chat's own question = %+v, %v, want no thread", asked, err)
+	}
+	if _, err := w.runs.Cancel(t.Context(), w.id(parent), ada); err != nil {
+		t.Fatal(err)
+	}
+	if state, kept := w.row(thread).State, w.savedConversations(thread); state != "canceled" || kept != 0 || w.questionState(thread) != "withdrawn" {
+		t.Errorf("after Stop on its parent the thread is %s with %d conversations and a question that is %s", state, kept, w.questionState(thread))
 	}
 }
 

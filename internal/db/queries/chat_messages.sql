@@ -4,6 +4,7 @@ WITH listed AS NOT MATERIALIZED (
     l.body, l.refs, l.created_at, l.edited_at, l.digest, l.resolved_at, l.last_reply_at
   FROM messages l
   WHERE l.conversation_id = @conversation_id::uuid AND ((sqlc.narg('thread_id')::uuid IS NULL AND l.thread_id IS NULL) OR l.thread_id = sqlc.narg('thread_id')::uuid) AND l.state = 'sent'
+    AND (l.thread_id IS NOT NULL OR NOT l.refs ? 'started')
     AND NOT EXISTS (
       SELECT 1 FROM runs again
       WHERE again.message_id = l.id AND again.rerun_of IS NOT NULL AND NOT again.input ? 'retry' AND l.thread_id IS NULL AND l.kind = 'message'
@@ -46,6 +47,28 @@ LEFT JOIN LATERAL (
 WHERE (sqlc.narg('before_at')::timestamptz IS NULL OR (m.created_at, m.id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::uuid))
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT @row_limit::int;
+
+-- name: ListThreadsOfMessages :many
+SELECT COALESCE((m.refs #>> '{started,message_id}')::uuid, m.id)::uuid AS message_id, m.id AS thread_id,
+  COALESCE(m.refs #>> '{started,title}', m.digest #>> '{answer,title}', m.digest #>> '{proposal,title}', '')::text AS title, m.body AS request, m.resolved_at,
+  latest.id AS run_id, latest.parent_id, latest.kind, latest.state, latest.started_at, latest.finished_at, latest.step,
+  COALESCE((SELECT sum(COALESCE(r.usage ->> 'cost_usd', r.session #>> '{live,cost_usd}', r.session #>> '{before,cost_usd}')::float8) FROM runs r WHERE r.thread_id = m.id), 0)::float8 AS cost_usd,
+  COALESCE((SELECT x.body FROM messages x
+    WHERE x.conversation_id = m.conversation_id AND x.thread_id IS NULL AND x.kind = 'run' AND x.refs #>> '{result,thread_id}' = m.id::text
+    LIMIT 1), '')::text AS result
+FROM messages m
+JOIN LATERAL (
+  SELECT r.id, r.parent_id, r.kind, r.state, r.started_at, r.finished_at,
+    COALESCE((SELECT e.data ->> 'message' FROM run_events e
+      WHERE e.run_id = r.id AND e.kind = 'step' AND r.state IN ('queued', 'running', 'canceling')
+      ORDER BY e.seq DESC LIMIT 1), '')::text AS step
+  FROM runs r WHERE r.thread_id = m.id
+  ORDER BY r.created_at DESC, r.id DESC LIMIT 1
+) latest ON true
+WHERE m.conversation_id = @conversation_id::uuid AND m.thread_id IS NULL AND m.state = 'sent'
+  AND (m.id = ANY(@message_ids::uuid[]) OR (m.refs #>> '{started,message_id}')::uuid = ANY(@message_ids::uuid[]))
+  AND EXISTS (SELECT 1 FROM runs r WHERE r.thread_id = m.id AND r.message_id = m.id)
+ORDER BY m.created_at, m.id;
 
 -- name: GetPostConversation :one
 SELECT id, visibility, subject_kind, dashboard_id, observation_id, proposal_id, agent_id, responder_id

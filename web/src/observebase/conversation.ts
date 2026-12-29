@@ -16,15 +16,17 @@ type RunTurn = {
   id: string
   status: string
   waits_until?: string | null | undefined
+  thread_id?: string | null | undefined
   requested_by: { id: string }
 }
 
 export function holdsChat(
-  turn: Pick<RunTurn, "status" | "waits_until">
+  turn: Pick<RunTurn, "status" | "waits_until" | "thread_id">
 ): boolean {
   return (
     (turn.status === "queued" || turn.status === "running") &&
-    turn.waits_until == null
+    turn.waits_until == null &&
+    turn.thread_id == null
   )
 }
 

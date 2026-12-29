@@ -436,3 +436,28 @@ VALUES ('`+ws+`', $1, $1, 'Follow-up', 'text', '[{"id":"e1"}]', now() - interval
 	}
 	wantBody(t, e.do("Pat", http.MethodGet, path+"?thread_id=nope", ""), 400, `{"error":"thread_id must be a UUID","code":"invalid_request"}`)
 }
+
+func TestOnlyTheOwnerPinsInAnArchivedChatAndOnlyWhenItIsWithAnAgent(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	w := e.world(t)
+	e.superuser(t, "Ada")
+	const ws = "00000000-0000-0000-0000-000000000001"
+	path := "/api/v1/chats/" + w.chat + "/pins"
+	want := func(when, as, method, body string, status int) {
+		t.Helper()
+		if rec := e.do(as, method, path, body); rec.Code != status {
+			t.Errorf("%s, %s as %s = %d, want %d: %s", when, method, as, rec.Code, status, rec.Body)
+		}
+	}
+	pin := `{"request_id":"` + w.run + `","evidence_id":"e1","dashboard_id":"` + w.dash + `","version":2}`
+	e.d.Exec(t, `INSERT INTO user_bookmarks (workspace_id, user_id, kind, conversation_id) VALUES ('`+ws+`', $1, 'archive', $2)`, w.pat.ID, w.chat)
+	want("in an archived Home chat", "Pat", http.MethodGet, "", http.StatusNotFound)
+	want("in an archived Home chat", "Pat", http.MethodPost, pin, http.StatusNotFound)
+
+	agent := scalar[string](t, e.d, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind) VALUES ('`+ws+`', 'Watcher', 'user', $1, 'x', 1, 'custom') RETURNING id::text`, w.pat.ID)
+	e.d.Exec(t, `UPDATE conversations SET subject_kind = 'agent', agent_id = $2 WHERE id = $1`, w.chat, agent)
+	want("in an archived chat with an agent", "Pat", http.MethodGet, "", http.StatusOK)
+	want("in an archived chat with an agent", "Pat", http.MethodPost, pin, http.StatusCreated)
+	want("in an archived chat with an agent", "Ada", http.MethodGet, "", http.StatusNotFound)
+}

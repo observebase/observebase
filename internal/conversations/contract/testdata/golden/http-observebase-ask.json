@@ -92,6 +92,7 @@
       "ruled_out": [],
       "strength": null,
       "suggested_change": null,
+      "threads": [],
       "title": "Checkout waits on the payment call",
       "to": "<time>",
       "unverified": [],

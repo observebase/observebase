@@ -37,8 +37,26 @@ type chatMessageJSON struct {
 	Automated *automatedRunJSON       `json:"automated"`
 	Run       *chatMessageRunJSON     `json:"run"`
 	Thread    *chatMessageThreadJSON  `json:"thread"`
+	Threads   []chatThreadRunJSON     `json:"threads"`
+	Result    *threadResultRef        `json:"result"`
 	Reactions []reactionJSON          `json:"reactions"`
 	Question  *revisions.QuestionView `json:"question"`
+}
+
+type chatThreadRunJSON struct {
+	ThreadID   string   `json:"thread_id"`
+	Title      *string  `json:"title"`
+	Request    string   `json:"request"`
+	RunID      string   `json:"run_id"`
+	ParentID   *string  `json:"parent_id"`
+	Kind       string   `json:"kind"`
+	State      string   `json:"state"`
+	Step       *string  `json:"step"`
+	ResolvedAt *string  `json:"resolved_at"`
+	StartedAt  *string  `json:"started_at"`
+	FinishedAt *string  `json:"finished_at"`
+	CostUSD    *float64 `json:"cost_usd"`
+	Result     *string  `json:"result"`
 }
 
 type automatedRunJSON struct {
@@ -114,7 +132,7 @@ func NewChatMessagesJSON(p ChatMessagesPage) any {
 	for _, m := range p.Messages {
 		j := chatMessageJSON{
 			ID: m.ID, ChatID: m.ChatID, Kind: m.Kind, Body: m.Body, Actor: m.Author.JSON(), CreatedAt: httpapi.FormatTime(m.CreatedAt),
-			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
+			EditedAt: formatOptional(m.EditedAt), Context: m.Context, Wake: m.Wake, RunNow: m.RunNow, Threads: threadRunsJSON(m.Threads), Result: m.Result, Reactions: newReactionsJSON(m.Reactions), Question: m.Question,
 		}
 		if a := m.Automated; a != nil {
 			j.Automated = &automatedRunJSON{Trigger: a.Trigger, State: httpapi.OptionalString(a.State), ResultHidden: a.ResultHidden}
@@ -134,6 +152,17 @@ func NewChatMessagesJSON(p ChatMessagesPage) any {
 			}
 		}
 		out.Messages = append(out.Messages, j)
+	}
+	return out
+}
+
+func threadRunsJSON(threads []ChatThreadRun) []chatThreadRunJSON {
+	out := make([]chatThreadRunJSON, len(threads))
+	for i, t := range threads {
+		out[i] = chatThreadRunJSON{
+			ThreadID: t.ThreadID, Title: httpapi.OptionalString(t.Title), Request: t.Request, RunID: t.RunID, ParentID: httpapi.OptionalString(t.ParentID), Kind: t.Kind, State: t.State, Step: httpapi.OptionalString(t.Step),
+			ResolvedAt: formatOptional(t.ResolvedAt), StartedAt: formatOptional(t.StartedAt), FinishedAt: formatOptional(t.FinishedAt), CostUSD: t.CostUSD, Result: httpapi.OptionalString(t.Result),
+		}
 	}
 	return out
 }

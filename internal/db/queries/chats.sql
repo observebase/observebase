@@ -67,9 +67,11 @@ WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
-RETURNING v.id, v.dashboard_id, v.observation_id;
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
+RETURNING v.id, v.dashboard_id, v.observation_id,
+  (v.archived_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))::boolean AS archived;
 
 -- name: TouchLatestDashboardChat :one
 WITH latest AS (
@@ -201,6 +203,8 @@ LEFT JOIN LATERAL (
   FROM runs t WHERE t.conversation_id = c.id ORDER BY t.created_at DESC, t.id DESC LIMIT 1
 ) last ON true
 WHERE (sqlc.narg('dashboard_id')::uuid IS NULL OR c.dashboard_id = sqlc.narg('dashboard_id')::uuid)
+  AND (c.subject_kind <> 'agent' OR EXISTS (
+    SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.author_kind = c.owner_kind AND m.author_id = c.owner_id))
   AND (sqlc.narg('observation_id')::uuid IS NULL OR c.observation_id = sqlc.narg('observation_id')::uuid)
   AND (sqlc.narg('subject_kind')::text IS NULL OR (c.subject_kind = sqlc.narg('subject_kind')::text
     AND (sqlc.narg('subject_id')::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = sqlc.narg('subject_id')::uuid)))
@@ -255,6 +259,8 @@ WITH c AS (
 )
 SELECT count(*) FROM c
 WHERE (sqlc.narg('dashboard_id')::uuid IS NULL OR c.dashboard_id = sqlc.narg('dashboard_id')::uuid)
+  AND (c.subject_kind <> 'agent' OR EXISTS (
+    SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.author_kind = c.owner_kind AND m.author_id = c.owner_id))
   AND (sqlc.narg('observation_id')::uuid IS NULL OR c.observation_id = sqlc.narg('observation_id')::uuid)
   AND (sqlc.narg('subject_kind')::text IS NULL OR (c.subject_kind = sqlc.narg('subject_kind')::text
     AND (sqlc.narg('subject_id')::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = sqlc.narg('subject_id')::uuid)))
@@ -330,8 +336,8 @@ WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive');
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'));
 
 -- name: SetChatScope :one
 UPDATE conversations v SET scope = sqlc.narg('scope')::jsonb
@@ -340,6 +346,6 @@ WHERE v.id = @id AND v.visibility = 'private' AND CASE @owner_kind::text
       WHEN 'service_account' THEN v.owner_kind = 'agent' AND v.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = @owner_id AND NOT oa.builtin)
       ELSE false
     END
-  AND v.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive')
+  AND (v.agent_id IS NOT NULL OR v.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = v.id AND ab.user_id = v.owner_id AND ab.kind = 'archive'))
 RETURNING v.id, v.dashboard_id, v.observation_id;

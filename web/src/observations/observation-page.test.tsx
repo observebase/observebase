@@ -924,6 +924,43 @@ describe("block threads on the observation page", () => {
     expect(screen.getByRole("list", { name: "Discussion" })).toBeVisible()
   })
 
+  it.each([1000, 1440])(
+    "lists the threads of the discussion and comes back to the list, %i px wide",
+    async (width) => {
+      vi.stubGlobal("innerWidth", width)
+      fakeApi(heldThread)
+      const { user } = await renderSignedIn(<HeldThreadPage />, {
+        url: "/o/o1",
+      })
+      await openDiscussion(user)
+      await user.click(
+        await screen.findByRole("button", { name: "Threads, 1 not resolved" })
+      )
+      const heading = await screen.findByRole("heading", { name: "Threads" })
+      await waitFor(() => expect(heading).toHaveFocus())
+      await user.click(
+        await screen.findByRole("button", { name: /^2 s may be too tight/ })
+      )
+      expect(await screen.findByText("Rolled payment back")).toBeVisible()
+      await user.click(
+        await screen.findByRole("button", { name: "Back to threads" })
+      )
+      expect(
+        await screen.findByRole("heading", { name: "Threads" })
+      ).toBeVisible()
+      expect(screen.queryByText("Rolled payment back")).toBeNull()
+      await user.click(
+        screen.getByRole("button", {
+          name: /^(Close threads|Back to discussion)$/,
+        })
+      )
+      expect(screen.queryByRole("heading", { name: "Threads" })).toBeNull()
+      expect(
+        await screen.findByRole("list", { name: "Discussion" })
+      ).toBeVisible()
+    }
+  )
+
   it("keeps an unsent comment while a thread is in the discussion's place", async () => {
     fakeApi(heldThread)
     const { user } = await renderSignedIn(<HeldThreadPage />, { url: "/o/o1" })

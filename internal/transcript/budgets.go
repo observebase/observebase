@@ -14,14 +14,14 @@ const (
 	LayerChanges    Layer = "changes"
 )
 
-const DefaultTotal = 15000
+const DefaultTotal = 19000
 
 var budgets = map[Layer]int{
 	LayerDefinition: 2500,
 	LayerSubject:    2000,
 	LayerCause:      1500,
 	LayerThread:     6000,
-	LayerChat:       4000,
+	LayerChat:       8000,
 	LayerSiblings:   1500,
 	LayerReferences: 2500,
 	LayerNotes:      4500,

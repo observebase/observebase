@@ -3,6 +3,7 @@ package revisions
 import (
 	"context"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/observebase/observebase/internal/audit"
@@ -34,6 +35,7 @@ type Service struct {
 	reads        *audit.Repeats
 	claimSweep   *workspace.Keyed[*sweepGate]
 	sweepEvery   time.Duration
+	threadPlaces int
 
 	datasourceReadable DatasourceReadable
 	datasourceType     DatasourceTyper
@@ -47,7 +49,7 @@ type Service struct {
 }
 
 func NewService(database *db.DB, logger *slog.Logger, opts ...Option) *Service {
-	s := &Service{db: database, logger: logger, catalogue: catalogue.Catalogue{}, leaseTTL: LeaseTTL, metrics: noMetrics{}, reads: audit.NewRepeats(), sweepEvery: ClaimSweepEvery, queuedKick: make(chan queuedStart, queuedTurnKickBuffer)}
+	s := &Service{db: database, logger: logger, catalogue: catalogue.Catalogue{}, leaseTTL: LeaseTTL, metrics: noMetrics{}, reads: audit.NewRepeats(), sweepEvery: ClaimSweepEvery, threadPlaces: math.MaxInt32, queuedKick: make(chan queuedStart, queuedTurnKickBuffer)}
 	s.claimSweep = workspace.NewKeyed(func() *sweepGate { return &sweepGate{every: s.sweepEvery} })
 	for _, opt := range opts {
 		opt(s)

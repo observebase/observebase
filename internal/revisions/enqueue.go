@@ -188,6 +188,7 @@ type observebaseTurn struct {
 	note      string
 	clientID  pgtype.UUID
 	from, to  *time.Time
+	started   *startedThread
 }
 
 func (s *Service) submitObservebase(ctx context.Context, by auth.Principal, prompt string, turn observebaseTurn) (Run, error) {
@@ -219,22 +220,8 @@ func (s *Service) enqueueObservebase(ctx context.Context, q *dbsqlc.Queries, by 
 	if err != nil {
 		return Run{}, err
 	}
-	if err := q.LockRunQueue(ctx, workspace.LockKey(ctx, "agent_requests:observebase")); err != nil {
-		return Run{}, fmt.Errorf("lock observebase requests: %w", err)
-	}
-	mine, err := q.CountActiveObservebaseRequestsBy(ctx, requesterID)
-	if err != nil {
-		return Run{}, fmt.Errorf("count active observebase requests of requester: %w", err)
-	}
-	if mine >= MaxActiveObservebasePerPrincipal {
-		return Run{}, ErrTooManyRequests
-	}
-	all, err := q.CountActiveObservebaseRequests(ctx)
-	if err != nil {
-		return Run{}, fmt.Errorf("count active observebase requests: %w", err)
-	}
-	if all >= MaxActiveObservebase {
-		return Run{}, ErrAgentBusy
+	if err := checkObservebaseRoom(ctx, q, requesterID, turn); err != nil {
+		return Run{}, err
 	}
 	input := requestInput(ctx, prompt)
 	input.ContinueNote = pgtype.Text{String: turn.note, Valid: turn.note != ""}
@@ -253,6 +240,7 @@ func (s *Service) enqueueObservebase(ctx context.Context, q *dbsqlc.Queries, by 
 		effort:    effortColumn,
 		input:     input,
 		clientID:  turn.clientID,
+		started:   turn.started,
 	})
 	if err != nil {
 		return Run{}, clientIDTaken(err, turn.clientID, "enqueue observebase request")
@@ -267,6 +255,28 @@ func (s *Service) enqueueObservebase(ctx context.Context, q *dbsqlc.Queries, by 
 		return Run{}, err
 	}
 	return row, nil
+}
+
+func checkObservebaseRoom(ctx context.Context, q *dbsqlc.Queries, requesterID pgtype.UUID, turn observebaseTurn) error {
+	if err := q.LockRunQueue(ctx, workspace.LockKey(ctx, "agent_requests:observebase")); err != nil {
+		return fmt.Errorf("lock observebase requests: %w", err)
+	}
+	inThread := turn.thread.id.Valid || namedThread(ctx).id.Valid || buildNewColumn(ctx)
+	mine, err := q.CountActiveObservebaseRequestsBy(ctx, dbsqlc.CountActiveObservebaseRequestsByParams{RequestedByID: requesterID, InThread: inThread})
+	if err != nil {
+		return fmt.Errorf("count active observebase requests of requester: %w", err)
+	}
+	if turn.started == nil && mine >= MaxActiveObservebasePerPrincipal {
+		return ErrTooManyRequests
+	}
+	all, err := q.CountActiveObservebaseRequests(ctx)
+	if err != nil {
+		return fmt.Errorf("count active observebase requests: %w", err)
+	}
+	if all >= MaxActiveObservebase {
+		return ErrAgentBusy
+	}
+	return nil
 }
 
 func (s *Service) checkPanel(ctx context.Context, dashboardID pgtype.UUID, latest int, panelID string) error {

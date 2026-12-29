@@ -44,6 +44,7 @@ type InvestigateParams struct {
 	chat     chatChoice
 	thread   priorThread
 	clientID pgtype.UUID
+	started  *startedThread
 }
 
 func (s *Service) SubmitInvestigate(ctx context.Context, p InvestigateParams) (Run, error) {
@@ -79,7 +80,7 @@ func takeInvestigateChat(ctx context.Context, conversations Conversations, q *db
 		return chatSlot{}, err
 	}
 	if !p.Ask && p.investigation() {
-		if err := checkInvestigateCaps(ctx, q, requesterID); err != nil {
+		if err := checkInvestigateCaps(ctx, q, requesterID, p.started != nil); err != nil {
 			return chatSlot{}, err
 		}
 	}
@@ -123,6 +124,7 @@ func (s *Service) enqueueInvestigate(ctx context.Context, q *dbsqlc.Queries, p I
 		input:     input,
 		clientID:  p.clientID,
 		conclude:  p.Conclude,
+		started:   p.started,
 	})
 	if err != nil {
 		return Run{}, clientIDTaken(err, p.clientID, "enqueue investigate request")
@@ -150,7 +152,7 @@ func (s *Service) enqueueInvestigate(ctx context.Context, q *dbsqlc.Queries, p I
 	return row, nil
 }
 
-func checkInvestigateCaps(ctx context.Context, q *dbsqlc.Queries, requesterID pgtype.UUID) error {
+func checkInvestigateCaps(ctx context.Context, q *dbsqlc.Queries, requesterID pgtype.UUID, started bool) error {
 	if err := q.LockRunQueue(ctx, workspace.LockKey(ctx, "agent_requests:observebase")); err != nil {
 		return fmt.Errorf("lock observebase requests: %w", err)
 	}
@@ -158,7 +160,7 @@ func checkInvestigateCaps(ctx context.Context, q *dbsqlc.Queries, requesterID pg
 	if err != nil {
 		return fmt.Errorf("count active investigations of requester: %w", err)
 	}
-	if mine >= MaxActiveInvestigatePerPrincipal {
+	if !started && mine >= MaxActiveInvestigatePerPrincipal {
 		return ErrTooManyInvestigations
 	}
 	all, err := q.CountActiveInvestigations(ctx)

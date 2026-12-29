@@ -414,6 +414,7 @@ SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS ki
                  FROM (SELECT x.emoji, count(*) AS n FROM message_reactions x WHERE x.message_id = m.id GROUP BY x.emoji) r), '')::text AS reactions
 FROM messages m
 WHERE m.conversation_id = $1::uuid AND m.thread_id IS NULL AND m.state = 'sent' AND m.kind IN ('message', 'run')
+  AND NOT m.refs ? 'started' AND NOT m.refs ? 'result'
   AND m.id IS DISTINCT FROM $2::uuid AND m.created_at <= $3::timestamptz
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT $4::int
@@ -535,6 +536,74 @@ func (q *Queries) ListOpenThreadDigests(ctx context.Context, arg ListOpenThreadD
 	for rows.Next() {
 		var i ListOpenThreadDigestsRow
 		if err := rows.Scan(&i.ID, &i.Body, &i.Digest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPrivateChatThreads = `-- name: ListPrivateChatThreads :many
+SELECT m.id, m.body, m.digest, latest.id AS run_id, latest.state, latest.step, COALESCE(m.refs #>> '{started,title}', '')::text AS title
+FROM messages m
+JOIN conversations c ON c.id = m.conversation_id AND c.visibility = 'private'
+JOIN LATERAL (
+  SELECT r.id, r.state,
+    COALESCE((SELECT e.data ->> 'message' FROM run_events e
+      WHERE e.run_id = r.id AND e.kind = 'step' AND r.state IN ('queued', 'running', 'canceling')
+      ORDER BY e.seq DESC LIMIT 1), '')::text AS step
+  FROM runs r WHERE r.thread_id = m.id
+  ORDER BY r.created_at DESC, r.id DESC LIMIT 1
+) latest ON true
+WHERE m.conversation_id = $1::uuid AND m.thread_id IS NULL AND m.state = 'sent'
+  AND m.id IS DISTINCT FROM $2::uuid AND m.created_at <= $3::timestamptz
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $4::int
+`
+
+type ListPrivateChatThreadsParams struct {
+	ConversationID pgtype.UUID
+	CauseID        pgtype.UUID
+	Before         pgtype.Timestamptz
+	Most           int32
+}
+
+type ListPrivateChatThreadsRow struct {
+	ID     pgtype.UUID
+	Body   string
+	Digest []byte
+	RunID  pgtype.UUID
+	State  string
+	Step   string
+	Title  string
+}
+
+func (q *Queries) ListPrivateChatThreads(ctx context.Context, arg ListPrivateChatThreadsParams) ([]ListPrivateChatThreadsRow, error) {
+	rows, err := q.db.Query(ctx, listPrivateChatThreads,
+		arg.ConversationID,
+		arg.CauseID,
+		arg.Before,
+		arg.Most,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPrivateChatThreadsRow
+	for rows.Next() {
+		var i ListPrivateChatThreadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Body,
+			&i.Digest,
+			&i.RunID,
+			&i.State,
+			&i.Step,
+			&i.Title,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

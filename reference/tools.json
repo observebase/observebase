@@ -158,6 +158,7 @@
     {"name":"set_inbox_item_done","min_role":"viewer","destructive":true},
     {"name":"show_panel","min_role":"viewer","left_out_of_runs":true},
     {"name":"start_run","min_role":"viewer","left_out_of_runs":true},
+    {"name":"start_threads","min_role":"viewer","agent_only":true},
     {"name":"suggest_block_change","min_role":"viewer"},
     {"name":"suggest_knowledge","min_role":"viewer"},
     {"name":"trace_error_origins","min_role":"viewer"},

@@ -3,6 +3,7 @@ import { useRouteContext } from "@tanstack/react-router"
 
 import { EntryAction, EntryFrame, EntryMeta } from "@/activity/entry-frame"
 import { OwnEntry } from "@/activity/own-entry"
+import { AgentAnswerText } from "@/answers/agent-answer-text"
 import { threadKeys } from "@/api/keys"
 import { isOwnMessage } from "@/chat/message-model"
 import type { MentionUser } from "@/comments/mentions"
@@ -24,7 +25,7 @@ import { askedAgentName, unansweredRun } from "@/conversation/thread-state"
 import { actingLine, markOf } from "@/lib/author"
 
 import { AnchorChip } from "./anchor-chip"
-import { quotedText, type BlockRef } from "./discussion-model"
+import { openingLine, quotedText, type BlockRef } from "./discussion-model"
 import {
   BlockThreadLine,
   DashboardThreadLine,
@@ -210,16 +211,21 @@ export function DiscussionMessage({
       home === undefined ||
       thread === undefined ? null : blocks?.thread !== undefined &&
         runId !== null ? (
-        <DiscussionThreadLine
-          entry={home}
-          title={answer.finding.title}
-          label={`Open thread: ${answer.finding.title}`}
-          state="done"
-          runId={runId}
-          added={answer.finding.observation_id !== null}
-          open={openThreadId === home.thread.id}
-          {...blocks.thread}
-        />
+        <>
+          <DiscussionThreadLine
+            entry={home}
+            title={answer.finding.title}
+            label={`Open thread: ${answer.finding.title}`}
+            state="done"
+            runId={runId}
+            added={answer.finding.observation_id !== null}
+            open={openThreadId === home.thread.id}
+            {...blocks.thread}
+          />
+          <div className="text-sm leading-[1.55]">
+            <AgentAnswerText markdown={openingLine(answer.finding.markdown)} />
+          </div>
+        </>
       ) : (
         <RunAnswer
           answer={answer}

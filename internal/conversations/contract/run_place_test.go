@@ -6,13 +6,13 @@ import (
 	"github.com/observebase/observebase/internal/db/dbtest"
 )
 
-func TestAPrivateChatTurnAnswersInlineWhateverItsKind(t *testing.T) {
+func TestAPrivateChatAnswersQuestionsInlineAndLongWorkInAThread(t *testing.T) {
 	s := boot(t, dbtest.New(t))
 	ada := s.member("Ada", "editor")
 	_, dashboard := s.folderAndDashboard(ada, "Checkout")
 	place := func(id any) string {
 		t.Helper()
-		got, _ := s.one(`SELECT concat_ws('|', r.message_id = r.id, coalesce(r.thread_id::text, 'inline'), m.thread_id IS NULL) FROM runs r JOIN messages m ON m.id = r.message_id WHERE r.id = $1`, id).(string)
+		got, _ := s.one(`SELECT concat_ws('|', r.message_id = r.id, CASE r.thread_id WHEN r.id THEN 'own thread' ELSE coalesce(r.thread_id::text, 'inline') END, m.thread_id IS NULL) FROM runs r JOIN messages m ON m.id = r.message_id WHERE r.id = $1`, id).(string)
 		return got
 	}
 	ask := runOf(s.want(ada, "POST", "/runs", map[string]any{"prompt": "What does the error panel show?", "dashboard_id": dashboard}, 202))
@@ -20,16 +20,16 @@ func TestAPrivateChatTurnAnswersInlineWhateverItsKind(t *testing.T) {
 		t.Errorf("an ask in a private chat is placed %s, want inline at its own message", got)
 	}
 	investigation := runOf(s.want(ada, "POST", "/runs", map[string]any{"kind": "investigate", "prompt": "Why did checkout slow down?"}, 202))
-	if got := place(investigation["id"]); got != "t|inline|t" {
-		t.Errorf("an investigation is placed %s, want inline at its own message", got)
+	if got := place(investigation["id"]); got != "t|own thread|t" {
+		t.Errorf("an investigation is placed %s, want in a thread at its own message", got)
 	}
 	revise := runOf(s.want(ada, "POST", "/runs", map[string]any{"kind": "revise", "prompt": "Add a latency panel", "dashboard_id": dashboard}, 202))
-	if got := place(revise["id"]); got != "t|inline|t" {
-		t.Errorf("a revise is placed %s, want inline at its own message", got)
+	if got := place(revise["id"]); got != "t|own thread|t" {
+		t.Errorf("a revise is placed %s, want in a thread at its own message", got)
 	}
 }
 
-func TestARetryAfterItsChatIsArchivedAnswersInlineInTheNewChat(t *testing.T) {
+func TestARetryAfterItsChatIsArchivedAnswersInItsOwnThreadInTheNewChat(t *testing.T) {
 	s := boot(t, dbtest.New(t))
 	ada := s.member("Ada", "editor")
 	run := runOf(s.want(ada, "POST", "/runs", map[string]any{"kind": "investigate", "prompt": "Why did checkout slow down?"}, 202))
@@ -40,8 +40,8 @@ func TestARetryAfterItsChatIsArchivedAnswersInlineInTheNewChat(t *testing.T) {
 	if retried["chat_id"] == run["chat_id"] {
 		t.Fatalf("the retry answered in the archived chat %v", run["chat_id"])
 	}
-	if got := s.one(`SELECT concat_ws('|', coalesce(r.thread_id::text, 'inline'), m.thread_id IS NULL) FROM runs r JOIN messages m ON m.id = r.message_id WHERE r.id = $1`, retried["id"]); got != "inline|t" {
-		t.Errorf("the retry answers in %v, want inline at its own message", got)
+	if got := s.one(`SELECT concat_ws('|', r.thread_id = r.id, m.thread_id IS NULL) FROM runs r JOIN messages m ON m.id = r.message_id WHERE r.id = $1`, retried["id"]); got != "t|t" {
+		t.Errorf("the retry answers in %v, want in a thread at its own message", got)
 	}
 }
 

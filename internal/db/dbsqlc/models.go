@@ -294,6 +294,7 @@ type Answer struct {
 	Hypotheses         []byte
 	Existing           []byte
 	WorkspaceID        pgtype.UUID
+	ThreadIds          []pgtype.UUID
 }
 
 type AuditEvent struct {
@@ -1200,6 +1201,7 @@ type Run struct {
 	ThreadReplyAbandonedAt pgtype.Timestamptz
 	ResultKind             string
 	DraftCarriedTo         pgtype.UUID
+	ParentID               pgtype.UUID
 }
 
 type RunDraft struct {

@@ -15,6 +15,7 @@ import search from "../../../internal/agent/prompts/playbook/search.md" with { t
 import traces from "../../../internal/agent/prompts/playbook/traces.md" with { type: "text" }
 import scopeText from "../../../internal/agent/prompts/scope.md" with { type: "text" }
 import systemText from "../../../internal/agent/prompts/system.md" with { type: "text" }
+import threadsText from "../../../internal/agent/prompts/threads.md" with { type: "text" }
 import exampleModule from "../../../spec/examples/checkout-service-health.json" with { type: "text" }
 import type { Task } from "../route/route"
 
@@ -96,13 +97,17 @@ export function investigateBody(v: Variant): string {
   return parts.join("\n\n") + "\n"
 }
 
+export function startsThreadsText(startsThreads: boolean): string {
+  return startsThreads ? threadsText : ""
+}
+
 export function askPersonText(mayAsk: boolean): string {
   return mayAsk ? askPerson : noAskPerson
 }
 
-export type KindChange = "investigate" | "revise"
+export type KindChange = "investigate" | "build" | "revise"
 
-const kindChanges: readonly KindChange[] = ["investigate", "revise"]
+const kindChanges: readonly KindChange[] = ["investigate", "build", "revise"]
 
 export function changeKindText(offered: readonly KindChange[]): string {
   if (offered.length === 0) {

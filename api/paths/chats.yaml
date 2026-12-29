@@ -9,7 +9,7 @@ chats:
     description: |-
       `scope=mine`, the default, lists the caller's private chats and the shared chats they took part in, pinned first, then by last turn. `scope=all` adds every user's private chats and needs the Superuser role.
 
-      A shared chat belongs to a dashboard, observation or proposal and is open to everyone who can read it; a custom agent's shared chat is never listed. `read_only` marks another user's chat. The audit trail records each list.
+      A shared chat belongs to a dashboard, observation or proposal and is open to everyone who can read it; a custom agent's shared chat is never listed, and a private chat with one only once its owner has written in it. `read_only` marks another user's chat. The audit trail records each list.
 
       - `subject` is `home`, or `dashboard`, `observation`, `proposal` or `agent`, with or without `:id`.
       - `custom_agent` keeps the chats about that agent and those it answers.
@@ -97,7 +97,7 @@ chats:
       The chat belongs to the caller and is about `subject`:
       `home`, or a dashboard, observation, proposal or custom agent they can read.
       The caller has one chat with each custom agent, and that agent answers in it:
-      a repeated request returns the same chat, and takes it out of the archive.
+      a repeated request returns the same chat, still archived if it was; writing in it takes it out of the archive.
       Every other request opens a new, empty chat.
       Add a turn with `POST /chats/{id}/messages`.
     requestBody:
@@ -162,7 +162,7 @@ chats-id:
     description: >-
       For the chat's owner and, read only, Superusers.
       A turn is a run as `GET /runs/{id}` returns it, without steps.
-      An archived chat answers 404.
+      An archived chat answers 404, except to the owner of a chat with a custom agent.
       The audit trail records each read, and every refused one.
     responses:
       "200":
@@ -231,7 +231,7 @@ chats-id-messages:
 
       Your chat with a custom agent also lists the runs the agent did on a schedule, a trigger or a manual start, in time order with your own messages. `automated` marks them. Someone who can't read the agent's observation sees only what started each run, when, and its state.
 
-      A private chat is readable by its owner and, read only, by Superusers; a shared chat by anyone who can read its subject. An archived chat answers 404. The audit trail records each read.
+      A private chat is readable by its owner and, read only, by Superusers; a shared chat by anyone who can read its subject. An archived chat answers 404, except to the owner of a chat with a custom agent. The audit trail records each read.
     parameters:
       - name: limit
         in: query

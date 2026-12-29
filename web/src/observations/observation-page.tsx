@@ -618,6 +618,15 @@ function LoadedObservation({
                   onBack: backToDiscussion,
                 }
           }
+          list={{
+            observationId: observation.id,
+            chatId,
+            threads,
+            shown: focusedThreadId === undefined,
+            beside: threadBeside,
+            placement,
+            onOpen: openThread,
+          }}
           onClose={closeDiscussion}
         >
           <ObservationDiscussion

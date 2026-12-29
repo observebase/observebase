@@ -50,6 +50,8 @@ type BriefRequest struct {
 
 	KindChanges []string `json:"kind_changes"`
 
+	StartsThreads bool `json:"starts_threads"`
+
 	MayAsk    bool            `json:"may_ask"`
 	Questions []BriefQuestion `json:"questions"`
 }

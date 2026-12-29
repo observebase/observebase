@@ -35,7 +35,7 @@ export function AnswerMarkdown({
   agent: boolean
 }) {
   return (
-    <div className="min-w-0 wrap-anywhere">
+    <div className="min-w-0 wrap-anywhere [&>:is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6)]:max-w-message">
       <Markdown
         remarkPlugins={agent ? agentRemarkPlugins : userRemarkPlugins}
         rehypePlugins={agent ? agentRehypePlugins : markdownRehypePlugins}

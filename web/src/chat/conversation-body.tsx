@@ -95,7 +95,7 @@ function Frame({
 }
 
 const listClass: Record<Size, string> = {
-  page: "flex w-full max-w-[820px] flex-1 flex-col pt-2 pb-6 outline-none",
+  page: "flex w-full max-w-chat flex-1 flex-col pt-2 pb-6 outline-none",
   panel: "flex flex-col overflow-x-clip pr-2 pb-4 outline-none",
 }
 
@@ -282,7 +282,7 @@ export function ConversationBody({
 
   if (query.isError && query.data === undefined) {
     return (
-      <div className="mx-auto w-full max-w-[820px]">
+      <div className="mx-auto w-full max-w-chat">
         <LoadProblem
           title={couldNotLoad("this chat")}
           detail={loadProblemText(query.error)}

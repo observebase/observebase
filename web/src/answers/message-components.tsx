@@ -51,7 +51,7 @@ function CodeBlock({
 }) {
   const parts = useColoredParts(code, language)
   return (
-    <div className="group/code relative my-2 rounded-control border bg-background first:mt-0 last:mb-0">
+    <div className="group/code relative my-2 w-fit max-w-full min-w-[min(100%,var(--container-message))] rounded-control border bg-background first:mt-0 last:mb-0">
       {language === null ? null : (
         <p className="px-3 pt-2 text-11 text-muted-foreground">{language}</p>
       )}

@@ -59,6 +59,21 @@ func TestAnEndedThreadPutsItsOneLineResultInThePrivateChat(t *testing.T) {
 	}
 }
 
+func TestAThreadsResultKeepsItsWholeFirstLineAndItsMarks(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	thread := w.startedThread(t, ed, w.chatAsk(t, ed, nil, nil), "Most errors")
+	w.saveAnswer(t, thread, ed, "Most errors", "")
+	line := "**payment** fails most. " + strings.Repeat("It lost its database. ", 20) + "It is down."
+	w.exec(t, `UPDATE answers SET markdown = $2 WHERE run_id = $1`, thread, line+"\n\nMore.")
+	w.exec(t, `UPDATE runs SET state = 'succeeded', committed_kind = 'finding', finished_at = now() WHERE id = $1`, thread)
+	w.ended(t, thread)
+	if got := w.results(t, thread); got != "Most errors|"+line {
+		t.Errorf("a long first line was left as %q", got)
+	}
+}
+
 func TestAResultKeptWithAdminsDoesNotShowItsLine(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)

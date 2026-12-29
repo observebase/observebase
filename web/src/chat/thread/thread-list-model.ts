@@ -8,6 +8,7 @@ import {
   startedDigest,
   startedMood,
   startedTitle,
+  threadOfLastRun,
   type StartedThread,
 } from "../started-threads"
 import { countsAsThread } from "./discussion-counts"
@@ -129,10 +130,11 @@ export function chatThreads(
     const { automated } = message
     if (automated?.result_hidden === true) continue
     const otherChatId = automated == null ? null : message.chat_id
-    if (message.thread !== null) {
+    const ownThread = threadOfLastRun(message)
+    if (ownThread !== null) {
       listed.set(
         message.id,
-        fromMessage(message, message.thread, otherChatId, !readOnly)
+        fromMessage(message, ownThread, otherChatId, !readOnly)
       )
     }
     for (const thread of message.threads) {

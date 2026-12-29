@@ -75,6 +75,12 @@ export function chatThreadLink(chatId: string, threadId: string) {
   } as const
 }
 
+type AskedRun = { about?: string | undefined }
+
+export function keepAskedRun({ about }: AskedRun): AskedRun {
+  return about === undefined ? {} : { about }
+}
+
 export function agentRunLink(customAgentId: string, threadId: string) {
   return {
     to: "/agents/custom/$customAgentId/runs/$threadId",

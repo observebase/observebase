@@ -709,6 +709,103 @@ describe("Custom agent page", () => {
     expect(screen.queryByRole("list", { name: "Context" })).toBeNull()
   })
 
+  describe("a question about a run", () => {
+    const asking = `/agents/custom/${agentId}?about=${wakeRunId}`
+    const about = { about: wakeRunId }
+    const openLine = { name: `Open thread: ${wakeTitle}` }
+
+    it("keeps its run while a thread opens and closes, until it is sent", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      const { user, router, calls } = app(asking, {
+        ...pageRoutes(),
+        "POST /runs": Response.json(
+          { request: { id: "r9", chat_id: ownChatId, state: "queued" } },
+          { status: 202 }
+        ),
+      })
+      await user.click(await screen.findByRole("link", openLine))
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({
+          ...about,
+          thread: wakeId,
+          chat: ownChatId,
+        })
+      )
+      await user.click(
+        await screen.findByRole("button", { name: "Close thread" })
+      )
+      await waitFor(() => expect(router.state.location.search).toEqual(about))
+      expect(screen.getByRole("list", { name: "Context" })).toHaveTextContent(
+        wakeTitle
+      )
+      await user.type(
+        screen.getByPlaceholderText("Message Checkout watcher"),
+        "Why?{Enter}"
+      )
+      await waitFor(() => expect(calls("POST", "/runs")).toHaveLength(1))
+      expect(JSON.stringify(calls("POST", "/runs")[0]?.body)).toContain(
+        wakeRunId
+      )
+      await waitFor(() => expect(router.state.location.search).toEqual({}))
+    })
+
+    it("keeps its run on the way back from a thread in the same pane", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      useThreadLayout.setState({ layout: "same" })
+      const { user, router } = app(asking, pageRoutes())
+      await user.click(await screen.findByRole("link", openLine))
+      const [back] = await screen.findAllByRole("link", {
+        name: "Back to Checkout watcher",
+      })
+      await user.click(must(back))
+      await waitFor(() => expect(router.state.location.search).toEqual(about))
+    })
+
+    it("keeps its run on the way back from the page of another run", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      const { user, router } = app(`${asking}&thread=${runNowId}`, pageRoutes())
+      await user.click(
+        await screen.findByRole("link", { name: "Open as a page" })
+      )
+      await user.click(await screen.findByRole("tab", { name: /^Trace/ }))
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({ ...about, tab: "trace" })
+      )
+      const [back] = await screen.findAllByRole("link", {
+        name: "Back to Checkout watcher",
+      })
+      await user.click(must(back))
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(`/agents/custom/${agentId}`)
+        expect(router.state.location.search).toEqual(about)
+      })
+    })
+
+    it("keeps its run when Run now is pressed", async () => {
+      const { user, router } = app(asking, {
+        ...pageRoutes(),
+        [`POST /custom-agents/${agentId}/run`]: Response.json(
+          {
+            run_id: runNowRunId,
+            state: "queued",
+            chat_id: chatId,
+            thread_id: runNowId,
+          },
+          { status: 202 }
+        ),
+      })
+      await user.click(
+        await screen.findByRole("button", { name: "Run Checkout watcher now" })
+      )
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({
+          ...about,
+          message: runNowId,
+        })
+      )
+    })
+  })
+
   it("puts a note with Resume in place of the box while the agent is paused", async () => {
     const { user, calls } = app(`/agents/custom/${agentId}`, {
       ...pageRoutes(),

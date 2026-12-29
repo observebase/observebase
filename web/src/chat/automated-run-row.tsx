@@ -22,6 +22,7 @@ import type { ChatMessage } from "./chat-messages"
 import { clockTime } from "./message-model"
 import { MessageThreadLine } from "./message-thread-line"
 import { MessageThreadLink, type ThreadOpensIn } from "./message-thread-link"
+import { threadOfLastRun } from "./started-threads"
 import { threadLineAttribute } from "./thread/thread-line-element"
 import { threadLineState } from "./thread/thread-line-state"
 
@@ -36,7 +37,7 @@ function Result({
   threadOpen: boolean
   opensIn: ThreadOpensIn
 }) {
-  const { thread } = message
+  const thread = threadOfLastRun(message)
   if (thread === null) {
     const state = runStateWord(automated)
     return state === undefined ? null : (

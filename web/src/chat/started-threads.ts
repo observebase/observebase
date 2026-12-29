@@ -25,6 +25,27 @@ export function startedMood(thread: StartedThread): DigestMood {
   return digestMood(startedDigest(thread))
 }
 
+export function threadOfLastRun(message: ChatMessage): ChatMessage["thread"] {
+  const { thread } = message
+  const last = message.threads.find(
+    (started) => started.thread_id === message.id
+  )
+  if (
+    thread === null ||
+    last === undefined ||
+    last.run_id === thread.digest?.run?.id
+  ) {
+    return thread
+  }
+  return {
+    ...thread,
+    digest: {
+      ...(thread.digest ?? startedDigest(last)),
+      run: startedDigest(last).run,
+    },
+  }
+}
+
 function answers(
   message: ChatMessage,
   question: ChatMessage,

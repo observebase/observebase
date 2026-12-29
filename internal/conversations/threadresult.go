@@ -83,7 +83,11 @@ func resultLine(ctx context.Context, q *dbsqlc.Queries, run revisions.Run, d dig
 	case hidden && revisions.State(run.State) == revisions.StateSucceeded:
 		return resultRestricted, nil
 	case d.Answer != nil && d.Answer.FirstLine != "" && revisions.State(run.State) == revisions.StateSucceeded:
-		return d.Answer.FirstLine, nil
+		finding, err := q.GetFindingByAgentRequest(ctx, run.ID)
+		if err != nil {
+			return "", fmt.Errorf("read the answer of a thread: %w", err)
+		}
+		return usertext.OpeningLine(finding.Answer.Markdown), nil
 	}
 	return replyBody(ctx, q, run)
 }

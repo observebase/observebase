@@ -415,7 +415,7 @@ describe.each(places)("The conversation on $name", (place) => {
           chatMessage({
             id: "m3",
             kind: "run",
-            body: "The traces were gone.",
+            body: "The **traces** were gone.",
             actor: observerActor,
             created_at: "2026-11-25T14:03:00Z",
             run: { id: "r8", kind: "investigate", state: "failed" },
@@ -426,8 +426,9 @@ describe.each(places)("The conversation on $name", (place) => {
     )
     await renderSignedIn(place.ui)
     const result = must(
-      (await screen.findByText("The traces were gone.")).closest("article") ??
-        undefined
+      (await screen.findByText("traces", { selector: "strong" })).closest(
+        "article"
+      ) ?? undefined
     )
     const title = within(result).getByRole("link", {
       name: "Open thread: Compare p95 across 5 deploys",
@@ -436,6 +437,48 @@ describe.each(places)("The conversation on $name", (place) => {
       place.replyHref.replace("m1", "t1")
     )
     expect(within(result).getByText("Failed")).toBeVisible()
+  })
+
+  it("shows in a thread's result what became of the changes it left unsaved", async () => {
+    withThreads(
+      answeredWith(
+        [startedThread({ state: "succeeded" })],
+        [
+          chatMessage({
+            id: "m3",
+            kind: "run",
+            body: "Changed, not saved: Added p99.",
+            actor: observerActor,
+            created_at: "2026-11-25T14:03:00Z",
+            run: { id: "r8", kind: "investigate", state: "succeeded" },
+            result: { thread_id: "t1", title: "Compare p95 across 5 deploys" },
+          }),
+        ]
+      ),
+      {
+        "GET /runs/r8": {
+          request: runOf(place, {
+            id: "r8",
+            state: "succeeded",
+            status: "succeeded",
+            result_kind: "draft",
+            can_cancel: false,
+            draft: {
+              state: "carried",
+              summary: "Added p99.",
+              carried_to: "r9",
+              version: null,
+              proposal_id: null,
+            },
+          }),
+        },
+      }
+    )
+    await renderSignedIn(place.ui)
+    expect(
+      await screen.findByText("Changed, continued in a later step")
+    ).toBeVisible()
+    expect(screen.queryByText(/Added p99/)).toBeNull()
   })
 
   it("links an answer to the threads it used", async () => {

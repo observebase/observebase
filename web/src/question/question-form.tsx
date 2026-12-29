@@ -19,6 +19,11 @@ import { sendsOnEnter } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 
 import {
+  holdQuestionDraft,
+  noDrafts,
+  useQuestionDrafts,
+} from "./question-drafts"
+import {
   answerOf,
   decideWords,
   emptyDraft,
@@ -225,20 +230,20 @@ function CheckboxOptions({
 }
 
 export function QuestionForm({
+  draftKey,
   questions,
   sending,
   problem,
   onSend,
 }: {
+  draftKey: string
   questions: readonly QuestionItem[]
   sending: boolean
   problem: string | null
   onSend: (answers: QuestionAnswer[]) => void
 }) {
   const id = useId()
-  const [drafts, setDrafts] = useState<readonly Draft[]>(() =>
-    questions.map(() => emptyDraft)
-  )
+  const drafts = useQuestionDrafts((state) => state[draftKey]) ?? noDrafts
   const [at, setAt] = useState(0)
   const [missing, setMissing] = useState(false)
   const headings = useRef(new Map<number, HTMLElement>())
@@ -252,9 +257,7 @@ export function QuestionForm({
 
   function change(index: number, next: Draft) {
     setMissing(false)
-    setDrafts((current) =>
-      current.map((each, place) => (place === index ? next : each))
-    )
+    holdQuestionDraft(draftKey, index, next)
   }
 
   function goTo(index: number) {

@@ -44,14 +44,14 @@ function message(partial: Partially<Message>): Message {
   })
 }
 
-function answered(id: string, title: string): Message {
+function answered(id: string, title: string, runId = "r1"): Message {
   return message({
     id,
     actor: actor("u9", "Observer"),
     answer: {
       finding: fixture(componentSchemas.Finding, {
         title,
-        agent_request_id: "r1",
+        agent_request_id: runId,
       }),
       can_save: false,
       run: null,
@@ -149,6 +149,48 @@ describe("threadDigest", () => {
       expect(digest).toEqual({ title: "Asked Observer", state, runId: "r1" })
     }
   )
+
+  it.each([
+    ["queued", "working"],
+    ["running", "working"],
+    ["failed", "failed"],
+    ["succeeded", "idle"],
+  ] as const)(
+    "follows a second question whose run is %s, not the first answer",
+    (status, state) => {
+      const digest = threadDigest(
+        entry([
+          message({
+            id: "m1",
+            run: { id: "r1", status: "succeeded", assigned_kind: "builtin" },
+          }),
+          answered("m2", "The deploy"),
+          message({
+            id: "m3",
+            run: { id: "r2", status, assigned_kind: "builtin" },
+          }),
+        ])
+      )
+      expect(digest).toEqual({ title: "The deploy", state, runId: "r2" })
+    }
+  )
+
+  it("is done once the run of the second question has answered", () => {
+    const digest = threadDigest(
+      entry([
+        message({
+          id: "m1",
+          run: { id: "r1", status: "failed", assigned_kind: "builtin" },
+        }),
+        message({
+          id: "m2",
+          run: { id: "r2", status: "succeeded", assigned_kind: "builtin" },
+        }),
+        answered("m3", "The deploy", "r2"),
+      ])
+    )
+    expect(digest).toEqual({ title: "The deploy", state: "done", runId: "r2" })
+  })
 
   it("has no digest without a root message", () => {
     expect(threadDigest(entry([message({ id: "m2" })]))).toBeNull()

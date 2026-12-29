@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from "react"
 import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { chatKeys } from "@/api/keys"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { PhoneHeaderHostContext } from "@/shell/phone-header"
 import { TitleHostContext } from "@/shell/top-row-title"
@@ -10,6 +11,7 @@ import { must } from "@/test/must"
 import { pageOf } from "@/test/paged"
 import { observerActor, runQuestion } from "@/test/run-question"
 import { chatMessage, chatMessages } from "@/test/chat-messages"
+import { startedThread } from "@/test/started-threads"
 import {
   chatReply,
   messagesRoute,
@@ -25,6 +27,7 @@ import {
   fakeApi,
   problem,
   renderSignedIn,
+  type SentRequest,
 } from "@/test/signed-in"
 
 import { OpenThread } from "./open-thread"
@@ -644,6 +647,90 @@ describe("thread in the centre", () => {
     expect(screen.getByRole("separator", { name: "1 reply" })).toBeVisible()
   })
 
+  describe("a second run that works after the first one answered", () => {
+    const second = request({
+      id: "r2",
+      state: "running",
+      status: "running",
+      started_at: "2026-12-09T14:10:00Z",
+      finished_at: null,
+      can_cancel: true,
+      finding: null,
+      allowed_actions: ["cancel"],
+      steps: [
+        fixture(componentSchemas.AgentStep, {
+          message: "Comparing the two deploys",
+          status: "ok",
+        }),
+      ],
+    })
+    const firstAnswer = chatMessage({
+      id: "m3",
+      kind: "run",
+      body: "payment timed out",
+      actor: observerActor,
+      created_at: "2026-12-09T13:43:10Z",
+      run: { id: "r1", kind: "investigate", state: "succeeded" },
+    })
+    const question = chatMessage({
+      id: "m4",
+      body: "Is the new deploy better?",
+      created_at: "2026-12-09T14:10:00Z",
+      run: { id: "r2", kind: "investigate", state: "running" },
+    })
+
+    function served(rootPatch: Parameters<typeof chatMessage>[0] = {}) {
+      const opened = {
+        ...root(),
+        threads: [
+          startedThread({ thread_id: "m1", run_id: "r2", state: "running" }),
+        ],
+        ...rootPatch,
+      }
+      return routes(request(), {
+        "GET /chats/c1/messages": ({ search }: { search: URLSearchParams }) =>
+          search.get("thread_id") === null
+            ? chatMessages([chatMessage(opened)])
+            : chatMessages([question, firstAnswer]),
+        "GET /runs/r2": { request: second },
+        "POST /runs/r2/cancel": {
+          request: { ...second, state: "canceling" },
+        },
+      })
+    }
+
+    it.each([
+      ["a person's question", {}],
+      ["a message that names no run", { run: null }],
+    ])("is the run of a thread under %s", async (_, rootPatch) => {
+      const api = fakeApi(served(rootPatch))
+      const { user } = await renderSignedIn(centre())
+      expect(
+        await within(screen.getByTestId("title-host")).findByText(
+          "payment timed out after its 13:40 deploy"
+        )
+      ).toBeVisible()
+      expect(await screen.findByText("Comparing the two deploys")).toBeVisible()
+      const firstAnswered = await screen.findByRole("article", {
+        name: "Observer, 13:43",
+      })
+      await waitFor(() =>
+        expect(firstAnswered).toHaveTextContent(
+          "payment started timing out at 13:42"
+        )
+      )
+      const actions = within(
+        screen.getByRole("toolbar", { name: "Page actions" })
+      )
+      expect(actions.queryByRole("button", { name: "Resolve" })).toBeNull()
+      await user.click(actions.getByRole("button", { name: "Stop" }))
+      await waitFor(() =>
+        expect(api.sent("POST", "/runs/r2/cancel")).toHaveLength(1)
+      )
+      expect(api.sent("POST", "/runs/r1/cancel")).toHaveLength(0)
+    })
+  })
+
   it("loads every page of a private chat's thread and counts them all", async () => {
     const older = chatMessage({
       id: "m2",
@@ -669,6 +756,68 @@ describe("thread in the centre", () => {
     expect(await screen.findByText("Older reply")).toBeVisible()
     expect(screen.getByText("Newer reply")).toBeVisible()
     expect(screen.getByRole("separator", { name: "2 replies" })).toBeVisible()
+  })
+
+  describe("a shared thread with more replies than one page", () => {
+    const path = "/threads/m1/messages"
+    const replies = Array.from({ length: 130 }, (_, index) => ({
+      ...reply(),
+      id: `reply-${index}`,
+      body: `Reply number ${index}.`,
+      created_at: new Date(Date.UTC(2026, 11, 9, 14, index)).toISOString(),
+    }))
+
+    function served(messages = replies) {
+      return {
+        ...sharedRoutes(request(), {}, messages),
+        "GET /agents": fixture(componentSchemas.AgentsOverview, { agents: [] }),
+      }
+    }
+
+    it("shows every reply, oldest first", async () => {
+      const api = fakeApi(served())
+      await renderSignedIn(centre())
+      expect(await screen.findByText("Reply number 129.")).toBeVisible()
+      expect(
+        screen.getAllByText(/^Reply number/).map((each) => each.textContent)
+      ).toEqual(replies.map(({ body }) => body))
+      expect(
+        screen.getByRole("separator", { name: "130 replies" })
+      ).toBeVisible()
+      expect(api.sent("GET", path)).toHaveLength(2)
+    })
+
+    it("shows a reply that starts a new page", async () => {
+      const messages = replies.slice(0, 100)
+      fakeApi(served(messages))
+      const { queryClient } = await renderSignedIn(centre())
+      expect(await screen.findByText("Reply number 99.")).toBeVisible()
+      messages.push(...replies.slice(100, 101))
+      void queryClient.invalidateQueries({
+        queryKey: chatKeys.thread("c1", "m1"),
+      })
+      expect(await screen.findByText("Reply number 100.")).toBeVisible()
+    })
+
+    it("offers Retry when a later page does not load", async () => {
+      let broken = true
+      const shared: Record<string, unknown> = served()
+      const pages = shared[`GET ${path}`] as (asked: SentRequest) => unknown
+      fakeApi({
+        ...shared,
+        [`GET ${path}`]: (asked: SentRequest) =>
+          broken && asked.search.has("cursor")
+            ? problem(500, "internal")
+            : pages(asked),
+      })
+      const { user } = await renderSignedIn(centre())
+      const retry = await screen.findByRole("button", { name: "Retry" })
+      expect(screen.getByText("Reply number 99.")).toBeVisible()
+      broken = false
+      await user.click(retry)
+      expect(await screen.findByText("Reply number 129.")).toBeVisible()
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+    })
   })
 
   it("shows a queued run of a reply from the server's data", async () => {

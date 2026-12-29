@@ -490,7 +490,10 @@ describe("thread in the centre", () => {
     ).toBeVisible()
     expect(screen.getByText(/^Run at \d\d:\d\d · Investigation$/)).toBeVisible()
     await user.click(await screen.findByRole("button", { name: runLine }))
-    expect(onOpenTrace).toHaveBeenCalledWith("r1", expect.any(String))
+    expect(onOpenTrace).toHaveBeenCalledWith(
+      "r1",
+      expect.objectContaining({ id: "m1" })
+    )
   })
 
   it("copies the link of the thread from its first message", async () => {
@@ -1176,7 +1179,10 @@ describe("thread in the centre", () => {
         }
       )
     )
-    expect(onOpenTrace).toHaveBeenLastCalledWith("r1", expect.any(String))
+    expect(onOpenTrace).toHaveBeenLastCalledWith(
+      "r1",
+      expect.objectContaining({ id: "m1" })
+    )
     expect(useRunTarget.getState().target).toEqual({
       id: "r1",
       evidenceId: "evidence-1",

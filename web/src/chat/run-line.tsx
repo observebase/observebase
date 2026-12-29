@@ -8,8 +8,7 @@ import { cn } from "@/lib/utils"
 
 import { durationText } from "./message-model"
 import { useSecondClock } from "./run-duration"
-import { useIsTraceOpen } from "./run-panel/trace-holder"
-import { traceLineAttribute } from "./run-panel/trace-line"
+import { useTraceLine } from "./run-panel/trace-line"
 import { answerLineText, isPaused, liveLineText } from "./thread/thread-model"
 
 const openLineClass =
@@ -26,7 +25,7 @@ export function OpenLine({
   done?: boolean
   onOpen: (() => void) | undefined
 }) {
-  const isOpen = useIsTraceOpen(traceId)
+  const { isOpen, attributes } = useTraceLine(traceId)
   const content = (
     <>
       {done ? (
@@ -46,7 +45,7 @@ export function OpenLine({
     <button
       type="button"
       title="Open the run"
-      {...{ [traceLineAttribute]: traceId }}
+      {...attributes}
       aria-current={isOpen ? "true" : undefined}
       onClick={onOpen}
       className={cn(
@@ -91,7 +90,7 @@ export function LiveRun({
   onOpen?: (() => void) | undefined
 }) {
   useRunEvents(request)
-  const isOpen = useIsTraceOpen(request.id)
+  const { isOpen, attributes } = useTraceLine(request.id)
   const paused = isPaused(request)
   const now = useSecondClock(!paused)
   const elapsed =
@@ -126,7 +125,7 @@ export function LiveRun({
         <button
           type="button"
           title="Open the run"
-          {...{ [traceLineAttribute]: request.id }}
+          {...attributes}
           aria-current={isOpen ? "true" : undefined}
           onClick={onOpen}
           className={cn(

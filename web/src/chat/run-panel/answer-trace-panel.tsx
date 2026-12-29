@@ -50,11 +50,13 @@ function AnswerBody({
 
 export function AnswerTracePanel({
   traced: { runId, answer, summary, from },
+  threadId,
   otherPanels,
   besideThread,
   onClose,
 }: {
   traced: TracedAnswer
+  threadId: string | null
   otherPanels: readonly number[]
   besideThread: boolean
   onClose: () => void
@@ -75,6 +77,7 @@ export function AnswerTracePanel({
       <TracePanel
         runId={runId}
         from={from}
+        threadId={threadId}
         place={place}
         onClose={onClose}
         unread={alone}
@@ -86,6 +89,7 @@ export function AnswerTracePanel({
       id={answer.id}
       title="Answer"
       from={from}
+      threadId={threadId}
       place={place}
       onClose={onClose}
     >

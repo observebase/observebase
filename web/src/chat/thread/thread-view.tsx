@@ -28,6 +28,8 @@ import {
 import { PlaceLink, type ThreadPlace } from "./thread-place"
 import type { ReuseText } from "../reuse-text"
 import { aimRun } from "../run-panel/run-target"
+import { LinesInThread } from "../run-panel/trace-line"
+import type { TracedThread } from "../run-panel/use-trace-panel"
 import { ThreadMenu, type PanelToggle } from "./thread-menu"
 import { ThreadFeed } from "./thread-feed"
 import { ThreadComposer } from "./thread-composer"
@@ -63,7 +65,7 @@ type ViewProps = {
   headingRef?: Ref<HTMLHeadingElement>
   panel?: PanelToggle | undefined
   split?: boolean | undefined
-  onOpenTrace: (runId: string, threadTitle: string) => void
+  onOpenTrace: (runId: string, thread: TracedThread) => void
   opensAt?: TraceOpening | undefined
   quote?: ReactNode
   wake?: ((request: ObservebaseRequest | undefined) => ReactNode) | undefined
@@ -443,7 +445,9 @@ export function ThreadView({
         place={place}
         state={state}
         controls={controls}
-        onOpenTrace={(runId) => onOpenTrace(runId, title || "from thread")}
+        onOpenTrace={(runId) =>
+          onOpenTrace(runId, { id: threadId, title: title || "from thread" })
+        }
         opensAt={opensAt}
         wake={placement === "centre" ? wake?.(request) : null}
         ask={ask}
@@ -489,7 +493,7 @@ export function ThreadView({
           {quote}
         </div>
       )}
-      {body}
+      <LinesInThread value={threadId}>{body}</LinesInThread>
     </div>
   )
 }

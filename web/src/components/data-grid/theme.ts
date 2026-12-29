@@ -31,7 +31,7 @@ export const gridTheme = themeQuartz.withParams({
   cellHorizontalPadding: 14,
   pinnedColumnBorder: false,
   iconColor: "var(--muted-foreground)",
-  scrollbarThumbColor: "var(--border)",
+  scrollbarWidth: "thin",
   autoHeightMinBodyHeight: 0,
 })
 

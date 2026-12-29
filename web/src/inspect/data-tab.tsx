@@ -145,7 +145,7 @@ export function DataTab({
               />
             }
             compact
-            className="tabular-nums [&_.ag-styled-root]:[--ag-scrollbar-thumb-color:var(--muted-foreground)]!"
+            className="tabular-nums"
           />
         </div>
       ) : null}

@@ -443,7 +443,7 @@ function AskThread({
       </div>
       <div
         className={cn(
-          "flex min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_transparent] flex-col overflow-y-auto",
+          "flex min-h-0 flex-col overflow-y-auto",
           sized ? "flex-auto" : "max-h-[min(28rem,60vh)]"
         )}
       >

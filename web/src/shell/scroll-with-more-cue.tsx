@@ -49,7 +49,7 @@ export function ScrollWithMoreCue({
         {...props}
         ref={setNode}
         data-more-below={more || undefined}
-        className={cn("overflow-y-auto [&>*]:shrink-0", className)}
+        className={cn("no-scrollbar overflow-y-auto [&>*]:shrink-0", className)}
       />
       {more ? (
         <div

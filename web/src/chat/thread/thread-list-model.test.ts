@@ -69,6 +69,32 @@ describe("the threads of a private chat", () => {
     expect(threadsOfChat(chatThreads([...messages, run(false)], false))).toBe(5)
   })
 
+  it.each([
+    ["running", "working", "Reading the deploys"],
+    ["input_required", "waiting", null],
+    ["failed", "failed", "Failed"],
+  ])(
+    "follow a second question whose run is %s, not the run that ended before it",
+    (runState, state, detail) => {
+      const asked = startedThread({
+        thread_id: "m1",
+        run_id: "r2",
+        state: runState,
+        step: "Reading the deploys",
+      })
+      expect(
+        chatThreads([{ ...root(), threads: [asked] }], false)
+      ).toMatchObject([
+        {
+          title: "payment timed out after its 13:40 deploy",
+          state,
+          detail,
+          waitingRunId: state === "waiting" ? "r2" : null,
+        },
+      ])
+    }
+  )
+
   it("do not wait on a reader who cannot answer", () => {
     expect(
       groupThreads(chatThreads(messages, true)).map(({ label }) => label)

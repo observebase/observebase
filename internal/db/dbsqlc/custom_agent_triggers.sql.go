@@ -73,7 +73,7 @@ func (q *Queries) AgentOfRun(ctx context.Context, id pgtype.UUID) (AgentOfRunRow
 const agentRunCosts = `-- name: AgentRunCosts :many
 SELECT (r.usage->>'cost_usd')::float8 AS cost_usd
 FROM runs r
-WHERE r.agent_id = $1::uuid AND r.usage->>'cost_usd' IS NOT NULL
+WHERE r.agent_id = $1::uuid AND r.usage->>'cost_usd' IS NOT NULL AND r.input #> '{scope,agent,asked}' IS NULL
 ORDER BY r.created_at DESC
 LIMIT 10
 `

@@ -15,13 +15,10 @@ func savedToken(name string, agent pgtype.UUID) string {
 	return `@[` + name + `](agent:` + agent.String() + `)`
 }
 
-func (w *world) wantNoCustomAgentRuns(t *testing.T, agent pgtype.UUID) {
+func (w *world) wantQuestionsOnlyInTheSpend(t *testing.T, agent pgtype.UUID, questions int) {
 	t.Helper()
-	if held := w.heldByCustomAgent(t, agent); held != 0 {
-		t.Errorf("the custom agent's budget holds %v for runs billed to Observer", held)
-	}
-	if n := w.count(t, `SELECT count(*) FROM runs WHERE agent_id = $1`, agent); n != 0 {
-		t.Errorf("the custom agent's own runs hold %d picked runs", n)
+	if held := w.heldByCustomAgent(t, agent); held != float64(questions) {
+		t.Errorf("the custom agent's budget holds %v for %d questions with a cap of 1 each", held, questions)
 	}
 	listed, err := w.db.Queries().ListCustomAgentRuns(t.Context(), dbsqlc.ListCustomAgentRunsParams{AgentID: agent, RowLimit: 10})
 	if err != nil {
@@ -36,7 +33,7 @@ func (w *world) wantNoCustomAgentRuns(t *testing.T, agent pgtype.UUID) {
 	}
 }
 
-func TestACustomAgentMentionedInACommentThreadAnswersAsTheWriterIsBilledToObserverAndStaysTheThreadsAgent(t *testing.T) {
+func TestACustomAgentMentionedInACommentThreadAnswersAsTheWriterIsBilledToItselfAndStaysTheThreadsAgent(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -80,7 +77,7 @@ func TestACustomAgentMentionedInACommentThreadAnswersAsTheWriterIsBilledToObserv
 	if everyone.Message.Run != nil || everyone.Thread.Agent == nil || everyone.Thread.Agent.State != "off" {
 		t.Errorf("a message to everyone = %+v %+v", everyone.Message, everyone.Thread.Agent)
 	}
-	w.wantNoCustomAgentRuns(t, saved)
+	w.wantQuestionsOnlyInTheSpend(t, saved, 2)
 }
 
 func TestACustomAgentPickedInASharedChatOrMentionedInAPageDiscussionIsAskedAsTheWriter(t *testing.T) {
@@ -123,7 +120,7 @@ func TestACustomAgentPickedInASharedChatOrMentionedInAPageDiscussionIsAskedAsThe
 	if again.Message.Run == nil {
 		t.Errorf("a plain reply in the page discussion = %+v", again.Message)
 	}
-	w.wantNoCustomAgentRuns(t, saved)
+	w.wantQuestionsOnlyInTheSpend(t, saved, 3)
 }
 
 func TestACustomAgentTheWriterMayNotRunOrThatIsPausedIsRefusedInASharedChat(t *testing.T) {

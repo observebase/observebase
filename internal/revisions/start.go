@@ -133,7 +133,8 @@ func (s *Service) turnOf(ctx context.Context, by auth.Principal, req StartReques
 	if err != nil {
 		return ctx, "", turnInput{}, err
 	}
-	if ctx, err = s.WithRequestedChoice(ctx, req.Model, req.Effort); err != nil {
+	model, effort := askedAgentOf(ctx).choice(req.Model, req.Effort)
+	if ctx, err = s.WithRequestedChoice(ctx, model, effort); err != nil {
 		return ctx, "", turnInput{}, err
 	}
 	if req.AsOf != nil {

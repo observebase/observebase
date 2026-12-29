@@ -18,7 +18,7 @@ func (w *world) customAgent(t *testing.T, name string, owner auth.Principal, obs
 	return agent, chat
 }
 
-func TestAnInlineQuestionInACustomAgentsChatRunsAsTheAskerWithObserverAndAnswersInline(t *testing.T) {
+func TestAnInlineQuestionInACustomAgentsChatRunsAsTheAskerIsBilledToTheAgentAndAnswersInline(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
@@ -36,13 +36,13 @@ func TestAnInlineQuestionInACustomAgentsChatRunsAsTheAskerWithObserverAndAnswers
 	}
 	run := id(t, posted.Run.ID)
 	for query, want := range map[string]string{
-		`SELECT requested_by_id::text FROM runs WHERE id = $1`:                                                         grace.ID,
-		`SELECT origin FROM runs WHERE id = $1`:                                                                        "user",
-		`SELECT kind FROM runs WHERE id = $1`:                                                                          "ask",
-		`SELECT conversation_id::text FROM runs WHERE id = $1`:                                                         chat.String(),
-		`SELECT (agent_id = (SELECT id FROM agents WHERE builtin AND owner_id IS NULL))::text FROM runs WHERE id = $1`: "true",
-		`SELECT message_id::text FROM runs WHERE id = $1`:                                                              posted.MessageID,
-		`SELECT coalesce(thread_id::text, 'inline') FROM runs WHERE id = $1`:                                           "inline",
+		`SELECT requested_by_id::text FROM runs WHERE id = $1`:               grace.ID,
+		`SELECT origin FROM runs WHERE id = $1`:                              "user",
+		`SELECT kind FROM runs WHERE id = $1`:                                "ask",
+		`SELECT conversation_id::text FROM runs WHERE id = $1`:               chat.String(),
+		`SELECT agent_id::text FROM runs WHERE id = $1`:                      agent.String(),
+		`SELECT message_id::text FROM runs WHERE id = $1`:                    posted.MessageID,
+		`SELECT coalesce(thread_id::text, 'inline') FROM runs WHERE id = $1`: "inline",
 	} {
 		if got := w.text(t, query, run); got != want {
 			t.Errorf("%s = %q, want %q", query, got, want)
@@ -52,8 +52,8 @@ func TestAnInlineQuestionInACustomAgentsChatRunsAsTheAskerWithObserverAndAnswers
 	if got := w.text(t, `SELECT author_id::text || ' ' || body FROM messages WHERE id = $1`, id(t, posted.MessageID)); got != grace.ID+" What moved overnight?" {
 		t.Errorf("the question = %q", got)
 	}
-	if n := w.count(t, `SELECT count(*) FROM runs WHERE agent_id = $1`, agent); n != 0 {
-		t.Errorf("runs charged to the agent = %d, want 0", n)
+	if n := w.count(t, `SELECT count(*) FROM runs WHERE agent_id = $1`, agent); n != 1 {
+		t.Errorf("runs charged to the agent = %d, want the question", n)
 	}
 	if n := w.count(t, `SELECT count(*) FROM conversations WHERE owner_id = $1`, grace.ID); n != 0 {
 		t.Errorf("private chats after the question = %d, want none in anyone's Chats list", n)

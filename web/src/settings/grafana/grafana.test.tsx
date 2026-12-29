@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/errors"
+import { dashboardKeys, folderKeys } from "@/api/keys"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 import { problem, renderApp, type Routes } from "@/test/web-app"
@@ -844,6 +845,32 @@ describe("Grafana import", () => {
     expect(await screen.findByText("Stopped")).toBeInTheDocument()
     expect(screen.getByText("Stopped by Ada")).toBeInTheDocument()
     expect(calls("POST", "/grafana/c1/imports/s1/cancel")).toHaveLength(1)
+  })
+
+  it("refreshes the lists of dashboards and folders once an import finished", async () => {
+    let status: "running" | "finished" = "running"
+    const { queryClient, user } = grafanaPage(
+      {
+        "GET /grafana/c1/imports/s1": () =>
+          sync({ status, state: status, allowed_actions: ["cancel"] }),
+        "POST /grafana/c1/imports/s1/cancel": () => {
+          status = "finished"
+          return sync()
+        },
+      },
+      "/settings?connection=c1&sync=s1#grafana"
+    )
+    const lists = [dashboardKeys.filtered({}, 1, 50), folderKeys.list()]
+    for (const queryKey of lists) queryClient.setQueryData(queryKey, {})
+    const stop = await screen.findByRole("button", { name: "Stop import" })
+    const stale = () =>
+      lists.map(
+        (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated
+      )
+    expect(stale()).toEqual([false, false])
+    await user.click(stop)
+    expect(await screen.findByText("Finished")).toBeInTheDocument()
+    await waitFor(() => expect(stale()).toEqual([true, true]))
   })
 
   it("shows only the status and the reason when no dashboard was listed", async () => {

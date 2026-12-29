@@ -490,9 +490,10 @@ export async function fetchGeojson(
     credentials: "same-origin",
     headers: { Accept: "application/json" },
   })
-  const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) throw toApiError(response, body)
-  return parseGeojson(body)
+  if (!response.ok) {
+    throw toApiError(response, await response.json().catch(() => null))
+  }
+  return parseGeojson(await response.json().catch(() => null))
 }
 
 export function remoteGeojson(

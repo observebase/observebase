@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { SearchIcon } from "lucide-react"
 
 import { Input } from "@/components/ui/input"
@@ -19,15 +19,15 @@ export function SearchField({ label, value, onCommit }: Props) {
     if ((value ?? "") !== text.trim()) setText(value ?? "")
   }
 
+  const commit = useEffectEvent((typed: string) =>
+    onCommit(typed === "" ? undefined : typed)
+  )
   useEffect(() => {
     const typed = text.trim()
     if (typed === (value ?? "")) return
-    const timer = setTimeout(
-      () => onCommit(typed === "" ? undefined : typed),
-      searchDelayMs
-    )
+    const timer = setTimeout(() => commit(typed), searchDelayMs)
     return () => clearTimeout(timer)
-  }, [text, value, onCommit])
+  }, [text, value])
 
   return (
     <div className="relative min-w-[200px] flex-1">

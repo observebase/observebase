@@ -25,7 +25,9 @@ export function FolderSettingsBody({ folder }: { folder: Folder }) {
       {canSetPermissions ? null : (
         <RoleNote>{`Your access: ${levelLabels[folder.level]}`}</RoleNote>
       )}
-      {allowed.includes("rename") ? <NameCard folder={folder} /> : null}
+      {allowed.includes("rename") ? (
+        <NameCard key={folder.id} folder={folder} />
+      ) : null}
       <FolderAccessCard folderId={folder.id} readOnly={!canSetPermissions} />
       {allowed.includes("delete") ? <DeleteFolderCard folder={folder} /> : null}
     </>
@@ -33,7 +35,8 @@ export function FolderSettingsBody({ folder }: { folder: Folder }) {
 }
 
 function NameCard({ folder }: { folder: Folder }) {
-  const [draft, setDraft] = useState(folder.title)
+  const [typed, setTyped] = useState<string | null>(null)
+  const draft = typed ?? folder.title
   const headingId = useId()
   const inputId = useId()
   const errorId = useId()
@@ -82,7 +85,7 @@ function NameCard({ folder }: { folder: Folder }) {
             autoComplete="off"
             {...invalidProps(errorId, problem)}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => setTyped(event.target.value)}
           />
           <Button
             type="submit"

@@ -216,6 +216,23 @@ describe("the dashboard event stream", () => {
     expect(FakeEventSource.open()).toHaveLength(1)
   })
 
+  it("does not reconnect when the page closes during the check", async () => {
+    let answer = () => {}
+    const { server, unmount } = await live({
+      "GET /dashboards/{id}": () =>
+        new Promise((resolve) => {
+          answer = () => resolve(envelopeFixture(spec))
+        }),
+    })
+    emit("closed", { reason: "access_lost" })
+    await settle()
+    unmount()
+    const asked = server.calls("GET", "/auth/session").length
+    answer()
+    await settle()
+    expect(server.calls("GET", "/auth/session")).toHaveLength(asked)
+  })
+
   it("reports reconnecting after a grace period and retries with backoff", async () => {
     const { server } = await live()
     const first = stream()

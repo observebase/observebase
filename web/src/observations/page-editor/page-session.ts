@@ -20,6 +20,7 @@ import {
   type PageEdits,
   type SavedRow,
 } from "./page-edits"
+import { mergedText, replaceChangedPieces } from "./merge-text"
 import { allowRemoval } from "./page-guards"
 import {
   heightOf,
@@ -101,6 +102,24 @@ function namesMissingBlock({ changes }: PageEdits, error: unknown): boolean {
 
 function quiet(tr: Transaction): Transaction {
   return tr.setMeta("addToHistory", false)
+}
+
+type Caret = { rowId: string; offset: number }
+
+function caretIn(tr: Transaction): Caret | null {
+  const { $head } = tr.selection
+  if ($head.depth === 0) return null
+  return {
+    rowId: rowIdOf($head.node(1)),
+    offset: $head.pos - $head.before(1),
+  }
+}
+
+function putCaret(tr: Transaction, { rowId, offset }: Caret) {
+  const found = findRow(tr.doc, rowId)
+  if (found === null) return
+  const at = found.pos + Math.min(offset, found.row.nodeSize - 1)
+  tr.setSelection(TextSelection.near(tr.doc.resolve(at), -1))
 }
 
 export class PageSession {
@@ -465,7 +484,9 @@ export class PageSession {
     if (theirs !== undefined) {
       if (holdsText(theirs) && markdownOf(theirs) === markdown) {
         this.remember(rowId, theirs)
-      } else this.setProblem(rowId, { kind: "conflict", theirs })
+      } else if (!this.mergeTheirs(rowId, theirs)) {
+        this.setProblem(rowId, { kind: "conflict", theirs })
+      }
     } else if (error.status === 404 && change.action === "update") {
       this.forget(rowId)
       this.removed.delete(rowId)
@@ -477,6 +498,30 @@ export class PageSession {
         markdown,
       })
     }
+  }
+
+  private mergeTheirs(rowId: string, theirs: Block): boolean {
+    const { state, view } = this.editor
+    const saved = this.saved.get(rowId)
+    const found = findRow(state.doc, rowId)
+    if (saved === undefined || saved.markdown === null) return false
+    if (found === null || !holdsText(theirs)) return false
+    const markdown = mergedText(
+      saved.markdown,
+      this.text.markdownOf(found.row),
+      markdownOf(theirs)
+    )
+    if (markdown === null) return false
+    const merged = this.text.rowFor(
+      { ...theirs, body: { ...theirs.body, markdown } },
+      rowId
+    )
+    this.remember(rowId, theirs)
+    const tr = state.tr
+    replaceChangedPieces(tr, found, merged)
+    this.takeSizes(tr, found.row, saved, theirs)
+    view.dispatch(quiet(tr))
+    return true
   }
 
   private putBack(rowId: string, theirs: Block | undefined, text: string) {
@@ -602,20 +647,30 @@ export class PageSession {
     const isNew =
       block.version > saved.version &&
       (holdsText(block) ? markdownOf(block) !== saved.markdown : isTextRow(row))
-    const [width, height] = [widthOf(row), heightOf(row)]
-    const takesWidth = width === saved.width && block.width !== width
-    const takesHeight = height === saved.height && block.height !== height
     this.remember(rowId, block)
     if (isNew) {
+      const typing = caretIn(tr)
       tr.replaceWith(pos, pos + row.nodeSize, this.text.rowFor(block, rowId))
+      if (typing?.rowId === rowId) putCaret(tr, typing)
     }
+    this.takeSizes(tr, row, saved, block)
+  }
+
+  private takeSizes(tr: Transaction, row: Node, saved: SavedRow, block: Block) {
+    const found = findRow(tr.doc, rowIdOf(row))
+    if (found === null) return
+    const [width, height] = [widthOf(row), heightOf(row)]
     const sizes = {
-      width: takesWidth ? block.width : width,
-      height: takesHeight ? block.height : height,
+      width: width === saved.width ? block.width : width,
+      height: height === saved.height ? block.height : height,
     }
-    if (isNew || takesWidth || takesHeight) {
-      tr.setNodeMarkup(pos, null, { ...tr.doc.nodeAt(pos)?.attrs, ...sizes })
+    if (
+      widthOf(found.row) === sizes.width &&
+      heightOf(found.row) === sizes.height
+    ) {
+      return
     }
+    tr.setNodeMarkup(found.pos, null, { ...found.row.attrs, ...sizes })
   }
 
   private reorder(tr: Transaction) {
@@ -634,9 +689,7 @@ export class PageSession {
         )
         .flatMap(({ rows }) => rows),
     ]
-    const caret = tr.selection.$head
-    const typingIn = caret.depth > 0 ? rowIdOf(caret.node(1)) : null
-    const offset = caret.depth > 0 ? caret.pos - caret.before(1) : 0
+    const typing = caretIn(tr)
     let moved = false
     let pos = 0
     for (const id of wanted) {
@@ -649,9 +702,6 @@ export class PageSession {
       }
       pos += found.row.nodeSize
     }
-    const typing = moved && typingIn !== null ? findRow(tr.doc, typingIn) : null
-    if (typing !== null) {
-      tr.setSelection(TextSelection.near(tr.doc.resolve(typing.pos + offset)))
-    }
+    if (moved && typing !== null) putCaret(tr, typing)
   }
 }

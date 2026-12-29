@@ -107,6 +107,13 @@ export function keepsTyping(reason: string, text: string): boolean {
   return leavingReasons.has(reason) && text.trim() !== ""
 }
 
+const gapBelow = 6
+const gapAboveSelectedLine = 32
+
+function gapAt({ side }: { side: string }): number {
+  return side === "top" ? gapAboveSelectedLine : gapBelow
+}
+
 const clearOfChrome = { top: 8, right: 8, bottom: 72, left: 8 }
 
 type PopoverProps = {
@@ -154,7 +161,7 @@ export function CanvasPopover({
           anchor={anchor}
           side="bottom"
           align="start"
-          sideOffset={6}
+          sideOffset={gapAt}
           collisionBoundary={boundary}
           collisionPadding={clearOfChrome}
           className="isolate z-50"
@@ -270,7 +277,12 @@ export function CanvasComposer({
     >
       <CommentForm
         model={model}
-        context={commentContext(panelTitle, draft.anchor, zone)}
+        context={commentContext(
+          panelTitle,
+          draft.anchor,
+          zone,
+          subject.kind === "observation" ? "block" : "panel"
+        )}
         onlyYou={onlyYou}
       />
     </CanvasPopover>

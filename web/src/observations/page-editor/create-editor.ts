@@ -42,6 +42,8 @@ function pageBehaviour(question: RemovalQuestion) {
   })
 }
 
+const clearOfPageBars = { top: 56, right: 0, bottom: 96, left: 0 }
+
 const plainRows: Extensions = [TextRow, ObjectRow, RawMarkdown]
 
 export function createPageEditor({
@@ -63,6 +65,10 @@ export function createPageEditor({
       pageBehaviour(question),
       ...more,
     ],
-    editorProps: { attributes },
+    editorProps: {
+      attributes,
+      scrollThreshold: clearOfPageBars,
+      scrollMargin: clearOfPageBars,
+    },
   })
 }

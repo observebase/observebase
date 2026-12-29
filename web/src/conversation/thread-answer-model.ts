@@ -10,12 +10,6 @@ export function evidenceNumeral(label: string): string {
   return /^E([0-9]+)$/.exec(label)?.[1] ?? label
 }
 
-export function answerMetaText(steps: number, took: string | undefined) {
-  return [`${steps} ${steps === 1 ? "step" : "steps"}`, took]
-    .filter((part) => part !== undefined)
-    .join(" · ")
-}
-
 export function coverageLineText(
   finding: Pick<Finding, "checked" | "checked_datasources" | "not_checked">,
   window: string | null
@@ -82,14 +76,4 @@ export function runToolsText(
     tool.source === null ? tool.name : `${tool.name} (${tool.source})`
   )
   return `Read through MCP: ${names.join(", ")}`
-}
-
-export function answerKind(
-  finding: Pick<Finding, "root_cause" | "causes" | "hypotheses">
-): "Investigate" | "Ask" {
-  return finding.root_cause != null ||
-    (finding.causes?.length ?? 0) > 0 ||
-    (finding.hypotheses?.length ?? 0) > 0
-    ? "Investigate"
-    : "Ask"
 }

@@ -475,7 +475,7 @@ describe("a run block", () => {
     const link = await within(section).findByRole("link", {
       name: "View the run",
     })
-    expect(link.parentElement).toHaveClass("pr-16")
+    expect(link.parentElement).toHaveClass("pr-8")
   })
 
   it("shows the answer of a finished run that cites no block", async () => {

@@ -16,8 +16,6 @@ import {
   withModelChoice,
 } from "./model-choice"
 import {
-  answerKind,
-  answerMetaText,
   coverageLineText,
   evidenceNumeral,
   runSummaryText,
@@ -425,11 +423,6 @@ describe("answers in threads", () => {
     expect(evidenceNumeral(label)).toBe(numeral)
   })
 
-  it("summarises steps and time", () => {
-    expect(answerMetaText(1, undefined)).toBe("1 step")
-    expect(answerMetaText(3, "4s")).toBe("3 steps · 4s")
-  })
-
   it("lists what was and was not checked", () => {
     expect(
       coverageLineText(
@@ -486,18 +479,6 @@ describe("answers in threads", () => {
       "Read through MCP: query, search (github)"
     )
     expect(runToolsText({ tools: [], assigned_kind: "mcp" })).toBeNull()
-  })
-
-  it("calls an answer with a cause an investigation", () => {
-    expect(answerKind({ hypotheses: [] })).toBe("Ask")
-    expect(
-      answerKind({ causes: [fixture(componentSchemas.FindingCause, {})] })
-    ).toBe("Investigate")
-    expect(
-      answerKind({
-        root_cause: { component: "a", kind: "deploy", summary: "s" },
-      })
-    ).toBe("Investigate")
   })
 })
 
@@ -609,12 +590,12 @@ describe("thread participants and state", () => {
     [
       { status: "open", resolved_by_version: null, resolved_actor: null },
       { kind: "no-model" },
-      { kind: "open", text: "Open, waiting for Claude" },
+      { kind: "open", text: "Waiting for Claude" },
     ],
     [
       { status: "open", resolved_by_version: null, resolved_actor: null },
       { kind: "allowed" },
-      { kind: "open", text: "Open" },
+      { kind: "open", text: null },
     ],
   ] as const)("states a thread %#", (thread, gate, status) => {
     expect(threadStatus(thread as never, gate, "Claude")).toEqual(status)

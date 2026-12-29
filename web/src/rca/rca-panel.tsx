@@ -127,6 +127,10 @@ export function RcaPanel({
         )
       ) : privateFolder !== undefined ? (
         <div className="flex flex-col items-start gap-2">
+          <p className="text-13 text-muted-foreground">
+            Only you can open this observation. Move it to a shared folder to
+            publish it as an RCA.
+          </p>
           <Button variant="outline" onClick={privateFolder}>
             Move to folder
           </Button>

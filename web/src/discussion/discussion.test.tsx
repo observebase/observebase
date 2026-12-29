@@ -461,6 +461,47 @@ describe("Discussion", () => {
       expect(onOpen).toHaveBeenCalledWith("m1")
     })
 
+    it("shows a question about a block with the agent's answer as a reply, and leaves out what people add in the thread", async () => {
+      serveThreads({
+        threads: [thread({ id: "m1", block_id: "b1" })],
+        messages: [
+          message({
+            id: "m1",
+            thread_id: "m1",
+            body: "Add a chart",
+            block_id: "b1",
+            run: { id: "r1", status: "succeeded" },
+          }),
+          message({
+            id: "m2",
+            thread_id: "m1",
+            body: "I added the chart.",
+            actor: { ...actor("u1", "Observer"), run_id: "r1" },
+          }),
+          message({ id: "m3", thread_id: "m1", body: "Thanks" }),
+        ],
+        can_comment: true,
+      })
+      renderAuthed(
+        <DiscussionFeed
+          target={target}
+          emptyText="Nothing yet"
+          blocks={{
+            items: [{ id: "b1", title: "Latency" }],
+            onShow: () => {},
+            thread: { onOpen: () => {}, onHover: () => {} },
+          }}
+        />
+      )
+      const list = await screen.findByRole("list", { name: "Discussion" })
+      expect(within(list).getByText("I added the chart.")).toBeVisible()
+      expect(within(list).getByText("On Latency")).toBeVisible()
+      expect(within(list).queryByText("Thanks")).toBeNull()
+      expect(
+        within(list).queryByRole("button", { name: /^Open the thread on/ })
+      ).toBeNull()
+    })
+
     it("shows an agent's answer as a line that opens its thread and tells how the run went", async () => {
       serveApi({
         "GET /threads": {
@@ -832,6 +873,8 @@ describe("Discussion", () => {
     ).toBeInTheDocument()
     expect(within(mine).getByRole("button", { name: /👍/ })).toBeInTheDocument()
     expect(within(mine).getByText("edited")).toBeInTheDocument()
+    expect(within(mine).queryByText("commented")).toBeNull()
+    expect(screen.getByText("commented")).toBeInTheDocument()
     expect(screen.getByText("From Grace").closest("[data-own]")).toBeNull()
     expect(
       screen.getByRole("button", { name: "Latency" }).closest("[data-own]")

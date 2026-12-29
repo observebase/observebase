@@ -25,6 +25,7 @@ import { usePageScreen } from "./page-screen"
 import { RowChrome, useRowActions, type RowShape } from "./row-chrome"
 import { RowProblemNotice } from "./row-problem"
 import { textRowTitle } from "./row-title"
+import { useTableActions } from "./table-actions"
 import { textClass } from "./text-class"
 
 function CommentSpots({
@@ -48,7 +49,7 @@ function CommentSpots({
 }
 
 export function TextRowView({ node }: NodeViewProps) {
-  const { view, headers, highlightedBlockId, canComment, suggestions } =
+  const { page, view, headers, highlightedBlockId, canComment, suggestions } =
     usePageScreen()
   const surfaceRef = useRef<HTMLDivElement>(null)
   const id = rowIdOf(node)
@@ -60,7 +61,10 @@ export function TextRowView({ node }: NodeViewProps) {
     height: heightOf(node),
     hasHeight: false,
   }
-  const actions = useRowActions(row, { canRemove: true })
+  const actions = useRowActions(row, {
+    more: useTableActions(page.session.editor, id),
+    canRemove: true,
+  })
   const problem = view.problems.get(id)
   const header = block === undefined ? undefined : headers.get(block.id)
   return (

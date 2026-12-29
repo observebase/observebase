@@ -18,6 +18,8 @@ import {
 
 import { AddToObservationPanel } from "./add-to-observation-panel"
 import { AddToPage, blocksOfMessage } from "./add-to-page"
+import { keepPlace } from "./kept-place"
+import { addedBlock } from "./just-added"
 import type { Block, Observation } from "./queries"
 
 const panel = {
@@ -137,7 +139,8 @@ describe("AddToObservationPanel", () => {
   })
 
   it("offers an observation it was opened from even when it is not listed, then opens it", async () => {
-    fakeApi({
+    keepPlace("o7", 3)
+    const api = fakeApi({
       "GET /observations": {
         observations: [observation("o1")],
         next_cursor: null,
@@ -158,10 +161,17 @@ describe("AddToObservationPanel", () => {
       ).toHaveValue("Observation o7")
     )
     await user.click(within(side).getByRole("button", { name: "Add" }))
-    expect(
-      await screen.findByText("Added to Observation o7")
-    ).toBeInTheDocument()
+    const notice = (await screen.findByText("Added to Observation o7")).closest(
+      "li"
+    )
+    if (notice === null) throw new Error("no notice")
+    expect(api.sent("POST", "/observations/o7/blocks")[0]?.body).toMatchObject({
+      position: 3,
+    })
     await waitFor(() => expect(router.state.location.pathname).toBe("/o/o7"))
+    expect(within(notice).queryByRole("button", { name: "Open" })).toBeNull()
+    expect(addedBlock("o1")).toBeNull()
+    expect(addedBlock("o7")).toBe("b9")
   })
 
   it("starts a new observation when none is open, and adds again after a refused add", async () => {

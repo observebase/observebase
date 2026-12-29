@@ -1060,13 +1060,18 @@ describe("block threads on the observation page", () => {
     expect(onThreadChange).toHaveBeenCalledWith("m1")
   })
 
-  it("lists a block's threads from its marker when there are several", async () => {
+  it("lists a block's open threads from its marker when there are several", async () => {
     fakeApi(
       withBlockThreads(
-        [blockThread("m1", "b1"), blockThread("t3", "b1", "resolved")],
+        [
+          blockThread("m1", "b1"),
+          blockThread("t3", "b1"),
+          blockThread("t4", "b1", "resolved"),
+        ],
         [
           threadMessage("m1", "m1", "First thread"),
-          threadMessage("t3", "t3", "Settled thread"),
+          threadMessage("t3", "t3", "Second thread"),
+          threadMessage("t4", "t4", "Settled thread"),
         ]
       )
     )
@@ -1078,7 +1083,7 @@ describe("block threads on the observation page", () => {
       await screen.findByRole("button", { name: `2 threads on ${title}` })
     )
     await user.click(
-      await screen.findByRole("menuitem", { name: /Settled thread/ })
+      await screen.findByRole("menuitem", { name: /Second thread/ })
     )
     expect(onThreadChange).toHaveBeenCalledWith("t3")
   })

@@ -185,11 +185,12 @@ function ofObservation(p: Pointer): string {
   return p.observation_id ? " of observation " + p.observation_id : ""
 }
 
-const suggestOnBlock =
-  " When it asks to change that block, such as to rewrite, correct or remove text, suggest the change with suggest_block_change; the answer then says in one sentence what you suggested."
+const changeAnswer =
+  'The answer is then only one sentence such as "Suggested a shorter summary line.", with no figures, claims, evidence or coverage, whatever the rules above ask of an answer.'
 
-const changePage =
-  " When it asks to change the page, change it with update_block or add_block; the answer then says in one sentence what you changed."
+const suggestOnBlock = ` When it asks to change that block, such as to rewrite, correct or remove text, suggest the change with suggest_block_change, not update_block. ${changeAnswer}`
+
+const changePage = ` When it asks to change the page, change it with update_block or add_block, and query data only when the new text needs it. ${changeAnswer}`
 
 function blockChange(p: Pointer): string {
   return p.block_id && p.observation_id ? suggestOnBlock : ""

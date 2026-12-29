@@ -247,7 +247,7 @@ export function ThreadView({
       <EntryMeta>
         {status.kind === "resolved" ? (
           <ResolvedState text={status.text} />
-        ) : (
+        ) : status.text === null ? null : (
           <MetaState>{status.text}</MetaState>
         )}
         {folded && replies.length > 0 ? (

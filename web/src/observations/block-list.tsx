@@ -60,9 +60,8 @@ import { TextBlock } from "./text-block"
 import { changeDraftKey, usePersonId, useUnsent } from "./unsent-text"
 import { WholeBlockCanvas } from "./whole-block-canvas"
 
-const SuggestionDraft = lazy(
-  guardLoad(() => import("./page-editor/suggestion-draft"))
-)
+const loadDraft = guardLoad(() => import("./page-editor/suggestion-draft"))
+const SuggestionDraft = lazy(loadDraft)
 
 export type Reveal = { id: string; focus: boolean }
 
@@ -441,6 +440,11 @@ export function BlockList({
     arranging: false,
     onOpenThread,
   })
+
+  const { canSuggest } = useSuggesting()
+  useEffect(() => {
+    if (canSuggest) loadDraft().catch(() => undefined)
+  }, [canSuggest])
 
   useEffect(() => {
     if (reveal === null) return

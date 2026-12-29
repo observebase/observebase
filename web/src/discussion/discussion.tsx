@@ -48,6 +48,7 @@ import {
   discussionEntries,
   discussionModel,
   foldPageEdits,
+  staysOnItsBlock,
   threadAllowsReply,
   type DiscussionChange,
 } from "./discussion-model"
@@ -182,18 +183,18 @@ export function DiscussionFeed({
   )
   const openBlockThreads = blocks?.thread !== undefined
   const entries = useMemo(() => {
-    const inBlockThread = new Set(
+    const onBlocks = new Map(
       threads
         .filter(({ thread }) => thread.block_id !== null)
-        .map(({ thread }) => thread.id)
+        .map((entry) => [entry.thread.id, staysOnItsBlock(entry)])
     )
+    const isInFeed = (message: Message) =>
+      message.is_root ||
+      onBlocks.get(message.thread_id) === undefined ||
+      (onBlocks.get(message.thread_id) === false &&
+        message.actor.run_id !== null)
     return discussionEntries(
-      openBlockThreads
-        ? messages.filter(
-            (message) =>
-              message.is_root || !inBlockThread.has(message.thread_id)
-          )
-        : messages,
+      openBlockThreads ? messages.filter(isInFeed) : messages,
       changes?.entries ?? []
     )
   }, [messages, changes, threads, openBlockThreads])

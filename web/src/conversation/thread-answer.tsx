@@ -1,10 +1,10 @@
 import { useId, useMemo, useState, type ReactNode } from "react"
-import { Link } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 
 import { AgentAnswerText } from "@/answers/agent-answer-text"
 import type { components } from "@/api/schema.gen"
 import { citeButtonClass } from "@/components/cite-chip"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { DuplicateAction } from "@/dashboards/duplicate-action"
 import { useLatestChange } from "@/dashboards/permissions"
 import { EvidenceList, useEvidenceFolds } from "@/answers/evidence-list"
@@ -13,9 +13,8 @@ import { type ObservebaseRequest } from "@/observebase/queries"
 import { cn } from "@/lib/utils"
 
 import { evidenceItems, type EvidenceItem } from "@/runs/claims-model"
-import { RunKindChip } from "@/runs/run-parts"
-import { runKindOf, windowText } from "@/runs/run-record"
-import { tookText } from "@/chat/turn-model"
+import { windowText } from "@/runs/run-record"
+import { RunLine } from "@/chat/run-line"
 import { runLink } from "@/lib/links"
 
 import {
@@ -25,14 +24,11 @@ import {
 } from "./answer-card"
 import { useRevisionsAsked } from "./revisions-asked"
 import {
-  answerKind,
-  answerMetaText,
   coverageLineText,
   evidenceNumeral,
   runSummaryText,
   runToolsText,
 } from "./thread-answer-model"
-import { threadCardClass } from "./thread-card"
 
 type Claim = components["schemas"]["FindingClaim"]
 type RunSummary = components["schemas"]["AnswerRunSummary"]
@@ -165,23 +161,6 @@ function ReviseAction({
   )
 }
 
-function RunSummaryLine({
-  finding,
-  summary,
-}: {
-  finding: Answer
-  summary: RunSummary
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      <RunKindChip kind={answerKind(finding)} />
-      <span className="font-mono text-xs text-muted-foreground">
-        {runSummaryText(summary)}
-      </span>
-    </div>
-  )
-}
-
 export function ThreadAnswer({
   finding,
   requestId,
@@ -201,42 +180,33 @@ export function ThreadAnswer({
   revise?: ThreadRevise | undefined
   actions?: ReactNode
 }) {
+  const navigate = useNavigate()
   const panels = useMemo(() => evidencePanels(finding), [finding])
   const items = useMemo(() => evidenceItems(finding), [finding])
   const claims = finding.claims ?? []
   const folds = useEvidenceFolds()
   const change = finding.suggested_change
+  const readsData = items.length > 0 || claims.length > 0
   const coverage = coverageLineText(
     finding,
-    windowText({
-      from: finding.from,
-      to: finding.to,
-      as_of: finding.as_of,
-      scope: run?.scope ?? null,
-    })
+    readsData
+      ? windowText({
+          from: finding.from,
+          to: finding.to,
+          as_of: finding.as_of,
+          scope: run?.scope ?? null,
+        })
+      : null
   )
   const createObservation = canSave && finding.observation_id === null
   const tools = summary === null ? null : runToolsText(summary)
-  const actionRow = openable || createObservation || actions != null
+  const actionRow = createObservation || actions != null
 
   return (
-    <div className={threadCardClass}>
-      {run === undefined ? (
-        summary === null ? null : (
-          <RunSummaryLine finding={finding} summary={summary} />
-        )
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <RunKindChip kind={runKindOf(run)} />
-          <span className="font-mono text-xs text-muted-foreground">
-            {answerMetaText(
-              run.steps.length,
-              tookText(run.started_at, run.finished_at)
-            )}
-          </span>
-        </div>
+    <div className="flex min-w-0 flex-col gap-2">
+      {claims.length === 0 ? null : (
+        <p className="text-13 font-medium wrap-anywhere">{finding.title}</p>
       )}
-      <p className="text-13 font-medium wrap-anywhere">{finding.title}</p>
       {claims.length === 0 ? (
         <div className="text-13 leading-normal">
           <AgentAnswerText markdown={finding.markdown} />
@@ -270,22 +240,24 @@ export function ThreadAnswer({
           {tools}
         </p>
       )}
+      {run !== undefined ? (
+        <RunLine
+          kind={run.kind}
+          request={run}
+          onOpen={
+            openable ? () => void navigate(runLink(requestId)) : undefined
+          }
+        />
+      ) : summary === null ? null : (
+        <p className="text-xs text-muted-foreground">
+          {runSummaryText(summary)}
+        </p>
+      )}
       {change === null || revise === undefined ? null : (
         <ReviseAction finding={finding} revise={revise} />
       )}
       {actionRow ? (
         <div className="-ml-1.5 flex flex-wrap items-center gap-1.5">
-          {openable ? (
-            <Link
-              {...runLink(requestId)}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "xs" }),
-                "text-xs"
-              )}
-            >
-              Open chat
-            </Link>
-          ) : null}
           {createObservation ? (
             <CreateObservation requestId={requestId} variant="outline" />
           ) : null}

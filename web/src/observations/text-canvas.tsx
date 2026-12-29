@@ -28,6 +28,7 @@ import type { Point } from "@/panels/anchors"
 import { blockTitle } from "./block-rows"
 import { BlockWords } from "./block-words"
 import { isClickOnWords } from "./margin/word-highlights"
+import { lettersBeforePoint } from "./click-letters"
 import { startSuggestion, useSuggesting } from "./suggesting"
 import { useSize } from "./use-size"
 import { usePersonId } from "./unsent-text"
@@ -189,7 +190,7 @@ function TextSurface({
     else setOffer(next)
   }
 
-  function onTextClick(event: MouseEvent) {
+  function onTextClick(event: MouseEvent<HTMLElement>) {
     if (!canSuggest || pointing !== "select") return
     if (document.getSelection()?.isCollapsed === false) return
     if (isClickOnWords(event.nativeEvent)) return
@@ -197,7 +198,11 @@ function TextSurface({
     if (target instanceof Element && target.closest("a, button") !== null) {
       return
     }
-    startSuggestion(block, personId)
+    startSuggestion(
+      block,
+      personId,
+      lettersBeforePoint(event.currentTarget, event.clientX, event.clientY)
+    )
   }
 
   return (

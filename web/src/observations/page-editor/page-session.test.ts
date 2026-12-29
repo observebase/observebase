@@ -487,6 +487,22 @@ describe("joining and splitting", () => {
   })
 })
 
+describe("the caret in a block that someone else changes", () => {
+  it("stays in the block, at the same place or at its new end", () => {
+    const page = open([text("a", "Errors rose."), panel("p")])
+    select(page, find(page, "rose"))
+    const change = (markdown: string, version: number) => {
+      page.session.receive(
+        numbered([text("a", markdown, { version }), panel("p")])
+      )
+      const { $head } = page.editor.state.selection
+      return $head.parent.textBetween(0, $head.parentOffset)
+    }
+    expect(change("Errors rose at noon.", 2)).toBe("Errors ")
+    expect(change("Err", 3)).toBe("Err")
+  })
+})
+
 describe("an answer from a run", () => {
   const answer = () => text("r", "Answer.", { run_id: "run1" })
 
@@ -656,6 +672,41 @@ describe("two people on one page", () => {
     })
     expect(page.server.texts).toEqual(["Theirs.", "yTwo."])
     expect(find(page, "xOne.")).toBeGreaterThan(0)
+  })
+
+  it("saves both edits when they are in different paragraphs of one block", async () => {
+    const page = open([text("a", "One.\n\nTwo.\n\nThree.")])
+    page.server.change("a", {
+      body: { markdown: "One, theirs.\n\nTwo.\n\nThree.\n\nFour." },
+      width: "half",
+    })
+    select(page, find(page, "Two") + 3)
+    type(page, "x")
+    await pause()
+    expect(page.server.texts).toEqual([
+      "One, theirs.\n\nTwox.\n\nThree.\n\nFour.",
+    ])
+    expect(page.session.isSettled).toBe(true)
+    expect(widthOf(page.editor.state.doc.child(0))).toBe("half")
+    type(page, "y")
+    await pause()
+    expect(page.server.texts[0]).toContain("Twoxy.")
+    page.editor.commands.undo()
+    page.editor.commands.undo()
+    await pause()
+    expect(page.server.texts).toEqual([
+      "One, theirs.\n\nTwo.\n\nThree.\n\nFour.",
+    ])
+  })
+
+  it("asks when both edits are in the same paragraph of a longer block", async () => {
+    const page = open([text("a", "One.\n\nTwo.")])
+    page.server.change("a", { body: { markdown: "One.\n\nTheirs." } })
+    select(page, find(page, "Two"))
+    type(page, "x")
+    await pause()
+    expect(page.session.current().problems.get("a")?.kind).toBe("conflict")
+    expect(page.server.texts).toEqual(["One.\n\nTheirs."])
   })
 
   it("writes over their text when the person keeps their own", async () => {

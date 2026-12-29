@@ -1,6 +1,6 @@
 import { useCallback, useId, useState, type KeyboardEvent } from "react"
 import type { Editor } from "@tiptap/core"
-import { EditorState } from "@tiptap/pm/state"
+import { EditorState, TextSelection } from "@tiptap/pm/state"
 
 import { AnswerMarkdown } from "@/answers/answer-markdown"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,7 @@ import { isModEnter } from "@/lib/shortcuts"
 
 import { blockTitle } from "../block-rows"
 import { markdownIn } from "../block-text"
+import { positionAfterLetters } from "../click-letters"
 import { BlockVersionConflict, blockWriteProblem } from "../errors"
 import { suggestionKey } from "../margin/margin-notes"
 import { useMarginStore } from "../margin/margin-store"
@@ -104,8 +105,18 @@ export default function SuggestionDraft({ block }: { block: Block }) {
         const current = drafts[key]
         if (current !== undefined) write(key, { ...current, text: read() })
       })
-      if (useUnsent.getState().opened === key) {
-        useUnsent.getState().focused()
+      const { opened: wanted, focused } = useUnsent.getState()
+      if (wanted?.key === key) {
+        focused()
+        const { doc, tr } = editor.state
+        const caret =
+          wanted.lettersBefore === null
+            ? TextSelection.atEnd(doc)
+            : TextSelection.near(
+                doc.resolve(positionAfterLetters(doc, wanted.lettersBefore)),
+                -1
+              )
+        editor.view.dispatch(tr.setSelection(caret))
         editor.view.focus()
       }
       return () => editor.destroy()

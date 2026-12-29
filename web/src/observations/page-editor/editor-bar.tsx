@@ -103,6 +103,7 @@ export function EditorBar({
       onAsk={onAsk}
       canComment={canComment}
       arranging={arrange.arranging}
+      place={() => makeRoom(page)}
     />
   )
 }

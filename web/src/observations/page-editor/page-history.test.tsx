@@ -121,6 +121,19 @@ describe("the version history", () => {
     expect(api.sent("GET", "/snapshots/snap1")).toEqual([])
   })
 
+  it("brings the first change of a version into view", async () => {
+    const scrolled = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(() => undefined)
+    const { user, list } = await open()
+    const [, words] = within(list).getAllByRole("button")
+    scrolled.mockClear()
+    await user.click(words!)
+    await waitFor(() => expect(scrolled).toHaveBeenCalled())
+    expect(scrolled.mock.contexts[0]).toHaveTextContent(/Errors/)
+    scrolled.mockRestore()
+  })
+
   it("marks the words that an earlier entry added and removed", async () => {
     const { user, list } = await open()
     const [, edited] = within(list).getAllByRole("button", { name: /Ada/ })

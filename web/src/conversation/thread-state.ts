@@ -5,7 +5,8 @@ import { actorText } from "@/lib/author"
 
 export type Run = NonNullable<Message["run"]>
 
-export type ThreadStatus = { kind: "resolved" | "open"; text: string }
+export type ThreadStatus =
+  { kind: "resolved"; text: string } | { kind: "open"; text: string | null }
 
 export function threadStatus(
   thread: Pick<Thread, "status" | "resolved_by_version" | "resolved_actor">,
@@ -23,7 +24,7 @@ export function threadStatus(
   }
   return {
     kind: "open",
-    text: gate.kind === "no-model" ? `Open, waiting for ${clientName}` : "Open",
+    text: gate.kind === "no-model" ? `Waiting for ${clientName}` : null,
   }
 }
 

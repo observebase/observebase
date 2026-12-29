@@ -51,6 +51,7 @@ import { PageRangeContext } from "./blocks/block-data"
 import { DiscussionPanel } from "./discussion-panel"
 import { observationIsMissing } from "./errors"
 import { FollowUps } from "./follow-ups"
+import { addedBlock, clearAdded } from "./just-added"
 import { useAgentEdits } from "./margin/agent-edits"
 import type { MarginHost } from "./margin/margin-context"
 import { notesOf, suggestionsOnPage, threadKey } from "./margin/margin-notes"
@@ -158,7 +159,10 @@ function LoadedObservation({
   const [composerWanted, setComposerWanted] = useState(false)
   const [about, setAbout] = useState<AskedAbout | null>(null)
   const replaceGuard = useRef<ReplaceGuard | null>(null)
-  const [reveal, setReveal] = useState<Reveal | null>(null)
+  const [reveal, setReveal] = useState<Reveal | null>(() => {
+    const id = addedBlock(observation.id)
+    return id === null ? null : { id, focus: false }
+  })
   const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const page = useRef<PageHandle>(null)
@@ -199,6 +203,7 @@ function LoadedObservation({
     for (const entry of threads) {
       const blockId = entry.thread.block_id
       if (blockId === null) continue
+      if (entry.thread.status === "resolved") continue
       if (placedNotes.includes(threadKey(entry.thread.id))) continue
       byBlock.set(blockId, [...(byBlock.get(blockId) ?? noThreads), entry])
     }
@@ -291,7 +296,10 @@ function LoadedObservation({
     }
   }, [discussionShown, historyOpen, threadInPanel])
 
-  const revealed = useCallback(() => setReveal(null), [])
+  const revealed = useCallback(() => {
+    clearAdded()
+    setReveal(null)
+  }, [])
   const replaceSidePanel = useCallback(
     (replace: () => void) =>
       replaceEditor(() => {
@@ -523,6 +531,12 @@ function LoadedObservation({
             hasRoom && placedNotes.length > 0 && columnWithMarginClass
           )}
           hidden={historyOpen}
+          onMouseDown={(event) => {
+            if (event.target !== event.currentTarget || page.current === null)
+              return
+            event.preventDefault()
+            page.current.focusEnd()
+          }}
         >
           <div className="flex flex-col gap-8">
             <ObservationTitle envelope={envelope} canEdit={isEditing} />

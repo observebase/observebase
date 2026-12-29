@@ -50,13 +50,19 @@ SET pinned_at = CASE WHEN @pinned::boolean THEN coalesce(pinned_at, clock_timest
 WHERE id = @id;
 
 -- name: SetChatReadForUser :exec
-WITH seen AS (
+WITH marked AS (
+  SELECT @id::uuid AS id
+  UNION
+  SELECT feed.id FROM conversations v
+  JOIN conversations feed ON feed.subject_kind = 'agent' AND feed.agent_id = v.agent_id AND feed.visibility = 'shared'
+  WHERE v.id = @id::uuid AND v.subject_kind = 'agent' AND v.visibility = 'private'
+), seen AS (
   INSERT INTO user_bookmarks (user_id, kind, conversation_id)
-  SELECT @user_id::uuid, 'read', @id::uuid WHERE @read::boolean
+  SELECT @user_id::uuid, 'read', c.id FROM marked c WHERE @read::boolean
   ON CONFLICT (conversation_id, user_id, kind) WHERE conversation_id IS NOT NULL DO UPDATE SET marked_at = EXCLUDED.marked_at
 )
 DELETE FROM user_bookmarks
-WHERE NOT @read::boolean AND user_id = @user_id::uuid AND kind = 'read' AND conversation_id = @id::uuid;
+WHERE NOT @read::boolean AND user_id = @user_id::uuid AND kind = 'read' AND conversation_id IN (SELECT c.id FROM marked c);
 
 -- name: SetChatMuteForUser :exec
 WITH muted AS (

@@ -222,6 +222,7 @@ func TestAProposedAnswerOpensToEditorsAndAKeptOneToEveryReader(t *testing.T) {
 		}
 		return page.Items
 	}
+	eventually(t, "the proposal in the owner's Inbox", nil, func() bool { return len(inbox(owner)) > 0 })
 	if got := inbox(owner); len(got) != 1 || got[0].Reason != activity.ReasonRequestedBlock || got[0].Actor.Name != "Cora" {
 		t.Errorf("the owner's Inbox holds %+v, want the proposal by Cora", got)
 	}

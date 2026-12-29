@@ -185,3 +185,34 @@ func TestTheArchivedFilterListsOnlyWhatTheCallerArchivedAndUnarchivingMovesItBac
 	w.want(grace, http.MethodPut, "/chats/"+shared+"/state", map[string]any{"archived": false}, http.StatusOK)
 	only(grace, "?archived=true", gracesArchived)
 }
+
+func TestReadingAnAgentChatMarksItsAutomatedRunsReadForThatPersonOnly(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada, grace := w.user("Ada", auth.RoleViewer), w.user("Grace", auth.RoleViewer)
+	const ws = `'00000000-0000-0000-0000-000000000001'`
+	scan := func(out any, query string, args ...any) {
+		t.Helper()
+		if err := w.d.SQLDB(t).QueryRowContext(t.Context(), query, args...).Scan(out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var agent, feed, chat string
+	scan(&agent, `INSERT INTO agents (workspace_id, name, owner_kind, owner_id, instructions, cost_cap_usd, kind) VALUES (`+ws+`, 'Watcher', 'user', $1, 'Look.', 1, 'custom') RETURNING id::text`, ada.ID)
+	scan(&feed, `INSERT INTO conversations (workspace_id, subject_kind, agent_id, visibility) VALUES (`+ws+`, 'agent', $1, 'shared') RETURNING id::text`, agent)
+	scan(&chat, `INSERT INTO conversations (workspace_id, subject_kind, agent_id, visibility, owner_kind, owner_id) VALUES (`+ws+`, 'agent', $1, 'private', 'user', $2) RETURNING id::text`, agent, ada.ID)
+	marks := func(p auth.Principal) (n int) {
+		t.Helper()
+		scan(&n, `SELECT count(*) FROM user_bookmarks WHERE user_id = $1 AND kind = 'read' AND conversation_id IN ($2, $3)`, p.ID, feed, chat)
+		return n
+	}
+
+	w.want(ada, http.MethodPut, "/chats/"+chat+"/state", map[string]any{"read": true}, http.StatusOK)
+	if marks(ada) != 2 || marks(grace) != 0 {
+		t.Errorf("read marks = %d for Ada and %d for Grace, want the chat and its runs for Ada only", marks(ada), marks(grace))
+	}
+	w.want(ada, http.MethodPut, "/chats/"+chat+"/state", map[string]any{"read": false}, http.StatusOK)
+	if marks(ada) != 0 {
+		t.Errorf("%d read marks are left after marking the chat unread", marks(ada))
+	}
+}

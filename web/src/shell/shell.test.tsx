@@ -346,6 +346,112 @@ describe("sidebar on a wide screen", () => {
     ).toBeInTheDocument()
   })
 
+  it("shows the whole sidebar while the pointer is over the rail", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    expect(
+      await within(nav).findByRole("button", { name: "Keep sidebar open" })
+    ).toBeInTheDocument()
+    expect(nav).toHaveStyle({ width: "52px" })
+    await user.hover(document.body)
+    expect(
+      await within(nav).findByRole("button", { name: "Expand sidebar" })
+    ).toBeInTheDocument()
+    expect(useSidebarStore.getState().collapsed).toBe(true)
+  })
+
+  it("keeps the sidebar open from the button in the hovered sidebar", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    await user.click(
+      await within(nav).findByRole("button", { name: "Keep sidebar open" })
+    )
+    expect(
+      await within(nav).findByRole("button", { name: "Collapse sidebar" })
+    ).toBeInTheDocument()
+    expect(nav).toHaveStyle({ width: "248px" })
+  })
+
+  it("closes the hovered sidebar with Escape until the pointer comes back", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    await within(nav).findByRole("button", { name: "Keep sidebar open" })
+    await user.keyboard("{Escape}")
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(
+      within(nav).getByRole("button", { name: "Expand sidebar" })
+    ).toBeInTheDocument()
+    await user.hover(document.body)
+    await user.hover(within(nav).getByRole("link", { name: "Home" }))
+    expect(
+      await within(nav).findByRole("button", { name: "Keep sidebar open" })
+    ).toBeInTheDocument()
+  })
+
+  it("stays open while its account menu is in use", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    await within(nav).findByRole("button", { name: "Keep sidebar open" })
+    await user.click(within(nav).getByRole("button", { name: /^Account/ }))
+    await user.hover(await screen.findByRole("menuitem", { name: "Sign out" }))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible()
+  })
+
+  it("closes with Escape and keeps the keyboard focus in the rail", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    const keep = await within(nav).findByRole("button", {
+      name: "Keep sidebar open",
+    })
+    act(() => keep.focus())
+    await user.keyboard("{Escape}")
+    const expand = await within(nav).findByRole("button", {
+      name: "Expand sidebar",
+    })
+    await waitFor(() => expect(expand).toHaveFocus())
+  })
+
+  it("closes once its menu closes after the pointer left", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    const { user } = app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.hover(await within(nav).findByRole("link", { name: "Home" }))
+    await within(nav).findByRole("button", { name: "Keep sidebar open" })
+    await user.click(within(nav).getByRole("button", { name: /^Account/ }))
+    await screen.findByRole("menuitem", { name: "Sign out" })
+    fireEvent.pointerLeave(document.documentElement)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(
+      await within(nav).findByRole("button", { name: "Expand sidebar" })
+    ).toBeInTheDocument()
+  })
+
+  it("does not open under a press on the rail", async () => {
+    useSidebarStore.setState({ collapsed: true })
+    app()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    const alerts = await within(nav).findByRole("link", { name: "Alerts" })
+    fireEvent.pointerOver(alerts)
+    fireEvent.pointerDown(alerts, { buttons: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(alerts).toBeInTheDocument()
+  })
+
   it("resizes from the keyboard and resets on double-click", async () => {
     const { user } = app()
     const nav = await mainNav()

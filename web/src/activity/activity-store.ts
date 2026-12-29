@@ -20,7 +20,6 @@ import {
 import { ApiError } from "@/api/errors"
 import { useChat, type Chat } from "@/chat/chats-queries"
 import { isRecord } from "@/lib/parse"
-import { sidebarCollapsedWidth } from "@/shell/sidebar-width"
 
 const storageKey = "observebase-activity"
 
@@ -188,11 +187,7 @@ export function useChatPaneStacked(): boolean {
 
 export function useDashboardPanelWidth(): number {
   const viewport = useViewportWidth()
-  const bounds = rightPanelBounds(
-    rightPanelWidth,
-    viewport - sidebarCollapsedWidth,
-    dashboardColumnMin
-  )
+  const bounds = rightPanelBounds(rightPanelWidth, viewport, dashboardColumnMin)
   return clampWidth(
     rememberedWidth(dashboardPanelKind, bounds),
     bounds,

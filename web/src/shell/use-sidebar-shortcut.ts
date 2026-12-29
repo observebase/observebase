@@ -1,34 +1,54 @@
-import { useEffect } from "react"
+import { useEffect, useRef, type RefObject } from "react"
 
 import { isModChord } from "@/lib/shortcuts"
 import { narrowQuery } from "@/lib/use-narrow"
 
 import { sidebarChordKey, sidebarShortcut } from "./sidebar-shortcut"
 import { useSidebarStore } from "./sidebar-store"
-import { useSidebarFolded } from "./use-folded"
 
-export function useSidebarShortcut() {
-  const forced = useSidebarFolded()
+export function useSidebarShortcut(
+  toggle: RefObject<HTMLButtonElement | null>,
+  forced: boolean
+) {
+  const focusedBefore = useRef<HTMLElement | null>(null)
   useEffect(() => {
+    function keepFocusOutOfPanel(next: HTMLElement | null) {
+      const nav = toggle.current?.closest("nav")
+      if (nav?.contains(document.activeElement)) {
+        next?.focus({ preventScroll: true })
+      }
+    }
+
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") focusedBefore.current = null
       if (!isModChord(event, sidebarChordKey)) return
       event.preventDefault()
-      const { collapsed, sheetOpen, setCollapsed, setSheetOpen } =
+      const { collapsed, peeking, setCollapsed, setPeeking } =
         useSidebarStore.getState()
       const action = sidebarShortcut({
         phone: window.matchMedia(narrowQuery).matches,
         forced,
         collapsed,
-        sheetOpen,
+        peeking,
       })
-      if (action === "collapse") setCollapsed(true)
-      else if (action === "expand") setCollapsed(false)
-      else if (action === "open-sheet") setSheetOpen(true)
+      if (action === "collapse") {
+        keepFocusOutOfPanel(toggle.current)
+        setCollapsed(true)
+      } else if (action === "expand") setCollapsed(false)
+      else if (action === "peek") {
+        focusedBefore.current =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null
+        setPeeking(true)
+        toggle.current?.focus({ preventScroll: true })
+      } else if (action === "close") {
+        keepFocusOutOfPanel(focusedBefore.current ?? toggle.current)
+        focusedBefore.current = null
+        setPeeking(false)
+      }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [forced])
-  useEffect(() => {
-    if (!forced) useSidebarStore.getState().setSheetOpen(false)
-  }, [forced])
+  }, [forced, toggle])
 }

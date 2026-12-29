@@ -315,7 +315,7 @@ export function DashboardTopRow({
       data-version={shortVersion ? "short" : "long"}
       data-step={step}
       className={cn(
-        "relative flex min-h-header items-center justify-between gap-x-4 py-[9px] pr-2.5 pl-4",
+        "relative flex min-h-header items-center justify-between gap-x-4 py-[9px] pr-2.5 pl-4 beside-toggle:pl-[52px]",
         wraps && "flex-wrap gap-y-2",
         topRowGroup
       )}

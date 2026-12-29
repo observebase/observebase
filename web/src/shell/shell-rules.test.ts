@@ -203,21 +203,15 @@ describe("sidebar width", () => {
 
 describe("sidebarShortcut", () => {
   it.each([
+    [{ phone: true, forced: false, collapsed: false, peeking: false }, "none"],
+    [{ phone: false, forced: true, collapsed: false, peeking: false }, "peek"],
+    [{ phone: false, forced: true, collapsed: false, peeking: true }, "close"],
     [
-      { phone: true, forced: false, collapsed: false, sheetOpen: false },
-      "none",
-    ],
-    [
-      { phone: false, forced: true, collapsed: false, sheetOpen: false },
-      "open-sheet",
-    ],
-    [{ phone: false, forced: true, collapsed: false, sheetOpen: true }, "none"],
-    [
-      { phone: false, forced: false, collapsed: true, sheetOpen: false },
+      { phone: false, forced: false, collapsed: true, peeking: false },
       "expand",
     ],
     [
-      { phone: false, forced: false, collapsed: false, sheetOpen: false },
+      { phone: false, forced: false, collapsed: false, peeking: false },
       "collapse",
     ],
   ])("answers %j with %s", (state, action) => {

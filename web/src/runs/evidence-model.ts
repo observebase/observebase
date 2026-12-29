@@ -1,4 +1,3 @@
-import { sidebarCollapsedWidth } from "@/shell/sidebar-width"
 import { isDataPanel, isPanelQuery, type DataPanel, type Panel } from "@/spec"
 
 export function shownSidebarWidth(sidebar: {
@@ -6,9 +5,7 @@ export function shownSidebarWidth(sidebar: {
   collapsed: boolean
   folded: boolean
 }): number {
-  return sidebar.collapsed || sidebar.folded
-    ? sidebarCollapsedWidth
-    : sidebar.width
+  return sidebar.collapsed || sidebar.folded ? 0 : sidebar.width
 }
 
 export function firstQueryText(panel: Panel): string | null {

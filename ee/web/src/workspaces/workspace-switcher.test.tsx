@@ -115,6 +115,19 @@ describe("the workspace switcher", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("opens the list from the sidebar in a small window", async () => {
+    screenWidth(1000)
+    const { user } = inPayments()
+    const nav = await mainNav()
+    await user.click(
+      await within(nav).findByRole("button", { name: "Workspace: Payments" })
+    )
+    const menu = await screen.findByRole("menu", { name: "Workspaces" })
+    expect(
+      within(menu).getByRole("menuitem", { name: /Search/ })
+    ).toHaveAttribute("href", "/w/search/")
+  })
+
   it("names the workspace under the phone title and starts the menu with the switcher", async () => {
     screenWidth(390)
     const { user } = inPayments({ url: "/settings" })

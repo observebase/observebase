@@ -17,10 +17,8 @@ import { TopRow } from "./top-row"
 import { ActionsHostContext } from "./top-row-actions"
 import { LeadHostContext } from "./top-row-lead"
 import { TitleHostContext } from "./top-row-title"
-import { useSidebarShortcut } from "./use-sidebar-shortcut"
 
 export function AppShell() {
-  useSidebarShortcut()
   const { principal } = useRouteContext({ from: "/_authed" })
   const auditor = principal.role === "auditor"
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null)
@@ -44,7 +42,15 @@ export function AppShell() {
                     )}
                   >
                     {auditor ? <AuditorBar /> : <Sidebar />}
-                    <div className="group/shell @container flex min-w-0 flex-1 flex-wrap overflow-x-hidden overflow-y-auto bg-background">
+                    <div
+                      onScroll={({ currentTarget }) =>
+                        currentTarget.parentElement?.style.setProperty(
+                          "--page-scrolled",
+                          `${currentTarget.scrollTop}px`
+                        )
+                      }
+                      className="group/shell @container flex min-w-0 flex-1 flex-wrap overflow-x-hidden overflow-y-auto bg-background"
+                    >
                       <main
                         id="main"
                         className="flex max-h-full min-h-0 min-w-0 flex-[1_1_560px] flex-col overflow-hidden @max-[1000px]:group-has-[aside[data-drops]]/shell:max-h-none"

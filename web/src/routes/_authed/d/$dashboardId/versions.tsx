@@ -114,7 +114,7 @@ function HistoryRoute() {
       <div className="flex min-w-0 flex-1 flex-col bg-background text-foreground">
         <PhoneBar title={title ? `Versions of ${title}` : "Versions"} />
         <CommandPalette />
-        <header className="flex min-h-header items-center justify-between gap-x-4 px-6 py-[9px] narrow:px-4">
+        <header className="flex min-h-header items-center justify-between gap-x-4 px-6 py-[9px] narrow:px-4 beside-toggle:pl-[52px]">
           <nav
             aria-label="Breadcrumb"
             className="flex min-h-8 min-w-0 items-center gap-2 text-13"

@@ -47,4 +47,9 @@ describe("an edition's navigation slots", () => {
     const nav = await openNav()
     expect(nav.getByText("sidebar slot")).toBeVisible()
   })
+
+  it("adds its own to the collapsed sidebar", async () => {
+    screenWidth(1000)
+    expect((await openNav()).getByText("sidebar slot")).toBeVisible()
+  })
 })

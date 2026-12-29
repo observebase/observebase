@@ -62,6 +62,13 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant narrow (@media (max-width: 899px));
+@custom-variant beside-toggle {
+  @media (min-width: 900px) {
+    #app-sidebar[data-hidden] ~ * & {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --spacing-header: 50px;

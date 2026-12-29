@@ -40,6 +40,7 @@ type searchStore struct {
 	config string
 	target string
 	env    map[string]string
+	ready  []wait.Strategy
 
 	once sync.Once
 	base string
@@ -52,7 +53,8 @@ var (
 		flavor: elasticsearch.Elasticsearch,
 		image:  "docker.elastic.co/elasticsearch/elasticsearch:8.19.4@sha256:13bb550524faa2aef6950b13fb6414c73b957e97e6169e5808743c8378614599",
 		config: searchTestdata + "elasticsearch.yml", target: "/usr/share/elasticsearch/config/elasticsearch.yml",
-		env: map[string]string{"ES_JAVA_OPTS": "-Xms512m -Xmx512m"},
+		env:   map[string]string{"ES_JAVA_OPTS": "-Xms512m -Xmx512m"},
+		ready: []wait.Strategy{wait.ForHTTP("/_license").WithPort("9200/tcp").WithStartupTimeout(5 * time.Minute)},
 	}
 	openStore = &searchStore{
 		flavor: elasticsearch.OpenSearch,
@@ -76,7 +78,7 @@ func (s *searchStore) sources(t *testing.T) []datasource.Instance {
 				ExposedPorts: []string{"9200/tcp"},
 				Env:          s.env,
 				Files:        []testcontainers.ContainerFile{{HostFilePath: s.config, ContainerFilePath: s.target, FileMode: 0o644}},
-				WaitingFor:   wait.ForHTTP("/_cluster/health?wait_for_status=yellow&timeout=5s").WithPort("9200/tcp").WithStartupTimeout(5 * time.Minute),
+				WaitingFor:   wait.ForAll(append([]wait.Strategy{wait.ForHTTP("/_cluster/health?wait_for_status=yellow&timeout=5s").WithPort("9200/tcp").WithStartupTimeout(5 * time.Minute)}, s.ready...)...),
 			}})
 		})
 		if err != nil {

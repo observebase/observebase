@@ -43,6 +43,8 @@ import {
   summaryLabel,
   tooltipRows,
   type LegendColumn,
+  type PieEntry,
+  type PieModel,
   type PieOptions,
   type Slice,
   type TooltipRow,
@@ -254,6 +256,131 @@ function Tooltip({
   )
 }
 
+function useListedEntries(
+  entries: readonly PieEntry[],
+  options: PieOptions
+): PieEntry[] {
+  const order = useMemo(
+    () =>
+      legendOrder(
+        entries.map((entry) => ({
+          key: entry.key,
+          label: entry.name,
+          values: [entry.value],
+          hidden: entry.hideInLegend,
+        })),
+        {
+          mode: options.legendMode,
+          values: [],
+          sortBy: options.legendSortBy === "value" ? "lastNotNull" : "name",
+          sortDesc: options.legendSortDesc,
+          hideZero: false,
+          hideEmpty: false,
+        }
+      ),
+    [entries, options]
+  )
+  return useMemo(
+    () =>
+      order.flatMap((index) => {
+        const entry = entries[index]
+        return entry === undefined ? [] : [entry]
+      }),
+    [order, entries]
+  )
+}
+
+function PieLegend({
+  listed,
+  percents,
+  options,
+  hidden,
+  width,
+  height,
+  onToggle,
+  onHover,
+}: {
+  listed: readonly PieEntry[]
+  percents: PieModel["percents"]
+  options: PieOptions
+  hidden: ReadonlySet<string>
+  width: number
+  height: number
+  onToggle: (key: string) => void
+  onHover: (key: string | null) => void
+}) {
+  const bottom = options.legend === "bottom"
+  const table = options.legendMode === "table"
+  const columns = options.legendColumns
+  const headers = useMemo(
+    () => columns.map((column) => (table ? columnHeaders[column] : "")),
+    [columns, table]
+  )
+  const cells = useMemo(
+    () => legendCells(listed, percents, columns),
+    [listed, percents, columns]
+  )
+  const textMeasure = useLegendTextMeasure()
+  const rightLegend = !bottom
+  const tableWidth = useMemo(() => {
+    if (!rightLegend || !table || columns.length === 0) return null
+    const rem = rootFontSize()
+    return legendTableWidth(
+      listed.map(({ name }) => name),
+      headers,
+      cells,
+      textMeasure(rem),
+      rem
+    )
+  }, [rightLegend, table, listed, columns, headers, cells, textMeasure])
+  const listWidth = useMemo(() => {
+    if (!rightLegend || table || columns.length === 0) return null
+    const rem = rootFontSize()
+    return legendListWidth(
+      listed.map(({ name }) => name),
+      cells.map((row) => inlineValues(columns, row, headers)),
+      textMeasure(rem),
+      rem,
+      width
+    )
+  }, [rightLegend, table, listed, columns, headers, cells, textMeasure, width])
+  const legendWidth = rightLegend
+    ? rightLegendWidth(tableWidth, width, options.legendWidth, listWidth)
+    : 0
+
+  const items: LegendItem[] = listed.map((entry) => ({
+    key: entry.key,
+    label: entry.name,
+    color: entry.color,
+    line: "solid",
+    style: "bars",
+  }))
+  const legendProps = {
+    items,
+    reducers: columns,
+    headers,
+    cells,
+    hidden,
+    placement: bottom ? "bottom" : "right",
+    available: height * legendShare,
+    width: legendWidth,
+    onToggle,
+    onHover,
+  } as const
+
+  return table ? (
+    <LegendTable
+      {...legendProps}
+      {...(options.legendSortBy === undefined
+        ? {}
+        : { sortBy: options.legendSortBy })}
+      sortDesc={options.legendSortDesc}
+    />
+  ) : (
+    <Legend {...legendProps} />
+  )
+}
+
 const PiechartPanel: PanelRenderer = ({
   panel,
   frames,
@@ -277,34 +404,7 @@ const PiechartPanel: PanelRenderer = ({
   const toggleKey = useSeriesStore((store) => store.toggle)
   const storedHidden = (stored ?? emptySeriesState).hidden
 
-  const order = useMemo(
-    () =>
-      legendOrder(
-        entries.map((entry) => ({
-          key: entry.key,
-          label: entry.name,
-          values: [entry.value],
-          hidden: entry.hideInLegend,
-        })),
-        {
-          mode: options.legendMode,
-          values: [],
-          sortBy: options.legendSortBy === "value" ? "lastNotNull" : "name",
-          sortDesc: options.legendSortDesc,
-          hideZero: false,
-          hideEmpty: false,
-        }
-      ),
-    [entries, options]
-  )
-  const listed = useMemo(
-    () =>
-      order.flatMap((index) => {
-        const entry = entries[index]
-        return entry === undefined ? [] : [entry]
-      }),
-    [order, entries]
-  )
+  const listed = useListedEntries(entries, options)
   const legendShown = options.legend !== "hidden" && listed.length > 0
   const hidden = useMemo(
     () => visibleSeries(storedHidden, keys, legendShown),
@@ -370,64 +470,6 @@ const PiechartPanel: PanelRenderer = ({
   )
 
   const bottom = options.legend === "bottom"
-  const table = options.legendMode === "table"
-  const columns = options.legendColumns
-  const headers = useMemo(
-    () => columns.map((column) => (table ? columnHeaders[column] : "")),
-    [columns, table]
-  )
-  const cells = useMemo(
-    () => legendCells(listed, model.percents, columns),
-    [listed, model.percents, columns]
-  )
-  const textMeasure = useLegendTextMeasure()
-  const rightLegend = legendShown && !bottom
-  const tableWidth = useMemo(() => {
-    if (!rightLegend || !table || columns.length === 0) return null
-    const rem = rootFontSize()
-    return legendTableWidth(
-      listed.map(({ name }) => name),
-      headers,
-      cells,
-      textMeasure(rem),
-      rem
-    )
-  }, [rightLegend, table, listed, columns, headers, cells, textMeasure])
-  const listWidth = useMemo(() => {
-    if (!rightLegend || table || columns.length === 0) return null
-    const rem = rootFontSize()
-    return legendListWidth(
-      listed.map(({ name }) => name),
-      cells.map((row) => inlineValues(columns, row, headers)),
-      textMeasure(rem),
-      rem,
-      width
-    )
-  }, [rightLegend, table, listed, columns, headers, cells, textMeasure, width])
-  const legendWidth = rightLegend
-    ? rightLegendWidth(tableWidth, width, options.legendWidth, listWidth)
-    : 0
-
-  const items: LegendItem[] = listed.map((entry) => ({
-    key: entry.key,
-    label: entry.name,
-    color: entry.color,
-    line: "solid",
-    style: "bars",
-  }))
-  const legendProps = {
-    items,
-    reducers: columns,
-    headers,
-    cells,
-    hidden,
-    placement: bottom ? "bottom" : "right",
-    available: height * legendShare,
-    width: legendWidth,
-    onToggle: toggle,
-    onHover: hover,
-  } as const
-
   const rows = useMemo(
     () => tooltipRows(entries, model.percents, hovered, options, hidden),
     [entries, model.percents, hovered, options, hidden]
@@ -473,16 +515,18 @@ const PiechartPanel: PanelRenderer = ({
           />
         ) : null}
       </div>
-      {legendShown && table ? (
-        <LegendTable
-          {...legendProps}
-          {...(options.legendSortBy === undefined
-            ? {}
-            : { sortBy: options.legendSortBy })}
-          sortDesc={options.legendSortDesc}
+      {legendShown ? (
+        <PieLegend
+          listed={listed}
+          percents={model.percents}
+          options={options}
+          hidden={hidden}
+          width={width}
+          height={height}
+          onToggle={toggle}
+          onHover={hover}
         />
       ) : null}
-      {legendShown && !table ? <Legend {...legendProps} /> : null}
     </div>
   )
 }

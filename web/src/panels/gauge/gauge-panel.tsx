@@ -1,4 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react"
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ComponentProps,
+  type CSSProperties,
+} from "react"
 
 import { anchorProps, NewTabMark } from "@/dashboards/dashboard-links"
 import { cn } from "@/lib/utils"
@@ -51,26 +57,26 @@ function offsetRow(offset: number): CSSProperties {
   return { top: `calc(50% + ${offset}cqmin)`, transform: "translateY(-50%)" }
 }
 
-function GaugeCell({
+function GaugeValue({
   gauge,
-  named,
   compact,
-  sizes,
-  fields,
-  scope,
-  runner,
-}: CellProps) {
-  const { links, actions, oneClick, run } = itemInteraction(
-    gauge,
-    gaugeScope(gauge, fields, scope),
-    runner
-  )
+  size,
+  links,
+  actions,
+  onAction,
+  reason,
+}: {
+  gauge: Gauge
+  compact: boolean
+  size: GaugeSizes["valueSize"]
+} & Pick<
+  ComponentProps<typeof LinksMenu>,
+  "links" | "actions" | "onAction" | "reason"
+>) {
   const [first, ...more] = links
   const hasMenu = more.length > 0 || actions.length > 0
-  const { level, label: word } = gauge.threshold
-  const Icon = level === "base" ? null : thresholdIcons[level]
   const shown = compact ? gauge.compact : gauge.text
-  const value = (
+  return (
     <div
       className="absolute inset-x-0 flex items-center justify-center gap-1"
       style={offsetRow(0)}
@@ -80,8 +86,8 @@ function GaugeCell({
         title={shown === gauge.text ? undefined : gauge.text}
         className="leading-none font-semibold text-foreground tabular-nums"
         style={{
-          fontSize: sizes.valueSize
-            ? `${sizes.valueSize}px`
+          fontSize: size
+            ? `${size}px`
             : `${valueFontSize(shown, hasMenu).toFixed(2)}cqmin`,
         }}
       >
@@ -103,11 +109,96 @@ function GaugeCell({
         <LinksMenu
           links={more}
           actions={actions}
-          onAction={run}
-          reason={runner.reason}
+          onAction={onAction}
+          reason={reason}
         />
       ) : null}
     </div>
+  )
+}
+
+function GaugeName({
+  name,
+  size,
+}: {
+  name: string
+  size: GaugeSizes["titleSize"]
+}) {
+  return (
+    <div
+      className="absolute inset-x-0 flex justify-center"
+      style={offsetRow(nameOffset)}
+    >
+      <span
+        title={name}
+        className="max-w-[70cqmin] truncate leading-none text-muted-foreground"
+        style={{
+          fontSize: size ? `${size}px` : "clamp(11px, 7cqmin, 16px)",
+        }}
+      >
+        {name}
+      </span>
+    </div>
+  )
+}
+
+function GaugeWord({
+  threshold: { level, label, color },
+  offset,
+}: {
+  threshold: Gauge["threshold"]
+  offset: number
+}) {
+  if (level === "base") return null
+  const Icon = thresholdIcons[level]
+  return (
+    <div
+      className="absolute inset-x-0 flex items-center justify-center gap-1 leading-none font-medium text-foreground"
+      style={{
+        ...offsetRow(offset),
+        fontSize: "clamp(11px, 6.5cqmin, 14px)",
+      }}
+    >
+      <Icon
+        aria-hidden="true"
+        data-gauge-icon=""
+        style={{
+          color: color ?? undefined,
+          width: "1.2em",
+          height: "1.2em",
+        }}
+      />
+      {label}
+    </div>
+  )
+}
+
+function GaugeCell({
+  gauge,
+  named,
+  compact,
+  sizes,
+  fields,
+  scope,
+  runner,
+}: CellProps) {
+  const { links, actions, oneClick, run } = itemInteraction(
+    gauge,
+    gaugeScope(gauge, fields, scope),
+    runner
+  )
+  const linked = links.length > 0
+  const { level, label: word } = gauge.threshold
+  const value = (
+    <GaugeValue
+      gauge={gauge}
+      compact={compact}
+      size={sizes.valueSize}
+      links={links}
+      actions={actions}
+      onAction={run}
+      reason={runner.reason}
+    />
   )
   return (
     <div
@@ -147,47 +238,14 @@ function GaugeCell({
             </span>
           )
         })}
-        {first ? null : value}
-        {named ? (
-          <div
-            className="absolute inset-x-0 flex justify-center"
-            style={offsetRow(nameOffset)}
-          >
-            <span
-              title={gauge.name}
-              className="max-w-[70cqmin] truncate leading-none text-muted-foreground"
-              style={{
-                fontSize: sizes.titleSize
-                  ? `${sizes.titleSize}px`
-                  : "clamp(11px, 7cqmin, 16px)",
-              }}
-            >
-              {gauge.name}
-            </span>
-          </div>
-        ) : null}
-        {Icon ? (
-          <div
-            className="absolute inset-x-0 flex items-center justify-center gap-1 leading-none font-medium text-foreground"
-            style={{
-              ...offsetRow(named ? wordOffset : nameOffset),
-              fontSize: "clamp(11px, 6.5cqmin, 14px)",
-            }}
-          >
-            <Icon
-              aria-hidden="true"
-              data-gauge-icon=""
-              style={{
-                color: gauge.threshold.color ?? undefined,
-                width: "1.2em",
-                height: "1.2em",
-              }}
-            />
-            {word}
-          </div>
-        ) : null}
+        {linked ? null : value}
+        {named ? <GaugeName name={gauge.name} size={sizes.titleSize} /> : null}
+        <GaugeWord
+          threshold={gauge.threshold}
+          offset={named ? wordOffset : nameOffset}
+        />
       </div>
-      {first ? value : null}
+      {linked ? value : null}
     </div>
   )
 }

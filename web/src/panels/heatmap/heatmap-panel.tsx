@@ -7,7 +7,7 @@ import { rectWithin, surfaceOf, useAnchorPublisher } from "../anchor-layout"
 import { CursorLine, useCursorLine } from "../cursor-line"
 import { exemplarPoints } from "../timeseries/exemplars"
 import { pairedAt } from "../timeseries/paired"
-import type { PanelRenderer } from "../types"
+import type { PanelRenderer, PanelRendererProps } from "../types"
 import { timeTicks } from "@/lib/time-ticks"
 import { HeatmapCanvas, type Hover } from "./heatmap-canvas"
 import {
@@ -199,6 +199,7 @@ function Exemplars({
   width: number
   height: number
 }) {
+  if (marks.length === 0) return null
   return (
     <svg
       aria-hidden="true"
@@ -374,6 +375,109 @@ function labelColumnWidth(axis: AxisLook, model: HeatmapModel): number {
   return axis.width ?? autoAxisWidth(model)
 }
 
+function heatmapRoom(
+  model: HeatmapModel,
+  axis: AxisLook,
+  legendShown: boolean,
+  width: number,
+  height: number
+) {
+  const labelWidth = labelColumnWidth(axis, model)
+  const titleWidth =
+    axis.side !== "hidden" && axis.label !== undefined ? axisTitleWidth : 0
+  const sideWidth = labelWidth + titleWidth
+  return {
+    labelWidth,
+    leftWidth: axis.side === "left" ? sideWidth : 0,
+    rightWidth: axis.side === "right" ? sideWidth : 0,
+    plotWidth: width - 2 * padX - sideWidth,
+    plotHeight:
+      height -
+      padTop -
+      xAxisHeight -
+      (legendShown ? legendHeight + legendGap : 0),
+  }
+}
+
+function useExemplarMarks(
+  model: HeatmapModel,
+  exemplars: PanelRendererProps["exemplars"],
+  plotWidth: number,
+  plotHeight: number
+): ExemplarMark[] {
+  const points = useMemo(
+    () => exemplarPoints(exemplars ?? [], [], [-Infinity, Infinity]),
+    [exemplars]
+  )
+  return useMemo(
+    () =>
+      plotWidth > 0 && plotHeight > 0
+        ? exemplarMarks(model, points, plotWidth, plotHeight)
+        : [],
+    [model, points, plotWidth, plotHeight]
+  )
+}
+
+function isInside(
+  cell: Hover | null,
+  rows: number,
+  columns: number
+): cell is Hover {
+  return cell !== null && cell.row < rows && cell.col < columns
+}
+
+function AxisLabels({
+  model,
+  axis: { label, side },
+  at,
+  width,
+  height,
+}: {
+  model: HeatmapModel
+  axis: AxisLook
+  at: "left" | "right"
+  width: number
+  height: number
+}) {
+  if (side !== at) return null
+  const title =
+    label === undefined ? null : (
+      <AxisTitle text={label} side={at} height={height} />
+    )
+  return (
+    <>
+      {at === "left" ? title : null}
+      <RowLabels model={model} side={at} width={width} height={height} />
+      {at === "right" ? title : null}
+    </>
+  )
+}
+
+function useActiveCell(
+  model: HeatmapModel,
+  plotWidth: number,
+  plotHeight: number
+) {
+  const [hover, setHover] = useState<Hover | null>(null)
+  const [focus, setFocus] = useState<{
+    model: HeatmapModel
+    cell: HeatmapCell | null
+  } | null>(null)
+  const focused = focus !== null && focus.model === model ? focus.cell : null
+  const shown =
+    hover ??
+    (focused === null
+      ? null
+      : { ...focused, ...cellCenter(model, focused, plotWidth, plotHeight) })
+  return {
+    hover,
+    setHover,
+    focused,
+    setFocused: (cell: HeatmapCell | null) => setFocus({ model, cell }),
+    shown,
+  }
+}
+
 const HeatmapPanel: PanelRenderer = ({
   panel,
   frames,
@@ -386,11 +490,6 @@ const HeatmapPanel: PanelRenderer = ({
   exemplars,
 }) => {
   const { resolved: theme } = useTheme()
-  const [hover, setHover] = useState<Hover | null>(null)
-  const [focus, setFocus] = useState<{
-    model: HeatmapModel
-    cell: HeatmapCell | null
-  } | null>(null)
   const model = useMemo(
     () => heatmapModel(frames, fields, display, panel.queries),
     [frames, fields, display, panel.queries]
@@ -406,35 +505,19 @@ const HeatmapPanel: PanelRenderer = ({
   const legendShown = look.legend && model.max > 0
   const rows = model.rows.length
   const columns = model.xs.length
-  const labelWidth = labelColumnWidth(axis, model)
-  const titleWidth =
-    axis.side !== "hidden" && axis.label !== undefined ? axisTitleWidth : 0
-  const sideWidth = labelWidth + titleWidth
-  const leftWidth = axis.side === "left" ? sideWidth : 0
-  const rightWidth = axis.side === "right" ? sideWidth : 0
-  const plotWidth = width - 2 * padX - sideWidth
-  const plotHeight =
-    height - padTop - xAxisHeight - (legendShown ? legendHeight + legendGap : 0)
-  const points = useMemo(
-    () =>
-      exemplarStyle.shown
-        ? exemplarPoints(exemplars ?? [], [], [-Infinity, Infinity])
-        : [],
-    [exemplarStyle.shown, exemplars]
+  const { labelWidth, leftWidth, rightWidth, plotWidth, plotHeight } =
+    heatmapRoom(model, axis, legendShown, width, height)
+  const marks = useExemplarMarks(
+    model,
+    exemplarStyle.shown ? exemplars : undefined,
+    plotWidth,
+    plotHeight
   )
-  const marks = useMemo(
-    () =>
-      plotWidth > 0 && plotHeight > 0
-        ? exemplarMarks(model, points, plotWidth, plotHeight)
-        : [],
-    [model, points, plotWidth, plotHeight]
+  const { hover, setHover, focused, setFocused, shown } = useActiveCell(
+    model,
+    plotWidth,
+    plotHeight
   )
-  const focused = focus !== null && focus.model === model ? focus.cell : null
-  const shown =
-    hover ??
-    (focused === null
-      ? null
-      : { ...focused, ...cellCenter(model, focused, plotWidth, plotHeight) })
   const ready = rows > 0 && columns > 0 && plotWidth > 0 && plotHeight > 0
   const plotRef = useRef<HTMLDivElement>(null)
   const publish = useAnchorPublisher("heatmap")
@@ -467,22 +550,8 @@ const HeatmapPanel: PanelRenderer = ({
     const col = columnAt(model.xs, x)
     return col === null ? null : ((col + 0.5) * plotWidth) / columns
   })
-  const labels = (side: "left" | "right") => (
-    <>
-      {axis.label !== undefined && side === "left" ? (
-        <AxisTitle text={axis.label} side={side} height={plotHeight} />
-      ) : null}
-      <RowLabels
-        model={model}
-        side={side}
-        width={labelWidth}
-        height={plotHeight}
-      />
-      {axis.label !== undefined && side === "right" ? (
-        <AxisTitle text={axis.label} side={side} height={plotHeight} />
-      ) : null}
-    </>
-  )
+  const axisLabels = { model, axis, width: labelWidth, height: plotHeight }
+
   return (
     <div
       data-rows={rows}
@@ -494,7 +563,7 @@ const HeatmapPanel: PanelRenderer = ({
       {ready ? (
         <>
           <div className="flex">
-            {axis.side === "left" ? labels("left") : null}
+            <AxisLabels {...axisLabels} at="left" />
             <div
               ref={plotRef}
               className="relative"
@@ -511,24 +580,19 @@ const HeatmapPanel: PanelRenderer = ({
                 focused={focused}
                 onHover={setHover}
                 onCursorMove={move}
-                onFocusChange={(cell) => setFocus({ model, cell })}
+                onFocusChange={setFocused}
               />
               <CursorLine lineRef={lineRef} height={plotHeight} />
-              {marks.length > 0 ? (
-                <Exemplars
-                  marks={marks}
-                  color={exemplarStyle.color}
-                  width={plotWidth}
-                  height={plotHeight}
-                />
-              ) : null}
+              <Exemplars
+                marks={marks}
+                color={exemplarStyle.color}
+                width={plotWidth}
+                height={plotHeight}
+              />
               <div aria-live="polite" className="sr-only">
                 {focused === null ? "" : cellText(model, focused, format, zone)}
               </div>
-              {tooltip.mode !== "hidden" &&
-              shown &&
-              shown.row < rows &&
-              shown.col < columns ? (
+              {tooltip.mode !== "hidden" && isInside(shown, rows, columns) ? (
                 <Tooltip
                   model={model}
                   look={look}
@@ -542,7 +606,7 @@ const HeatmapPanel: PanelRenderer = ({
                 />
               ) : null}
             </div>
-            {axis.side === "right" ? labels("right") : null}
+            <AxisLabels {...axisLabels} at="right" />
           </div>
           <div style={{ marginLeft: leftWidth, marginRight: rightWidth }}>
             <TimeLabels xs={model.xs} width={plotWidth} zone={zone} />

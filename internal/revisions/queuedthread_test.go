@@ -17,6 +17,13 @@ func (w *world) endNext(t *testing.T) {
 	}
 }
 
+func (w *world) end(row Run) {
+	w.t.Helper()
+	if _, err := w.svc.End(w.t.Context(), row, Ending{Failure: FailureProviderError}); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
 func TestAQueuedTurnInAThreadWaitsForThatThreadAndStartsInIt(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -69,6 +76,45 @@ func TestAQueuedTurnInAThreadWaitsForThatThreadAndStartsInIt(t *testing.T) {
 	var left int
 	if err := w.d.SQLDB(t).QueryRowContext(t.Context(), `SELECT count(*) FROM messages WHERE conversation_id = $1 AND state = 'queued'`, chat).Scan(&left); err != nil || left != 0 {
 		t.Errorf("queued messages left = %d %v", left, err)
+	}
+}
+
+func TestARunInAThreadLeavesTheChatFree(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	first := w.start(ada, map[string]any{"prompt": "Why is checkout slow?"})
+	chat, root := first["chat_id"].(string), first["id"].(string)
+	path := "/chats/" + chat + "/queued-turn"
+	w.endNext(t)
+	inThread := w.start(ada, map[string]any{"prompt": "And payments?", "chat_id": chat, "thread_id": root})["id"]
+	if got := w.want(ada, http.MethodPut, path, map[string]any{"prompt": "x"}, http.StatusConflict); got["code"] != CodeNoActiveTurn {
+		t.Errorf("queueing in a chat with only a thread running = %v", got)
+	}
+
+	inChat := w.start(ada, map[string]any{"prompt": "What is an SLO?", "chat_id": chat})["id"]
+	second := w.start(ada, map[string]any{"prompt": "And carts?", "chat_id": chat, "thread_id": root})["id"]
+	held := map[any]Run{}
+	for range 2 {
+		claimed := w.claim(builtin)
+		held[claimed.Request.ID] = claimed.Row
+	}
+	if !held[inThread].ID.Valid || !held[inChat].ID.Valid {
+		t.Fatalf("claimed %v, want the thread's run and the chat's run side by side", held)
+	}
+	w.noClaim(builtin)
+
+	w.want(ada, http.MethodPut, path, map[string]any{"prompt": "Then this"}, http.StatusOK)
+	w.end(held[inChat.(string)])
+	if n, err := w.svc.StartDueQueuedTurns(t.Context()); err != nil || n != 1 {
+		t.Errorf("the chat's queued turn waited for a thread: started %d, %v", n, err)
+	}
+	if next := w.claim(builtin).Request.Prompt; next != "Then this" {
+		t.Errorf("claimed %q while the thread still ran its first turn", next)
+	}
+	w.end(held[inThread.(string)])
+	if next := w.claim(builtin).Request.ID; next != second {
+		t.Errorf("claimed %s after the thread's first turn ended, want its second", next)
 	}
 }
 

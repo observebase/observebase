@@ -3,8 +3,9 @@ SELECT EXISTS (
   SELECT 1 FROM conversations c
   LEFT JOIN agents oa ON c.owner_kind = 'agent' AND oa.id = c.owner_id AND NOT oa.builtin AND oa.service_account_id IS NOT NULL
   WHERE c.id = @chat_id AND c.visibility = 'private' AND (c.owner_kind = 'user' OR oa.id IS NOT NULL)
-    AND c.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive')
+    AND (c.agent_id IS NOT NULL AND c.owner_kind = 'user' AND c.owner_id = @user_id
+      OR c.archived_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'))
     AND (@reads_all::bool OR (c.owner_kind = 'user' AND c.owner_id = @user_id))
 )::bool;
 
@@ -14,7 +15,8 @@ SELECT EXISTS (
   JOIN conversations c ON c.id = r.conversation_id
   JOIN answers f ON f.run_id = r.id
   WHERE r.id = @agent_request_id AND c.id = @chat_id
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive')
+    AND (c.agent_id IS NOT NULL
+      OR NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'))
     AND (sqlc.narg('thread_id')::uuid IS NULL OR r.thread_id = sqlc.narg('thread_id')::uuid OR r.id = sqlc.narg('thread_id')::uuid)
     AND c.visibility = 'private' AND c.owner_kind = 'user' AND c.owner_id = @user_id
     AND r.requested_by_kind = 'user' AND r.requested_by_id = @user_id

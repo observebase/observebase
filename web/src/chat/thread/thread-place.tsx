@@ -25,6 +25,7 @@ type PlaceLinkProps = {
   className?: string | undefined
   "aria-label"?: string | undefined
   title?: string | undefined
+  onClick?: (() => void) | undefined
   children: ReactNode
 }
 

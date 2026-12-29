@@ -131,6 +131,7 @@ function chatDetail(visibility: "private" | "shared") {
       observation_id: null,
       read_only: false,
       queued_turn: null,
+      threads: { total: 1, running: 0, open: 1, resolved: 0 },
     }),
     turns: [],
   })

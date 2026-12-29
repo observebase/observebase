@@ -262,6 +262,7 @@ var writeTargets = map[string]func(json.RawMessage) []Target{
 	nameReact:                reactedMessage,
 	nameUnreact:              reactedMessage,
 	nameProposeAction:        newObject,
+	nameStartThreads:         newObject,
 }
 
 var userStateWrites = map[string]bool{
@@ -331,7 +332,7 @@ func writeScopeViolation(tool string, run Run, scope WriteScope, targets []Targe
 		return scopeRefusal(tool, fmt.Sprintf("this run already created %d objects, the most it may track", MaxCreatedIDs))
 	case user && !run.Chat():
 		return scopeRefusal(tool, "it changes the requester's own pins, inbox or run list, which only a chat run may do")
-	case !user && !IsReaction(tool) && tool != nameProposeAction && run.privateAsk():
+	case !user && !IsReaction(tool) && tool != nameProposeAction && tool != nameStartThreads && run.privateAsk():
 		return scopeRefusal(tool, "a private ask writes nothing shared; ask in a thread on the page, or do it on the page")
 	}
 	for _, target := range targets {

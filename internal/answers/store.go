@@ -128,6 +128,7 @@ func (s *store) insert(ctx context.Context, by actor.Actor, in SaveInput, conclu
 			Coverage:           parts.coverage,
 			Hypotheses:         parts.hypotheses,
 			Existing:           parts.existing,
+			ThreadIds:          in.Threads,
 		})
 		if err != nil {
 			return err
@@ -157,6 +158,28 @@ func (s *store) insert(ctx context.Context, by actor.Actor, in SaveInput, conclu
 	}
 	f, err := s.get(ctx, row.AnswerID)
 	return f, false, err
+}
+
+func (s *store) checkThreads(ctx context.Context, run pgtype.UUID, threads []pgtype.UUID) error {
+	if len(threads) == 0 {
+		return nil
+	}
+	found, err := s.db.Queries().CountThreadsInChatOfRun(ctx, dbsqlc.CountThreadsInChatOfRunParams{RunID: run, ThreadIds: threads})
+	if err != nil {
+		return fmt.Errorf("read the threads an answer used: %w", err)
+	}
+	if int(found) != len(threads) {
+		return ErrThreadNotInChat
+	}
+	return nil
+}
+
+func threadsOf(ids []pgtype.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
 }
 
 func holdSaved(q *dbsqlc.Queries, hold hold, row dbsqlc.InsertFindingRow) error {
@@ -328,6 +351,7 @@ func answerOf(r dbsqlc.Answer, observationFolder pgtype.UUID, requestTo pgtype.T
 		Coverage:        coverageOf(r.Coverage),
 		Windows:         windowsOf(r.EvidenceWindows),
 		Existing:        existingOf(r.Existing),
+		Threads:         threadsOf(r.ThreadIds),
 		Actor: actor.FromColumns(actor.Columns{
 			Kind: r.CreatedByKind, ID: r.CreatedByID, Name: r.CreatedByName,
 			Origin: r.Origin, Client: r.OriginClient, RunID: r.RunID,

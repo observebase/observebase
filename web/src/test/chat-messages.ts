@@ -24,6 +24,8 @@ export function chatMessage(patch: Partially<ChatMessage> = {}): ChatMessage {
     context: [],
     run: null,
     thread: null,
+    threads: [],
+    result: null,
     reactions: [],
     ...patch,
   })

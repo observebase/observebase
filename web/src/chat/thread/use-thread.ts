@@ -5,9 +5,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { toast } from "sonner"
 
 import { api } from "@/api/client"
-import { ApiError, unwrap } from "@/api/errors"
+import { ApiError, problemText, unwrap } from "@/api/errors"
 import { chatKeys } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
 import { noCursor } from "@/lib/paging"
@@ -21,6 +22,7 @@ import {
   usePollNewestPage,
 } from "../chat-messages"
 import { isMissing, useChat } from "../chats-queries"
+import { openerOf, withThreadState } from "../started-threads"
 import { useChatPollMs } from "../use-chat-events"
 import {
   answeredRun,
@@ -114,7 +116,10 @@ export function repliesUnreadable(replies: {
 
 export function useThread(chatId: string, threadId: string) {
   const messages = useChatMessages(chatId)
-  const root = messages.messages.find((message) => message.id === threadId)
+  const listed = messages.messages.find((message) => message.id === threadId)
+  const opener =
+    listed === undefined ? openerOf(messages.messages, threadId) : undefined
+  const root = listed ?? opener
   useLoadUntil(messages.query, root !== undefined)
   const runId = root?.thread?.digest?.run?.id ?? root?.run?.id ?? null
   const request = useQuery({
@@ -192,7 +197,14 @@ export function useThread(chatId: string, threadId: string) {
   return {
     query: messages.query,
     readOnly: messages.readOnly,
-    root,
+    root:
+      opener === undefined
+        ? root
+        : withThreadState(opener, {
+            replies: chatPostedTotal,
+            queued: chat.data?.chat.queued_turn ?? null,
+            question: request?.question ?? null,
+          }),
     runId,
     cardId,
     request,
@@ -222,13 +234,8 @@ export function useSetThreadResolved(chatId: string, threadId: string) {
             params: { path: { id: threadId } },
           })
       ).then(unwrap),
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: chatKeys.messages(chatId),
-      })
-      void queryClient.invalidateQueries({
-        queryKey: chatKeys.thread(chatId, threadId),
-      })
-    },
+    onError: (error) => toast.error(problemText(error)),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: chatKeys.detail(chatId) }),
   })
 }

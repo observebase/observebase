@@ -13,7 +13,6 @@ import (
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
-	"github.com/observebase/observebase/internal/events"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/llm/catalogue"
@@ -291,80 +290,6 @@ func (s *Service) controlledRow(ctx context.Context, id pgtype.UUID, by auth.Pri
 	return row, nil
 }
 
-func canceledOrFinished(row Run) (Run, error) {
-	if State(row.State) == StateCanceled || State(row.State) == StateCanceling {
-		return row, nil
-	}
-	return Run{}, ErrRequestFinished
-}
-
-func (s *Service) Cancel(ctx context.Context, id pgtype.UUID, by auth.Principal) (Run, error) {
-	row, err := s.controlledRow(ctx, id, by, ActionCancel)
-	if err != nil {
-		return Run{}, err
-	}
-	if !slices.Contains(allowedActions(factsOf(row, buildState{}, by, false, true)), ActionCancel) {
-		return s.canceledOrRefused(ctx, row, by)
-	}
-	requesterID, err := db.ParseUUID(by.ID)
-	if err != nil {
-		return Run{}, fmt.Errorf("requester id: %w", err)
-	}
-	var out Run
-	var endedWithNoWorker bool
-	err = s.db.InTxWithSavepoints(ctx, func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
-		locked, err := q.LockRunToCancel(ctx, dbsqlc.LockRunToCancelParams{ID: row.ID, FromStates: RunMachine.From(ActionCancel)})
-		if errors.Is(err, pgx.ErrNoRows) {
-			current, err := LoadRun(ctx, q, row.ID)
-			if err != nil {
-				return fmt.Errorf("get agent request: %w", err)
-			}
-			out, err = canceledOrFinished(current)
-			return err
-		}
-		if err != nil {
-			return fmt.Errorf("cancel agent request: %w", err)
-		}
-		if err := q.RequestRunCancel(ctx, dbsqlc.RequestRunCancelParams{
-			ID: row.ID, ByKind: string(by.Kind), ByID: requesterID, ByName: by.Name, FirstRequest: locked.FirstRequest, Finishes: locked.Finishes,
-		}); err != nil {
-			return fmt.Errorf("cancel agent request: %w", err)
-		}
-		if !locked.Finishes {
-			out, err = askedToStop(ctx, q, row.ID)
-			return err
-		}
-		ended, err := endRuns(ctx, q, []pgtype.UUID{row.ID}, StateCanceled, CanceledMessage, FailureCanceled, nil)
-		if err != nil {
-			return err
-		}
-		out = ended[0]
-		if out.State == locked.PriorState {
-			return nil
-		}
-		endedWithNoWorker = endedHeldByNoWorker(locked.PriorState, out)
-		return s.recordEnded(ctx, q, savepoint, out, ActionCancel)
-	})
-	if errors.Is(err, ErrRequestFinished) {
-		return Run{}, s.refusalNow(ctx, row.ID, by, ActionCancel, "")
-	}
-	if err != nil {
-		return Run{}, err
-	}
-	if endedWithNoWorker && s.heldTasks != nil {
-		s.heldTasks.CancelHeldTask(ctx, out)
-	}
-	return out, nil
-}
-
-func askedToStop(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID) (Run, error) {
-	run, err := LoadRun(ctx, q, id)
-	if err != nil {
-		return Run{}, err
-	}
-	return run, events.NotifyRunChanged(ctx, q, run.ID.String())
-}
-
 func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principal) (Run, error) {
 	row, err := s.controlledRow(ctx, id, by, ActionConclude)
 	if err != nil {
@@ -400,14 +325,6 @@ func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principa
 		return Run{}, fmt.Errorf("ask agent request to conclude: %w", err)
 	}
 	return concluding, nil
-}
-
-func (s *Service) canceledOrRefused(ctx context.Context, row Run, by auth.Principal) (Run, error) {
-	out, err := canceledOrFinished(row)
-	if err != nil {
-		return Run{}, s.refusalNow(ctx, row.ID, by, ActionCancel, "")
-	}
-	return out, nil
 }
 
 func (s *Service) Continue(ctx context.Context, id pgtype.UUID, by auth.Principal, note string) (Run, error) {

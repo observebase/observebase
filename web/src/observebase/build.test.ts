@@ -347,6 +347,14 @@ describe("conversation helpers", () => {
     expect(runningOwnTurnId([queued, waiting], "u1")).toBe("1")
   })
 
+  it("does not hold the chat for a run that works in a thread", () => {
+    const main = { id: "1", status: "running", requested_by: { id: "u1" } }
+    const thread = { ...main, id: "2", thread_id: "t1" }
+    expect(holdsChat({ ...main, thread_id: null })).toBe(true)
+    expect(holdsChat(thread)).toBe(false)
+    expect(runningOwnTurnId([main, thread], "u1")).toBe("1")
+  })
+
   it("picks the latest turn by time, then id", () => {
     const turn = (id: string, created_at: string) => ({
       id,

@@ -311,11 +311,13 @@ export function useSetThreadStatus(target: string) {
       )
         .then(unwrap)
         .then((body) => body.thread),
-    onSuccess: (thread) =>
+    onSuccess: (thread) => {
+      if (!("target" in thread)) return
       queryClient.setQueryData<InfiniteData<ThreadPage, string | undefined>>(
         key,
         (data) => mapThread(data, thread.id, () => thread)
-      ),
+      )
+    },
     onError: () => toast.error("Could not update the thread"),
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   })

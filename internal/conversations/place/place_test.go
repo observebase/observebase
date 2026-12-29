@@ -28,9 +28,9 @@ func TestFor(t *testing.T) {
 			want: Place{},
 		},
 		{
-			name: "an investigation in a private chat answers inline",
+			name: "an investigation in a private chat answers in a new thread",
 			req:  Request{Kind: KindInvestigate, Intent: IntentAsk, Origin: OriginUser, Visibility: Private, ChatID: "c", MessageID: "m"},
-			want: Place{},
+			want: Place{Root: "m"},
 		},
 		{
 			name: "build answers in a new thread rooted at the message",
@@ -38,14 +38,14 @@ func TestFor(t *testing.T) {
 			want: Place{Root: "m"},
 		},
 		{
-			name: "a revise in a private chat answers inline",
+			name: "a revise in a private chat answers in a new thread",
 			req:  Request{Kind: KindRevise, Intent: IntentAsk, Origin: OriginUser, Visibility: Private, ChatID: "c", MessageID: "m"},
-			want: Place{},
+			want: Place{Root: "m"},
 		},
 		{
-			name: "an apply in a private chat answers inline",
+			name: "an apply in a private chat answers in a new thread",
 			req:  Request{Kind: KindAsk, Intent: IntentApply, Origin: OriginUser, Visibility: Private, ChatID: "c", MessageID: "m"},
-			want: Place{},
+			want: Place{Root: "m"},
 		},
 		{
 			name: "a mention in a shared chat answers in a new thread",
@@ -58,14 +58,14 @@ func TestFor(t *testing.T) {
 			want: Place{},
 		},
 		{
-			name: "a mention in a private chat that investigates answers inline",
+			name: "a mention in a private chat that investigates answers in a new thread",
 			req:  Request{Kind: KindInvestigate, Intent: IntentAsk, Origin: OriginMention, Visibility: Private, ChatID: "c", MessageID: "m"},
-			want: Place{},
+			want: Place{Root: "m"},
 		},
 		{
-			name: "a mention in a private chat that applies answers inline",
+			name: "a mention in a private chat that applies answers in a new thread",
 			req:  Request{Kind: KindAsk, Intent: IntentApply, Origin: OriginMention, Visibility: Private, ChatID: "c", MessageID: "m"},
-			want: Place{},
+			want: Place{Root: "m"},
 		},
 		{
 			name: "a mention written in a thread answers in that thread",
@@ -138,9 +138,9 @@ func TestFor(t *testing.T) {
 			wantErr: ErrNoRule,
 		},
 		{
-			name: "a private mention that builds answers inline",
-			req:  Request{Kind: KindBuild, Intent: IntentAsk, Origin: OriginMention, Visibility: Private, ChatID: "c"},
-			want: Place{},
+			name: "a build in a private chat answers in a new thread",
+			req:  Request{Kind: KindBuild, Intent: IntentAsk, Origin: OriginUser, Visibility: Private, ChatID: "c", MessageID: "m"},
+			want: Place{Root: "m"},
 		},
 		{
 			name: "an investigation in a shared chat answers in a new thread",

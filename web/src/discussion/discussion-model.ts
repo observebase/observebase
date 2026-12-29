@@ -111,6 +111,10 @@ function byTime(a: DiscussionEntry, b: DiscussionEntry): number {
   return a.key.localeCompare(b.key)
 }
 
+export function openingLine(markdown: string): string {
+  return markdown.trim().split("\n", 1)[0] ?? ""
+}
+
 export function quotedText(excerpt: string): string {
   return mentionSegments(excerpt)
     .map((segment) =>

@@ -136,7 +136,10 @@ function digestLine(d: Digest): string {
   const title = d.title === "" ? "" : ` - ${d.title}`
   const cause =
     d.leading_cause === "" ? "" : ` - leading cause: ${d.leading_cause}`
-  return `- ${d.text}${status === "" ? "" : ` [${status}]`}${title}${cause} (thread ${d.thread_id})`
+  const result = d.first_line ? ` - result: ${d.first_line}` : ""
+  const step = d.step ? ` - latest step: ${d.step}` : ""
+  const run = d.run_id ? `, run ${d.run_id}` : ""
+  return `- ${d.text}${status === "" ? "" : ` [${status}]`}${title}${cause}${result}${step} (thread ${d.thread_id}${run})`
 }
 
 export function chatText(c: Layers["chat"], leftOut: number): string {

@@ -26,6 +26,7 @@ import {
   messagesRoute,
   request,
   root,
+  routes,
   sharedRoutes,
 } from "@/test/thread-fixtures"
 
@@ -302,7 +303,7 @@ describe("ActivityCard", () => {
     const title = "payment timed out after its 13:40 deploy"
     const line = { name: `Open thread: ${title}` }
 
-    function serveThread() {
+    function serveThread(chat = sharedRoutes(request())) {
       const question = {
         id: "m1",
         thread_id: "m1",
@@ -334,7 +335,7 @@ describe("ActivityCard", () => {
         can_comment: true,
       }
       serveApi({
-        ...sharedRoutes(request()),
+        ...chat,
         "GET /chats/c1/messages": ({ url }: Request) =>
           messagesRoute(() => root())({ search: new URL(url).searchParams }),
         "GET /dashboards/d1": envelope,
@@ -445,6 +446,38 @@ describe("ActivityCard", () => {
       ).toBeVisible()
       expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible()
     })
+
+    it.each([1200, 1440])(
+      "lists the threads of the chat and comes back to the list, %i px wide",
+      async (width) => {
+        vi.stubGlobal("innerWidth", width)
+        serveThread(routes(request()))
+        const { user } = renderCard("/d/d1?tab=chat&chat=c1", { view: "chat" })
+        await user.click(
+          await screen.findByRole("button", { name: "Threads, 1 not resolved" })
+        )
+        const heading = await screen.findByRole("heading", { name: "Threads" })
+        await waitFor(() => expect(heading).toHaveFocus())
+        const pane = screen.getByRole("complementary", { name: "Threads" })
+        await user.click(
+          await within(pane).findByRole("link", { name: new RegExp(title) })
+        )
+        await screen.findByRole("heading", { level: 2, name: title })
+        await user.click(
+          screen.getByRole("button", { name: "Back to threads" })
+        )
+        expect(
+          await screen.findByRole("heading", { name: "Threads" })
+        ).toBeVisible()
+        await user.click(
+          screen.getByRole("button", { name: /^(Close threads|Back to chat)$/ })
+        )
+        expect(screen.queryByRole("heading", { name: "Threads" })).toBeNull()
+        expect(
+          await screen.findByRole("region", { name: "Conversation" })
+        ).toBeVisible()
+      }
+    )
 
     it("fills the screen on a phone", async () => {
       vi.stubGlobal("innerWidth", 390)

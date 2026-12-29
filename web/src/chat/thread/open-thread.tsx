@@ -11,20 +11,21 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 
-import { useDockFocus } from "@/components/dock/dock-focus"
+import { announcePaneOpening, useDockFocus } from "@/components/dock/dock-focus"
 import { DockPanel } from "@/components/dock/dock-panel"
 import type { ObservebaseRequest } from "@/observebase/queries"
 import { PanelHostContext } from "@/shell/side-panel"
 import { useSidebarStore } from "@/shell/sidebar-store"
 
 import { threadLineOf } from "./thread-line-element"
+import { closeThreadList, useIsThreadListOpen } from "./thread-list-store"
 import type { ThreadPlace } from "./thread-place"
 import type { ThreadPlacement } from "./thread-placement"
 import { ThreadView, type PanelToggle } from "./thread-view"
 
 const initialWidth = 400
 
-function useFoldSidebar(folds: boolean) {
+export function useFoldSidebar(folds: boolean) {
   const setFolded = useSidebarStore((state) => state.setFoldedForPanels)
   useLayoutEffect(() => {
     if (!folds) return
@@ -86,24 +87,44 @@ export function OpenThread({
   const dockHeading = useRef<HTMLHeadingElement>(null)
   const pane = useRef<HTMLElement>(null)
   const beside = at === "beside"
+  const listed = useIsThreadListOpen()
+  const backLabel = listed ? "Back to threads" : undefined
   useFoldSidebar(foldsSidebar)
   const line = useCallback(() => threadLineOf(threadId), [threadId])
   const { close } = useDockFocus({
     pane,
     heading: dockHeading,
     opener: line,
-    onClose,
+    onClose: useCallback(() => {
+      closeThreadList()
+      onClose()
+    }, [onClose]),
     active: beside,
     modeKey: threadId,
   })
   const header = beside
-    ? { headingId: dockHeadingId, headingRef: dockHeading, onClose: close }
+    ? {
+        headingId: dockHeadingId,
+        headingRef: dockHeading,
+        onClose: close,
+        ...(backLabel === undefined
+          ? {}
+          : {
+              back: {
+                label: backLabel,
+                onBack: () => {
+                  announcePaneOpening()
+                  onClose()
+                },
+              },
+            }),
+      }
     : card === undefined
       ? {}
       : {
           headingId: card.headingId,
           headingRef: card.headingRef,
-          back: card.back,
+          back: { ...card.back, label: backLabel ?? card.back.label },
         }
   return (
     <>
@@ -122,6 +143,7 @@ export function OpenThread({
           key={threadId}
           {...view}
           {...header}
+          backLabel={backLabel}
           placement={
             beside || card !== undefined
               ? "pane"

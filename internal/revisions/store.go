@@ -47,6 +47,7 @@ type newRun struct {
 	input      Input
 	clientID   pgtype.UUID
 	conclude   bool
+	started    *startedThread
 }
 
 func askKind(investigation bool) string {
@@ -133,6 +134,7 @@ func insertRun(ctx context.Context, q *dbsqlc.Queries, p newRun) (Run, error) {
 		DashboardID:          p.dashboard,
 		AppliesRunID:         p.appliesRun,
 		ContinuesID:          p.continues,
+		ParentID:             p.started.parentID(),
 		RerunOf:              rerun,
 		Model:                p.model,
 		Effort:               p.effort,
@@ -147,13 +149,13 @@ func insertRun(ctx context.Context, q *dbsqlc.Queries, p newRun) (Run, error) {
 }
 
 func insertChatTurn(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, p newRun, requesterID pgtype.UUID) (pgtype.UUID, error) {
-	refs := []byte("{}")
-	if len(p.input.Context) > 0 {
-		encoded, err := json.Marshal(map[string]json.RawMessage{"objects": p.input.Context})
-		if err != nil {
-			return pgtype.UUID{}, fmt.Errorf("encode chat turn references: %w", err)
-		}
-		refs = encoded
+	refs, err := chatTurnRefs(p)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	author := dbsqlc.InsertChatTurnMessageParams{AuthorKind: string(p.by.Kind), AuthorID: requesterID, AuthorName: p.by.Name, AuthorEmail: pgtype.Text{String: p.by.Email, Valid: p.by.Email != ""}}
+	if p.started != nil {
+		author = p.started.author()
 	}
 	var client pgtype.Text
 	if p.clientID.Valid {
@@ -162,10 +164,10 @@ func insertChatTurn(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, p ne
 	message, err := q.InsertChatTurnMessage(ctx, dbsqlc.InsertChatTurnMessageParams{
 		ID:             id,
 		ConversationID: p.chat,
-		AuthorKind:     string(p.by.Kind),
-		AuthorID:       requesterID,
-		AuthorName:     p.by.Name,
-		AuthorEmail:    pgtype.Text{String: p.by.Email, Valid: p.by.Email != ""},
+		AuthorKind:     author.AuthorKind,
+		AuthorID:       author.AuthorID,
+		AuthorName:     author.AuthorName,
+		AuthorEmail:    author.AuthorEmail,
 		Origin:         p.input.Origin,
 		OriginClient:   p.input.OriginClient,
 		Body:           p.input.Prompt,
@@ -176,6 +178,21 @@ func insertChatTurn(ctx context.Context, q *dbsqlc.Queries, id pgtype.UUID, p ne
 		return pgtype.UUID{}, clientIDTaken(err, p.clientID, "record the chat turn")
 	}
 	return message, nil
+}
+
+func chatTurnRefs(p newRun) ([]byte, error) {
+	refs := map[string]any{}
+	if len(p.input.Context) > 0 {
+		refs["objects"] = json.RawMessage(p.input.Context)
+	}
+	if p.started != nil {
+		refs["started"] = p.started.refs()
+	}
+	encoded, err := json.Marshal(refs)
+	if err != nil {
+		return nil, fmt.Errorf("encode chat turn references: %w", err)
+	}
+	return encoded, nil
 }
 
 func agentOfRun(ctx context.Context, q *dbsqlc.Queries, assignee Assignee, input Input) (pgtype.UUID, error) {
@@ -223,7 +240,7 @@ func requestInput(ctx context.Context, prompt string) Input {
 	originKind, originClient := origin.From(ctx).Columns()
 	return Input{
 		Prompt: prompt, Origin: originKind, OriginClient: originClient,
-		TimeZone: timeZoneColumn(ctx), AsOf: asOfColumn(ctx), Scope: scopeColumn(ctx), Context: contextColumn(ctx), AgentID: pickedAgentOf(ctx), KindOpen: kindOpen(ctx) && !pickedAgentOf(ctx).Valid,
+		TimeZone: timeZoneColumn(ctx), AsOf: asOfColumn(ctx), Scope: scopeColumn(ctx), Context: contextColumn(ctx), AgentID: pickedAgentOf(ctx), KindOpen: kindOpen(ctx),
 	}
 }
 

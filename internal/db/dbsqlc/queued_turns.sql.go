@@ -38,7 +38,7 @@ const claimDueChatQueuedTurns = `-- name: ClaimDueChatQueuedTurns :many
 WITH due AS (
   SELECT d.id FROM messages d
   WHERE d.state = 'queued'
-    AND (d.due_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = d.conversation_id AND (d.thread_id IS NULL OR r.thread_id = d.thread_id OR r.id = d.thread_id) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r)))
+    AND (d.due_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = d.conversation_id AND (r.thread_id IS NOT DISTINCT FROM d.thread_id OR r.id = d.thread_id) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r)))
     AND (d.starting_until IS NULL OR d.starting_until < clock_timestamp())
   ORDER BY d.created_at, d.conversation_id
   LIMIT $2
@@ -129,15 +129,17 @@ func (q *Queries) GetChatOfQueuedTurn(ctx context.Context, id pgtype.UUID) (GetC
 
 const getOwnChatForQueue = `-- name: GetOwnChatForQueue :one
 SELECT c.id, c.dashboard_id, c.observation_id,
-  EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = c.id AND ($1::uuid IS NULL OR r.thread_id = $1::uuid OR r.id = $1::uuid) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r)) AS active
+  EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = c.id AND (r.thread_id IS NOT DISTINCT FROM $1::uuid OR r.id = $1::uuid) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r)) AS active,
+  (c.archived_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'))::boolean AS archived
 FROM conversations c
 WHERE c.id = $2 AND c.visibility = 'private' AND CASE $3::text
     WHEN 'user' THEN c.owner_kind = 'user' AND c.owner_id = $4
     WHEN 'service_account' THEN c.owner_kind = 'agent' AND c.owner_id = (SELECT oa.id FROM agents oa WHERE oa.service_account_id = $4 AND NOT oa.builtin)
     ELSE false
   END
-  AND c.archived_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive')
+  AND (c.agent_id IS NOT NULL OR c.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'))
 `
 
 type GetOwnChatForQueueParams struct {
@@ -152,6 +154,7 @@ type GetOwnChatForQueueRow struct {
 	DashboardID   pgtype.UUID
 	ObservationID pgtype.UUID
 	Active        bool
+	Archived      bool
 }
 
 func (q *Queries) GetOwnChatForQueue(ctx context.Context, arg GetOwnChatForQueueParams) (GetOwnChatForQueueRow, error) {
@@ -167,6 +170,7 @@ func (q *Queries) GetOwnChatForQueue(ctx context.Context, arg GetOwnChatForQueue
 		&i.DashboardID,
 		&i.ObservationID,
 		&i.Active,
+		&i.Archived,
 	)
 	return i, err
 }
@@ -249,7 +253,7 @@ func (q *Queries) InsertRefusedChatTurn(ctx context.Context, arg InsertRefusedCh
 const markChatQueuedTurnDue = `-- name: MarkChatQueuedTurnDue :execrows
 UPDATE messages m SET due_at = clock_timestamp()
 WHERE m.conversation_id = $1 AND m.state = 'queued' AND m.thread_id IS NOT DISTINCT FROM $2::uuid AND m.due_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = m.conversation_id AND (m.thread_id IS NULL OR r.thread_id = m.thread_id OR r.id = m.thread_id) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r))
+  AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = m.conversation_id AND (r.thread_id IS NOT DISTINCT FROM m.thread_id OR r.id = m.thread_id) AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r))
 `
 
 type MarkChatQueuedTurnDueParams struct {

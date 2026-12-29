@@ -7,9 +7,17 @@ import {
 import { createPortal } from "react-dom"
 
 import { ThreadSlot } from "@/chat/thread/open-thread"
+import { closeThreadList } from "@/chat/thread/thread-list-store"
 import { DockHeader } from "@/components/dock/dock-header"
 import { DockPanel } from "@/components/dock/dock-panel"
 import { PanelHostContext } from "@/shell/side-panel"
+
+import {
+  DiscussionThreads,
+  DiscussionThreadsButton,
+  useDiscussionList,
+  type DiscussionList,
+} from "./discussion-list"
 
 const discussionWidth = 440
 
@@ -27,6 +35,7 @@ export function DiscussionPanel({
   headingId,
   headingRef,
   thread,
+  list,
   onClose,
   children,
 }: {
@@ -35,40 +44,58 @@ export function DiscussionPanel({
   headingId: string
   headingRef: RefObject<HTMLHeadingElement | null>
   thread: { home: HTMLElement; fillsScreen: boolean; onBack: () => void } | null
+  list: DiscussionList
   onClose: () => void
   children: ReactNode
 }) {
   const host = useContext(PanelHostContext)
+  const { inPanel, isBeside } = useDiscussionList(list, headingRef)
   if (host === null) return null
   return createPortal(
-    <DockPanel
-      panelKey="observation-discussion"
-      labelledBy={headingId}
-      size={{
-        kind: "observation-discussion",
-        name: "the discussion",
-        initial: discussionWidth,
-      }}
-      stacked={thread?.fillsScreen === true ? "screen" : "container"}
-      hidden={hidden}
-      onKeyDown={closeOnEscape(thread?.onBack ?? onClose)}
-    >
-      {thread === null ? (
-        <>
-          <DockHeader
-            headingId={headingId}
-            headingRef={headingRef}
-            title="Discussion"
-            description={isPrivate ? "Only you" : "Everyone with access"}
-            onClose={onClose}
-            closeLabel="Close the discussion"
+    <>
+      <DockPanel
+        panelKey="observation-discussion"
+        labelledBy={headingId}
+        size={{
+          kind: "observation-discussion",
+          name: "the discussion",
+          initial: discussionWidth,
+        }}
+        stacked={
+          thread?.fillsScreen === true ||
+          (inPanel && list.placement.at === "phone")
+            ? "screen"
+            : "container"
+        }
+        hidden={hidden}
+        onKeyDown={closeOnEscape(
+          inPanel ? closeThreadList : (thread?.onBack ?? onClose)
+        )}
+      >
+        {inPanel ? (
+          <DiscussionThreads
+            list={list}
+            panelHeading={{ headingId, headingRef }}
           />
-          {children}
-        </>
-      ) : (
-        <ThreadSlot home={thread.home} />
-      )}
-    </DockPanel>,
+        ) : thread === null ? (
+          <>
+            <DockHeader
+              headingId={headingId}
+              headingRef={headingRef}
+              title="Discussion"
+              description={isPrivate ? "Only you" : "Everyone with access"}
+              controls={<DiscussionThreadsButton list={list} />}
+              onClose={onClose}
+              closeLabel="Close the discussion"
+            />
+            {children}
+          </>
+        ) : (
+          <ThreadSlot home={thread.home} />
+        )}
+      </DockPanel>
+      {isBeside ? <DiscussionThreads list={list} /> : null}
+    </>,
     host
   )
 }

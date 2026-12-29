@@ -309,9 +309,6 @@ web/package.json:
   eslint-plugin-react-hooks:
     used_for: Rules of hooks in ESLint.
     kept_because: React's own lint rules.
-  eslint-plugin-react-refresh:
-    used_for: Keeps modules safe for fast refresh.
-    kept_because: Dev only.
   globals:
     used_for: Browser and Node globals for ESLint.
     kept_because: Dev only.
@@ -333,6 +330,9 @@ web/package.json:
   prettier-plugin-tailwindcss:
     used_for: Sorts Tailwind classes in Prettier, including inside cn and cva calls.
     kept_because: Dev only.
+  react-doctor:
+    used_for: React checks for correctness, accessibility and performance in make lint-web.
+    kept_because: ESLint and knip do not cover these rules; dev only.
   tailwindcss:
     used_for: The styling system.
     kept_because: Every component is styled with it.

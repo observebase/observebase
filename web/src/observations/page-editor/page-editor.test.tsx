@@ -19,6 +19,7 @@ import {
   type SentRequest,
 } from "@/test/signed-in"
 
+import type { AgentEdit } from "../margin/agent-edits"
 import { observationQuery, type Block } from "../queries"
 import { findRow } from "./page-commands"
 import PageEditor from "./page-editor"
@@ -83,6 +84,7 @@ function server(
       permissions: { comment: true, edit: true, manage: false, create: true },
     })
   const api = fakeApi({
+    "GET /auth/session": { authenticated: true, principal: editorPrincipal },
     "GET /observations/o1": envelope,
     "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
     "GET /threads/mentionable": {
@@ -139,6 +141,8 @@ function server(
 }
 
 const onAsk = vi.fn()
+const noSuggested = new Map()
+const noEdits: readonly AgentEdit[] = []
 
 function Page() {
   const { data } = useQuery(observationQuery("o1"))
@@ -151,6 +155,10 @@ function Page() {
         <PageEditor
           observation={data.observation}
           canComment
+          onlyYou={false}
+          suggestions={noSuggested}
+          edits={noEdits}
+          onSuggest={vi.fn()}
           threads={new Map()}
           highlightedBlockId={null}
           onOpenThread={vi.fn()}
@@ -173,7 +181,7 @@ async function open() {
       <Toaster />
       <Page />
     </>,
-    { url: "/o/o1" }
+    { url: "/o/o1", asksSession: true }
   )
   const field = await screen.findByRole("textbox", { name: "Page" })
   const { editor } = field as HTMLElement & { editor: Editor }

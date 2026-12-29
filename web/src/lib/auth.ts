@@ -90,8 +90,18 @@ let cachedSession: Promise<Session> | undefined
 let generation = 0
 let state = unknownSession
 
+const watchers = new Set<() => void>()
+
 function move(event: SessionEvent) {
   state = reduceSession(state, event)
+  for (const watcher of watchers) watcher()
+}
+
+export function watchSession(watcher: () => void): () => void {
+  watchers.add(watcher)
+  return () => {
+    watchers.delete(watcher)
+  }
 }
 
 export function signedInPrincipalId(): string | undefined {

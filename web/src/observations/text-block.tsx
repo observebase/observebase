@@ -4,13 +4,12 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AnswerMarkdown } from "@/answers/answer-markdown"
 
+import { markdownIn } from "./block-text"
 import { foldAnswer } from "./blocks/answer-fold"
+import { BlockWords } from "./block-words"
 import type { Block } from "./queries"
+import { useSuggesting } from "./suggesting"
 import { TextCanvas } from "./text-canvas"
-
-function markdownOf(block: Block): string {
-  return typeof block.body.markdown === "string" ? block.body.markdown : ""
-}
 
 function FoldedAnswer({
   opening,
@@ -48,8 +47,14 @@ function FoldedAnswer({
 }
 
 function Answer({ block }: { block: Block }) {
-  const markdown = markdownOf(block)
+  const markdown = markdownIn(block.body)
   const agent = block.agent_text
+  const suggestion = useSuggesting().shown.get(block.id)
+  if (suggestion !== undefined) {
+    return (
+      <BlockWords markdown={markdown} agent={agent} suggestion={suggestion} />
+    )
+  }
   const fold = block.run_id === null ? null : foldAnswer(markdown)
   if (fold === null) return <AnswerMarkdown markdown={markdown} agent={agent} />
   return <FoldedAnswer opening={fold.opening} rest={fold.rest} agent={agent} />
@@ -63,7 +68,7 @@ export function TextBlock({
   onCanvas?: boolean
 }) {
   return onCanvas ? (
-    <TextCanvas block={block} markdown={markdownOf(block)} />
+    <TextCanvas block={block} markdown={markdownIn(block.body)} />
   ) : (
     <Answer block={block} />
   )

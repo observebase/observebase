@@ -1,10 +1,12 @@
-import { useEffect, useMemo, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
   LayoutDashboardIcon,
   MessageSquarePlusIcon,
   MoreHorizontalIcon,
+  PencilIcon,
   SnowflakeIcon,
+  Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -20,6 +22,8 @@ import {
 import { openKeyDraft } from "@/dashboards/canvas-tools"
 import type { MenuItem } from "@/dashboards/panel-menu"
 import { dashboardLink } from "@/lib/links"
+import { guardLoad } from "@/panels/renderer-load"
+import { cn } from "@/lib/utils"
 import { isRowPanel } from "@/spec"
 
 import { panelBlockBody } from "./blocks/block-data"
@@ -35,8 +39,11 @@ import {
   spanClass,
 } from "./block-rows"
 import { BlockThreadMarker } from "./block-thread-marker"
+import { blockWriteProblem } from "./errors"
 import { FindingHeader, headerBlocks } from "./finding-header"
 import { makeDashboardProblem } from "./make-dashboard-problem"
+import { suggestionKey } from "./margin/margin-notes"
+import { useMarginStore } from "./margin/margin-store"
 import { takesBlockComments, useObservationCanvas } from "./observation-canvas"
 import {
   useAddBlock,
@@ -44,10 +51,18 @@ import {
   type Block,
   type Observation,
 } from "./queries"
+import { isRemoval, removalClass } from "./removal-look"
 import { RequestedBlock } from "./requested-block"
 import { sectionId } from "./section-id"
+import { startSuggestion, useSuggesting } from "./suggesting"
+import { useSuggestChange } from "./suggestion-queries"
 import { TextBlock } from "./text-block"
+import { changeDraftKey, usePersonId, useUnsent } from "./unsent-text"
 import { WholeBlockCanvas } from "./whole-block-canvas"
+
+const SuggestionDraft = lazy(
+  guardLoad(() => import("./page-editor/suggestion-draft"))
+)
 
 export type Reveal = { id: string; focus: boolean }
 
@@ -56,6 +71,7 @@ type Props = {
   blocks: readonly Block[]
   canAdd: boolean
   canComment: boolean
+  onlyYou: boolean
   reveal: Reveal | null
   onRevealed: () => void
   onAdded: (blockId: string) => void
@@ -120,16 +136,44 @@ function useBlockActions({
   onCanvas: boolean
   onAdded: (blockId: string) => void
 }): MenuItem[] {
+  const { canSuggest } = useSuggesting()
+  const personId = usePersonId()
+  const suggest = useSuggestChange(observation.id)
   const freeze = useAddBlock(observation.id)
   const make = useMakeDashboard({
     observationId: observation.id,
     blockId: block.id,
   })
   const navigate = useNavigate()
-  if (takesMenuComment(block, onCanvas)) return [commentAction(block)]
-  if (block.kind !== "panel" || block.state !== "live") return []
-
   const actions: MenuItem[] = []
+  if (takesMenuComment(block, onCanvas)) actions.push(commentAction(block))
+  if (canSuggest && block.state === "live") {
+    if (block.kind === "text") {
+      actions.push({
+        id: "suggest-change",
+        label: "Suggest a change",
+        icon: <PencilIcon aria-hidden="true" />,
+        onSelect: () => startSuggestion(block, personId),
+      })
+    }
+    actions.push({
+      id: "suggest-removal",
+      label: "Suggest removing",
+      icon: <Trash2Icon aria-hidden="true" />,
+      disabled: suggest.isPending,
+      onSelect: () =>
+        suggest.mutate(
+          { blockId: block.id, version: block.version, action: "remove" },
+          {
+            onSuccess: ({ id }) =>
+              useMarginStore.getState().show(suggestionKey(id)),
+            onError: (error) => toast.error(blockWriteProblem(error).text),
+          }
+        ),
+    })
+  }
+  if (block.kind !== "panel" || block.state !== "live") return actions
+
   if (canAdd) {
     actions.push({
       id: "freeze",
@@ -298,7 +342,14 @@ function BlockSection({
     onCanvas,
     onAdded,
   })
-  const body = (
+  const { canSuggest, shown } = useSuggesting()
+  const personId = usePersonId()
+  const hasDraft = useUnsent(
+    (state) => state.drafts[changeDraftKey(personId, block.id)] !== undefined
+  )
+  const takesDraft =
+    canSuggest && block.kind === "text" && block.state === "live"
+  const words = (
     <BlockBody
       block={block}
       blocks={blocks}
@@ -307,6 +358,14 @@ function BlockSection({
       panelActions={actions}
     />
   )
+  const body =
+    takesDraft && hasDraft ? (
+      <Suspense fallback={words}>
+        <SuggestionDraft block={block} />
+      </Suspense>
+    ) : (
+      words
+    )
   return (
     <section
       id={sectionId(block.id)}
@@ -314,7 +373,14 @@ function BlockSection({
       aria-label={blockTitle(block)}
       tabIndex={onCanvas && block.kind !== "panel" ? 0 : -1}
       data-highlighted={highlighted ? "" : undefined}
-      className={`group/block relative min-w-0 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring data-[highlighted]:bg-selection data-[highlighted]:ring-4 data-[highlighted]:ring-selection ${spanClass[block.width]}`}
+      data-removal={isRemoval(shown.get(block.id))}
+      className={`group/block relative min-w-0 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring data-[highlighted]:bg-selection data-[highlighted]:ring-4 data-[highlighted]:ring-selection ${removalClass} ${spanClass[block.width]}`}
+      onKeyDown={(event) => {
+        if (!takesDraft || event.key !== "Enter") return
+        if (event.target !== event.currentTarget) return
+        event.preventDefault()
+        startSuggestion(block, personId)
+      }}
     >
       <BlockThreadMarker
         title={blockTitle(block)}
@@ -323,7 +389,12 @@ function BlockSection({
         onOpen={onOpenThread}
       />
       {showsPanelMenu(block) ? null : (
-        <div className={blockToolbarClass}>
+        <div
+          className={cn(
+            blockToolbarClass,
+            block.kind === "text" && "-top-7 right-14"
+          )}
+        >
           <BlockMenu actions={actions} />
         </div>
       )}
@@ -350,6 +421,7 @@ export function BlockList({
   blocks,
   canAdd,
   canComment,
+  onlyYou,
   reveal,
   onRevealed,
   onAdded,
@@ -365,6 +437,7 @@ export function BlockList({
     observationId: observation.id,
     blocks,
     canComment,
+    onlyYou,
     arranging: false,
     onOpenThread,
   })

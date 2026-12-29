@@ -209,7 +209,7 @@ function writeEnvelope(
   )
 }
 
-function writeBlock(queryClient: QueryClient, id: string, block: Block) {
+export function writeBlock(queryClient: QueryClient, id: string, block: Block) {
   queryClient.setQueryData<ObservationEnvelope>(
     observationKeys.one(id),
     (previous) =>
@@ -229,7 +229,7 @@ export function writeLayout(
   )
 }
 
-function removeBlockFromCache(
+export function removeBlockFromCache(
   queryClient: QueryClient,
   id: string,
   blockId: string
@@ -591,6 +591,7 @@ export function useObservationLive(
   const timeline = observationKeys.timeline(observation.id)
   const followUps = observationKeys.followUps(observation.id)
   const history = observationKeys.history(observation.id)
+  const suggestions = observationKeys.suggestions(observation.id)
   useActivitySubscription({
     folderId: observation.folder_id,
     onEvent: (event) => {
@@ -605,6 +606,7 @@ export function useObservationLive(
         })
         void queryClient.invalidateQueries({ queryKey: followUps })
         void queryClient.invalidateQueries({ queryKey: history })
+        void queryClient.invalidateQueries({ queryKey: suggestions })
       }
       if (touched === "discussion" || touched === "both") {
         void queryClient.invalidateQueries({ queryKey: discussion })
@@ -618,6 +620,7 @@ export function useObservationLive(
       })
       void queryClient.invalidateQueries({ queryKey: followUps })
       void queryClient.invalidateQueries({ queryKey: history })
+      void queryClient.invalidateQueries({ queryKey: suggestions })
       void queryClient.invalidateQueries({ queryKey: discussion })
     },
   })

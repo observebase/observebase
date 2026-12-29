@@ -108,28 +108,15 @@ function ResponderItems({
   )
 }
 
-export function ResponderPicker({
-  state,
-  field,
-  variant,
-}: {
+type PickerProps = {
   state: ResponderState
   field?: TextFieldRef
   variant: "line" | "comment"
-}) {
-  const { current, groups } = state
+}
+
+function ResponderMenu({ state, field, variant }: PickerProps) {
+  const { current } = state
   const comment = variant === "comment"
-  if (state.resolving) return null
-  if (state.failed) return <LoadFailed onRetry={state.retry} />
-  if (groups.length === 0 || state.locked) {
-    if (current === null) return <ConnectLink />
-    return (
-      <span className="flex items-center gap-1.5">
-        <ResponderMark responder={current} />
-        {current.name}
-      </span>
-    )
-  }
   const name = current?.name ?? null
   const label =
     name === null
@@ -168,5 +155,20 @@ export function ResponderPicker({
         label={comment ? "Which agent answers" : "Who answers this chat"}
       />
     </DropdownMenu>
+  )
+}
+
+export function ResponderPicker(props: PickerProps) {
+  const { state } = props
+  const { current, groups } = state
+  if (state.resolving) return null
+  if (state.failed) return <LoadFailed onRetry={state.retry} />
+  if (groups.length > 0 && !state.locked) return <ResponderMenu {...props} />
+  if (current === null) return <ConnectLink />
+  return (
+    <span className="flex items-center gap-1.5">
+      <ResponderMark responder={current} />
+      {current.name}
+    </span>
   )
 }

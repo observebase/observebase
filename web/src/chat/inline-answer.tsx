@@ -41,6 +41,23 @@ function BesideSwitcher({
   )
 }
 
+function AnswerOrFailure({
+  request,
+  body,
+  onRetried,
+}: {
+  request: ObservebaseRequest
+  body: string
+  onRetried: (next: ObservebaseRequest) => void
+}) {
+  const draft = draftOutcome(request)
+  if (draft !== null && draft.kind !== "kept") return null
+  if (request.error === null) return <AgentAnswerText markdown={body} />
+  return (
+    <TurnFailure request={request} onRetried={onRetried} opensRunsIn="here" />
+  )
+}
+
 export function InlineAnswer({
   runId,
   runKind,
@@ -98,20 +115,10 @@ export function InlineAnswer({
   }
   const cards = cardsShown(request.results, runKind)
   const own = request.requested_by.id === principal.id
-  const draft = draftOutcome(request)
   if (finding === null) {
     return (
       <div className={cn("flex flex-col gap-2", arrived && arrivingClass)}>
-        {draft !== null && draft.kind !== "kept" ? null : request.error ===
-          null ? (
-          <AgentAnswerText markdown={body} />
-        ) : (
-          <TurnFailure
-            request={request}
-            onRetried={onRetried}
-            opensRunsIn="here"
-          />
-        )}
+        <AnswerOrFailure request={request} body={body} onRetried={onRetried} />
         <DraftOutcomeView run={request} mayAct={own && !request.read_only} />
         <ResultCards cards={cards} origin={origin} />
         <AnswerButtons finding={null} request={request} at={at} />

@@ -14,7 +14,10 @@ import type { components } from "@/api/schema.gen"
 import { noCursor } from "@/lib/paging"
 import { uniqueById } from "@/lib/unique-by-id"
 import { useEveryPage } from "@/lib/use-every-page"
-import { observebaseRequestQuery } from "@/observebase/queries"
+import {
+  observebaseRequestQuery,
+  type ObservebaseRequest,
+} from "@/observebase/queries"
 
 import {
   isWorking,
@@ -22,8 +25,9 @@ import {
   useChatMessages,
   useLoadUntil,
   usePollNewestPage,
+  type ChatMessage,
 } from "../chat-messages"
-import { isMissing, useChat } from "../chats-queries"
+import { isMissing, useChat, type Chat } from "../chats-queries"
 import { openerOf, threadOfLastRun, withThreadState } from "../started-threads"
 import { useChatPollMs } from "../use-chat-events"
 import {
@@ -125,28 +129,74 @@ export function repliesUnreadable(replies: {
   )
 }
 
+function useRun(id: string | null): ObservebaseRequest | undefined {
+  return useQuery({
+    ...observebaseRequestQuery(id ?? ""),
+    enabled: id !== null,
+    retry: false,
+  }).data
+}
+
+function repliesOf(
+  visibility: Chat["visibility"] | undefined,
+  shared: ReturnType<typeof useSharedReplies>,
+  own: ReturnType<typeof usePrivateReplies>
+) {
+  const { isError, error, isFetching, refetch } =
+    visibility === "private" ? own : shared
+  return {
+    isLoaded:
+      visibility === "private"
+        ? !own.isPending
+        : visibility === "shared" &&
+          !shared.isPending &&
+          (!shared.hasNextPage || shared.isFetchNextPageError),
+    isError,
+    error,
+    isFetching,
+    refetch: () => void refetch(),
+  }
+}
+
+function useRefreshWhenDone(
+  chatId: string,
+  threadId: string,
+  working: boolean
+) {
+  const queryClient = useQueryClient()
+  const wasWorking = useRef(working)
+  useEffect(() => {
+    if (wasWorking.current && !working) {
+      void queryClient.invalidateQueries({
+        queryKey: chatKeys.thread(chatId, threadId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: chatKeys.messages(chatId),
+      })
+    }
+    wasWorking.current = working
+  }, [working, queryClient, chatId, threadId])
+}
+
+function rootOf(messages: readonly ChatMessage[], threadId: string) {
+  const listed = messages.find((message) => message.id === threadId)
+  if (listed !== undefined) {
+    return {
+      root: { ...listed, thread: threadOfLastRun(listed) },
+      opener: undefined,
+    }
+  }
+  const opener = openerOf(messages, threadId)
+  return { root: opener, opener }
+}
+
 export function useThread(chatId: string, threadId: string) {
   const messages = useChatMessages(chatId)
-  const listed = messages.messages.find((message) => message.id === threadId)
-  const opener =
-    listed === undefined ? openerOf(messages.messages, threadId) : undefined
-  const root =
-    listed === undefined
-      ? opener
-      : { ...listed, thread: threadOfLastRun(listed) }
+  const { root, opener } = rootOf(messages.messages, threadId)
   useLoadUntil(messages.query, root !== undefined)
   const runId = root?.thread?.digest?.run?.id ?? root?.run?.id ?? null
-  const request = useQuery({
-    ...observebaseRequestQuery(runId ?? ""),
-    enabled: runId !== null,
-    retry: false,
-  }).data
-  const rootRunId = root?.run?.id ?? ""
-  const rootRequest = useQuery({
-    ...observebaseRequestQuery(rootRunId),
-    enabled: rootRunId !== "",
-    retry: false,
-  }).data
+  const request = useRun(runId)
+  const rootRequest = useRun(root?.run?.id ?? null)
   const working = threadWorking(request)
   const chat = useChat(chatId)
   const visibility =
@@ -163,40 +213,8 @@ export function useThread(chatId: string, threadId: string) {
     working,
     visibility === "private"
   )
-  const replies = {
-    isLoaded:
-      visibility === "private"
-        ? !privateReplies.isPending
-        : visibility === "shared" &&
-          !sharedReplies.isPending &&
-          (!sharedReplies.hasNextPage || sharedReplies.isFetchNextPageError),
-    isError:
-      visibility === "private" ? privateReplies.isError : sharedReplies.isError,
-    error:
-      visibility === "private" ? privateReplies.error : sharedReplies.error,
-    isFetching:
-      visibility === "private"
-        ? privateReplies.isFetching
-        : sharedReplies.isFetching,
-    refetch: () => {
-      void (visibility === "private"
-        ? privateReplies.refetch()
-        : sharedReplies.refetch())
-    },
-  }
-  const queryClient = useQueryClient()
-  const wasWorking = useRef(working)
-  useEffect(() => {
-    if (wasWorking.current && !working) {
-      void queryClient.invalidateQueries({
-        queryKey: chatKeys.thread(chatId, threadId),
-      })
-      void queryClient.invalidateQueries({
-        queryKey: chatKeys.messages(chatId),
-      })
-    }
-    wasWorking.current = working
-  }, [working, queryClient, chatId, threadId])
+  const replies = repliesOf(visibility, sharedReplies, privateReplies)
+  useRefreshWhenDone(chatId, threadId, working)
   const cardId = runCardId(root, runId)
   const sharedPosted = uniqueById(
     sharedReplies.data?.pages,

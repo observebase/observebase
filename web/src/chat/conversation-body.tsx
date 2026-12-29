@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 
@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
 import type { FeedKeeper } from "@/lib/feed-place"
 import { holdsChat, runningOwnTurnId } from "@/observebase/conversation"
+import type { ObservebaseRequest } from "@/observebase/queries"
 
 import { ArchivedNote } from "./archived-note"
 import { ChatMessageRow } from "./chat-message-row"
@@ -22,7 +23,7 @@ import { foldQuiet, runIdOf, useQuietRuns } from "./automated-run"
 import { QuietRuns } from "./automated-run-row"
 import { useChatMessages, type ChatMessage } from "./chat-messages"
 import { useChatScroll } from "./chat-scroll"
-import { chatWorks, isMissing, useChat } from "./chats-queries"
+import { chatWorks, isMissing, useChat, type Chat } from "./chats-queries"
 import { ConversationComposer, chatSubject } from "./conversation"
 import { JumpToLatest } from "./jump-to-latest"
 import { digestTitle, liveRuns } from "./message-model"
@@ -98,6 +99,123 @@ const listClass: Record<Size, string> = {
   panel: "flex flex-col overflow-x-clip pr-2 pb-4 outline-none",
 }
 
+function EarlierMessages({
+  query,
+}: {
+  query: ReturnType<typeof useChatMessages>["query"]
+}) {
+  if (!query.hasNextPage) return null
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="self-center"
+      disabled={query.isFetchingNextPage}
+      onClick={() => void query.fetchNextPage()}
+    >
+      Earlier messages
+    </Button>
+  )
+}
+
+function ChatComposer({
+  shared,
+  chatId,
+  size,
+  dashboardTitle,
+  ...composer
+}: Omit<ComponentProps<typeof ConversationComposer>, "chatId" | "size"> & {
+  shared: boolean
+  chatId: string
+  size: Size
+}) {
+  if (shared) return <SharedChatComposer chatId={chatId} />
+  return (
+    <ConversationComposer
+      {...composer}
+      chatId={chatId}
+      dashboardTitle={size === "page" ? dashboardTitle : undefined}
+      size={size === "page" ? "full" : "line"}
+    />
+  )
+}
+
+function MessagesArea({
+  loading,
+  emptyText,
+  children,
+}: {
+  loading: boolean
+  emptyText: string | undefined
+  children: ReactNode
+}) {
+  if (loading) return <MessagesSkeleton />
+  if (emptyText === undefined) return children
+  return (
+    <p className="py-6 text-center text-13 text-muted-foreground">
+      {emptyText}
+    </p>
+  )
+}
+
+function agentOf(chat: Chat | undefined): string | null {
+  return chat?.subject.kind === "agent" ? (chat.subject.id ?? null) : null
+}
+
+function queuedInChat(chat: Chat | undefined) {
+  const queued = chat?.queued_turn ?? null
+  return queued?.thread_id === null ? queued : null
+}
+
+function composerState(
+  chat: Chat | undefined,
+  turns: readonly ObservebaseRequest[]
+) {
+  return {
+    active: turns.some(holdsChat),
+    replaying: false,
+    afterFinding: false,
+    scoped: chat?.scope != null,
+    queued: chat?.queued_turn?.state === "waiting",
+  }
+}
+
+function askedRun(
+  messages: readonly ChatMessage[],
+  runId: string | null,
+  ask: AskedAbout[1]
+) {
+  if (runId === null) return null
+  const message = messages.find((each) => runIdOf(each) === runId)
+  return {
+    id: runId,
+    title: message === undefined ? "This run" : digestTitle(message),
+    onRemove: () => ask(null),
+  }
+}
+
+function useScrollTarget(
+  loaded: boolean,
+  messages: readonly ChatMessage[],
+  highlight: string | undefined,
+  bring: string | undefined
+): string | null {
+  const [target, setTarget] = useState<string | null>(null)
+  if (loaded && target === null) setTarget(highlight ?? "")
+  const [brought, setBrought] = useState(bring)
+  if (
+    target !== null &&
+    bring !== undefined &&
+    bring !== brought &&
+    messages.some((message) => message.id === bring)
+  ) {
+    setBrought(bring)
+    setTarget(bring)
+  }
+  return target
+}
+
 export function ConversationBody({
   chatId,
   size,
@@ -148,21 +266,14 @@ export function ConversationBody({
   const { openTrace, tracePanel } = useTracePanel(trace, chatId, { hidden })
   const ownAbout = useState<string | null>(null)
   const [askedRunId, askAbout] = about ?? ownAbout
-  const agentId =
-    chat?.subject.kind === "agent" ? (chat.subject.id ?? null) : null
+  const agentId = agentOf(chat)
   const quiet = useQuietRuns(agentId, messages)
-  const [target, setTarget] = useState<string | null>(null)
-  if (query.data !== undefined && target === null) setTarget(highlight ?? "")
-  const [brought, setBrought] = useState(bring)
-  if (
-    target !== null &&
-    bring !== undefined &&
-    bring !== brought &&
-    messages.some((message) => message.id === bring)
-  ) {
-    setBrought(bring)
-    setTarget(bring)
-  }
+  const target = useScrollTarget(
+    query.data !== undefined,
+    messages,
+    highlight,
+    bring
+  )
   const { pinToEnd, away } = useChatScroll(list, target, { place })
   const openSent = useOpenSent(() => {
     pinToEnd()
@@ -183,17 +294,8 @@ export function ConversationBody({
   }
 
   const writes = !readOnly && asks
-  const asked = messages.find((message) => runIdOf(message) === askedRunId)
-  const askedRun =
-    askedRunId === null
-      ? null
-      : {
-          id: askedRunId,
-          title: asked === undefined ? "This run" : digestTitle(asked),
-          onRemove: () => askAbout(null),
-        }
   const running = runningOwnTurnId(turns, principal.id)
-  const queued = chat?.queued_turn ?? null
+  const queued = writes ? queuedInChat(chat) : null
   const shared =
     chat === undefined ? isMissing(open.error) : chat.visibility === "shared"
   const rows = foldQuiet(
@@ -245,6 +347,30 @@ export function ConversationBody({
     />
   )
 
+  const ownBox =
+    chat?.archived === true ? (
+      <ArchivedNote chatId={chatId} />
+    ) : writes ? (
+      <>
+        <JumpToLatest shown={away} onJump={pinToEnd} />
+        <ChatComposer
+          shared={shared}
+          reuse={reuse}
+          runningRequestId={running}
+          chatId={chatId}
+          subject={chatSubject(chat)}
+          dashboardTitle={chat?.dashboard_title ?? undefined}
+          panel={panel}
+          run={askedRun(messages, askedRunId, askAbout)}
+          askedBy={asking?.actor.label}
+          state={composerState(chat, turns)}
+          size={size}
+          autoFocus={justStarted}
+          onSent={openSent}
+        />
+      </>
+    ) : null
+
   return (
     <>
       {tracePanel}
@@ -258,26 +384,12 @@ export function ConversationBody({
             tabIndex={-1}
             className={listClass[size]}
           >
-            {query.hasNextPage ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="self-center"
-                disabled={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                Earlier messages
-              </Button>
-            ) : null}
-            {target === null ? (
-              <MessagesSkeleton />
-            ) : messages.length === 0 && emptyText !== undefined ? (
-              <p className="py-6 text-center text-13 text-muted-foreground">
-                {emptyText}
-              </p>
-            ) : (
-              rows.map((row) => {
+            <EarlierMessages query={query} />
+            <MessagesArea
+              loading={target === null}
+              emptyText={messages.length === 0 ? emptyText : undefined}
+            >
+              {rows.map((row) => {
                 if (row.kind === "day") {
                   return <DayRow key={row.key} label={row.label} />
                 }
@@ -295,9 +407,9 @@ export function ConversationBody({
                   )
                 }
                 return drawn(row.entry.message)
-              })
-            )}
-            {!writes || queued === null || queued.thread_id !== null ? null : (
+              })}
+            </MessagesArea>
+            {queued === null ? null : (
               <QueuedTurnRow
                 chatId={chatId}
                 queued={queued}
@@ -307,45 +419,7 @@ export function ConversationBody({
             )}
           </div>
         }
-        dock={
-          insteadOfBox !== undefined ? (
-            insteadOfBox
-          ) : chat?.archived === true ? (
-            <ArchivedNote chatId={chatId} />
-          ) : !writes ? null : (
-            <>
-              <JumpToLatest shown={away} onJump={pinToEnd} />
-              {shared ? (
-                <SharedChatComposer chatId={chatId} />
-              ) : (
-                <ConversationComposer
-                  reuse={reuse}
-                  runningRequestId={running}
-                  chatId={chatId}
-                  subject={chatSubject(chat)}
-                  dashboardTitle={
-                    size === "page"
-                      ? (chat?.dashboard_title ?? undefined)
-                      : undefined
-                  }
-                  panel={panel}
-                  run={askedRun}
-                  askedBy={asking?.actor.label}
-                  state={{
-                    active: turns.some(holdsChat),
-                    replaying: false,
-                    afterFinding: false,
-                    scoped: chat?.scope != null,
-                    queued: queued?.state === "waiting",
-                  }}
-                  size={size === "page" ? "full" : "line"}
-                  autoFocus={justStarted}
-                  onSent={openSent}
-                />
-              )}
-            </>
-          )
-        }
+        dock={insteadOfBox === undefined ? ownBox : insteadOfBox}
       />
     </>
   )

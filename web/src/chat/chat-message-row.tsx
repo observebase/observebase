@@ -350,45 +350,44 @@ export function ChatMessageRow(props: ChatMessageRowProps) {
   )
 }
 
-function MessageRow({
-  chatId,
-  message,
-  highlighted,
-  group = false,
-  threadId,
-  threadOpen = false,
-  openThreadId,
-  startedThreads,
-  openedMessage,
-  hasAgentReply = false,
-  hasPostedResult = false,
-  opensIn = opensInChat,
-  onOpenRun,
-  onReuse,
-  stoppedByComposer,
-}: ChatMessageRowProps) {
-  const { principal } = useRouteContext({ from: "/_authed" })
-  const [picking, setPicking] = useState(false)
-  const hold = useHold(() => setPicking(true))
-  const { result } = message
-  const answer = result === null && messageKind(message) === "answer"
-  const own = !answer && isOwnMessage(message.actor, principal.id)
-  const run = message.run
-  const chat = useChat(answer ? chatId : undefined).data?.chat
-  const queryClient = useQueryClient()
-  const queryKey = chatKeys.messages(chatId)
-  const [pick, setPick] = useState<VersionPick | null>(null)
+function useAnswerVersion(message: ChatMessage, answer: boolean) {
+  const { run } = message
+  const [picked, setPicked] = useState<VersionPick | null>(null)
   const newest = useQuery({
     ...observebaseRequestQuery(run?.id ?? ""),
     enabled: answer && run !== null,
   }).data
-  const ids = versionIds(newest?.versions)
-  const shownRunId = run === null ? null : shownVersionId(run.id, pick)
-  const replyThreadId = result?.thread_id ?? message.opens_thread ?? message.id
-  const actions = (
+  return {
+    ids: versionIds(newest?.versions),
+    shownRunId: run === null ? null : shownVersionId(run.id, picked),
+    usedThreads: newest?.finding?.threads ?? [],
+    pick: (runId: string) => {
+      if (run !== null) setPicked({ runId, newestId: run.id })
+    },
+  }
+}
+
+function MessageActions({
+  chatId,
+  message,
+  threadId,
+  opensIn,
+  answerRunId,
+  picking,
+  onPickingChange,
+  onReuse,
+}: Pick<ChatMessageRowProps, "chatId" | "message" | "threadId" | "onReuse"> & {
+  opensIn: ThreadOpensIn
+  answerRunId: string | null
+  picking: boolean
+  onPickingChange: (picking: boolean) => void
+}) {
+  const replyThreadId =
+    message.result?.thread_id ?? message.opens_thread ?? message.id
+  return (
     <>
       <CopyMessage body={message.body} />
-      {own && onReuse !== undefined ? (
+      {onReuse !== undefined ? (
         <Button
           type="button"
           size="icon-sm"
@@ -400,15 +399,15 @@ function MessageRow({
           <PencilIcon aria-hidden="true" />
         </Button>
       ) : null}
-      {answer && shownRunId !== null && threadId !== message.id ? (
-        <RunMessageActions chatId={chatId} runId={shownRunId} />
+      {answerRunId !== null && threadId !== message.id ? (
+        <RunMessageActions chatId={chatId} runId={answerRunId} />
       ) : null}
       <ReactButton
         messageId={message.id}
         reactions={message.reactions}
-        queryKey={queryKey}
+        queryKey={chatKeys.messages(chatId)}
         open={picking}
-        onOpenChange={setPicking}
+        onOpenChange={onPickingChange}
         size="icon-sm"
         className={messageActionClass}
       />
@@ -437,44 +436,142 @@ function MessageRow({
       />
     </>
   )
+}
+
+function BelowMessage({
+  chatId,
+  message,
+  own,
+  threadId,
+  threadOpen = false,
+  openThreadId,
+  startedThreads,
+  openedMessage,
+  hasAgentReply = false,
+  hasPostedResult = false,
+  opensIn = opensInChat,
+}: ChatMessageRowProps & { own: boolean }) {
   const threadRoot = openedMessage ?? message
-  const digest =
-    threadRoot.thread === null ||
-    threadId !== undefined ||
-    hasAgentReply ? null : (
-      <MessageThreadLine
-        chatId={chatId}
-        message={threadRoot}
-        open={
-          openedMessage === undefined
-            ? threadOpen
-            : openedMessage.id === openThreadId
-        }
-        opensIn={opensIn}
-        offersActions={!hasPostedResult}
-      />
-    )
-  const started =
-    startedThreads === undefined ? null : (
-      <StartedThreadLines
-        chatId={chatId}
-        threads={startedThreads}
-        openThreadId={openThreadId}
-        opensIn={opensIn}
-      />
-    )
-  const usedThreads = newest?.finding?.threads ?? []
-  const reactions =
-    message.reactions.length === 0 ? null : (
-      <div className="mt-1.5">
-        <MessageReactions
-          atEnd={own}
-          messageId={message.id}
-          reactions={message.reactions}
-          queryKey={queryKey}
+  const showsThread =
+    threadRoot.thread !== null && threadId === undefined && !hasAgentReply
+  return (
+    <>
+      {showsThread ? (
+        <MessageThreadLine
+          chatId={chatId}
+          message={threadRoot}
+          open={
+            openedMessage === undefined
+              ? threadOpen
+              : openedMessage.id === openThreadId
+          }
+          opensIn={opensIn}
+          offersActions={!hasPostedResult}
         />
-      </div>
-    )
+      ) : null}
+      {startedThreads === undefined ? null : (
+        <StartedThreadLines
+          chatId={chatId}
+          threads={startedThreads}
+          openThreadId={openThreadId}
+          opensIn={opensIn}
+        />
+      )}
+      {message.reactions.length === 0 ? null : (
+        <div className="mt-1.5">
+          <MessageReactions
+            atEnd={own}
+            messageId={message.id}
+            reactions={message.reactions}
+            queryKey={chatKeys.messages(chatId)}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
+function AnswerContent({
+  chatId,
+  message,
+  version,
+  threadId,
+  startedThreads,
+  stoppedByComposer,
+  onOpenRun,
+}: ChatMessageRowProps & { version: ReturnType<typeof useAnswerVersion> }) {
+  const chat = useChat(chatId).data?.chat
+  const queryClient = useQueryClient()
+  const { run } = message
+  const { shownRunId } = version
+  if (run === null || shownRunId === null) {
+    return <MessageBody message={message} />
+  }
+  return (
+    <InlineAnswer
+      key={shownRunId}
+      runId={shownRunId}
+      runKind={run.kind}
+      origin={{ chat: chatId, message: message.id }}
+      body={message.body}
+      at={placeInChat(chatId, threadId, chat?.subject)}
+      startedThreads={startedThreads !== undefined}
+      onRetried={() =>
+        void queryClient.invalidateQueries({
+          queryKey: chatKeys.messages(chatId),
+        })
+      }
+      stoppable={stoppedByComposer !== shownRunId}
+      onOpenRun={
+        onOpenRun === undefined ? undefined : () => onOpenRun(shownRunId)
+      }
+      switcher={
+        version.ids.length < 2 ? undefined : (
+          <AnswerVersionSwitcher
+            ids={version.ids}
+            shownId={shownRunId}
+            onPick={version.pick}
+          />
+        )
+      }
+    />
+  )
+}
+
+function MessageRow(props: ChatMessageRowProps) {
+  const {
+    chatId,
+    message,
+    highlighted,
+    group = false,
+    threadId,
+    openThreadId,
+    opensIn = opensInChat,
+    onReuse,
+  } = props
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const [picking, setPicking] = useState(false)
+  const hold = useHold(() => setPicking(true))
+  const { result, run } = message
+  const answer = result === null && messageKind(message) === "answer"
+  const own = !answer && isOwnMessage(message.actor, principal.id)
+  const version = useAnswerVersion(message, answer)
+  const { usedThreads } = version
+  const actions = (
+    <MessageActions
+      chatId={chatId}
+      message={message}
+      threadId={threadId}
+      opensIn={opensIn}
+      answerRunId={answer ? version.shownRunId : null}
+      picking={picking}
+      onPickingChange={setPicking}
+      onReuse={own ? onReuse : undefined}
+    />
+  )
+  const waiting =
+    run === null || answer ? null : <WaitingForAgent runId={run.id} />
+  const below = <BelowMessage {...props} own={own} />
   if (own) {
     return (
       <OwnMessage
@@ -489,10 +586,8 @@ function MessageRow({
         actionsShown={picking}
         after={
           <>
-            {run === null ? null : <WaitingForAgent runId={run.id} />}
-            {digest}
-            {started}
-            {reactions}
+            {waiting}
+            {below}
           </>
         }
         {...hold}
@@ -528,39 +623,13 @@ function MessageRow({
             open={result.thread_id === openThreadId}
             opensIn={opensIn}
           />
-        ) : answer && run !== null && shownRunId !== null ? (
-          <InlineAnswer
-            key={shownRunId}
-            runId={shownRunId}
-            runKind={run.kind}
-            origin={{ chat: chatId, message: message.id }}
-            body={message.body}
-            at={placeInChat(chatId, threadId, chat?.subject)}
-            startedThreads={startedThreads !== undefined}
-            onRetried={() => void queryClient.invalidateQueries({ queryKey })}
-            stoppable={stoppedByComposer !== shownRunId}
-            onOpenRun={
-              onOpenRun === undefined ? undefined : () => onOpenRun(shownRunId)
-            }
-            switcher={
-              ids.length < 2 ? undefined : (
-                <AnswerVersionSwitcher
-                  ids={ids}
-                  shownId={shownRunId}
-                  onPick={(runId) => setPick({ runId, newestId: run.id })}
-                />
-              )
-            }
-          />
+        ) : answer ? (
+          <AnswerContent {...props} version={version} />
         ) : (
           <MessageBody message={message} />
         )}
-        {message.run !== null && !answer ? (
-          <WaitingForAgent runId={message.run.id} />
-        ) : null}
-        {digest}
-        {started}
-        {reactions}
+        {waiting}
+        {below}
         <div
           role="toolbar"
           aria-label="Message actions"

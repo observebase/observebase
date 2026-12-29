@@ -95,14 +95,7 @@ export function DashboardChat({
   useEffect(() => {
     if (autoOpenId !== undefined) onOpenChat(autoOpenId, { replace: true })
   }, [autoOpenId, onOpenChat])
-  const open = useChat(openId)
-  const turnLink =
-    open.error instanceof ApiError && open.error.code === "not_found"
-  const turn = useQuery({
-    ...observebaseRequestQuery(openId ?? ""),
-    enabled: turnLink,
-  })
-  const turnChatId = turnLink ? turn.data?.chat_id : undefined
+  const { open, turnChatId, missing } = useChatOrTurn(openId)
   useEffect(() => {
     if (turnChatId != null && turnChatId !== openId) {
       onOpenChat(turnChatId, { replace: true })
@@ -116,13 +109,9 @@ export function DashboardChat({
     const place: Place = { kind: "chat", chatId: startedId }
     holdUnsentText(place, placeKey(place), draft)
   }, [startedId, draft])
-  const elsewhere =
-    open.data !== undefined && open.data.chat.dashboard_id !== dashboardId
-
   const readers =
     open.data === undefined ? "Only you" : readersLabel(open.data.chat)
   const unlisted = query.data === undefined && chatId === undefined
-  const failed = unlisted && query.isError
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -151,15 +140,8 @@ export function DashboardChat({
         </Button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-4 pt-3">
-        {failed ? (
-          <LoadProblem
-            title={couldNotLoad("your chats")}
-            detail={loadProblemText(query.error)}
-            retrying={query.isFetching}
-            onRetry={() => void query.refetch()}
-          />
-        ) : unlisted ? (
-          <Skeleton className="h-24 rounded-card" />
+        {unlisted ? (
+          <UnlistedChats query={query} />
         ) : openId === undefined && !mayAsk ? (
           <RoleNote className="mt-auto pb-1">{readOnlyText}</RoleNote>
         ) : startsChat ? (
@@ -175,39 +157,102 @@ export function DashboardChat({
             }}
           />
         ) : (
-          <>
-            {open.data === undefined ? (
-              open.isError && (!turnLink || turn.isError) ? (
-                <RequestNotFound removed={false} />
-              ) : (
-                <Skeleton className="h-24 rounded-card" />
-              )
-            ) : (
-              <ConversationBody
-                key={openId}
-                chatId={openId}
-                size="panel"
-                hidden={hidden}
-                asks={!elsewhere && mayAsk}
-                panel={elsewhere ? null : panel}
-                justStarted={openId === startedId}
-                opensIn={dashboardThreads}
-                openThreadId={openThreadId}
-                place={place}
-              />
-            )}
-            {open.data !== undefined && elsewhere ? (
-              <ElsewhereNote chat={open.data.chat} />
-            ) : null}
-            {open.data !== undefined && !elsewhere && !mayAsk ? (
-              <RoleNote className="flex-none border-t py-3">
-                {readOnlyText}
-              </RoleNote>
-            ) : null}
-          </>
+          <OpenedChat
+            chatId={openId}
+            chat={open.data?.chat}
+            missing={missing}
+            dashboardId={dashboardId}
+            mayAsk={mayAsk}
+            justStarted={openId === startedId}
+            hidden={hidden}
+            panel={panel}
+            openThreadId={openThreadId}
+            place={place}
+          />
         )}
       </div>
     </div>
+  )
+}
+
+function useChatOrTurn(id: string | undefined) {
+  const open = useChat(id)
+  const turnLink =
+    open.error instanceof ApiError && open.error.code === "not_found"
+  const turn = useQuery({
+    ...observebaseRequestQuery(id ?? ""),
+    enabled: turnLink,
+  })
+  return {
+    open,
+    turnChatId: turnLink ? turn.data?.chat_id : undefined,
+    missing: open.isError && (!turnLink || turn.isError),
+  }
+}
+
+function UnlistedChats({
+  query,
+}: {
+  query: ReturnType<typeof useDashboardChats>["query"]
+}) {
+  if (!query.isError) return <Skeleton className="h-24 rounded-card" />
+  return (
+    <LoadProblem
+      title={couldNotLoad("your chats")}
+      detail={loadProblemText(query.error)}
+      retrying={query.isFetching}
+      onRetry={() => void query.refetch()}
+    />
+  )
+}
+
+function OpenedChat({
+  chatId,
+  chat,
+  missing,
+  dashboardId,
+  mayAsk,
+  justStarted,
+  hidden,
+  panel,
+  openThreadId,
+  place,
+}: Pick<Props, "dashboardId" | "openThreadId" | "place"> & {
+  hidden: boolean
+  panel: ChatPanel | null
+  chatId: string
+  chat: Chat | undefined
+  missing: boolean
+  mayAsk: boolean
+  justStarted: boolean
+}) {
+  if (chat === undefined) {
+    return missing ? (
+      <RequestNotFound removed={false} />
+    ) : (
+      <Skeleton className="h-24 rounded-card" />
+    )
+  }
+  const elsewhere = chat.dashboard_id !== dashboardId
+  return (
+    <>
+      <ConversationBody
+        key={chatId}
+        chatId={chatId}
+        size="panel"
+        hidden={hidden}
+        asks={!elsewhere && mayAsk}
+        panel={elsewhere ? null : panel}
+        justStarted={justStarted}
+        opensIn={dashboardThreads}
+        openThreadId={openThreadId}
+        place={place}
+      />
+      {elsewhere ? <ElsewhereNote chat={chat} /> : null}
+      {!elsewhere && !mayAsk ? (
+        <RoleNote className="flex-none border-t py-3">{readOnlyText}</RoleNote>
+      ) : null}
+    </>
   )
 }
 

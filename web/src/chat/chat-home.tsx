@@ -93,16 +93,9 @@ function HomeComposer({
   )
 }
 
-export function ChatHome({ initialPrompt, dashboardId, kind, notice }: Props) {
-  const { principal } = useRouteContext({ from: "/_authed" })
-  const [scope, setScope] = useState(() => draftOf(null, agentZone(undefined)))
-  const { agentOff } = useExamples()
-  const builtinOff = !useServerOffers().builtin_agent
-  const noDatasource = useNoDatasource()
-  const noneAdded = useNoAddedDatasource()
+function useAskedDashboard(dashboardId: string | undefined) {
   const dashboards = useQuery(dashboardTitlesQuery())
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
 
   const listed = dashboards.data?.find(
     (dashboard) => dashboard.id === dashboardId
@@ -130,6 +123,18 @@ export function ChatHome({ initialPrompt, dashboardId, kind, notice }: Props) {
     dashboardId !== undefined &&
     found === undefined &&
     (dashboards.isPending || lookup.isLoading)
+  return { about, unaskable, resolving }
+}
+
+export function ChatHome({ initialPrompt, dashboardId, kind, notice }: Props) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const [scope, setScope] = useState(() => draftOf(null, agentZone(undefined)))
+  const { agentOff } = useExamples()
+  const builtinOff = !useServerOffers().builtin_agent
+  const noDatasource = useNoDatasource()
+  const noneAdded = useNoAddedDatasource()
+  const navigate = useNavigate()
+  const { about, unaskable, resolving } = useAskedDashboard(dashboardId)
 
   return (
     <div className="flex min-h-full w-full flex-col items-center">

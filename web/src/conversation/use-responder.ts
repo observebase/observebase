@@ -137,8 +137,35 @@ function storedResponder(
     : responderOf(listed)
 }
 
-function isWithAnAgent({ subject }: components["schemas"]["Chat"]): boolean {
+function useChatIsWithAgent(chatId: string | null): boolean {
+  const { data } = useQuery({ ...chatQuery(chatId ?? ""), enabled: false })
+  if (data === undefined) return false
+  const { subject } = data.chat
   return subject.kind === "agent" && subject.id !== null
+}
+
+function defaultResponder(
+  agents: readonly AgentListItem[],
+  defaultId: string | null,
+  builtinOn: boolean
+): Responder | null {
+  const listed = agents.find((agent) => agent.id === defaultId)
+  if (listed !== undefined) return responderOf(listed)
+  return builtinOn ? observerResponder : null
+}
+
+function useStoredResponder(chatId: string | null, active: boolean) {
+  const query = useQuery({
+    ...chatResponderQuery(chatId ?? ""),
+    enabled: active && chatId !== null,
+  })
+  const missing = query.error instanceof ApiError && query.error.status === 404
+  return {
+    stored: query.data,
+    resolving: query.isLoading,
+    failed: query.isError && query.data === undefined && !missing,
+    retry: () => void query.refetch(),
+  }
 }
 
 export function useResponder(
@@ -150,18 +177,15 @@ export function useResponder(
   const chatId = chatIdOf(place)
   const builtinOn = useServerOffers().builtin_agent
   const queryClient = useQueryClient()
-  const chat = useQuery({ ...chatQuery(chatId ?? ""), enabled: false }).data
-    ?.chat
-  const withAgent = chat !== undefined && isWithAnAgent(chat)
+  const withAgent = useChatIsWithAgent(chatId)
   const listed = useQuery({
     ...responderOptionsQuery(subjectParam(subject)),
     enabled: active && !withAgent,
   }).data
-  const storedQuery = useQuery({
-    ...chatResponderQuery(chatId ?? ""),
-    enabled: active && chatId !== null,
-  })
-  const stored = storedQuery.data
+  const { stored, resolving, failed, retry } = useStoredResponder(
+    chatId,
+    active
+  )
   const [local, setLocal] = useState<{
     key: string
     responder: Responder
@@ -169,29 +193,17 @@ export function useResponder(
   const set = useSetChatResponder(chatId ?? "")
   if (!active) return idle
   const agents = listed?.agents ?? []
-  const defaultAgent = agents.find(
-    (agent) => agent.id === listed?.default_agent_id
-  )
+  const defaultId = listed?.default_agent_id ?? null
+  const picked =
+    chatId === null && local?.key === placeId ? local.responder : null
   const chosen =
-    chatId === null
-      ? local?.key === placeId
-        ? local.responder
-        : null
-      : storedResponder(stored?.responder, agents)
-  const fallback =
-    defaultAgent !== undefined
-      ? responderOf(defaultAgent)
-      : builtinOn
-        ? observerResponder
-        : null
-  const resolving = storedQuery.isLoading
-  const failed =
-    storedQuery.isError &&
-    stored === undefined &&
-    !(storedQuery.error instanceof ApiError && storedQuery.error.status === 404)
+    chatId === null ? picked : storedResponder(stored?.responder, agents)
   const locked = stored?.read_only === true || withAgent
   const current =
-    resolving || failed ? null : (chosen ?? (withAgent ? null : fallback))
+    resolving || failed
+      ? null
+      : (chosen ??
+        (withAgent ? null : defaultResponder(agents, defaultId, builtinOn)))
   function choose(agent: AgentListItem) {
     if (locked) return
     const responder = responderOf(agent)
@@ -208,14 +220,13 @@ export function useResponder(
   }
   return {
     active,
-    groups: responderGroups(agents, listed?.default_agent_id ?? null),
+    groups: responderGroups(agents, defaultId),
     current,
     choose,
-    pick:
-      chatId === null && local?.key === placeId ? refOf(local.responder) : null,
+    pick: picked === null ? null : refOf(picked),
     resolving,
     failed,
-    retry: () => void storedQuery.refetch(),
+    retry,
     locked,
     reset: () => setLocal(null),
   }

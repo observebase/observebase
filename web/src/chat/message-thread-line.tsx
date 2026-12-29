@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { useNow } from "@/components/relative-time"
-import { observebaseRequestQuery } from "@/observebase/queries"
+import {
+  observebaseRequestQuery,
+  type ObservebaseRequest,
+} from "@/observebase/queries"
 import { useRunEvents } from "@/observebase/use-run-events"
 import { QuestionSlot } from "@/question/question-slot"
 
@@ -14,6 +17,24 @@ import { threadOfLastRun } from "./started-threads"
 import { ThreadLine } from "./thread/thread-line"
 import { threadLineState, threadLineWords } from "./thread/thread-line-state"
 import { useQuestionHere } from "./use-question-here"
+
+function ThreadActions({
+  state,
+  request,
+}: {
+  state: ReturnType<typeof threadLineState>
+  request: ObservebaseRequest | undefined
+}) {
+  if (request === undefined) return null
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+      {state === "proposal" && request.proposal_id !== null ? (
+        <ApplyProposal proposalId={request.proposal_id} />
+      ) : null}
+      <OpenSavedDashboard run={request} size="xs" />
+    </div>
+  )
+}
 
 export function MessageThreadLine({
   chatId,
@@ -54,8 +75,6 @@ export function MessageThreadLine({
     thread.replies === 0
       ? null
       : repliesText(thread.replies, thread.last_reply_at, now)
-  const proposalId =
-    state === "proposal" ? (request?.proposal_id ?? null) : null
   return (
     <div className="flex max-w-full min-w-0 flex-col items-start gap-1.5">
       <ThreadLine
@@ -82,17 +101,7 @@ export function MessageThreadLine({
           thread={title}
         />
       )}
-      {!offersActions ||
-      (proposalId === null && request === undefined) ? null : (
-        <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-          {proposalId === null ? null : (
-            <ApplyProposal proposalId={proposalId} />
-          )}
-          {request === undefined ? null : (
-            <OpenSavedDashboard run={request} size="xs" />
-          )}
-        </div>
-      )}
+      {offersActions ? <ThreadActions state={state} request={request} /> : null}
     </div>
   )
 }

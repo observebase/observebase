@@ -3496,6 +3496,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/observations/{id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["editObservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/observations/{id}/layout": {
         parameters: {
             query?: never;
@@ -5615,6 +5633,7 @@ export interface components {
         Error: {
             error: string;
             code: string;
+            change?: number;
             state?: string;
             allowed_actions?: string[];
             datasource?: string;
@@ -5634,6 +5653,7 @@ export interface components {
         ValidationError: {
             error: string;
             code: string;
+            change?: number;
             issues: components["schemas"]["Issue"][];
             reason?: string;
         };
@@ -6655,6 +6675,7 @@ export interface components {
         RestrictedContentError: {
             error: string;
             code: "restricted_content";
+            change?: number;
             datasource: string;
             items?: {
                 kind: "dashboard" | "observation" | "saved_search" | "proposal";
@@ -7519,6 +7540,7 @@ export interface components {
         PanelDataError: {
             error: string;
             code: string;
+            change?: number;
             ref?: string;
         };
         LogVolume: {
@@ -8341,6 +8363,7 @@ export interface components {
         InvalidTransition: {
             error: string;
             code: "invalid_transition";
+            change?: number;
             state: string;
             allowed_actions: string[];
         };
@@ -10074,6 +10097,7 @@ export interface components {
         BlockConflict: {
             error: string;
             code: "version_conflict";
+            change?: number;
             current: components["schemas"]["ObservationBlock"];
         };
         CreateObservationRequest: {
@@ -10119,6 +10143,46 @@ export interface components {
             height?: components["schemas"]["ObservationBlockHeight"];
             position?: number;
             follow_page?: boolean;
+        };
+        EditObservationRequest: {
+            changes: (components["schemas"]["AddBlockChange"] | components["schemas"]["UpdateBlockChange"] | components["schemas"]["RemoveBlockChange"])[];
+            layout?: {
+                id: string;
+                width?: components["schemas"]["ObservationBlockWidth"];
+                height?: components["schemas"]["ObservationBlockHeight"];
+            }[];
+        };
+        AddBlockChange: {
+            action: "add";
+            temp_id: string;
+            kind: "text" | "panel";
+            body: {
+                [key: string]: unknown;
+            };
+            width?: components["schemas"]["ObservationBlockWidth"];
+            height?: components["schemas"]["ObservationBlockHeight"];
+            position?: number;
+            after?: string;
+        };
+        UpdateBlockChange: {
+            action: "update";
+            id: string;
+            version: number;
+            body: {
+                [key: string]: unknown;
+            };
+        };
+        RemoveBlockChange: {
+            action: "remove";
+            id: string;
+            version: number;
+        };
+        EditedObservation: {
+            blocks: components["schemas"]["ObservationBlock"][];
+            ids: {
+                [key: string]: string;
+            };
+            updated_at: string;
         };
         ObservationLayoutRequest: {
             blocks: {
@@ -21191,6 +21255,70 @@ export interface operations {
                     "application/json": components["schemas"]["PanelDataError"];
                 };
             };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelDataError"];
+                };
+            };
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelDataError"];
+                };
+            };
+        };
+    };
+    editObservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditObservationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditedObservation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockConflict"] | components["schemas"]["InvalidTransition"] | components["schemas"]["RestrictedContentError"] | components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["PanelDataError"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
             502: {
                 headers: {
                     [name: string]: unknown;

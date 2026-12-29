@@ -99,5 +99,11 @@ func TestKnowledge(t *testing.T) {
 			calls: []call{{req: "POST proposals/" + id1 + "/merge", body: `{"revision":1,"choices":[{"kind":"field","id":"body","take":"theirs"}]}`, reply: proposal("")}},
 			out:   "Merged into the knowledge base\n",
 		},
+		{
+			name:  "merge says which proposed field the entry did not take",
+			args:  []string{"proposals", "merge", id1, "--revision", "1", "--take", "field:body=ours"},
+			calls: []call{{req: "POST proposals/" + id1 + "/merge", body: `{"revision":1,"choices":[{"kind":"field","id":"body","take":"ours"}]}`, reply: proposal("")}},
+			out:   "Merged into the knowledge base\nThe proposed change to field \"body\" was dropped; the entry keeps its own\n",
+		},
 	})
 }

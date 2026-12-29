@@ -1140,6 +1140,37 @@ func TestTheInboxListsWhatNeedsEachUserWithItsText(t *testing.T) {
 	}
 }
 
+func TestTheInboxShowsTheFirstLineOfTheQuestionARunWaitsOnUntilItIsAnswered(t *testing.T) {
+	e := newEnv(t)
+	ann, bob := e.user(t, "Ann", auth.RoleEditor), e.user(t, "Bob", auth.RoleEditor)
+	chat := scalar[string](t, e.d, `INSERT INTO conversations (workspace_id, subject_kind, visibility, owner_kind, owner_id) VALUES ('00000000-0000-0000-0000-000000000001', 'home', 'private', 'user', $1) RETURNING id::text`, ann.ID)
+	run := scalar[string](t, e.d, `INSERT INTO runs (workspace_id, requested_by_kind, requested_by_id, requested_by_name, state, kind, intent, origin, conversation_id, input)
+		VALUES ('00000000-0000-0000-0000-000000000001', 'user', $1, 'Ann', 'input_required', 'ask', 'ask', 'user', $2, '{"prompt":"why is checkout slow?"}') RETURNING id::text`, ann.ID, chat)
+	message := scalar[string](t, e.d, `INSERT INTO messages (workspace_id, conversation_id, kind, run_id, author_kind, author_id, author_name, body)
+		VALUES ('00000000-0000-0000-0000-000000000001', $1, 'run', $2, 'user', $3, 'Ann', E'Which region?\n- EU: Customers\n- US: Tests') RETURNING id::text`, chat, run, ann.ID)
+	question := scalar[string](t, e.d, `INSERT INTO run_questions (workspace_id, run_id, message_id, questions, expires_at) VALUES ('00000000-0000-0000-0000-000000000001', $1, $2, '[]', now() + interval '1 day') RETURNING id::text`, run, message)
+	e.add(t, Entry{Type: TypeRunInputRequested, TargetID: uid(t, run), Owner: General(), Actor: by(ann), Data: map[string]any{"question_id": question}})
+
+	inbox := func(as string) []string {
+		return items(decode[InboxJSON](t, e.do(as, http.MethodGet, "/api/v1/inbox", "")))
+	}
+	if got, want := inbox("Ann"), []string{"run.input_requested | question | unread | - | Which region? | why is checkout slow?"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the inbox of the person asked = %q, want %q", got, want)
+	}
+	if got := inbox("Bob"); len(got) != 0 {
+		t.Errorf("Bob's inbox = %q", got)
+	}
+	elsewhere := []InboxItem{{Event: Event{Type: TypeRunInputRequested, TargetID: run}, Reason: ReasonQuestion}}
+	if err := e.store.describeInbox(t.Context(), folders.Audience{ReaderID: uid(t, bob.ID)}, elsewhere); err != nil || elsewhere[0].Excerpt != "" {
+		t.Errorf("a question from someone else's private chat reads %q, %v", elsewhere[0].Excerpt, err)
+	}
+
+	e.d.Exec(t, `UPDATE run_questions SET state = 'answered', reply = 'EU', answered_by_id = $2, answered_by_name = 'Ann', settled_at = now() WHERE run_id = $1`, run, ann.ID)
+	if got := inbox("Ann"); len(got) != 0 {
+		t.Errorf("the inbox after the answer = %q", got)
+	}
+}
+
 func TestAnAccessRequestItemFollowsItsDecisionAndItsDatasource(t *testing.T) {
 	e := newEnv(t)
 	e.inboxWorld(t)

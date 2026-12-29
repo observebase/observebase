@@ -2,6 +2,7 @@ package conversations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -10,6 +11,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/folders"
+	"github.com/observebase/observebase/internal/revisions"
 )
 
 func ownMessage(row threadMessage, by auth.Principal) bool {
@@ -80,7 +82,7 @@ func (s *Service) Delete(ctx context.Context, by auth.Principal, messageID pgtyp
 		return folders.ErrForbidden
 	}
 	root := messageRow.IsRoot
-	err = s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
+	err = s.db.InTxWithSavepoints(ctx, func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
 		if _, err := lockTargetAndThread(ctx, q, sc, row.ID, false); err != nil {
 			return err
 		}
@@ -95,6 +97,10 @@ func (s *Service) Delete(ctx context.Context, by auth.Principal, messageID pgtyp
 		if !allowed {
 			return ErrCannotDelete
 		}
+		asking, err := s.lockRunsAskingIn(ctx, q, messageID)
+		if err != nil {
+			return err
+		}
 		if root {
 			err = deleteThread(ctx, q, row.ID)
 		} else {
@@ -103,9 +109,25 @@ func (s *Service) Delete(ctx context.Context, by auth.Principal, messageID pgtyp
 		if err != nil {
 			return fmt.Errorf("delete message: %w", err)
 		}
+		if len(asking) > 0 {
+			if err := s.chats.CancelLocked(ctx, q, savepoint, by, asking); err != nil {
+				return fmt.Errorf("stop the runs whose question is deleted: %w", err)
+			}
+		}
 		return emitter{scope: sc, thread: row, actor: actorOf(ctx, by)}.deleted(ctx, q, messageID, root)
 	})
 	return threadGone(err)
+}
+
+func (s *Service) lockRunsAskingIn(ctx context.Context, q *dbsqlc.Queries, message pgtype.UUID) ([]pgtype.UUID, error) {
+	if s.chats == nil {
+		return nil, nil
+	}
+	asking, err := s.chats.LockAskingInMessages(ctx, q, message)
+	if errors.Is(err, revisions.ErrAskedBusy) {
+		return nil, errAskingRunIsStopping
+	}
+	return asking, err
 }
 
 func (s *Service) otherAuthorsOnPage(ctx context.Context, by auth.Principal, sc scope, rows []listedMessage) (map[pgtype.UUID]bool, error) {

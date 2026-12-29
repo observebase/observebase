@@ -213,16 +213,19 @@ func (c *startChecks) may(ctx context.Context, state State, source Source, ran R
 }
 
 func (s *Service) factsFor(ctx context.Context, row Run, build buildState, by auth.Principal) (runFacts, error) {
-	checks := s.newStartChecks(by)
-	mayStart, err := checks.may(ctx, State(row.State), SourceOf(row), targetOf(row))
+	return s.newStartChecks(by).factsFor(ctx, row, build)
+}
+
+func (c *startChecks) factsFor(ctx context.Context, row Run, build buildState) (runFacts, error) {
+	mayStart, err := c.may(ctx, State(row.State), SourceOf(row), targetOf(row))
 	if err != nil {
 		return runFacts{}, err
 	}
-	mayEdit, err := checks.mayEdit(ctx, State(row.State), row.DashboardID)
+	mayEdit, err := c.mayEdit(ctx, State(row.State), row.DashboardID)
 	if err != nil {
 		return runFacts{}, err
 	}
-	return factsOf(row, build, by, mayStart && s.viewOf(ctx, row, by) == viewFull, mayEdit), nil
+	return factsOf(row, build, c.by, mayStart && c.service.viewOf(ctx, row, c.by) == viewFull, mayEdit), nil
 }
 
 func (s *Service) continueBlocker(ctx context.Context, row Run, by auth.Principal) error {

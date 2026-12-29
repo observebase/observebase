@@ -326,7 +326,17 @@ CROSS JOIN LATERAL (
 ) p;
 
 -- name: ListChatRequests :many
-SELECT id FROM runs WHERE conversation_id = @chat_id ORDER BY created_at, id;
+SELECT r.id FROM runs r
+WHERE r.conversation_id = @chat_id::uuid AND (sqlc.narg('newest')::integer IS NULL OR r.state <> ALL(@ended_states::text[])
+  OR r.id IN (SELECT n.id FROM runs n WHERE n.conversation_id = @chat_id::uuid ORDER BY n.created_at DESC, n.id DESC LIMIT sqlc.narg('newest')::integer))
+ORDER BY r.created_at, r.id;
+
+-- name: CountChatTurns :one
+SELECT count(*)::integer AS turns, coalesce((
+    SELECT coalesce(f.input ->> 'prompt', t.body) FROM runs f LEFT JOIN messages t ON t.id = f.message_id
+    WHERE f.conversation_id = @chat_id::uuid ORDER BY f.created_at, f.id LIMIT 1
+  ), '')::text AS first_prompt
+FROM runs WHERE conversation_id = @chat_id::uuid;
 
 -- name: GetOwnChatScope :one
 SELECT v.scope, a.id AS agent_id, a.kind AS agent_kind FROM conversations v

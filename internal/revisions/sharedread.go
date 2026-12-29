@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
@@ -65,20 +64,6 @@ func (s *Service) sharedChatShownTo(ctx context.Context, row Run, caller auth.Pr
 
 type deletedAgentJSON struct {
 	Name string `json:"name"`
-}
-
-func (s *Service) deletedAgent(ctx context.Context, row Run) (*deletedAgentJSON, error) {
-	if !row.AgentID.Valid {
-		return nil, nil
-	}
-	_, err := s.db.Queries().GetResponderAgent(ctx, row.AgentID)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return &deletedAgentJSON{Name: row.AgentName}, nil
-	case err != nil:
-		return nil, fmt.Errorf("read the agent a run was assigned to: %w", err)
-	}
-	return nil, nil
 }
 
 var actionsThatNeedTheAgent = []string{string(ActionRerun), string(ActionRetry), string(ActionContinue), string(ActionResume), string(ActionAnswer)}

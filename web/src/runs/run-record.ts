@@ -113,6 +113,8 @@ export function runStateOf(
           return { word: "Stopped", tone: "none" }
         case "call_ceiling":
           return { word: "Stopped at the ceiling", tone: "warning" }
+        case "nothing_new":
+          return { word: "Stopped, nothing new", tone: "warning" }
         case "model_call_limit":
         case "budget_exhausted":
           return { word: "Stopped at the limit", tone: "warning" }

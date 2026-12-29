@@ -6,7 +6,6 @@ import { buttonVariants } from "@/components/ui/button"
 import type { FeedKeeper } from "@/lib/feed-place"
 import { useDocumentTitle } from "@/lib/document-title"
 import { cn } from "@/lib/utils"
-import { privateChatText, runWords } from "@/observebase/run-words"
 
 import { chatWorks, isMissing, useChat, useChatName } from "./chats-queries"
 import { useChatMessages } from "./chat-messages"
@@ -59,23 +58,19 @@ export function ChatPage({
     id: summary.id,
     summary,
   }))
-  const first = chat.data?.turns.at(0)
   const name = useChatName(chatId)
   useDocumentTitle(
-    `${
-      name.title ??
-      (name.missing
-        ? "Chat not found"
-        : first === undefined
-          ? "Chat"
-          : (runWords(first) ?? privateChatText))
-    } - Observebase`
+    `${name.title ?? (name.missing ? "Chat not found" : "Chat")} - Observebase`
   )
   if (query.data === undefined && isMissing(query.error)) {
     return <ChatNotFound />
   }
   return (
-    <EvidenceRail turns={turns} enabled={false}>
+    <EvidenceRail
+      chatId={chat.data === undefined ? null : chatId}
+      turns={turns}
+      enabled={false}
+    >
       <ConversationBody
         chatId={chatId}
         size="page"

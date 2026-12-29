@@ -39,7 +39,6 @@ func (k runObjects) Card(ctx context.Context, by auth.Principal, ref objects.Ref
 		Text:  fmt.Sprintf("Run of %s on %s, %s.", agent, started, strings.ReplaceAll(run.State, "_", " ")),
 	}
 	if run.ObservationID.Valid {
-		card.Links = append(card.Links, objects.Ref{Kind: ContextObservation, ID: run.ObservationID.String()})
 		if err := k.place(ctx, by, run.ObservationID, &card); err != nil {
 			return objects.Card{}, err
 		}
@@ -84,14 +83,25 @@ func (k runObjects) shared(ctx context.Context, by auth.Principal, rawID string)
 }
 
 func (k runObjects) place(ctx context.Context, by auth.Principal, observation pgtype.UUID, card *objects.Card) error {
-	row, err := k.s.db.Queries().ObservationByID(ctx, observation)
-	if err != nil {
-		return fmt.Errorf("read the observation of a run: %w", err)
+	folder, _, err := k.s.observationAccess(ctx, observation, by)
+	switch {
+	case errors.Is(err, ErrObservationNotFound), errors.Is(err, ErrForbidden):
+		return k.refuseAdminsOnly(ctx, observation)
+	case err != nil:
+		return err
 	}
-	folder, _, err := k.s.access.Folder(ctx, by, row.FolderID)
-	if err != nil {
-		return fmt.Errorf("read the folder of a run: %w", err)
-	}
+	card.Links = append(card.Links, objects.Ref{Kind: ContextObservation, ID: observation.String()})
 	card.Folder, card.AdminsOnly = folder.ID.String(), folder.AdminsOnly
+	return nil
+}
+
+func (k runObjects) refuseAdminsOnly(ctx context.Context, observation pgtype.UUID) error {
+	adminsOnly, err := k.s.db.Queries().ObservationIsAdminsOnly(ctx, observation)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows), err == nil && adminsOnly:
+		return objects.ErrNotFound
+	case err != nil:
+		return fmt.Errorf("read who may read the observation of a run: %w", err)
+	}
 	return nil
 }

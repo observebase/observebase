@@ -559,6 +559,52 @@ describe("a run block", () => {
     expect(answer.closest(".rounded-card")).toBe(section)
   })
 
+  it("names the custom agent whose answer a person proposed", async () => {
+    fakeApi(
+      blockRoutes(
+        [
+          {
+            ...runBlock,
+            state: "requested",
+            created_by: { ...actor, acting_for: null, agent: null },
+            body: { run_id: "r1", cites: [] },
+          },
+        ],
+        {
+          "GET /runs/r1": {
+            request: run({
+              state: "succeeded",
+              status: "succeeded",
+              finished_at: "2026-11-25T10:05:00Z",
+            }),
+          },
+          "GET /runs/r1/answer": {
+            finding: fixture(componentSchemas.Finding, {
+              title: "Checkout is slow",
+              markdown: "The gateway is slow.",
+              agent_request_id: "r1",
+              evidence: [],
+              actor: {
+                ...actor,
+                run_id: "r1",
+                label: "Checkout watcher",
+                agent: {
+                  kind: "custom",
+                  name: "Checkout watcher",
+                  client: null,
+                },
+              },
+            }),
+          },
+        }
+      )
+    )
+    await renderSignedIn(page(), { url: "/o/o1" })
+    expect(await screen.findByText("Checkout watcher finished")).toBeVisible()
+    expect(screen.getByText("proposes from their chat")).toBeVisible()
+    expect(screen.queryByText("Observer finished")).toBeNull()
+  })
+
   it("shows no answer for a finished run that saved none", async () => {
     fakeApi(
       blockRoutes([{ ...runBlock, body: { run_id: "r1", cites: [] } }], {

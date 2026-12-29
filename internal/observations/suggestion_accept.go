@@ -60,7 +60,7 @@ func (s *Service) AcceptSuggestion(ctx context.Context, by auth.Principal, id pg
 func (w *pageWriter) applySuggestion(ctx context.Context, current dbsqlc.ObservationBlock, suggested dbsqlc.ObservationSuggestion) (dbsqlc.ObservationBlock, int32, error) {
 	base := int(suggested.BaseVersion)
 	if SuggestedAction(suggested.Action) == SuggestRemove {
-		return current, current.Version + 1, dropRow(ctx, w.q, w.sight, current, BlockRemove, &base, w.abilities, w.who)
+		return current, current.Version + 1, dropRow(ctx, w.q, w.sight, current, current.Position, BlockRemove, &base, w.abilities, w.who)
 	}
 	if err := placement.RunWrite(ctx, w.q, w.who, w.parent.FolderID); err != nil {
 		return dbsqlc.ObservationBlock{}, 0, err

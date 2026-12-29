@@ -1,6 +1,14 @@
 import type { Node } from "@tiptap/pm/model"
 import { TextSelection } from "@tiptap/pm/state"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest"
 
 import { ApiError, NetworkError } from "@/api/errors"
 import { componentSchemas } from "@/api/schema.zod.gen"
@@ -219,6 +227,7 @@ function open(blocks: Block[]) {
       ask: (rows) => asked.push(rows.map((row) => String(row.attrs.id))),
     },
   })
+  onTestFinished(() => editor.destroy())
   const session = new PageSession(
     editor,
     server.transport,

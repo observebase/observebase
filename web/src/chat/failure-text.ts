@@ -108,8 +108,7 @@ const texts: Record<string, FailureText> = {
     next: "Check that the agent is connected and asking for work, then try again.",
   },
   agent_off: {
-    meaning:
-      "An Admin turned the built-in agent off while the run was queued, so it did not start.",
+    meaning: "An Admin turned the built-in agent off before the run finished.",
     next: "Ask an Admin to turn it back on in Settings, or ask an outside agent.",
   },
   agent_failed: {

@@ -418,6 +418,8 @@ func RequestOf(row Run) Request {
 		ContinueNote: row.Input.ContinueNote.String,
 
 		ThreadAsk: row.ThreadMessageID.Valid,
+		InThread:  row.ThreadID.Valid,
+		ParentID:  row.ParentID.String(),
 
 		Anchor:  anchorOf(row.Input.Anchor),
 		BlockID: row.Input.BlockID.String(),

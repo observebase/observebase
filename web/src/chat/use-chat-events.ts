@@ -35,8 +35,10 @@ function connect(
 ): () => void {
   const read = (filters: InvalidateQueryFilters) =>
     void readAgain(queryClient, filters)
-  const readChat = () =>
+  const readChat = () => {
     read({ queryKey: chatKeys.detail(chatId), exact: true })
+    read({ queryKey: chatKeys.allTurns(chatId) })
+  }
   const readEverything = () => read({ queryKey: chatKeys.detail(chatId) })
 
   return keepStreamOpen({
@@ -58,6 +60,7 @@ function connect(
         const frame = parsePayload(digestFrame, data, null)
         if (frame === null) return
         read({ queryKey: chatKeys.thread(chatId, frame.thread_id) })
+        read({ queryKey: chatKeys.messages(chatId) })
       },
     },
   })

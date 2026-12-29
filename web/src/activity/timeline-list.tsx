@@ -46,19 +46,16 @@ export function useStickToBottom(
 ) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const nearBottom = useRef(true)
+  const placedFeed = useRef<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
     if (element === null) return
     nearBottom.current = true
-    const feed = list?.current ?? null
-    const kept = place?.kept()
-    if (feed !== null && kept !== undefined) {
-      showFeedPlace(element, feed, kept)
-      nearBottom.current = kept === "end"
-    }
+    placedFeed.current = null
     const onScroll = () => {
-      if (feed !== null) {
-        if (!element.contains(feed)) return
+      if (list !== undefined) {
+        const feed = list.current
+        if (feed === null || !element.contains(feed)) return
         place?.keep(feedPlace(element, feed))
       }
       nearBottom.current =
@@ -70,9 +67,18 @@ export function useStickToBottom(
   }, [element, list, place])
 
   useLayoutEffect(() => {
-    if (element === null || !nearBottom.current) return
-    scrollToEnd(element)
-  }, [element, depsKey])
+    if (element === null) return
+    const feed = list?.current ?? null
+    if (feed !== null && feed !== placedFeed.current) {
+      placedFeed.current = feed
+      const kept = place?.kept()
+      if (kept !== undefined) {
+        showFeedPlace(element, feed, kept)
+        nearBottom.current = kept === "end"
+      }
+    }
+    if (nearBottom.current) scrollToEnd(element)
+  }, [element, depsKey, list, place])
 
   return setElement
 }

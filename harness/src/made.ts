@@ -67,6 +67,9 @@ function madeLine({ tool, title, url }: Made): string {
 }
 
 export function madeAnswer(made: readonly Made[]): string {
+  if (made.every(({ tool }) => tool === "start_threads")) {
+    return "The work is running in threads. Each result comes here when its thread ends."
+  }
   const lines = made.slice(0, maxMadeLines).map(madeLine)
   const more = made.length - lines.length
   if (more > 0) {

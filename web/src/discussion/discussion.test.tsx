@@ -469,6 +469,8 @@ describe("Discussion", () => {
                   agent_request_id: "r1",
                   observation_id: "o1",
                   title: "Payment timed out",
+                  markdown:
+                    "Payment waited 30 s for the **bank**.\n\n- Read 12 traces.",
                 }),
                 can_save: false,
                 run: null,
@@ -505,6 +507,10 @@ describe("Discussion", () => {
         name: "Open thread: Payment timed out",
       })
       expect(card).toHaveAccessibleDescription("Done")
+      expect(
+        await screen.findByText(/^Payment waited 30 s for the/)
+      ).toHaveTextContent("Payment waited 30 s for the bank.")
+      expect(screen.queryByText("Read 12 traces.")).toBeNull()
       act(() => card.focus())
       expect(
         await screen.findByText(/^Investigated for 2 min 10 s/)

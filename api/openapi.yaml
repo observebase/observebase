@@ -6573,6 +6573,46 @@ components:
               name:
                 type: string
                 description: The user's name, or their email address without one.
+    ThreadStatusEnvelope:
+      anyOf:
+        - $ref: "#/components/schemas/ThreadEnvelope"
+        - $ref: "#/components/schemas/OwnChatThreadEnvelope"
+    OwnChatThreadEnvelope:
+      type: object
+      additionalProperties: false
+      required: [thread]
+      properties:
+        thread:
+          type: object
+          additionalProperties: false
+          required: [id, chat_id, status, allowed_actions, resolved_at, resolved_actor]
+          description: A thread of the caller's private chat.
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Also the id of the message that opens the thread.
+            chat_id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [open, resolved]
+            allowed_actions:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                enum: [reply, resolve, reopen]
+            resolved_at:
+              type: string
+              format: date-time
+              nullable: true
+            resolved_actor:
+              nullable: true
+              allOf:
+                - $ref: "#/components/schemas/Actor"
+              description: Null while the thread is open.
     ThreadEnvelope:
       type: object
       additionalProperties: false
@@ -8460,7 +8500,7 @@ components:
     RunQuestion:
       type: object
       additionalProperties: false
-      required: [id, run_id, state, questions, answers, reply, answered_by, asked_at, expires_at, settled_at, can_answer]
+      required: [id, run_id, thread, state, questions, answers, reply, answered_by, asked_at, expires_at, settled_at, can_answer]
       description: What an agent asked the user who started its run. The run waits until it is answered.
       properties:
         id:
@@ -8469,6 +8509,18 @@ components:
         run_id:
           type: string
           format: uuid
+        thread:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, title]
+          description: The thread that asks, when a run in the main chat started it. Null for every other question.
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
         state:
           type: string
           enum: [open, answered, withdrawn, expired]
@@ -9679,7 +9731,7 @@ components:
     ChatMessage:
       type: object
       additionalProperties: false
-      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, reactions]
+      required: [id, chat_id, kind, body, actor, created_at, edited_at, context, wake, run_now, automated, run, thread, threads, result, reactions]
       properties:
         id:
           type: string
@@ -9733,6 +9785,25 @@ components:
             - $ref: "#/components/schemas/ChatMessageThread"
           nullable: true
           description: The thread under the message, when it has one.
+        threads:
+          type: array
+          description: >-
+            In a private chat, the threads whose work this message started, oldest first: its own when its run went there, and those its run opened.
+            The messages that open such threads are not in the chat's list.
+          items:
+            $ref: "#/components/schemas/ChatThreadRun"
+        result:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [thread_id, title]
+          description: Set on the `run` message a private chat gets when a thread ends. The body is the one-line result, and `run` holds the thread's state.
+          properties:
+            thread_id:
+              type: string
+              format: uuid
+            title:
+              type: string
         reactions:
           type: array
           description: One entry for each emoji, in the order of first use.
@@ -9743,6 +9814,61 @@ components:
             - $ref: "#/components/schemas/RunQuestion"
           nullable: true
           description: What the agent asks in this message. Null on any other message.
+    ChatThreadRun:
+      type: object
+      additionalProperties: false
+      required: [thread_id, title, request, run_id, parent_id, kind, state, step, resolved_at, started_at, finished_at, cost_usd, result]
+      properties:
+        thread_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+        request:
+          type: string
+          description: The message that opens the thread.
+        run_id:
+          type: string
+          format: uuid
+          description: The latest run in the thread. `POST /runs/{id}/cancel` stops it.
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The run in the main chat that started this run.
+            `POST /runs/{id}/cancel` on it stops all active runs with this parent, also after it has ended.
+            Null when a user started the latest run in the thread.
+        kind:
+          type: string
+        state:
+          type: string
+        step:
+          type: string
+          nullable: true
+          description: The latest step, while the run is active.
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the thread was resolved. Null while it is open.
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        cost_usd:
+          type: number
+          nullable: true
+          description: What all runs in the thread have cost so far. Null when nothing priced it.
+        result:
+          type: string
+          nullable: true
+          description: The one-line result, once the thread has ended.
     AutomatedRun:
       type: object
       additionalProperties: false
@@ -9835,6 +9961,9 @@ components:
       properties:
         v:
           type: integer
+        title:
+          type: string
+          description: The title the thread was started with.
         root:
           type: string
         run:
@@ -9853,6 +9982,8 @@ components:
           additionalProperties: false
           properties:
             title:
+              type: string
+            first_line:
               type: string
             leading_cause:
               type: string
@@ -10187,7 +10318,7 @@ components:
             - `no_build`: the run left no build.
             - `kept`: the build was saved as a version.
             - `continued`, `retried`: another run already did it.
-            - `investigation`: it continues only after it stopped at a limit.
+            - `investigation`: it continues only after it stopped at a limit or found nothing new.
             - `not_investigation`: only an investigation can conclude, and only an investigation or a chat question without a build can resume.
             - `failure_code`: this failure can't be resumed.
             - `no_calls`: nothing to resume, so retry.
@@ -10863,6 +10994,7 @@ components:
         - dashboard_id
         - folder_id
         - ask_on
+        - threads
         - title
         - markdown
         - evidence
@@ -10968,6 +11100,12 @@ components:
           minimum: 0
           maximum: 1000
           description: Reads refused at the run's limit of model calls. Above 0, counts may be partial.
+        threads:
+          type: array
+          description: The threads of the chat whose results the answer used.
+          items:
+            type: string
+            format: uuid
         suggested_change:
           type: string
           nullable: true

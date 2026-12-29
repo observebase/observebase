@@ -47,14 +47,14 @@ DELETE FROM model_providers WHERE id = @id;
 
 -- name: ModelProviderInUse :one
 SELECT (
-  EXISTS (SELECT 1 FROM runs WHERE starts_with(model, @prefix::text) AND state IN ('queued', 'running', 'canceling'))
+  EXISTS (SELECT 1 FROM runs WHERE starts_with(model, @prefix::text) AND state IN ('queued', 'running', 'canceling', 'input_required'))
   OR EXISTS (SELECT 1 FROM messages WHERE state = 'queued' AND starts_with(model, @prefix::text))
   OR EXISTS (SELECT 1 FROM agents WHERE starts_with(model, @prefix::text) AND deleted_at IS NULL)
 )::boolean AS in_use;
 
 -- name: StoredModelInUse :one
 SELECT (
-  EXISTS (SELECT 1 FROM runs WHERE model = @model::text AND state IN ('queued', 'running', 'canceling'))
+  EXISTS (SELECT 1 FROM runs WHERE model = @model::text AND state IN ('queued', 'running', 'canceling', 'input_required'))
   OR EXISTS (SELECT 1 FROM messages WHERE state = 'queued' AND model = @model::text)
   OR EXISTS (SELECT 1 FROM agents WHERE model = @model::text AND deleted_at IS NULL)
 )::boolean AS in_use;

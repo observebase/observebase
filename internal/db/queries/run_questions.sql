@@ -5,8 +5,9 @@ RETURNING id;
 
 -- name: ListRunQuestions :many
 SELECT q.id, q.run_id, q.message_id, q.state, q.questions, q.answers, q.reply, q.asked_at, q.expires_at, q.settled_at, q.answered_by_id, q.answered_by_name,
-  r.requested_by_kind, r.requested_by_id
+  r.requested_by_kind, r.requested_by_id, t.id AS started_thread_id, COALESCE(t.refs #>> '{started,title}', '')::text AS started_thread_title
 FROM run_questions q JOIN runs r ON r.id = q.run_id
+LEFT JOIN messages t ON t.id = r.thread_id AND t.refs ? 'started'
 WHERE q.run_id = ANY(@run_ids::uuid[]) OR q.message_id = ANY(@message_ids::uuid[])
 ORDER BY q.asked_at, q.id;
 
@@ -69,6 +70,13 @@ WHERE r.state = 'input_required' AND r.requested_by_kind = 'user' AND r.requeste
   AND EXISTS (SELECT 1 FROM run_questions q WHERE q.run_id = r.id AND q.state = 'open')
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT 1;
+
+-- name: LockRunsAskingInMessages :many
+SELECT r.id FROM run_questions q JOIN runs r ON r.id = q.run_id JOIN messages m ON m.id = q.message_id
+WHERE q.state = 'open' AND r.state = ANY(@from_states::text[])
+  AND (m.id = @message_id::uuid OR m.thread_id = @message_id::uuid)
+ORDER BY r.id
+FOR UPDATE OF r NOWAIT;
 
 -- name: LockRunsNobodyAnswered :many
 SELECT r.id FROM run_questions q JOIN runs r ON r.id = q.run_id

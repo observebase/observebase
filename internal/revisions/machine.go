@@ -174,7 +174,7 @@ func (f runFacts) concludable() bool {
 }
 
 var (
-	moreCallsFailures = []FailureCode{FailureCallCeiling, FailureModelCallLimit, FailureBudgetExhausted}
+	moreCallsFailures = []FailureCode{FailureCallCeiling, FailureModelCallLimit, FailureBudgetExhausted, FailureNothingNew}
 	resumeFailures    = []FailureCode{FailureRateLimited, FailureProviderError, FailureCallTimeout}
 	questionFailures  = []FailureCode{FailureRateLimited, FailureProviderError, FailureCallTimeout, FailureModelCallLimit, FailureBudgetExhausted, FailureRunTimeout}
 )

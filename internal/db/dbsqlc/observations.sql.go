@@ -13,15 +13,16 @@ import (
 
 const addBlockVersion = `-- name: AddBlockVersion :exec
 INSERT INTO observation_block_versions (observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed,
-  author_kind, author_id, author_name, origin, origin_client, edited_by_run)
-SELECT b.observation_id, b.id, b.version + (CASE WHEN $1::boolean THEN 1 ELSE 0 END), b.kind, b.state, b.body, b.position, b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, $1::boolean,
-  $2::text, $3::uuid, $4::text, $5::text, $6::text, $7::uuid
+  author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at)
+SELECT b.observation_id, b.id, b.version + (CASE WHEN $1::integer IS NULL THEN 0 ELSE 1 END), b.kind, b.state, b.body, coalesce($1::integer, b.position), b.width, b.height, b.snapshot_id, b.run_id, b.agent_text, $1::integer IS NOT NULL,
+  $2::text, $3::uuid, $4::text, $5::text, $6::text, $7::uuid,
+  coalesce(nullif(current_setting('observebase.versions_saved_at', true), ''), set_config('observebase.versions_saved_at', clock_timestamp()::text, true))::timestamptz
 FROM observation_blocks b
 WHERE b.id = $8
 `
 
 type AddBlockVersionParams struct {
-	Removed      bool
+	RemovedFrom  pgtype.Int4
 	AuthorKind   string
 	AuthorID     pgtype.UUID
 	AuthorName   string
@@ -33,7 +34,7 @@ type AddBlockVersionParams struct {
 
 func (q *Queries) AddBlockVersion(ctx context.Context, arg AddBlockVersionParams) error {
 	_, err := q.db.Exec(ctx, addBlockVersion,
-		arg.Removed,
+		arg.RemovedFrom,
 		arg.AuthorKind,
 		arg.AuthorID,
 		arg.AuthorName,
@@ -105,6 +106,47 @@ func (q *Queries) BlockByID(ctx context.Context, id pgtype.UUID) (ObservationBlo
 		&i.WorkspaceID,
 	)
 	return i, err
+}
+
+const blockPlacesChangedSince = `-- name: BlockPlacesChangedSince :many
+SELECT block_id, removed, position FROM (
+  SELECT v.block_id, v.removed, v.position, v.created_at, lag(v.removed, 1, true) OVER (PARTITION BY v.block_id ORDER BY v.version) AS was_gone
+  FROM observation_block_versions v
+  WHERE v.observation_id = $1
+) v
+WHERE created_at > $2::timestamptz AND removed <> was_gone
+ORDER BY created_at DESC, removed, position
+`
+
+type BlockPlacesChangedSinceParams struct {
+	ObservationID pgtype.UUID
+	At            pgtype.Timestamptz
+}
+
+type BlockPlacesChangedSinceRow struct {
+	BlockID  pgtype.UUID
+	Removed  bool
+	Position int32
+}
+
+func (q *Queries) BlockPlacesChangedSince(ctx context.Context, arg BlockPlacesChangedSinceParams) ([]BlockPlacesChangedSinceRow, error) {
+	rows, err := q.db.Query(ctx, blockPlacesChangedSince, arg.ObservationID, arg.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlockPlacesChangedSinceRow
+	for rows.Next() {
+		var i BlockPlacesChangedSinceRow
+		if err := rows.Scan(&i.BlockID, &i.Removed, &i.Position); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const blockVersion = `-- name: BlockVersion :one
@@ -497,6 +539,39 @@ func (q *Queries) ExtendBlockVersion(ctx context.Context, arg ExtendBlockVersion
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const firstBlockVersion = `-- name: FirstBlockVersion :one
+SELECT workspace_id, observation_id, block_id, version, kind, state, body, position, width, height, snapshot_id, run_id, agent_text, removed, author_kind, author_id, author_name, origin, origin_client, edited_by_run, created_at FROM observation_block_versions WHERE block_id = $1 ORDER BY version LIMIT 1
+`
+
+func (q *Queries) FirstBlockVersion(ctx context.Context, blockID pgtype.UUID) (ObservationBlockVersion, error) {
+	row := q.db.QueryRow(ctx, firstBlockVersion, blockID)
+	var i ObservationBlockVersion
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.ObservationID,
+		&i.BlockID,
+		&i.Version,
+		&i.Kind,
+		&i.State,
+		&i.Body,
+		&i.Position,
+		&i.Width,
+		&i.Height,
+		&i.SnapshotID,
+		&i.RunID,
+		&i.AgentText,
+		&i.Removed,
+		&i.AuthorKind,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.Origin,
+		&i.OriginClient,
+		&i.EditedByRun,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const insertBlock = `-- name: InsertBlock :one
@@ -1048,6 +1123,17 @@ func (q *Queries) ObservationChat(ctx context.Context, observationID pgtype.UUID
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const observationIsAdminsOnly = `-- name: ObservationIsAdminsOnly :one
+SELECT f.admins_only FROM observations o JOIN folders f ON f.id = o.folder_id WHERE o.id = $1
+`
+
+func (q *Queries) ObservationIsAdminsOnly(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, observationIsAdminsOnly, id)
+	var admins_only bool
+	err := row.Scan(&admins_only)
+	return admins_only, err
 }
 
 const observationThread = `-- name: ObservationThread :one

@@ -224,7 +224,7 @@ func TestOnlyTheRunReadAsksForTheStepCalls(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			for _, use := range []string{".StepsWithCalls", "renderRead(", "stepsOf(events, true)", ".Events(ctx"} {
+			for _, use := range []string{".StepsWithCalls", "stepsWithCallsOf(events)", "read = stepsWithCallsOf", "renderRead(", "stepsOf(events, true)", ".Events(ctx"} {
 				if strings.Contains(string(src), use) {
 					callers[use] = append(callers[use], path)
 				}
@@ -236,10 +236,12 @@ func TestOnlyTheRunReadAsksForTheStepCalls(t *testing.T) {
 		}
 	}
 	want := map[string][]string{
-		".StepsWithCalls":       {"internal/revisions/runview.go", "internal/runsession/repeats.go"},
-		"renderRead(":           {"internal/revisions/observebase_http.go", "internal/revisions/runview.go"},
-		"stepsOf(events, true)": {"internal/revisions/run.go"},
-		".Events(ctx":           {"internal/revisions/run.go"},
+		".StepsWithCalls":          {"internal/runsession/repeats.go"},
+		"stepsWithCallsOf(events)": {"internal/revisions/run.go"},
+		"read = stepsWithCallsOf":  {"internal/revisions/runview.go"},
+		"renderRead(":              {"internal/revisions/observebase_http.go", "internal/revisions/runview.go"},
+		"stepsOf(events, true)":    {"internal/revisions/run.go"},
+		".Events(ctx":              {"internal/revisions/run.go"},
 	}
 	if fmt.Sprint(callers) != fmt.Sprint(want) {
 		t.Errorf("step call readers = %v\nwant %v", callers, want)

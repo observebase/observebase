@@ -79,7 +79,7 @@ function open(world: World = {}) {
         })
   const chat = fixture(componentSchemas.Chat, {
     id: chatId,
-    title: "Checkout watcher",
+    title: "Why did payments fail?",
     visibility: "private",
     subject: { kind: "agent", id: agentId },
     read_only: false,

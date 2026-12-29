@@ -24,6 +24,7 @@ const (
 	chatMessages   = 6
 	chatPromptCut  = 600
 	chatAnswerCut  = 1200
+	lastAnswerCut  = 4000
 	lastTurnAuthor = "Observer"
 )
 
@@ -32,6 +33,7 @@ type ThreadReads interface {
 	GetChatLayerRoot(ctx context.Context, arg dbsqlc.GetChatLayerRootParams) (dbsqlc.GetChatLayerRootRow, error)
 	ListChatLayerDigests(ctx context.Context, arg dbsqlc.ListChatLayerDigestsParams) ([]dbsqlc.ListChatLayerDigestsRow, error)
 	ListChatLayerMessages(ctx context.Context, arg dbsqlc.ListChatLayerMessagesParams) ([]dbsqlc.ListChatLayerMessagesRow, error)
+	ListPrivateChatThreads(ctx context.Context, arg dbsqlc.ListPrivateChatThreadsParams) ([]dbsqlc.ListPrivateChatThreadsRow, error)
 	GetChatLayerResult(ctx context.Context, arg dbsqlc.GetChatLayerResultParams) (dbsqlc.GetChatLayerResultRow, error)
 	GetLastInlineTurn(ctx context.Context, arg dbsqlc.GetLastInlineTurnParams) (dbsqlc.GetLastInlineTurnRow, error)
 }
@@ -122,7 +124,28 @@ func ReadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, error)
 		}
 		messages = withLastAnswer(messages, last, body)
 	}
-	return Chat{Digests: []Digest{}, Messages: messages}, nil
+	threads, err := readOwnThreads(ctx, q, in)
+	return Chat{Digests: threads, Messages: messages}, err
+}
+
+func readOwnThreads(ctx context.Context, q ThreadReads, in PlaceRequest) ([]Digest, error) {
+	rows, err := q.ListPrivateChatThreads(ctx, dbsqlc.ListPrivateChatThreadsParams{
+		ConversationID: in.ConversationID, CauseID: in.CauseID, Before: timestamp(in.Before), Most: chatDigests,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the threads of the run's chat: %w", err)
+	}
+	out := make([]Digest, 0, len(rows))
+	for _, row := range slices.Backward(rows) {
+		var d threaddigest.Digest
+		if len(row.Digest) == 0 || json.Unmarshal(row.Digest, &d) != nil || d.V != threaddigest.Version {
+			d = threaddigest.Digest{V: threaddigest.Version, Title: row.Title, Root: objects.Cut(row.Body, threaddigest.MaxText)}
+		}
+		thread := digestOf(uuidText(row.ID), d)
+		thread.RunID, thread.State, thread.Step = uuidText(row.RunID), row.State, objects.Cut(row.Step, threaddigest.MaxText)
+		out = append(out, thread)
+	}
+	return out, nil
 }
 
 func readThreadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, error) {
@@ -189,7 +212,10 @@ func lastTurnAnswer(ctx context.Context, q ThreadReads, conversation, run pgtype
 	if result.KeptWithAdmins {
 		return "", nil
 	}
-	return objects.Cut(body, chatAnswerCut), nil
+	if len(body) <= lastAnswerCut {
+		return body, nil
+	}
+	return objects.Cut(body, lastAnswerCut) + "\n(Shortened. Read the rest with get_run and the id " + uuidText(run) + ".)", nil
 }
 
 func withLastAnswer(messages []Message, last dbsqlc.GetLastInlineTurnRow, body string) []Message {
@@ -222,9 +248,12 @@ func digestOf(threadID string, d threaddigest.Digest) Digest {
 	}
 	switch {
 	case d.Answer != nil:
-		out.Title, out.LeadingCause = d.Answer.Title, d.Answer.LeadingCause
+		out.Title, out.LeadingCause, out.FirstLine = d.Answer.Title, d.Answer.LeadingCause, d.Answer.FirstLine
 	case d.Proposal != nil:
 		out.Title = d.Proposal.Title
+	}
+	if d.Title != "" {
+		out.Title = d.Title
 	}
 	return out
 }

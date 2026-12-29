@@ -721,6 +721,21 @@ func TestAProviderInUseCannotBeRemovedOrLoseTheModel(t *testing.T) {
 	}
 }
 
+func TestARunThatWaitsForAnAnswerKeepsItsProviderAndModel(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.add(openAICompatible("vLLM"))
+	run := e.oneID(`INSERT INTO runs (workspace_id, kind, intent, requested_by_kind, requested_by_id, requested_by_name, origin, state, model)
+		VALUES ($1, 'ask', 'ask', 'user', $2, 'Ada', 'user', 'input_required', $3) RETURNING id`, serverWS.ID, e.admin.ID, StoredModel(uidOf(e, id), "qwen"))
+
+	e.problem(e.do(http.MethodDelete, "/"+id, ""), http.StatusConflict, "provider_in_use")
+	e.problem(e.do(http.MethodPatch, "/"+id, `{"models":["llama"]}`), http.StatusConflict, "provider_in_use")
+	e.d.Exec(t, `UPDATE runs SET state = 'canceled', finished_at = now() WHERE id = $1`, run)
+	if r := e.do(http.MethodDelete, "/"+id, ""); r.status != http.StatusNoContent {
+		t.Errorf("remove once the run ended = %d %s", r.status, r.raw)
+	}
+}
+
 func (e *env) oneID(sql string, args ...any) string {
 	e.t.Helper()
 	var out string

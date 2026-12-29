@@ -13,7 +13,7 @@ import { LockIcon, XIcon } from "lucide-react"
 import { useActivityStore, useCurrentChat } from "@/activity/activity-store"
 import { keepFocusThroughPaneSwitch } from "@/components/dock/dock-focus"
 import { useChatScroll } from "@/chat/chat-scroll"
-import { useChat } from "@/chat/chats-queries"
+import { useAllChatTurns, useChat } from "@/chat/chats-queries"
 import { useLatestDashboardChat } from "@/chat/dashboard-chat"
 import { OwnMessage } from "@/chat/own-message"
 import { ChatAnswer } from "@/chat/request-turn"
@@ -377,9 +377,9 @@ function AskThread({
   turn: AskedTurn
 }) {
   const zone = usePanelZone()
-  const chat = useChat(turn.chatId)
+  const { chat, turns, ready } = useAllChatTurns(turn.chatId)
   const [askedHere, setAskedHere] = useState<string[]>([])
-  const placed = (chat.data?.turns ?? []).map((each) => ({
+  const placed = turns.map((each) => ({
     ...each,
     panel_id: ownerOf(subject, each),
   }))
@@ -403,7 +403,7 @@ function AskThread({
   )
   const list = useRef<HTMLOListElement>(null)
   const [initialTarget, setInitialTarget] = useState<string | null>(null)
-  if ((chat.data !== undefined || chat.isError) && initialTarget === null) {
+  if ((ready || chat.isError) && initialTarget === null) {
     setInitialTarget(ids.at(-1) === turn.requestId ? "" : turn.requestId)
   }
   const { pinToEnd } = useChatScroll(list, initialTarget)

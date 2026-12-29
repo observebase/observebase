@@ -14,8 +14,8 @@ import {
   statusOpen,
 } from "./loop"
 import {
-  bringsNew,
   noResults,
+  noteRead,
   noteTurn,
   readingNudge,
   type Results,
@@ -70,6 +70,7 @@ type TurnState = {
   ledgerSentBack: boolean
   ledgerChanged: boolean
   reads: number
+  newChecks: number
   readsInFlight: number
   keys: Record<string, { position: number; refused: boolean }>
   hasSave: boolean
@@ -164,6 +165,7 @@ function freshTurn(readGuard: text.GuardName | "", hasSave = false): TurnState {
     ledgerSentBack: false,
     ledgerChanged: false,
     reads: 0,
+    newChecks: 0,
     readsInFlight: 0,
     keys: {},
     hasSave,
@@ -839,12 +841,9 @@ export class Guard {
   private settleRead(call: Call, adm: Admission, result: CallResult): void {
     const s = this.state
     const phase = this.phaseOf(call.name)
-    if (
-      !result.isError &&
-      bringsNew(this.results(), call.name, result.content)
-    ) {
-      s.turn.foundNew = true
-    }
+    const entry = s.reads[adm.key]
+    const newCheck = phase === "lint" && entry?.times === 1
+    noteRead(this.results(), s.turn, call.name, { ...result, newCheck })
     if (phase !== "lint") {
       this.noteChecked(call, result)
     }
@@ -859,7 +858,6 @@ export class Guard {
     if (!result.isError && readsData(call.name)) {
       s.evidence.queried = true
     }
-    const entry = s.reads[adm.key]
     if (entry !== undefined && !result.isError && phase !== "query") {
       entry.replayable = true
     }

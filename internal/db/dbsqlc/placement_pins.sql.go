@@ -16,20 +16,21 @@ SELECT EXISTS (
   SELECT 1 FROM conversations c
   LEFT JOIN agents oa ON c.owner_kind = 'agent' AND oa.id = c.owner_id AND NOT oa.builtin AND oa.service_account_id IS NOT NULL
   WHERE c.id = $1 AND c.visibility = 'private' AND (c.owner_kind = 'user' OR oa.id IS NOT NULL)
-    AND c.archived_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive')
-    AND ($2::bool OR (c.owner_kind = 'user' AND c.owner_id = $3))
+    AND (c.agent_id IS NOT NULL AND c.owner_kind = 'user' AND c.owner_id = $2
+      OR c.archived_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'))
+    AND ($3::bool OR (c.owner_kind = 'user' AND c.owner_id = $2))
 )::bool
 `
 
 type ChatReadableByParams struct {
 	ChatID   pgtype.UUID
-	ReadsAll bool
 	UserID   pgtype.UUID
+	ReadsAll bool
 }
 
 func (q *Queries) ChatReadableBy(ctx context.Context, arg ChatReadableByParams) (bool, error) {
-	row := q.db.QueryRow(ctx, chatReadableBy, arg.ChatID, arg.ReadsAll, arg.UserID)
+	row := q.db.QueryRow(ctx, chatReadableBy, arg.ChatID, arg.UserID, arg.ReadsAll)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -200,7 +201,8 @@ SELECT EXISTS (
   JOIN conversations c ON c.id = r.conversation_id
   JOIN answers f ON f.run_id = r.id
   WHERE r.id = $1 AND c.id = $2
-    AND NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive')
+    AND (c.agent_id IS NOT NULL
+      OR NOT EXISTS (SELECT 1 FROM user_bookmarks ab WHERE ab.conversation_id = c.id AND ab.user_id = c.owner_id AND ab.kind = 'archive'))
     AND ($3::uuid IS NULL OR r.thread_id = $3::uuid OR r.id = $3::uuid)
     AND c.visibility = 'private' AND c.owner_kind = 'user' AND c.owner_id = $4
     AND r.requested_by_kind = 'user' AND r.requested_by_id = $4

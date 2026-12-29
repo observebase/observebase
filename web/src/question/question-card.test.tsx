@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
 import { act, screen, waitFor, within } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { leaveSession } from "@/lib/auth"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { runQuestion, whichPanels, whichService } from "@/test/run-question"
 import { editor, fakeApi, problem, renderSignedIn } from "@/test/signed-in"
@@ -10,6 +11,8 @@ import type { ObservebaseRequest } from "@/observebase/queries"
 
 import { QuestionSlot } from "./question-slot"
 import type { RunQuestion } from "./question-model"
+
+afterEach(leaveSession)
 
 function run(
   question: RunQuestion,
@@ -321,6 +324,94 @@ describe("A question that takes no answer from here", () => {
     ).toBeVisible()
     expect(screen.queryByRole("button")).toBeNull()
   })
+})
+
+function Closable({ question }: { question: RunQuestion }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(!open)}>
+        Panel
+      </button>
+      {open ? <QuestionSlot question={question} agent="Observer" /> : null}
+    </>
+  )
+}
+
+describe("An answer that is not sent yet", () => {
+  const typed = { name: "Type another answer" }
+
+  async function reopen(user: Awaited<ReturnType<typeof show>>["user"]) {
+    const panel = screen.getByRole("button", { name: "Panel" })
+    await user.click(panel)
+    expect(screen.queryByRole("group")).toBeNull()
+    await user.click(panel)
+  }
+
+  it("is still there when the card comes back", async () => {
+    const question = runQuestion({ questions: [whichPanels] })
+    serve(question)
+    const { user } = await renderSignedIn(<Closable question={question} />)
+    await user.click(await screen.findByRole("checkbox", { name: "Latency" }))
+    await user.type(screen.getByRole("textbox", typed), "cost")
+    await reopen(user)
+    expect(await screen.findByRole("textbox", typed)).toHaveValue("cost")
+    expect(screen.getByRole("checkbox", { name: "Latency" })).toBeChecked()
+    expect(sessionStorage).toHaveLength(0)
+    expect(localStorage).toHaveLength(0)
+  })
+
+  it("stays with its own question", async () => {
+    const question = runQuestion()
+    serve(question)
+    const { user, unmount } = await show(question)
+    await user.type(await screen.findByRole("textbox", typed), "the cart")
+    unmount()
+    await show(runQuestion({ id: "q2" }))
+    expect(await screen.findByRole("textbox", typed)).toHaveValue("")
+  })
+
+  it("is not shown to another person", async () => {
+    const question = runQuestion()
+    serve(question)
+    const { user, unmount } = await show(question)
+    await user.type(await screen.findByRole("textbox", typed), "the cart")
+    unmount()
+    await renderSignedIn(
+      <QuestionSlot question={question} agent="Observer" />,
+      {
+        principal: { ...editor, id: "u2" },
+      }
+    )
+    expect(await screen.findByRole("textbox", typed)).toHaveValue("")
+  })
+
+  it("is gone after the person signs out", async () => {
+    const question = runQuestion()
+    serve(question)
+    const { user, unmount } = await show(question)
+    await user.type(await screen.findByRole("textbox", typed), "the cart")
+    unmount()
+    leaveSession()
+    await show(question)
+    expect(await screen.findByRole("textbox", typed)).toHaveValue("")
+  })
+
+  it.each(["answered", "withdrawn", "expired"] as const)(
+    "is forgotten once the question is %s",
+    async (state) => {
+      const question = runQuestion()
+      serve(question)
+      const { user, unmount } = await show(question)
+      await user.type(await screen.findByRole("textbox", typed), "the cart")
+      unmount()
+      const ended = await show(runQuestion({ ...settled, state }))
+      await screen.findByRole("group", { name: /^Observer asks/ })
+      ended.unmount()
+      await show(question)
+      expect(await screen.findByRole("textbox", typed)).toHaveValue("")
+    }
+  )
 })
 
 const changed = "question-changed"

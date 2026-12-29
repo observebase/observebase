@@ -70,7 +70,7 @@ export function outcomeWord(digest: Digest | null | undefined): string | null {
     case "proposal":
       return "Proposal ready"
     case "draft":
-      return "Changed, not saved"
+      return "Changed"
     case "version":
     case "partial_version":
       return "Saved"
@@ -265,6 +265,7 @@ export function liveRuns(
       runId === undefined ||
       runId === shownElsewhere ||
       !awaitsAnswer(message) ||
+      message.threads.some((thread) => thread.thread_id === message.id) ||
       places.has(runId)
     ) {
       continue

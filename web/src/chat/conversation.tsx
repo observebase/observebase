@@ -42,7 +42,7 @@ import { draftOf } from "@/scope/scope"
 import { EvidenceRail } from "@/runs/evidence-rail"
 
 import { AskAgainButton, useAskInChat } from "./ask-again"
-import { useChat } from "./chats-queries"
+import { useAllChatTurns, type Chat } from "./chats-queries"
 import { collapsesTurn } from "./collapsed-model"
 import { CollapsedRun } from "./collapsed-run"
 import { useOpenSent } from "./open-sent"
@@ -280,7 +280,7 @@ type ViewProps = {
   onSent: (request: ObservebaseRequest) => void
 }
 
-type Scope = NonNullable<ReturnType<typeof useChat>["data"]>["chat"]["scope"]
+type Scope = Chat["scope"]
 
 function ConversationView({
   requestId,
@@ -343,10 +343,10 @@ function ConversationView({
   const agentOff = agent.data?.available === false
   const hasDashboard = subject?.kind === "dashboard"
   const latestTurn = turns.at(-1)
-  const latestActive = latestTurn !== undefined && holdsChat(latestTurn.summary)
+  const chatActive = turns.some((turn) => holdsChat(turn.summary))
   const replaying = scope?.as_of != null
   const composerState: ComposerState = {
-    active: latestActive,
+    active: chatActive,
     replaying,
     afterFinding:
       latestTurn?.summary.kind === "investigate" &&
@@ -487,7 +487,7 @@ function ConversationView({
   )
 
   return (
-    <EvidenceRail turns={turns} enabled={false}>
+    <EvidenceRail chatId={chatId} turns={turns} enabled={false}>
       <div className="flex min-h-0 flex-1 flex-col items-center">
         <ScrollPane className="flex w-full flex-1 flex-col">
           {transcript}
@@ -524,7 +524,8 @@ export function Conversation({ requestId }: { requestId: string }) {
   const [sent, setSent] = useState<ObservebaseRequest[]>([])
   const chatId = root.data?.chat_id ?? undefined
   const readsChat = chatId !== undefined
-  const chat = useChat(chatId)
+  const all = useAllChatTurns(chatId)
+  const { chat } = all
   const subject = chatSubject(
     readsChat
       ? chat.data?.chat
@@ -541,7 +542,7 @@ export function Conversation({ requestId }: { requestId: string }) {
     enabled: readsDashboard,
   })
 
-  const history = readsChat ? chat.data?.turns : revisions.data
+  const history = readsChat ? all.turns : revisions.data
 
   const turns = useMemo<Turn[]>(() => {
     if (root.data === undefined) return []
@@ -599,16 +600,19 @@ export function Conversation({ requestId }: { requestId: string }) {
       turns={turns}
       readOnly={readOnly}
       ready={
-        readsChat ||
-        !readsDashboard ||
-        revisions.data !== undefined ||
-        revisions.isError
+        readsChat
+          ? all.ready
+          : !readsDashboard || revisions.data !== undefined || revisions.isError
       }
       historyFailed={
-        !readsChat && revisions.isError && revisions.data === undefined
+        readsChat
+          ? all.olderFailed
+          : revisions.isError && revisions.data === undefined
       }
-      retryHistory={() => void revisions.refetch()}
-      historyBusy={revisions.isFetching}
+      retryHistory={() =>
+        void (readsChat ? all.older.refetch() : revisions.refetch())
+      }
+      historyBusy={readsChat ? all.older.isFetching : revisions.isFetching}
       scope={chat.data?.chat.scope}
       queued={chat.data?.chat.queued_turn ?? null}
       onSent={(request) => setSent((previous) => [...previous, request])}

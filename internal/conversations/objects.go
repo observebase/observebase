@@ -203,7 +203,7 @@ func (s *Service) readablePrivateChat(ctx context.Context, by auth.Principal, ro
 	if s.chats == nil {
 		return readableChat{}, ErrChatsUnreadable
 	}
-	read, _, err := s.chats.Chat(ctx, by, row.ID)
+	read, err := s.chats.Chat(ctx, by, row.ID)
 	switch {
 	case errors.Is(err, revisions.ErrChatNotFound):
 		return readableChat{}, objects.ErrNotFound

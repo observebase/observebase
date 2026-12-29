@@ -20,10 +20,10 @@ const (
 
 	codeKindRefused = "kind_refused"
 
-	descChangeKind = "Turn this request into an investigation or a change of the dashboard it is about, once, before you read data or save anything. The run stops here and starts again as that kind with the same request, so call it alone and write nothing after it. When it is refused, go on and answer the request as a question."
+	descChangeKind = "Turn this request into an investigation, a build of a new dashboard or a change of the dashboard it is about, once, before you read data or save anything. The run stops here and starts again as that kind with the same request, so call it alone and write nothing after it. When it is refused, go on and answer the request as a question."
 
 	schemaChangeKind = `{"type":"object","properties":{` +
-		`"kind":{"type":"string","enum":["investigate","revise"],"description":"investigate finds the cause of something that happened in the systems; revise changes the dashboard this chat is about."}` +
+		`"kind":{"type":"string","enum":["investigate","build","revise"],"description":"investigate finds the cause of something that happened in the systems; build makes a new dashboard; revise changes the dashboard this chat is about."}` +
 		`},"required":["kind"],"additionalProperties":false}`
 )
 

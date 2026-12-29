@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
-import { agentRunLink } from "@/lib/links"
+import { agentRunLink, keepAskedRun } from "@/lib/links"
 
 export type ThreadPlace =
   | { kind: "chat"; chatId: string; threadId: string }
@@ -25,13 +25,18 @@ type PlaceLinkProps = {
   className?: string | undefined
   "aria-label"?: string | undefined
   title?: string | undefined
+  onClick?: (() => void) | undefined
   children: ReactNode
 }
 
 export function PlaceLink({ place, to, children, ...rest }: PlaceLinkProps) {
   if (place.kind === "agent" && to === "expand") {
     return (
-      <Link {...agentRunLink(place.customAgentId, place.threadId)} {...rest}>
+      <Link
+        {...agentRunLink(place.customAgentId, place.threadId)}
+        search={keepAskedRun}
+        {...rest}
+      >
         {children}
       </Link>
     )
@@ -44,7 +49,7 @@ export function PlaceLink({ place, to, children, ...rest }: PlaceLinkProps) {
       <Link
         to="/agents/custom/$customAgentId"
         params={{ customAgentId: place.customAgentId }}
-        search={{}}
+        search={keepAskedRun}
         {...rest}
       >
         {children}

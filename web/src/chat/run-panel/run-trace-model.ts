@@ -8,7 +8,12 @@ import type { Step } from "@/observebase/request-model"
 
 import { isWorking } from "../chat-messages"
 import { clockTime, durationText, runKindWord } from "../message-model"
-import { answeredKind, costText, modelLabel } from "../thread/thread-model"
+import {
+  answeredKind,
+  costText,
+  modelLabel,
+  runAuthorName,
+} from "../thread/thread-model"
 
 export const runTabs = ["trace", "hypotheses", "evidence"] as const
 
@@ -25,8 +30,6 @@ export type EvidenceRow = {
   stepIndex: number | null
   stepMessage: string | null
 }
-
-const defaultAgentName = "Observer"
 
 export function runStateWord(
   request: Pick<ObservebaseRequest, "state">
@@ -47,7 +50,7 @@ export function runStateWord(
 
 export function runSubline(request: ObservebaseRequest): string {
   const kind = runKindWord(answeredKind(request.kind, request)) ?? "Run"
-  const by = `${kind} by ${request.assigned_to?.name ?? defaultAgentName}`
+  const by = `${kind} by ${runAuthorName(request.assigned_to?.name, request.scope?.custom_agent?.name)}`
   if (request.started_at === null) return by
   const from = clockTime(request.started_at)
   if (request.finished_at === null) return `${by}, started ${from}`

@@ -121,13 +121,13 @@ func (p *answerPage) matrix(t *testing.T) {
 
 func (w *world) oneRunAtATime() *client {
 	return newClient(revisions.NewObservebaseHandler(w.queue, revisions.ObservebaseOptions{
-		Finding: func(ctx context.Context, by auth.Principal, run pgtype.UUID) (json.RawMessage, bool, error) {
-			f, found, err := w.answers.ForRequest(ctx, by, run)
-			if err != nil || !found {
-				return nil, found, err
+		Findings: func(ctx context.Context, by auth.Principal, runs []pgtype.UUID) (map[pgtype.UUID]json.RawMessage, error) {
+			read, err := threadAnswers{findings: w.answers}.RunAnswers(ctx, by, runs)
+			findings := make(map[pgtype.UUID]json.RawMessage, len(read))
+			for run, answer := range read {
+				findings[run] = answer.Finding
 			}
-			raw, err := json.Marshal(answers.JSONOf(f, ""))
-			return raw, err == nil, err
+			return findings, err
 		},
 	}).Register)
 }

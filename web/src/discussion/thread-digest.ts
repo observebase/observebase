@@ -33,19 +33,19 @@ export function threadDigest({
       return shown === null ? [] : [{ by: message.actor, shown }]
     })
     .at(-1)
-  const asking = messages.find((message) => message.run != null)
+  const asking = messages.findLast((message) => message.run != null)
   const agent =
     asking?.run == null ? answer?.by.label : askedAgentName(asking, asking.run)
   if (agent === undefined) return null
   const waits = messages.some(({ question }) => question?.state === "open")
+  const lastRun = asking?.run
+  const answeredRunId = answer?.shown.finding.agent_request_id
+  const isAnswered =
+    answer !== undefined && (lastRun == null || lastRun.id === answeredRunId)
   const answerTitle = answer?.shown.finding.title ?? ""
   return {
     title: answerTitle === "" ? `Asked ${agent}` : answerTitle,
-    state: waits
-      ? "waiting"
-      : answer === undefined
-        ? askedState(asking?.run)
-        : "done",
-    runId: answer?.shown.finding.agent_request_id ?? asking?.run?.id ?? null,
+    state: waits ? "waiting" : isAnswered ? "done" : askedState(lastRun),
+    runId: lastRun?.id ?? answeredRunId ?? null,
   }
 }

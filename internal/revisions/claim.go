@@ -12,6 +12,7 @@ import (
 
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/logattrs"
 	"github.com/observebase/observebase/internal/workspace"
 )
@@ -19,6 +20,7 @@ import (
 const (
 	uniqueViolationCode   = "23505"
 	runningDashboardIndex = "runs_running_dashboard_key"
+	placesKeptForChats    = 2
 )
 
 type claimResult struct {
@@ -44,7 +46,7 @@ func (s *Service) claim(ctx context.Context, c Claimant) (claimResult, bool, err
 			}
 		}
 		row, err := q.ClaimRun(ctx, dbsqlc.ClaimRunParams{FromStates: RunMachine.From(ActionClaim), LeaseSeconds: s.leaseTTL.Seconds(), MaxAttempts: MaxAttempts,
-			AssignedKind: string(c.Kind), AssignedID: assignedID, A2aInFlight: MaxA2AInFlight, ClaimedBy: c.Key(),
+			AssignedKind: string(c.Kind), AssignedID: assignedID, A2aInFlight: MaxA2AInFlight, ClaimedBy: c.Key(), ThreadPlaces: httpapi.Int32(s.threadPlaces),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

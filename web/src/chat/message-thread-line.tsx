@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { useNow } from "@/components/relative-time"
@@ -11,8 +10,10 @@ import type { ChatMessage } from "./chat-messages"
 import { digestTitle, repliesText } from "./message-model"
 import { MessageThreadLink, type ThreadOpensIn } from "./message-thread-link"
 import { OpenSavedDashboard } from "./open-saved-dashboard"
+import { threadOfLastRun } from "./started-threads"
 import { ThreadLine } from "./thread/thread-line"
 import { threadLineState, threadLineWords } from "./thread/thread-line-state"
+import { useQuestionHere } from "./use-question-here"
 
 export function MessageThreadLine({
   chatId,
@@ -26,7 +27,7 @@ export function MessageThreadLine({
   opensIn: ThreadOpensIn
 }) {
   const now = useNow()
-  const thread = message.thread
+  const thread = threadOfLastRun(message)
   const runId = thread?.digest?.run?.id ?? message.run?.id ?? ""
   const request = useQuery({
     ...observebaseRequestQuery(runId),
@@ -40,17 +41,10 @@ export function MessageThreadLine({
     retry: false,
   }).data
   useRunEvents(request)
-  const [askedId, setAskedId] = useState<string | null>(null)
-  const asked = request?.question ?? null
-  if (
-    thread !== null &&
-    thread.question !== null &&
-    asked?.state === "open" &&
-    asked.can_answer &&
-    asked.id !== askedId
-  ) {
-    setAskedId(asked.id)
-  }
+  const question = useQuestionHere(
+    request?.question ?? null,
+    thread !== null && thread.question !== null
+  )
   if (thread === null) return null
   const state = threadLineState(thread)
   const title = digestTitle(message, rootRequest)
@@ -79,9 +73,9 @@ export function MessageThreadLine({
         runId={runId === "" ? null : runId}
         note={thread.question?.text ?? replies}
       />
-      {open || asked === null || asked.id !== askedId ? null : (
+      {open || question === null ? null : (
         <QuestionSlot
-          question={asked}
+          question={question}
           agent={request?.scope?.custom_agent?.name ?? "Observer"}
           thread={title}
         />

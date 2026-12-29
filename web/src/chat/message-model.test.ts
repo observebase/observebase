@@ -70,7 +70,7 @@ describe("digestMood and outcomeWord", () => {
     ["succeeded", "answer", "done", "Finding"],
     ["succeeded", "observation", "done", "Finding"],
     ["succeeded", "proposal", "proposal", "Proposal ready"],
-    ["succeeded", "draft", "done", "Changed, not saved"],
+    ["succeeded", "draft", "done", "Changed"],
     ["succeeded", "version", "done", "Saved"],
     ["succeeded", "partial_version", "done", "Saved"],
     ["succeeded", "suggestion", "done", "Suggestion"],

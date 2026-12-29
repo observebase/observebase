@@ -3,6 +3,8 @@ package revisions
 import (
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/observebase/observebase/internal/auth"
 )
 
@@ -50,6 +52,11 @@ func TestCitedCardsShowOnlyForAnAnswerAndAtMostTwo(t *testing.T) {
 	for seq := 1; seq <= 3; seq++ {
 		w.d.Exec(t, `INSERT INTO run_outputs (workspace_id, run_id, seq, kind, body) VALUES ('00000000-0000-0000-0000-000000000001', $1, $2, 'result', $3::jsonb)`, held.Row.ID, seq, savedCard)
 	}
+	results, err := w.svc.resultsOf(t.Context(), []pgtype.UUID{held.Row.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := renderReads{results: results}
 	for _, tc := range []struct {
 		state string
 		kind  string
@@ -63,9 +70,8 @@ func TestCitedCardsShowOnlyForAnAnswerAndAtMostTwo(t *testing.T) {
 	} {
 		row := held.Row
 		row.State, row.RunKind = tc.state, tc.kind
-		cards, err := w.svc.resultCards(t.Context(), row, viewFull)
-		if err != nil || len(cards) != tc.want {
-			t.Errorf("a %s %s run shows %d cards, want %d (%v)", tc.state, tc.kind, len(cards), tc.want, err)
+		if cards := read.resultCards(row, viewFull); len(cards) != tc.want {
+			t.Errorf("a %s %s run shows %d cards, want %d", tc.state, tc.kind, len(cards), tc.want)
 		}
 	}
 }

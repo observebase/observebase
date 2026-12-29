@@ -1,7 +1,6 @@
 package revisions
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 
@@ -16,6 +15,7 @@ const maxAnswerBody = 64 << 10
 type QuestionView struct {
 	ID         string           `json:"id"`
 	RunID      string           `json:"run_id"`
+	Thread     *AskingThread    `json:"thread"`
 	State      QuestionState    `json:"state"`
 	Questions  []Question       `json:"questions"`
 	Answers    []QuestionAnswer `json:"answers"`
@@ -34,7 +34,7 @@ type AnsweredBy struct {
 
 func (a Asked) View(reader auth.Principal) *QuestionView {
 	view := &QuestionView{
-		ID: a.ID.String(), RunID: a.RunID.String(), State: a.State, Questions: a.Questions, Answers: a.Answers,
+		ID: a.ID.String(), RunID: a.RunID.String(), Thread: a.Thread, State: a.State, Questions: a.Questions, Answers: a.Answers,
 		AskedAt: httpapi.FormatTime(a.AskedAt), ExpiresAt: httpapi.FormatTime(a.ExpiresAt),
 		CanAnswer: a.State == QuestionOpen && sameActor(a.Requester, reader),
 	}
@@ -52,14 +52,6 @@ func (a Asked) View(reader auth.Principal) *QuestionView {
 		view.AnsweredBy = &AnsweredBy{ID: a.AnsweredByID.String(), Name: a.AnsweredByName}
 	}
 	return view
-}
-
-func (s *Service) latestQuestion(ctx context.Context, row Run, reader auth.Principal) (*QuestionView, error) {
-	asked, err := AskedByRun(ctx, s.db.Queries(), row.ID)
-	if err != nil || len(asked) == 0 {
-		return nil, err
-	}
-	return asked[len(asked)-1].View(reader), nil
 }
 
 type answerQuestionsRequest struct {

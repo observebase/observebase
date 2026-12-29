@@ -41,7 +41,7 @@ var (
 type ObservebaseOptions struct {
 	DashboardURL       func(ctx context.Context, dashboardID, title string) string
 	ObservationURL     func(ctx context.Context, observationID string) string
-	Finding            func(ctx context.Context, by auth.Principal, requestID pgtype.UUID) (json.RawMessage, bool, error)
+	Findings           func(ctx context.Context, by auth.Principal, runs []pgtype.UUID) (map[pgtype.UUID]json.RawMessage, error)
 	SaveAnswer         AnswerSaver
 	ProposeAnswer      AnswerProposer
 	LiveText           func(ctx context.Context, runID pgtype.UUID) (string, bool, error)

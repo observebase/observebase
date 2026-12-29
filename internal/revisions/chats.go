@@ -63,6 +63,7 @@ type ChatParticipant struct {
 const (
 	maxChatParticipants   = 5
 	chatParticipantWindow = 200
+	everyTurn             = 0
 )
 
 type ChatSubject struct {
@@ -368,7 +369,7 @@ func (s *Service) readableChat(ctx context.Context, by auth.Principal, id pgtype
 		return dbsqlc.GetChatRow{}, chatReader{}, ErrChatNotFound
 	case err != nil:
 		return dbsqlc.GetChatRow{}, chatReader{}, fmt.Errorf("get chat: %w", err)
-	case row.ArchivedAt.Valid:
+	case row.ArchivedAt.Valid && (!row.AgentID.Valid || !reader.owns(row.OwnerKind, row.OwnerID)):
 		return dbsqlc.GetChatRow{}, chatReader{}, ErrChatNotFound
 	}
 	return row, reader, nil
@@ -379,13 +380,34 @@ func (s *Service) CanReadChat(ctx context.Context, by auth.Principal, id pgtype.
 	return err
 }
 
-func (s *Service) Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (Chat, []Run, error) {
+func (s *Service) ReadPrivateChat(ctx context.Context, by auth.Principal, id pgtype.UUID) (readOnly bool, err error) {
+	row, reader, err := s.readableChat(ctx, by, id)
+	if err != nil {
+		return false, err
+	}
+	chat := chatOfRow(row, reader)
+	s.recordChatView(ctx, chat)
+	return chat.ReadOnly, nil
+}
+
+func (s *Service) Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (Chat, error) {
+	chat, _, err := s.ChatWithTurns(ctx, by, id, 1)
+	return chat, err
+}
+
+func (s *Service) ChatWithTurns(ctx context.Context, by auth.Principal, id pgtype.UUID, newest int) (Chat, []Run, error) {
 	row, reader, err := s.readableChat(ctx, by, id)
 	if err != nil {
 		return Chat{}, nil, err
 	}
 	q := s.db.Queries()
-	ids, err := q.ListChatRequests(ctx, id)
+	counted, err := q.CountChatTurns(ctx, id)
+	if err != nil {
+		return Chat{}, nil, fmt.Errorf("count chat turns: %w", err)
+	}
+	ids, err := q.ListChatRequests(ctx, dbsqlc.ListChatRequestsParams{
+		ChatID: id, Newest: pgtype.Int4{Int32: httpapi.Int32(newest), Valid: newest != everyTurn}, EndedStates: EndedStates(),
+	})
 	turns, err := LoadRunsOf(ctx, q, ids, err)
 	if err != nil {
 		return Chat{}, nil, fmt.Errorf("list chat turns: %w", err)
@@ -395,16 +417,14 @@ func (s *Service) Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (
 		return Chat{}, nil, err
 	}
 	chat := chatOfRow(row, reader)
-	chat.Turns = len(turns)
+	chat.Turns = int(counted.Turns)
 	chat.QueuedTurn = queued
-	first := ""
 	if len(turns) > 0 {
-		first = turns[0].Input.Prompt
 		last := turns[len(turns)-1]
 		chat.LastTurn = &ChatTurn{ID: last.ID, State: State(last.State), Prompt: last.Input.Prompt, Investigation: last.Investigation, Subject: last.Input.SubjectObservationID}
 		chat.LastTurn.Anchor, chat.LastTurn.BlockID = pointShownTo(last.RequestedByKind, last.RequestedByID, last.Input.Anchor, last.Input.BlockID, by)
 	}
-	chat.Title = chatTitle(row.Visibility, row.Title, first, "")
+	chat.Title = chatTitle(row.Visibility, row.Title, counted.FirstPrompt, "")
 	activity, err := s.chatActivity(ctx, []pgtype.UUID{id})
 	if err != nil {
 		return Chat{}, nil, err
@@ -412,6 +432,14 @@ func (s *Service) Chat(ctx context.Context, by auth.Principal, id pgtype.UUID) (
 	chat.ChatActivity = activity[id]
 	s.recordChatView(ctx, chat)
 	return chat, turns, nil
+}
+
+func EndedStates() []string {
+	names := make([]string, len(RunMachine.Terminal))
+	for i, state := range RunMachine.Terminal {
+		names[i] = string(state)
+	}
+	return names
 }
 
 func chatOfRow(row dbsqlc.GetChatRow, reader chatReader) Chat {

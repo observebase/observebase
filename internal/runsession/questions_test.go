@@ -14,6 +14,9 @@ import (
 	"github.com/observebase/observebase/internal/agent/brief"
 	"github.com/observebase/observebase/internal/agent/tools"
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/db"
+	"github.com/observebase/observebase/internal/db/dbsqlc"
+	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/revisions"
 )
 
@@ -106,6 +109,9 @@ func TestAnAnsweredRunContinuesWithItsConversationAfterTheServerRestarts(t *test
 	if err := restarted.NoteAgent(t.Context(), second, tools.AgentReport{State: &tools.AgentState{Session: json.RawMessage(`{"a":1}`)}}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := restarted.NoteUsage(t.Context(), second, revisions.Usage{InputTokens: 10, ModelCalls: 1}); err != nil {
+		t.Fatal(err)
+	}
 	if n := w.savedConversations(first); n != 0 {
 		t.Errorf("%d saved conversations are left once the run goes on", n)
 	}
@@ -118,8 +124,50 @@ func TestAnAnsweredRunContinuesWithItsConversationAfterTheServerRestarts(t *test
 	}
 	w.finish(second, tools.RunFinish{Outcome: "failed", FailureCode: string(revisions.FailureProviderError)})
 	var usage revisions.Usage
-	if err := json.Unmarshal(w.row(second).RunUsage, &usage); err != nil || usage.InputTokens != 100 || usage.ModelCalls != 1 {
+	if err := json.Unmarshal(w.row(second).RunUsage, &usage); err != nil || usage.InputTokens != 110 || usage.ModelCalls != 2 {
 		t.Errorf("the run's usage = %+v, %v", usage, err)
+	}
+}
+
+func TestAnAnswerTypedAsAReplyReachesTheBriefInThePersonsWords(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	ada := w.user("Ada")
+	run := w.claimed(ada, open("Why is checkout slow?"))
+	w.waits(run, "", environment("Environment"), environment("Cluster"))
+	if _, err := w.runs.AnswerInWords(t.Context(), w.id(run), ada, "  Staging, on the blue one "); err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.svc.Brief(t.Context(), w.claim(), "")
+	if err != nil || got.Reason != string(brief.Answered) {
+		t.Fatalf("the brief = %+v, %v", got, err)
+	}
+	if got.Resume != nil {
+		t.Errorf("a run that saved no conversation resumes %+v", got.Resume)
+	}
+	asked := got.Brief.Request.Questions
+	if len(asked) != 1 || asked[0].Reply == nil || *asked[0].Reply != "Staging, on the blue one" || asked[0].Answers == nil || len(asked[0].Answers) != 0 || len(asked[0].Questions) != 2 {
+		t.Errorf("the brief tells of %+v", asked)
+	}
+}
+
+func TestAnAnsweredRunWhoseConversationCannotBeReadIsNotStartedAfresh(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	ada := w.user("Ada")
+	run := w.claimed(ada, open("Why is checkout slow?"))
+	w.waits(run, "saved words", environment("Environment"))
+	if _, err := w.runs.AnswerQuestions(t.Context(), w.id(run), ada, []revisions.QuestionAnswer{{DecideForMe: true}}); err != nil {
+		t.Fatal(err)
+	}
+	run = w.claim()
+	w.d.Exec(t, `ALTER TABLE run_questions RENAME COLUMN conversation TO gone_conversation`)
+	if got, err := w.svc.Brief(t.Context(), run, ""); err == nil || !strings.Contains(err.Error(), "read the saved conversation of a run") {
+		t.Errorf("the brief = %+v, %v", got, err)
+	}
+	w.d.Exec(t, `ALTER TABLE run_questions RENAME COLUMN gone_conversation TO conversation`)
+	if got, err := w.svc.Brief(t.Context(), run, ""); err != nil || got.Resume == nil || string(got.Resume.Conversation) != "saved words" {
+		t.Errorf("the brief once it can be read = %+v, %v", got, err)
 	}
 }
 
@@ -198,6 +246,161 @@ func TestStopEndsAWaitingRunAndDropsItsConversation(t *testing.T) {
 	}
 	if state, kept := w.row(run).State, w.savedConversations(run); state != "canceled" || kept != 0 || w.questionState(run) != "withdrawn" {
 		t.Errorf("after Stop the run is %s with %d conversations and a question that is %s", state, kept, w.questionState(run))
+	}
+}
+
+func TestAnAnsweredRunKeepsItsConversationUntilTheModelUsedTheAnswer(t *testing.T) {
+	t.Parallel()
+	usage := func(calls, failed int) *revisions.Usage {
+		return &revisions.Usage{InputTokens: 10, ModelCalls: calls, FailedCalls: failed}
+	}
+	for name, use := range map[string]func(*world, revisions.Request) error{
+		"told by a report": func(w *world, run revisions.Request) error {
+			_, err := w.svc.NoteUsage(w.t.Context(), run, *usage(1, 0))
+			return err
+		},
+		"told by a tool call": func(w *world, run revisions.Request) error {
+			_, err := w.svc.Call(w.t.Context(), run, Call{Name: "query_datasource", Turn: &Turn{ID: "t1", Calls: 1, Usage: usage(1, 0)}}, func(context.Context) (tools.Result, error) {
+				return tools.Result{Content: "rows"}, nil
+			})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, nil)
+			ada := w.user("Ada")
+			run := w.claimed(ada, open("Why is checkout slow?"))
+			if _, err := w.svc.NoteUsage(t.Context(), run, *usage(3, 0)); err != nil {
+				t.Fatal(err)
+			}
+			w.waits(run, "saved words", environment("Environment"))
+			if _, err := w.runs.AnswerQuestions(t.Context(), w.id(run), ada, []revisions.QuestionAnswer{{Choices: []string{"Staging"}}}); err != nil {
+				t.Fatal(err)
+			}
+			resumes := func(run revisions.Request) {
+				t.Helper()
+				got, err := w.svc.Brief(t.Context(), run, "")
+				if err != nil || got.Reason != string(brief.Answered) || got.Resume == nil || string(got.Resume.Conversation) != "saved words" {
+					t.Fatalf("the brief of attempt %d = %+v, %v", run.Attempt, got, err)
+				}
+				if asked := got.Brief.Request.Questions; len(asked) != 1 || len(asked[0].Answers) != 1 {
+					t.Fatalf("the brief of attempt %d tells of %+v", run.Attempt, asked)
+				}
+			}
+			run = w.claim()
+			resumes(run)
+			if err := w.svc.NoteAgent(t.Context(), run, tools.AgentReport{State: &tools.AgentState{Session: json.RawMessage(`{"a":1}`)}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.svc.NoteUsage(t.Context(), run, *usage(0, 1)); err != nil {
+				t.Fatal(err)
+			}
+			run = w.lost(run)
+			resumes(run)
+			if err := use(w, run); err != nil {
+				t.Fatal(err)
+			}
+			if kept := w.savedConversations(run); kept != 0 {
+				t.Errorf("%d conversations are kept after the model used the answer", kept)
+			}
+			got, err := w.svc.Brief(t.Context(), run, "")
+			if err != nil || got.Reason == string(brief.Answered) || got.Resume != nil {
+				t.Errorf("the brief after the answer was used = %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestARunThatEndsBeforeItGoesOnKeepsNoConversation(t *testing.T) {
+	t.Parallel()
+	stop := func(w *world, run revisions.Request, ada auth.Principal) error {
+		_, err := w.runs.Cancel(w.t.Context(), w.id(run), ada)
+		return err
+	}
+	turnOff := func(w *world, _ revisions.Request, _ auth.Principal) error {
+		return w.d.InTxWithSavepoints(w.t.Context(), func(q *dbsqlc.Queries, savepoint db.Savepoint) error {
+			return w.runs.RefuseUnheldBuiltIn(w.t.Context(), q, savepoint)
+		})
+	}
+	expire := func(w *world, run revisions.Request, _ auth.Principal) error {
+		w.d.Exec(w.t, `UPDATE run_questions SET expires_at = now() - interval '1 second' WHERE run_id = $1`, run.ID)
+		_, _, err := w.runs.Claim(w.t.Context(), revisions.Claimant{Kind: revisions.AssignBuiltin})
+		return err
+	}
+	failAtOnce := func(w *world, _ revisions.Request, _ auth.Principal) error {
+		w.finish(w.claim(), tools.RunFinish{Outcome: outcomeFailed})
+		return nil
+	}
+	for name, way := range map[string]struct {
+		answered bool
+		end      func(*world, revisions.Request, auth.Principal) error
+		run      revisions.State
+		question revisions.QuestionState
+	}{
+		"stopped while it waits":                  {false, stop, revisions.StateCanceled, revisions.QuestionWithdrawn},
+		"agent turned off while it waits":         {false, turnOff, revisions.StateFailed, revisions.QuestionWithdrawn},
+		"nobody answered":                         {false, expire, revisions.StateFailed, revisions.QuestionExpired},
+		"stopped after its answer":                {true, stop, revisions.StateCanceled, revisions.QuestionAnswered},
+		"agent turned off after its answer":       {true, turnOff, revisions.StateFailed, revisions.QuestionAnswered},
+		"failed before the model used the answer": {true, failAtOnce, revisions.StateFailed, revisions.QuestionAnswered},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, nil)
+			ada := w.user("Ada")
+			run := w.claimed(ada, open("Why is checkout slow?"))
+			w.waits(run, "saved words", environment("Environment"))
+			if way.answered {
+				if _, err := w.runs.AnswerQuestions(t.Context(), w.id(run), ada, []revisions.QuestionAnswer{{DecideForMe: true}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if kept := w.savedConversations(run); kept != 1 {
+				t.Fatalf("%d conversations are kept before the run ends", kept)
+			}
+			if err := way.end(w, run, ada); err != nil {
+				t.Fatal(err)
+			}
+			if state, question, kept := w.row(run).State, w.questionState(run), w.savedConversations(run); state != string(way.run) || question != string(way.question) || kept != 0 {
+				t.Errorf("the run is %s, its question %s, with %d conversations", state, question, kept)
+			}
+		})
+	}
+}
+
+func TestAStartedThreadAsksUnderItsNameAndEndsWithTheRunThatStartedIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	ada := w.user("Ada")
+	parent := w.claimed(ada, open("Look at checkout"))
+	started, err := w.runs.StartThreads(t.Context(), ada, w.id(parent), httpapi.Int32(parent.ClaimEpoch), []revisions.ThreadRequest{{Title: "Checkout errors", Request: "Find out why checkout fails"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	thread := w.claim()
+	if thread.ID != started[0].RunID.String() || !thread.MayAsk {
+		t.Fatalf("claimed %s, which may ask: %v", thread.ID, thread.MayAsk)
+	}
+	w.waits(thread, "x", environment("Environment"))
+	asked, err := revisions.AskedByRun(t.Context(), w.d.Queries(), w.id(thread))
+	if err != nil || len(asked) != 1 {
+		t.Fatalf("the thread asked %+v, %v", asked, err)
+	}
+	if view := asked[0].View(ada); view.Thread == nil || view.Thread.ID != started[0].ThreadID.String() || view.Thread.Title != "Checkout errors" || !view.CanAnswer {
+		t.Errorf("the question reads %+v from thread %+v", view, view.Thread)
+	}
+
+	w.waits(parent, "y", environment("Cluster"))
+	asked, err = revisions.AskedByRun(t.Context(), w.d.Queries(), w.id(parent))
+	if err != nil || len(asked) != 1 || asked[0].View(ada).Thread != nil {
+		t.Errorf("the main chat's own question = %+v, %v, want no thread", asked, err)
+	}
+	if _, err := w.runs.Cancel(t.Context(), w.id(parent), ada); err != nil {
+		t.Fatal(err)
+	}
+	if state, kept := w.row(thread).State, w.savedConversations(thread); state != "canceled" || kept != 0 || w.questionState(thread) != "withdrawn" {
+		t.Errorf("after Stop on its parent the thread is %s with %d conversations and a question that is %s", state, kept, w.questionState(thread))
 	}
 }
 

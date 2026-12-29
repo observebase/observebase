@@ -342,7 +342,7 @@ func briefTask(req revisions.Request, mode tools.Mode) brief.Task {
 		From: req.From, To: req.To, ContinueNote: req.ContinueNote, Continues: req.Continues, Attempt: req.Attempt,
 		Investigation: req.Investigation, TimeZone: req.TimeZone, AsOf: req.AsOf,
 		Pointer:     brief.Pointer{Anchor: req.Anchor, BlockID: req.BlockID, ObservationID: observationOf(req), ThreadAsk: req.ThreadAsk},
-		Datasources: req.DatasourceUIDs, Services: req.Services, BuildNew: req.BuildNew, KindChanges: req.KindChanges(), Context: req.Context, MayAsk: req.MayAsk,
+		Datasources: req.DatasourceUIDs, Services: req.Services, BuildNew: req.BuildNew, KindChanges: req.KindChanges(), StartsThreads: req.MayStartThreads(), Context: req.Context, MayAsk: req.MayAsk,
 	}
 }
 
@@ -542,9 +542,6 @@ func (s *Service) NoteAgent(ctx context.Context, req revisions.Request, in tools
 	err := s.with(ctx, req, func(ctx context.Context, sess *session) error {
 		if in.State != nil {
 			sess.state.Agent = keptAgentState(*in.State)
-			if err := sess.noteResumed(ctx); err != nil {
-				return err
-			}
 		}
 		if in.Task != nil && sess.state.Mode == tools.ModeInvestigate && sess.state.Task == route.Full {
 			sess.state.Task = *in.Task

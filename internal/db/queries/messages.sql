@@ -87,6 +87,31 @@ SELECT body, refs FROM messages WHERE id = @id;
 UPDATE messages SET digest = CASE WHEN resolved_at IS NULL THEN @digest::jsonb ELSE @digest::jsonb || '{"resolved": true}'::jsonb END
 WHERE id = @id;
 
+-- name: GetThreadResult :one
+WITH RECURSIVE line AS (
+  SELECT r.id, r.message_id, r.thread_id, r.rerun_of, r.continues_id FROM runs r WHERE r.id = @run_id::uuid
+  UNION
+  SELECT e.id, e.message_id, e.thread_id, e.rerun_of, e.continues_id FROM line l JOIN runs e ON e.id = COALESCE(l.rerun_of, l.continues_id)
+)
+SELECT (SELECT x.id FROM messages x
+  WHERE x.conversation_id = m.conversation_id AND x.thread_id IS NULL AND x.kind = 'run' AND x.refs #>> '{result,thread_id}' = m.id::text
+  LIMIT 1) AS message_id
+FROM messages m
+JOIN conversations c ON c.id = m.conversation_id AND c.visibility = 'private'
+WHERE m.id = @thread_id::uuid AND m.thread_id IS NULL
+  AND EXISTS (SELECT 1 FROM line l WHERE l.message_id = m.id AND l.thread_id = m.id);
+
+-- name: InsertThreadResult :exec
+WITH touched AS (
+  UPDATE conversations SET last_message_at = clock_timestamp() WHERE id = @conversation_id::uuid
+)
+INSERT INTO messages (id, conversation_id, kind, state, run_id, author_kind, author_id, author_name, origin, origin_client, body, refs, created_at)
+VALUES (@id::uuid, @conversation_id::uuid, 'run', 'sent', @run_id::uuid, @author_kind::text, @author_id::uuid, @author_name::text,
+  sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, @body::text, @refs::jsonb, clock_timestamp());
+
+-- name: UpdateThreadResult :exec
+UPDATE messages SET run_id = @run_id::uuid, body = @body::text, refs = @refs::jsonb WHERE id = @id::uuid;
+
 -- name: DeleteThreadMessages :exec
 DELETE FROM messages WHERE id = @thread_id::uuid OR thread_id = @thread_id::uuid;
 
@@ -182,7 +207,7 @@ SET resolved_at = CASE WHEN @status::text = 'resolved' THEN now() END,
     THEN m.refs || jsonb_build_object('resolution', jsonb_strip_nulls(jsonb_build_object('origin', sqlc.narg('resolved_origin')::text, 'client', sqlc.narg('resolved_origin_client')::text)))
     ELSE m.refs - 'resolution' END,
   digest = CASE WHEN m.digest IS NULL THEN NULL WHEN @status::text = 'resolved' THEN m.digest || '{"resolved": true}'::jsonb ELSE m.digest - 'resolved' END
-WHERE m.id = @id::uuid AND m.thread_id IS NULL AND m.kind = 'message'
+WHERE m.id = @id::uuid AND m.thread_id IS NULL AND m.kind IN ('message', 'run')
   AND (m.resolved_at IS NOT NULL) <> (@status::text = 'resolved')
 RETURNING m.id;
 

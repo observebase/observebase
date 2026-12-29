@@ -11,8 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/datasource"
+	"github.com/observebase/observebase/internal/folders/foldertest"
 	"github.com/observebase/observebase/internal/objects"
 	"github.com/observebase/observebase/internal/revisions"
+	"github.com/observebase/observebase/internal/transcript"
 )
 
 const resultText = "checkout p99 is 912 ms"
@@ -242,14 +245,67 @@ func TestAReplyToAnAutomatedRunIsRefusedAndTheRunCanBeAskedAboutAsContext(t *tes
 	}
 }
 
+func (a watched) answered(t *testing.T, owner auth.Principal, minute int) pgtype.UUID {
+	t.Helper()
+	_, run := a.scheduled(t, minute)
+	a.w.exec(t, `INSERT INTO answers (workspace_id, answer_id, run_id, observation_id, title, markdown, evidence, time_from, time_to, created_by_kind, created_by_id, created_by_name, observe_worthy)
+VALUES (`+workspaceLiteral+`, $1, $1, $2, 'Checkout is slow', $3, '[]', now() - interval '1 hour', now(), 'user', $4, $5, false)`, run, a.observation, resultText, id(t, owner.ID), owner.Name)
+	return run
+}
+
+func TestTheCardOfARunStaysWithoutAnObservationThatIsOutOfReach(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ada := w.user(t, "Ada", auth.RoleEditor)
+	a := w.watched(t, ada, w.general)
+	run := a.answered(t, ada, 1)
+	ref := objects.Ref{Kind: revisions.ContextRun, ID: run.String()}
+	kinds := objects.New(w.queue.Objects()...)
+	for _, tc := range []struct{ name, hide string }{
+		{"hidden", `UPDATE observations SET folder_id = '` + w.restricted(t, "Secret", "sre").String() + `' WHERE id = $1`},
+		{"deleted", `UPDATE observations SET folder_id = general_folder_id(), deleted_at = now(), deleted_by_kind = 'user', deleted_by_id = created_by_id, deleted_by_name = 'Ada' WHERE id = $1`},
+	} {
+		w.exec(t, tc.hide, a.observation)
+		card, err := kinds.Card(ctxAs(t, ada), ada, ref, 0)
+		if err != nil || card.Title != "Checkout is slow" || !strings.Contains(card.Text, resultText) {
+			t.Errorf("the card of a run whose observation is %s = %+v, %v", tc.name, card, err)
+		}
+		if card.Folder != "" || card.AdminsOnly || slices.ContainsFunc(card.Links, func(l objects.Ref) bool { return l.Kind == revisions.ContextObservation }) {
+			t.Errorf("the card names the %s observation: %+v", tc.name, card)
+		}
+	}
+}
+
+func TestARunInAnAdminsOnlyFolderIsLeftOutAndTheOtherReferencesStay(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	root := w.user(t, "Root", auth.RoleAdmin)
+	open, secret := w.watched(t, root, w.general), w.observation(t, root, w.general, "Secret")
+	kept := open.answered(t, root, 1)
+	withheld := open.answered(t, root, 2)
+	w.exec(t, `UPDATE runs SET observation_id = $1 WHERE id = $2`, secret, withheld)
+	w.exec(t, `UPDATE answers SET observation_id = $1 WHERE run_id = $2`, secret, withheld)
+	w.exec(t, `UPDATE observations SET folder_id = $1 WHERE id = $2`, foldertest.AdminsOnly(t, w.db, "Admins"), secret)
+
+	inSharedRun := datasource.WithAccess(auth.WithPrincipal(t.Context(), root), datasource.Access{By: root, Audience: datasource.AudienceEveryone})
+	named := []transcript.Ref{{Kind: revisions.ContextRun, ID: withheld.String()}, {Kind: revisions.ContextRun, ID: kept.String()}}
+	view := transcript.View{Reader: objects.Reader{InRun: true, ReadsAdmins: true}}
+	cards, leftOut, err := transcript.References(inSharedRun, objects.New(w.queue.Objects()...), root, named, nil, view)
+	if err != nil || leftOut != 1 || len(cards) != 1 || cards[0].ID != kept.String() {
+		t.Errorf("references = %+v, %d left out, %v, want only the run of the open folder", cards, leftOut, err)
+	}
+	w.exec(t, `UPDATE observations SET deleted_at = now(), deleted_by_kind = 'user', deleted_by_id = created_by_id, deleted_by_name = 'Root' WHERE id = $1`, secret)
+	if card, err := objects.New(w.queue.Objects()...).Card(inSharedRun, root, objects.Ref{Kind: revisions.ContextRun, ID: withheld.String()}, 0); !errors.Is(err, objects.ErrNotFound) {
+		t.Errorf("the card with a deleted observation = %+v, %v, want not found", card, err)
+	}
+}
+
 func TestTheCardOfAnAutomatedRunCarriesItsAnswerAndAPrivateRunHasNone(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)
 	ada := w.user(t, "Ada", auth.RoleEditor)
 	a := w.watched(t, ada, w.general)
-	_, run := a.scheduled(t, 1)
-	w.exec(t, `INSERT INTO answers (workspace_id, answer_id, run_id, observation_id, title, markdown, evidence, time_from, time_to, created_by_kind, created_by_id, created_by_name, observe_worthy)
-VALUES (`+workspaceLiteral+`, $1, $1, $2, 'Checkout is slow', $3, '[]', now() - interval '1 hour', now(), 'user', $4, 'Ada', false)`, run, a.observation, resultText, id(t, ada.ID))
+	run := a.answered(t, ada, 1)
 	kinds := objects.New(w.queue.Objects()...)
 	card, err := kinds.Card(ctxAs(t, ada), ada, objects.Ref{Kind: revisions.ContextRun, ID: run.String()}, 0)
 	if err != nil || card.Title != "Checkout is slow" || !strings.Contains(card.Text, resultText) || card.AdminsOnly || card.Folder != w.general.String() {

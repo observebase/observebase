@@ -4,6 +4,7 @@ import {
   useState,
   type FocusEvent,
   type ReactElement,
+  type ReactNode,
 } from "react"
 import { PreviewCard } from "@base-ui/react/preview-card"
 import { useQuery } from "@tanstack/react-query"
@@ -20,6 +21,7 @@ import { popupClass, popupSideOffset } from "@/components/ui/popup"
 import { cn } from "@/lib/utils"
 import { observebaseRequestQuery } from "@/observebase/queries"
 import { RunStopButton } from "@/observebase/request-actions"
+import { useRunEvents } from "@/observebase/use-run-events"
 
 import { durationText } from "../message-model"
 import { useSecondClock } from "../run-duration"
@@ -44,7 +46,7 @@ const stateNames: Record<ThreadLineState, string | null> = {
   idle: null,
 }
 
-function StateMark({ state }: { state: ThreadLineState }) {
+export function StateMark({ state }: { state: ThreadLineState }) {
   switch (state) {
     case "working":
       return (
@@ -104,11 +106,12 @@ const wordsClass: Record<ThreadLineState, string> = {
   idle: "text-muted-foreground",
 }
 
-function RunDetails({ runId }: { runId: string }) {
+function RunDetails({ runId, stopAll }: { runId: string; stopAll: ReactNode }) {
   const request = useQuery({
     ...observebaseRequestQuery(runId),
     retry: false,
   }).data
+  useRunEvents(request)
   const working = threadWorking(request)
   const paused = isPaused(request)
   const now = useSecondClock(working && !paused)
@@ -132,11 +135,12 @@ function RunDetails({ runId }: { runId: string }) {
   return (
     <>
       <p className="line-clamp-2 wrap-anywhere">{liveLineText(request)}</p>
-      <div className="flex min-h-7 items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground tabular-nums">
+      <div className="flex min-h-7 flex-wrap items-center gap-2">
+        <span className="mr-auto text-xs text-muted-foreground tabular-nums">
           {spent.join(" · ")}
         </span>
         <RunStopButton request={request} />
+        {request.can_cancel ? stopAll : null}
       </div>
     </>
   )
@@ -152,6 +156,7 @@ export type ThreadLineProps = {
   trigger: ReactElement | null
   runId: string | null
   note?: string | null
+  stopAll?: ReactNode
 }
 
 export function ThreadLine({
@@ -164,6 +169,7 @@ export function ThreadLine({
   trigger,
   runId,
   note = null,
+  stopAll = null,
 }: ThreadLineProps) {
   const stateId = useId()
   const frame = useRef<HTMLDivElement>(null)
@@ -260,7 +266,9 @@ export function ThreadLine({
                   ) : null}
                   <span className="min-w-0 wrap-anywhere">{title}</span>
                 </p>
-                {runId === null ? null : <RunDetails runId={runId} />}
+                {runId === null ? null : (
+                  <RunDetails runId={runId} stopAll={stopAll} />
+                )}
                 {note === null ? null : (
                   <p className="text-xs text-muted-foreground">{note}</p>
                 )}

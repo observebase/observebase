@@ -9,6 +9,8 @@ import { ChatPage } from "../chat-page"
 import { useChatName } from "../chats-queries"
 import { RunPanel } from "../run-panel/run-panel"
 import { OpenThread } from "./open-thread"
+import { OpenThreadList } from "./open-thread-list"
+import { useThreadListEndsWith, useThreadListOf } from "./thread-list-store"
 import { useThreadPlacement, type ThreadPlacement } from "./thread-placement"
 
 export type ThreadViewSearch = { view?: "page" }
@@ -26,10 +28,14 @@ export function ChatLayout({
   run: string | undefined
   runPage?: boolean
 }) {
-  const { at } = useThreadPlacement()
+  const { at, foldsSidebar } = useThreadPlacement()
   const thread = useMatch({ from: threadRouteId, shouldThrow: false })
   const threadId = thread?.params.threadId
   const place = useFeedKeeper(chatId)
+  useThreadListEndsWith(chatId)
+  const parentLabel = useChatName(chatId).title ?? "Chat"
+  const listShown =
+    useThreadListOf(chatId) && thread === undefined && run === undefined
   const lastThread = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
     if (threadId !== undefined) lastThread.current = threadId
@@ -38,10 +44,11 @@ export function ChatLayout({
     }
   }, [threadId, message, place])
   const ownsPage =
-    thread !== undefined &&
-    (at === "phone" ||
-      thread.search.view === "page" ||
-      (run === undefined && at === "instead"))
+    (listShown && at !== "beside") ||
+    (thread !== undefined &&
+      (at === "phone" ||
+        thread.search.view === "page" ||
+        (run === undefined && at === "instead")))
   const runShownAsPage = run !== undefined && runPage && at !== "phone"
   return (
     <>
@@ -67,6 +74,15 @@ export function ChatLayout({
       ) : (
         <Outlet />
       )}
+      {listShown ? (
+        <OpenThreadList
+          source={{ kind: "chat", chatId, opensIn: { kind: "chat" } }}
+          look={
+            at === "beside" ? { at: "beside", foldsSidebar } : { at: "page" }
+          }
+          backLabel={`Back to ${parentLabel}`}
+        />
+      ) : null}
     </>
   )
 }

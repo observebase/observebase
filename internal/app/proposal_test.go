@@ -75,7 +75,7 @@ func newProposalWorld(t *testing.T) (*proposalWorld, auth.Principal) {
 	}
 	w.runs = revisions.NewService(d.DB, logger, revisions.WithAccess(w.access))
 	options := revisions.ObservebaseOptions{
-		Finding:            findingOfRequest(w.findings, func(context.Context, answers.Answer) string { return "" }),
+		Findings:           findingsOfRuns(w.findings, func(context.Context, answers.Answer) string { return "" }),
 		ProposeAnswer:      proposeAnswerOf(w.findings, w.notes),
 		ObservationVisible: w.notes.Visible,
 	}

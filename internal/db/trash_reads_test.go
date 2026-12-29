@@ -14,6 +14,7 @@ var readsTheTrash = map[string]string{
 	"SetChatSubjectDashboard":     "a trashed dashboard can come back to its chat",
 	"NextRCARevision":             "numbers revisions across the trash so a number is never reused",
 	"ShareRunTargets":             "locks a run's subjects, trashed or not, before a write",
+	"ObservationIsAdminsOnly":     "a run keeps the confinement of its observation, trashed or not",
 	"GetRunWrites":                "confinement fails closed: a trashed subject's folder still confines a run",
 	"InsertActivity":              "an entry keeps the folder of a subject it records, trashed or not",
 	"DeleteFolderIfEmpty":         "the trash keeps its folder from being deleted",

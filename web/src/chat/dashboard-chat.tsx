@@ -32,6 +32,7 @@ import { useChat, useChats, type Chat } from "./chats-queries"
 import { dashboardAsk } from "./conversation"
 import { ConversationBody } from "./conversation-body"
 import { RequestNotFound } from "./request-not-found"
+import { ChatThreadsButton } from "./thread/threads-button"
 import {
   panelChips,
   panelTarget,
@@ -128,10 +129,14 @@ export function DashboardChat({
           <LockIcon aria-hidden="true" className="size-3" />
           {readers}
         </span>
+        <span className="ml-auto" />
+        {openId === undefined || startsChat ? null : (
+          <ChatThreadsButton chatId={openId} />
+        )}
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto flex-none"
+          className="flex-none"
           disabled={openId === undefined}
           onClick={() => {
             setDraft("")

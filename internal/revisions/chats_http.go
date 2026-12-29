@@ -20,6 +20,7 @@ import (
 
 const (
 	defaultChatLimit = 20
+	maxTurnsRead     = 200
 )
 
 type chatTurnJSON struct {
@@ -168,12 +169,13 @@ func newChatJSON(c Chat) chatJSON {
 
 func (r *RunDesk) shownChat(ctx context.Context, caller auth.Principal, c Chat) (chatJSON, error) {
 	out := newChatJSON(c)
+	observations := r.newObservationChecks(caller)
 	var err error
-	if out.ObservationID, err = r.shownObservation(ctx, caller, out.ObservationID, c.ObservationID); err != nil {
+	if out.ObservationID, err = observations.shown(ctx, out.ObservationID, c.ObservationID); err != nil {
 		return chatJSON{}, err
 	}
 	if out.LastTurn != nil {
-		if out.LastTurn.SubjectObservationID, err = r.shownObservation(ctx, caller, out.LastTurn.SubjectObservationID, c.LastTurn.Subject); err != nil {
+		if out.LastTurn.SubjectObservationID, err = observations.shown(ctx, out.LastTurn.SubjectObservationID, c.LastTurn.Subject); err != nil {
 			return chatJSON{}, err
 		}
 	}
@@ -195,7 +197,11 @@ func (r *RunDesk) Chats(ctx context.Context, caller auth.Principal, filter ChatF
 }
 
 func (r *RunDesk) Chat(ctx context.Context, caller auth.Principal, id pgtype.UUID) (json.RawMessage, error) {
-	chat, turns, err := r.service.Chat(ctx, caller, id)
+	return r.chatWithTurns(ctx, caller, id, everyTurn)
+}
+
+func (r *RunDesk) chatWithTurns(ctx context.Context, caller auth.Principal, id pgtype.UUID, newest int) (json.RawMessage, error) {
+	chat, turns, err := r.service.ChatWithTurns(ctx, caller, id, newest)
 	if err != nil {
 		return nil, err
 	}
@@ -203,13 +209,11 @@ func (r *RunDesk) Chat(ctx context.Context, caller auth.Principal, id pgtype.UUI
 	if err != nil {
 		return nil, err
 	}
-	body := chatDetailJSON{Chat: shown, Turns: make([]agentRequestJSON, len(turns))}
-	for i, turn := range turns {
-		if body.Turns[i], err = r.render(ctx, turn, caller, chat.ReadOnly); err != nil {
-			return nil, err
-		}
+	rendered, err := r.renderAll(ctx, turns, caller, chat.ReadOnly)
+	if err != nil {
+		return nil, err
 	}
-	return marshalChat(body)
+	return marshalChat(chatDetailJSON{Chat: shown, Turns: rendered})
 }
 
 func (r *RunDesk) OpenChat(ctx context.Context, caller auth.Principal, in OpenChatInput) (chat json.RawMessage, created bool, err error) {
@@ -239,7 +243,7 @@ func (r *RunDesk) SetChatScope(ctx context.Context, caller auth.Principal, id pg
 	if err := r.service.SetChatScope(ctx, caller, id, in); err != nil {
 		return nil, err
 	}
-	chat, _, err := r.service.Chat(ctx, caller, id)
+	chat, err := r.service.Chat(ctx, caller, id)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +259,7 @@ func (r *RunDesk) QueueTurn(ctx context.Context, caller auth.Principal, id pgtyp
 	if err != nil {
 		return nil, err
 	}
-	chat, _, err := r.service.Chat(ctx, caller, id)
+	chat, err := r.service.Chat(ctx, caller, id)
 	if err != nil {
 		return nil, err
 	}
@@ -491,7 +495,13 @@ func (h *ObservebaseHandler) getChat(c *gin.Context) {
 	if !ok {
 		return
 	}
-	raw, err := h.runs.Chat(c.Request.Context(), httpapi.Caller(c), id)
+	newest := everyTurn
+	if _, limited := c.GetQuery("limit"); limited {
+		if newest, ok = httpapi.LimitParam(c, maxTurnsRead, maxTurnsRead); !ok {
+			return
+		}
+	}
+	raw, err := h.runs.chatWithTurns(c.Request.Context(), httpapi.Caller(c), id, newest)
 	if err != nil {
 		h.service.fail(c, "get chat", err, slog.String("chat_id", id.String()))
 		return

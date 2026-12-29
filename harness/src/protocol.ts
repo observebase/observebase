@@ -210,6 +210,9 @@ const runInputDigest = z.object({
   result_kind: z.string(),
   title: z.string(),
   leading_cause: z.string().default(""),
+  first_line: z.string().optional(),
+  run_id: z.string().optional(),
+  step: z.string().optional(),
 })
 
 const runInputNote = z.object({
@@ -366,7 +369,10 @@ export const runBrief = z.object({
       )
       .default([]),
     build_new: z.boolean().default(false),
-    kind_changes: z.array(z.enum(["investigate", "revise"])).default([]),
+    kind_changes: z
+      .array(z.enum(["investigate", "build", "revise"]))
+      .default([]),
+    starts_threads: z.boolean().default(false),
     may_ask: z.boolean().optional(),
     questions: z.array(askedQuestion).default([]),
   }),

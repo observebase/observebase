@@ -88,6 +88,15 @@ func TestAnAgentsSharedChatIsReadByWhoCanReadAllOfTheAgent(t *testing.T) {
 	if err := observation.Scan(made.ObservationID); err != nil {
 		t.Fatal(err)
 	}
+	unreadable := dbtest.New(t)
+	unreadable.Exec(t, `ALTER TABLE observations RENAME TO misplaced`)
+	readFailing := agentChatPlace(agents, observations.New(unreadable.DB, folders.NewAccess(unreadable.DB), nil, links.Base{}, slog.Default()))
+	for name, who := range map[string]auth.Principal{"its owner": editor, "an Admin": admin} {
+		if place, err := readFailing(t.Context(), who, agent); err == nil || errors.Is(err, conversations.ErrNotFound) {
+			t.Errorf("a failing read of the observation answers %s with %+v, %v", name, place, err)
+		}
+	}
+
 	audit := foldertest.AdminsOnly(t, d, "Audit")
 	d.Exec(t, `UPDATE observations SET folder_id = $1 WHERE id = $2`, audit, observation)
 	place, err := read(t.Context(), admin, agent)

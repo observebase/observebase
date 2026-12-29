@@ -18,7 +18,6 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/folders"
 	"github.com/observebase/observebase/internal/forbidden"
-	"github.com/observebase/observebase/internal/httpapi"
 	"github.com/observebase/observebase/internal/lifecycle"
 	"github.com/observebase/observebase/internal/logattrs"
 	"github.com/observebase/observebase/internal/observations"
@@ -51,7 +50,7 @@ const (
 
 	descCreateObservation  = "Start an observation, a page of text, panel and snapshot blocks about one question, filed in a folder. Optional blocks are created with it, in order: a refused block creates nothing and the result names its index. Returns the id and url."
 	descGetObservation     = "Read an observation: its state, summary (the last one given, kept when it is reopened), range, allowed actions and blocks in order, each with kind, state, version and a short view (Markdown clipped, panel title, type and datasources, snapshot id) and, for a panel block, its full panel, so you can read what you added before you revise it. A snapshot block also shows its frozen panel's title, type, unit and range and up to 10 series with their differing labels, min, max, last and the times of min and max, never a query; data_error says it could not be read. A run block shows its run_id: read the answer it holds with describe, kind answer and that run_id."
-	descListObservations   = "List observations you may see, most recently changed first, only the open or resolved ones or those in one folder. Page with next_cursor; total_count is how many match, whatever the page."
+	descListObservations   = "List observations you may see, most recently changed first, only the open or resolved ones or those in one folder. The observations of custom agents are left out unless include_agents is true. Page with next_cursor; total_count is how many match, whatever the page."
 	descAddBlock           = "Add a block to an observation: text (Markdown, no HTML), panel (a data panel whose query returns data in its range) or snapshot (freezes the data of a panel block). A panel that uses $variables needs their values in variables, or the block is refused as variable_missing. A user who can only comment gets a requested block that an editor keeps or discards."
 	descUpdateBlock        = "Change a text or panel block: send the version you read and the new markdown, or the new panel with its range, and optionally width, height or position. follow_page: true drops a panel's own range so it shows the observation's. A stale version answers version_conflict, and a width, height or position change raises the version too, so to lay out a page use arrange_blocks."
 	descArrangeBlocks      = "Set the order of an observation's page and the width and height of its blocks in one call: list block_ids in the order the page should show them, each with an optional width (third, half, two_thirds or full) and height in pixels (120 to 960, null for the default). A block you leave out keeps its place after the block it followed. It needs no versions and never makes a user's edit of a block stale; the last arrangement wins."
@@ -82,7 +81,7 @@ const (
 
 	schemaCreateObservation  = `{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200,"description":"A short title."},"folder_id":{"type":"string","format":"uuid","description":"The folder to file it in, from list_folders. Default your My Dashboards, else General."},` + propObservationFrom + `,` + propObservationTo + `,` + propObservationBlock + `},"required":["title"],"additionalProperties":false}`
 	schemaGetObservation     = `{"type":"object","properties":{"observation_id":{"type":"string","format":"uuid","description":"The observation, from list_observations."}},"required":["observation_id"],"additionalProperties":false}`
-	schemaListObservations   = `{"type":"object","properties":{{observations_folder_prop}{observations_restricted_prop}"state":{"type":"string","enum":["open","resolved"],"description":"Only observations in this state."},"title":{"type":"string","maxLength":200,"description":"Only observations whose title contains this text, ignoring case."},"limit":{"type":"integer","minimum":1,"maximum":50,"description":"Observations per page. Default 20."},"cursor":{"type":"string","description":"next_cursor from the previous page."}},"additionalProperties":false}`
+	schemaListObservations   = `{"type":"object","properties":{{observations_folder_prop}{observations_restricted_prop}"state":{"type":"string","enum":["open","resolved"],"description":"Only observations in this state."},"title":{"type":"string","maxLength":200,"description":"Only observations whose title contains this text, ignoring case."},"include_agents":{"type":"boolean","description":"List the observations of custom agents too. Default false."},"limit":{"type":"integer","minimum":1,"maximum":50,"description":"Observations per page. Default 20."},"cursor":{"type":"string","description":"next_cursor from the previous page."}},"additionalProperties":false}`
 	schemaAddBlock           = `{"type":"object","properties":{` + propObservationID + `,` + blockProps + `,` + propBlockHeight + `},"required":["observation_id","kind"],"additionalProperties":false}`
 	schemaUpdateBlock        = `{"type":"object","properties":{` + propBlockID + `,` + propBlockVersion + `,` + propBlockMarkdown + `,` + propBlockPanel + `,` + propBlockVariables + `,` + propBlockFrom + `,` + propBlockTo + `,` + propBlockWidth + `,` + propUpdateHeight + `,` + propBlockPosition + `,` + propBlockFollowPage + `},"required":["block_id","version"],"additionalProperties":false}`
 	schemaArrangeBlocks      = `{"type":"object","properties":{` + propObservationID + `,` + propArrangedBlocks + `},"required":["observation_id","blocks"],"additionalProperties":false}`
@@ -939,83 +938,4 @@ func clipRunes(s string, limit int) (string, bool) {
 		return s, false
 	}
 	return string([]rune(s)[:limit]), true
-}
-
-func checkListState(state observations.State) (Result, bool) {
-	if state != "" && state != observations.StateOpen && state != observations.StateResolved {
-		return invalid("state must be open or resolved"), false
-	}
-	return Result{}, true
-}
-
-type observationListIn struct {
-	FolderID          string `json:"folder_id"`
-	State             string `json:"state"`
-	Title             string `json:"title"`
-	Limit             *int   `json:"limit"`
-	Cursor            string `json:"cursor"`
-	IncludeRestricted bool   `json:"include_restricted"`
-}
-
-func (in observationListIn) checked() (observations.ListFilter, int, Result, bool) {
-	if res, ok := checkLength("title", in.Title, maxNameBytes); !ok {
-		return observations.ListFilter{}, 0, res, false
-	}
-	folderID, res, ok := parseFolderID(in.FolderID)
-	if !ok {
-		return observations.ListFilter{}, 0, res, false
-	}
-	filter := observations.ListFilter{FolderID: folderID, State: observations.State(in.State), Query: in.Title}
-	if res, ok := checkListState(filter.State); !ok {
-		return observations.ListFilter{}, 0, res, false
-	}
-	limit, res, ok := boundedInt(in.Limit, defaultListObservations, 1, maxListObservations, "limit")
-	if !ok {
-		return observations.ListFilter{}, 0, res, false
-	}
-	if res, ok := checkLength("cursor", in.Cursor, maxNameBytes); !ok {
-		return observations.ListFilter{}, 0, res, false
-	}
-	return filter, limit, Result{}, true
-}
-
-func (r *Registry) listObservations(ctx context.Context, input json.RawMessage) (Result, error) {
-	if r.deps.Observations == nil {
-		return Result{}, errObservationsNotConfigured
-	}
-	var in observationListIn
-	if res, ok := decodeInput(input, &in); !ok {
-		return res, nil
-	}
-	filter, limit, res, ok := in.checked()
-	if !ok {
-		return res, nil
-	}
-	titles, res, ok, err := r.restrictedTitles(ctx, in.IncludeRestricted)
-	if err != nil || !ok {
-		return res, err
-	}
-	principal, _ := auth.FromContext(ctx)
-	for {
-		listing, err := r.deps.Observations.List(ctx, principal, filter, httpapi.PageRequest{Limit: limit, Cursor: in.Cursor})
-		if err != nil {
-			return r.observationFailure(ctx, "Listed observations", err)
-		}
-		titles.restart()
-		list, next := listing.Observations, listing.NextCursor
-		list = slices.DeleteFunc(list, func(o observations.Observation) bool { return !titles.keep(o.Folder.ID, o.ID) })
-		out := observationListOut{Observations: make([]observations.ObservationJSON, len(list)), TotalCount: listing.Total, LeftOut: titles.leftOut, LeftOutWhy: titles.note("observation", "observations")}
-		for i, o := range list {
-			out.Observations[i] = observations.ObservationOf(o, r.deps.Observations.URL(ctx, o.ID))
-		}
-		if next != "" {
-			out.NextCursor = &next
-		}
-		kept, cut := fit(out.Observations, listBudget-jsonSize(observationListOut{Observations: []observations.ObservationJSON{}, NextCursor: out.NextCursor, TotalCount: out.TotalCount, LeftOutWhy: out.LeftOutWhy}))
-		if !cut || len(list) <= 1 {
-			titles.done(ctx)
-			return success("Listed "+plural(len(out.Observations), "observation", "observations"), out), nil
-		}
-		limit = max(len(kept), 1)
-	}
 }

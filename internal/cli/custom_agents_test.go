@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -73,6 +75,18 @@ func TestCustomAgents(t *testing.T) {
 			calls: []call{{req: "GET custom-agents/" + id1, reply: agent(`,"state_reason":"builtin_agent_off"`)}},
 			out:   id1 + "  Checkout  active (builtin_agent_off)\nowner: bot\ninstructions: Watch it\ndatasources: loki\nfolders: everything the owner can read\ntools: query_range\nmodel: -  effort: -  budget per run: $1.50  budget per month: $40.00  spent this month: $12.40\nobservation: " + id2 + "\n",
 		},
+		{
+			name:  "get prints only the summary to someone who may not read the agent's detail",
+			args:  []string{"agents", "get", id1},
+			calls: []call{{req: "GET custom-agents/" + id1, reply: `{"id":"` + id1 + `","name":"Checkout","state":"active","state_reason":null,"owner":{"kind":"user","id":"` + id2 + `","name":"bot"},"allowed_actions":[],"may_ask":true,"updated_at":"` + at1 + `"}`, loose: true}},
+			out:   id1 + "  Checkout  active\nowner: bot\n",
+		},
+		{
+			name:  "get says that an agent without tools still has the ones every run has",
+			args:  []string{"agents", "get", id1},
+			calls: []call{{req: "GET custom-agents/" + id1, reply: strings.Replace(agent(""), `"tools":["query_range"]`, `"tools":[]`, 1)}},
+			out:   id1 + "  Checkout  active\nowner: bot\ninstructions: Watch it\ndatasources: loki\nfolders: everything the owner can read\ntools: none besides save_answer, note_hypotheses, list_more_tools, react, unreact and whats_changed\nmodel: -  effort: -  budget per run: $1.50  budget per month: $40.00  spent this month: $12.40\nobservation: " + id2 + "\n",
+		},
 		{name: "get refuses a bad id", args: []string{"agents", "get", "x"}, code: 2, err: "\"x\" is not a valid id\n"},
 		{name: "get reports a missing agent", args: []string{"agents", "get", id1}, calls: []call{{req: "GET custom-agents/" + id1, status: 404, reply: notFound}}, code: 1, err: "not found (not_found)\n"},
 		{
@@ -103,6 +117,15 @@ func TestCustomAgents(t *testing.T) {
 			out:   "Checkout\n",
 			err:   "Custom agent " + id1 + "\n",
 		},
+		{
+			name:  "create reads the instructions from standard input",
+			args:  []string{"agents", "create", "--name", "Checkout", "--instructions-file", "-", "--effort", "high", "--tell-user", id2},
+			stdin: "  Watch checkout\n",
+			calls: []call{{req: "POST custom-agents", body: `{"name":"Checkout","instructions":"Watch checkout","effort":"high","tell_user_ids":["` + id2 + `"]}`, status: 201, reply: agent("")}},
+			out:   "Checkout\n",
+			err:   "Custom agent " + id1 + "\n",
+		},
+		{name: "create refuses instructions that are too long", args: []string{"agents", "create", "--name", "n", "--instructions-file", "-"}, stdin: strings.Repeat("x", maxInstructionBytes+1), code: 2, err: fmt.Sprintf("cannot read the instructions: more than %d bytes\n", maxInstructionBytes)},
 		{
 			name:  "create saves the agent with its triggers in one call",
 			args:  []string{"agents", "create", "--name", "Checkout", "--instructions", "Watch it", "--triggers-file", triggersFile},
@@ -178,4 +201,14 @@ func TestCustomAgents(t *testing.T) {
 		{name: "delete --json prints nothing", args: []string{"--json", "agents", "delete", id1}, calls: []call{{req: "DELETE custom-agents/" + id1, status: 204}}},
 		{name: "delete refuses a bad id", args: []string{"agents", "delete", "x"}, code: 2, err: "\"x\" is not a valid id\n"},
 	})
+}
+
+func TestABudgetReadsBackAsItWasGiven(t *testing.T) {
+	t.Parallel()
+	for given, want := range map[string]string{"2": "2", "2.50": "2.5", "": ""} {
+		var limit dollarLimit
+		if err := limit.Set(given); err != nil || limit.String() != want {
+			t.Errorf("%q reads back as %q, %v, want %q", given, limit.String(), err, want)
+		}
+	}
 }

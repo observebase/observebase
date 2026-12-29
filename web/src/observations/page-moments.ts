@@ -20,38 +20,52 @@ function whoKey({ author, suggested_by: suggested }: BlockVersion): string {
     .join()
 }
 
-function belongsTo(moment: Moment, version: BlockVersion): boolean {
+function savesOf(versions: readonly BlockVersion[]): BlockVersion[][] {
+  const saves = new Map<string, BlockVersion[]>()
+  for (const version of versions) {
+    const { created_at: at } = version
+    saves.set(at, [...(saves.get(at) ?? []), version])
+  }
+  return [...saves.values()]
+}
+
+function belongsTo(moment: Moment, save: readonly BlockVersion[]): boolean {
   const [newest] = moment.versions
-  return (
-    newest !== undefined &&
-    whoKey(newest) === whoKey(version) &&
-    Date.parse(moment.at) - Date.parse(version.created_at) <= sameSittingMs &&
-    !moment.versions.some(({ block_id: id }) => id === version.block_id)
+  const changed = new Set(moment.versions.map(({ block_id: id }) => id))
+  return save.every(
+    (version) =>
+      newest !== undefined &&
+      whoKey(newest) === whoKey(version) &&
+      Date.parse(moment.at) - Date.parse(version.created_at) <= sameSittingMs &&
+      !changed.has(version.block_id)
   )
 }
 
 export function momentsOf(versions: readonly BlockVersion[]): Moment[] {
   const moments: Moment[] = []
-  versions.forEach((version, index) => {
+  for (const save of savesOf(versions)) {
+    const [newest] = save
+    if (newest === undefined) continue
     const open = moments.at(-1)
-    if (open !== undefined && belongsTo(open, version)) {
+    if (open !== undefined && belongsTo(open, save)) {
       moments[moments.length - 1] = {
         ...open,
-        versions: [...open.versions, version],
-        end: index + 1,
+        versions: [...open.versions, ...save],
+        end: open.end + save.length,
       }
-      return
+      continue
     }
+    const start = open?.end ?? 0
     moments.push({
-      key: `${version.block_id}:${version.version}`,
-      at: version.created_at,
-      author: version.author,
-      suggestedBy: version.suggested_by,
-      versions: [version],
-      start: index,
-      end: index + 1,
+      key: `${newest.block_id}:${newest.version}`,
+      at: newest.created_at,
+      author: newest.author,
+      suggestedBy: newest.suggested_by,
+      versions: save,
+      start,
+      end: start + save.length,
     })
-  })
+  }
   return moments
 }
 
@@ -74,6 +88,7 @@ export function needsOlder(
   blocks: readonly Block[],
   { end }: Moment
 ): boolean {
+  if (end === versions.length) return true
   const known = latestFrom(versions, end)
   const oldest = new Map(
     versions.map((version) => [version.block_id, version.version])
@@ -82,22 +97,74 @@ export function needsOlder(
   return [...ids].some((id) => !known.has(id) && oldest.get(id) !== 1)
 }
 
+function placeChanges(versions: readonly BlockVersion[]): BlockVersion[][] {
+  const gone = new Map<string, boolean>()
+  const changed = versions.toReversed().filter(({ block_id: id, removed }) => {
+    const wasGone = gone.get(id) ?? true
+    gone.set(id, removed)
+    return removed !== wasGone
+  })
+  return savesOf(changed.reverse())
+}
+
+function orderBefore(
+  order: readonly string[],
+  save: readonly BlockVersion[]
+): string[] {
+  const added = new Set(
+    save.filter(({ removed }) => !removed).map(({ block_id: id }) => id)
+  )
+  const earlier = order.filter((id) => !added.has(id))
+  const removed = save
+    .filter((version) => version.removed)
+    .toSorted((a, b) => a.position - b.position)
+  for (const { block_id: id, position } of removed) {
+    earlier.splice(position, 0, id)
+  }
+  return earlier
+}
+
+function besideNeighbors(
+  shown: readonly string[],
+  order: readonly string[]
+): string[] {
+  const whole = [...shown]
+  order.forEach((id, index) => {
+    if (whole.includes(id)) return
+    const previous = order[index - 1]
+    whole.splice(
+      previous === undefined ? 0 : whole.indexOf(previous) + 1,
+      0,
+      id
+    )
+  })
+  return whole
+}
+
 function pageOrder(
   versions: readonly BlockVersion[],
-  blocks: readonly Block[]
+  blocks: readonly Block[],
+  { start, end }: Moment
 ): string[] {
-  const order = blocks
+  const later = new Set(versions.slice(0, start))
+  const ofMoment = new Set(versions.slice(start, end))
+  const saves = placeChanges(versions)
+  let order = blocks
     .toSorted((a, b) => a.position - b.position)
     .map(({ id }) => id)
-  const gone = [...latestFrom(versions, 0).values()]
-    .filter(({ block_id: id }) => !order.includes(id))
-    .toSorted(
-      (a, b) =>
-        Date.parse(b.created_at) - Date.parse(a.created_at) ||
-        a.position - b.position
-    )
-  for (const { block_id: id, position } of gone) order.splice(position, 0, id)
-  return order
+  for (const save of saves) {
+    if (save.some((version) => later.has(version))) {
+      order = orderBefore(order, save)
+    }
+  }
+  let shown = order
+  for (const save of saves) {
+    if (save.some((version) => ofMoment.has(version))) {
+      order = orderBefore(order, save)
+      shown = besideNeighbors(shown, order)
+    }
+  }
+  return shown
 }
 
 export type BlockThen = {
@@ -113,7 +180,7 @@ export function pageAt(
 ): BlockThen[] {
   const before = latestFrom(versions, moment.end)
   const after = latestFrom(versions, moment.start)
-  return pageOrder(versions, blocks).flatMap((id) => {
+  return pageOrder(versions, blocks, moment).flatMap((id) => {
     const [was, is] = [before.get(id), after.get(id)]
     const then = {
       id,

@@ -47,6 +47,18 @@ func TestATerminalShowsProgressInPlace(t *testing.T) {
 			out: clearLine + "Imported 3 of 5" + clearLine + "3 done, 1 skipped, 0 failed of 5\n",
 		},
 		{
+			name:     "a revise kept as a draft",
+			terminal: true,
+			args:     []string{"a b"},
+			calls: []call{
+				{req: "POST runs", body: `{"prompt":"a b"}`, status: 202, reply: queued},
+				{req: getRun, reply: request(`,"state":"succeeded","result_kind":"draft","dashboard_id":"` + id2 + `"`)},
+				{req: "GET dashboards/" + id2, reply: savedDash},
+				{req: "GET runs/" + id1 + "/build", status: 404, reply: notFound},
+			},
+			out: "Kept as your unsaved draft; nothing changes until you save it on the dashboard  {server}/d/" + id2 + "/checkout\n",
+		},
+		{
 			name:     "a proposal",
 			terminal: true,
 			args:     []string{"a b"},

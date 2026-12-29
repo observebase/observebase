@@ -8,6 +8,7 @@ import {
   investigateBody,
   investigateFor,
   scope,
+  startsThreadsText,
   system,
 } from "../src/prompts/run"
 import type { Task } from "../src/route/route"
@@ -155,6 +156,13 @@ describe("the parts of the system text", () => {
   })
 })
 
+describe("the rules for threads", () => {
+  test("only a run that may start threads gets them", () => {
+    expect(startsThreadsText(false)).toBe("")
+    expect(startsThreadsText(true)).toContain("`start_threads`")
+  })
+})
+
 describe("the kind a run may change to", () => {
   test("a run that keeps its kind gets no such section", () => {
     expect(changeKindText([])).toBe("")
@@ -163,6 +171,8 @@ describe("the kind a run may change to", () => {
 
   test("only the offered kinds are explained, before the scope", () => {
     const one = changeKindText(["investigate"])
+    expect(one).not.toContain("- `build`:")
+    expect(changeKindText(["build"])).toContain("- `build`:")
     expect(one).toContain("- `investigate`:")
     expect(one).not.toContain("- `revise`:")
     expect(changeKindText(["investigate", "revise"])).toContain("- `revise`:")

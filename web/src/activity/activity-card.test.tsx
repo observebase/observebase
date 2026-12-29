@@ -57,6 +57,16 @@ vi.mock("@/panel-editor/panel-editor", () => ({
     onDiscard: () => void
     onOpenLatest: () => void
   }) {
+    async function save() {
+      await props.target.save({
+        patch: { update: [] },
+        summary: "s",
+        parent_version: 5,
+        propose: false,
+        acceptEmpty: false,
+      } as unknown as PanelsSave)
+      props.onSaved()
+    }
     return (
       <div>
         <p>
@@ -67,20 +77,7 @@ vi.mock("@/panel-editor/panel-editor", () => ({
         <button type="button" onClick={() => props.onDirtyChange(true)}>
           Change
         </button>
-        <button
-          type="button"
-          onClick={() =>
-            void props.target
-              .save({
-                patch: { update: [] },
-                summary: "s",
-                parent_version: 5,
-                propose: false,
-                acceptEmpty: false,
-              } as unknown as PanelsSave)
-              .then(props.onSaved)
-          }
-        >
+        <button type="button" onClick={() => void save()}>
           Save
         </button>
         <button type="button" onClick={props.onDiscard}>

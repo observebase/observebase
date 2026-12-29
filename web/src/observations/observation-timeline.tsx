@@ -177,56 +177,63 @@ function EntryText({
   return <span className="wrap-anywhere">{entry.text}</span>
 }
 
-function Summary({
-  summary,
-  cut,
-  text,
-}: {
+type SummaryProps = {
   summary: CatchUp
   cut: boolean
   text: (entry: TimelineEntry) => ReactNode
-}) {
-  const { firing, lastResolved, verdict, recovery, finding, deploy } = summary
+}
+
+function firingText(firing: number, resolved: number, cut: boolean): string {
+  if (cut) return `At least ${firing} firing`
+  if (resolved === 0) return `${firing} firing`
+  return `${firing} firing, ${resolved} resolved`
+}
+
+function AlertsState({ summary, cut, text }: SummaryProps) {
+  const { firing, resolved, lastResolved } = summary
+  if (firing.length > 0) {
+    return (
+      <>
+        <StatusLabel
+          tone={
+            firing.some((entry) => entry.severity === "critical")
+              ? "critical"
+              : "warning"
+          }
+        >
+          {firingText(firing.length, resolved, cut)}
+        </StatusLabel>
+        {firing.slice(0, maxFiringShown).map((entry) => (
+          <span key={entry.id}>
+            {text(entry)}, <RelativeTime iso={entry.at} />
+          </span>
+        ))}
+        {firing.length > maxFiringShown ? (
+          <span>and {firing.length - maxFiringShown} more</span>
+        ) : null}
+      </>
+    )
+  }
+  if (cut) return "Not known, because older entries are left out"
+  return (
+    <StatusLabel tone="ok">
+      <span>
+        {resolved === 1 ? "Resolved" : "All resolved"},{" "}
+        <RelativeTime iso={lastResolved?.at ?? null} />
+      </span>
+    </StatusLabel>
+  )
+}
+
+function Summary({ summary, cut, text }: SummaryProps) {
+  const { verdict, recovery, finding, deploy } = summary
   return (
     <dl
       aria-label="Where it stands"
       className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-13"
     >
       <Fact label="Alerts">
-        {firing.length > 0 ? (
-          <>
-            <StatusLabel
-              tone={
-                firing.some((entry) => entry.severity === "critical")
-                  ? "critical"
-                  : "warning"
-              }
-            >
-              {cut
-                ? `At least ${firing.length} firing`
-                : summary.resolved === 0
-                  ? `${firing.length} firing`
-                  : `${firing.length} firing, ${summary.resolved} resolved`}
-            </StatusLabel>
-            {firing.slice(0, maxFiringShown).map((entry) => (
-              <span key={entry.id}>
-                {text(entry)}, <RelativeTime iso={entry.at} />
-              </span>
-            ))}
-            {firing.length > maxFiringShown ? (
-              <span>and {firing.length - maxFiringShown} more</span>
-            ) : null}
-          </>
-        ) : cut ? (
-          "Not known, because older entries are left out"
-        ) : (
-          <StatusLabel tone="ok">
-            <span>
-              {summary.resolved === 1 ? "Resolved" : "All resolved"},{" "}
-              <RelativeTime iso={lastResolved?.at ?? null} />
-            </span>
-          </StatusLabel>
-        )}
+        <AlertsState summary={summary} cut={cut} text={text} />
       </Fact>
       {verdict === null ? null : (
         <Fact label="Verdict">

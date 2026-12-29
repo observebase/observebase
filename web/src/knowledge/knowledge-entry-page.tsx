@@ -106,15 +106,16 @@ function useSeenVersion(start: KnowledgeEntry) {
 
 function EditEntry({
   entry,
+  start,
   onDone,
 }: {
   entry: KnowledgeEntry
+  start: KnowledgeEntry
   onDone: () => void
 }) {
   const navigate = useNavigate()
   const update = useUpdateKnowledge(entry.id)
   const suggest = useSuggestKnowledge()
-  const [start] = useState(entry)
   const seen = useSeenVersion(start)
   if (entry.allowed_actions.includes("edit")) {
     return (
@@ -164,13 +165,13 @@ function EditEntry({
 
 function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
   useDocumentTitle(`${entry.title} - Knowledge - Observebase`)
-  const [editing, setEditing] = useState(false)
+  const [start, setStart] = useState<KnowledgeEntry | null>(null)
   const mayEdit = entry.allowed_actions.includes("edit")
-  if (editing) {
+  if (start !== null) {
     return (
       <>
         <PageHeader title={entry.title} />
-        <EditEntry entry={entry} onDone={() => setEditing(false)} />
+        <EditEntry entry={entry} start={start} onDone={() => setStart(null)} />
       </>
     )
   }
@@ -183,7 +184,7 @@ function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
             {mayEdit || entry.allowed_actions.includes("suggest") ? (
               <Button
                 variant={mayEdit ? "default" : "outline"}
-                onClick={() => setEditing(true)}
+                onClick={() => setStart(entry)}
               >
                 {mayEdit ? "Edit" : "Suggest a change"}
               </Button>

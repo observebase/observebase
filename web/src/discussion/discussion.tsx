@@ -1,11 +1,11 @@
 import {
-  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
-  useState,
+  type ComponentProps,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
@@ -17,48 +17,59 @@ import {
   useToday,
 } from "@/activity/timeline-list"
 import { sentence } from "@/api/errors"
+import { isOwnMessage } from "@/chat/message-model"
+import { threadParticipants } from "@/comments/mentions"
+import {
+  useThreads,
+  type Message,
+  type ThreadWithMessages,
+} from "@/comments/thread-queries"
 import { AuthorStack } from "@/components/author-mark"
-import { RoleNote } from "@/components/role-note"
 import { LoadProblem } from "@/components/load-problem"
 import { ScrollPane } from "@/components/scroll-pane"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { threadParticipants } from "@/comments/mentions"
-import { useThreads, type Message } from "@/comments/thread-queries"
-import { isOwnMessage } from "@/chat/message-model"
 import { useCommentAsk } from "@/conversation/comment-ask"
-import { Composer } from "@/conversation/composer"
-import { composerChipSelectClass } from "@/conversation/composer-parts"
 import { threadPlace, ungated, type GateInput } from "@/conversation/delivery"
-import { subjectOf, type SpotTarget } from "@/conversation/send-plan"
+import { subjectOf } from "@/conversation/send-plan"
 import {
   participantsLabel,
   threadParticipantsOf,
 } from "@/conversation/thread-participants"
 import { useComposer } from "@/conversation/use-composer"
-import { actorText } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
 import type { FeedKeeper } from "@/lib/feed-place"
 import { liveRegionText } from "@/lib/live-region"
 import { cn } from "@/lib/utils"
-import type { TextField } from "@/message-field/text-field"
 import { useLoadedRichField } from "@/message-field/rich-field-ready"
+import type { TextField } from "@/message-field/text-field"
 
-import { BlockSelect } from "./block-select"
 import { ChangeRow, PageEditsRow } from "./change-rows"
 import {
-  discussionEntries,
-  discussionModel,
-  foldPageEdits,
-  staysOnItsBlock,
-  threadAllowsReply,
-  type DiscussionChange,
-} from "./discussion-model"
+  commentThreadOf,
+  disabledReasonOf,
+  FeedComposer,
+  ReadOnlyNote,
+  spotOf,
+  useWantedFocus,
+  type ComposerAbout,
+  type WantedFocus,
+} from "./discussion-composer"
 import {
   DiscussionMessage,
   type DiscussionBlocks,
   type MessageActions,
 } from "./discussion-message"
+import {
+  showsRun,
+  type DiscussionChange,
+  type DiscussionRow,
+} from "./discussion-model"
+import {
+  useDiscussionRows,
+  useNewMessageNotice,
+  useReplying,
+} from "./use-discussion-rows"
 
 type DiscussionFeedProps = {
   target: string
@@ -76,12 +87,12 @@ type DiscussionFeedProps = {
   onOpenThread?: ((threadId: string) => void) | undefined
   zone?: string | undefined
   composerRef?: Ref<TextField | null>
-  focus?: { wanted: boolean; onFocused: () => void }
+  focus?: WantedFocus
   draft?: { value: string; onChange: (text: string) => void }
   gate?: Partial<GateInput>
   notice?: ReactNode
   runningRequestId?: string | undefined
-  about?: { target: SpotTarget; label: string; onRemove: () => void }
+  about?: ComposerAbout
   onlyYou?: boolean
 }
 
@@ -108,8 +119,153 @@ function LoadingRows() {
   )
 }
 
-const readOnlyText =
-  "You can read this discussion. Users who can comment write here."
+function UnreadFeed({
+  query: { isPending, error, isFetching, refetch },
+}: {
+  query: ReturnType<typeof useThreads>
+}) {
+  if (isPending) return <LoadingRows />
+  return (
+    <div className="px-4 py-3">
+      <LoadProblem
+        title={couldNotLoad("the discussion")}
+        detail={sentence(error instanceof Error ? error.message : "")}
+        retrying={isFetching}
+        onRetry={() => void refetch()}
+      />
+    </div>
+  )
+}
+
+type SharedMessageProps = Omit<
+  ComponentProps<typeof DiscussionMessage>,
+  "message" | "verb" | "home" | "onReply"
+>
+
+function FeedRows({
+  listRef,
+  rows,
+  threads,
+  shared,
+  onReply,
+  onSelectChange,
+}: {
+  listRef: RefObject<HTMLOListElement | null>
+  rows: readonly DiscussionRow[]
+  threads: readonly ThreadWithMessages[]
+  shared: SharedMessageProps
+  onReply: (message: Message) => void
+  onSelectChange: ((subjectId: string) => void) | undefined
+}) {
+  const today = useToday()
+  return (
+    <ol
+      ref={listRef}
+      aria-label="Discussion"
+      className="flex flex-col px-4 pt-1 pb-4"
+    >
+      {withDayBreaks(rows, today).map((row) => {
+        if (row.kind === "day") {
+          return <DayBreakRow key={row.key} label={row.label} />
+        }
+        const { entry } = row
+        if (entry.kind === "message") {
+          const { message } = entry
+          return (
+            <DiscussionMessage
+              {...shared}
+              key={entry.key}
+              message={message}
+              verb={entry.verb}
+              home={threads.find(
+                (item) => item.thread.id === message.thread_id
+              )}
+              onReply={() => onReply(message)}
+            />
+          )
+        }
+        if (entry.kind === "edits") {
+          return (
+            <PageEditsRow
+              key={entry.key}
+              changes={entry.changes}
+              at={entry.at}
+              onSelect={onSelectChange}
+            />
+          )
+        }
+        return (
+          <ChangeRow
+            key={entry.key}
+            change={entry.change}
+            onSelect={onSelectChange}
+          />
+        )
+      })}
+    </ol>
+  )
+}
+
+function ResolvedToggle({
+  count,
+  shown,
+  onToggle,
+}: {
+  count: number
+  shown: boolean
+  onToggle: () => void
+}) {
+  return (
+    <div className="px-4 pb-4">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-expanded={shown}
+        onClick={onToggle}
+      >
+        {shown ? (
+          <ChevronDownIcon aria-hidden="true" />
+        ) : (
+          <ChevronRightIcon aria-hidden="true" />
+        )}
+        {count === 1 ? "1 resolved thread" : `${count} resolved threads`}
+      </Button>
+    </div>
+  )
+}
+
+function LoadedFeed({
+  emptyText,
+  rows: { entries, shown, foldedCount, resolvedShown, toggleResolved },
+  ...rowProps
+}: Omit<ComponentProps<typeof FeedRows>, "rows"> & {
+  emptyText: string
+  rows: ReturnType<typeof useDiscussionRows>
+}) {
+  if (entries.length === 0) {
+    return (
+      <p className="px-4 py-3 text-13 text-muted-foreground">{emptyText}</p>
+    )
+  }
+  return (
+    <>
+      {shown.length === 0 ? (
+        <p className="px-4 py-3 text-13 text-muted-foreground">
+          Every thread here is resolved.
+        </p>
+      ) : null}
+      <FeedRows {...rowProps} rows={shown} />
+      {foldedCount === 0 ? null : (
+        <ResolvedToggle
+          count={foldedCount}
+          shown={resolvedShown}
+          onToggle={toggleResolved}
+        />
+      )}
+    </>
+  )
+}
 
 export function DiscussionFeed({
   target,
@@ -133,110 +289,29 @@ export function DiscussionFeed({
   onlyYou,
 }: DiscussionFeedProps) {
   const { principal } = useRouteContext({ from: "/_authed" })
-  const {
-    threads,
-    canComment,
-    isPending,
-    isError,
-    error,
-    refetch,
-    isFetching,
-  } = useThreads(target)
-  const [replyingTo, setReplyingTo] = useState<Message | null>(null)
-  const today = useToday()
+  const query = useThreads(target)
+  const { threads, isPending, isError } = query
+  const isLoaded = !isPending && !isError
   const subject = subjectOf(target)
-  const quotesFocused = subject?.kind === "dashboard"
-  const replying =
-    replyingTo !== null && threadAllowsReply(threads, replyingTo.thread_id)
-      ? replyingTo
-      : null
-  if (replyingTo !== null && replying === null && !isPending) {
-    setReplyingTo(null)
-  }
-  const {
-    messages,
-    posting: { thread: posting, canWrite },
-  } = useMemo(
-    () => discussionModel(threads, canComment, replying),
-    [threads, canComment, replying]
+  const onDashboard = subject?.kind === "dashboard"
+  const { replying, setReplyingTo, messages, posting, canWrite } = useReplying(
+    query,
+    onDashboard ? focusedThreadId : undefined
   )
-  const [repliedFocus, setRepliedFocus] = useState<string | undefined>()
-  if (
-    quotesFocused &&
-    !isPending &&
-    focusedThreadId !== undefined &&
-    focusedThreadId !== repliedFocus
-  ) {
-    const focused =
-      messages.find((message) => message.id === focusedThreadId) ??
-      messages.find(
-        (message) => message.is_root && message.thread_id === focusedThreadId
-      )
-    if (focused !== undefined) {
-      setRepliedFocus(focusedThreadId)
-      if (threadAllowsReply(threads, focused.thread_id)) {
-        setReplyingTo(focused)
-      }
-    }
-  }
   const users = useMemo(
     () => threadParticipants(messages.map((message) => message.actor)),
     [messages]
   )
-  const openBlockThreads = blocks?.thread !== undefined
-  const entries = useMemo(() => {
-    const onBlocks = new Map(
-      threads
-        .filter(({ thread }) => thread.block_id !== null)
-        .map((entry) => [entry.thread.id, staysOnItsBlock(entry)])
-    )
-    const isInFeed = (message: Message) =>
-      message.is_root ||
-      onBlocks.get(message.thread_id) === undefined ||
-      (onBlocks.get(message.thread_id) === false &&
-        message.actor.run_id !== null)
-    return discussionEntries(
-      openBlockThreads ? messages.filter(isInFeed) : messages,
-      changes?.entries ?? []
-    )
-  }, [messages, changes, threads, openBlockThreads])
-  const [resolvedShown, setResolvedShown] = useState(false)
-  const focusedHome = useMemo(
-    () =>
-      threads.find(
-        (entry) =>
-          entry.thread.id === focusedThreadId ||
-          entry.messages.some((message) => message.id === focusedThreadId)
-      )?.thread.id,
-    [threads, focusedThreadId]
-  )
-  const foldedThreads = useMemo(
-    () =>
-      new Set(
-        threads
-          .filter(
-            (entry) =>
-              entry.thread.status === "resolved" &&
-              entry.thread.id !== focusedHome
-          )
-          .map((entry) => entry.thread.id)
-      ),
-    [threads, focusedHome]
-  )
-  const shown = useMemo(
-    () =>
-      foldPageEdits(
-        entries.filter(
-          (entry) =>
-            entry.kind !== "message" ||
-            resolvedShown ||
-            !foldedThreads.has(entry.message.thread_id)
-        )
-      ),
-    [entries, resolvedShown, foldedThreads]
-  )
-  const anchor =
-    blocks?.items.find((block) => block.id === blocks.anchor)?.id ?? null
+  const rows = useDiscussionRows({
+    messages,
+    threads,
+    changes: changes?.entries,
+    openBlockThreads: blocks?.thread !== undefined,
+    focusedThreadId,
+  })
+  const { entries, shown } = rows
+  const anchored = blocks?.items.find((block) => block.id === blocks.anchor)
+  const anchor = anchored?.id ?? null
   const list = useRef<HTMLOListElement>(null)
   const stickRef = useStickToBottom(
     `${shown.length}:${shown.at(-1)?.key ?? ""}`,
@@ -245,56 +320,20 @@ export function DiscussionFeed({
     messages.findLast((message) => isOwnMessage(message.actor, principal.id))
       ?.id
   )
+  const announcement = useNewMessageNotice(messages, isLoaded, principal.id)
 
-  const seen = useRef<Set<string> | null>(null)
-  const [announcement, setAnnouncement] = useState({ text: "", count: 0 })
-  useEffect(() => {
-    if (isPending || isError) return
-    if (seen.current === null) {
-      seen.current = new Set(messages.map((message) => message.id))
-      return
-    }
-    const known = seen.current
-    const fresh = messages.filter((message) => !known.has(message.id))
-    for (const message of fresh) known.add(message.id)
-    const others = fresh.filter((message) => message.actor.id !== principal.id)
-    if (others.length === 0) return
-    setAnnouncement((previous) => ({
-      text: others
-        .map((message) => `New message from ${actorText(message.actor)}`)
-        .join(". "),
-      count: previous.count + 1,
-    }))
-  }, [isPending, isError, messages, principal.id])
-
-  const opensOnPanel =
-    replying === null && subject?.kind === "dashboard" && anchor !== null
   const gateInput = { ...ungated, ...gate, canComment: canWrite }
-  const ask = useCommentAsk(
-    subject,
-    gateInput,
-    posting === null
-      ? null
-      : {
-          id: posting.thread.id,
-          agent: posting.thread.agent,
-          agentOff: posting.thread.agent_off,
-        }
-  )
+  const ask = useCommentAsk(subject, gateInput, commentThreadOf(posting))
   const model = useComposer({
     ask,
     subject,
     place: threadPlace(posting?.thread.id ?? null, posting?.thread),
-    target:
-      replying === null && about !== undefined
-        ? about.target
-        : anchor === null
-          ? undefined
-          : subject?.kind === "dashboard"
-            ? opensOnPanel
-              ? { panelId: anchor }
-              : undefined
-            : { blockId: anchor },
+    target: spotOf({
+      isReplying: replying !== null,
+      about: about?.target,
+      anchor,
+      onDashboard,
+    }),
     gate: gateInput,
     users,
     replyToId: replying?.id,
@@ -311,213 +350,59 @@ export function DiscussionFeed({
     composerRef,
     () => field.current
   )
-
-  let disabledReason: string | null = null
-  if (isPending) disabledReason = "Loading the discussion"
-  else if (isError) disabledReason = "The discussion is not loaded"
-  else if (!canWrite) disabledReason = readOnlyText
-
-  const focusWanted = focus?.wanted === true
-  const onFocused = focus?.onFocused
-  useEffect(() => {
-    const element = field.current
-    if (!focusWanted || disabledReason !== null || element === null) return
-    element.focus()
-    element.setSelectionRange(element.value.length, element.value.length)
-    onFocused?.()
-  }, [focusWanted, disabledReason, onFocused, field])
-
-  let body: ReactNode
-  if (isPending) {
-    body = <LoadingRows />
-  } else if (isError) {
-    body = (
-      <div className="px-4 py-3">
-        <LoadProblem
-          title={couldNotLoad("the discussion")}
-          detail={sentence(error instanceof Error ? error.message : "")}
-          retrying={isFetching}
-          onRetry={() => void refetch()}
-        />
-      </div>
-    )
-  } else if (entries.length === 0) {
-    body = (
-      <p className="px-4 py-3 text-13 text-muted-foreground">{emptyText}</p>
-    )
-  } else {
-    body = (
-      <>
-        {shown.length === 0 ? (
-          <p className="px-4 py-3 text-13 text-muted-foreground">
-            Every thread here is resolved.
-          </p>
-        ) : null}
-        <ol
-          ref={list}
-          aria-label="Discussion"
-          className="flex flex-col px-4 pt-1 pb-4"
-        >
-          {withDayBreaks(shown, today).map((row) => {
-            if (row.kind === "day") {
-              return <DayBreakRow key={row.key} label={row.label} />
-            }
-            const { entry } = row
-            if (entry.kind === "message") {
-              const { message } = entry
-              return (
-                <DiscussionMessage
-                  key={entry.key}
-                  message={message}
-                  verb={entry.verb}
-                  home={threads.find(
-                    (item) => item.thread.id === message.thread_id
-                  )}
-                  messages={messages}
-                  users={users}
-                  target={target}
-                  blocks={blocks}
-                  zone={zone}
-                  focusedThreadId={focusedThreadId}
-                  openThreadId={openThreadId}
-                  onOpenThread={onOpenThread}
-                  onReply={() => setReplyingTo(message)}
-                  messageActions={messageActions}
-                />
-              )
-            }
-            if (entry.kind === "edits") {
-              return (
-                <PageEditsRow
-                  key={entry.key}
-                  changes={entry.changes}
-                  at={entry.at}
-                  onSelect={changes?.onSelect}
-                />
-              )
-            }
-            return (
-              <ChangeRow
-                key={entry.key}
-                change={entry.change}
-                onSelect={changes?.onSelect}
-              />
-            )
-          })}
-        </ol>
-        {foldedThreads.size === 0 ? null : (
-          <div className="px-4 pb-4">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={resolvedShown}
-              onClick={() => setResolvedShown(!resolvedShown)}
-            >
-              {resolvedShown ? (
-                <ChevronDownIcon aria-hidden="true" />
-              ) : (
-                <ChevronRightIcon aria-hidden="true" />
-              )}
-              {foldedThreads.size === 1
-                ? "1 resolved thread"
-                : `${foldedThreads.size} resolved threads`}
-            </Button>
-          </div>
-        )}
-      </>
-    )
-  }
-
-  const fieldLabel =
-    replying === null ? "Write a comment" : "Reply in this thread"
-  const anchored =
-    replying === null
-      ? blocks?.items.find((block) => block.id === anchor)
-      : undefined
-  const readOnly =
-    !isPending && !isError && !canWrite && readOnlyAction !== undefined
-  const composer = readOnly ? (
-    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-[1_1_16rem]">
-        {notice ?? <RoleNote>{readOnlyText}</RoleNote>}
-      </div>
-      {readOnlyAction}
-    </div>
-  ) : (
-    <Composer
-      model={model}
-      size="comment"
-      onlyYou={onlyYou}
-      label={fieldLabel}
-      placeholder={fieldLabel}
-      context={anchored?.title}
-      notice={notice}
-      contextChips={
-        replying === null
-          ? about === undefined
-            ? []
-            : [
-                {
-                  id: "about",
-                  label: `About ${about.label}`,
-                  removeLabel: "Write about the whole page",
-                  onRemove: () => {
-                    about.onRemove()
-                    model.field.current?.focus()
-                  },
-                },
-              ]
-          : [
-              {
-                id: "replying",
-                label: `Replying to ${actorText(replying.actor)}`,
-                removeLabel: "Stop replying",
-                onRemove: () => {
-                  setReplyingTo(null)
-                  model.field.current?.focus()
-                },
-              },
-            ]
-      }
-      chips={
-        blocks?.onAnchorChange === undefined ||
-        (replying !== null && subject?.kind === "dashboard") ? undefined : (
-          <BlockSelect
-            label="Write on"
-            noneLabel={blocks.noneLabel ?? "On the whole page"}
-            optionPrefix="On "
-            blocks={blocks.items}
-            value={anchor}
-            onChange={blocks.onAnchorChange}
-            className={cn("max-w-full min-w-0", composerChipSelectClass)}
-          />
-        )
-      }
-      disabledReason={disabledReason}
-      runShown={(runId) =>
-        entries.some(
-          (entry) =>
-            entry.kind === "message" &&
-            (entry.message.run?.id === runId ||
-              entry.message.actor.run_id === runId)
-        )
-      }
-    />
-  )
-  const status = (
-    <p role="status" className="sr-only">
-      {liveRegionText(announcement.text, announcement.count)}
-    </p>
-  )
+  const disabledReason = disabledReasonOf(query, canWrite)
+  useWantedFocus(field, focus, disabledReason === null)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ScrollPane ref={stickRef} className="flex-1">
-        {body}
+        {!isLoaded ? (
+          <UnreadFeed query={query} />
+        ) : (
+          <LoadedFeed
+            emptyText={emptyText}
+            rows={rows}
+            listRef={list}
+            threads={threads}
+            shared={{
+              messages,
+              users,
+              target,
+              blocks,
+              zone,
+              focusedThreadId,
+              openThreadId,
+              onOpenThread,
+              messageActions,
+            }}
+            onReply={setReplyingTo}
+            onSelectChange={changes?.onSelect}
+          />
+        )}
       </ScrollPane>
-      <div className="border-t px-4 pt-3 pb-4">{composer}</div>
-      {status}
+      <div className="border-t px-4 pt-3 pb-4">
+        {isLoaded && !canWrite && readOnlyAction !== undefined ? (
+          <ReadOnlyNote notice={notice} action={readOnlyAction} />
+        ) : (
+          <FeedComposer
+            model={model}
+            replying={replying}
+            onStopReplying={() => setReplyingTo(null)}
+            about={about}
+            anchored={anchored}
+            blocks={onDashboard && replying !== null ? undefined : blocks}
+            onlyYou={onlyYou}
+            notice={notice}
+            disabledReason={disabledReason}
+            runShown={(runId) =>
+              entries.some((entry) => showsRun(entry, runId))
+            }
+          />
+        )}
+      </div>
+      <p role="status" className="sr-only">
+        {liveRegionText(announcement.text, announcement.count)}
+      </p>
     </div>
   )
 }

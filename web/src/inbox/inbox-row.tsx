@@ -108,6 +108,50 @@ function RowBody({ item, full }: { item: InboxItem; full: boolean }) {
   )
 }
 
+function RowTarget({
+  item,
+  selected,
+  tabStop,
+  asLink,
+  expanded,
+  onSelect,
+  onOpen,
+  className,
+}: Pick<
+  Props,
+  "item" | "selected" | "tabStop" | "asLink" | "expanded" | "onSelect"
+> & {
+  onOpen: Props["onOpen"] | undefined
+  className: string
+}) {
+  const link = itemLink(item)
+  const shared = {
+    "data-inbox-row": item.seq,
+    tabIndex: tabStop ? 0 : -1,
+    "aria-current": selected || undefined,
+    className,
+  }
+  return asLink && link !== null ? (
+    <Link
+      to={link.to}
+      {...(link.search === undefined ? {} : { search: link.search })}
+      {...shared}
+      onClick={(event) => onOpen?.(item, event)}
+    >
+      <RowBody item={item} full={false} />
+    </Link>
+  ) : (
+    <button
+      type="button"
+      {...shared}
+      aria-expanded={expanded}
+      onClick={() => onSelect(item)}
+    >
+      <RowBody item={item} full={expanded === true} />
+    </button>
+  )
+}
+
 export function InboxRow({
   item,
   selected,
@@ -120,42 +164,27 @@ export function InboxRow({
   done = false,
   expanded,
 }: Props) {
-  const className = cn(
-    rowClass,
-    onToggleUnread !== undefined && "pr-10",
-    onToggleUnread !== undefined && onToggleDone !== undefined && "pr-[4.5rem]",
-    selected && "bg-selection"
-  )
-  const link = itemLink(item)
   const toggleLabel = item.unread ? "Mark as read" : "Mark as unread"
   const doneLabel = done ? "Move back to the inbox" : "Mark done"
   return (
     <div className="group/row relative">
-      {asLink && link !== null ? (
-        <Link
-          to={link.to}
-          {...(link.search === undefined ? {} : { search: link.search })}
-          data-inbox-row={item.seq}
-          tabIndex={tabStop ? 0 : -1}
-          aria-current={selected ? "true" : undefined}
-          className={className}
-          onClick={(event) => onOpen?.(item, event)}
-        >
-          <RowBody item={item} full={false} />
-        </Link>
-      ) : (
-        <button
-          type="button"
-          data-inbox-row={item.seq}
-          tabIndex={tabStop ? 0 : -1}
-          aria-current={selected ? "true" : undefined}
-          aria-expanded={expanded}
-          onClick={() => onSelect(item)}
-          className={className}
-        >
-          <RowBody item={item} full={expanded === true} />
-        </button>
-      )}
+      <RowTarget
+        item={item}
+        selected={selected}
+        tabStop={tabStop}
+        asLink={asLink}
+        expanded={expanded}
+        onSelect={onSelect}
+        onOpen={onOpen}
+        className={cn(
+          rowClass,
+          onToggleUnread !== undefined && "pr-10",
+          onToggleUnread !== undefined &&
+            onToggleDone !== undefined &&
+            "pr-[4.5rem]",
+          selected && "bg-selection"
+        )}
+      />
       {onToggleDone === undefined ? null : (
         <Button
           type="button"

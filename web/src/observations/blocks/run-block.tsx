@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 
@@ -129,6 +129,85 @@ function RunAnswerCard({ request }: { request: ObservebaseRequest }) {
   )
 }
 
+function UnreadRun({
+  error,
+  answer,
+}: {
+  error: Error | null
+  answer: Answer | undefined
+}) {
+  if (answer !== undefined && error !== null) {
+    return <AnswerCard answer={answer} />
+  }
+  if (error instanceof ApiError && error.status === 404) return <Unavailable />
+  return (
+    <p className="rounded-card border px-3.5 py-3 text-13 text-muted-foreground">
+      {error === null ? "Loading the run." : `${couldNotLoad("this run")}.`}
+    </p>
+  )
+}
+
+function DetailsButton({
+  open,
+  detailsId,
+  onToggle,
+}: {
+  open: boolean
+  detailsId: string
+  onToggle: () => void
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-expanded={open}
+      aria-controls={open ? detailsId : undefined}
+      onClick={onToggle}
+    >
+      {open ? (
+        <ChevronDownIcon aria-hidden="true" />
+      ) : (
+        <ChevronRightIcon aria-hidden="true" />
+      )}
+      <span className="@max-lg:sr-only">Run details</span>
+    </Button>
+  )
+}
+
+function RunDetails({
+  id,
+  request,
+  timeline,
+  children,
+}: {
+  id: string
+  request: ObservebaseRequest
+  timeline: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div id={id} className="flex flex-col gap-3">
+      {request.state === "failed" ? (
+        <TurnFailure request={request} onRetried={ignoreRetried} />
+      ) : null}
+      <details>
+        <summary className="cursor-pointer text-13 text-muted-foreground">
+          Show steps
+        </summary>
+        <div className="flex flex-col gap-2.5 pt-2.5">{timeline}</div>
+      </details>
+      {children}
+    </div>
+  )
+}
+
+function runnerOf(answer: Answer | undefined) {
+  const agent = answer?.actor.agent
+  return agent?.kind === "custom"
+    ? { name: agent.name, mark: customAgentMark(agent.name) }
+    : { name: "Observer", mark: observebaseAgentMark }
+}
+
 function RunProgress({
   runId,
   cites,
@@ -148,25 +227,13 @@ function RunProgress({
   const request = query.data
   useRunEvents(request)
   if (request === undefined) {
-    if (answer !== undefined && query.isError) {
-      return <AnswerCard answer={answer} />
-    }
-    if (query.error instanceof ApiError && query.error.status === 404) {
-      return <Unavailable />
-    }
-    return (
-      <p className="rounded-card border px-3.5 py-3 text-13 text-muted-foreground">
-        {query.isError ? `${couldNotLoad("this run")}.` : "Loading the run."}
-      </p>
-    )
+    return <UnreadRun error={query.error} answer={answer} />
   }
   const finished = isTerminal(request)
   const folds = finished && request.state === "succeeded"
   const expanded = !folds || open
   const quiet = isQuietRun(folds, cites, answer)
-  const customAgent =
-    answer?.actor.agent?.kind === "custom" ? answer.actor.agent.name : undefined
-  const name = customAgent ?? "Observer"
+  const { name, mark } = runnerOf(answer)
   const timeline = (working: boolean) => (
     <StepTimeline
       steps={request.steps}
@@ -183,14 +250,7 @@ function RunProgress({
       className={`flex flex-col gap-3 rounded-card border px-3.5 ${expanded ? "py-3" : "py-1.5"}`}
     >
       <div className={`flex items-center gap-2.5 ${clearOfBlockToolbar}`}>
-        <AuthorMark
-          mark={
-            customAgent === undefined
-              ? observebaseAgentMark
-              : customAgentMark(customAgent)
-          }
-          size={24}
-        />
+        <AuthorMark mark={mark} size={24} />
         <h3 className="min-w-0 flex-1 truncate text-13 font-semibold">
           {runHeading(name, request.state)}
           {quiet && !open ? (
@@ -203,48 +263,29 @@ function RunProgress({
           <>
             <RunLink runId={runId} className="text-13 text-muted-foreground" />
             {folds ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-expanded={open}
-                aria-controls={open ? detailsId : undefined}
-                onClick={() => setOpen(!open)}
-              >
-                {open ? (
-                  <ChevronDownIcon aria-hidden="true" />
-                ) : (
-                  <ChevronRightIcon aria-hidden="true" />
-                )}
-                <span className="@max-lg:sr-only">Run details</span>
-              </Button>
+              <DetailsButton
+                open={open}
+                detailsId={detailsId}
+                onToggle={() => setOpen(!open)}
+              />
             ) : null}
           </>
         ) : (
           <CancelRequestButton request={request} />
         )}
       </div>
-      {finished &&
-      request.state === "succeeded" &&
-      cites.length === 0 &&
-      (!quiet || open) ? (
+      {folds && cites.length === 0 && (!quiet || open) ? (
         <RunAnswerCard request={request} />
       ) : null}
       {finished ? (
         expanded ? (
-          <div id={detailsId} className="flex flex-col gap-3">
-            {request.state === "failed" ? (
-              <TurnFailure request={request} onRetried={ignoreRetried} />
-            ) : null}
-            <details>
-              <summary className="cursor-pointer text-13 text-muted-foreground">
-                Show steps
-              </summary>
-              <div className="flex flex-col gap-2.5 pt-2.5">
-                {timeline(false)}
-              </div>
-            </details>
+          <RunDetails
+            id={detailsId}
+            request={request}
+            timeline={timeline(false)}
+          >
             <Cites cites={cites} blocks={blocks} onCite={onCite} />
-          </div>
+          </RunDetails>
         ) : null
       ) : (
         <div className="flex flex-col gap-2.5">

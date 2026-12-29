@@ -167,7 +167,7 @@ export function ReadsEditor({
 }: EditorProps) {
   const datasources = useQuery(datasourcesQuery()).data
   const folders = useQuery(foldersQuery()).data
-  const [keys, setKeys] = useState(readsOf(draft))
+  const [keys, setKeys] = useState(() => readsOf(draft))
   return (
     <EditorFrame
       problem={problem}
@@ -233,7 +233,7 @@ export function TellEditor({
 }: EditorProps) {
   const users = useQuery(usersQuery()).data
   const teams = useQuery(teamsQuery()).data
-  const [keys, setKeys] = useState(tellOf(draft))
+  const [keys, setKeys] = useState(() => tellOf(draft))
   return (
     <EditorFrame
       problem={problem}

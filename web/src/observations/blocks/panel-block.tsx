@@ -139,6 +139,66 @@ function BlockFrame({
   )
 }
 
+function useWindowPin(
+  block: Block,
+  range: ReturnType<typeof resolveBlockRange>,
+  onChooseWindow: () => void
+) {
+  const update = useUpdateBlock(block.observation_id)
+  const canPin = block.allowed_actions.includes("update")
+
+  function write(change: { body?: Block["body"]; follow_page?: boolean }) {
+    if (update.isPending) return
+    update.mutate(
+      { blockId: block.id, version: block.version, ...change },
+      { onError: (error) => toast.error(blockWriteProblem(error).text) }
+    )
+  }
+
+  function pin(from: string, to: string) {
+    const next = pinnedBody(block.body, from, to, Date.now())
+    if (next !== null) write({ body: next })
+  }
+
+  const chooseWindow: MenuItem = {
+    id: "pin-window",
+    label: "Pin to a window",
+    icon: <CalendarClockIcon aria-hidden="true" />,
+    disabled: update.isPending,
+    opensPopup: true,
+    onSelect: onChooseWindow,
+  }
+  const whenPinned: MenuItem[] = [
+    chooseWindow,
+    {
+      id: "follow",
+      label: "Follow the page",
+      icon: <PinOffIcon aria-hidden="true" />,
+      disabled: update.isPending,
+      onSelect: () => write({ follow_page: true }),
+    },
+  ]
+  const whenFollowing: MenuItem[] = [
+    {
+      id: "pin-now",
+      label: "Pin to this window",
+      icon: <PinIcon aria-hidden="true" />,
+      disabled: update.isPending,
+      onSelect: () => pin(range.from, range.to),
+    },
+    chooseWindow,
+  ]
+  const offered = range.pinned ? whenPinned : whenFollowing
+  return { canPin, pin, pinActions: canPin ? offered : [] }
+}
+
+function useDatasourceName(panel: PanelBlockBody["panel"]): string | undefined {
+  const datasources = useDatasources()
+  const uid = isDataPanel(panel) ? datasourceUidOf(panel) : undefined
+  if (uid === undefined) return undefined
+  return datasources.data?.find((entry) => entry.uid === uid)?.name ?? uid
+}
+
 function ReadablePanelBlock({
   block,
   body,
@@ -158,7 +218,7 @@ function ReadablePanelBlock({
   const { width, mounted, containerRef } = useMeasuredWidth()
   const [cursor] = useState(createSharedCursor)
   const composerRef = useRef<TextField>(null)
-  const datasources = useDatasources()
+  const datasourceName = useDatasourceName(panel)
   const inspect = useBlockInspect()
   const source = useMemo<PanelSource>(
     () => ({
@@ -169,24 +229,12 @@ function ReadablePanelBlock({
     }),
     [block.observation_id, block.id, block.version]
   )
-  const update = useUpdateBlock(block.observation_id)
   const [choosingWindow, setChoosingWindow] = useState(false)
-  const canPin = block.allowed_actions.includes("update")
+  const { canPin, pin, pinActions } = useWindowPin(block, range, () =>
+    setChoosingWindow(true)
+  )
   const editor = useBlockEditor()
   const canOpenEditor = editor !== null && (canPin || editor.canSuggest)
-
-  function write(change: { body?: Block["body"]; follow_page?: boolean }) {
-    if (update.isPending) return
-    update.mutate(
-      { blockId: block.id, version: block.version, ...change },
-      { onError: (error) => toast.error(blockWriteProblem(error).text) }
-    )
-  }
-
-  function pin(from: string, to: string) {
-    const next = pinnedBody(block.body, from, to, Date.now())
-    if (next !== null) write({ body: next })
-  }
 
   const editActions: MenuItem[] = canOpenEditor
     ? [
@@ -198,52 +246,10 @@ function ReadablePanelBlock({
         },
       ]
     : []
-  const pinActions: MenuItem[] = canPin
-    ? [
-        ...(range.pinned
-          ? []
-          : [
-              {
-                id: "pin-now",
-                label: "Pin to this window",
-                icon: <PinIcon aria-hidden="true" />,
-                disabled: update.isPending,
-                onSelect: () => pin(range.from, range.to),
-              },
-            ]),
-        {
-          id: "pin-window",
-          label: "Pin to a window",
-          icon: <CalendarClockIcon aria-hidden="true" />,
-          disabled: update.isPending,
-          opensPopup: true,
-          onSelect: () => setChoosingWindow(true),
-        },
-        ...(range.pinned
-          ? [
-              {
-                id: "follow",
-                label: "Follow the page",
-                icon: <PinOffIcon aria-hidden="true" />,
-                disabled: update.isPending,
-                onSelect: () => write({ follow_page: true }),
-              },
-            ]
-          : []),
-      ]
-    : []
   const blockMenu: BlockMenuHost = {
     ...(inspect === null ? {} : { onInspect: () => inspect.open(block.id) }),
     actions: [...editActions, ...pinActions, ...actions],
   }
-  const dataPanel = isDataPanel(panel) ? panel : undefined
-  const datasourceUid = dataPanel ? datasourceUidOf(dataPanel) : undefined
-  const datasourceName =
-    datasourceUid === undefined
-      ? undefined
-      : (datasources.data?.find((entry) => entry.uid === datasourceUid)?.name ??
-        datasourceUid)
-
   if (isRowPanel(panel)) return null
   const layoutPanel = panel
 

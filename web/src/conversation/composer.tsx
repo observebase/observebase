@@ -2,14 +2,11 @@ import { useEffect, useId, useState, type ReactNode } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 
 import { ContextChips, type ContextChip } from "@/chat/context-chips"
-import { ImportLink } from "@/chat/import-link"
 import { NoAgentNote } from "@/chat/no-agent-note"
 import { historyStep } from "@/chat/prompt-history"
 import { promptCounter } from "@/chat/prompt-length"
 import { commandLabels } from "@/chat/slash-commands"
-import { MentionButton } from "@/comments/mention-button"
 import { RunStarted } from "@/comments/run-started"
-import { Button } from "@/components/ui/button"
 import { useCoarsePointer } from "@/lib/coarse-pointer"
 import { liveRegionText } from "@/lib/live-region"
 import { isEditableTarget, isModEnter, sendsOnEnter } from "@/lib/shortcuts"
@@ -17,26 +14,15 @@ import { useNarrow } from "@/lib/use-narrow"
 import { cn } from "@/lib/utils"
 import { useServerOffers } from "@/api/me"
 import { useAgentInfo } from "@/observebase/queries"
-import { StopRequestButton } from "@/observebase/request-actions"
 import { PromptPicker } from "@/prompts/prompt-picker"
 import { MessageField } from "@/message-field/message-field"
 import type { FieldKeyEvent } from "@/message-field/text-field"
 import { usePromptPicker } from "@/prompts/use-prompt-picker"
 
-import {
-  ComposerSendButton,
-  composerFrameClass,
-  composerFullTextClass,
-  composerMentionClass,
-  composerRoundButtonClass,
-  ModelControl,
-  RecipientLine,
-  SignalKindChip,
-} from "./composer-parts"
-import { CommentContext, CommentFooter } from "./comment-box"
+import { composerFrameClass, composerFullTextClass } from "./composer-parts"
+import { ComposerToolbar, type ComposerSize } from "./composer-toolbar"
+import { CommentContext } from "./comment-box"
 import { DeliveryNote } from "./delivery-note"
-import { ResponderPicker } from "./responder-menu"
-import type { ResponderState } from "./use-responder"
 import { ThingPicker } from "./thing-picker"
 import {
   chipsWithTime,
@@ -48,10 +34,10 @@ import {
   type Thing,
 } from "./tokens"
 import { UnreadableNotice } from "./unreadable-notice"
-import { everyoneHere, type ComposerModel } from "./use-composer"
+import { type ComposerModel } from "./use-composer"
 import { useThingPicker } from "./use-thing-picker"
 
-export type ComposerSize = "full" | "line" | "comment"
+export type { ComposerSize }
 
 type ComposerProps = {
   model: ComposerModel
@@ -81,63 +67,6 @@ const keyboardHint =
   "Enter sends. Shift+Enter adds a new line. Up arrow recalls an earlier prompt. Type a slash for commands, a hash to name a thing."
 
 export const holdingText = "Sending when the agent is ready"
-
-const roundButtonClass = composerRoundButtonClass
-
-function shownRecipient({ delivery, recipient }: ComposerModel): string | null {
-  return delivery.to === "agent" && delivery.visibleTo === "me"
-    ? null
-    : recipient
-}
-
-function hasNoChoice(responder: ResponderState): boolean {
-  const { current, groups, locked, failed, resolving } = responder
-  return (
-    (current?.kind === "builtin" || current?.kind === "custom") &&
-    !failed &&
-    !resolving &&
-    (locked || groups.length === 0)
-  )
-}
-
-function recipientPicker(model: ComposerModel, full: boolean): ReactNode {
-  if (model.responder.active && !hasNoChoice(model.responder)) {
-    return (
-      <ResponderPicker
-        state={model.responder}
-        field={model.field}
-        variant="line"
-      />
-    )
-  }
-  if (full || !model.flips.to) return undefined
-  const toAgent = model.delivery.to === "agent"
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="xs"
-      className="-ml-1.5 font-normal text-muted-foreground"
-      aria-label={`To: ${model.recipient}. ${toAgent ? `Send to ${everyoneHere}` : "Ask the agent"}`}
-      title={toAgent ? `Send to ${everyoneHere}` : "Ask the agent"}
-      onClick={model.turnTo}
-    >
-      To: {model.recipient}
-    </Button>
-  )
-}
-
-function sendLabel(
-  model: ComposerModel,
-  size: ComposerSize,
-  queues: boolean
-): string {
-  if (queues) return "Queue a follow-up"
-  if (size === "comment") return model.ask?.ticked === true ? "Ask" : "Comment"
-  if (model.answering) return "Send answer"
-  if (size === "full" || model.delivery.to !== "agent") return "Send"
-  return `Send and ask ${model.recipient}`
-}
 
 function cancelsHold(model: ComposerModel, event: FieldKeyEvent): boolean {
   if (event.key !== "Escape" || !model.holding) return false
@@ -196,11 +125,12 @@ function deletesToken(model: ComposerModel, event: FieldKeyEvent): boolean {
 }
 
 function marksOf(model: ComposerModel): Mark[] {
+  const unreadable = new Set(model.unreadable)
   return [
     ...model.tokens.map((token) => ({
       start: token.start,
       end: token.end,
-      kind: model.unreadable.includes(token)
+      kind: unreadable.has(token)
         ? ("unreadable" as const)
         : ("thing" as const),
     })),
@@ -299,45 +229,6 @@ function Feedback({
   )
 }
 
-function SendAndStop({
-  model,
-  label,
-  disabled,
-}: {
-  model: ComposerModel
-  label: string
-  disabled: boolean
-}) {
-  const send = <SendButton model={model} label={label} disabled={disabled} />
-  if (model.runningRequestId === undefined || model.wire !== "") return send
-  return (
-    <StopRequestButton
-      requestId={model.runningRequestId}
-      className={roundButtonClass}
-      fallback={send}
-    />
-  )
-}
-
-function SendButton({
-  model,
-  label,
-  disabled,
-}: {
-  model: ComposerModel
-  label: string
-  disabled: boolean
-}) {
-  return (
-    <ComposerSendButton
-      label={label}
-      empty={model.wire === ""}
-      disabled={disabled}
-      busy={model.pending}
-    />
-  )
-}
-
 function PickerPopup({
   picker,
 }: {
@@ -345,23 +236,6 @@ function PickerPopup({
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
   return <PromptPicker picker={picker} principalId={principal.id} />
-}
-
-function Counter({ id, model }: { id: string; model: ComposerModel }) {
-  const counter = promptCounter(model.wire)
-  if (counter === null) return null
-  return (
-    <span
-      id={id}
-      className={cn(
-        "text-xs text-muted-foreground tabular-nums",
-        counter.over && "font-medium text-destructive"
-      )}
-    >
-      {counter.text}
-      {counter.over ? ", too long" : null}
-    </span>
-  )
 }
 
 export function Composer(props: ComposerProps) {
@@ -391,6 +265,226 @@ function FullComposer(props: ComposerProps) {
   )
 }
 
+type Pickers = ReturnType<typeof usePickers>
+
+function usePickers(
+  model: ComposerModel,
+  pageThings: readonly Thing[],
+  offersPrompts: boolean
+) {
+  const [caret, setCaret] = useState<number | null>(null)
+  const things = useThingPicker({
+    enabled: !model.pending,
+    text: model.text,
+    caret,
+    pageThings,
+    onInsert: model.insertThing,
+  })
+  const prompts = usePromptPicker({
+    enabled: offersPrompts,
+    commands: model.commands,
+    value: model.text,
+    onCommand: (command) => {
+      const text = `/${command} `
+      model.setText(text, text.length)
+    },
+    onFill: (body) => {
+      model.replaceText(body)
+      requestAnimationFrame(() => {
+        const element = model.field.current
+        if (element === null) return
+        element.setSelectionRange(element.value.length, element.value.length)
+      })
+    },
+  })
+  return { things, prompts, setCaret }
+}
+
+function useContextChips(
+  model: ComposerModel,
+  contextChips: readonly ContextChip[]
+) {
+  const [timeOpen, setTimeOpen] = useState(false)
+  const { time } = model
+  const chips = chipsWithTime(
+    contextChips,
+    time === null
+      ? null
+      : timeChip(time, {
+          open: timeOpen,
+          onOpenChange: setTimeOpen,
+          onUndo: () => model.dismissTime(time),
+          onChoose: (choice) => model.chooseTime(time, choice),
+        })
+  )
+  return { chips, openTime: () => setTimeOpen(true) }
+}
+
+function commandChips({
+  command,
+  clearCommand,
+  field,
+}: ComposerModel): ContextChip[] {
+  if (command === null) return []
+  return [
+    {
+      id: "command",
+      label: commandLabels[command],
+      onRemove: () => {
+        clearCommand()
+        field.current?.focus()
+      },
+    },
+  ]
+}
+
+type ComposerIds = {
+  error: string
+  hint: string
+  counter: string
+  context: string
+}
+
+function descriptionOf(
+  model: ComposerModel,
+  ids: ComposerIds,
+  shown: { hint: boolean; context: boolean }
+): string | undefined {
+  const described = [
+    shown.hint ? ids.hint : null,
+    promptCounter(model.wire) === null ? null : ids.counter,
+    shown.context ? ids.context : null,
+    model.failure === null ? null : ids.error,
+  ].filter((id) => id !== null)
+  return described.length === 0 ? undefined : described.join(" ")
+}
+
+function ComposerField({
+  model,
+  pickers,
+  label,
+  placeholder,
+  describedBy,
+  rows,
+  full,
+  fill,
+  autoFocus,
+  disabled,
+  onKeyDown,
+  onTimeClick,
+}: {
+  model: ComposerModel
+  pickers: Pickers
+  label: string
+  placeholder: string
+  describedBy: string | undefined
+  rows: number
+  full: boolean
+  fill: boolean
+  autoFocus: boolean
+  disabled: boolean
+  onKeyDown: (event: FieldKeyEvent) => void
+  onTimeClick: () => void
+}) {
+  const coarse = useCoarsePointer()
+  const narrow = useNarrow()
+  const counter = promptCounter(model.wire)
+  return (
+    <div
+      className={cn(
+        "relative min-w-0",
+        fill && "flex min-h-0 flex-auto self-stretch"
+      )}
+    >
+      <MessageField
+        field={model.field}
+        label={label}
+        value={model.text}
+        rows={full && !narrow ? rows : 1}
+        placeholder={
+          model.answering
+            ? placeholder
+            : (model.messagePlaceholder ?? placeholder)
+        }
+        marks={marksOf(model)}
+        readOnly={model.pending}
+        disabled={disabled}
+        autoFocus={autoFocus}
+        invalid={model.failure?.invalid === true || counter?.over === true}
+        attributes={{
+          ...(describedBy === undefined
+            ? {}
+            : { "aria-describedby": describedBy }),
+          ...(pickers.things.open
+            ? pickers.things.textareaAttributes
+            : pickers.prompts.textareaAttributes),
+        }}
+        enterKeyHint={coarse ? "enter" : "send"}
+        textClassName={composerFullTextClass}
+        heightClassName={full ? "max-h-60" : "max-h-64"}
+        fill={fill}
+        onChange={(value, at) => {
+          model.setText(value, at)
+          pickers.prompts.onValueChange(value)
+          pickers.setCaret(at)
+        }}
+        onCaret={pickers.setCaret}
+        onClick={(at) => {
+          if (model.browsingHistory) model.stopBrowsing()
+          const { time } = model
+          if (time !== null && at > time.start && at < time.end) {
+            onTimeClick()
+          }
+        }}
+        onBlur={() => {
+          pickers.prompts.dismiss()
+          pickers.setCaret(null)
+        }}
+        onKeyDown={onKeyDown}
+      />
+    </div>
+  )
+}
+
+function PickerAnnouncement({ text }: { text: string }) {
+  if (text === "") return null
+  return (
+    <p role="status" className="sr-only">
+      {text}
+    </p>
+  )
+}
+
+function PickerPopups({ pickers }: { pickers: Pickers }) {
+  return (
+    <>
+      {pickers.prompts.open ? <PickerPopup picker={pickers.prompts} /> : null}
+      {pickers.things.open ? <ThingPicker picker={pickers.things} /> : null}
+    </>
+  )
+}
+
+function ComposerNotes({
+  answers,
+  hint,
+}: {
+  answers: string | null
+  hint: ReactNode
+}) {
+  return (
+    <>
+      {answers === null ? null : (
+        <p className="text-xs text-muted-foreground">
+          Your reply answers {answers}&apos;s question.
+        </p>
+      )}
+      {hint === undefined ? null : (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      )}
+    </>
+  )
+}
+
 function ComposerBox({
   model,
   size,
@@ -414,41 +508,17 @@ function ComposerBox({
   runShown,
   queues = false,
 }: ComposerProps) {
-  const { field } = model
   const full = size === "full"
   const comment = size === "comment"
   const coarse = useCoarsePointer()
-  const narrow = useNarrow()
-  const errorId = useId()
-  const hintId = useId()
-  const counterId = useId()
-  const contextId = useId()
-  const [caret, setCaret] = useState<number | null>(null)
-  const [timeOpen, setTimeOpen] = useState(false)
-  const tokenPicker = useThingPicker({
-    enabled: !model.pending,
-    text: model.text,
-    caret,
-    pageThings: things,
-    onInsert: model.insertThing,
-  })
-  const picker = usePromptPicker({
-    enabled: promptPicker,
-    commands: model.commands,
-    value: model.text,
-    onCommand: (command) => {
-      const text = `/${command} `
-      model.setText(text, text.length)
-    },
-    onFill: (body) => {
-      model.replaceText(body)
-      requestAnimationFrame(() => {
-        const element = field.current
-        if (element === null) return
-        element.setSelectionRange(element.value.length, element.value.length)
-      })
-    },
-  })
+  const ids = {
+    error: useId(),
+    hint: useId(),
+    counter: useId(),
+    context: useId(),
+  }
+  const showsHint = full && !coarse
+  const pickers = usePickers(model, things, promptPicker)
   const unavailable = disabled || disabledReason !== null
   function send() {
     if (unavailable) return
@@ -459,146 +529,15 @@ function ComposerBox({
     send,
     (event) =>
       cancelsHold(model, event) ||
-      tokenPicker.handleKeyDown(event) ||
-      picker.handleKeyDown(event) ||
+      pickers.things.handleKeyDown(event) ||
+      pickers.prompts.handleKeyDown(event) ||
       deletesToken(model, event)
   )
-  const counter = promptCounter(model.wire)
-  const marks = marksOf(model)
   useSlashFocus(model, full)
 
-  const { time } = model
-  const pageChips = chipsWithTime(
-    contextChips,
-    time === null
-      ? null
-      : timeChip(time, {
-          open: timeOpen,
-          onOpenChange: setTimeOpen,
-          onUndo: () => model.dismissTime(time),
-          onChoose: (choice) => model.chooseTime(time, choice),
-        })
-  )
-  const allChips: ContextChip[] = [
-    ...(model.command === null
-      ? []
-      : [
-          {
-            id: "command",
-            label: commandLabels[model.command],
-            onRemove: () => {
-              model.clearCommand()
-              field.current?.focus()
-            },
-          },
-        ]),
-    ...pageChips,
-  ]
+  const { chips: pageChips, openTime } = useContextChips(model, contextChips)
+  const allChips = [...commandChips(model), ...pageChips]
   const summary = contextSummary(mergedContext(pageChips, model.tokens))
-  const describedBy =
-    [
-      full && !coarse ? hintId : null,
-      counter !== null ? counterId : null,
-      summary === "" ? null : contextId,
-      model.failure !== null ? errorId : null,
-    ]
-      .filter((id) => id !== null)
-      .join(" ") || undefined
-  const sendDisabled =
-    model.pending ||
-    model.responder.resolving ||
-    model.responder.failed ||
-    model.holding ||
-    unavailable ||
-    model.sendBlock !== null ||
-    model.ask?.waiting === true ||
-    (model.wire === "" && (!full || model.runningRequestId !== undefined))
-  const sendOrStop = (
-    <SendAndStop
-      model={model}
-      label={sendLabel(model, size, queues)}
-      disabled={sendDisabled}
-    />
-  )
-  const showsChips =
-    model.command !== null || pageChips.length > 0 || chips !== undefined
-  const chipRow = showsChips ? (
-    <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5">
-      {chips}
-      <ContextChips chips={allChips} />
-    </div>
-  ) : null
-  const mentionButton = (
-    <MentionButton
-      agents={model.agents}
-      users={model.users}
-      target={model.mentionTarget}
-      onPick={model.picks.pick}
-      field={field}
-      value={model.text}
-      onChange={model.replaceText}
-      open={model.mention.open}
-      onOpenChange={model.mention.onOpenChange}
-      replaceFrom={model.mention.replaceFrom}
-      disabled={model.pending || unavailable}
-      className={composerMentionClass}
-    />
-  )
-  const fieldBox = (
-    <div
-      className={cn(
-        "relative min-w-0",
-        fill && "flex min-h-0 flex-auto self-stretch"
-      )}
-    >
-      <MessageField
-        field={field}
-        label={label}
-        value={model.text}
-        rows={full && !narrow ? rows : 1}
-        placeholder={
-          model.answering
-            ? placeholder
-            : (model.messagePlaceholder ?? placeholder)
-        }
-        marks={marks}
-        readOnly={model.pending}
-        disabled={unavailable}
-        autoFocus={autoFocus}
-        invalid={model.failure?.invalid === true || counter?.over === true}
-        attributes={{
-          ...(describedBy === undefined
-            ? {}
-            : { "aria-describedby": describedBy }),
-          ...(tokenPicker.open
-            ? tokenPicker.textareaAttributes
-            : picker.textareaAttributes),
-        }}
-        enterKeyHint={coarse ? "enter" : "send"}
-        textClassName={composerFullTextClass}
-        heightClassName={full ? "max-h-60" : "max-h-64"}
-        fill={fill}
-        onChange={(value, at) => {
-          model.setText(value, at)
-          picker.onValueChange(value)
-          setCaret(at)
-        }}
-        onCaret={setCaret}
-        onClick={(at) => {
-          if (model.browsingHistory) model.stopBrowsing()
-          const { time } = model
-          if (time !== null && at > time.start && at < time.end) {
-            setTimeOpen(true)
-          }
-        }}
-        onBlur={() => {
-          picker.dismiss()
-          setCaret(null)
-        }}
-        onKeyDown={onKeyDown}
-      />
-    </div>
-  )
 
   return (
     <div
@@ -625,95 +564,58 @@ function ComposerBox({
           {comment && context !== undefined ? (
             <CommentContext text={context} />
           ) : null}
-          {chipRow}
-          {fieldBox}
-          <div
-            className={cn(
-              "flex items-center gap-x-2 gap-y-1 pt-1 pr-2 pb-2 pl-3",
-              full && "flex-wrap"
-            )}
-          >
-            {full && model.signalKind !== null && model.command === null ? (
-              <SignalKindChip
-                value={model.signalKind}
-                onChange={(next) => {
-                  model.setSignalKind(next)
-                  field.current?.focus()
-                }}
-              />
-            ) : null}
-            {full ? null : mentionButton}
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-              {comment ? (
-                <CommentFooter
-                  ask={model.ask}
-                  field={field}
-                  onlyYou={onlyYou}
-                />
-              ) : narrow ? null : full &&
-                model.responder.active &&
-                model.responder.current === null &&
-                !queues ? (
-                <ResponderPicker
-                  state={model.responder}
-                  field={model.field}
-                  variant="line"
-                />
-              ) : (
-                <RecipientLine
-                  recipient={shownRecipient(model)}
-                  picker={recipientPicker(model, full)}
-                  landing={model.landing}
-                  onlyYou={
-                    full && (model.landing !== null || model.responder.locked)
-                      ? model.delivery.visibleTo === "me"
-                      : null
-                  }
-                />
-              )}
-              <Counter id={counterId} model={model} />
+          {allChips.length > 0 || chips !== undefined ? (
+            <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5">
+              {chips}
+              <ContextChips chips={allChips} />
             </div>
-            {importLink && !narrow ? <ImportLink /> : null}
-            {model.takesModel && (full || model.delivery.to === "agent") ? (
-              <ModelControl compact={narrow} />
-            ) : null}
-            {sendOrStop}
-          </div>
-          {full && !coarse ? (
-            <p id={hintId} className="sr-only">
+          ) : null}
+          <ComposerField
+            model={model}
+            pickers={pickers}
+            label={label}
+            placeholder={placeholder}
+            describedBy={descriptionOf(model, ids, {
+              hint: showsHint,
+              context: summary !== "",
+            })}
+            rows={rows}
+            full={full}
+            fill={fill}
+            autoFocus={autoFocus}
+            disabled={unavailable}
+            onKeyDown={onKeyDown}
+            onTimeClick={openTime}
+          />
+          <ComposerToolbar
+            model={model}
+            size={size}
+            unavailable={unavailable}
+            queues={queues}
+            importLink={importLink}
+            onlyYou={onlyYou}
+            counterId={ids.counter}
+          />
+          {showsHint ? (
+            <p id={ids.hint} className="sr-only">
               {keyboardHint}
             </p>
           ) : null}
         </form>
-        {picker.open ? <PickerPopup picker={picker} /> : null}
-        {tokenPicker.open ? <ThingPicker picker={tokenPicker} /> : null}
+        <PickerPopups pickers={pickers} />
       </div>
       {summary === "" ? null : (
-        <p id={contextId} className="sr-only">
+        <p id={ids.context} className="sr-only">
           {summary}
         </p>
       )}
-      {tokenPicker.announcement !== "" ? (
-        <p role="status" className="sr-only">
-          {tokenPicker.announcement}
-        </p>
-      ) : null}
-      {picker.announcement !== "" ? (
-        <p role="status" className="sr-only">
-          {picker.announcement}
-        </p>
-      ) : null}
-      {model.answering && !comment ? (
-        <p className="text-xs text-muted-foreground">
-          Your reply answers {model.recipient}&apos;s question.
-        </p>
-      ) : null}
-      {disabledReason !== null || hint !== undefined ? (
-        <p className="text-xs text-muted-foreground">
-          {disabledReason ?? hint}
-        </p>
-      ) : null}
-      <Feedback model={model} errorId={errorId} runShown={runShown} />
+      <PickerAnnouncement text={pickers.things.announcement} />
+      <PickerAnnouncement text={pickers.prompts.announcement} />
+      <ComposerNotes
+        answers={model.answering && !comment ? model.recipient : null}
+        hint={disabledReason ?? hint}
+      />
+      <Feedback model={model} errorId={ids.error} runShown={runShown} />
     </div>
   )
 }

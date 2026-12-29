@@ -38,7 +38,6 @@ import {
   messageActionsClass,
 } from "../message-action-class"
 import { RunMessageActions } from "../run-message-actions"
-import { SendQueuedNowButton } from "@/observebase/request-actions"
 import { ChatMessageRow } from "../chat-message-row"
 import { QueuedTurnRow } from "../queued-row"
 import type { QueuedTurn } from "../queued-turn"
@@ -332,6 +331,22 @@ function PostedReply({
   )
 }
 
+function ReplyCount({ count }: { count: number }) {
+  if (count === 0) return null
+  return <Separator label={`${count} ${count === 1 ? "reply" : "replies"}`} />
+}
+
+function ownWorkingRun(
+  request: ObservebaseRequest | undefined,
+  userId: string
+): string | undefined {
+  return request !== undefined &&
+    threadWorking(request) &&
+    request.requested_by.id === userId
+    ? request.id
+    : undefined
+}
+
 export function ThreadFeed({
   chatId,
   threadId,
@@ -361,12 +376,7 @@ export function ThreadFeed({
     replies,
   } = state
   const { principal } = useRouteContext({ from: "/_authed" })
-  const running =
-    request !== undefined &&
-    threadWorking(request) &&
-    request.requested_by.id === principal.id
-      ? request.id
-      : undefined
+  const running = ownWorkingRun(request, principal.id)
   const list = useRef<HTMLDivElement>(null)
   const count = posted.length + chatPostedTotal
   const [target, setTarget] = useState<string | null>(null)
@@ -439,9 +449,7 @@ export function ThreadFeed({
           onRetry={replies.refetch}
         />
       ) : null}
-      {count === 0 ? null : (
-        <Separator label={`${count} ${count === 1 ? "reply" : "replies"}`} />
-      )}
+      <ReplyCount count={count} />
       {chatPosted.map((message) => (
         <Fragment key={message.id}>
           <ChatMessageRow
@@ -478,11 +486,7 @@ export function ThreadFeed({
           chatId={chatId}
           queued={queued}
           onHandBack={onHandBack}
-          sendNow={
-            running === undefined ? null : (
-              <SendQueuedNowButton requestId={running} />
-            )
-          }
+          runningId={running}
         />
       )}
     </div>

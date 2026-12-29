@@ -204,38 +204,67 @@ export function ChatsPage({ search, onSearch }: Props) {
           onChange={(next) => changeFilter({ ...search, ...next })}
         />
       </FilterToolbar>
-      {query.isError && query.data === undefined ? (
-        <LoadProblem
-          title={couldNotLoad("chats")}
-          detail={loadProblemText(query.error)}
-          retrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
-      ) : query.data === undefined ? (
-        <ChatsSkeleton />
-      ) : chats.length === 0 && page === 1 ? (
-        <div className="rounded-card border bg-background">
-          <EmptyState
-            title={emptyChatsText(filtered, archived, search.visibility)}
-          />
-        </div>
-      ) : (
-        <ChatTable
-          chats={chats}
-          everyone={everyone}
-          archived={archived}
-          pager={
-            <ChatsPager
-              search={search}
-              page={page}
-              size={size}
-              total={query.data.total_count}
-              busy={query.isFetching}
-            />
-          }
-        />
-      )}
+      <ChatsResults
+        search={search}
+        chats={chats}
+        query={query}
+        everyone={everyone}
+        archived={archived}
+        filtered={filtered}
+      />
     </>
+  )
+}
+
+function ChatsResults({
+  search,
+  chats,
+  query,
+  everyone,
+  archived,
+  filtered,
+}: {
+  search: ChatsSearch
+  everyone: boolean
+  archived: boolean
+  filtered: boolean
+} & ReturnType<typeof useChats>) {
+  const { page, pageSize } = pagingOf(search)
+  if (query.data === undefined) {
+    if (!query.isError) return <ChatsSkeleton />
+    return (
+      <LoadProblem
+        title={couldNotLoad("chats")}
+        detail={loadProblemText(query.error)}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    )
+  }
+  if (chats.length === 0 && page === 1) {
+    return (
+      <div className="rounded-card border bg-background">
+        <EmptyState
+          title={emptyChatsText(filtered, archived, search.visibility)}
+        />
+      </div>
+    )
+  }
+  return (
+    <ChatTable
+      chats={chats}
+      everyone={everyone}
+      archived={archived}
+      pager={
+        <ChatsPager
+          search={search}
+          page={page}
+          size={pageSize}
+          total={query.data.total_count}
+          busy={query.isFetching}
+        />
+      }
+    />
   )
 }
 

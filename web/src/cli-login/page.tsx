@@ -28,6 +28,16 @@ function isOtherBrowser(error: unknown): boolean {
 }
 
 export function CLILoginPage({ requestId }: { requestId: string }) {
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center p-6">
+      <div className="w-full max-w-[480px] rounded-card border bg-background p-6">
+        <CLILogin requestId={requestId} />
+      </div>
+    </main>
+  )
+}
+
+function CLILogin({ requestId }: { requestId: string }) {
   const request = useCLILoginRequest(requestId)
   const answer = useAnswerCLILogin(requestId)
   const [unopenable, setUnopenable] = useState(false)
@@ -43,34 +53,30 @@ export function CLILoginPage({ requestId }: { requestId: string }) {
     })
   }
 
+  if (isOtherBrowser(request.error) || isOtherBrowser(answer.error)) {
+    return <OtherBrowser />
+  }
+  if (isGone(request.error) || isGone(answer.error)) return <Gone />
+  if (request.isError) {
+    return (
+      <LoadProblem
+        title={couldNotLoad("this sign-in")}
+        detail={loadProblemText(request.error)}
+        retrying={request.isFetching}
+        onRetry={() => void request.refetch()}
+      />
+    )
+  }
+  if (request.isPending) return <Pending />
   return (
-    <main className="flex flex-1 flex-col items-center justify-center p-6">
-      <div className="w-full max-w-[480px] rounded-card border bg-background p-6">
-        {isOtherBrowser(request.error) || isOtherBrowser(answer.error) ? (
-          <OtherBrowser />
-        ) : isGone(request.error) || isGone(answer.error) ? (
-          <Gone />
-        ) : request.isError ? (
-          <LoadProblem
-            title={couldNotLoad("this sign-in")}
-            detail={loadProblemText(request.error)}
-            retrying={request.isFetching}
-            onRetry={() => void request.refetch()}
-          />
-        ) : request.isPending ? (
-          <Pending />
-        ) : (
-          <Ask
-            request={request.data}
-            busy={answer.isPending || answer.isSuccess}
-            answered={answer.isSuccess && !unopenable ? answer.variables : null}
-            problem={unopenable ? unopenableText : null}
-            error={answer.error}
-            onAnswer={respond}
-          />
-        )}
-      </div>
-    </main>
+    <Ask
+      request={request.data}
+      busy={answer.isPending || answer.isSuccess}
+      answered={answer.isSuccess && !unopenable ? answer.variables : null}
+      problem={unopenable ? unopenableText : null}
+      error={answer.error}
+      onAnswer={respond}
+    />
   )
 }
 

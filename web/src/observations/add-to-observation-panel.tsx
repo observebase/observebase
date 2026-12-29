@@ -112,6 +112,134 @@ function useOpenObservations(defaultObservationId: string | undefined) {
   }
 }
 
+function OpenObservationField({
+  id,
+  open,
+  selected,
+  disabled,
+  onSelect,
+}: {
+  id: string
+  open: ReturnType<typeof useOpenObservations>
+  selected: Observation | null
+  disabled: boolean
+  onSelect: (id: string | null) => void
+}) {
+  if (open.error !== null) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription className="flex flex-col items-start gap-2">
+          {loadProblemText(open.error)}
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => void open.retry()}
+          >
+            Retry
+          </Button>
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (open.items === undefined) {
+    return <Skeleton aria-busy="true" className="h-8" />
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Observation</Label>
+      <Combobox<Observation>
+        items={open.items}
+        value={selected}
+        disabled={disabled}
+        itemToStringLabel={(item) => item.title}
+        isItemEqualToValue={(item, value) => item.id === value.id}
+        onValueChange={(next) => onSelect(next?.id ?? null)}
+      >
+        <ComboboxInput
+          id={id}
+          disabled={disabled}
+          placeholder="Search observations"
+        />
+        <ComboboxContent>
+          <ComboboxEmpty>No observations found</ComboboxEmpty>
+          <ComboboxList>
+            {(item: Observation) => (
+              <ComboboxItem key={item.id} value={item}>
+                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+      {open.hidden ? (
+        <p className="text-xs text-muted-foreground">{hiddenText}</p>
+      ) : null}
+    </div>
+  )
+}
+
+function NewObservationFields({
+  ids,
+  title,
+  onTitleChange,
+  folderId,
+  onFolderChange,
+  locked,
+}: {
+  ids: string
+  title: string
+  onTitleChange: (title: string) => void
+  folderId: string | null
+  onFolderChange: (folderId: string | null) => void
+  locked: boolean
+}) {
+  return (
+    <>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${ids}-title`}>Title</Label>
+        <Input
+          id={`${ids}-title`}
+          value={title}
+          maxLength={maxTitleLength}
+          autoComplete="off"
+          required
+          readOnly={locked}
+          onChange={(event) => onTitleChange(event.target.value)}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${ids}-folder`}>Folder</Label>
+        <FolderSelect
+          id={`${ids}-folder`}
+          value={folderId}
+          disabled={locked}
+          onChange={onFolderChange}
+        />
+      </div>
+    </>
+  )
+}
+
+function AddProblem({
+  problem,
+  created,
+}: {
+  problem: string
+  created: Observation | null
+}) {
+  return (
+    <Alert variant="destructive">
+      <AlertDescription className="flex flex-col gap-1">
+        <p>{problem}</p>
+        {created === null ? null : (
+          <p>{`The observation "${created.title}" was created. Add again to put the panel on it.`}</p>
+        )}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function AddToObservationPanel({
   panel,
   variables,
@@ -130,7 +258,7 @@ export function AddToObservationPanel({
   const [selectedId, setSelectedId] = useState<string | null>(
     defaultObservationId ?? null
   )
-  const [title, setTitle] = useState(panelTitle(panel))
+  const [title, setTitle] = useState(() => panelTitle(panel))
   const [folderId, setFolderId] = useState<string | null>(null)
   const [created, setCreated] = useState<Observation | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -202,86 +330,6 @@ export function AddToObservationPanel({
     )
   }
 
-  let openField
-  if (open.error !== null) {
-    openField = (
-      <Alert variant="destructive">
-        <AlertDescription className="flex flex-col items-start gap-2">
-          {loadProblemText(open.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => void open.retry()}
-          >
-            Retry
-          </Button>
-        </AlertDescription>
-      </Alert>
-    )
-  } else if (open.items === undefined) {
-    openField = <Skeleton aria-busy="true" className="h-8" />
-  } else {
-    openField = (
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${ids}-observation`}>Observation</Label>
-        <Combobox<Observation>
-          items={open.items}
-          value={selected}
-          disabled={pending}
-          itemToStringLabel={(item) => item.title}
-          isItemEqualToValue={(item, value) => item.id === value.id}
-          onValueChange={(next) => setSelectedId(next?.id ?? null)}
-        >
-          <ComboboxInput
-            id={`${ids}-observation`}
-            disabled={pending}
-            placeholder="Search observations"
-          />
-          <ComboboxContent>
-            <ComboboxEmpty>No observations found</ComboboxEmpty>
-            <ComboboxList>
-              {(item: Observation) => (
-                <ComboboxItem key={item.id} value={item}>
-                  <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
-        {open.hidden ? (
-          <p className="text-xs text-muted-foreground">{hiddenText}</p>
-        ) : null}
-      </div>
-    )
-  }
-
-  const newFields = (
-    <>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${ids}-title`}>Title</Label>
-        <Input
-          id={`${ids}-title`}
-          value={title}
-          maxLength={maxTitleLength}
-          autoComplete="off"
-          required
-          readOnly={pending || created !== null}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${ids}-folder`}>Folder</Label>
-        <FolderSelect
-          id={`${ids}-folder`}
-          value={folderId}
-          disabled={pending || created !== null}
-          onChange={setFolderId}
-        />
-      </div>
-    </>
-  )
-
   return (
     <SidePanel
       title="Add to observation"
@@ -335,16 +383,26 @@ export function AddToObservationPanel({
           <p className="text-13 text-muted-foreground">{noOpenText}</p>
         ) : null}
       </div>
-      {mode === "open" ? openField : newFields}
+      {mode === "open" ? (
+        <OpenObservationField
+          id={`${ids}-observation`}
+          open={open}
+          selected={selected}
+          disabled={pending}
+          onSelect={setSelectedId}
+        />
+      ) : (
+        <NewObservationFields
+          ids={ids}
+          title={title}
+          onTitleChange={setTitle}
+          folderId={folderId}
+          onFolderChange={setFolderId}
+          locked={pending || created !== null}
+        />
+      )}
       {problem === null ? null : (
-        <Alert variant="destructive">
-          <AlertDescription className="flex flex-col gap-1">
-            <p>{problem}</p>
-            {created === null ? null : (
-              <p>{`The observation "${created.title}" was created. Add again to put the panel on it.`}</p>
-            )}
-          </AlertDescription>
-        </Alert>
+        <AddProblem problem={problem} created={created} />
       )}
     </SidePanel>
   )

@@ -384,6 +384,31 @@ const frameClass: Record<Placement, string> = {
   phone: "flex min-h-full flex-col",
 }
 
+function CentreTitle({
+  root,
+  request,
+  title,
+}: {
+  root: NonNullable<ThreadState["root"]>
+  request: ThreadState["request"]
+  title: string
+}) {
+  return (
+    <div className="py-1 pb-2">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        {threadWorking(request) && !isPaused(request) ? (
+          <span
+            aria-hidden="true"
+            className="size-2 flex-none rounded-full bg-primary motion-safe:animate-pulse"
+          />
+        ) : null}
+        {threadStatusLine(root, request)}
+      </p>
+      <h1 className="mt-1 mb-3 text-xl leading-[1.3] font-semibold">{title}</h1>
+    </div>
+  )
+}
+
 export function ThreadView({
   chatId,
   threadId,
@@ -457,20 +482,7 @@ export function ThreadView({
         />
       )}
       {!centre || root === undefined ? null : (
-        <div className="py-1 pb-2">
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            {threadWorking(request) && !isPaused(request) ? (
-              <span
-                aria-hidden="true"
-                className="size-2 flex-none rounded-full bg-primary motion-safe:animate-pulse"
-              />
-            ) : null}
-            {threadStatusLine(root, request)}
-          </p>
-          <h1 className="mt-1 mb-3 text-xl leading-[1.3] font-semibold">
-            {title}
-          </h1>
-        </div>
+        <CentreTitle root={root} request={request} title={title} />
       )}
       {quote === undefined || quote === null ? null : (
         <div className={cn("flex-none", placement === "pane" && "px-5")}>

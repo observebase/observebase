@@ -364,7 +364,13 @@ export function StopRequestButton({
   )
 }
 
-export function SendQueuedNowButton({ requestId }: { requestId: string }) {
+export function SendQueuedNowButton({
+  requestId,
+  onSend,
+}: {
+  requestId: string
+  onSend: () => void
+}) {
   const request = useQuery(observebaseRequestQuery(requestId)).data
   const cancel = useCancelRun(requestId)
   if (request === undefined || !request.can_cancel) return null
@@ -378,7 +384,10 @@ export function SendQueuedNowButton({ requestId }: { requestId: string }) {
       title="Stop the current answer and send this"
       disabled={stopping}
       aria-busy={cancel.pending}
-      onClick={cancel.run}
+      onClick={() => {
+        onSend()
+        cancel.run()
+      }}
     >
       {stopping ? "Sending" : "Send now"}
     </Button>

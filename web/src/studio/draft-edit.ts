@@ -45,7 +45,8 @@ export function tellEdit(keys: readonly string[]): EditCustomAgentDraft {
 }
 
 export function sameKeys(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((key) => b.includes(key))
+  const known = new Set(b)
+  return a.length === b.length && a.every((key) => known.has(key))
 }
 
 const maxCostCapUsd = 10000

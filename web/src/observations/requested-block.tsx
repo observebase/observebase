@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type ComponentProps, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -53,6 +53,40 @@ function AnswerProposer({ block }: { block: Block }) {
   )
 }
 
+function RequestCaption({ block }: { block: Block }) {
+  const runId = block.created_by.run_id
+  const run = useQuery({
+    ...observebaseRequestQuery(runId ?? ""),
+    enabled: runId !== null,
+    retry: false,
+  }).data
+  const caption = requestedCaption(
+    block.created_by,
+    run === undefined
+      ? null
+      : (run.finished_at ?? run.started_at ?? run.created_at)
+  )
+  return <p className="text-xs text-muted-foreground">{caption}</p>
+}
+
+function DecisionButton({
+  pending,
+  pressed,
+  ...button
+}: Pick<ComponentProps<typeof Button>, "variant" | "onClick" | "children"> & {
+  pending: boolean
+  pressed: boolean
+}) {
+  return (
+    <Button
+      size="sm"
+      aria-disabled={pending || undefined}
+      aria-busy={(pending && pressed) || undefined}
+      {...button}
+    />
+  )
+}
+
 export function RequestedBlock({
   block,
   children,
@@ -96,49 +130,34 @@ export function RequestedBlock({
     )
   }
 
-  const runId = block.created_by.run_id
-  const run = useQuery({
-    ...observebaseRequestQuery(runId ?? ""),
-    enabled: runId !== null,
-    retry: false,
-  }).data
-  const caption = requestedCaption(
-    block.created_by,
-    run === undefined
-      ? null
-      : (run.finished_at ?? run.started_at ?? run.created_at)
-  )
-
   return (
     <div className="flex flex-col gap-3 rounded-card border border-dashed border-primary p-3">
       {isAnswerFromChat(block) ? (
         <AnswerProposer block={block} />
       ) : (
-        <p className="text-xs text-muted-foreground">{caption}</p>
+        <RequestCaption block={block} />
       )}
       {children}
       {canKeep || canDiscard ? (
         <div className="flex flex-wrap items-center gap-2">
           {canKeep ? (
-            <Button
-              size="sm"
-              aria-disabled={pending || undefined}
-              aria-busy={pending && pressed === "keep" ? true : undefined}
+            <DecisionButton
+              pending={pending}
+              pressed={pressed === "keep"}
               onClick={keepIt}
             >
               Keep
-            </Button>
+            </DecisionButton>
           ) : null}
           {canDiscard ? (
-            <Button
+            <DecisionButton
               variant="outline"
-              size="sm"
-              aria-disabled={pending || undefined}
-              aria-busy={pending && pressed === "discard" ? true : undefined}
+              pending={pending}
+              pressed={pressed === "discard"}
               onClick={discardIt}
             >
               Discard
-            </Button>
+            </DecisionButton>
           ) : null}
         </div>
       ) : null}

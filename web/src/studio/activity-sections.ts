@@ -32,11 +32,12 @@ export function activitySections(
     }
   })
   const shown = new Set(groups.flatMap((group) => group.types))
+  const pinnedTypes = new Set(pinned)
   const chosen = pinned.filter((type) => shown.has(type))
   const sections = groups.map((group) => ({
     key: group.prefix,
     label: group.label,
-    types: group.types.filter((type) => !pinned.includes(type)),
+    types: group.types.filter((type) => !pinnedTypes.has(type)),
   }))
   return [
     { key: "chosen", label: "Chosen", types: chosen },

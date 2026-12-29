@@ -1,5 +1,5 @@
 import { useId, useState, type RefObject } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, type UseQueryResult } from "@tanstack/react-query"
 import { LoaderCircleIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -32,6 +32,110 @@ type Props = {
   onShowBlock?: ((blockId: string) => void) | undefined
 }
 
+function PublishForm({
+  blocks,
+  next,
+  publishing,
+  problem,
+  onPublish,
+  onShowBlock,
+}: {
+  blocks: readonly Block[]
+  next: number
+  publishing: boolean
+  problem: PublishProblem | null
+  onPublish: () => void
+  onShowBlock: ((blockId: string) => void) | undefined
+}) {
+  const unwritten = unwrittenSections(blocks)
+  const failedBlockId = problem?.blockId
+  return (
+    <div className="flex flex-col gap-2">
+      {unwritten.length === 0 ? null : (
+        <Alert>
+          <AlertDescription>
+            Nobody has written these sections yet: {unwritten.join(", ")}. You
+            can still publish.
+          </AlertDescription>
+        </Alert>
+      )}
+      <div>
+        <Button
+          focusableWhenDisabled
+          disabled={publishing}
+          aria-busy={publishing}
+          onClick={onPublish}
+        >
+          {publishing ? (
+            <LoaderCircleIcon
+              aria-hidden="true"
+              className="size-3.5 motion-safe:animate-spin"
+            />
+          ) : null}
+          {publishing ? "Publishing" : `Publish revision ${next}`}
+        </Button>
+      </div>
+      {problem === null ? null : (
+        <Alert variant="destructive">
+          <AlertDescription>{problem.text}</AlertDescription>
+          {failedBlockId === undefined || onShowBlock === undefined ? null : (
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onShowBlock(failedBlockId)}
+              >
+                Show block
+              </Button>
+            </AlertAction>
+          )}
+        </Alert>
+      )}
+    </div>
+  )
+}
+
+function RevisionList({
+  revisions,
+  selected,
+  onSelect,
+}: {
+  revisions: UseQueryResult<RcaSummary[]>
+  selected: number | null
+  onSelect: (revision: number | null) => void
+}) {
+  const list = revisions.data
+  if (list === undefined) {
+    return revisions.isError ? (
+      <LoadProblem
+        title={couldNotLoad("revisions")}
+        detail={loadProblemText(revisions.error)}
+        retrying={revisions.isFetching}
+        onRetry={() => void revisions.refetch()}
+      />
+    ) : (
+      <Skeleton className="h-16 w-full animate-none motion-safe:animate-pulse" />
+    )
+  }
+  if (list.length === 0) {
+    return <p className="text-13 text-muted-foreground">Not published yet.</p>
+  }
+  return (
+    <ul className="rounded-card border">
+      {list.map((rca) => (
+        <RevisionRow
+          key={rca.id}
+          rca={rca}
+          selected={selected === rca.revision}
+          onSelect={() =>
+            onSelect(selected === rca.revision ? null : rca.revision)
+          }
+        />
+      ))}
+    </ul>
+  )
+}
+
 export function RcaPanel({
   observation,
   onClose,
@@ -47,11 +151,8 @@ export function RcaPanel({
   const publish = usePublishRca(observation.id)
   const [selected, setSelected] = useState<number | null>(null)
   const [problem, setProblem] = useState<PublishProblem | null>(null)
-  const failedBlockId = problem?.blockId
-  const unwritten = unwrittenSections(blocks)
   const canPublish = observation.allowed_actions.includes("publish")
   const list = revisions.data
-  const next = (list?.[0]?.revision ?? 0) + 1
   const chosen =
     selected === null
       ? undefined
@@ -78,52 +179,21 @@ export function RcaPanel({
     >
       {canPublish ? (
         list === undefined ? null : (
-          <div className="flex flex-col gap-2">
-            {unwritten.length === 0 ? null : (
-              <Alert>
-                <AlertDescription>
-                  Nobody has written these sections yet: {unwritten.join(", ")}.
-                  You can still publish.
-                </AlertDescription>
-              </Alert>
-            )}
-            <div>
-              <Button
-                focusableWhenDisabled
-                disabled={publish.isPending}
-                aria-busy={publish.isPending}
-                onClick={submit}
-              >
-                {publish.isPending ? (
-                  <LoaderCircleIcon
-                    aria-hidden="true"
-                    className="size-3.5 motion-safe:animate-spin"
-                  />
-                ) : null}
-                {publish.isPending ? "Publishing" : `Publish revision ${next}`}
-              </Button>
-            </div>
-            {problem === null ? null : (
-              <Alert variant="destructive">
-                <AlertDescription>{problem.text}</AlertDescription>
-                {failedBlockId === undefined ||
-                onShowBlock === undefined ? null : (
-                  <AlertAction>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        onShowBlock(failedBlockId)
-                        onClose()
-                      }}
-                    >
-                      Show block
-                    </Button>
-                  </AlertAction>
-                )}
-              </Alert>
-            )}
-          </div>
+          <PublishForm
+            blocks={blocks}
+            next={(list[0]?.revision ?? 0) + 1}
+            publishing={publish.isPending}
+            problem={problem}
+            onPublish={submit}
+            onShowBlock={
+              onShowBlock === undefined
+                ? undefined
+                : (blockId) => {
+                    onShowBlock(blockId)
+                    onClose()
+                  }
+            }
+          />
         )
       ) : privateFolder !== undefined ? (
         <div className="flex flex-col items-start gap-2">
@@ -140,33 +210,11 @@ export function RcaPanel({
         <h3 id={headingId} className="text-13 font-semibold">
           Revisions
         </h3>
-        {list !== undefined ? (
-          list.length === 0 ? (
-            <p className="text-13 text-muted-foreground">Not published yet.</p>
-          ) : (
-            <ul className="rounded-card border">
-              {list.map((rca) => (
-                <RevisionRow
-                  key={rca.id}
-                  rca={rca}
-                  selected={selected === rca.revision}
-                  onSelect={() =>
-                    setSelected(selected === rca.revision ? null : rca.revision)
-                  }
-                />
-              ))}
-            </ul>
-          )
-        ) : revisions.isError ? (
-          <LoadProblem
-            title={couldNotLoad("revisions")}
-            detail={loadProblemText(revisions.error)}
-            retrying={revisions.isFetching}
-            onRetry={() => void revisions.refetch()}
-          />
-        ) : (
-          <Skeleton className="h-16 w-full animate-none motion-safe:animate-pulse" />
-        )}
+        <RevisionList
+          revisions={revisions}
+          selected={selected}
+          onSelect={setSelected}
+        />
       </section>
       {chosen === undefined ? null : (
         <RevisionActions

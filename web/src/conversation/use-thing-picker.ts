@@ -34,6 +34,26 @@ export function thingPickerKey(input: {
   }
 }
 
+function matchesText(count: number, loading: boolean): string {
+  if (count === 0) {
+    return loading ? "Searching." : "Nothing matches. Escape keeps the text."
+  }
+  return `${count === 1 ? "1 match" : `${count} matches`}. Up and down arrows to choose, Enter or Tab to insert, Escape to keep the text.`
+}
+
+function useHashTrigger(text: string, caret: number | null) {
+  const trigger = caret === null ? null : hashTriggerAt(text, caret)
+  const query =
+    trigger === null || caret === null ? null : text.slice(trigger + 1, caret)
+  const [dismissedAt, setDismissedAt] = useState<number | null>(null)
+  if (trigger === null && dismissedAt !== null) setDismissedAt(null)
+  return {
+    trigger,
+    query: dismissedAt === trigger ? null : query,
+    dismiss: () => setDismissedAt(trigger),
+  }
+}
+
 export function useThingPicker({
   enabled,
   text,
@@ -48,12 +68,11 @@ export function useThingPicker({
   onInsert: (from: number, to: number, thing: Thing) => void
 }) {
   const listboxId = useId()
-  const trigger = enabled && caret !== null ? hashTriggerAt(text, caret) : null
-  const query =
-    trigger === null || caret === null ? null : text.slice(trigger + 1, caret)
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null)
-  if (trigger === null && dismissedAt !== null) setDismissedAt(null)
-  const open = query !== null && dismissedAt !== trigger
+  const { trigger, query, dismiss } = useHashTrigger(
+    text,
+    enabled ? caret : null
+  )
+  const open = query !== null
   const settled = useDebouncedValue(
     open ? query : null,
     open ? `open:${query}` : "closed",
@@ -103,19 +122,11 @@ export function useThingPicker({
         break
       case "close":
         event.stopPropagation()
-        setDismissedAt(trigger)
+        dismiss()
         break
     }
     return true
   }
-
-  const announcement = !open
-    ? ""
-    : loading && things.length === 0
-      ? "Searching."
-      : things.length === 0
-        ? "Nothing matches. Escape keeps the text."
-        : `${things.length === 1 ? "1 match" : `${things.length} matches`}. Up and down arrows to choose, Enter or Tab to insert, Escape to keep the text.`
 
   return {
     open,
@@ -125,7 +136,7 @@ export function useThingPicker({
     activeIndex,
     listboxId,
     optionId,
-    announcement,
+    announcement: open ? matchesText(things.length, loading) : "",
     textareaAttributes: open
       ? {
           "aria-controls": listboxId,

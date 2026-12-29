@@ -164,6 +164,23 @@ describe("ObservationList", () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...defaultView, page: 2 }, true)
   })
 
+  it("keeps what is typed when the search lands, and follows a cleared one", async () => {
+    fakeApi({ "GET /observations": list([]), "GET /folders": folders })
+    function Page() {
+      const [view, setView] = useState(defaultView)
+      return <ObservationList view={view} creating={false} onChange={setView} />
+    }
+    const { user } = await renderSignedIn(<Page />)
+    const search = screen.getByRole("textbox", {
+      name: "Search observations by title",
+    })
+    await user.type(search, "checkout ")
+    const clear = await screen.findByRole("button", { name: "Clear filters" })
+    expect(search).toHaveValue("checkout ")
+    await user.click(clear)
+    expect(search).toHaveValue("")
+  })
+
   it("reorders the rows when the sort changes", async () => {
     const beta = observation("o1", { title: "Beta" })
     const alpha = observation("o2", { title: "Alpha" })

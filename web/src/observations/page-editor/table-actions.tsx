@@ -66,8 +66,9 @@ export function useTableActions(editor: Editor, rowId: string): MenuItem[] {
   const offered = useEditorValue(editor, (state) =>
     tableEditsAt(state, rowId).join(" ")
   )
+  const offeredEdits = new Set(offered.split(" "))
   return edits
-    .filter((edit) => offered.split(" ").includes(edit))
+    .filter((edit) => offeredEdits.has(edit))
     .map((edit) => ({
       id: edit,
       label: labels[edit],

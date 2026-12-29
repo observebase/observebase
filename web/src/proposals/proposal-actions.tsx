@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useId,
   useState,
   type Dispatch,
@@ -49,7 +48,6 @@ type Props = {
   proposal: Proposal
   picks: Picks
   onPicksChange: Dispatch<SetStateAction<Picks>>
-  onMergingChange?: (merging: boolean) => void
 }
 
 const maxReasonLength = 500
@@ -155,20 +153,16 @@ export function DiscardButton({
   )
 }
 
-export function useProposalActions({
-  proposal,
-  picks,
-  onPicksChange,
-  onMergingChange,
-}: Props): { buttons: ReactNode; notes: ReactNode } {
+export function useProposalActions({ proposal, picks, onPicksChange }: Props): {
+  buttons: ReactNode
+  notes: ReactNode
+  merging: boolean
+} {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const merge = useMergeProposal(proposal.id)
   const [problem, setProblem] = useState<string | null>(null)
   const merging = merge.isPending
-  useEffect(() => {
-    onMergingChange?.(merging)
-  }, [merging, onMergingChange])
   const canMerge = proposal.allowed_actions.includes("merge")
   const canDiscard = proposal.allowed_actions.includes("discard")
   const { choices, missing } = choicesFrom(proposal.conflicts, picks)
@@ -192,7 +186,7 @@ export function useProposalActions({
   }
 
   function submit() {
-    if (hint !== null || merge.isPending) return
+    if (hint !== null || merging) return
     setProblem(null)
     merge.mutate(
       { revision: proposal.revision, choices },
@@ -230,16 +224,19 @@ export function useProposalActions({
       </Alert>
     )
 
-  if (proposal.state !== "open") return { buttons: null, notes: problemAlert }
+  if (proposal.state !== "open")
+    return { buttons: null, notes: problemAlert, merging }
 
   if (!canMerge && !canDiscard) {
     return {
       buttons: null,
       notes: <p className="text-xs text-muted-foreground">{whoMergesText}</p>,
+      merging,
     }
   }
 
   return {
+    merging,
     buttons: (
       <>
         {canDiscard ? (
@@ -254,12 +251,12 @@ export function useProposalActions({
         {canMerge ? (
           <Button
             aria-disabled={hint !== null || undefined}
-            aria-busy={merge.isPending || undefined}
+            aria-busy={merging || undefined}
             className="aria-disabled:pointer-events-auto aria-disabled:cursor-default aria-disabled:hover:bg-primary"
             {...why.props}
             onClick={submit}
           >
-            {merge.isPending ? (
+            {merging ? (
               <LoaderCircleIcon
                 aria-hidden="true"
                 className="motion-safe:animate-spin"

@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { roleLabels, type Role } from "@/lib/roles"
+import { roleLabels } from "@/lib/roles"
 import { AccountRoleSelect } from "@/users/role-select"
 import { SidePanel } from "@/shell/side-panel"
 
@@ -35,13 +35,19 @@ import { accountChanges } from "./account-changes"
 import {
   accountWithoutKey,
   emptyKeyPanel,
+  keyChoices,
+  newAccountChoice,
   reduceKeyPanel,
+  type KeyChoices,
+  type KeyPanelEvent,
+  type KeyPanelState,
 } from "./create-key-state"
 import {
   accountNameError,
   expiresAtFor,
   expiryOptions,
   keyNameError,
+  type ExpiryValue,
 } from "./key-status"
 import {
   accountProblemText,
@@ -49,6 +55,7 @@ import {
   useCreateKey,
   useCreateServiceAccount,
   useUpdateServiceAccount,
+  type ServiceAccount,
 } from "./queries"
 
 type Props = {
@@ -57,164 +64,74 @@ type Props = {
   copyButton: RefObject<HTMLButtonElement | null>
 }
 
-const newAccountChoice = "new"
-
-const newAccountRole: Role = "editor"
-
 const copyButtonClass = "px-2 [&_svg:not([class*='size-'])]:size-[13px]"
 
 const expiryItems = expiryOptions.map(({ value, label }) => ({ value, label }))
 
-export function CreateKeyPanel({ onClose, nameInput, copyButton }: Props) {
-  const { principal } = useRouteContext({ from: "/_authed" })
-  const accountsQuery = useQuery(serviceAccountsQuery())
+type Dispatch = (event: KeyPanelEvent) => void
+
+function useIssueKey(
+  state: KeyPanelState,
+  { account, role, takesRuns, takesA2ATasks }: KeyChoices,
+  dispatch: Dispatch
+) {
   const createAccount = useCreateServiceAccount()
   const updateAccount = useUpdateServiceAccount()
   const createKey = useCreateKey()
-  const ids = useId()
-  const newAccountInput = useRef<HTMLInputElement>(null)
+  const wanted = { role, takesRuns, takesA2ATasks }
 
-  const [state, dispatch] = useReducer(reduceKeyPanel, emptyKeyPanel)
-  const [copied, setCopied] = useState(false)
-  const {
-    step,
-    keyName,
-    accountChoice,
-    newAccountName,
-    roleChoice,
-    takesRunsChoice,
-    takesA2AChoice,
-    expiry,
-    submitted,
-    createdAccount,
-  } = state
-
-  const loaded = (accountsQuery.data ?? []).filter(
-    (account) => !managedBySuperusers(account, principal.role)
-  )
-  const accounts = (
-    createdAccount !== null &&
-    !loaded.some((account) => account.id === createdAccount.id)
-      ? [...loaded, createdAccount]
-      : loaded
-  ).toSorted((a, b) => a.name.localeCompare(b.name))
-  const choice =
-    accountChoice ?? (accountsQuery.isPending ? null : newAccountChoice)
-  const accountItems = [
-    ...accounts.map((account) => ({ value: account.id, label: account.name })),
-    { value: newAccountChoice, label: "New service account" },
-  ]
-  const creating = choice === newAccountChoice
-  const loadingAccounts = choice === null
-  const locked = step.phase === "issued"
-  const pending = step.phase === "creating"
-  const keyless = accountWithoutKey(state)
-  const guard = useDiscardGuard({
-    unsaved: locked && !copied,
-    title: "Close without copying the key?",
-    keep: "Back to the key",
-    discard: "Close",
-  })
-  const problem =
-    step.phase === "form" || step.phase === "partly_done" ? step.problem : null
-  const chosenAccount = accounts.find((account) => account.id === choice)
-  const accountRole = creating
-    ? newAccountRole
-    : (chosenAccount?.role ?? newAccountRole)
-  const role = roleChoice ?? accountRole
-  const accountTakesRuns = creating
-    ? false
-    : (chosenAccount?.takes_runs ?? false)
-  const takesRuns = takesRunsChoice ?? accountTakesRuns
-  const takesRunsLocked = !creating && chosenAccount?.provisioned === true
-  const takesA2ATasks =
-    takesA2AChoice ??
-    (creating ? false : (chosenAccount?.takes_a2a_tasks ?? false))
-
-  useEffect(() => {
-    if (step.phase === "issued") copyButton.current?.focus()
-  }, [step.phase, copyButton])
-
-  const keyNameProblem = keyNameError(keyName)
-  const accountNameProblem = creating ? accountNameError(newAccountName) : null
-  const showKeyNameError =
-    keyNameProblem !== null && (submitted || keyName.length > 0)
-  const showAccountNameError =
-    accountNameProblem !== null && (submitted || newAccountName.length > 0)
-
-  async function submit(event: SubmitEvent) {
-    event.preventDefault()
-    if (pending || locked || loadingAccounts) return
-    if (keyNameProblem !== null) {
-      dispatch({ type: "submit_refused" })
-      nameInput.current?.focus()
-      return
-    }
-    if (accountNameProblem !== null) {
-      dispatch({ type: "submit_refused" })
-      newAccountInput.current?.focus()
-      return
-    }
-    dispatch({ type: "submit_started" })
-    let accountId = choice
-    let accountName = chosenAccount?.name ?? ""
-    if (creating) {
-      try {
-        const account = await createAccount.mutateAsync({
-          name: newAccountName,
-          role,
-        })
-        accountId = account.id
-        accountName = account.name
-        dispatch({ type: "account_created", account })
-        const changes = accountChanges(account, {
-          role,
-          takesRuns,
-          takesA2ATasks,
-        })
-        if (changes !== null) {
-          const updated = await updateAccount.mutateAsync({
-            id: account.id,
-            ...changes,
-          })
-          dispatch({ type: "account_updated", account: updated })
-        }
-      } catch (error) {
-        dispatch({
-          type: "failed",
-          problem: accountProblemText(error, {
-            accountName: newAccountName,
-            what: "account",
-          }),
-        })
-        return
-      }
-    } else if (chosenAccount !== undefined) {
-      const changes = accountChanges(chosenAccount, {
-        role,
-        takesRuns,
-        takesA2ATasks,
+  async function createdAccount() {
+    const created = await createAccount.mutateAsync({
+      name: state.newAccountName,
+      role,
+    })
+    dispatch({ type: "account_created", account: created })
+    const changes = accountChanges(created, wanted)
+    if (changes !== null) {
+      const updated = await updateAccount.mutateAsync({
+        id: created.id,
+        ...changes,
       })
-      try {
-        if (changes !== null) {
-          await updateAccount.mutateAsync({ id: chosenAccount.id, ...changes })
-        }
-      } catch (error) {
-        dispatch({
-          type: "failed",
-          problem: accountProblemText(error, { what: "account" }),
-        })
-        return
-      }
+      dispatch({ type: "account_updated", account: updated })
+    }
+    return created
+  }
+
+  async function updatedAccount(id: string) {
+    if (account === undefined) return { id, name: "" }
+    const changes = accountChanges(account, wanted)
+    if (changes !== null) await updateAccount.mutateAsync({ id, ...changes })
+    return account
+  }
+
+  return async (choice: string) => {
+    const creating = choice === newAccountChoice
+    dispatch({ type: "submit_started" })
+    let owner: Pick<ServiceAccount, "id" | "name">
+    try {
+      owner = creating ? await createdAccount() : await updatedAccount(choice)
+    } catch (error) {
+      dispatch({
+        type: "failed",
+        problem: accountProblemText(error, {
+          ...(creating ? { accountName: state.newAccountName } : {}),
+          what: "account",
+        }),
+      })
+      return
     }
     createKey.mutate(
-      { accountId, name: keyName.trim(), expires_at: expiresAtFor(expiry) },
+      {
+        accountId: owner.id,
+        name: state.keyName.trim(),
+        expires_at: expiresAtFor(state.expiry),
+      },
       {
         onSuccess: (response) =>
           dispatch({
             type: "key_issued",
             token: response.token,
-            accountName,
+            accountName: owner.name,
             role,
           }),
         onError: (error) =>
@@ -225,11 +142,345 @@ export function CreateKeyPanel({ onClose, nameInput, copyButton }: Props) {
       }
     )
   }
+}
 
-  const keyNameErrorId = `${ids}-key-name-error`
-  const accountNameErrorId = `${ids}-account-name-error`
+function NameField({
+  id,
+  label,
+  input,
+  value,
+  problem,
+  phase,
+  onChange,
+}: {
+  id: string
+  label: string
+  input: RefObject<HTMLInputElement | null>
+  value: string
+  problem: string | null
+  phase: KeyPanelState["step"]["phase"]
+  onChange: (value: string) => void
+}) {
+  const invalid = problem !== null
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        ref={input}
+        value={value}
+        autoComplete="off"
+        spellCheck={false}
+        disabled={phase === "issued"}
+        readOnly={phase === "creating"}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {invalid ? <FieldError id={`${id}-error`}>{problem}</FieldError> : null}
+    </div>
+  )
+}
+
+function AccountField({
+  id,
+  accounts,
+  choice,
+  disabled,
+  onChoose,
+}: {
+  id: string
+  accounts: readonly ServiceAccount[]
+  choice: string | null
+  disabled: boolean
+  onChoose: (choice: string) => void
+}) {
+  const loading = choice === null
+  const items = [
+    ...accounts.map((account) => ({ value: account.id, label: account.name })),
+    { value: newAccountChoice, label: "New service account" },
+  ]
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Service account</Label>
+      <Select
+        items={items}
+        value={choice}
+        disabled={disabled}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onChoose(next)
+          }
+        }}
+      >
+        <SelectTrigger
+          id={id}
+          className="w-full"
+          aria-busy={loading}
+          icon={
+            loading ? (
+              <LoaderCircleIcon
+                aria-hidden="true"
+                className="size-4 text-muted-foreground motion-safe:animate-spin"
+              />
+            ) : undefined
+          }
+        >
+          <SelectValue placeholder="Loading service accounts" />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="start">
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function TakesField({
+  id,
+  label,
+  checked,
+  disabled,
+  setInFile,
+  onChange,
+}: {
+  id: string
+  label: string
+  checked: boolean
+  disabled: boolean
+  setInFile: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const hintId = `${id}-hint`
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={id}>{label}</Label>
+        <Switch
+          id={id}
+          checked={checked}
+          disabled={disabled || setInFile}
+          aria-describedby={setInFile ? hintId : undefined}
+          onCheckedChange={(next) => onChange(next)}
+        />
+      </div>
+      {setInFile ? (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          Set in the service-accounts file.
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function ExpiryField({
+  id,
+  value,
+  disabled,
+  onChoose,
+}: {
+  id: string
+  value: ExpiryValue
+  disabled: boolean
+  onChoose: (expiry: ExpiryValue) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Expires</Label>
+      <Select
+        items={expiryItems}
+        value={value}
+        disabled={disabled}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onChoose(next)
+          }
+        }}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="start">
+          {expiryItems.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function FormActions({
+  formId,
+  submitLabel,
+  pending,
+  loading,
+  onCancel,
+}: {
+  formId: string
+  submitLabel: string
+  pending: boolean
+  loading: boolean
+  onCancel: () => void
+}) {
+  return (
+    <>
+      <Button
+        type="submit"
+        form={formId}
+        focusableWhenDisabled
+        disabled={pending || loading}
+        aria-busy={pending}
+      >
+        {pending ? (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="size-3.5 motion-safe:animate-spin"
+          />
+        ) : null}
+        {submitLabel}
+      </Button>
+      <Button variant="outline" disabled={pending} onClick={onCancel}>
+        Cancel
+      </Button>
+    </>
+  )
+}
+
+function IssuedKey({
+  step,
+  copyButton,
+  onCopied,
+}: {
+  step: Extract<KeyPanelState["step"], { phase: "issued" }>
+  copyButton: Props["copyButton"]
+  onCopied: () => void
+}) {
+  const newKeyLabelId = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-13">
+        <span className="font-medium wrap-anywhere">{step.accountName}</span>
+        <span className="text-muted-foreground">
+          {" - Role: "}
+          {roleLabels[step.role]}
+        </span>
+      </p>
+      <span id={newKeyLabelId} className="text-13 font-medium">
+        Your new key
+      </span>
+      <div className="flex items-center gap-2 rounded-[8px] border border-foreground py-2.5 pr-2.5 pl-3">
+        <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap">
+          {step.token}
+        </code>
+        <CopyButton
+          ref={copyButton}
+          text={step.token}
+          label="Copy key"
+          variant="outline"
+          size="sm"
+          className={copyButtonClass}
+          aria-describedby={newKeyLabelId}
+          onCopied={onCopied}
+        />
+      </div>
+      <span className="text-xs text-muted-foreground">Shown once</span>
+      <pre className="rounded-[8px] border px-3 py-2.5 font-mono text-xs break-all whitespace-pre-wrap">
+        export OBSERVEBASE_TOKEN={step.token}
+      </pre>
+    </div>
+  )
+}
+
+function shownProblem(
+  problem: string | null,
+  typed: string,
+  submitted: boolean
+): string | null {
+  return submitted || typed.length > 0 ? problem : null
+}
+
+function KeyProblem({
+  step,
+  keyless,
+}: {
+  step: KeyPanelState["step"]
+  keyless: ServiceAccount | null
+}) {
+  if (!("problem" in step) || step.problem === null) return null
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        {step.problem}
+        {keyless === null
+          ? null
+          : ` The service account ${keyless.name} was created, but it has no key yet.`}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+export function CreateKeyPanel({ onClose, nameInput, copyButton }: Props) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const accountsQuery = useQuery(serviceAccountsQuery())
+  const ids = useId()
+  const newAccountInput = useRef<HTMLInputElement>(null)
+
+  const [state, dispatch] = useReducer(reduceKeyPanel, emptyKeyPanel)
+  const [copied, setCopied] = useState(false)
+  const { step, keyName, newAccountName, expiry, submitted } = state
+
+  const choices = keyChoices(
+    state,
+    (accountsQuery.data ?? []).filter(
+      (account) => !managedBySuperusers(account, principal.role)
+    ),
+    accountsQuery.isPending
+  )
+  const { choice, role } = choices
+  const issueKey = useIssueKey(state, choices, dispatch)
+  const creating = choice === newAccountChoice
+  const pending = step.phase === "creating"
+  const held = pending || step.phase === "issued"
+  const fixed = held || choice === null
+  const keyless = accountWithoutKey(state)
+  const guard = useDiscardGuard({
+    unsaved: step.phase === "issued" && !copied,
+    title: "Close without copying the key?",
+    keep: "Back to the key",
+    discard: "Close",
+  })
+
+  useEffect(() => {
+    if (step.phase === "issued") copyButton.current?.focus()
+  }, [step.phase, copyButton])
+
+  const keyNameProblem = keyNameError(keyName)
+  const accountNameProblem = creating ? accountNameError(newAccountName) : null
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault()
+    if (held || choice === null) return
+    if (keyNameProblem !== null) {
+      dispatch({ type: "submit_refused" })
+      nameInput.current?.focus()
+      return
+    }
+    if (accountNameProblem !== null) {
+      dispatch({ type: "submit_refused" })
+      newAccountInput.current?.focus()
+      return
+    }
+    void issueKey(choice)
+  }
+
   const formId = `${ids}-form`
-  const newKeyLabelId = `${ids}-new-key-label`
 
   return (
     <SidePanel
@@ -238,121 +489,61 @@ export function CreateKeyPanel({ onClose, nameInput, copyButton }: Props) {
       closeDisabled={pending}
       onClose={() => guard.confirm(onClose)}
       footer={
-        locked ? (
+        step.phase === "issued" ? (
           <Button variant="outline" onClick={() => guard.leave(onClose)}>
             I have copied the key
           </Button>
         ) : (
-          <>
-            <Button
-              type="submit"
-              form={formId}
-              focusableWhenDisabled
-              disabled={pending || loadingAccounts}
-              aria-busy={pending}
-            >
-              {pending ? (
-                <LoaderCircleIcon
-                  aria-hidden="true"
-                  className="size-3.5 motion-safe:animate-spin"
-                />
-              ) : null}
-              {keyless === null ? "Create key" : "Issue the key again"}
-            </Button>
-            <Button variant="outline" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-          </>
+          <FormActions
+            formId={formId}
+            submitLabel={
+              keyless === null ? "Create key" : "Issue the key again"
+            }
+            pending={pending}
+            loading={choice === null}
+            onCancel={onClose}
+          />
         )
       }
     >
       <form
         id={formId}
         noValidate
-        onSubmit={(event) => void submit(event)}
+        onSubmit={submit}
         className="flex flex-col gap-4"
       >
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-key-name`}>Name</Label>
-          <Input
-            id={`${ids}-key-name`}
-            ref={nameInput}
-            value={keyName}
-            autoComplete="off"
-            spellCheck={false}
-            disabled={locked}
-            readOnly={pending}
-            aria-invalid={showKeyNameError}
-            aria-describedby={showKeyNameError ? keyNameErrorId : undefined}
-            onChange={(event) =>
-              dispatch({ type: "key_named", name: event.target.value })
-            }
-          />
-          {showKeyNameError ? (
-            <FieldError id={keyNameErrorId}>{keyNameProblem}</FieldError>
-          ) : null}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-account`}>Service account</Label>
-          <Select
-            items={accountItems}
-            value={choice}
-            disabled={locked || pending || loadingAccounts}
-            onValueChange={(next) => {
-              if (next !== null) {
-                dispatch({ type: "account_chosen", choice: next })
-              }
-            }}
-          >
-            <SelectTrigger
-              id={`${ids}-account`}
-              className="w-full"
-              aria-busy={loadingAccounts}
-              icon={
-                loadingAccounts ? (
-                  <LoaderCircleIcon
-                    aria-hidden="true"
-                    className="size-4 text-muted-foreground motion-safe:animate-spin"
-                  />
-                ) : undefined
-              }
-            >
-              <SelectValue placeholder="Loading service accounts" />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} align="start">
-              {accountItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <NameField
+          id={`${ids}-key-name`}
+          label="Name"
+          input={nameInput}
+          value={keyName}
+          problem={shownProblem(keyNameProblem, keyName, submitted)}
+          phase={step.phase}
+          onChange={(name) => dispatch({ type: "key_named", name })}
+        />
+        <AccountField
+          id={`${ids}-account`}
+          accounts={choices.accounts}
+          choice={choice}
+          disabled={fixed}
+          onChoose={(next) =>
+            dispatch({ type: "account_chosen", choice: next })
+          }
+        />
         {creating ? (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-account-name`}>Service account name</Label>
-            <Input
-              id={`${ids}-account-name`}
-              ref={newAccountInput}
-              value={newAccountName}
-              autoComplete="off"
-              spellCheck={false}
-              disabled={locked}
-              readOnly={pending}
-              aria-invalid={showAccountNameError}
-              aria-describedby={
-                showAccountNameError ? accountNameErrorId : undefined
-              }
-              onChange={(event) =>
-                dispatch({ type: "account_named", name: event.target.value })
-              }
-            />
-            {showAccountNameError ? (
-              <FieldError id={accountNameErrorId}>
-                {accountNameProblem}
-              </FieldError>
-            ) : null}
-          </div>
+          <NameField
+            id={`${ids}-account-name`}
+            label="Service account name"
+            input={newAccountInput}
+            value={newAccountName}
+            problem={shownProblem(
+              accountNameProblem,
+              newAccountName,
+              submitted
+            )}
+            phase={step.phase}
+            onChange={(name) => dispatch({ type: "account_named", name })}
+          />
         ) : null}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${ids}-role`}>Role</Label>
@@ -361,130 +552,47 @@ export function CreateKeyPanel({ onClose, nameInput, copyButton }: Props) {
             id={`${ids}-role`}
             className="w-full"
             value={role}
-            disabled={locked || pending || loadingAccounts}
+            disabled={fixed}
             onValueChange={(next) =>
               dispatch({ type: "role_chosen", role: next })
             }
           />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor={`${ids}-takes-runs`}>Takes agent runs</Label>
-            <Switch
-              id={`${ids}-takes-runs`}
-              checked={takesRuns}
-              disabled={locked || pending || loadingAccounts || takesRunsLocked}
-              aria-describedby={
-                takesRunsLocked ? `${ids}-takes-runs-hint` : undefined
-              }
-              onCheckedChange={(next) =>
-                dispatch({ type: "takes_runs_chosen", takesRuns: next })
-              }
-            />
-          </div>
-          {takesRunsLocked ? (
-            <p
-              id={`${ids}-takes-runs-hint`}
-              className="text-xs text-muted-foreground"
-            >
-              Set in the service-accounts file.
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor={`${ids}-takes-a2a`}>Takes A2A tasks</Label>
-            <Switch
-              id={`${ids}-takes-a2a`}
-              checked={takesA2ATasks}
-              disabled={locked || pending || loadingAccounts || takesRunsLocked}
-              aria-describedby={
-                takesRunsLocked ? `${ids}-takes-a2a-hint` : undefined
-              }
-              onCheckedChange={(next) =>
-                dispatch({ type: "takes_a2a_chosen", takesA2ATasks: next })
-              }
-            />
-          </div>
-          {takesRunsLocked ? (
-            <p
-              id={`${ids}-takes-a2a-hint`}
-              className="text-xs text-muted-foreground"
-            >
-              Set in the service-accounts file.
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-expires`}>Expires</Label>
-          <Select
-            items={expiryItems}
-            value={expiry}
-            disabled={locked || pending}
-            onValueChange={(next) => {
-              if (next !== null) {
-                dispatch({ type: "expiry_chosen", expiry: next })
-              }
-            }}
-          >
-            <SelectTrigger id={`${ids}-expires`} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} align="start">
-              {expiryItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <TakesField
+          id={`${ids}-takes-runs`}
+          label="Takes agent runs"
+          checked={choices.takesRuns}
+          disabled={fixed}
+          setInFile={choices.runsSetInFile}
+          onChange={(takesRuns) =>
+            dispatch({ type: "takes_runs_chosen", takesRuns })
+          }
+        />
+        <TakesField
+          id={`${ids}-takes-a2a`}
+          label="Takes A2A tasks"
+          checked={choices.takesA2ATasks}
+          disabled={fixed}
+          setInFile={choices.runsSetInFile}
+          onChange={(takesA2ATasks) =>
+            dispatch({ type: "takes_a2a_chosen", takesA2ATasks })
+          }
+        />
+        <ExpiryField
+          id={`${ids}-expires`}
+          value={expiry}
+          disabled={held}
+          onChoose={(next) => dispatch({ type: "expiry_chosen", expiry: next })}
+        />
       </form>
       {step.phase === "issued" ? (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-13">
-            <span className="font-medium wrap-anywhere">
-              {step.accountName}
-            </span>
-            <span className="text-muted-foreground">
-              {" - Role: "}
-              {roleLabels[step.role]}
-            </span>
-          </p>
-          <span id={newKeyLabelId} className="text-13 font-medium">
-            Your new key
-          </span>
-          <div className="flex items-center gap-2 rounded-[8px] border border-foreground py-2.5 pr-2.5 pl-3">
-            <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap">
-              {step.token}
-            </code>
-            <CopyButton
-              ref={copyButton}
-              text={step.token}
-              label="Copy key"
-              variant="outline"
-              size="sm"
-              className={copyButtonClass}
-              aria-describedby={newKeyLabelId}
-              onCopied={() => setCopied(true)}
-            />
-          </div>
-          <span className="text-xs text-muted-foreground">Shown once</span>
-          <pre className="rounded-[8px] border px-3 py-2.5 font-mono text-xs break-all whitespace-pre-wrap">
-            export OBSERVEBASE_TOKEN={step.token}
-          </pre>
-        </div>
+        <IssuedKey
+          step={step}
+          copyButton={copyButton}
+          onCopied={() => setCopied(true)}
+        />
       ) : null}
-      {problem !== null ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {problem}
-            {keyless === null
-              ? null
-              : ` The service account ${keyless.name} was created, but it has no key yet.`}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <KeyProblem step={step} keyless={keyless} />
       {guard.dialog}
     </SidePanel>
   )

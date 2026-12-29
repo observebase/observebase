@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react"
 import type { QueryKey } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react"
@@ -35,6 +41,131 @@ function writtenByUser(actor: components["schemas"]["Actor"]): boolean {
   )
 }
 
+type ShownMessage = {
+  id: string
+  body: string
+  actor: components["schemas"]["Actor"]
+  mentions: readonly Mention[]
+  can_edit: boolean
+  can_delete: boolean
+}
+
+function mayChange(message: ShownMessage): boolean {
+  return message.can_edit || message.can_delete
+}
+
+function MessageMenu({
+  message,
+  root,
+  queryKey,
+  button,
+  deleting,
+  onDeletingChange,
+  onEdit,
+  bodyHidden,
+  inToolbar,
+}: {
+  message: ShownMessage
+  root: boolean
+  queryKey: QueryKey
+  button: RefObject<HTMLButtonElement | null>
+  deleting: boolean
+  onDeletingChange: (deleting: boolean) => void
+  onEdit: () => void
+  bodyHidden: boolean
+  inToolbar: boolean
+}) {
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          ref={button}
+          render={
+            <Button
+              type="button"
+              size="icon-xs"
+              aria-label={root ? "Thread actions" : "Comment actions"}
+              className={cn(
+                "flex-none text-muted-foreground hover:text-foreground",
+                bodyHidden && "bg-card",
+                !inToolbar && [
+                  "-mt-0.5 group-data-own/message:absolute group-data-own/message:top-0 group-data-own/message:-left-10",
+                  shownOnHoverClass,
+                ]
+              )}
+            />
+          }
+        >
+          <EllipsisIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {message.can_edit ? (
+            <DropdownMenuItem onClick={onEdit}>
+              <PencilIcon aria-hidden="true" />
+              Edit
+            </DropdownMenuItem>
+          ) : null}
+          {message.can_delete ? (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => onDeletingChange(true)}
+            >
+              <Trash2Icon aria-hidden="true" />
+              Delete
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DeleteMessageDialog
+        open={deleting}
+        onOpenChange={onDeletingChange}
+        messageId={message.id}
+        wholeThread={root}
+        queryKey={queryKey}
+        finalFocus={button}
+      />
+    </>
+  )
+}
+
+function SaidText({
+  message,
+  folded,
+}: {
+  message: ShownMessage
+  folded: boolean
+}) {
+  const markdown = !folded
+  const byUser = writtenByUser(message.actor)
+  const byObserver = isObserverActor(message.actor)
+  const chat =
+    folded || !byObserver
+      ? null
+      : chatAnswerLink(message.body, message.actor.run_id)
+  return (
+    <EntryBody
+      className={cn(
+        "min-w-0 flex-1",
+        markdown && "whitespace-normal",
+        folded && "line-clamp-1 text-muted-foreground"
+      )}
+    >
+      <MessageBody
+        body={chat === null ? message.body : chat.before}
+        mentions={message.mentions}
+        markdown={markdown}
+        showsAddresses={!byUser && !byObserver}
+      />
+      {markdown && byUser ? <ThreadLinkCards body={message.body} /> : null}
+      {chat === null ? null : (
+        <Link {...runLink(chat.runId)} className="underline underline-offset-2">
+          {chat.label}
+        </Link>
+      )}
+    </EntryBody>
+  )
+}
+
 export function MessageText({
   message,
   users,
@@ -45,14 +176,7 @@ export function MessageText({
   bodyHidden = false,
   tools,
 }: {
-  message: {
-    id: string
-    body: string
-    actor: components["schemas"]["Actor"]
-    mentions: readonly Mention[]
-    can_edit: boolean
-    can_delete: boolean
-  }
+  message: ShownMessage
   users: readonly MentionUser[]
   target: string | null
   queryKey: QueryKey
@@ -86,63 +210,19 @@ export function MessageText({
       />
     )
   }
-  const markdown = !folded
-  const byUser = writtenByUser(message.actor)
-  const chat =
-    folded || !isObserverActor(message.actor)
-      ? null
-      : chatAnswerLink(message.body, message.actor.run_id)
-  const menu = (message.can_edit || message.can_delete) && !folded
+  const menu = !folded && mayChange(message)
   const menuTool = menu ? (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          ref={menuButton}
-          render={
-            <Button
-              type="button"
-              size="icon-xs"
-              aria-label={root ? "Thread actions" : "Comment actions"}
-              className={cn(
-                "flex-none text-muted-foreground hover:text-foreground",
-                bodyHidden && "bg-card",
-                tools === undefined && [
-                  "-mt-0.5 group-data-own/message:absolute group-data-own/message:top-0 group-data-own/message:-left-10",
-                  shownOnHoverClass,
-                ]
-              )}
-            />
-          }
-        >
-          <EllipsisIcon aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {message.can_edit ? (
-            <DropdownMenuItem onClick={() => setEditing(true)}>
-              <PencilIcon aria-hidden="true" />
-              Edit
-            </DropdownMenuItem>
-          ) : null}
-          {message.can_delete ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setDeleting(true)}
-            >
-              <Trash2Icon aria-hidden="true" />
-              Delete
-            </DropdownMenuItem>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <DeleteMessageDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        messageId={message.id}
-        wholeThread={root}
-        queryKey={queryKey}
-        finalFocus={menuButton}
-      />
-    </>
+    <MessageMenu
+      message={message}
+      root={root}
+      queryKey={queryKey}
+      button={menuButton}
+      deleting={deleting}
+      onDeletingChange={setDeleting}
+      onEdit={() => setEditing(true)}
+      bodyHidden={bodyHidden}
+      inToolbar={tools !== undefined}
+    />
   ) : null
   const toolbar =
     tools === undefined || folded ? null : (
@@ -168,29 +248,7 @@ export function MessageText({
       {bodyHidden ? (
         <span className="flex-1" />
       ) : (
-        <EntryBody
-          className={cn(
-            "min-w-0 flex-1",
-            markdown && "whitespace-normal",
-            folded && "line-clamp-1 text-muted-foreground"
-          )}
-        >
-          <MessageBody
-            body={chat === null ? message.body : chat.before}
-            mentions={message.mentions}
-            markdown={markdown}
-            showsAddresses={!byUser && !isObserverActor(message.actor)}
-          />
-          {markdown && byUser ? <ThreadLinkCards body={message.body} /> : null}
-          {chat === null ? null : (
-            <Link
-              {...runLink(chat.runId)}
-              className="underline underline-offset-2"
-            >
-              {chat.label}
-            </Link>
-          )}
-        </EntryBody>
+        <SaidText message={message} folded={folded} />
       )}
       {toolbar ?? menuTool}
     </div>

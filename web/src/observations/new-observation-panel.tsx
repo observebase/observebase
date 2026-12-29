@@ -64,6 +64,7 @@ export function NewObservationPanel({
         titleRef={titleInput}
         withNote={withNote}
         withAgentStart={withAgentStart}
+        busy={busy}
         onBusyChange={setBusy}
       />
     </SidePanel>

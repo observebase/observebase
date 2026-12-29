@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, type UseQueryResult } from "@tanstack/react-query"
 import { Link, useRouteContext } from "@tanstack/react-router"
 import {
   CalendarClockIcon,
@@ -81,7 +81,11 @@ import {
   type SummaryPart,
 } from "./agent-rows"
 import { AgentStateLabel } from "./agent-state"
-import { agentListPageQuery, type AgentListItem } from "./queries"
+import {
+  agentListPageQuery,
+  type AgentListItem,
+  type AgentsOverview,
+} from "./queries"
 
 const noCustomAgents: CustomAgentSummary[] = []
 
@@ -108,13 +112,7 @@ export function AgentList({ search, onSearch }: Props) {
     )
   )
   const saved = useQuery(everyCustomAgentQuery()).data ?? noCustomAgents
-  const savedById = useMemo(
-    () => new Map(saved.map((agent) => [agent.id, agent])),
-    [saved]
-  )
-  const folders = useQuery(foldersQuery()).data
   const studio = useServerOffers().studio
-  const narrow = useNarrow()
   const filtered = isFiltered(search)
 
   function changeFilter(next: AgentListSearch) {
@@ -123,9 +121,6 @@ export function AgentList({ search, onSearch }: Props) {
 
   const clear = () =>
     onSearch({ page_size: search.page_size, connect: search.connect })
-  const folderTitle = (id: string) =>
-    folders?.find((folder) => folder.id === id)?.title ?? "one folder"
-  const columns = agentColumns(savedById, folderTitle, studio, narrow)
 
   return (
     <>
@@ -167,66 +162,110 @@ export function AgentList({ search, onSearch }: Props) {
           <PauseAll agents={saved} />
         ) : null}
       </FilterToolbar>
-      {query.data === undefined ? (
-        isSignedInOnly(query.error) ? (
-          <p className="text-13 text-muted-foreground">
-            The Agents page is for signed-in users.
-          </p>
-        ) : query.isError ? (
-          <LoadProblem
-            title={couldNotLoad("the agents")}
-            detail={loadProblemText(query.error)}
-            retrying={query.isFetching}
-            onRetry={() => void query.refetch()}
-          />
-        ) : (
-          <Skeleton aria-busy="true" className="h-28 rounded-card" />
-        )
-      ) : query.data.total_count === 0 ? (
-        <div className="rounded-card border bg-background">
-          <EmptyState
-            title={filtered ? "No agents match these filters." : "No agents"}
-            action={
-              filtered ? (
-                <Button variant="ghost" size="sm" onClick={clear}>
-                  Clear filters
-                </Button>
-              ) : null
-            }
-          >
-            {filtered || !studio || roleAtLeast(principal.role, "editor")
-              ? null
-              : "Only Editors and Admins can create an agent."}
-          </EmptyState>
-        </div>
-      ) : (
-        <DataGrid
-          label="Agents"
-          rows={query.data.agents}
-          columns={columns}
-          rowId={agentRowId}
-          pager={
-            <Pager
-              state={offsetPageState({
-                page,
-                pageSize,
-                total: query.data.total_count,
-              })}
-              noun="agents"
-              qualifier=""
-              busy={query.isFetching}
-              navigation={{
-                kind: "links",
-                search: (nextPage, nextSize) => ({
-                  ...search,
-                  ...pagingSearch(nextPage, nextSize),
-                }),
-              }}
-            />
-          }
-        />
-      )}
+      <AgentResults
+        query={query}
+        search={search}
+        saved={saved}
+        filtered={filtered}
+        onClear={clear}
+      />
     </>
+  )
+}
+
+function AgentResults({
+  query,
+  search,
+  saved,
+  filtered,
+  onClear,
+}: {
+  query: UseQueryResult<AgentsOverview>
+  search: AgentListSearch
+  saved: readonly CustomAgentSummary[]
+  filtered: boolean
+  onClear: () => void
+}) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const { page, pageSize } = pagingOf(search)
+  const savedById = useMemo(
+    () => new Map(saved.map((agent) => [agent.id, agent])),
+    [saved]
+  )
+  const folders = useQuery(foldersQuery()).data
+  const studio = useServerOffers().studio
+  const narrow = useNarrow()
+  const { data } = query
+
+  if (data === undefined) {
+    if (isSignedInOnly(query.error)) {
+      return (
+        <p className="text-13 text-muted-foreground">
+          The Agents page is for signed-in users.
+        </p>
+      )
+    }
+    if (query.isError) {
+      return (
+        <LoadProblem
+          title={couldNotLoad("the agents")}
+          detail={loadProblemText(query.error)}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      )
+    }
+    return <Skeleton aria-busy="true" className="h-28 rounded-card" />
+  }
+  if (data.total_count === 0) {
+    return (
+      <div className="rounded-card border bg-background">
+        <EmptyState
+          title={filtered ? "No agents match these filters." : "No agents"}
+          action={
+            filtered ? (
+              <Button variant="ghost" size="sm" onClick={onClear}>
+                Clear filters
+              </Button>
+            ) : null
+          }
+        >
+          {filtered || !studio || roleAtLeast(principal.role, "editor")
+            ? null
+            : "Only Editors and Admins can create an agent."}
+        </EmptyState>
+      </div>
+    )
+  }
+
+  const folderTitle = (id: string) =>
+    folders?.find((folder) => folder.id === id)?.title ?? "one folder"
+  return (
+    <DataGrid
+      label="Agents"
+      rows={data.agents}
+      columns={agentColumns(savedById, folderTitle, studio, narrow)}
+      rowId={agentRowId}
+      pager={
+        <Pager
+          state={offsetPageState({
+            page,
+            pageSize,
+            total: data.total_count,
+          })}
+          noun="agents"
+          qualifier=""
+          busy={query.isFetching}
+          navigation={{
+            kind: "links",
+            search: (nextPage, nextSize) => ({
+              ...search,
+              ...pagingSearch(nextPage, nextSize),
+            }),
+          }}
+        />
+      }
+    />
   )
 }
 
@@ -464,31 +503,12 @@ function MonthCell({ row }: { row: AgentListItem }) {
   }
 }
 
-function RowActions({
-  row,
-  link,
-  saved,
-}: {
-  row: AgentListItem
-  link: RowLink
-  saved: CustomAgentSummary | null
-}) {
-  const { principal } = useRouteContext({ from: "/_authed" })
-  const offersMcp = useServerOffers().mcp_server
+function usePauseItems(saved: CustomAgentSummary | null): ReactNode[] {
   const pause = usePauseCustomAgent()
   const resume = useResumeCustomAgent()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [deleting, setDeleting] = useState(false)
   const fail = (error: unknown) =>
     toast.error(problemText(error, customAgentProblems))
   const items: ReactNode[] = []
-  if (link !== null) {
-    items.push(
-      <DropdownMenuLinkItem key="open" render={<Link {...link} />}>
-        Open
-      </DropdownMenuLinkItem>
-    )
-  }
   if (saved !== null && mayDo(saved, "pause")) {
     items.push(
       <DropdownMenuItem
@@ -511,6 +531,32 @@ function RowActions({
       </DropdownMenuItem>
     )
   }
+  return items
+}
+
+function RowActions({
+  row,
+  link,
+  saved,
+}: {
+  row: AgentListItem
+  link: RowLink
+  saved: CustomAgentSummary | null
+}) {
+  const { principal } = useRouteContext({ from: "/_authed" })
+  const offersMcp = useServerOffers().mcp_server
+  const pauseItems = usePauseItems(saved)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [deleting, setDeleting] = useState(false)
+  const items: ReactNode[] = []
+  if (link !== null) {
+    items.push(
+      <DropdownMenuLinkItem key="open" render={<Link {...link} />}>
+        Open
+      </DropdownMenuLinkItem>
+    )
+  }
+  items.push(...pauseItems)
   if (row.kind === "mcp" && offersMcp) {
     items.push(
       <DropdownMenuLinkItem

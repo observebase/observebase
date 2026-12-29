@@ -29,6 +29,7 @@ import {
   failureSentence,
   failureText,
   type Ceiling,
+  type FailureSentence,
 } from "./failure-text"
 
 export function RetryButton({
@@ -215,65 +216,84 @@ function stoppedHeading(
   return `${canceledBy.name === "" ? "Someone else" : canceledBy.name} stopped this run.`
 }
 
-export function TurnFailure({
+function remediesOf(request: FailedRequest) {
+  const allowed = new Set(request.allowed_actions)
+  const resume = allowed.has("resume")
+  const proceed = request.kind === "investigate" && allowed.has("continue")
+  return {
+    resume,
+    proceed,
+    conclude: proceed && allowed.has("conclude"),
+    retry: allowed.has("retry") && !resume && !proceed,
+    buildLeft: allowed.has("continue") || allowed.has("keep_build"),
+  }
+}
+
+function hiddenDetail(
+  { failure_code: code, error }: FailedRequest,
+  explained: FailureSentence | null
+): string | null {
+  if (code === "canceled" || explained === null || error === null) return null
+  if (code !== null && selfContained.has(code)) return null
+  const raw = sentence(error)
+  const meaning = failureText(code)?.meaning
+  return raw.toLowerCase() === meaning?.toLowerCase() ? null : raw
+}
+
+function FailureWords({
+  heading,
+  stopped,
+  explained,
+  error,
+}: {
+  heading: string | null
+  stopped: boolean
+  explained: FailureSentence | null
+  error: string | null
+}) {
+  return (
+    <p className="min-w-0 flex-1 basis-[300px] wrap-anywhere">
+      {heading === null ? null : (
+        <span className="font-medium">{heading} </span>
+      )}
+      {stopped ? null : (
+        <span>
+          {explained?.where ?? sentence(error ?? "The request failed")}
+        </span>
+      )}
+      {explained === null || explained.next === "" ? null : (
+        <span> {explained.next}</span>
+      )}
+    </p>
+  )
+}
+
+function NextRuns({ request }: { request: FailedRequest }) {
+  return (
+    <>
+      <NextRunNote origin={requestOrigin(request)} runId={request.continued_by}>
+        Continued in a new run
+      </NextRunNote>
+      <NextRunNote origin={requestOrigin(request)} runId={request.retried_by}>
+        Tried again in a new run
+      </NextRunNote>
+    </>
+  )
+}
+
+function FailureRemedies({
   request,
   onRetried,
-  opensRunsIn = "chat",
+  opensRunsIn,
 }: {
   request: FailedRequest
   onRetried: (request: ObservebaseRequest) => void
-  opensRunsIn?: RunOpens
+  opensRunsIn: RunOpens
 }) {
-  const detailsId = useId()
   const retryRequest = useRetryRequest(request.id)
   const openNewRun = useOpenNewRun(request, onRetried, opensRunsIn)
-  const buildLeft =
-    request.allowed_actions.includes("continue") ||
-    request.allowed_actions.includes("keep_build")
-  const viewer = useMatch({ from: "/_authed", shouldThrow: false })?.context
-    .principal
-  const role = viewer?.role
-  const admin = role !== undefined && roleAtLeast(role, "admin")
-  const adminLink = failureAdminLink(request.failure_code, admin, request.model)
   const [retrying, setRetrying] = useState(false)
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const canResume = request.allowed_actions.includes("resume")
-  const canContinue =
-    request.kind === "investigate" &&
-    request.allowed_actions.includes("continue")
-  const canConclude =
-    canContinue && request.allowed_actions.includes("conclude")
-  const canRetry =
-    request.allowed_actions.includes("retry") && !canResume && !canContinue
-  const followedUp =
-    request.continued_by !== null || request.retried_by !== null
-  const stopped = request.failure_code === "canceled"
-  const onDashboard = useOnDashboard(request.dashboard_id ?? "")
-  const dashboardToOpen =
-    request.dashboard_id !== null && !onDashboard ? request.dashboard_id : null
-  const steps = request.steps
-  const explained = failureSentence({
-    code: request.failure_code,
-    steps: steps === undefined ? null : steps.length,
-    lastStepFailed: steps?.at(-1)?.status === "error",
-    keepsEvidence: canResume || canContinue,
-    buildLeft,
-    admin,
-    ceiling: ceilingOf(request.usage),
-    spendLimitUsd: request.daily_spend_limit_usd,
-    model: request.model,
-  })
-  const heading = stopped
-    ? stoppedHeading(request.canceled_by, viewer?.id)
-    : failureHeading(request)
-  const raw = request.error === null ? null : sentence(request.error)
-  const withDetails =
-    !stopped &&
-    explained !== null &&
-    raw !== null &&
-    raw.toLowerCase() !==
-      failureText(request.failure_code)?.meaning.toLowerCase() &&
-    !selfContained.has(request.failure_code ?? "")
+  const remedies = remediesOf(request)
 
   async function retry() {
     setRetrying(true)
@@ -287,105 +307,133 @@ export function TurnFailure({
   }
 
   return (
+    <>
+      {remedies.resume ? (
+        <ResumeButton
+          request={request}
+          onResumed={(next) => void openNewRun(next)}
+        />
+      ) : null}
+      {remedies.conclude ? (
+        <ConcludeStoppedButton
+          request={request}
+          onConcluded={(next) => void openNewRun(next)}
+        />
+      ) : null}
+      {remedies.proceed ? (
+        <ContinueButton
+          request={request}
+          onContinued={(next) => void openNewRun(next)}
+        />
+      ) : null}
+      {remedies.retry ? (
+        <RetryButton busy={retrying} onClick={() => void retry()}>
+          Try again
+        </RetryButton>
+      ) : null}
+    </>
+  )
+}
+
+function AdminLink({
+  link,
+}: {
+  link: NonNullable<ReturnType<typeof failureAdminLink>>
+}) {
+  return (
+    <Link
+      to={link.to}
+      hash={link.hash}
+      className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+    >
+      {link.label}
+    </Link>
+  )
+}
+
+export function TurnFailure({
+  request,
+  onRetried,
+  opensRunsIn = "chat",
+}: {
+  request: FailedRequest
+  onRetried: (request: ObservebaseRequest) => void
+  opensRunsIn?: RunOpens
+}) {
+  const detailsId = useId()
+  const viewer = useMatch({ from: "/_authed", shouldThrow: false })?.context
+    .principal
+  const admin = viewer !== undefined && roleAtLeast(viewer.role, "admin")
+  const adminLink = failureAdminLink(request.failure_code, admin, request.model)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const { resume, proceed, buildLeft } = remediesOf(request)
+  const stopped = request.failure_code === "canceled"
+  const { steps } = request
+  const explained = failureSentence({
+    code: request.failure_code,
+    steps: steps === undefined ? null : steps.length,
+    lastStepFailed: steps?.at(-1)?.status === "error",
+    keepsEvidence: resume || proceed,
+    buildLeft,
+    admin,
+    ceiling: ceilingOf(request.usage),
+    spendLimitUsd: request.daily_spend_limit_usd,
+    model: request.model,
+  })
+  const heading = stopped
+    ? stoppedHeading(request.canceled_by, viewer?.id)
+    : failureHeading(request)
+  const detail = hiddenDetail(request, explained)
+
+  return (
     <div
       role={stopped ? "status" : "alert"}
       className="flex flex-col gap-2 text-13"
     >
       <div className="flex flex-wrap items-center gap-2.5">
-        <p className="min-w-0 flex-1 basis-[300px] wrap-anywhere">
-          {heading === null ? null : (
-            <span className="font-medium">{heading} </span>
-          )}
-          {stopped ? null : (
-            <span>
-              {explained?.where ??
-                sentence(request.error ?? "The request failed")}
-            </span>
-          )}
-          {explained === null || explained.next === "" ? null : (
-            <span> {explained.next}</span>
-          )}
-        </p>
-        <>
-          {followedUp ? (
-            <>
-              <NextRunNote
-                origin={requestOrigin(request)}
-                runId={request.continued_by}
-              >
-                Continued in a new run
-              </NextRunNote>
-              <NextRunNote
-                origin={requestOrigin(request)}
-                runId={request.retried_by}
-              >
-                Tried again in a new run
-              </NextRunNote>
-            </>
-          ) : null}
-          {canResume ? (
-            <ResumeButton
-              request={request}
-              onResumed={(next) => void openNewRun(next)}
-            />
-          ) : null}
-          {canConclude ? (
-            <ConcludeStoppedButton
-              request={request}
-              onConcluded={(next) => void openNewRun(next)}
-            />
-          ) : null}
-          {canContinue ? (
-            <ContinueButton
-              request={request}
-              onContinued={(next) => void openNewRun(next)}
-            />
-          ) : null}
-          {canRetry ? (
-            <RetryButton busy={retrying} onClick={() => void retry()}>
-              Try again
-            </RetryButton>
-          ) : null}
-          {dashboardToOpen !== null ? (
-            <OpenDashboardLink
-              dashboardId={dashboardToOpen}
-              variant="outline"
-            />
-          ) : null}
-          {adminLink === null ? null : (
-            <Link
-              to={adminLink.to}
-              hash={adminLink.hash}
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-            >
-              {adminLink.label}
-            </Link>
-          )}
-          {withDetails ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={detailsOpen}
-              aria-controls={detailsId}
-              onClick={() => setDetailsOpen(!detailsOpen)}
-            >
-              Details
-            </Button>
-          ) : null}
-        </>
+        <FailureWords
+          heading={heading}
+          stopped={stopped}
+          explained={explained}
+          error={request.error}
+        />
+        <NextRuns request={request} />
+        <FailureRemedies
+          request={request}
+          onRetried={onRetried}
+          opensRunsIn={opensRunsIn}
+        />
+        {request.dashboard_id === null ? null : (
+          <OpenDashboardLink
+            dashboardId={request.dashboard_id}
+            variant="outline"
+          />
+        )}
+        {adminLink === null ? null : <AdminLink link={adminLink} />}
+        {detail === null ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={detailsOpen}
+            aria-controls={detailsId}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+          >
+            Details
+          </Button>
+        )}
       </div>
-      {withDetails ? (
+      {detail === null ? null : (
         <div
           id={detailsId}
           hidden={!detailsOpen}
           className="rounded-card bg-canvas px-3 py-2 font-mono text-xs wrap-anywhere text-muted-foreground"
         >
-          <p>{raw}</p>
+          <p>{detail}</p>
           {request.failure_code === null ? null : (
             <p>Code {request.failure_code}</p>
           )}
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

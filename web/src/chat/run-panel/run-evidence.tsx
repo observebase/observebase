@@ -63,6 +63,12 @@ function EvidenceChart({
   )
 }
 
+function withToggled(ids: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(ids)
+  if (!next.delete(id)) next.add(id)
+  return next
+}
+
 export function RunEvidence({
   ownerId,
   finding,
@@ -84,9 +90,9 @@ export function RunEvidence({
     () => (finding === null ? [] : evidencePanels(finding)),
     [finding]
   )
-  const [folded, setFolded] = useState<readonly string[]>([])
-  const revealed = reveal !== null && folded.includes(reveal)
-  if (revealed) setFolded(folded.filter((id) => id !== reveal))
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set())
+  const revealed = reveal !== null && folded.has(reveal)
+  if (revealed) setFolded(withToggled(folded, reveal))
 
   useEffect(() => {
     if (reveal === null) return
@@ -103,10 +109,7 @@ export function RunEvidence({
       </p>
     )
   }
-  const toggle = (id: string) =>
-    setFolded((ids) =>
-      ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]
-    )
+  const toggle = (id: string) => setFolded((ids) => withToggled(ids, id))
   return (
     <ol aria-label="Evidence" className="m-0 flex list-none flex-col gap-3 p-0">
       {rows.map(({ item, stepIndex, stepMessage }) => (
@@ -121,12 +124,12 @@ export function RunEvidence({
             item={item}
             panels={panels}
             highlighted={item.id === highlighted}
-            open={!folded.includes(item.id)}
+            open={!folded.has(item.id)}
             onToggle={() => toggle(item.id)}
           />
           {onShowStep === undefined ||
           stepIndex === null ||
-          folded.includes(item.id) ? null : (
+          folded.has(item.id) ? null : (
             <button
               type="button"
               onClick={() => onShowStep(stepIndex)}

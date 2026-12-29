@@ -105,6 +105,11 @@ function writeSticky(subject: string, agentId: string) {
   for (const listener of listeners) listener()
 }
 
+function useStickyPick(subject: string | undefined): string | undefined {
+  const raw = useSyncExternalStore(subscribe, readRaw, () => null)
+  return subject === undefined ? undefined : stickyPicks(raw)[subject]
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -166,11 +171,17 @@ export function chosenCommentAgent(
     sticky: string | undefined
   }
 ): AgentListItem | null {
-  for (const id of [ids.picked, ids.seed, ids.sticky]) {
-    const found = agents.find((agent) => agent.id === id)
-    if (found !== undefined) return found
-  }
-  return agents.find((agent) => agent.id === defaultId) ?? agents[0] ?? null
+  const byId = new Map<string | null | undefined, AgentListItem>(
+    agents.map((agent) => [agent.id, agent])
+  )
+  return (
+    byId.get(ids.picked) ??
+    byId.get(ids.seed) ??
+    byId.get(ids.sticky) ??
+    byId.get(defaultId) ??
+    agents[0] ??
+    null
+  )
 }
 
 export function asksBlocked(
@@ -223,6 +234,36 @@ function stateOf(query: {
   return query.isPending && query.fetchStatus !== "idle" ? "loading" : "ready"
 }
 
+function useCommentAgents(
+  subject: string | undefined,
+  gate: GateInput,
+  thread: ThreadSeed | null,
+  picked: string | null
+) {
+  const query = useQuery({
+    ...commentAgentsQuery(subject),
+    enabled: subject !== undefined && gate.canComment,
+  })
+  const sticky = useStickyPick(subject)
+  const listed = query.data
+  const agents = listed?.agents ?? []
+  const defaultId = listed?.default_agent_id ?? null
+  const seeded = threadAgentIn(agents, thread)
+  return {
+    state: stateOf(query),
+    agents,
+    defaultId,
+    followsOther:
+      listed !== undefined && asksAtFirst(thread, false) && seeded === null,
+    chosen: chosenCommentAgent(agents, defaultId, {
+      picked,
+      seed: seeded?.id ?? null,
+      sticky,
+    }),
+    retry: () => void query.refetch(),
+  }
+}
+
 export function useCommentAsk(
   subject: Subject | null,
   gate: GateInput,
@@ -231,45 +272,20 @@ export function useCommentAsk(
 ): CommentAsk {
   const param = subject === null ? undefined : subjectParam(subject)
   const { principal } = useRouteContext({ from: "/_authed" })
-  const query = useQuery({
-    ...commentAgentsQuery(param),
-    enabled: param !== undefined && gate.canComment,
-  })
-  const listed = query.data
-  const state = stateOf(query)
-  const picks = stickyPicks(
-    useSyncExternalStore(subscribe, readRaw, () => null)
-  )
   const scope = thread?.id ?? "new"
-  const [own, setOwn] = useState(fresh(scope))
+  const [own, setOwn] = useState(() => fresh(scope))
   const choices = own.scope === scope ? own : fresh(scope)
-  const agents = listed?.agents ?? []
-  const seeded = threadAgentIn(agents, thread)
-  const followsOther =
-    listed !== undefined &&
-    thread !== null &&
-    thread.agent !== null &&
-    !thread.agentOff &&
-    seeded === null
-  const chosen =
-    listed === undefined
-      ? null
-      : chosenCommentAgent(agents, listed.default_agent_id, {
-          picked: choices.picked,
-          seed: seeded?.id ?? null,
-          sticky: param === undefined ? undefined : picks[param],
-        })
+  const { state, agents, defaultId, followsOther, chosen, retry } =
+    useCommentAgents(param, gate, thread, choices.picked)
   const current = chosen === null ? null : responderOf(chosen)
-  const tickable =
-    state !== "failed" &&
-    (state === "loading" || current !== null) &&
-    !asksBlocked(gate, current)
+  const shown = state === "loading" || current !== null
+  const tickable = state !== "failed" && shown && !asksBlocked(gate, current)
   const ticked =
     (choices.wanted ?? (startsTicked || asksAtFirst(thread, followsOther))) &&
     tickable
   return {
     state,
-    shown: state === "loading" || current !== null,
+    shown,
     ticked,
     tickable,
     on: ticked && current !== null,
@@ -277,11 +293,7 @@ export function useCommentAsk(
     setTicked: (wanted) => setOwn({ ...choices, wanted }),
     picker: {
       active: true,
-      groups: responderGroups(
-        agents,
-        listed?.default_agent_id ?? null,
-        commentDetailOf(principal.id)
-      ),
+      groups: responderGroups(agents, defaultId, commentDetailOf(principal.id)),
       current,
       choose: (agent) => {
         setOwn({ ...choices, picked: agent.id })
@@ -290,7 +302,7 @@ export function useCommentAsk(
       pick: null,
       resolving: false,
       failed: state === "failed",
-      retry: () => void query.refetch(),
+      retry,
       locked: false,
       reset: () => undefined,
     },

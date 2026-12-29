@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState, type ReactNode } from "react"
 
+import type { components } from "@/api/schema.gen"
 import {
   panelBodySize,
   PanelChrome,
@@ -74,15 +75,9 @@ function UnreadableSnapshot({ block, height }: Props) {
   )
 }
 
-function ReadableSnapshotBlock({
-  block,
-  snapshotId,
-  height,
-}: Props & { snapshotId: string }) {
-  const { width, mounted, containerRef } = useMeasuredWidth()
-  const [cursor] = useState(createSharedCursor)
-  const query = useQuery(snapshotQuery(snapshotId))
-  const snapshot = query.data
+function useFrozenPanel(
+  snapshot: components["schemas"]["Snapshot"] | undefined
+) {
   const panel = useMemo(() => {
     if (snapshot === undefined) return undefined
     const frozen = { ...snapshot.panel, id: blockPanelId, queries: [] }
@@ -91,7 +86,6 @@ function ReadableSnapshotBlock({
   const dataPanel =
     panel !== undefined && isDataPanel(panel) ? panel : undefined
   const supported = panel !== undefined && isRenderable(panel.type)
-  const size = panelBodySize(Math.floor(width), Math.floor(height))
   const fields = useMemo(
     () => (dataPanel ? createFieldResolver(dataPanel, noVars) : undefined),
     [dataPanel]
@@ -102,13 +96,25 @@ function ReadableSnapshotBlock({
     snapshot !== undefined &&
     panelHasData(dataPanel, snapshot.data.frames, fields)
 
-  let state: PanelState = "loading"
-  if (query.isError) state = "error"
-  else if (snapshot !== undefined) {
-    if (!supported || !dataPanel) state = "unsupported"
-    else state = populated ? "ready" : "empty"
+  let contents: PanelState = "loading"
+  if (snapshot !== undefined) {
+    if (!supported || !dataPanel) contents = "unsupported"
+    else contents = populated ? "ready" : "empty"
   }
+  return { panel, dataPanel, contents }
+}
 
+function ReadableSnapshotBlock({
+  block,
+  snapshotId,
+  height,
+}: Props & { snapshotId: string }) {
+  const { width, mounted, containerRef } = useMeasuredWidth()
+  const [cursor] = useState(createSharedCursor)
+  const query = useQuery(snapshotQuery(snapshotId))
+  const snapshot = query.data
+  const { panel, dataPanel, contents } = useFrozenPanel(snapshot)
+  const size = panelBodySize(Math.floor(width), Math.floor(height))
   const caption =
     snapshot === undefined
       ? undefined
@@ -120,7 +126,7 @@ function ReadableSnapshotBlock({
         {mounted ? (
           <PanelChrome
             panel={panel ?? unreadablePanel}
-            state={state}
+            state={query.isError ? "error" : contents}
             error={query.error}
             onRetry={() => void query.refetch()}
           >

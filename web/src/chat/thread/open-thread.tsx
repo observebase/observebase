@@ -70,6 +70,33 @@ type Props = {
   onClose: () => void
 }
 
+function dockBack(label: string | undefined, onClose: () => void) {
+  if (label === undefined) return {}
+  return {
+    back: {
+      label,
+      onBack: () => {
+        announcePaneOpening()
+        onClose()
+      },
+    },
+  }
+}
+
+function cardHeader(card: Props["card"], backLabel: string | undefined) {
+  if (card === undefined) return {}
+  return {
+    headingId: card.headingId,
+    headingRef: card.headingRef,
+    back: { ...card.back, label: backLabel ?? card.back.label },
+  }
+}
+
+function placeOnPage(at: ThreadPlacement["at"], phoneBar: boolean) {
+  if (at === "beside") return "pane"
+  return at === "phone" && phoneBar ? "phone" : "centre"
+}
+
 export function OpenThread({
   placement: { at, foldsSidebar, canSwitch, trace },
   phoneBar = false,
@@ -110,25 +137,9 @@ export function OpenThread({
         headingId: dockHeadingId,
         headingRef: dockHeading,
         onClose: close,
-        ...(backLabel === undefined
-          ? {}
-          : {
-              back: {
-                label: backLabel,
-                onBack: () => {
-                  announcePaneOpening()
-                  onClose()
-                },
-              },
-            }),
+        ...dockBack(backLabel, onClose),
       }
-    : card === undefined
-      ? {}
-      : {
-          headingId: card.headingId,
-          headingRef: card.headingRef,
-          back: { ...card.back, label: backLabel ?? card.back.label },
-        }
+    : cardHeader(card, backLabel)
   return (
     <>
       {beside ? (
@@ -153,13 +164,7 @@ export function OpenThread({
           {...view}
           {...header}
           backLabel={backLabel}
-          placement={
-            beside || card !== undefined
-              ? "pane"
-              : at === "phone" && phoneBar
-                ? "phone"
-                : "centre"
-          }
+          placement={card === undefined ? placeOnPage(at, phoneBar) : "pane"}
           split={canSwitch ? beside : undefined}
           onOpenTrace={openTrace}
         />,

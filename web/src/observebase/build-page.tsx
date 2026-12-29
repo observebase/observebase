@@ -93,6 +93,77 @@ function Notice({ children }: { children: string }) {
   )
 }
 
+type ShownBuild = {
+  saves: number | undefined
+  spec: Dashboard | undefined
+  fresh: ReadonlySet<string>
+}
+
+function useShownBuild(requestId: string, saves: number | undefined) {
+  const buildResult = useQuery({
+    ...buildQuery(requestId, saves ?? 0),
+    enabled: saves !== undefined,
+    placeholderData: keepPreviousData,
+  })
+  const loaded = buildResult.data
+  const spec = useMemo(
+    () => (loaded ? asDashboardSpec(loaded.spec) : undefined),
+    [loaded]
+  )
+
+  const [seen, setSeen] = useState<ShownBuild>({
+    saves: undefined,
+    spec: undefined,
+    fresh: noPanels,
+  })
+  if (loaded && spec && loaded.saves !== seen.saves) {
+    setSeen({
+      saves: loaded.saves,
+      spec,
+      fresh: seen.spec ? newPanelIds(seen.spec, spec) : noPanels,
+    })
+  }
+
+  return { loaded, spec, seen, error: buildResult.error }
+}
+
+function BuildBody({
+  requestId,
+  request,
+  build: { loaded, spec, seen },
+  active,
+}: {
+  requestId: string
+  request: ObservebaseRequest | undefined
+  build: ReturnType<typeof useShownBuild>
+  active: boolean
+}) {
+  const bodyState = buildBodyState({
+    failed: request?.status === "failed",
+    savedPanels: spec?.panels.length ?? 0,
+  })
+  return (
+    <main
+      className="min-h-0 flex-1 overflow-auto pt-1 pr-2.5 pb-2.5 pl-4"
+      aria-busy={bodyState === "waiting" && active}
+    >
+      {request === undefined ? null : <UnfinishedBuild request={request} />}
+      {bodyState === "grid" && loaded && spec ? (
+        <BuildGrid
+          requestId={requestId}
+          saves={loaded.saves}
+          spec={spec}
+          fresh={seen.fresh}
+        />
+      ) : bodyState === "nothing-saved" ? (
+        <NothingSaved />
+      ) : (
+        <BuildWaiting />
+      )}
+    </main>
+  )
+}
+
 export function BuildPage({ requestId }: { requestId: string }) {
   const queryClient = useQueryClient()
   const stacked = useChatPaneStacked()
@@ -105,36 +176,17 @@ export function BuildPage({ requestId }: { requestId: string }) {
     ...latestDashboardQuery(queryClient, dashboardId ?? ""),
     enabled: dashboardId !== null,
   })
-  const saves = request?.build?.saves
-  const buildResult = useQuery({
-    ...buildQuery(requestId, saves ?? 0),
-    enabled: saves !== undefined,
-    placeholderData: keepPreviousData,
-  })
-  const loaded = buildResult.data
-  const spec = useMemo(
-    () => (loaded ? asDashboardSpec(loaded.spec) : undefined),
-    [loaded]
-  )
-
-  const [seen, setSeen] = useState<{
-    saves: number | undefined
-    spec: Dashboard | undefined
-    fresh: ReadonlySet<string>
-  }>({ saves: undefined, spec: undefined, fresh: noPanels })
-  if (loaded && spec && loaded.saves !== seen.saves) {
-    setSeen({
-      saves: loaded.saves,
-      spec,
-      fresh: seen.spec ? newPanelIds(seen.spec, spec) : noPanels,
-    })
-  }
+  const build = useShownBuild(requestId, request?.build?.saves)
+  const { spec } = build
 
   useRunPageMove(
     request === undefined
       ? { move: "stay" }
       : runPage(request, {
-          place: { kind: "build-page", shownBuild: seen.saves !== undefined },
+          place: {
+            kind: "build-page",
+            shownBuild: build.seen.saves !== undefined,
+          },
         })
   )
 
@@ -152,36 +204,8 @@ export function BuildPage({ requestId }: { requestId: string }) {
   const notice = buildPageNotice({
     requestError: requestQuery.error,
     hasRequest: request !== undefined,
-    buildError: buildResult.error,
+    buildError: build.error,
   })
-  const bodyState = buildBodyState({
-    failed: request?.status === "failed",
-    savedPanels: spec?.panels.length ?? 0,
-  })
-  const body =
-    notice !== undefined ? (
-      <Notice>{notice}</Notice>
-    ) : (
-      <main
-        className="min-h-0 flex-1 overflow-auto pt-1 pr-2.5 pb-2.5 pl-4"
-        aria-busy={bodyState === "waiting" && active}
-      >
-        {request === undefined ? null : <UnfinishedBuild request={request} />}
-        {bodyState === "grid" && loaded && spec ? (
-          <BuildGrid
-            requestId={requestId}
-            saves={loaded.saves}
-            spec={spec}
-            fresh={seen.fresh}
-          />
-        ) : bodyState === "nothing-saved" ? (
-          <NothingSaved />
-        ) : (
-          <BuildWaiting />
-        )}
-      </main>
-    )
-
   const heading = knownTitle ?? (dashboardId === null ? "New dashboard" : title)
   const chatId = request?.chat_id ?? null
   const topRow = (
@@ -212,7 +236,16 @@ export function BuildPage({ requestId }: { requestId: string }) {
           <div className={cn(pageClass(stacked), "min-w-0 narrow:flex-1")}>
             <div className="flex min-h-0 min-w-0 flex-[1_1_560px] flex-col">
               {topRow}
-              {body}
+              {notice !== undefined ? (
+                <Notice>{notice}</Notice>
+              ) : (
+                <BuildBody
+                  requestId={requestId}
+                  request={request}
+                  build={build}
+                  active={active}
+                />
+              )}
             </div>
             {request === undefined || chatId === null ? null : (
               <ChatPane request={request} chatId={chatId} />

@@ -1,14 +1,7 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react"
+import { useEffect, useRef, useState } from "react"
 import { onlineManager, useQueryClient } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 import { toast } from "sonner"
-import { createStore, useStore } from "zustand"
 
 import { ApiError, sentence } from "@/api/errors"
 import { observebaseKeys, threadKeys } from "@/api/keys"
@@ -111,15 +104,7 @@ import {
   type Subject,
   type TurnScope,
 } from "./send-plan"
-import {
-  delivering,
-  reduceSend,
-  sendAt,
-  sendIn,
-  sentOtherBody,
-  type PlacedSend,
-  type SendEvent,
-} from "./send-state"
+import { delivering, sentOtherBody } from "./send-state"
 import { useReadability } from "./thing-sources"
 import { timeWindow, type TimePhrase } from "./time-phrases"
 import {
@@ -133,9 +118,9 @@ import {
   type Span,
   type Thing,
   type ThingToken,
-  type TokenState,
 } from "./tokens"
-import { holdUnsentText, unsentText } from "./unsent-text"
+import { useDraftText, useTokens } from "./use-draft-text"
+import { newClientId, sendShown, usePlacedSend } from "./use-placed-send"
 
 export type SentResult =
   | { via: "thread"; sent: SentMessage }
@@ -274,10 +259,6 @@ export const supersededText =
 function withoutWindow(target: SpotTarget | undefined): SpotTarget | undefined {
   if (target?.anchor?.window === undefined) return target
   return { ...target, anchor: withoutKeys(target.anchor, ["window"]) }
-}
-
-function newClientId(): string {
-  return crypto.randomUUID()
 }
 
 export function recipientName(
@@ -497,20 +478,57 @@ export function useDeliver(subject: Subject | null, timeZone?: string) {
   }
 }
 
+function subjectKey(key: string, subject: Subject | null): string {
+  return `${key}:${subject?.kind ?? ""}:${subject?.id ?? ""}`
+}
+
+function holdsUntilReady(place: Place): boolean {
+  return (
+    place.kind === "chat" || (place.kind === "canvas" && place.tool === "ask")
+  )
+}
+
+function commandsIn(
+  place: Place,
+  subject: Subject | null,
+  editor: boolean
+): readonly PageCommand[] {
+  if (place.kind !== "chat") return []
+  return chatCommands(editor || (place.chatId === null && subject === null))
+}
+
+function plannedDelivery(
+  place: Place,
+  wire: string,
+  askOff: boolean,
+  chosen: Partial<Pick<Delivery, "to">>
+): { delivery: Delivery; answering: boolean } {
+  const namesNoAgent = agentMentionsIn(wire) === 0
+  const delivery = chosenDelivery(
+    place,
+    wire,
+    askOff && namesNoAgent ? { ...chosen, to: "everyone" } : chosen
+  )
+  return {
+    delivery,
+    answering: placeAsks(place) && delivery.to === "agent" && namesNoAgent,
+  }
+}
+
+function responderShown(responder: ResponderState, place: Place) {
+  const { active, current, locked } = responder
+  return {
+    responder,
+    messagePlaceholder: active ? placeholderFor(current, place, locked) : null,
+    takesModel: active ? takesModel(current) : true,
+  }
+}
+
 export function useComposer(input: ComposerInput): ComposerModel {
   const { principal } = useRouteContext({ from: "/_authed" })
   const { subject, place } = input
   const key = placeKey(place)
-  const [localText, setLocalText] = useState(
-    () => input.initialText ?? unsentText(place, key) ?? ""
-  )
-  const text = input.draft?.value ?? localText
-  const writeText =
-    input.draft?.onChange ??
-    ((next: string) => {
-      setLocalText(next)
-      holdUnsentText(place, key, next)
-    })
+  const [text, writeText] = useDraftText(input, key)
   const [command, setCommand] = useState<PageCommand | null>(
     input.initialCommand ?? null
   )
@@ -521,24 +539,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 })
   const [leftOut, setLeftOut] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<DeliveryOutcome | null>(null)
-  const [store] = useState(() =>
-    createStore<PlacedSend>(() => sendAt(key, newClientId()))
-  )
-  const send = sendIn(useStore(store), key)
-  const dispatch = useCallback(
-    (event: SendEvent) =>
-      store.setState(reduceSend(store.getState(), event), true),
-    [store]
-  )
-  const sendNow = () => sendIn(store.getState(), key)
-  useLayoutEffect(() => {
-    dispatch({ type: "placed", place: key, clientId: newClientId() })
-  }, [dispatch, key])
-  useEffect(
-    () => () =>
-      dispatch({ type: "hold_cancelled", place: store.getState().place }),
-    [dispatch, store]
-  )
+  const { store, send, dispatch, sendNow } = usePlacedSend(key)
   const [seenKey, setSeenKey] = useState(key)
   if (seenKey !== key) {
     setSeenKey(key)
@@ -557,30 +558,18 @@ export function useComposer(input: ComposerInput): ComposerModel {
   const agents = useMentionableAgents(place.kind !== "chat")
   const mentionTarget = subject === null ? null : threadTargetOf(subject)
   const { deliver } = useDeliver(subject, input.timeZone)
-  const responder = useResponder(
-    place,
-    subject,
-    `${key}:${subject?.kind ?? ""}:${subject?.id ?? ""}`
-  )
+  const responder = useResponder(place, subject, subjectKey(key, subject))
   const builtinOff = !useServerOffers().builtin_agent
   const outside = answersOutside(responder.current)
   const answersWithoutBuiltin = responder.active && (outside || builtinOff)
 
-  const commands =
-    place.kind === "chat"
-      ? chatCommands(
-          roleAtLeast(principal.role, "editor") ||
-            (place.chatId === null && subject === null)
-        )
-      : []
+  const commands = commandsIn(
+    place,
+    subject,
+    roleAtLeast(principal.role, "editor")
+  )
   const signalKind = input.offersSearch ? (picked ?? signalKindOf(text)) : null
-  const [stored, setStored] = useState<TokenState>(() => ({
-    text,
-    tokens: [],
-    dismissed: [],
-  }))
-  const tokenState = remapTokens(stored, text)
-  if (tokenState !== stored) setStored(tokenState)
+  const [tokenState, setStored] = useTokens(text)
   const mentions =
     place.kind === "chat" ? [] : mentionSpans(text, picks.displays)
   const time = timeToken(
@@ -594,14 +583,12 @@ export function useComposer(input: ComposerInput): ComposerModel {
   )
   const typed = picks.wire(cleanText(text))
   const wire = askedBody(typed, input.ask)
-  const unasked = input.ask?.on === false && agentMentionsIn(wire) === 0
-  const delivery = chosenDelivery(
+  const { delivery, answering } = plannedDelivery(
     place,
     wire,
-    unasked ? { ...chosen, to: "everyone" } : chosen
+    input.ask?.on === false,
+    chosen
   )
-  const answering =
-    placeAsks(place) && delivery.to === "agent" && agentMentionsIn(wire) === 0
   const gate = deliveryGate(input.gate, delivery)
   const sendBlock = sendBlockOf(
     wire,
@@ -611,8 +598,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
   )
   const pending = delivering(send)
   const queryClient = useQueryClient()
-  const holdsForAgent =
-    place.kind === "chat" || (place.kind === "canvas" && place.tool === "ask")
+  const holdsForAgent = holdsUntilReady(place)
   const submitNow = useRef<() => Promise<void>>(() => Promise.resolve())
 
   function cancelHold() {
@@ -1048,13 +1034,9 @@ export function useComposer(input: ComposerInput): ComposerModel {
       delivery.to === "agent"
         ? (askedAgentName(place) ?? shownRecipient(wire))
         : everyoneHere,
-    responder,
+    ...responderShown(responder, place),
     ask: shownAsk(typed, input.ask),
     landing: landingLabel(place),
-    messagePlaceholder: responder.active
-      ? placeholderFor(responder.current, place, responder.locked)
-      : null,
-    takesModel: responder.active ? takesModel(responder.current) : true,
     outcome,
     dismissOutcome: () => setOutcome(null),
     answering,
@@ -1078,15 +1060,10 @@ export function useComposer(input: ComposerInput): ComposerModel {
     agents,
     users: input.users ?? [],
     mentionTarget,
-    failure: send.status === "failed" ? send.failure : null,
-    started:
-      send.status === "started" || send.status === "opening"
-        ? send.started
-        : null,
+    ...sendShown(send),
     announcement,
     leftOut,
     pending,
-    holding: send.status === "holding",
     cancelHold,
     sendBlock,
     runningRequestId: input.runningRequestId,

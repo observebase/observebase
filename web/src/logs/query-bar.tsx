@@ -3,9 +3,10 @@ import {
   useMemo,
   useRef,
   useState,
-  type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
+  type RefObject,
 } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -17,7 +18,6 @@ import { askModeLabel, nextMode, type InputMode } from "@/ask/input-mode"
 import { InputModeToggle } from "@/ask/input-mode-toggle"
 import { useAsk } from "@/ask/use-ask"
 import { useInputModeShortcut } from "@/ask/use-input-mode-shortcut"
-import { StatusLabel } from "@/components/status-label"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -26,12 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
-import { languageReference } from "@/datasources/sources"
 import { matcherInsert } from "@/panel-editor/insert-text"
 import { labelNamesQuery } from "@/panel-editor/queries"
 import { formatDateTime } from "@/lib/time"
@@ -44,13 +38,7 @@ import { insertPlan } from "@/query-editor/edit-plan"
 import type { LintResult } from "@/query-editor/server-lint"
 
 import { BuilderBar } from "./builder-bar"
-import {
-  canBuild,
-  equivalentField,
-  withRenamedField,
-  withoutField,
-} from "./builder"
-import { typeName } from "./datasource-picker"
+import { canBuild } from "./builder"
 import {
   exploreErrorText,
   retryHelps,
@@ -58,17 +46,17 @@ import {
   sourceUnavailable,
 } from "./explore"
 import { ExploreFailure } from "./explore-failure"
-import {
-  DiscoverUrlError,
-  importDiscoverUrl,
-  importSummary,
-  isDiscoverUrl,
-} from "./discover-url"
+import { isDiscoverUrl } from "./discover-url"
 import { LogLabelBrowser } from "./label-browser"
-import { withFilter } from "./query-filters"
-import { decodePills, encodePills, mergePills, unpinnedCleared } from "./pills"
 import {
-  carriedQuery,
+  DiscoverNote,
+  LanguageReference,
+  ProblemCaret,
+  UnknownFields,
+} from "./query-notes"
+import { useDiscoverImport } from "./use-discover-import"
+import { withFilter } from "./query-filters"
+import {
   defaultLanguage,
   editableQuery,
   formLabels,
@@ -77,12 +65,11 @@ import {
 } from "./query-form"
 import { unreadableKql, type QueryProblem } from "./query-problem"
 import { QueryProblemCard } from "./query-problem-card"
-import { isSearchFamily, queryModeLabel, type LogsSearch } from "./search"
+import { isSearchFamily, queryModeLabel } from "./search"
 import { useLogsWorkspace } from "./workspace"
 import { isRecord } from "@/lib/parse"
 
 const builderBlockedText = "The builder cannot show this query. Edit it as KQL."
-const unknownFieldMessage = /^unknown field "([^"]*)"/
 const formItems = (["kql", "lucene", "dsl"] as const).map((value) => ({
   value,
   label: formLabels[value],
@@ -185,22 +172,13 @@ function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : `${text}.`
 }
 
-function RunFailure({
-  uid,
-  search,
-  error,
-  source,
-  onRetry,
-}: {
-  uid: string
-  search: boolean
-  error: unknown
-  source: string
-  onRetry: () => void
-}) {
+function RunFailure({ search }: { search: boolean }) {
+  const { datasource, results } = useLogsWorkspace()
   const queryClient = useQueryClient()
-  const good = lastGoodRun(queryClient, uid)
-  const text = exploreErrorText(error, source)
+  const error = shownError(results)
+  if (error === null) return null
+  const good = lastGoodRun(queryClient, datasource.uid)
+  const text = exploreErrorText(error, datasource.name)
   return (
     <ExploreFailure
       text={
@@ -208,7 +186,7 @@ function RunFailure({
           ? text
           : `${sentence(text)} The last good run was ${formatDateTime(good.at)}, ${good.rows.toLocaleString("en")} ${search ? "hits" : "lines"}.`
       }
-      onRetry={retryHelps(error) ? onRetry : undefined}
+      onRetry={retryHelps(error) ? () => void results.refetch() : undefined}
       action={
         sourceUnavailable(error) ? (
           <Link
@@ -223,39 +201,9 @@ function RunFailure({
   )
 }
 
-export function QueryBar({ filters }: { filters?: ReactNode }) {
-  const {
-    datasource,
-    search: urlSearch,
-    update,
-    range,
-    draft,
-    setDraft,
-    run,
-    mode,
-    setMode,
-    focusQuery,
-    registerQueryFocus,
-    results,
-  } = useLogsWorkspace()
-  const uid = datasource.uid
-  const type = datasource.type
-  const language = defaultLanguage(datasource)
-  const modeLabel = queryModeLabel(datasource)
-  const reference = languageReference("logs", datasource)
-  const bar = useBarMode()
-  const { shown, search, builderAvailable, agentAvailable } = bar
-  const editorRef = useRef<CodeEditorHandle>(null)
-  const askFieldRef = useRef<HTMLTextAreaElement>(null)
-  const labelsRef = useRef<HTMLDivElement>(null)
-  const answeredQuery = useRef<string | null>(null)
-  const labelsWereShown = useRef(false)
-  const [blocked, setBlocked] = useState<string | null>(null)
-  const [lint, setLint] = useState<LintResult | null>(null)
-  const [discoverNote, setDiscoverNote] = useState<string | null>(null)
-  const emptyDraft = draft.trim() === ""
-  const failure = shownError(results)
-  const form = formOf(draft, language)
+function useCompletionNames(): string[] | undefined {
+  const { datasource, search: urlSearch, range, results } = useLogsWorkspace()
+  const { uid, type } = datasource
   const { ready: linesAnswered } = useAfterMainQuery(
     results,
     JSON.stringify([uid, urlSearch.q, range.from, range.to])
@@ -269,16 +217,26 @@ export function QueryBar({ filters }: { filters?: ReactNode }) {
     ),
     enabled: linesAnswered || urlSearch.q === undefined,
   })
-  const completionNames = names.data?.labels
+  return names.data?.labels
+}
 
-  function switchMode(next: InputMode, remember = true) {
-    if (next === shown) return
-    bar.select(next, remember)
-    focusQuery()
-  }
-
+function useBarAsk(
+  bar: ReturnType<typeof useBarMode>,
+  switchMode: (next: InputMode, remember?: boolean) => void
+) {
+  const {
+    datasource,
+    search: urlSearch,
+    range,
+    draft,
+    setDraft,
+    run,
+    mode,
+    setMode,
+  } = useLogsWorkspace()
+  const answeredQuery = useRef<string | null>(null)
   const ask = useAsk({
-    uid,
+    uid: datasource.uid,
     signal: "logs",
     range,
     ran: urlSearch.q ?? "",
@@ -298,31 +256,6 @@ export function QueryBar({ filters }: { filters?: ReactNode }) {
   })
   const answered = ask.answer !== null || ask.fromQuestion !== null
   const ran = answered || urlSearch.q !== undefined
-  const builderInBar = shown === "builder" && search
-  const labelsShown = shown === "builder" && type === "loki"
-  const editorShown = shown === "ask" ? ran : !builderInBar
-  const toolbarShown = shown === "ask" ? ran : true
-
-  const problem = useMemo<QueryProblem | null>(() => {
-    if (!search || (blocked !== draft && urlSearch.q !== draft)) return null
-    return unreadableKql(draft, type, language)
-  }, [search, blocked, draft, urlSearch.q, type, language])
-
-  useInputModeShortcut(() =>
-    switchMode(nextMode(shown, agentAvailable, builderAvailable))
-  )
-
-  useEffect(() => {
-    registerQueryFocus(() => {
-      if (shown === "ask") askFieldRef.current?.focus()
-      else editorRef.current?.focusAt(Number.MAX_SAFE_INTEGER)
-    })
-  }, [shown, registerQueryFocus])
-
-  useEffect(() => {
-    if (labelsShown && !labelsWereShown.current) labelsRef.current?.focus()
-    labelsWereShown.current = labelsShown
-  }, [labelsShown])
 
   function onDraftChange(next: string) {
     setDraft(next)
@@ -335,78 +268,272 @@ export function QueryBar({ filters }: { filters?: ReactNode }) {
     }
   }
 
-  function submit() {
-    if (emptyDraft) return
-    ask.clearProblem()
-    if (unreadableKql(draft, type, language) !== null) {
-      setBlocked(draft)
-      return
-    }
-    setBlocked(null)
-    run()
+  return { ask, ran, onDraftChange }
+}
+
+function useQueryProblem(search: boolean) {
+  const { datasource, search: urlSearch, draft } = useLogsWorkspace()
+  const { type } = datasource
+  const language = defaultLanguage(datasource)
+  const [blocked, setBlocked] = useState<string | null>(null)
+  const problem = useMemo<QueryProblem | null>(() => {
+    if (!search || (blocked !== draft && urlSearch.q !== draft)) return null
+    return unreadableKql(draft, type, language)
+  }, [search, blocked, draft, urlSearch.q, type, language])
+
+  function check(): boolean {
+    const readable = unreadableKql(draft, type, language) === null
+    setBlocked(readable ? null : draft)
+    return readable
   }
+
+  return { problem, check }
+}
+
+function LabelRegion({
+  onPick,
+}: {
+  onPick: (label: string, value: string) => void
+}) {
+  const { datasource } = useLogsWorkspace()
+  const labelsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => labelsRef.current?.focus(), [])
+  return (
+    <div
+      ref={labelsRef}
+      tabIndex={-1}
+      aria-label="Label browser"
+      role="region"
+      className="outline-none"
+    >
+      <LogLabelBrowser
+        datasourceUid={datasource.uid}
+        datasourceType={datasource.type}
+        onPick={onPick}
+      />
+    </div>
+  )
+}
+
+function LanguagePicker({ problem }: { problem: QueryProblem | null }) {
+  const { datasource, draft, setDraft, run } = useLogsWorkspace()
+  const language = defaultLanguage(datasource)
+  return (
+    <>
+      {problem?.luceneSwitch === true ? (
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          onClick={() => {
+            const next = withForm(draft, "lucene", language)
+            setDraft(next)
+            run(next)
+          }}
+        >
+          Switch to Lucene
+        </Button>
+      ) : null}
+      <Select
+        items={formItems}
+        value={formOf(draft, language)}
+        onValueChange={(next) => {
+          if (next !== null) setDraft(withForm(draft, next, language))
+        }}
+      >
+        <SelectTrigger size="sm" aria-label="Language">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="end">
+          {formItems.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  )
+}
+
+type Ask = ReturnType<typeof useBarAsk>["ask"]
+type Discover = ReturnType<typeof useDiscoverImport>
+
+function AskPart({
+  ask,
+  fieldRef,
+  search,
+  discover,
+}: {
+  ask: Ask
+  fieldRef: Ref<HTMLTextAreaElement>
+  search: boolean
+  discover: Discover
+}) {
+  function onAsk(question: string) {
+    if (search && isDiscoverUrl(question)) discover.importLink(question)
+    else ask.ask(question)
+  }
+
+  return (
+    <>
+      <div onPasteCapture={discover.onPaste}>
+        <AskField
+          ref={fieldRef}
+          value={ask.question}
+          onChange={ask.setQuestion}
+          onAsk={onAsk}
+          pending={ask.asking}
+          onCancel={ask.cancel}
+        />
+      </div>
+      {ask.answer !== null ? <AskAnswer answer={ask.answer} /> : null}
+    </>
+  )
+}
+
+function QueryEditor({
+  asking,
+  problem,
+  discover,
+  completionNames,
+  lint,
+  onLint,
+  editorRef,
+  onChange,
+  onSubmit,
+}: {
+  asking: boolean
+  problem: QueryProblem | null
+  discover: Discover
+  completionNames: string[] | undefined
+  lint: LintResult | null
+  onLint: (lint: LintResult | null) => void
+  editorRef: Ref<CodeEditorHandle>
+  onChange: (next: string) => void
+  onSubmit: () => void
+}) {
+  const { datasource, draft } = useLogsWorkspace()
+  const { uid, type } = datasource
 
   function onEditorKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (!isModEnter(event) || event.nativeEvent.isComposing) return
     event.preventDefault()
     event.stopPropagation()
-    submit()
+    onSubmit()
   }
 
-  function importLink(text: string) {
-    if (mode === "ask") setMode("code", false)
-    let imported: ReturnType<typeof importDiscoverUrl>
-    try {
-      imported = importDiscoverUrl(text)
-    } catch (error) {
-      if (!(error instanceof DiscoverUrlError)) throw error
-      setDiscoverNote("That Discover link could not be read.")
-      return
-    }
-    const kept = decodePills(urlSearch.f)
-    const merged = mergePills(
-      imported.q === undefined ? kept : unpinnedCleared(kept),
-      imported.pills
-    )
-    const next: Partial<LogsSearch> = {}
-    if (imported.from !== undefined) next.from = imported.from
-    if (imported.to !== undefined) next.to = imported.to
-    if (imported.cols !== undefined) next.cols = imported.cols.join(",")
-    if (imported.pills.length > 0 && "pills" in merged) {
-      next.f = encodePills(merged.pills)
-    }
-    if (imported.q !== undefined) {
-      const query = carriedQuery(imported.q, "kql", language)
-      setDraft(query)
-      run(query, undefined, next)
-    } else {
-      update(next)
-    }
-    setDiscoverNote(
-      "blocked" in merged
-        ? `${importSummary(imported)} ${merged.blocked}.`
-        : importSummary(imported)
-    )
+  return (
+    <div className="flex flex-col gap-1">
+      <div
+        onKeyDownCapture={onEditorKeyDown}
+        onPasteCapture={discover.onPaste}
+        className={cn(
+          "[&>div]:bg-background",
+          asking && "[&_.cm-editor]:max-h-44!"
+        )}
+      >
+        <CodeEditor
+          value={draft}
+          onChange={onChange}
+          datasource={{ type, uid }}
+          readOnly={false}
+          ariaLabel={`${queryModeLabel(datasource)} query`}
+          onLint={onLint}
+          editorRef={editorRef}
+          {...(completionNames === undefined ? {} : { completionNames })}
+        />
+      </div>
+      {problem !== null ? <ProblemCaret problem={problem} /> : null}
+      {discover.note === null ? null : (
+        <DiscoverNote note={discover.note} onDismiss={discover.dismiss} />
+      )}
+      <UnknownFields lint={lint} completionNames={completionNames} />
+      {asking ? null : <LanguageReference />}
+    </div>
+  )
+}
+
+function BarActions({
+  shown,
+  ask,
+  languages,
+  onMode,
+  onSubmit,
+}: {
+  shown: InputMode
+  ask: Ask
+  languages: ReactNode
+  onMode: (next: InputMode) => void
+  onSubmit: () => void
+}) {
+  const { datasource, draft } = useLogsWorkspace()
+  const emptyDraft = draft.trim() === ""
+
+  function askAgain() {
+    ask.askAgain()
+    onMode("ask")
   }
 
-  function onEditorPaste(event: ClipboardEvent<HTMLDivElement>) {
-    if (!search) return
-    const text = event.clipboardData.getData("text/plain")
-    if (!isDiscoverUrl(text)) return
-    event.preventDefault()
-    event.stopPropagation()
-    importLink(text)
-  }
+  return (
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <span
+        data-slot="language"
+        className="flex items-center gap-2 empty:hidden"
+      >
+        {languages}
+      </span>
+      {shown === "ask" ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="narrow:h-11"
+          onClick={() => onMode("code")}
+        >
+          Edit as {queryModeLabel(datasource)}
+        </Button>
+      ) : ask.fromQuestion === null ? null : (
+        <AskedFrom question={ask.fromQuestion} onWriteAgain={askAgain} />
+      )}
+      <Button
+        type="button"
+        variant={shown === "ask" ? "outline" : "default"}
+        size="sm"
+        disabled={emptyDraft}
+        title={emptyDraft ? "Write a query first." : "Run query"}
+        aria-keyshortcuts="Control+Enter Meta+Enter"
+        className="narrow:h-11"
+        onClick={onSubmit}
+      >
+        Run query
+      </Button>
+    </div>
+  )
+}
 
-  function onAsk(question: string) {
-    if (search && isDiscoverUrl(question)) importLink(question)
-    else ask.ask(question)
-  }
+function useBarFocus(shown: InputMode) {
+  const { registerQueryFocus } = useLogsWorkspace()
+  const editorRef = useRef<CodeEditorHandle>(null)
+  const askFieldRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    registerQueryFocus(() => {
+      if (shown === "ask") askFieldRef.current?.focus()
+      else editorRef.current?.focusAt(Number.MAX_SAFE_INTEGER)
+    })
+  }, [shown, registerQueryFocus])
+
+  return { editorRef, askFieldRef }
+}
+
+function useLabelPick(editorRef: RefObject<CodeEditorHandle | null>) {
+  const { datasource, draft, setDraft, mode, setMode } = useLogsWorkspace()
+  const { type } = datasource
 
   function pickLabel(label: string, value: string) {
     if (mode === "ask") setMode("code", false)
     const text = matcherInsert(type, label, value)
-    if (type === "loki" && emptyDraft) {
+    if (type === "loki" && draft.trim() === "") {
       setDraft(`{${text}}`)
       return
     }
@@ -419,38 +546,47 @@ export function QueryBar({ filters }: { filters?: ReactNode }) {
     else editorRef.current.editAtCursor(insertPlan(text))
   }
 
-  function askAgain() {
-    ask.askAgain()
-    switchMode("ask")
+  return pickLabel
+}
+
+export function QueryBar({ filters }: { filters?: ReactNode }) {
+  const { datasource, draft, run, focusQuery } = useLogsWorkspace()
+  const bar = useBarMode()
+  const { shown, search, builderAvailable, agentAvailable } = bar
+  const { editorRef, askFieldRef } = useBarFocus(shown)
+  const pickLabel = useLabelPick(editorRef)
+  const [lint, setLint] = useState<LintResult | null>(null)
+  const { problem, check } = useQueryProblem(search)
+  const discover = useDiscoverImport(search)
+  const emptyDraft = draft.trim() === ""
+  const completionNames = useCompletionNames()
+
+  function switchMode(next: InputMode, remember = true) {
+    if (next === shown) return
+    bar.select(next, remember)
+    focusQuery()
+  }
+
+  const { ask, ran, onDraftChange } = useBarAsk(bar, switchMode)
+  const builderInBar = shown === "builder" && search
+  const labelsShown = shown === "builder" && datasource.type === "loki"
+  const toolbarShown = shown !== "ask" || ran
+  const editorShown = toolbarShown && !builderInBar
+
+  useInputModeShortcut(() =>
+    switchMode(nextMode(shown, agentAvailable, builderAvailable))
+  )
+
+  function submit() {
+    if (emptyDraft) return
+    ask.clearProblem()
+    if (check()) run()
   }
 
   function fixWithAsk(question: string) {
     ask.setQuestion(question)
     switchMode("ask")
   }
-
-  const unknownFields =
-    lint?.status === "ok" && lint.query === draft
-      ? lint.items.flatMap((item) => {
-          const field = unknownFieldMessage.exec(item.message)?.[1]
-          return field === undefined ? [] : [field]
-        })
-      : []
-
-  const runButton = (
-    <Button
-      type="button"
-      variant={shown === "ask" ? "outline" : "default"}
-      size="sm"
-      disabled={emptyDraft}
-      title={emptyDraft ? "Write a query first." : "Run query"}
-      aria-keyshortcuts="Control+Enter Meta+Enter"
-      className="narrow:h-11"
-      onClick={submit}
-    >
-      Run query
-    </Button>
-  )
 
   return (
     <>
@@ -459,116 +595,27 @@ export function QueryBar({ filters }: { filters?: ReactNode }) {
           {builderInBar ? <BuilderBar /> : null}
         </div>
         {shown === "ask" ? (
-          <div onPasteCapture={onEditorPaste}>
-            <AskField
-              ref={askFieldRef}
-              value={ask.question}
-              onChange={ask.setQuestion}
-              onAsk={onAsk}
-              pending={ask.asking}
-              onCancel={ask.cancel}
-            />
-          </div>
-        ) : null}
-        {shown === "ask" && ask.answer !== null ? (
-          <AskAnswer answer={ask.answer} />
+          <AskPart
+            ask={ask}
+            fieldRef={askFieldRef}
+            search={search}
+            discover={discover}
+          />
         ) : null}
         {ask.problem !== null ? <AskProblem problem={ask.problem} /> : null}
-        {labelsShown && editorShown ? (
-          <div
-            ref={labelsRef}
-            tabIndex={-1}
-            aria-label="Label browser"
-            role="region"
-            className="outline-none"
-          >
-            <LogLabelBrowser
-              datasourceUid={uid}
-              datasourceType={type}
-              onPick={pickLabel}
-            />
-          </div>
-        ) : null}
+        {labelsShown ? <LabelRegion onPick={pickLabel} /> : null}
         {editorShown ? (
-          <div className="flex flex-col gap-1">
-            <div
-              onKeyDownCapture={onEditorKeyDown}
-              onPasteCapture={onEditorPaste}
-              className={cn(
-                "[&>div]:bg-background",
-                shown === "ask" && "[&_.cm-editor]:max-h-44!"
-              )}
-            >
-              <CodeEditor
-                value={draft}
-                onChange={onDraftChange}
-                datasource={{ type, uid }}
-                readOnly={false}
-                ariaLabel={`${modeLabel} query`}
-                onLint={setLint}
-                editorRef={editorRef}
-                {...(completionNames === undefined ? {} : { completionNames })}
-              />
-            </div>
-            {problem !== null ? (
-              <div role="status" className="flex flex-col gap-0.5">
-                <pre className="m-0 font-mono text-xs text-destructive">
-                  {problem.caret}
-                </pre>
-                <p className="text-xs text-muted-foreground">
-                  Nothing ran. Checked by the KQL parser before {typeName(type)}{" "}
-                  is asked
-                </p>
-              </div>
-            ) : null}
-            {discoverNote === null ? null : (
-              <p
-                role="status"
-                className="flex items-center gap-2 text-xs text-muted-foreground"
-              >
-                {discoverNote}
-                <Button
-                  type="button"
-                  variant="link"
-                  size="xs"
-                  onClick={() => setDiscoverNote(null)}
-                >
-                  Dismiss
-                </Button>
-              </p>
-            )}
-            {unknownFields.map((field) => (
-              <UnknownField
-                key={field}
-                field={field}
-                index={datasource.index}
-                onRemove={() => {
-                  const next = withoutField(draft, field)
-                  if (next !== null) setDraft(next)
-                }}
-                removable={withoutField(draft, field) !== null}
-                replacement={
-                  withoutField(draft, field) === null
-                    ? null
-                    : equivalentField(field, completionNames ?? [])
-                }
-                onReplace={(name) => {
-                  const next = withRenamedField(draft, field, name)
-                  if (next !== null) setDraft(next)
-                }}
-              />
-            ))}
-            {shown === "ask" || reference === null ? null : (
-              <a
-                href={reference.url}
-                target="_blank"
-                rel="noreferrer"
-                className="self-start text-xs underline underline-offset-3"
-              >
-                {reference.label}
-              </a>
-            )}
-          </div>
+          <QueryEditor
+            asking={shown === "ask"}
+            problem={problem}
+            discover={discover}
+            completionNames={completionNames}
+            lint={lint}
+            onLint={setLint}
+            editorRef={editorRef}
+            onChange={onDraftChange}
+            onSubmit={submit}
+          />
         ) : null}
         <div data-slot="query-problem" className="empty:hidden">
           {problem !== null ? (
@@ -580,132 +627,25 @@ export function QueryBar({ filters }: { filters?: ReactNode }) {
             />
           ) : null}
         </div>
-        {failure !== null && problem === null ? (
-          <RunFailure
-            uid={uid}
-            search={search}
-            error={failure}
-            source={datasource.name}
-            onRetry={() => void results.refetch()}
-          />
-        ) : null}
+        {problem === null ? <RunFailure search={search} /> : null}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-2.5 empty:hidden">
         {filters}
         {toolbarShown ? (
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            <span
-              data-slot="language"
-              className="flex items-center gap-2 empty:hidden"
-            >
-              {search && !builderInBar ? (
-                <>
-                  {problem?.luceneSwitch === true ? (
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="xs"
-                      onClick={() => {
-                        const next = withForm(draft, "lucene", language)
-                        setDraft(next)
-                        run(next)
-                      }}
-                    >
-                      Switch to Lucene
-                    </Button>
-                  ) : null}
-                  <Select
-                    items={formItems}
-                    value={form}
-                    onValueChange={(next) => {
-                      if (next !== null)
-                        setDraft(withForm(draft, next, language))
-                    }}
-                  >
-                    <SelectTrigger size="sm" aria-label="Language">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false} align="end">
-                      {formItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </>
-              ) : null}
-            </span>
-            {shown !== "ask" && ask.fromQuestion !== null ? (
-              <AskedFrom question={ask.fromQuestion} onWriteAgain={askAgain} />
-            ) : null}
-            {shown === "ask" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="narrow:h-11"
-                onClick={() => switchMode("code")}
-              >
-                Edit as {modeLabel}
-              </Button>
-            ) : null}
-            {runButton}
-          </div>
+          <BarActions
+            shown={shown}
+            ask={ask}
+            languages={
+              search && !builderInBar ? (
+                <LanguagePicker problem={problem} />
+              ) : null
+            }
+            onMode={switchMode}
+            onSubmit={submit}
+          />
         ) : null}
       </div>
     </>
-  )
-}
-
-function UnknownField({
-  field,
-  index,
-  removable,
-  onRemove,
-  replacement,
-  onReplace,
-}: {
-  field: string
-  index: string | undefined
-  removable: boolean
-  onRemove: () => void
-  replacement: string | null
-  onReplace: (name: string) => void
-}) {
-  return (
-    <p className="flex flex-wrap items-center gap-2 text-xs">
-      <StatusLabel tone="warning">
-        {field} is not in the {index ?? "data view"} mapping
-      </StatusLabel>
-      {replacement === null ? null : (
-        <Button
-          type="button"
-          variant="link"
-          size="xs"
-          onClick={() => onReplace(replacement)}
-        >
-          Use {replacement}
-        </Button>
-      )}
-      {removable ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="link"
-                size="xs"
-                onClick={onRemove}
-              />
-            }
-          >
-            Remove this clause
-          </TooltipTrigger>
-          <TooltipContent>Removes every clause on {field}</TooltipContent>
-        </Tooltip>
-      ) : null}
-    </p>
   )
 }
 

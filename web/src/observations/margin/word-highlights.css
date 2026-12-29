@@ -1,0 +1,13 @@
+::highlight(commented-words),
+::highlight(commented-words-active) {
+  background-color: var(--status-warning-container);
+  text-decoration: underline 2px var(--status-warning);
+}
+
+::highlight(commented-words-active) {
+  background-color: color-mix(
+    in oklab,
+    var(--status-warning) 30%,
+    var(--status-warning-container)
+  );
+}

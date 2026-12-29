@@ -17,11 +17,11 @@ type Schemas = components["schemas"]
 export type BlockVersion = Schemas["ObservationBlockVersion"]
 
 const pageSize = 50
-const longestPage = 100
+export const longestPage = 100
 const changedText =
   "The page changed in the meantime. Check the latest changes and try again."
 
-function readHistory(
+export function readHistory(
   id: string,
   query: { limit: number; cursor?: string },
   signal?: AbortSignal
@@ -63,7 +63,11 @@ export function canReturnTo(
   return JSON.stringify(onPage.body) !== JSON.stringify(version.body)
 }
 
-function restoreBlock(blockId: string, version: number, toVersion: number) {
+export function restoreBlock(
+  blockId: string,
+  version: number,
+  toVersion: number
+) {
   return api
     .POST("/blocks/{id}/restore", {
       params: { path: { id: blockId } },

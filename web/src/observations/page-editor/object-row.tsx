@@ -17,6 +17,7 @@ import { toast } from "sonner"
 
 import type { MenuItem } from "@/dashboards/panel-menu"
 import { dashboardLink } from "@/lib/links"
+import { cn } from "@/lib/utils"
 
 import {
   BlockBody,
@@ -33,6 +34,7 @@ import {
 import { makeDashboardProblem } from "../make-dashboard-problem"
 import { takesBlockComments } from "../observation-canvas"
 import { useAddBlock, useMakeDashboard, type Block } from "../queries"
+import { isRemoval, removalClass } from "../removal-look"
 import { RequestedBlock } from "../requested-block"
 import { sectionId } from "../section-id"
 import { heightOf, isTextRow, rowIdOf, widthOf } from "./page-rows"
@@ -179,6 +181,7 @@ function ObjectRowContent({
     headers,
     highlightedBlockId,
     canComment,
+    suggestions,
     showBlock,
   } = usePageScreen()
   const title = blockTitle(block)
@@ -216,7 +219,11 @@ function ObjectRowContent({
       aria-label={title}
       tabIndex={onCanvas && block.kind !== "panel" ? 0 : -1}
       data-highlighted={highlightedBlockId === block.id ? "" : undefined}
-      className="group/block relative min-w-0 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring data-[highlighted]:bg-selection data-[highlighted]:ring-4 data-[highlighted]:ring-selection"
+      data-removal={isRemoval(suggestions.get(block.id))}
+      className={cn(
+        "group/block relative min-w-0 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-ring data-[highlighted]:bg-selection data-[highlighted]:ring-4 data-[highlighted]:ring-selection",
+        removalClass
+      )}
     >
       <RowChrome
         row={row}

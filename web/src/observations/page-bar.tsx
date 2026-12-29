@@ -159,6 +159,59 @@ function Divider() {
   return <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
 }
 
+function Bar({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <HeldDraft />
+      <div className="pointer-events-none sticky bottom-6 z-20 mt-auto flex justify-center pt-6 narrow:bottom-3">
+        <div
+          role="toolbar"
+          aria-label={label}
+          className="pointer-events-auto flex items-center gap-0.5 rounded-[14px] border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+        >
+          {children}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function AskButton({ onAsk }: { onAsk: () => void }) {
+  const narrow = useNarrow()
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className={buttonClass}
+      aria-label="Ask Observer"
+      onClick={onAsk}
+    >
+      <AtSignIcon aria-hidden="true" />
+      {narrow ? "Ask" : "Ask Observer"}
+    </Button>
+  )
+}
+
+function usePointing(): boolean {
+  useEffect(() => () => useCanvasTool.getState().setTool("select"), [])
+  return useCanvasTool((state) => state.tool !== "select")
+}
+
+export function AskBar({ onAsk }: { onAsk: () => void }) {
+  const mayAsk = useAgentInfo().data?.available === true
+  const pointing = usePointing()
+  if (pointing) {
+    return <CanvasTools permissions={{ comment: true, edit: false }} idle />
+  }
+  return mayAsk ? (
+    <Bar label="Ask about the page">
+      <AskButton onAsk={onAsk} />
+    </Bar>
+  ) : (
+    <HeldDraft />
+  )
+}
+
 export type PageBarProps = {
   observationId: string
   blocks: readonly Block[]
@@ -189,8 +242,7 @@ export function PageBar({
   const navigate = useNavigate()
   const narrow = useNarrow()
   const mayAsk = useAgentInfo().data?.available === true && canComment
-  const pointing = useCanvasTool((state) => state.tool !== "select")
-  useEffect(() => () => useCanvasTool.getState().setTool("select"), [])
+  const pointing = usePointing()
 
   if (pointing) {
     return (
@@ -212,81 +264,63 @@ export function PageBar({
     },
   ]
   return (
-    <>
-      <HeldDraft />
-      <div className="pointer-events-none sticky bottom-6 z-20 mt-auto flex justify-center pt-6 narrow:bottom-3">
-        <div
-          role="toolbar"
-          aria-label="Add to the page"
-          className="pointer-events-auto flex items-center gap-0.5 rounded-[14px] border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+    <Bar label="Add to the page">
+      {onText === undefined ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          className={buttonClass}
+          onClick={onText}
         >
-          {onText === undefined ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className={buttonClass}
-              onClick={onText}
-            >
-              <TypeIcon aria-hidden="true" />
-              <Label>Text</Label>
-            </Button>
-          )}
-          <PanelMenu
-            sources={panels}
-            freezable={blocks.filter(
-              (block) => block.kind === "panel" && block.state === "live"
-            )}
-            freezing={freezing}
-            onFreeze={onFreeze}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            className={buttonClass}
-            onClick={open("/logs")}
-          >
-            <LogsIcon aria-hidden="true" />
-            <Label>Logs</Label>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={buttonClass}
-            onClick={open("/traces")}
-          >
-            <RouteIcon aria-hidden="true" />
-            <Label>Trace</Label>
-          </Button>
+          <TypeIcon aria-hidden="true" />
+          <Label>Text</Label>
+        </Button>
+      )}
+      <PanelMenu
+        sources={panels}
+        freezable={blocks.filter(
+          (block) => block.kind === "panel" && block.state === "live"
+        )}
+        freezing={freezing}
+        onFreeze={onFreeze}
+      />
+      <Button
+        variant="ghost"
+        size="sm"
+        className={buttonClass}
+        onClick={open("/logs")}
+      >
+        <LogsIcon aria-hidden="true" />
+        <Label>Logs</Label>
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className={buttonClass}
+        onClick={open("/traces")}
+      >
+        <RouteIcon aria-hidden="true" />
+        <Label>Trace</Label>
+      </Button>
+      <Divider />
+      {lists.length === 0 || narrow ? null : (
+        <BarMenu
+          label="Lists"
+          icon={<ListIcon aria-hidden="true" />}
+          items={lists}
+        />
+      )}
+      <BarMenu
+        label="More blocks"
+        icon={<PlusIcon aria-hidden="true" />}
+        items={more}
+      />
+      {mayAsk ? (
+        <>
           <Divider />
-          {lists.length === 0 || narrow ? null : (
-            <BarMenu
-              label="Lists"
-              icon={<ListIcon aria-hidden="true" />}
-              items={lists}
-            />
-          )}
-          <BarMenu
-            label="More blocks"
-            icon={<PlusIcon aria-hidden="true" />}
-            items={more}
-          />
-          {mayAsk ? (
-            <>
-              <Divider />
-              <Button
-                variant="ghost"
-                size="sm"
-                className={buttonClass}
-                aria-label="Ask Observer"
-                onClick={onAsk}
-              >
-                <AtSignIcon aria-hidden="true" />
-                {narrow ? "Ask" : "Ask Observer"}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </div>
-    </>
+          <AskButton onAsk={onAsk} />
+        </>
+      ) : null}
+    </Bar>
   )
 }

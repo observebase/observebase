@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { PinIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { latestDashboardQuery } from "@/dashboards/queries"
 import { cn } from "@/lib/utils"
@@ -40,22 +39,6 @@ function PinMark({ pinned }: { pinned: boolean }) {
       aria-hidden="true"
       className={cn("size-4", pinned && "fill-current")}
     />
-  )
-}
-
-export function PinToggle({ dashboardId }: { dashboardId: string }) {
-  const pin = usePinDashboard(dashboardId)
-  return (
-    <Button
-      size="icon"
-      aria-pressed={pin.pinned}
-      aria-label={pin.label}
-      title={pin.label}
-      disabled={pin.disabled}
-      onClick={pin.toggle}
-    >
-      <PinMark pinned={pin.pinned} />
-    </Button>
   )
 }
 

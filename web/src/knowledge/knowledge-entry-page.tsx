@@ -180,9 +180,6 @@ function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
         title={entry.title}
         actions={
           <>
-            {entry.allowed_actions.includes("delete") ? (
-              <DeleteKnowledge entry={entry} />
-            ) : null}
             {mayEdit || entry.allowed_actions.includes("suggest") ? (
               <Button
                 variant={mayEdit ? "default" : "outline"}
@@ -190,6 +187,9 @@ function LoadedEntry({ entry }: { entry: KnowledgeEntry }) {
               >
                 {mayEdit ? "Edit" : "Suggest a change"}
               </Button>
+            ) : null}
+            {entry.allowed_actions.includes("delete") ? (
+              <DeleteKnowledge entry={entry} />
             ) : null}
           </>
         }

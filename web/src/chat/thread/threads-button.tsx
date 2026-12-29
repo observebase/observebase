@@ -1,11 +1,14 @@
 import { MessagesSquareIcon } from "lucide-react"
 
-import { announcePaneOpening } from "@/components/dock/dock-focus"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+} from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 
 import { useChat } from "../chats-queries"
-import { useThreadList } from "./thread-list-store"
+import { useThreadsToggle } from "./thread-list-store"
 
 export function ThreadsButton({
   chatId,
@@ -20,10 +23,7 @@ export function ThreadsButton({
   className?: string
   touch?: boolean
 }) {
-  const closeThread = useThreadList((state) => state.closeThread)
-  const open =
-    useThreadList((state) => state.chatId === chatId) && closeThread === null
-  const setOpenIn = useThreadList((state) => state.setOpenIn)
+  const { open, toggle } = useThreadsToggle(chatId)
   if (total === 0) return null
   return (
     <Button
@@ -33,11 +33,7 @@ export function ThreadsButton({
       className={cn("flex-none", className)}
       aria-label={`Threads, ${unresolved} not resolved`}
       aria-expanded={open}
-      onClick={() => {
-        announcePaneOpening()
-        closeThread?.()
-        setOpenIn(open ? null : chatId)
-      }}
+      onClick={toggle}
     >
       <MessagesSquareIcon
         aria-hidden="true"
@@ -72,5 +68,19 @@ export function ChatThreadsButton({
       unresolved={chat.threads.open}
       {...rest}
     />
+  )
+}
+
+export function ChatThreadsItem({ chatId }: { chatId: string }) {
+  const chat = useChat(chatId).data?.chat
+  const { open, toggle } = useThreadsToggle(chatId)
+  if (chat === undefined || chat.visibility === "shared") return null
+  if (chat.threads.total === 0) return null
+  return (
+    <DropdownMenuItem onClick={toggle}>
+      <MessagesSquareIcon aria-hidden="true" />
+      {open ? "Hide threads" : "Show threads"}
+      <DropdownMenuShortcut>{chat.threads.open}</DropdownMenuShortcut>
+    </DropdownMenuItem>
   )
 }

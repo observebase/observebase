@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { loadProblemText } from "@/api/errors"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 
+import { folderLabel } from "./folder-label"
 import { savedSearchesQuery, type SavedSearch } from "./queries"
 import { useOpenSavedSearch } from "./saved-open"
 
@@ -26,6 +27,9 @@ export function SavedSearchItems({ kind }: { kind: SavedSearch["kind"] }) {
   return items.map((saved) => (
     <DropdownMenuItem key={saved.id} onClick={() => open(saved)}>
       <span className="min-w-0 flex-1 truncate">{saved.title}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">
+        {folderLabel(saved.folder)}
+      </span>
     </DropdownMenuItem>
   ))
 }

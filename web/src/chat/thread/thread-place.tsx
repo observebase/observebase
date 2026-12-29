@@ -26,7 +26,7 @@ type PlaceLinkProps = {
   "aria-label"?: string | undefined
   title?: string | undefined
   onClick?: (() => void) | undefined
-  children: ReactNode
+  children?: ReactNode
 }
 
 export function PlaceLink({ place, to, children, ...rest }: PlaceLinkProps) {

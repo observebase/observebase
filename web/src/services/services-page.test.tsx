@@ -10,6 +10,7 @@ import {
   type Routes,
   type Sent,
 } from "@/test/web-app"
+import { pickAction } from "@/test/menus"
 
 const checkoutId = "0a1b2c3d-0000-4000-8000-0000000000a1"
 const cartId = "0a1b2c3d-0000-4000-8000-0000000000a2"
@@ -318,7 +319,7 @@ describe("Service page", () => {
         forgottenAt.push(router.state.location.pathname)
       }
     })
-    await user.click(await screen.findByRole("button", { name: "Delete" }))
+    await pickAction(user, "Delete service")
     await user.click(
       await screen.findByRole("button", { name: "Delete service" })
     )

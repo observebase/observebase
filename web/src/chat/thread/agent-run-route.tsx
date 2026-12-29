@@ -12,7 +12,8 @@ import { takesQuestions } from "@/studio/state"
 
 import { useTracePanel } from "../run-panel/use-trace-panel"
 import { useThreadPlacement } from "./thread-placement"
-import { ThreadView, type PanelToggle, type TraceOpening } from "./thread-view"
+import type { PanelToggle } from "./thread-menu"
+import { ThreadView, type TraceOpening } from "./thread-view"
 import { WakeCard } from "./wake-card"
 
 export function AgentRunRoute({

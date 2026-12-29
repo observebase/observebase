@@ -206,7 +206,7 @@ function Detail({
         ))}
       </dl>
       {query === undefined && citedId === undefined ? null : (
-        <div className="mt-1 flex items-center gap-1.5">
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {explore === null ? null : (
             <Link
               {...explore.link}

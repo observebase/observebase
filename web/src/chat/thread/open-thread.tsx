@@ -25,7 +25,8 @@ import {
 } from "./thread-list-store"
 import type { ThreadPlace } from "./thread-place"
 import type { ThreadPlacement } from "./thread-placement"
-import { ThreadView, type PanelToggle } from "./thread-view"
+import type { PanelToggle } from "./thread-menu"
+import { ThreadView } from "./thread-view"
 
 const initialWidth = 400
 

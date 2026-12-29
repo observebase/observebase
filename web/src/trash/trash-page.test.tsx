@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 import { asRole, problem, renderApp, type Routes } from "@/test/web-app"
+import { openMenu } from "@/test/menus"
 
 const dashboardId = "0a1b2c3d-0000-4000-8000-0000000000a1"
 const observationId = "0a1b2c3d-0000-4000-8000-0000000000b1"
@@ -227,9 +228,15 @@ describe("Trash page", () => {
   })
 
   it("is reachable from the sidebar and the dashboards list", async () => {
-    app("/dashboards")
-    const links = await screen.findAllByRole("link", { name: "Trash" })
-    expect(links.length).toBeGreaterThanOrEqual(2)
-    for (const link of links) expect(link).toHaveAttribute("href", "/trash")
+    const { user } = app("/dashboards")
+    expect(await screen.findByRole("link", { name: "Trash" })).toHaveAttribute(
+      "href",
+      "/trash"
+    )
+    await openMenu(user)
+    expect(screen.getByRole("menuitem", { name: "Trash" })).toHaveAttribute(
+      "href",
+      "/trash"
+    )
   })
 })

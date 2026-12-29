@@ -29,6 +29,7 @@ import {
   routes,
   sharedRoutes,
 } from "@/test/thread-fixtures"
+import { pickAction } from "@/test/menus"
 
 import { ActivityCard } from "./activity-card"
 import {
@@ -404,11 +405,9 @@ describe("ActivityCard", () => {
       })
       await user.type(reply, "Hold the release")
       const { href } = router.state.location
-      await user.click(
-        within(pane).getByRole("button", { name: "Open in same pane" })
-      )
-      const split = screen.getByRole("button", { name: "Open in split pane" })
-      expect(split).toHaveFocus()
+      await pickAction(user, "Open in same pane", "Thread menu", pane)
+      const menu = screen.getByRole("button", { name: "Thread menu" })
+      await waitFor(() => expect(menu).toHaveFocus())
       expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
       expect(screen.queryByRole("button", { name: "Close thread" })).toBeNull()
       expect(
@@ -417,10 +416,12 @@ describe("ActivityCard", () => {
       expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(
         "Hold the release"
       )
-      await user.click(split)
-      expect(
-        screen.getByRole("button", { name: "Open in same pane" })
-      ).toHaveFocus()
+      await pickAction(user, "Open in split pane", "Thread menu")
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Thread menu" })
+        ).toHaveFocus()
+      )
       expect(
         await screen.findByRole("list", { name: "Discussion" })
       ).toBeVisible()

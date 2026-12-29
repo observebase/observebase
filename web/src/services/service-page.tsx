@@ -7,10 +7,12 @@ import { ApiError, loadProblemText } from "@/api/errors"
 import { serviceKeys } from "@/api/keys"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { LoadProblem } from "@/components/load-problem"
+import { MoreActions } from "@/components/more-actions"
 import { PageHeader } from "@/components/page-header"
 import { Pager } from "@/components/pager"
 import { RelativeTime } from "@/components/relative-time"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useButtonPaging } from "@/components/use-button-paging"
 import { useDatasourceName } from "@/datasources/queries"
@@ -96,7 +98,7 @@ function LoadedService({ service }: { service: ServiceDetail }) {
   const queryClient = useQueryClient()
   const datasourceName = useDatasourceName()
   const editButton = useRef<HTMLButtonElement>(null)
-  const deleteButton = useRef<HTMLButtonElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
   const neighbours = useMemo(
     () => neighbourColumns(datasourceName),
@@ -118,14 +120,15 @@ function LoadedService({ service }: { service: ServiceDetail }) {
                 <PencilIcon aria-hidden="true" />
                 Edit
               </Button>
-              <Button
-                ref={deleteButton}
-                variant="destructive"
-                onClick={() => setDialog("delete")}
-              >
-                <Trash2Icon aria-hidden="true" />
-                Delete
-              </Button>
+              <MoreActions ref={moreButton}>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setDialog("delete")}
+                >
+                  <Trash2Icon aria-hidden="true" />
+                  Delete service
+                </DropdownMenuItem>
+              </MoreActions>
             </>
           ) : null
         }
@@ -195,7 +198,7 @@ function LoadedService({ service }: { service: ServiceDetail }) {
               })
             )
           }
-          finalFocus={deleteButton}
+          finalFocus={moreButton}
         />
       ) : null}
     </>

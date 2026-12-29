@@ -92,8 +92,8 @@ describe("remeasured", () => {
 })
 
 describe("the menu order", () => {
-  it("moves the pin first and the proposals last", () => {
-    expect(menuOrder).toEqual(["pin", "share", "proposals"])
+  it("moves Share first and the proposals last", () => {
+    expect(menuOrder).toEqual(["share", "proposals"])
   })
 
   it("never offers the time range, refresh, More, Activity or the bell", () => {
@@ -104,13 +104,13 @@ describe("the menu order", () => {
 
   it("orders the tools a row has by the menu order, not the row's order", () => {
     expect(
-      inMenuOrder(["time", "share", "activity", "proposals", "pin", "more"])
-    ).toEqual(["pin", "share", "proposals"])
+      inMenuOrder(["time", "proposals", "activity", "share", "more"])
+    ).toEqual(["share", "proposals"])
   })
 })
 
 describe("stepAt", () => {
-  const movable = inMenuOrder(["pin", "share", "proposals"])
+  const movable = inMenuOrder(["share", "proposals"])
   const title = { hideViews: false, collapseCrumbs: false, shortVersion: false }
 
   it("gives way in the title first: the views, then the crumbs, then the version", () => {
@@ -143,19 +143,18 @@ describe("stepAt", () => {
   })
 
   it("moves one more tool at each step after the icons, in the menu order", () => {
-    expect(stepAt(6, movable).moved).toEqual(["pin"])
-    expect(stepAt(7, movable).moved).toEqual(["pin", "share"])
-    expect(stepAt(8, movable)).toMatchObject({
+    expect(stepAt(6, movable).moved).toEqual(["share"])
+    expect(stepAt(7, movable)).toMatchObject({
       shortVersion: true,
       fit: "tight",
-      moved: ["pin", "share", "proposals"],
+      moved: ["share", "proposals"],
     })
   })
 
   it("has a step for every title step, every label step and every tool that can move", () => {
-    expect(stepCount(movable)).toBe(9)
+    expect(stepCount(movable)).toBe(8)
     expect(stepCount([])).toBe(6)
-    expect(stepAt(12, movable).moved).toEqual(["pin", "share", "proposals"])
+    expect(stepAt(12, movable).moved).toEqual(["share", "proposals"])
     expect(stepAt(-1, movable)).toEqual({ ...title, fit: "roomy", moved: [] })
   })
 })

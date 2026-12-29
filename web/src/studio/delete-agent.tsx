@@ -1,6 +1,4 @@
-import { useRef, useState, type RefObject } from "react"
-import { useNavigate } from "@tanstack/react-router"
-import { EllipsisIcon } from "lucide-react"
+import { useState, type RefObject } from "react"
 import { toast } from "sonner"
 
 import { problemText } from "@/api/errors"
@@ -15,13 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 
 import {
   customAgentProblems,
@@ -100,49 +91,5 @@ export function DeleteAgentDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
-}
-
-export function DeleteAgentMenu({
-  agent,
-}: {
-  agent: Pick<CustomAgent, "id" | "name">
-}) {
-  const navigate = useNavigate()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [deleting, setDeleting] = useState(false)
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              ref={trigger}
-              variant="outline"
-              size="icon"
-              aria-label="More"
-              title="More"
-            />
-          }
-        >
-          <EllipsisIcon aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40">
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => setDeleting(true)}
-          >
-            Delete agent
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <DeleteAgentDialog
-        agent={agent}
-        open={deleting}
-        onOpenChange={setDeleting}
-        returnFocus={trigger}
-        onDeleted={() => void navigate({ to: "/agents" })}
-      />
-    </>
   )
 }

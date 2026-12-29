@@ -19,6 +19,7 @@ import {
   renderSignedIn,
   respond,
 } from "@/test/signed-in"
+import { openMenu, pickAction } from "@/test/menus"
 
 import { blockTitle } from "./block-rows"
 import { ObservationPage } from "./observation-page"
@@ -405,7 +406,7 @@ describe("ObservationPage", () => {
     expect(
       screen.queryByRole("button", { name: "Checkout slowed down" })
     ).toBeNull()
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Resolve" })).toBeNull()
   })
 
   it("resolves with a one-line summary", async () => {
@@ -658,7 +659,7 @@ describe("ObservationPage", () => {
       value: { writeText },
       configurable: true,
     })
-    await user.click(await screen.findByRole("button", { name: "Share" }))
+    await pickAction(user, "Copy link")
     expect(await screen.findByText("Link copied")).toBeInTheDocument()
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/o/o1`)
   })
@@ -799,21 +800,19 @@ const heldThread = {
 }
 
 describe("the page header", () => {
-  it("holds the discussion, the history, Resolve, Share and More", async () => {
+  it("holds the discussion, Resolve and a menu with the history and the link", async () => {
     fakeApi(routes())
-    await renderSignedIn(page(), { url: "/o/o1" })
+    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
     const toolbar = await screen.findByRole("toolbar", { name: "Page actions" })
-    for (const name of [
-      "Discussion",
-      "Version history",
-      "Resolve",
-      "Share",
-      "More actions",
-    ]) {
+    for (const name of ["Discussion", "Resolve", "More actions"]) {
       expect(await within(toolbar).findByRole("button", { name })).toBeVisible()
     }
     expect(await within(toolbar).findByText("Saved")).toBeVisible()
     expect(screen.getByText("Open")).toBeVisible()
+    await openMenu(user)
+    for (const name of ["Version history", "Copy link"]) {
+      expect(screen.getByRole("menuitem", { name })).toBeVisible()
+    }
   })
 
   it("moves the RCA entry into the More menu", async () => {
@@ -911,13 +910,13 @@ describe("block threads on the observation page", () => {
     expect(line).toHaveAttribute("aria-current", "true")
     expect(await blockOnPage("b1")).toBeVisible()
 
-    await user.click(screen.getByRole("button", { name: "Open in same pane" }))
-    const split = screen.getByRole("button", { name: "Open in split pane" })
-    expect(split).toHaveFocus()
+    await pickAction(user, "Open in same pane", "Thread menu")
+    const menu = screen.getByRole("button", { name: "Thread menu" })
+    await waitFor(() => expect(menu).toHaveFocus())
     expect(screen.queryByRole("list", { name: "Discussion" })).toBeNull()
     expect(await blockOnPage("b1")).toBeVisible()
 
-    await user.click(split)
+    await pickAction(user, "Open in split pane", "Thread menu")
     expect(
       await screen.findByRole("list", { name: "Discussion" })
     ).toBeVisible()

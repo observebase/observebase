@@ -11,11 +11,9 @@ import {
 export function SummaryLine({
   summary,
   job,
-  showsTime,
 }: {
   summary: HealthSummary | null
   job: HealthJob
-  showsTime: boolean
 }) {
   const runProblem = lastRunProblem(job)
   return (
@@ -32,7 +30,7 @@ export function SummaryLine({
         {runProblem === null ? null : (
           <StatusLabel tone={runProblem.tone}>{runProblem.label}</StatusLabel>
         )}
-        {!showsTime ? null : job.running ? (
+        {job.running ? (
           <StatusLabel tone="running">Checking now</StatusLabel>
         ) : job.last_finished_at == null ? (
           <span>No check has finished yet</span>

@@ -78,7 +78,7 @@ function Frame({
 }) {
   if (size === "page") {
     return (
-      <div className="flex min-h-full flex-col items-center">
+      <div className="flex min-h-full w-full grow flex-col items-center">
         {list}
         {dock === null ? null : <ComposerDock>{dock}</ComposerDock>}
       </div>

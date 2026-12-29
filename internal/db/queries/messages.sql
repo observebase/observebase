@@ -34,10 +34,10 @@ SELECT conversation_id FROM messages WHERE id = @thread_id AND thread_id IS NULL
 
 -- name: InsertThreadMessage :one
 INSERT INTO messages (id, conversation_id, thread_id, reply_to_id, kind, state, author_kind, author_id, author_name, author_email, origin, origin_client,
-  body, refs, dashboard_id, dashboard_version, client_id, created_at)
+  body, refs, dashboard_id, dashboard_version, client_id, created_at, run_id)
 VALUES (@id::uuid, @conversation_id::uuid, sqlc.narg('thread_id')::uuid, sqlc.narg('reply_to_id')::uuid, 'message', 'sent', @author_kind::text, @author_id::uuid,
   @author_name::text, sqlc.narg('author_email')::text, sqlc.narg('origin')::text, sqlc.narg('origin_client')::text, @body::text, @refs::jsonb,
-  sqlc.narg('dashboard_id')::uuid, sqlc.narg('dashboard_version')::integer, sqlc.narg('client_id')::text, @created_at::timestamptz)
+  sqlc.narg('dashboard_id')::uuid, sqlc.narg('dashboard_version')::integer, sqlc.narg('client_id')::text, @created_at::timestamptz, sqlc.narg('run_id')::uuid)
 ON CONFLICT ON CONSTRAINT messages_client_key DO NOTHING
 RETURNING created_at;
 

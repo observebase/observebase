@@ -645,3 +645,17 @@ func TestTheThreadLayerShowsTheAnswerOfARunMessageCutAndNotOneKeptWithAdmins(t *
 		t.Errorf("thread = %+v, %v, want the run message as written", thread, err)
 	}
 }
+
+func TestALongQuestionIsCutBeforeTheAnswerAPersonGave(t *testing.T) {
+	const answer = "\n\nAda answered on 27 December 2026 at 10:20 UTC:\n> eu-west"
+	got := cutKeepingAnswer(strings.Repeat("q", 500)+"\n\n- an option"+answer, 200)
+	if len(got) > 200 || !strings.HasPrefix(got, "qqq") || !strings.HasSuffix(got, answer) {
+		t.Errorf("cut = %q", got)
+	}
+	if got := cutKeepingAnswer(strings.Repeat("q", 50)+answer+strings.Repeat("w", 500), 200); len(got) > 200 || !strings.HasPrefix(got, "Ada answered") {
+		t.Errorf("a long answer is cut to %q", got)
+	}
+	if long := strings.Repeat("q", 100) + "\n\n" + strings.Repeat("r", 300); cutKeepingAnswer(long, 200) != objects.Cut(long, 200) {
+		t.Error("a body without an answer is cut in another way")
+	}
+}

@@ -9,10 +9,12 @@ import { chatMessage, chatMessages } from "@/test/chat-messages"
 import { envelopeFixture } from "@/test/fake-server"
 import { must } from "@/test/must"
 import { pageOf } from "@/test/paged"
+import { observerActor, runQuestion } from "@/test/run-question"
 import { editor, fakeApi, renderSignedIn } from "@/test/signed-in"
 import type { ObservebaseRequest } from "@/observebase/queries"
 
 import { ChatPage } from "./chat-page"
+import type { ChatMessage } from "./chat-messages"
 import type { Chat } from "./chats-queries"
 import { DashboardChat } from "./dashboard-chat"
 
@@ -178,6 +180,136 @@ describe.each(places)("The conversation on $name", (place) => {
     await waitFor(() =>
       expect(api.sent("POST", "/runs/r1/cancel")).toHaveLength(1)
     )
+  })
+
+  function asking(question = runQuestion(), after: ChatMessage[] = []) {
+    const waits = question.state === "open"
+    const state = waits ? "input_required" : "running"
+    const run = runOf(place, { state, question })
+    const ofRun = { id: "r1", kind: "ask", state }
+    return [
+      run,
+      {
+        "GET /chats/c1/messages": chatMessages(
+          [
+            chatMessage({ id: "m1", run: ofRun }),
+            chatMessage({
+              id: "m2",
+              body: "Which one should I look into first?",
+              actor: { ...observerActor, label: place.answeredBy },
+              run: ofRun,
+              question,
+            }),
+            ...after,
+          ].reverse()
+        ),
+        "POST /chats/c1/messages": fixture(componentSchemas.ChatPosted, {
+          chat_id: "c1",
+          message_id: "m3",
+          thread_id: null,
+          to: "agent",
+        }),
+      },
+    ] as const
+  }
+
+  it("shows the question of the run once, under a run that is paused", async () => {
+    const [run, routes] = asking()
+    serve(place, run, {}, routes)
+    await renderSignedIn(place.ui)
+    const card = await screen.findByRole("group", {
+      name: `${place.answeredBy} asks Waiting on you`,
+    })
+    expect(card).toHaveTextContent("Which one should I look into first?")
+    const paused = await screen.findByText("Paused after 40 s · 1 step")
+    expect(
+      paused.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(screen.queryByText(/Reading checkout error logs/)).toBeNull()
+  })
+
+  it("takes a typed message as the answer, and says so", async () => {
+    const [run, routes] = asking()
+    const api = serve(place, run, {}, routes)
+    const { user } = await renderSignedIn(place.ui)
+    const box = await screen.findByPlaceholderText(
+      "Choose above, or type your answer"
+    )
+    expect(
+      screen.getByText(`Your reply answers ${place.answeredBy}'s question.`)
+    ).toBeVisible()
+    await user.type(box, "the cart{Enter}")
+    await waitFor(() =>
+      expect(api.sent("POST", "/chats/c1/messages")[0]?.body).toMatchObject({
+        body: "the cart",
+      })
+    )
+    expect(api.sent("POST", "/runs")).toHaveLength(0)
+    expect(api.sent("PUT", "/chats/c1/queued-turn")).toHaveLength(0)
+  })
+
+  it("goes on under the message that answered", async () => {
+    const [run, routes] = asking(
+      runQuestion({ state: "answered", reply: "the cart" }),
+      [chatMessage({ id: "m3", body: "the cart", run: null })]
+    )
+    serve(place, run, {}, routes)
+    await renderSignedIn(place.ui)
+    const live = await screen.findByText(/Reading checkout error logs/)
+    const typed = must(document.querySelector("[data-request=m3]") ?? undefined)
+    expect(
+      typed.compareDocumentPosition(live) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      screen.queryByPlaceholderText("Choose above, or type your answer")
+    ).toBeNull()
+  })
+
+  it("shows the question of a thread under its line and leaves the box free", async () => {
+    const question = runQuestion()
+    const run = { id: "r1", state: "input_required", result_kind: "none" }
+    const api = serve(
+      place,
+      null,
+      {},
+      {
+        "GET /runs/r1": {
+          request: runOf(place, { state: "input_required", question }),
+        },
+        "GET /chats/c1/messages": chatMessages([
+          chatMessage({
+            thread: fixture(componentSchemas.ChatMessageThread, {
+              replies: 1,
+              last_reply_at: null,
+              resolved_at: null,
+              queued_turn: null,
+              question: {
+                agent: { kind: "builtin", id: "o1", name: "Observer" },
+                text: "Which one should I look into first?",
+              },
+              digest: fixture(componentSchemas.ThreadDigest, {
+                v: 1,
+                root: "Card gateway",
+                run,
+              }),
+            }),
+          }),
+        ]),
+      }
+    )
+    const { user } = await renderSignedIn(place.ui)
+    expect(
+      await screen.findByRole("group", {
+        name: "Card gateway Waiting on you",
+      })
+    ).toBeVisible()
+    expect(screen.queryByText(/Your reply answers/)).toBeNull()
+    await user.type(
+      await screen.findByRole("textbox", { name: /^(?!Type)/ }),
+      "And the cart?{Enter}"
+    )
+    await waitFor(() => expect(api.sent("POST", "/runs")).toHaveLength(1))
+    expect(api.sent("POST", "/chats/c1/messages")).toHaveLength(0)
   })
 
   it("shows a second message that waits for the run", async () => {

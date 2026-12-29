@@ -4,6 +4,7 @@ import type { components } from "@/api/schema.gen"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { chatMessage } from "@/test/chat-messages"
+import { runQuestion } from "@/test/run-question"
 
 import {
   bodyParts,
@@ -13,6 +14,7 @@ import {
   durationText,
   isOwnMessage,
   awaitsAnswer,
+  liveRuns,
   messageKind,
   outcomeWord,
   repliesText,
@@ -341,6 +343,30 @@ describe("awaitsAnswer", () => {
       }),
     })
     expect(awaitsAnswer(thread)).toBe(false)
+  })
+})
+
+describe("liveRuns", () => {
+  const run = { id: "r1", kind: "ask", state: "running" }
+  const start = chatMessage({ id: "m1", run })
+
+  it("shows a run once, under the message that started it", () => {
+    expect([...liveRuns([start])]).toEqual([["m1", "r1"]])
+    const asked = chatMessage({ id: "m2", run, question: runQuestion() })
+    expect([...liveRuns([start, asked])]).toEqual([["m1", "r1"]])
+  })
+
+  it("goes on after the question once that is answered", () => {
+    const answered = chatMessage({
+      id: "m2",
+      run,
+      question: runQuestion({ state: "answered" }),
+    })
+    expect([...liveRuns([start, answered])]).toEqual([["m2", "r1"]])
+  })
+
+  it("leaves out a run that has its own card", () => {
+    expect([...liveRuns([start], "r1")]).toEqual([])
   })
 })
 

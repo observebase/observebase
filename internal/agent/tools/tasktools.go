@@ -55,7 +55,7 @@ func (t Tool) InTask(run Run) bool {
 	if t.Name == nameListMoreTools {
 		return run.Task != route.Full
 	}
-	if !run.narrowed() || t.ChangesKind {
+	if !run.narrowed() || t.ChangesKind || t.AsksPerson {
 		return true
 	}
 	if run.Task == route.Search && t.Name == nameSaveAnswer {

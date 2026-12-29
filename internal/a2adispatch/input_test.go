@@ -261,7 +261,10 @@ func TestTheSameQuestionOfTheSameClaimIsPostedOnce(t *testing.T) {
 	held := w.state(run.ID)
 	runs := conversations.NewRuns()
 	for range 2 {
-		err := w.d.InTx(t.Context(), func(q *dbsqlc.Queries) error { return runs.AgentAsked(t.Context(), q, held, question) })
+		err := w.d.InTx(t.Context(), func(q *dbsqlc.Queries) error {
+			_, err := runs.AgentAsked(t.Context(), q, held, question)
+			return err
+		})
 		if err != nil {
 			t.Fatal(err)
 		}

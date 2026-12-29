@@ -158,6 +158,7 @@ func factsOf(row Run, build buildState, by auth.Principal, mayStart, mayEdit boo
 	f.failure = FailureCode(row.FailureCode.String)
 	f.inChat = row.ChatID.Valid
 	f.system = row.RunOrigin == runOriginSystem
+	f.outsideWait = waitsOutside(row.State, row.AssignedKind)
 	return f
 }
 
@@ -385,6 +386,9 @@ func (s *Service) Conclude(ctx context.Context, id pgtype.UUID, by auth.Principa
 			return err
 		}
 		if concluding, err = LoadRun(ctx, q, asked); err != nil {
+			return err
+		}
+		if concluding, err = withdrawToConclude(ctx, q, concluding); err != nil {
 			return err
 		}
 		return recordRunChange(ctx, q, asked, "run.conclude")

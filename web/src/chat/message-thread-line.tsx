@@ -1,8 +1,10 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { useNow } from "@/components/relative-time"
 import { observebaseRequestQuery } from "@/observebase/queries"
 import { useRunEvents } from "@/observebase/use-run-events"
+import { QuestionSlot } from "@/question/question-slot"
 
 import { ApplyProposal } from "./apply-proposal"
 import type { ChatMessage } from "./chat-messages"
@@ -38,6 +40,17 @@ export function MessageThreadLine({
     retry: false,
   }).data
   useRunEvents(request)
+  const [askedId, setAskedId] = useState<string | null>(null)
+  const asked = request?.question ?? null
+  if (
+    thread !== null &&
+    thread.question !== null &&
+    asked?.state === "open" &&
+    asked.can_answer &&
+    asked.id !== askedId
+  ) {
+    setAskedId(asked.id)
+  }
   if (thread === null) return null
   const state = threadLineState(thread)
   const title = digestTitle(message, rootRequest)
@@ -66,6 +79,13 @@ export function MessageThreadLine({
         runId={runId === "" ? null : runId}
         note={thread.question?.text ?? replies}
       />
+      {open || asked === null || asked.id !== askedId ? null : (
+        <QuestionSlot
+          question={asked}
+          agent={request?.scope?.custom_agent?.name ?? "Observer"}
+          thread={title}
+        />
+      )}
       {proposalId === null && request === undefined ? null : (
         <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
           {proposalId === null ? null : (

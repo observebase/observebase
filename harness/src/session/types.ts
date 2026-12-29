@@ -103,6 +103,8 @@ export type TurnAnswer = { turn: Turn; attempts: number }
 export interface Session {
   next(results: ToolResult[] | undefined, io: TurnIO): Promise<TurnAnswer>
   compact(c: Compaction): Promise<void>
+  save(): unknown
+  restore(state: unknown): ToolCall | undefined
 }
 
 export type SessionFactory = (

@@ -11,6 +11,7 @@ import type {
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { problem, serveApi, type Routes } from "@/test/api-routes"
 import { renderAuthed } from "@/test/authed-render"
+import { observerActor, runQuestion } from "@/test/run-question"
 
 import { Discussion, DiscussionFeed } from "./discussion"
 import {
@@ -249,14 +250,18 @@ describe("discussion model", () => {
 })
 
 describe("Discussion", () => {
-  function serveThreads(pages: {
-    threads: Thread[]
-    messages: Message[]
-    can_comment: boolean
-  }) {
+  function serveThreads(
+    pages: {
+      threads: Thread[]
+      messages: Message[]
+      can_comment: boolean
+    },
+    routes: Routes = {}
+  ) {
     return serveApi({
       "GET /threads": { ...pages, next_cursor: null },
       "GET /mentionables": { users: [], agents: [] },
+      ...routes,
     })
   }
 
@@ -341,6 +346,50 @@ describe("Discussion", () => {
     expect(
       screen.getByRole("combobox", { name: "Write on" })
     ).toHaveTextContent("On the whole page")
+  })
+
+  it("shows a question of the agent as a card, and its run once", async () => {
+    const question = runQuestion()
+    serveThreads(
+      {
+        threads: [thread({ id: "m1" })],
+        messages: [
+          message({
+            id: "m1",
+            thread_id: "m1",
+            body: "Why is checkout slow?",
+            run: { id: "r1", status: "running", assigned_kind: "builtin" },
+          }),
+          message({
+            id: "m2",
+            thread_id: "m1",
+            body: "The body of the question",
+            actor: observerActor,
+            question,
+          }),
+        ],
+        can_comment: true,
+      },
+      {
+        "GET /runs/r1": {
+          request: fixture(componentSchemas.AgentRequest, {
+            id: "r1",
+            state: "input_required",
+            status: "running",
+            started_at: "2026-11-25T14:00:00Z",
+            requested_by: { kind: "user", id: "u2", name: "Grace" },
+            steps: [],
+            question,
+          }),
+        },
+      }
+    )
+    renderAuthed(<DiscussionFeed target={target} emptyText="Nothing yet" />)
+    expect(
+      await screen.findByRole("group", { name: "Observer asks Waiting on you" })
+    ).toBeVisible()
+    expect(await screen.findAllByText(/^Paused after 40 s/)).toHaveLength(1)
+    expect(screen.queryByText("The body of the question")).toBeNull()
   })
 
   describe("block threads", () => {

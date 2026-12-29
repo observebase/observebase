@@ -70,6 +70,10 @@ const texts: Record<string, FailureText> = {
     meaning: "The run was canceled.",
     next: "Save what was built, continue it, or try again.",
   },
+  question_unanswered: {
+    meaning: "Nobody answered the agent's question in 7 days.",
+    next: "Ask again.",
+  },
   requester_forbidden: {
     meaning: "You no longer have access to this dashboard.",
     next: "Ask an admin for Edit access.",

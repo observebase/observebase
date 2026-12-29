@@ -208,6 +208,12 @@ func (w *Worker) message(ctx context.Context, row dbsqlc.ClaimNotificationRow, b
 			return message{}, errors.New("the alerts of a notification are gone")
 		}
 		return alertMessage(alerts, len(row.AlertIds), base), nil
+	case KindQuestion:
+		asked, err := w.DB.Queries().GetNotifiedQuestion(ctx, row.QuestionID)
+		if err != nil {
+			return message{}, err
+		}
+		return questionMessage(asked, base), nil
 	}
 	return message{}, fmt.Errorf("no message for notification kind %q", row.Kind)
 }

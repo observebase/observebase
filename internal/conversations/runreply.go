@@ -24,7 +24,8 @@ const (
 	replyFinished        = "The run finished."
 	replyDrafted         = "Changed, not saved"
 	replyAnswered        = "Answered."
-	replySearched        = "Here are the matching lines."
+	replyFound           = "Here is what matched."
+	replyNothingFound    = "Nothing matched."
 	replyRestricted      = "The run ended. Its answer read data only Admins can query, such as the audit trail, and users who are not Admins read this thread, so it is not shown here; only whoever asked and Admins read it, in the run."
 	replyAgentFailed     = "the agent reported that it could not finish"
 	replyFailedUnstated  = "the run did not finish"
@@ -132,7 +133,14 @@ func replyBody(ctx context.Context, q *dbsqlc.Queries, run revisions.Run) (strin
 func succeededBody(ctx context.Context, q *dbsqlc.Queries, run revisions.Run) (string, error) {
 	switch {
 	case run.RunKind == revisions.KindSearch:
-		return replySearched, nil
+		found, err := q.RunFoundRows(ctx, run.ID)
+		if err != nil {
+			return "", fmt.Errorf("read what the search found: %w", err)
+		}
+		if !found {
+			return replyNothingFound, nil
+		}
+		return replyFound, nil
 	case run.ResultVersion.Valid:
 		return savedVersionBody(ctx, q, run)
 	case run.ResultKind == string(revisions.ResultProposal):

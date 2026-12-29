@@ -85,6 +85,34 @@ func TestAMentionRunPostsOneServerWrittenReplyThatSaysHowItEnded(t *testing.T) {
 	}
 }
 
+func TestASearchsReplySaysWhetherAnythingMatched(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, true)
+	ed := w.user(t, "ed", auth.RoleEditor)
+	board := w.dashboard(t, ed, w.general, "Checkout")
+
+	for _, tc := range []struct{ name, snapshot, want string }{
+		{"empty logs", `{"histogram": [{"at": "2026-12-01T00:00:00Z", "count": 0}], "patterns": [], "lines": []}`, "Nothing matched."},
+		{"counted logs", `{"histogram": [{"at": "2026-12-01T00:00:00Z", "count": 3}], "patterns": [], "lines": []}`, "Here is what matched."},
+		{"no traces", `{"traces": []}`, "Nothing matched."},
+		{"traces", `{"traces": [{"id": "t1"}]}`, "Here is what matched."},
+		{"series", `{"series": [{"name": "up", "points": []}]}`, "Here is what matched."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			thread, run := w.asked(t, "ed", board, "@observer "+tc.name)
+			w.exec(t, `UPDATE runs SET kind = 'search', state = 'succeeded', finished_at = now() WHERE id = $1`, run)
+			w.exec(t, `INSERT INTO run_outputs (workspace_id, run_id, seq, kind, body)
+				SELECT workspace_id, id, 1, 'result', jsonb_build_object('snapshot', $2::jsonb) FROM runs WHERE id = $1`, run, tc.snapshot)
+
+			w.ended(t, run)
+
+			if got := w.text(t, `SELECT m.body FROM messages m WHERE m.thread_id = $1 AND m.run_id = $2 AND m.kind = 'run'`, thread, run); got != tc.want {
+				t.Errorf("reply = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestASavedVersionsReplySaysWhatTheVersionHolds(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true)

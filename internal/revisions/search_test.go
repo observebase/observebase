@@ -1,6 +1,7 @@
 package revisions
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -40,6 +41,22 @@ func TestASearchRunWithoutACardFails(t *testing.T) {
 	ended, err := w.svc.End(t.Context(), held.Row, Ending{})
 	if err != nil || ended.State != "failed" || ended.FailureCode.String != string(FailureNoFinding) {
 		t.Errorf("a search without a card ended %s %s, %v", ended.State, ended.FailureCode.String, err)
+	}
+}
+
+func TestAFailedSearchTriedAgainIsStillASearch(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	id := w.start(ada, map[string]any{"prompt": "show me the timeout lines", "kind": "search"})["id"].(string)
+	held := w.claim(builtin)
+	if _, err := w.svc.End(t.Context(), held.Row, Ending{}); err != nil {
+		t.Fatal(err)
+	}
+	w.want(ada, http.MethodPost, "/runs/"+id+"/retry", nil, http.StatusAccepted)
+	again := w.claim(builtin)
+	if again.Row.RunKind != KindSearch || again.Row.ChatID != held.Row.ChatID {
+		t.Errorf("tried again as %s in chat %s, want a search in chat %s", again.Row.RunKind, again.Row.ChatID, held.Row.ChatID)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 
 const (
 	noTraceIDColumn = "the query returned no TraceId column; select the trace id as TraceId"
+	noLogTimeColumn = "the query returned no time column, so its rows are not log lines; select the time and the text of each line, or save figures as a metrics card"
 	noSearchSource  = "%s cannot be searched; its %s datasource must page its rows"
 
 	traceReadSize = datasource.MinPageSize
@@ -84,7 +86,11 @@ func (r *Registry) metricsCard(ctx context.Context, inst datasource.Instance, qu
 	for i, s := range shown {
 		snapshot.Series[i] = runresults.Series{Name: s.name, Labels: s.labels, Points: thinned(s.points, runresults.MaxPoints)}
 	}
-	counts := plural(len(series), "series", "series") + " · " + plural(points, "point", "points")
+	counts := plural(len(series), "series", "series")
+	if len(shown) < len(series) {
+		counts += fmt.Sprintf(", highest %d drawn", len(shown))
+	}
+	counts += " · " + plural(points, "point", "points")
 	return cardRead{snapshot: snapshot, counts: counts}, Result{}, true, nil
 }
 
@@ -148,29 +154,33 @@ type logRow struct {
 	text string
 }
 
-func logRowsOf(frames []datasource.Frame) []logRow {
+func logFields(f datasource.Frame) (timeField, bodyField int) {
+	timeField = slices.IndexFunc(f.Fields, func(field datasource.Field) bool { return field.Type == datasource.FieldTime })
+	bodyField = slices.IndexFunc(f.Fields, func(field datasource.Field) bool {
+		return field.Type == datasource.FieldString && slices.Contains([]string{"body", "line", "message", "msg", "log"}, strings.ToLower(field.Name))
+	})
+	if bodyField < 0 {
+		bodyField = slices.IndexFunc(f.Fields, func(field datasource.Field) bool {
+			return field.Type == datasource.FieldString && field.Name != datasource.TimeNsFieldName
+		})
+	}
+	return timeField, bodyField
+}
+
+func logRowsOf(frames []datasource.Frame) ([]logRow, bool) {
 	var rows []logRow
 	for _, f := range frames {
-		timeField, bodyField := -1, -1
-		for i, field := range f.Fields {
-			switch {
-			case timeField < 0 && field.Type == datasource.FieldTime:
-				timeField = i
-			case bodyField < 0 && field.Type == datasource.FieldString && slices.Contains([]string{"body", "line", "message", "msg", "log"}, strings.ToLower(field.Name)):
-				bodyField = i
-			}
-		}
-		if bodyField < 0 {
-			bodyField = slices.IndexFunc(f.Fields, func(field datasource.Field) bool {
-				return field.Type == datasource.FieldString && field.Name != datasource.TimeNsFieldName
-			})
-		}
+		timeField, bodyField := logFields(f)
 		for row := range f.Rows() {
 			var line logRow
-			if ns, ok := datasource.TimeNsOf(f, row); ok {
+			ns, hasNs := datasource.TimeNsOf(f, row)
+			switch {
+			case hasNs:
 				line.at = time.Unix(0, ns).UTC()
-			} else if timeField >= 0 {
+			case timeField >= 0:
 				line.at, _ = cardTime(f.Fields[timeField].Values[row])
+			default:
+				return nil, false
 			}
 			if bodyField >= 0 {
 				line.text, _ = f.Fields[bodyField].Values[row].(string)
@@ -178,7 +188,7 @@ func logRowsOf(frames []datasource.Frame) []logRow {
 			rows = append(rows, line)
 		}
 	}
-	return rows
+	return rows, true
 }
 
 func (r *Registry) pageOf(ctx context.Context, inst datasource.Instance, query string, rng datasource.TimeRange, size int, user datasource.QueryUser) (queryproxy.PageResult, error) {
@@ -196,7 +206,10 @@ func (r *Registry) logsCard(ctx context.Context, inst datasource.Instance, query
 	if err != nil {
 		return cardFailure(inst, err)
 	}
-	rows := logRowsOf(page.Frames)
+	rows, ok := logRowsOf(page.Frames)
+	if !ok {
+		return cardRead{}, invalid("%s", noLogTimeColumn), false, nil
+	}
 	patterns, err := r.cardPatterns(ctx, inst, query, rng, user)
 	if err != nil {
 		return cardRead{}, Result{}, false, err
@@ -332,6 +345,7 @@ func (r *Registry) tracesCard(ctx context.Context, inst datasource.Instance, que
 	if !ok {
 		return cardRead{}, invalid("%s", noTraceIDColumn), false, nil
 	}
+	slices.SortStableFunc(rows, func(a, b runresults.TraceRow) int { return cmp.Compare(b.DurationMS, a.DurationMS) })
 	shown := rows[:min(len(rows), runresults.MaxTraces)]
 	snapshot := runresults.TracesSnapshot{Traces: append([]runresults.TraceRow{}, shown...)}
 	counts := countWords(totalOf(page, len(rows)), "trace", "traces")
@@ -355,6 +369,14 @@ func fieldNamed(f datasource.Frame, names []string) int {
 func cardNumber(f datasource.Frame, field, row int) float64 {
 	if field < 0 {
 		return 0
+	}
+	switch n := f.Fields[field].Values[row].(type) {
+	case int:
+		return float64(n)
+	case int64:
+		return float64(n)
+	case uint64:
+		return float64(n)
 	}
 	v, _ := datasource.Float(f.Fields[field].Values[row])
 	if math.IsNaN(v) || math.IsInf(v, 0) {

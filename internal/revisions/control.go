@@ -540,7 +540,11 @@ func (s *Service) resubmit(ctx context.Context, row Run, by auth.Principal, assi
 	if err != nil {
 		return Run{}, err
 	}
-	switch SourceOf(row) {
+	source := SourceOf(row)
+	if row.RunKind == KindSearch {
+		source = SourceInvestigate
+	}
+	switch source {
 	case SourceObservebase:
 		return s.submitObservebase(ctx, by, row.Input.Prompt, observebaseTurn{chat: againChat(row, by), thread: thread, retries: retries, continues: cont.from, note: cont.note, from: optionalTime(row.Input.ContextFrom), to: optionalTime(row.Input.ContextTo)})
 	case SourceInvestigate:

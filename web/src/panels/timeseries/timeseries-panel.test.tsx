@@ -62,6 +62,33 @@ describe("timeseries panel", () => {
     expect(textsDrawn()).toEqual(expect.arrayContaining(["10:10", "4.0"]))
   })
 
+  it("spaces dated times so that their labels do not touch", async () => {
+    const hour = 3_600_000
+    await renderPanel(
+      panel(),
+      [
+        frame([
+          time(times(37, hour)),
+          num(
+            "Value",
+            times(37).map(() => 1)
+          ),
+        ]),
+      ],
+      { meta: { to: "2026-11-22T22:00:00Z" } }
+    )
+    const starts = drawn
+      .filter(
+        ({ name, args }) =>
+          name === "fillText" && /^\d\d-\d\d \d/.test(String(args[0]))
+      )
+      .map(({ args }) => Number(args[1]))
+      .toSorted((a, b) => a - b)
+    const gaps = starts.slice(1).map((x, at) => x - must(starts[at]))
+    expect(gaps.length).toBeGreaterThan(1)
+    expect(Math.min(...gaps.filter((gap) => gap > 0))).toBeGreaterThan(77)
+  })
+
   it("draws times in the panel's zone", async () => {
     await renderPanel(panel(), two, { timezone: "Asia/Kolkata" })
     expect(chart()).toHaveAccessibleName(/2026-11-21 15:30:00 to/)

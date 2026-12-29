@@ -77,8 +77,21 @@ export function clockNote(
   return `${note}, which is ${utc} UTC; ${windowAdvice}`
 }
 
-function windowNote(from: string, to: string): string {
-  return `Window: the user asked about ${formatRFC3339(unixSeconds(from))} to ${formatRFC3339(unixSeconds(to))}; read data in this window unless the request names another, and state the window in the answer.`
+function localWindow(from: number, to: number, zone: Zone): string {
+  const start = formatClock(from + zone.offset_seconds)
+  const end = formatClock(to + zone.offset_seconds)
+  return ` (${start} to ${end} ${zone.label})`
+}
+
+function windowNote(
+  from: string,
+  to: string,
+  zone: Zone | null | undefined
+): string {
+  const [start, end] = [unixSeconds(from), unixSeconds(to)]
+  const local =
+    zone && zone.label !== "UTC" ? localWindow(start, end, zone) : ""
+  return `Window: the user asked about ${formatRFC3339(start)} to ${formatRFC3339(end)}${local}; read data in this window unless the request names another, and state the window in the answer.`
 }
 
 function scopeNote(datasources: string[], services: string[]): string {
@@ -165,9 +178,10 @@ export function render(
   const refs = input ? input.layers.cause.refs : r.context
   const pointer = input ? input.layers.cause.pointer : r.pointer
   const current = brief.current ? revisionOf(brief.current) : null
+  const search = state.task === "search"
   const seed: Seed = {
     progress: brief.build ? brief.build.progress : null,
-    reason,
+    reason: search && reason === "no_finding" ? "no_result" : reason,
     note: input
       ? escapeTags(input.layers.cause.continue_note)
       : (r.continue_note ?? ""),
@@ -194,6 +208,7 @@ export function render(
       current,
       seed,
       triage: state.triage,
+      search,
     })
   } else {
     system = buildSystem(brief.guide.text, r.kind_changes)
@@ -211,7 +226,7 @@ export function render(
   }
   const at = r.as_of ? unixSeconds(r.as_of) : Math.floor(now.getTime() / 1000)
   if (r.mode !== "investigate" && r.mode !== "suggest" && r.from && r.to) {
-    context += "\n\n" + windowNote(r.from, r.to)
+    context += "\n\n" + windowNote(r.from, r.to, r.zone)
   }
   const scope = scopeNote(r.datasource_uids, r.services)
   if (scope !== "" && r.mode !== "suggest") {

@@ -154,11 +154,11 @@
       "steps": [
         {"turn":{"saves":0}},
         {"call":{"name":"list_metrics","input":{"n":1}},"result":{}},
-        {"end_turn":{"stage_step":"Stage: orient"}},
+        {"end_turn":{"stage_step":"Looking at what the data shows"}},
         {"turn":{"saves":0}},
         {"call":{"name":"note_hypotheses","input":{"hypotheses":[{"id":"a","text":"text of a","status":"open","next_check":"read something"}]}},"expect":{"verdict":"dispatch"},"result":{}},
         {"call":{"name":"list_metrics","input":{"n":2}},"result":{}},
-        {"end_turn":{"stage_step":"Stage: hypothesize"}},
+        {"end_turn":{"stage_step":"Working out possible causes"}},
         {"turn":{"saves":0}},
         {"call":{"name":"note_hypotheses","input":{"hypotheses":[{"id":"a","text":"text of a","status":"open","next_check":"read something"}]}},"expect":{"verdict":"dispatch"},"result":{}},
         {"call":{"name":"list_metrics","input":{"n":3}},"result":{}},
@@ -166,7 +166,7 @@
         {"turn":{"saves":0}},
         {"call":{"name":"note_hypotheses","input":{"hypotheses":[{"id":"a","text":"text of a","status":"open","evidence":["e"],"next_check":"read something"}]}},"expect":{"verdict":"dispatch"},"result":{}},
         {"call":{"name":"list_metrics","input":{"n":4}},"result":{}},
-        {"end_turn":{"stage_step":"Stage: test"}}
+        {"end_turn":{"stage_step":"Testing the possible causes"}}
       ]
     },
     {

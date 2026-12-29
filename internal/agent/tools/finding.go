@@ -43,7 +43,7 @@ const (
 	descSaveFinding     = descFindingBase + descFindingFields + descFindingAskOn + descFindingExisting
 	propFindingMarkdown = `"markdown":{"type":"string","minLength":1,"maxLength":4000,"description":"The finding as Markdown, at most 400 words: a one-sentence answer first, then the evidence unless the request names a length or form."}`
 	propFindingTitle    = `"title":{"type":"string","maxLength":120,"description":"Three to eight words naming the answer's subject, such as Checkout 5xx errors by pod; not the question."}`
-	propFindingEvidence = `"evidence":{"type":"array","maxItems":8,"items":{"type":"object"},"description":"1 to 8 data panels in ObserveSpec form whose queries returned data; gridPos and ids are set for you. A panel may add its own from and to when it shows another window than the finding's."}`
+	propFindingEvidence = `"evidence":{"type":"array","maxItems":8,"items":{"type":"object"},"description":"1 to 8 data panels in ObserveSpec form whose queries returned data; gridPos and ids are set for you. A table whose columns differ in unit sets each one in overrides, such as {\"match\":{\"field\":\"p95_ms\"},\"unit\":\"ms\"}, never in the panel's unit, which would show its counts as durations too. A panel may add its own from and to when it shows another window than the finding's."}`
 	propFindingFrom     = `"from":{"type":"string","description":"Start of the evidence window: now-1h or an RFC 3339 time."}`
 	propFindingTo       = `"to":{"type":"string","description":"End of the evidence window: now or an RFC 3339 time."}`
 
@@ -218,7 +218,7 @@ func (r *Registry) saveFinding(ctx context.Context, input json.RawMessage) (Resu
 	}
 	suggested := extras.suggested
 	in.Markdown = markdownWithoutSuggestedChange(in.Markdown, suggested)
-	save, res, ok, err := r.checkFinding(ctx, principal, in, from, to, answers.TitleFrom(in.Title, run.Prompt, run.Investigation))
+	save, res, ok, err := r.checkFinding(ctx, principal, in, from, to, answers.TitleFrom(in.Title, run.titleSource(in.Markdown), run.Investigation))
 	if err != nil || !ok {
 		return res, err
 	}

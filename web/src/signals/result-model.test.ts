@@ -13,6 +13,7 @@ import {
   resultCount,
   summaryLine,
   type RunResult,
+  seriesNames,
 } from "./result-model"
 import {
   clampedRange,
@@ -231,5 +232,27 @@ describe("the explorer's view of a chat", () => {
       state: "ready",
       ref: clamped,
     })
+  })
+})
+
+describe("seriesNames", () => {
+  const points = [[1, 2]]
+
+  it("names each series by the labels that tell them apart", () => {
+    expect(
+      seriesNames([
+        { name: "Value", labels: { job: "otel", service: "cart" }, points },
+        { name: "Value", labels: { job: "otel", service: "ad" }, points },
+      ])
+    ).toEqual(["cart", "ad"])
+  })
+
+  it("keeps the names of series without telling labels", () => {
+    expect(
+      seriesNames([
+        { name: "p95", points },
+        { name: "p99", points },
+      ])
+    ).toEqual(["p95", "p99"])
   })
 })

@@ -58,14 +58,18 @@ export function short(ms: number): string {
   return formatDuration(ms * 1e6)
 }
 
+function plain(v: number): string {
+  return formatFloat(Number(formatFloat(v, "g", 3)), "f", -1)
+}
+
 export function figure(v: number, unit: string): string {
   switch (unit) {
     case "ratio":
-      return formatFloat(v * 100, "g", 3) + "%"
+      return plain(v * 100) + "%"
     case "":
-      return formatFloat(v, "g", 3)
+      return plain(v)
   }
-  return formatFloat(v, "g", 3) + " " + unit
+  return plain(v) + " " + unit
 }
 
 export function onsetText(t: number | undefined): string {

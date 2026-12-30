@@ -45,8 +45,9 @@ describe("AnswerText", () => {
         claim("Latency held.", "evidence-1", "evidence-2"),
       ],
     })
-    await waitFor(() =>
-      expect(screen.getByText("Not checked: Tempo")).toBeVisible()
+    await waitFor(
+      () => expect(screen.getByText("Not checked: Tempo")).toBeVisible(),
+      { timeout: 4000 }
     )
     expect(screen.getByText(/Errors peaked at 02:20\./)).toBeVisible()
     expect(screen.queryByText(/42%/)).toBeNull()

@@ -229,7 +229,7 @@ export function BuildPage({ requestId }: { requestId: string }) {
   return (
     <PanelHostContext value={panelHost}>
       <div className="flex min-h-svh bg-chrome">
-        <Sidebar alwaysCollapsed />
+        <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <PhoneBar title={heading} />
           <CommandPalette />

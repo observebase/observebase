@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { invalidateSession } from "@/lib/auth"
 import { useHoveredPanel } from "@/shortcuts/hovered-panel"
@@ -23,6 +23,7 @@ import { useLayoutStore } from "./edit/layout-store"
 import { useRowStore } from "./rows/row-store"
 import { pageOf } from "@/test/paged"
 import { pickFromSubmenu } from "@/test/menus"
+import { screenWidth } from "@/test/screen-width"
 
 const spec: Dashboard = {
   specVersion: "0",
@@ -128,6 +129,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   useRowStore.setState({ collapsed: {} })
   useLayoutStore.getState().end()
   useShortcutsStore.getState().setOpen(false)
@@ -151,6 +153,22 @@ describe("the dashboard page", () => {
     })
     expect(panelData(server, "s2")).toEqual([])
     expect(document.title).toBe("Checkout - Observebase")
+  })
+
+  it("opens and closes the sidebar like every other page", async () => {
+    screenWidth(1400)
+    const { user } = open()
+    const nav = await screen.findByRole("navigation", { name: "Main" })
+    await user.click(
+      await within(nav).findByRole("button", { name: "Collapse sidebar" })
+    )
+    expect(nav).toHaveStyle({ width: "0px" })
+    await user.click(
+      await within(nav).findByRole("button", {
+        name: /Expand sidebar|Keep sidebar open/,
+      })
+    )
+    expect(nav).toHaveStyle({ width: "248px" })
   })
 
   it("queries the new value after a variable changes", async () => {

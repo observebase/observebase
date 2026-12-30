@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react"
+import { useEffect, type RefObject } from "react"
 
 import { isModChord } from "@/lib/shortcuts"
 import { narrowQuery } from "@/lib/use-narrow"
@@ -8,47 +8,26 @@ import { useSidebarStore } from "./sidebar-store"
 
 export function useSidebarShortcut(
   toggle: RefObject<HTMLButtonElement | null>,
-  forced: boolean
+  folded: boolean
 ) {
-  const focusedBefore = useRef<HTMLElement | null>(null)
   useEffect(() => {
-    function keepFocusOutOfPanel(next: HTMLElement | null) {
-      const nav = toggle.current?.closest("nav")
-      if (nav?.contains(document.activeElement)) {
-        next?.focus({ preventScroll: true })
-      }
-    }
-
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") focusedBefore.current = null
       if (!isModChord(event, sidebarChordKey)) return
       event.preventDefault()
-      const { collapsed, peeking, setCollapsed, setPeeking } =
-        useSidebarStore.getState()
+      const { collapsed, expand, collapse } = useSidebarStore.getState()
       const action = sidebarShortcut({
         phone: window.matchMedia(narrowQuery).matches,
-        forced,
-        collapsed,
-        peeking,
+        collapsed: collapsed || folded,
       })
-      if (action === "collapse") {
-        keepFocusOutOfPanel(toggle.current)
-        setCollapsed(true)
-      } else if (action === "expand") setCollapsed(false)
-      else if (action === "peek") {
-        focusedBefore.current =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null
-        setPeeking(true)
+      if (action === "expand") expand(folded)
+      if (action !== "collapse") return
+      const nav = toggle.current?.closest("nav")
+      if (nav?.contains(document.activeElement)) {
         toggle.current?.focus({ preventScroll: true })
-      } else if (action === "close") {
-        keepFocusOutOfPanel(focusedBefore.current ?? toggle.current)
-        focusedBefore.current = null
-        setPeeking(false)
       }
+      collapse()
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [forced, toggle])
+  }, [folded, toggle])
 }

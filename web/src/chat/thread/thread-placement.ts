@@ -31,6 +31,7 @@ export function threadPlacement({
   phone,
   viewport,
   sidebar,
+  sidebarHeldOpen = false,
   otherPanels,
   layout,
   inPlace = false,
@@ -39,6 +40,7 @@ export function threadPlacement({
   phone: boolean
   viewport: number
   sidebar: number
+  sidebarHeldOpen?: boolean
   otherPanels: readonly number[]
   layout: ThreadLayout
   inPlace?: boolean
@@ -55,7 +57,7 @@ export function threadPlacement({
   const room = (panels: readonly number[]) => {
     const fits = pageAndPanelsFit(viewport - sidebar, panels)
     return {
-      beside: fits || pageAndPanelsFit(viewport, panels),
+      beside: fits || (!sidebarHeldOpen && pageAndPanelsFit(viewport, panels)),
       foldsSidebar: !fits,
     }
   }
@@ -89,12 +91,10 @@ export function threadPlacement({
 
 export function useThreadPlacement({
   otherPanels = [],
-  sidebarCollapsed = false,
   inPlace = false,
   besideThread = false,
 }: {
   otherPanels?: readonly number[]
-  sidebarCollapsed?: boolean
   inPlace?: boolean
   besideThread?: boolean
 } = {}): ThreadPlacement {
@@ -104,14 +104,16 @@ export function useThreadPlacement({
   const width = useSidebarStore((state) => state.width)
   const layout = useThreadLayout((state) => state.layout)
   const collapsed = useSidebarStore((state) => state.collapsed)
+  const sidebarHeldOpen = useSidebarStore((state) => state.heldOpen)
   return threadPlacement({
     phone,
     viewport,
     sidebar: shownSidebarWidth({
       width,
       collapsed,
-      folded: sidebarCollapsed || foldedByWidth,
+      folded: foldedByWidth,
     }),
+    sidebarHeldOpen,
     otherPanels,
     layout,
     inPlace,

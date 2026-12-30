@@ -63,6 +63,12 @@ export function writeDatasources(statuses: readonly Datasource[]): string {
   return out
 }
 
+function createRequest(leftToTheAgent: boolean): string {
+  return leftToTheAgent
+    ? "\nAnswer the request with save_answer, and with result cards where it asks to see data. Create a new dashboard only when the request asks for a dashboard, or for a panel or a chart to keep. When it does:"
+    : "\nCreate a new dashboard for the request, or answer it with save_answer if it only asks a question."
+}
+
 function checkExistingNote(buildNew: boolean): string {
   if (buildNew) {
     return " The requester chose to build a new dashboard even if one already covers the request, so build it and do not call find_existing."
@@ -87,6 +93,7 @@ export type BuildContextInput = {
   current: Revision | null
   hasBuild: boolean
   buildNew: boolean
+  leftToTheAgent: boolean
   seed: Seed
 }
 
@@ -95,10 +102,9 @@ export function buildContext(input: BuildContextInput): string {
   const saved = seed.reason === "saved"
   let out = writeDatasources(input.statuses)
   if (mode === "create" && !input.hasBuild && !saved) {
-    out +=
-      "\nCreate a new dashboard for the request, or answer it with save_answer if it only asks a question."
     return (
       out +
+      createRequest(input.leftToTheAgent) +
       checkExistingNote(input.buildNew) +
       newDashboardLimits +
       seedNote(seed)

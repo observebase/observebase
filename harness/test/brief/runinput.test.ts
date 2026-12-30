@@ -16,6 +16,7 @@ import {
 } from "../../src/brief/runinput"
 import { contextLine } from "../../src/brief/refs"
 import { render } from "../../src/brief/render"
+import { cardsText } from "../../src/prompts/run"
 import { type RunInput, runBrief, runInput } from "../../src/protocol"
 import { fixtureDir } from "../harness"
 
@@ -568,7 +569,7 @@ describe("text the server did not write", () => {
       expect(added).toBe(
         kind === "custom_agent"
           ? "\n\nYou are a custom agent. Its name, instructions and scope are in the first message."
-          : "\n\nYou are Observer, the SRE agent of Observebase."
+          : `\n${cardsText(true)}\n\nYou are Observer, the SRE agent of Observebase.`
       )
     }
   )
@@ -632,6 +633,59 @@ describe("rendered text against the layer budgets", () => {
         layer,
         size: true,
       })
+    }
+  })
+})
+
+describe("the rules for result cards", () => {
+  const cards = "# Show data as result cards"
+  type Asked = Pick<Parameters<typeof render>[0]["request"], "kind_changes">
+
+  async function systemOf(
+    fixture: string,
+    asked: Partial<Asked> = {},
+    edit: (input: RunInput) => void = () => {},
+    task: "" | "search" = ""
+  ): Promise<{ system: string; context: string }> {
+    const input = await load("home-inline-ask.json")
+    edit(input)
+    const brief = await briefWith(input, fixture)
+    Object.assign(brief.request, asked)
+    return render(brief, "", { ...state, task }, now)
+  }
+
+  test("are explained to Observer in an ask and in a request left to it", async () => {
+    expect((await systemOf("ask-with-context")).system).toContain(cards)
+    const open = await systemOf("create-fresh", {
+      kind_changes: ["investigate", "build"],
+    })
+    expect(open.system).toContain(cards)
+    expect(open.context).toContain(
+      "Create a new dashboard only when the request asks for a dashboard"
+    )
+  })
+
+  test("are left out where a dashboard is the expected result", async () => {
+    const explicit = await systemOf("create-fresh")
+    expect(explicit.system).not.toContain(cards)
+    expect(explicit.context).toContain(
+      "Create a new dashboard for the request, or answer it"
+    )
+    expect((await systemOf("revise-outline")).system).not.toContain(cards)
+  })
+
+  test("are left out of a search, a custom agent's run and a Discussion reply", async () => {
+    const others = [
+      await systemOf("ask-with-context", {}, () => {}, "search"),
+      await systemOf("ask-with-context", {}, (input) => {
+        input.layers.definition.kind = "custom_agent"
+      }),
+      await systemOf("ask-with-context", {}, (input) => {
+        input.layers.cause.pointer.thread_ask = true
+      }),
+    ]
+    for (const { system } of others) {
+      expect(system).not.toContain(cards)
     }
   })
 })

@@ -1,8 +1,9 @@
 import { questionsNote } from "../asking"
-import type { RunBrief } from "../protocol"
+import type { RunBrief, RunInput } from "../protocol"
 import {
   askPersonText,
   buildSystem,
+  cardsText,
   investigateFor,
   startsThreadsText,
 } from "../prompts/run"
@@ -166,6 +167,14 @@ function buildView(
   }
 }
 
+function messageToObserver({ layers }: RunInput): boolean {
+  return (
+    layers.definition.kind === "observer" &&
+    layers.cause.kind === "message" &&
+    !layers.cause.pointer.thread_ask
+  )
+}
+
 export function render(
   brief: RunBrief,
   reason: Reason,
@@ -179,6 +188,7 @@ export function render(
   const pointer = input ? input.layers.cause.pointer : r.pointer
   const current = brief.current ? revisionOf(brief.current) : null
   const search = state.task === "search"
+  const leftToTheAgent = r.kind_changes.length > 0
   const seed: Seed = {
     progress: brief.build ? brief.build.progress : null,
     reason: search && reason === "no_finding" ? "no_result" : reason,
@@ -221,6 +231,7 @@ export function render(
       current: brief.build ? buildView(current, brief.build) : current,
       hasBuild: Boolean(brief.build),
       buildNew: r.build_new,
+      leftToTheAgent,
       seed,
     })
   }
@@ -276,6 +287,13 @@ export function render(
   const threads = startsThreadsText(r.starts_threads)
   if (threads !== "") {
     system += "\n" + threads
+  }
+  const answers =
+    (r.mode === "investigate" && !search) ||
+    (r.mode === "create" && leftToTheAgent)
+  const cards = cardsText(answers && input !== null && messageToObserver(input))
+  if (cards !== "") {
+    system += "\n" + cards
   }
   const questions = questionsNote(r.questions)
   if (questions !== "") {

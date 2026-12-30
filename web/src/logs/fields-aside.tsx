@@ -393,7 +393,7 @@ function FacetsProblem({
   onRetry: () => void
 }) {
   return (
-    <Alert variant="destructive">
+    <Alert variant="destructive" className="mx-1.5 w-auto">
       <AlertDescription className="flex flex-col items-start gap-1 text-xs">
         {problem.text}
         {problem.retry ? (
@@ -460,12 +460,12 @@ function FieldsPanel({
           onChange={(event) => setFilterText(event.target.value)}
         />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2.5 pb-3">
         {problem === null ? null : (
           <FacetsProblem problem={problem} onRetry={retry} />
         )}
         {slow ? null : loading ? (
-          <div aria-busy="true" className="flex flex-col gap-1">
+          <div aria-busy="true" className="mx-1.5 flex flex-col gap-1">
             {[0, 1, 2, 3, 4].map((item) => (
               <Skeleton key={item} className="h-6" />
             ))}

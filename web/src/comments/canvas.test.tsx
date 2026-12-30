@@ -155,7 +155,7 @@ describe("CanvasPins", () => {
     expect(useCanvasTool.getState().openThreadId).toBe("t1")
     const popup = await screen.findByRole("dialog", { name: "Thread on CPU" })
     expect(within(popup).getByText("Note t1")).toBeInTheDocument()
-    await within(popup).findByRole("button", { name: /^Agent: Observer/ })
+    await within(popup).findByRole("checkbox", { name: "Ask" })
     const tick = within(popup).getByRole("checkbox", { name: "Ask" })
     expect(tick).not.toBeChecked()
     await user.click(tick)

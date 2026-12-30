@@ -787,7 +787,7 @@ describe("Discussion", () => {
       />
     )
     expect(await screen.findByText("Latency")).toBeVisible()
-    await screen.findByRole("button", { name: /^Agent: Observer/ })
+    await screen.findByRole("checkbox", { name: "Ask" })
     const tick = screen.getByRole("checkbox", { name: "Ask" })
     expect(tick).not.toBeChecked()
     await user.click(tick)

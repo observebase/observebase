@@ -268,7 +268,7 @@ describe("thread in the right pane", () => {
     const api = fakeApi(dashboardThreadRoutes())
     const { user } = await renderSignedIn(centre())
     await user.click(await screen.findByRole("checkbox", { name: "Ask" }))
-    await screen.findByRole("button", { name: /^Agent: Observer/ })
+    await screen.findByRole("checkbox", { name: "Ask" })
     await user.type(
       screen.getByRole("textbox", { name: "Message" }),
       "Which region?"

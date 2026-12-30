@@ -15,7 +15,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { couldNotLoad } from "@/lib/copy"
-import { cn } from "@/lib/utils"
 import type { TextFieldRef } from "@/message-field/text-field"
 
 import { markOfResponder, responderOf, type Responder } from "./responder"
@@ -41,7 +40,7 @@ function ConnectLink() {
   )
 }
 
-function LoadFailed({ onRetry }: { onRetry: () => void }) {
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <span role="status" className="flex items-center gap-1.5 text-xs">
       {couldNotLoad("who answers")}
@@ -59,7 +58,7 @@ function ResponderItems({
 }: {
   state: ResponderState
   label: string
-  field: TextFieldRef | undefined
+  field: TextFieldRef
 }) {
   const chose = useRef(false)
   const { current, groups, choose } = state
@@ -70,7 +69,7 @@ function ResponderItems({
       align="start"
       aria-label={label}
       className="w-72"
-      finalFocus={() => (chose.current ? (field?.current ?? true) : true)}
+      finalFocus={() => (chose.current ? (field.current ?? true) : true)}
     >
       <DropdownMenuRadioGroup
         value={value}
@@ -110,49 +109,25 @@ function ResponderItems({
 
 type PickerProps = {
   state: ResponderState
-  field?: TextFieldRef
-  variant: "line" | "comment"
+  field: TextFieldRef
 }
 
-function ResponderMenu({ state, field, variant }: PickerProps) {
-  const { current } = state
-  const comment = variant === "comment"
-  const name = current?.name ?? null
-  const label =
-    name === null
-      ? chooseAgentText
-      : comment
-        ? `Agent: ${name}. Choose another agent`
-        : `Who answers: ${name}`
+function ResponderMenu({ state, field }: PickerProps) {
+  const name = state.current?.name ?? null
+  const label = name === null ? chooseAgentText : `Who answers: ${name}`
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={label}
-        className={cn(
-          "flex min-w-0 items-center gap-1.5 rounded-chip outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          comment ? "text-13" : "text-xs",
-          comment && "h-7 px-1 text-inherit hover:bg-muted",
-          !comment && "h-7 px-1.5 text-muted-foreground hover:text-foreground"
-        )}
+        className="flex h-7 min-w-0 items-center gap-1.5 rounded-chip px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {current === null || !comment ? null : (
-          <ResponderMark responder={current} />
-        )}
-        <span
-          className={cn(
-            "truncate",
-            comment && "font-medium",
-            comment && current !== null && "narrow:sr-only"
-          )}
-        >
-          {name ?? chooseAgentText}
-        </span>
+        <span className="truncate">{name ?? chooseAgentText}</span>
         <ChevronDownIcon aria-hidden="true" className="size-3 flex-none" />
       </DropdownMenuTrigger>
       <ResponderItems
         state={state}
         field={field}
-        label={comment ? "Which agent answers" : "Who answers this chat"}
+        label="Who answers this chat"
       />
     </DropdownMenu>
   )

@@ -207,7 +207,6 @@ function CommentForm({
   return (
     <Composer
       model={model}
-      size="comment"
       fill={useBoxSized()}
       label={commentLabel}
       formLabel={commentLabel}

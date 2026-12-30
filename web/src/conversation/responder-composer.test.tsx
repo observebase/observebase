@@ -485,17 +485,6 @@ describe("where the message lands", () => {
       await screen.findByRole("menuitemradio", { name: /Claude Code/ })
     ).toBeVisible()
   })
-
-  it("says a thread lands in a new thread", async () => {
-    fakeApi(routes())
-    await renderSignedIn(
-      <Harness
-        size="line"
-        place={{ kind: "thread", threadId: null, agent: null, agentOff: false }}
-      />
-    )
-    expect(await screen.findByText("In a new thread")).toBeVisible()
-  })
 })
 
 describe("what became of a message", () => {

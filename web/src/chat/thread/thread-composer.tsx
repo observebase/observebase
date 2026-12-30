@@ -9,7 +9,8 @@ import { useCommentAsk } from "@/conversation/comment-ask"
 import { Composer, type ComposerSize } from "@/conversation/composer"
 import { threadPlace, ungated, type Place } from "@/conversation/delivery"
 import type { Subject } from "@/conversation/send-plan"
-import { useComposer, type SentResult } from "@/conversation/use-composer"
+import { useComposer } from "@/conversation/use-composer"
+import type { SentResult } from "@/conversation/use-deliver"
 
 import { chatSubject } from "../conversation"
 import { useReuseText, type ReuseText } from "../reuse-text"
@@ -119,7 +120,6 @@ function SharedThreadComposer({
   return (
     <Composer
       model={model}
-      size="comment"
       placeholder={placeholder}
       label="Message"
       formLabel="Reply in this thread"
@@ -201,7 +201,6 @@ export function SharedChatComposer({ chatId }: { chatId: string }) {
   return (
     <Composer
       model={model}
-      size="comment"
       label="Write a comment"
       placeholder="Write a comment"
       disabledReason={

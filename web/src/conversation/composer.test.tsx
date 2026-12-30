@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { noModelText } from "@/lib/copy"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { Toaster } from "@/components/ui/sonner"
 import { agentInfoQuery } from "@/observebase/queries"
@@ -36,8 +37,8 @@ import {
   supersededText,
   useComposer,
   type ComposerInput,
-  type SentResult,
 } from "./use-composer"
+import type { SentResult } from "./use-deliver"
 
 vi.mock("@/lib/scoped-storage", () => ({
   scopedKey: (base: string) => `${base}:u1`,
@@ -124,8 +125,7 @@ type HarnessProps = {
   size?: ComposerSize
   disabledReason?: string
   input?: Partial<ComposerInput>
-  queues?: boolean
-  picker?: boolean
+  focused?: boolean
   contextChips?: ContextChip[]
   hint?: string
   things?: Thing[]
@@ -139,8 +139,7 @@ function Harness({
   size = "full",
   disabledReason,
   input = {},
-  queues,
-  picker = false,
+  focused = false,
   contextChips = [],
   hint,
   things = [],
@@ -159,13 +158,10 @@ function Harness({
       size={size}
       placeholder="Ask something"
       label="Message"
-      promptPicker={picker}
-      autoFocus={picker}
-      contextChips={contextChips}
+      autoFocus={focused}
       things={things}
       {...(disabledReason === undefined ? {} : { disabledReason })}
       {...(hint === undefined ? {} : { hint })}
-      {...(queues === undefined ? {} : { queues })}
     />
   )
 }
@@ -562,7 +558,6 @@ describe("the full composer", () => {
         place={{ kind: "chat", chatId: "c1" }}
         onSent={onSent}
         input={{ runningRequestId: "r1", queues: true }}
-        queues
       />
     )
     expect(
@@ -631,7 +626,7 @@ describe("the full composer", () => {
       "POST /runs": observed(),
     })
     const { user } = await renderSignedIn(
-      <Harness place={{ kind: "chat", chatId: null }} picker />
+      <Harness place={{ kind: "chat", chatId: null }} focused />
     )
     await user.type(field(), "/inv{Enter}")
     expect(
@@ -758,7 +753,7 @@ describe("the full composer", () => {
       },
     })
     const { user } = await renderSignedIn(
-      <Harness place={{ kind: "chat", chatId: null }} picker />
+      <Harness place={{ kind: "chat", chatId: null }} focused />
     )
     expect(field()).toHaveFocus()
     act(() => field().blur())
@@ -834,10 +829,10 @@ describe("the full composer", () => {
   })
 })
 
-describe("the one-line composer", () => {
+describe("the comment composer", () => {
   const thread = threadPlace(null)
 
-  it("comments for everyone and flips to asking the agent", async () => {
+  it("comments for everyone", async () => {
     const api = fakeApi({
       "GET /agent": agentOn,
       "GET /agents/connected": pageOf("connected", []),
@@ -846,27 +841,19 @@ describe("the one-line composer", () => {
     })
     const onSent = vi.fn()
     const { user } = await renderSignedIn(
-      <Harness place={thread} subject={dashboard} size="line" onSent={onSent} />
+      <Harness place={thread} subject={dashboard} onSent={onSent} />
     )
     const form = screen.getByRole("form", { name: "Message" })
-    expect(within(form).getByText("To: everyone here")).toBeVisible()
     expect(within(form).queryByText(/Visible to/)).toBeNull()
 
     await user.type(field(), "Looks slow")
-    await user.click(screen.getByRole("button", { name: "Send" }))
+    await user.click(screen.getByRole("button", { name: "Comment" }))
     await waitFor(() => expect(onSent).toHaveBeenCalledOnce())
     expect(api.sent("POST", "/threads")[0]?.body).toMatchObject({
       target: "dashboard:d1",
       body: "Looks slow",
     })
     expect(screen.getByText("Comment added")).toBeInTheDocument()
-
-    await user.click(
-      screen.getByRole("button", { name: "To: everyone here. Ask the agent" })
-    )
-    expect(
-      screen.getByRole("button", { name: "Send and ask Observer" })
-    ).toBeInTheDocument()
   })
 
   it("records a comment for everyone in the comments and recalls only comments there", async () => {
@@ -886,7 +873,7 @@ describe("the one-line composer", () => {
     })
     const onSent = vi.fn()
     const { user } = await renderSignedIn(
-      <Harness place={thread} subject={dashboard} size="line" onSent={onSent} />
+      <Harness place={thread} subject={dashboard} onSent={onSent} />
     )
     await user.type(field(), "Looks slow{Enter}")
     await waitFor(() => expect(onSent).toHaveBeenCalledOnce())
@@ -905,35 +892,6 @@ describe("the one-line composer", () => {
     expect(field()).toHaveValue("older comment")
   })
 
-  it("recalls prompts while the box sends to the agent", async () => {
-    localStorage.setItem(
-      "observebase-prompt-history:u1",
-      JSON.stringify(["a prompt"])
-    )
-    localStorage.setItem(
-      "observebase-comment-history:u1",
-      JSON.stringify(["a comment"])
-    )
-    fakeApi({
-      "GET /agent": agentOn,
-      "GET /agents/connected": pageOf("connected", []),
-      "GET /agents/service-accounts": pageOf("service_accounts", []),
-    })
-    const { user } = await renderSignedIn(
-      <Harness place={thread} subject={dashboard} size="line" />
-    )
-    await user.click(field())
-    await user.keyboard("{ArrowUp}")
-    expect(field()).toHaveValue("a comment")
-    await user.keyboard("{ArrowDown}")
-    await user.click(
-      screen.getByRole("button", { name: "To: everyone here. Ask the agent" })
-    )
-    await user.click(field())
-    await user.keyboard("{ArrowUp}")
-    expect(field()).toHaveValue("a prompt")
-  })
-
   it("sends an @observer mention to the agent as a reference, and sends none to everyone", async () => {
     const api = fakeApi({
       "GET /agent": agentOn,
@@ -942,10 +900,10 @@ describe("the one-line composer", () => {
       "POST /threads": threadSent({ to: "agent", run: true }),
     })
     const { user } = await renderSignedIn(
-      <Harness place={thread} subject={dashboard} size="line" />
+      <Harness place={thread} subject={dashboard} />
     )
     await user.type(field(), "@observer why is it slow ")
-    await user.click(screen.getByRole("button", { name: /^Send/ }))
+    await user.click(screen.getByRole("button", { name: "Comment" }))
     await waitFor(() => expect(api.sent("POST", "/threads")).toHaveLength(1))
     expect(api.sent("POST", "/threads")[0]?.body).toMatchObject({
       context: [{ kind: "agent", id: "observer" }],
@@ -966,7 +924,7 @@ describe("the one-line composer", () => {
           agent_off: false,
         })}
         subject={dashboard}
-        size="line"
+
         input={{ replyToId: "m0" }}
       />
     )
@@ -978,7 +936,7 @@ describe("the one-line composer", () => {
     })
   })
 
-  it("marks a reply that answers the question of a waiting A2A agent", async () => {
+  it("sends a reply to a waiting A2A agent into its thread", async () => {
     const api = fakeApi({
       "GET /agent": agentOn,
       "GET /agents/connected": pageOf("connected", []),
@@ -992,40 +950,15 @@ describe("the one-line composer", () => {
           agent_off: false,
         })}
         subject={dashboard}
-        size="line"
       />
     )
     await user.type(field(), "eu-west")
-    expect(screen.getByText(/Your reply answers .* question\./)).toBeVisible()
-    await user.click(screen.getByRole("button", { name: "Send answer" }))
+    await user.click(screen.getByRole("button", { name: "Comment" }))
     await waitFor(() =>
       expect(api.sent("POST", "/threads/t1/messages")[0]?.body).toMatchObject({
         body: "eu-west",
       })
     )
-  })
-
-  it("marks no reply as an answer while the agent asks nothing or the reply names another agent", async () => {
-    fakeApi({
-      "GET /agent": agentOn,
-      "GET /agents/connected": pageOf("connected", []),
-      "GET /agents/service-accounts": pageOf("service_accounts", []),
-    })
-    const { user } = await renderSignedIn(
-      <Harness
-        place={threadPlace("t1", {
-          agent: { kind: "a2a", id: "a1", asking: false },
-          agent_off: false,
-        })}
-        subject={dashboard}
-        size="line"
-      />
-    )
-    await user.type(field(), "eu-west")
-    expect(screen.queryByText(/Your reply answers/)).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole("button", { name: "Send answer" })
-    ).not.toBeInTheDocument()
   })
 
   it.each([
@@ -1050,10 +983,10 @@ describe("the one-line composer", () => {
       "POST /threads": answer,
     })
     const { user } = await renderSignedIn(
-      <Harness place={thread} subject={dashboard} size="line" />
+      <Harness place={thread} subject={dashboard} />
     )
     await user.type(field(), "hi")
-    await user.click(screen.getByRole("button", { name: "Send" }))
+    await user.click(screen.getByRole("button", { name: "Comment" }))
     expect(await screen.findByRole("alert")).toHaveTextContent(text)
   })
 
@@ -1068,13 +1001,13 @@ describe("the one-line composer", () => {
           : problem(500, "internal"),
     })
     const { user } = await renderSignedIn(
-      <Harness place={thread} subject={dashboard} size="line" />
+      <Harness place={thread} subject={dashboard} />
     )
     await user.type(field(), "hi")
-    await user.click(screen.getByRole("button", { name: "Send" }))
+    await user.click(screen.getByRole("button", { name: "Comment" }))
     expect(await screen.findByRole("alert")).toHaveTextContent(/right now/)
     await user.type(field(), " there")
-    await user.click(screen.getByRole("button", { name: "Send" }))
+    await user.click(screen.getByRole("button", { name: "Comment" }))
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(supersededText)
     )
@@ -1093,15 +1026,16 @@ describe("the one-line composer", () => {
           agent_off: false,
         })}
         subject={dashboard}
-        size="line"
+
         gate={{ ...ungated, layoutEditing: true }}
       />
     )
     await user.type(field(), "hi")
     expect(screen.getByText(layoutEditingText)).toBeVisible()
-    expect(
-      screen.getByRole("button", { name: "Send and ask Observer" })
-    ).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByRole("button", { name: "Comment" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    )
   })
 
   it("refuses a message naming two agents", async () => {
@@ -1114,7 +1048,7 @@ describe("the one-line composer", () => {
       <Harness
         place={thread}
         subject={dashboard}
-        size="line"
+
         input={{
           initialText:
             "@[A](mcp:0b0e5c9e-1111-4a6b-8c7d-9e0f1a2b3c4d) @[B](mcp:0b0e5c9e-2222-4a6b-8c7d-9e0f1a2b3c4d) hi",
@@ -1124,23 +1058,16 @@ describe("the one-line composer", () => {
     expect(screen.getByText(oneAgentText)).toBeVisible()
   })
 
-  it("sends nothing from the canvas when no model is connected", async () => {
+  it("says on the canvas too that no model is connected", async () => {
     fakeApi({ "GET /agent": { ...agentOn, available: false } })
-    const { user } = await renderSignedIn(
+    await renderSignedIn(
       <Harness
         place={{ kind: "canvas", tool: "ask", chatId: null }}
         subject={dashboard}
-        size="line"
       />
     )
-    await user.type(field(), "hi")
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: /^Model/ })).toBeNull()
-    )
-    await user.keyboard("{Enter}")
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Nothing was sent."
-    )
+    expect(await screen.findByText(`${noModelText}.`)).toBeVisible()
+    expect(screen.queryByRole("textbox")).toBeNull()
   })
 
   it("explains why it cannot be used", async () => {
@@ -1153,7 +1080,7 @@ describe("the one-line composer", () => {
       <Harness
         place={thread}
         subject={dashboard}
-        size="line"
+
         disabledReason="Only editors comment here."
       />
     )
@@ -1174,7 +1101,7 @@ describe("both sizes", () => {
 
   it.each<[ComposerSize, Place]>([
     ["full", { kind: "chat", chatId: null }],
-    ["line", threadPlace(null)],
+    ["line", { kind: "chat", chatId: null }],
   ])("lays out the %s size", async (size, place) => {
     fakeApi({
       "GET /agent": agentOn,
@@ -1190,9 +1117,22 @@ describe("both sizes", () => {
     expect(
       within(form).queryByRole("combobox", { name: "Search or ask" })
     ).toBeNull()
-    expect(within(form).queryByText("To: everyone here") !== null).toBe(
-      size === "line"
-    )
+  })
+
+  it("offers the same controls in both sizes", async () => {
+    fakeApi({ "GET /agent": agentOn, "GET /models": catalogue })
+    const controls = async (size: ComposerSize) => {
+      const { unmount } = await renderSignedIn(
+        <Harness place={{ kind: "chat", chatId: null }} size={size} />
+      )
+      await screen.findByRole("button", { name: "Model: M1, effort High" })
+      const names = within(screen.getByRole("form", { name: "Message" }))
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label"))
+      unmount()
+      return names
+    }
+    expect(await controls("line")).toEqual(await controls("full"))
   })
 
   it("turns the send button teal once there is text", async () => {
@@ -1201,9 +1141,9 @@ describe("both sizes", () => {
       "GET /agents/service-accounts": pageOf("service_accounts", []),
     })
     const { user } = await renderSignedIn(
-      <Harness place={threadPlace(null)} subject={dashboard} size="line" />
+      <Harness place={threadPlace(null)} subject={dashboard} />
     )
-    const send = screen.getByRole("button", { name: "Send" })
+    const send = screen.getByRole("button", { name: "Comment" })
     expect(send).toHaveAttribute("aria-disabled", "true")
     expect(send).not.toHaveClass("bg-primary")
     expect(send).toHaveClass("rounded-full", "size-8")
@@ -1503,7 +1443,6 @@ describe("tokens", () => {
       <Harness
         place={threadPlace(null)}
         subject={dashboard}
-        size="line"
         contextChips={[
           {
             id: "dashboard",
@@ -1514,7 +1453,7 @@ describe("tokens", () => {
       />
     )
     await user.type(field(), "Looks slow")
-    await user.click(screen.getByRole("button", { name: "Send" }))
+    await user.click(screen.getByRole("button", { name: "Comment" }))
     await waitFor(() => expect(api.sent("POST", "/threads")).toHaveLength(1))
     expect(api.sent("POST", "/threads")[0]?.body).not.toHaveProperty("context")
   })

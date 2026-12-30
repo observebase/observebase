@@ -103,8 +103,6 @@ export function ConversationComposer({
       size={size}
       rows={2}
       autoFocus={autoFocus}
-      queues={state.active && !model.answering}
-      contextChips={contextChips}
       things={things}
       placeholder={
         model.answering

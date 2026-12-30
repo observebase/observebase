@@ -1,9 +1,7 @@
 import { type ReactNode } from "react"
 
-import { ImportLink } from "@/chat/import-link"
 import { promptCounter } from "@/chat/prompt-length"
 import { MentionButton } from "@/comments/mention-button"
-import { Button } from "@/components/ui/button"
 import { useNarrow } from "@/lib/use-narrow"
 import { cn } from "@/lib/utils"
 import { StopRequestButton } from "@/observebase/request-actions"
@@ -19,9 +17,9 @@ import {
 import { CommentFooter } from "./comment-box"
 import { ResponderPicker } from "./responder-menu"
 import type { ResponderState } from "./use-responder"
-import { everyoneHere, type ComposerModel } from "./use-composer"
+import type { ComposerModel } from "./use-composer"
 
-export type ComposerSize = "full" | "line" | "comment"
+export type ComposerSize = "full" | "line"
 
 const roundButtonClass = composerRoundButtonClass
 
@@ -41,43 +39,23 @@ function hasNoChoice(responder: ResponderState): boolean {
   )
 }
 
-function recipientPicker(model: ComposerModel, full: boolean): ReactNode {
-  if (model.responder.active && !hasNoChoice(model.responder)) {
-    return (
-      <ResponderPicker
-        state={model.responder}
-        field={model.field}
-        variant="line"
-      />
-    )
-  }
-  if (full || !model.flips.to) return undefined
-  const toAgent = model.delivery.to === "agent"
+function recipientPicker(model: ComposerModel): ReactNode {
+  if (!model.responder.active || hasNoChoice(model.responder)) return undefined
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="xs"
-      className="-ml-1.5 font-normal text-muted-foreground"
-      aria-label={`To: ${model.recipient}. ${toAgent ? `Send to ${everyoneHere}` : "Ask the agent"}`}
-      title={toAgent ? `Send to ${everyoneHere}` : "Ask the agent"}
-      onClick={model.turnTo}
-    >
-      To: {model.recipient}
-    </Button>
+    <ResponderPicker
+      state={model.responder}
+      field={model.field}
+      variant="line"
+    />
   )
 }
 
-function sendLabel(
-  model: ComposerModel,
-  size: ComposerSize,
-  queues: boolean
-): string {
-  if (queues) return "Queue a follow-up"
-  if (size === "comment") return model.ask?.ticked === true ? "Ask" : "Comment"
-  if (model.answering) return "Send answer"
-  if (size === "full" || model.delivery.to !== "agent") return "Send"
-  return `Send and ask ${model.recipient}`
+function sendLabel(model: ComposerModel): string {
+  if (model.queues) return "Queue a follow-up"
+  if (model.offers.writesTo === "people") {
+    return model.ask?.ticked === true ? "Ask" : "Comment"
+  }
+  return model.answering ? "Send answer" : "Send"
 }
 
 function SendAndStop({
@@ -136,7 +114,7 @@ function Counter({ id, model }: { id: string; model: ComposerModel }) {
   )
 }
 
-function cannotSend(model: ComposerModel, full: boolean): boolean {
+function cannotSend(model: ComposerModel): boolean {
   const { responder } = model
   return (
     model.pending ||
@@ -145,7 +123,8 @@ function cannotSend(model: ComposerModel, full: boolean): boolean {
     model.holding ||
     model.sendBlock !== null ||
     model.ask?.waiting === true ||
-    (model.wire === "" && (!full || model.runningRequestId !== undefined))
+    (model.wire === "" &&
+      (!model.offers.emptySendExplains || model.runningRequestId !== undefined))
   )
 }
 
@@ -153,23 +132,21 @@ function Recipient({
   model,
   size,
   onlyYou,
-  queues,
 }: {
   model: ComposerModel
   size: ComposerSize
   onlyYou: boolean | undefined
-  queues: boolean
 }) {
   const narrow = useNarrow()
   const full = size === "full"
   const { responder } = model
-  if (size === "comment") {
+  if (model.offers.writesTo === "people") {
     return (
       <CommentFooter ask={model.ask} field={model.field} onlyYou={onlyYou} />
     )
   }
   if (narrow) return null
-  if (full && responder.active && responder.current === null && !queues) {
+  if (full && responder.active && responder.current === null && !model.queues) {
     return (
       <ResponderPicker state={responder} field={model.field} variant="line" />
     )
@@ -177,7 +154,7 @@ function Recipient({
   return (
     <RecipientLine
       recipient={shownRecipient(model)}
-      picker={recipientPicker(model, full)}
+      picker={recipientPicker(model)}
       landing={model.landing}
       onlyYou={
         full && (model.landing !== null || responder.locked)
@@ -192,16 +169,12 @@ export function ComposerToolbar({
   model,
   size,
   unavailable,
-  queues,
-  importLink,
   onlyYou,
   counterId,
 }: {
   model: ComposerModel
   size: ComposerSize
   unavailable: boolean
-  queues: boolean
-  importLink: boolean
   onlyYou: boolean | undefined
   counterId: string
 }) {
@@ -223,7 +196,7 @@ export function ComposerToolbar({
           }}
         />
       ) : null}
-      {full ? null : (
+      {!model.offers.mentions ? null : (
         <MentionButton
           agents={model.agents}
           users={model.users}
@@ -240,22 +213,16 @@ export function ComposerToolbar({
         />
       )}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-        <Recipient
-          model={model}
-          size={size}
-          onlyYou={onlyYou}
-          queues={queues}
-        />
+        <Recipient model={model} size={size} onlyYou={onlyYou} />
         <Counter id={counterId} model={model} />
       </div>
-      {importLink && !narrow ? <ImportLink /> : null}
-      {model.takesModel && (full || model.delivery.to === "agent") ? (
+      {model.takesModel && model.delivery.to === "agent" ? (
         <ModelControl compact={narrow} />
       ) : null}
       <SendAndStop
         model={model}
-        label={sendLabel(model, size, queues)}
-        disabled={cannotSend(model, full) || unavailable}
+        label={sendLabel(model)}
+        disabled={cannotSend(model) || unavailable}
       />
     </div>
   )

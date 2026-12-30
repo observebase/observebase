@@ -19,7 +19,8 @@ import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { ContextChip } from "@/chat/context-chips"
 import { Composer } from "@/conversation/composer"
 import { ungated } from "@/conversation/delivery"
-import { useComposer, type SentResult } from "@/conversation/use-composer"
+import { useComposer } from "@/conversation/use-composer"
+import type { SentResult } from "@/conversation/use-deliver"
 import { rightPanelMin } from "@/components/dock/panel-width"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { chatLink } from "@/lib/links"
@@ -181,7 +182,6 @@ function PanelComposer({
         size="line"
         autoFocus={autoFocus}
         placeholder="Ask about these results"
-        contextChips={chipShown ? [chip] : []}
       />
     </div>
   )

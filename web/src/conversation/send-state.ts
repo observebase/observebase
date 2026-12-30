@@ -1,4 +1,5 @@
-import type { ComposerModel, Failure } from "./use-composer"
+import type { ComposerModel } from "./use-composer"
+import type { Failure } from "./use-deliver"
 
 type Started = NonNullable<ComposerModel["started"]>
 

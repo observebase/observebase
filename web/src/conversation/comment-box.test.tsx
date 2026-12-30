@@ -81,7 +81,6 @@ function Harness({
   return (
     <Composer
       model={model}
-      size="comment"
       label="Write a comment"
       placeholder="Write a comment"
       context={context}

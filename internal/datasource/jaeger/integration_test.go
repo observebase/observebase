@@ -23,6 +23,8 @@ const (
 	otherTrace  = "6c9f0008a9149214e37ac744924ad71d"
 )
 
+func refusesGet(status int) bool { return status == http.StatusMethodNotAllowed }
+
 func startJaeger(t *testing.T) (query, otlp string) {
 	t.Helper()
 	ctx := t.Context()
@@ -32,7 +34,10 @@ func startJaeger(t *testing.T) (query, otlp string) {
 			ContainerRequest: testcontainers.ContainerRequest{
 				Image:        jaegerImage,
 				ExposedPorts: []string{"16686/tcp", "4318/tcp"},
-				WaitingFor:   wait.ForHTTP("/api/v3/services").WithPort("16686/tcp").WithStartupTimeout(2 * time.Minute),
+				WaitingFor: wait.ForAll(
+					wait.ForHTTP("/api/v3/services").WithPort("16686/tcp").WithStartupTimeout(2*time.Minute),
+					wait.ForHTTP("/v1/traces").WithPort("4318/tcp").WithStatusCodeMatcher(refusesGet).WithStartupTimeout(2*time.Minute),
+				),
 			},
 		})
 	})

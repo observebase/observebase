@@ -41,12 +41,12 @@ export type { ComposerSize }
 
 type ComposerProps = {
   model: ComposerModel
-  size: ComposerSize
+  size?: ComposerSize
   placeholder: string
   label?: string
   formLabel?: string
   chips?: ReactNode
-  contextChips?: ContextChip[]
+  aboutChips?: readonly ContextChip[]
   context?: string | undefined
   things?: readonly Thing[]
   notice?: ReactNode
@@ -55,12 +55,9 @@ type ComposerProps = {
   rows?: number
   autoFocus?: boolean
   disabled?: boolean
-  promptPicker?: boolean
-  importLink?: boolean
   onlyYou?: boolean | undefined
   fill?: boolean
   runShown?: (runId: string) => boolean
-  queues?: boolean
 }
 
 const keyboardHint =
@@ -239,14 +236,14 @@ function PickerPopup({
 }
 
 export function Composer(props: ComposerProps) {
-  return props.size === "full" ? (
-    <FullComposer {...props} />
+  return props.model.offers.writesTo === "agent" ? (
+    <AgentComposer {...props} />
   ) : (
     <ComposerBox {...props} />
   )
 }
 
-function FullComposer(props: ComposerProps) {
+function AgentComposer(props: ComposerProps) {
   const agent = useAgentInfo()
   const builtinOff = !useServerOffers().builtin_agent
   if (agent.data?.available !== false || builtinOff) {
@@ -267,11 +264,7 @@ function FullComposer(props: ComposerProps) {
 
 type Pickers = ReturnType<typeof usePickers>
 
-function usePickers(
-  model: ComposerModel,
-  pageThings: readonly Thing[],
-  offersPrompts: boolean
-) {
+function usePickers(model: ComposerModel, pageThings: readonly Thing[]) {
   const [caret, setCaret] = useState<number | null>(null)
   const things = useThingPicker({
     enabled: !model.pending,
@@ -281,7 +274,7 @@ function usePickers(
     onInsert: model.insertThing,
   })
   const prompts = usePromptPicker({
-    enabled: offersPrompts,
+    enabled: model.offers.savedPrompts,
     commands: model.commands,
     value: model.text,
     onCommand: (command) => {
@@ -302,12 +295,12 @@ function usePickers(
 
 function useContextChips(
   model: ComposerModel,
-  contextChips: readonly ContextChip[]
+  aboutChips: readonly ContextChip[]
 ) {
   const [timeOpen, setTimeOpen] = useState(false)
   const { time } = model
   const chips = chipsWithTime(
-    contextChips,
+    [...model.contextChips, ...aboutChips],
     time === null
       ? null
       : timeChip(time, {
@@ -446,6 +439,15 @@ function ComposerField({
   )
 }
 
+function HiddenText({ id, text }: { id: string; text: string }) {
+  if (text === "") return null
+  return (
+    <p id={id} className="sr-only">
+      {text}
+    </p>
+  )
+}
+
 function PickerAnnouncement({ text }: { text: string }) {
   if (text === "") return null
   return (
@@ -487,12 +489,12 @@ function ComposerNotes({
 
 function ComposerBox({
   model,
-  size,
+  size = "line",
   placeholder,
   label = "Message the agent",
   formLabel = label,
   chips,
-  contextChips = [],
+  aboutChips = [],
   context,
   things = [],
   notice,
@@ -501,15 +503,12 @@ function ComposerBox({
   rows = 2,
   autoFocus = false,
   disabled = false,
-  promptPicker = false,
-  importLink = false,
   onlyYou,
   fill = false,
   runShown,
-  queues = false,
 }: ComposerProps) {
   const full = size === "full"
-  const comment = size === "comment"
+  const comment = model.offers.writesTo === "people"
   const coarse = useCoarsePointer()
   const ids = {
     error: useId(),
@@ -517,8 +516,8 @@ function ComposerBox({
     counter: useId(),
     context: useId(),
   }
-  const showsHint = full && !coarse
-  const pickers = usePickers(model, things, promptPicker)
+  const showsHint = !comment && !coarse
+  const pickers = usePickers(model, things)
   const unavailable = disabled || disabledReason !== null
   function send() {
     if (unavailable) return
@@ -535,7 +534,7 @@ function ComposerBox({
   )
   useSlashFocus(model, full)
 
-  const { chips: pageChips, openTime } = useContextChips(model, contextChips)
+  const { chips: pageChips, openTime } = useContextChips(model, aboutChips)
   const allChips = [...commandChips(model), ...pageChips]
   const summary = contextSummary(mergedContext(pageChips, model.tokens))
 
@@ -550,7 +549,7 @@ function ComposerBox({
       <div className={cn("relative", fill && "flex min-h-0 flex-auto")}>
         <form
           aria-label={formLabel}
-          data-size={size}
+          data-size={comment ? "comment" : size}
           onSubmit={(event) => {
             event.preventDefault()
             send()
@@ -591,24 +590,14 @@ function ComposerBox({
             model={model}
             size={size}
             unavailable={unavailable}
-            queues={queues}
-            importLink={importLink}
             onlyYou={onlyYou}
             counterId={ids.counter}
           />
-          {showsHint ? (
-            <p id={ids.hint} className="sr-only">
-              {keyboardHint}
-            </p>
-          ) : null}
+          <HiddenText id={ids.hint} text={showsHint ? keyboardHint : ""} />
         </form>
         <PickerPopups pickers={pickers} />
       </div>
-      {summary === "" ? null : (
-        <p id={ids.context} className="sr-only">
-          {summary}
-        </p>
-      )}
+      <HiddenText id={ids.context} text={summary} />
       <PickerAnnouncement text={pickers.things.announcement} />
       <PickerAnnouncement text={pickers.prompts.announcement} />
       <ComposerNotes

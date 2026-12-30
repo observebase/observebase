@@ -9,13 +9,14 @@ import type { GateInput } from "@/conversation/delivery"
 import { useCanvasTool } from "@/dashboards/canvas-tools"
 import type { Anchor } from "@/panels/anchors"
 import { createAnchorLayoutStore } from "@/panels/anchor-layout"
+import { noModelText } from "@/lib/copy"
 import { fixture } from "@/test/api-fixtures"
 import { pageOf } from "@/test/paged"
 import { serveApi, type Routes } from "@/test/api-routes"
 import { me, renderAuthed } from "@/test/authed-render"
 
 import { AskPins } from "./ask-pins"
-import { noModelAskText, privateText, useOpenChat } from "./ask-popover"
+import { privateText, useOpenChat } from "./ask-popover"
 import { boxSizeKey } from "./canvas-box-size"
 import {
   CanvasLayer,
@@ -639,7 +640,9 @@ describe("CanvasSpots", () => {
     const popup = await screen.findByRole("dialog", {
       name: "Ask about CPU, whole panel",
     })
-    expect(await within(popup).findByText(noModelAskText)).toBeInTheDocument()
+    expect(
+      await within(popup).findByText(`${noModelText}.`)
+    ).toBeInTheDocument()
   })
 
   it.each([

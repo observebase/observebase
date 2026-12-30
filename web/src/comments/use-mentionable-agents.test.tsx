@@ -3,129 +3,85 @@ import { describe, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
-import { editor, fakeApi, renderSignedIn } from "@/test/signed-in"
+import { editor, fakeApi, problem, renderSignedIn } from "@/test/signed-in"
 
 import { useMentionableAgents } from "./use-mentionable-agents"
 
-function Names() {
-  const agents = useMentionableAgents()
+function Names({ enabled = true }: { enabled?: boolean }) {
+  const agents = useMentionableAgents("dashboard:d1", enabled)
   return <p aria-label="Mentionable">{agents.map((a) => a.name).join(",")}</p>
 }
 
-const triage = "0a1b2c3d-0000-4000-8000-000000000005"
+const offered = fixture(componentSchemas.AgentsOverview, {
+  agents: [
+    { id: "s1", kind: "custom", name: "Checkout watcher" },
+    { id: "a1", kind: "a2a", name: "Triage" },
+    { id: "o1", kind: "builtin", name: "Observer" },
+    { id: "c1", kind: "mcp", name: "Cursor", grant_id: "g1" },
+  ],
+})
 
-function a2aAgents() {
-  return fixture(componentSchemas.AgentsOverview, {
-    observebase_agent: null,
-    agents: [
-      fixture(componentSchemas.AgentListItem, {
-        id: triage,
-        kind: "a2a",
-        name: "Triage",
-        state: "active",
-        owner: { kind: "user", id: "u1", name: "Sam King" },
-        last_run: null,
-        month_cost_usd: null,
-        month_unpriced_runs: 0,
-        presence: null,
-        last_seen_at: null,
-        updated_at: "2026-12-10T10:00:00Z",
-        monthly_cap_usd: 50,
-        triggers: [],
-        trigger_count: 0,
-        role: "editor",
-        endpoint_host: "agent.example",
-        write_mode: "propose",
-        connected_at: null,
-      }),
-    ],
-    next_cursor: null,
-    total_count: 1,
-  })
-}
-
-function server(builtinAgent: boolean, role: "admin" | "editor" = "admin") {
+function server({
+  model = true,
+  mcp = true,
+  listed = offered,
+}: { model?: boolean; mcp?: boolean; listed?: unknown } = {}) {
   return fakeApi({
     "GET /me": fixture(componentSchemas.Me, {
       ...editor,
-      role,
-      builtin_agent: builtinAgent,
-      studio: builtinAgent,
+      builtin_agent: true,
+      mcp_server: mcp,
     }),
-    "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
-    "GET /grants": { grants: [], next_cursor: null },
-    "GET /agents": a2aAgents(),
+    "GET /agent": fixture(componentSchemas.AgentInfo, { available: model }),
+    "GET /agents": listed,
+    "GET /agents/service-accounts": fixture(
+      componentSchemas.AgentServiceAccountList,
+      { service_accounts: [{ id: "k1", name: "ci-bot" }], total_count: 1 }
+    ),
   })
 }
 
+function names() {
+  return screen.getByLabelText("Mentionable").textContent
+}
+
 describe("the agents a user may mention", () => {
-  it("offers Observer when the built-in agent is on", async () => {
-    server(true)
+  it("offers Observer first, then the agents for a comment and the service accounts", async () => {
+    const api = server()
     await renderSignedIn(<Names />)
     await waitFor(() =>
-      expect(screen.getByLabelText("Mentionable")).toHaveTextContent("Observer")
-    )
-  })
-
-  it("leaves Observer out when the built-in agent is off", async () => {
-    const api = server(false)
-    await renderSignedIn(<Names />)
-    await waitFor(() => expect(api.sent("GET", "/agent")).toHaveLength(1))
-    await waitFor(() => expect(api.sent("GET", "/me")).toHaveLength(1))
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(screen.getByLabelText("Mentionable")).not.toHaveTextContent(
-      "Observer"
-    )
-  })
-
-  it("offers the active A2A agents the user sees", async () => {
-    const api = server(true)
-    await renderSignedIn(<Names />)
-    await waitFor(() =>
-      expect(screen.getByLabelText("Mentionable")).toHaveTextContent("Triage")
+      expect(names()).toBe("Observer,Checkout watcher,Triage,Cursor,ci-bot")
     )
     const [listed] = api.sent("GET", "/agents")
-    expect(listed?.search.get("kind")).toBe("a2a")
-    expect(listed?.search.get("state")).toBe("active")
+    expect(listed?.search.get("purpose")).toBe("comment_agent")
+    expect(listed?.search.get("subject")).toBe("dashboard:d1")
   })
 
-  it("does not ask for A2A agents of someone who may not run them", async () => {
-    const api = server(true, "editor")
+  it("leaves out the agents that need a model while none is connected", async () => {
+    server({ model: false })
+    await renderSignedIn(<Names />)
+    await waitFor(() => expect(names()).toBe("Triage,Cursor,ci-bot"))
+  })
+
+  it("leaves out service accounts while the MCP server is off", async () => {
+    server({ mcp: false })
     await renderSignedIn(<Names />)
     await waitFor(() =>
-      expect(screen.getByLabelText("Mentionable")).toHaveTextContent("Observer")
+      expect(names()).toBe("Observer,Checkout watcher,Triage,Cursor")
     )
-    await waitFor(() => expect(api.sent("GET", "/me")).toHaveLength(1))
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(api.sent("GET", "/agents")).toHaveLength(0)
-    expect(screen.getByLabelText("Mentionable")).not.toHaveTextContent("Triage")
   })
 
-  it.each([true, false])(
-    "offers agents that connect over MCP, while the MCP server is on: %s",
-    async (on) => {
-      fakeApi({
-        "GET /me": fixture(componentSchemas.Me, {
-          ...editor,
-          builtin_agent: true,
-          mcp_server: on,
-        }),
-        "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
-        "GET /agents/connected": fixture(componentSchemas.AgentConnectedList, {
-          connected: [{ grant_id: "g1", client_name: "Cursor" }],
-          total_count: 1,
-        }),
-        "GET /agents/service-accounts": fixture(
-          componentSchemas.AgentServiceAccountList,
-          { service_accounts: [{ id: "s1", name: "ci-bot" }], total_count: 1 }
-        ),
-      })
-      await renderSignedIn(<Names />)
-      await waitFor(() =>
-        expect(screen.getByLabelText("Mentionable").textContent).toBe(
-          on ? "Observer,Cursor,ci-bot" : "Observer"
-        )
-      )
-    }
-  )
+  it("keeps Observer when the agents cannot be listed", async () => {
+    server({ listed: problem(500, "internal", "database is down") })
+    await renderSignedIn(<Names />)
+    await waitFor(() => expect(names()).toBe("Observer,ci-bot"))
+  })
+
+  it("asks for nothing where nobody can be mentioned", async () => {
+    const api = server()
+    await renderSignedIn(<Names enabled={false} />)
+    await waitFor(() => expect(api.sent("GET", "/me")).toHaveLength(1))
+    expect(api.sent("GET", "/agents")).toHaveLength(0)
+    expect(names()).toBe("")
+  })
 })

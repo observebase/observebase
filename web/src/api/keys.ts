@@ -685,7 +685,6 @@ export const agentKeys = {
   ) => ["agents", "list", "page", filters, page, pageSize] as const,
   connectedEvery: () => ["agents", "connected", "every"] as const,
   serviceAccountsEvery: () => ["agents", "service-accounts", "every"] as const,
-  a2aEvery: () => ["agents", "a2a", "every"] as const,
   responders: (subject: string) => ["agents", "responders", subject] as const,
   commentAgents: (subject: string) =>
     ["agents", "comment-agents", subject] as const,

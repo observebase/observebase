@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react"
+import { useId } from "react"
 
 import { Button } from "@/components/ui/button"
 import { useCoarsePointer } from "@/lib/coarse-pointer"
@@ -21,7 +21,6 @@ export function EditBox({
   problem,
   canSave = true,
   className,
-  actions,
   onChange,
   onSave,
   onClose,
@@ -35,7 +34,6 @@ export function EditBox({
   problem: string | null
   canSave?: boolean
   className?: string
-  actions?: ReactNode
   onChange: FieldProps["onChange"]
   onSave: () => void
   onClose: () => void
@@ -99,7 +97,6 @@ export function EditBox({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {actions}
         <Button
           type="button"
           variant="ghost"

@@ -12,7 +12,7 @@ export type MentionSegment =
 export type MentionUser = { id: string; name: string; email?: string }
 
 export type MentionAgent = {
-  kind: "observer" | "mcp" | "service_account" | "a2a"
+  kind: "observer" | "custom" | "mcp" | "service_account" | "a2a"
   id: string
   name: string
 }
@@ -83,12 +83,14 @@ export function mentionToken(user: MentionUser): string {
 
 export function agentToken(agent: MentionAgent): string {
   if (agent.kind === "observer") return observerHandle
-  const linked = agent.kind === "a2a" ? "agent" : agent.kind
+  const linked =
+    agent.kind === "a2a" || agent.kind === "custom" ? "agent" : agent.kind
   return `@[${tokenName(agent.name, "agent")}](${linked}:${agent.id})`
 }
 
 const agentHints: Record<MentionAgent["kind"], string> = {
   observer: observerHandle,
+  custom: "Custom agent",
   mcp: "Your agent",
   service_account: "Service account",
   a2a: "A2A agent",

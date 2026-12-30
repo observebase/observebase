@@ -1,17 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
-import { AtSignIcon } from "lucide-react"
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 
-import { Button } from "@/components/ui/button"
 import {
   Combobox,
   ComboboxContent,
   ComboboxEmpty,
-  ComboboxInput,
   ComboboxItem,
   ComboboxList,
-  ComboboxTrigger,
 } from "@/components/ui/combobox"
-import { cn } from "@/lib/utils"
 import type { TextFieldRef } from "@/message-field/text-field"
 
 import {
@@ -26,11 +21,12 @@ import {
   type MentionOption,
   type MentionUser,
 } from "./mentions"
+import type { InlineMention } from "./use-inline-mention"
 import { useMentionableUsers } from "./use-mentionable-users"
 
 const searchDelayMs = 200
 
-type MentionButtonProps = {
+type MentionSuggestionsProps = {
   agents: readonly MentionAgent[]
   users: readonly MentionUser[]
   target: string | null
@@ -38,11 +34,7 @@ type MentionButtonProps = {
   field: TextFieldRef
   value: string
   onChange: (next: string) => void
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  replaceFrom: number | null
-  disabled?: boolean
-  className?: string
+  mention: InlineMention
 }
 
 function offered(
@@ -68,10 +60,17 @@ type Moved = { query: string; index: number }
 
 function activeIndex(moved: Moved | null, typed: string, count: number) {
   if (moved !== null && moved.query === typed) return moved.index
-  return typed === "" || count === 0 ? -1 : 0
+  return count === 0 ? -1 : 0
 }
 
-export function MentionButton({
+export function MentionSuggestions(props: MentionSuggestionsProps) {
+  const { replaceFrom } = props.mention
+  return replaceFrom === null ? null : (
+    <OpenSuggestions {...props} trigger={replaceFrom} />
+  )
+}
+
+function OpenSuggestions({
   agents,
   users,
   target,
@@ -79,51 +78,37 @@ export function MentionButton({
   field,
   value,
   onChange,
-  open,
-  onOpenChange,
-  replaceFrom,
-  disabled,
-  className,
-}: MentionButtonProps) {
-  const [query, setQuery] = useState("")
-  const [term, setTerm] = useState("")
-  const [moved, setMoved] = useState<Moved | null>(null)
-  const inline = open && replaceFrom !== null
+  mention,
+  trigger,
+}: MentionSuggestionsProps & { trigger: number }) {
   const caret = field.current?.selectionStart ?? value.length
-  const typed = inline ? typedAfter(value, replaceFrom, caret) : ""
-  const search = inline ? typed : query
+  const typed = typedAfter(value, trigger, caret)
+  const [term, setTerm] = useState(typed)
+  const [moved, setMoved] = useState<Moved | null>(null)
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(search.trim()), searchDelayMs)
+    const timer = setTimeout(() => setTerm(typed.trim()), searchDelayMs)
     return () => clearTimeout(timer)
-  }, [search])
-  const found = useMentionableUsers(target, term, open)
-  const options = offered(agents, users, found.users, search)
-  const searching = found.searching || term !== search.trim()
-  const step = inline
-    ? inlineMentionStep({
-        value,
-        trigger: replaceFrom,
-        caret,
-        matching: options.length,
-        searching: target !== null && searching,
-      })
-    : null
+  }, [typed])
+  const found = useMentionableUsers(target, term, true)
+  const options = offered(agents, users, found.users, typed)
+  const searching = found.searching || term !== typed.trim()
+  const step = inlineMentionStep({
+    value,
+    trigger,
+    caret,
+    matching: options.length,
+    searching: target !== null && searching,
+  })
   const active = activeIndex(moved, typed, options.length)
-
-  function close() {
-    setQuery("")
-    setMoved(null)
-    onOpenChange(false)
-  }
+  const { close } = mention
 
   function insert(option: MentionOption) {
-    const element = field.current
-    const start = replaceFrom ?? element?.selectionStart ?? value.length
-    const end =
-      replaceFrom === null
-        ? (element?.selectionEnd ?? value.length)
-        : typedMentionEnd(value, replaceFrom, element?.selectionStart ?? 0)
-    const next = insertMention(value, start, end, onPick(option))
+    const end = typedMentionEnd(
+      value,
+      trigger,
+      field.current?.selectionStart ?? 0
+    )
+    const next = insertMention(value, trigger, end, onPick(option))
     onChange(next.value)
     requestAnimationFrame(() => {
       const target = field.current
@@ -133,7 +118,7 @@ export function MentionButton({
     })
   }
 
-  const stale = step !== null && !step.open
+  const stale = !step.open
   const keys = useRef({ options, active, insert, close, typed, searching })
   useEffect(() => {
     keys.current = { options, active, insert, close, typed, searching }
@@ -143,7 +128,7 @@ export function MentionButton({
   }, [stale])
   useEffect(() => {
     const element = field.current
-    if (!inline || element === null) return
+    if (element === null) return
     function onFieldKey(event: globalThis.KeyboardEvent) {
       if (event.isComposing) return
       const now = keys.current
@@ -170,10 +155,28 @@ export function MentionButton({
     }
     element.addEventListener("keydown", onFieldKey, true)
     return () => element.removeEventListener("keydown", onFieldKey, true)
-  }, [inline, field])
+  }, [field])
+
+  const listId = useId()
+  const optionId = (option: MentionOption) => `${listId}-${option.value}`
+  const chosen = options[active]
+  const chosenId = chosen === undefined ? undefined : optionId(chosen)
+  useEffect(() => {
+    const element = field.current
+    if (element === null) return
+    element.setAttribute("aria-autocomplete", "list")
+    element.setAttribute("aria-controls", listId)
+    if (chosenId === undefined) element.removeAttribute("aria-activedescendant")
+    else element.setAttribute("aria-activedescendant", chosenId)
+    return () => {
+      element.removeAttribute("aria-autocomplete")
+      element.removeAttribute("aria-controls")
+      element.removeAttribute("aria-activedescendant")
+    }
+  }, [field, listId, chosenId])
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === "Escape" && open) event.stopPropagation()
+    if (event.key === "Escape") event.stopPropagation()
   }
 
   return (
@@ -181,56 +184,33 @@ export function MentionButton({
       items={options}
       filter={null}
       value={null}
-      open={open}
-      highlightItemOnHover={!inline}
-      inputValue={search}
-      disabled={disabled}
+      open
+      highlightItemOnHover={false}
+      inputValue={typed}
       itemToStringLabel={(option) => option.label}
       onOpenChange={(next) => {
-        if (!next) setQuery("")
-        onOpenChange(next)
+        if (!next) close()
       }}
-      onInputValueChange={(text, details) =>
-        setQuery(details.reason === "item-press" ? "" : text)
-      }
       onValueChange={(next) => {
         if (next !== null) insert(next)
       }}
     >
-      <ComboboxTrigger
-        aria-label="Mention a user or an agent"
-        disabled={disabled}
-        className={cn("[&>svg:last-child]:hidden", className)}
-        onKeyDown={onKeyDown}
-        render={<Button size="icon-sm" />}
-      >
-        <AtSignIcon aria-hidden="true" />
-      </ComboboxTrigger>
       <ComboboxContent
-        anchor={inline ? field : undefined}
-        className={
-          inline
-            ? "w-[min(360px,var(--anchor-width))] data-[chips=true]:min-w-56"
-            : "min-w-56"
-        }
+        anchor={field}
+        className="w-[min(360px,var(--anchor-width))] data-[chips=true]:min-w-56"
         finalFocus={field}
-        initialFocus={!inline}
+        initialFocus={false}
         onKeyDown={onKeyDown}
       >
-        {inline ? null : (
-          <ComboboxInput
-            aria-label="Search users and agents"
-            placeholder="Search users and agents"
-            showTrigger={false}
-          />
-        )}
         <ComboboxEmpty>No one found</ComboboxEmpty>
-        <ComboboxList>
+        <ComboboxList id={listId} aria-label="People and agents">
           {(option: MentionOption, index: number) => (
             <ComboboxItem
               key={option.value}
+              render={<div id={optionId(option)} />}
               value={option}
-              data-active={inline && index === active ? "" : undefined}
+              aria-selected={index === active}
+              data-active={index === active ? "" : undefined}
               className="data-active:bg-accent data-active:text-accent-foreground"
             >
               <span className="truncate">{option.label}</span>

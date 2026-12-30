@@ -510,6 +510,16 @@ describe("mentions while editing", () => {
     )
   })
 
+  it("picks the first suggestion with Enter right after @", async () => {
+    serveApi(routes)
+    const { user, field } = await startEditing()
+    await user.type(field, " @")
+    await screen.findByRole("option", { name: /Grace/ })
+    await user.keyboard("{Enter}")
+    await waitFor(() => expect(field).toHaveValue("Hi @Grace "))
+    expect(screen.queryByRole("option")).toBeNull()
+  })
+
   it("finds users on the server and closes on Escape", async () => {
     serveApi(routes)
     const { user, field } = await startEditing()
@@ -524,21 +534,6 @@ describe("mentions while editing", () => {
     ).toBeInTheDocument()
     await user.type(field, " @zzz ")
     await waitFor(() => expect(screen.queryByRole("option")).toBeNull())
-  })
-
-  it("picks a user from the mention button's search", async () => {
-    serveApi(routes)
-    const { user, field } = await startEditing()
-    await user.click(
-      screen.getByRole("combobox", { name: "Mention a user or an agent" })
-    )
-    const search = await screen.findByRole("combobox", {
-      name: "Search users and agents",
-    })
-    await user.type(search, "Li")
-    await user.click(await screen.findByRole("option", { name: /Lin/ }))
-    await waitFor(() => expect(field).toHaveValue("Hi @Lin "))
-    await waitFor(() => expect(field).toHaveFocus())
   })
 })
 
@@ -617,7 +612,7 @@ describe("thread requests", () => {
         apply: useApplySuggestedChange(target),
         status: useSetThreadStatus(target),
         read: useMarkThreadRead(target),
-        agents: useMentionableAgents(),
+        agents: useMentionableAgents(target),
       }),
       { wrapper }
     )
@@ -648,8 +643,11 @@ describe("thread requests", () => {
       "POST /threads/t1/reopen": problem(500, "internal"),
       "POST /threads/t1/read": null,
       "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
-      "GET /agents/connected": fixture(componentSchemas.AgentConnectedList, {
-        connected: [{ grant_id: "g1", client_name: "Cursor" }],
+      "GET /agents": fixture(componentSchemas.AgentsOverview, {
+        agents: [
+          { kind: "builtin", name: "Observer" },
+          { kind: "mcp", grant_id: "g1", name: "Cursor" },
+        ],
       }),
       "GET /agents/service-accounts": pageOf("service_accounts", []),
     })

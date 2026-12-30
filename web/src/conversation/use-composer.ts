@@ -89,7 +89,7 @@ import {
   type Subject,
   type TurnScope,
 } from "./send-plan"
-import { delivering, sentOtherBody } from "./send-state"
+import { delivering, sentOtherBody, type SendState } from "./send-state"
 import { useReadability } from "./thing-sources"
 import { timeWindow, type TimePhrase } from "./time-phrases"
 import {
@@ -101,6 +101,7 @@ import {
   unreadableTokens,
   withoutSpan,
   type Span,
+  type TokenState,
   type Thing,
   type ThingToken,
 } from "./tokens"
@@ -120,6 +121,9 @@ export type ComposerInput = {
   target?: SpotTarget | undefined
   gate: GateInput
   onSent: (sent: SentResult) => void | Promise<void>
+  handOver?: (text: string) => Promise<boolean>
+  busy?: boolean
+  problem?: string | null
   draft?: { value: string; onChange: (text: string) => void }
   initialText?: string | undefined
   users?: readonly MentionUser[] | undefined
@@ -291,6 +295,8 @@ export function placeKey(place: Place): string {
       return `thread:${place.threadId ?? ""}`
     case "canvas":
       return `canvas:${place.tool}`
+    case "studio":
+      return "studio"
   }
 }
 
@@ -312,7 +318,9 @@ function subjectKey(key: string, subject: Subject | null): string {
 
 function holdsUntilReady(place: Place): boolean {
   return (
-    place.kind === "chat" || (place.kind === "canvas" && place.tool === "ask")
+    place.kind === "chat" ||
+    place.kind === "studio" ||
+    (place.kind === "canvas" && place.tool === "ask")
   )
 }
 
@@ -342,13 +350,57 @@ function plannedDelivery(
   }
 }
 
-function responderShown(responder: ResponderState, place: Place) {
+function responderShown(
+  responder: ResponderState,
+  place: Place,
+  offers: ComposerOffers
+) {
   const { active, current, locked } = responder
   return {
     responder,
     messagePlaceholder: active ? placeholderFor(current, place, locked) : null,
-    takesModel: active ? takesModel(current) : true,
+    takesModel: offers.modelChoice && (!active || takesModel(current)),
   }
+}
+
+function textProblem(
+  { handOver, subject }: ComposerInput,
+  wire: string
+): string | null {
+  if (handOver !== undefined) return null
+  if (wire === "") {
+    return emptyPromptText(
+      subject?.kind === "dashboard" ? { dashboardId: subject.id } : {}
+    )
+  }
+  return Array.from(wire).length > maxPromptLength
+    ? `Use at most ${maxPromptLength} characters.`
+    : null
+}
+
+function typedTime(
+  offers: ComposerOffers,
+  text: string,
+  state: TokenState,
+  mentions: readonly Span[]
+) {
+  return offers.thingsAndTimes
+    ? timeToken(text, [...state.tokens, ...mentions], state.dismissed)
+    : null
+}
+
+function notNow(
+  input: ComposerInput,
+  send: SendState,
+  responder: ResponderState
+): boolean {
+  return (
+    input.busy === true ||
+    input.ask?.waiting === true ||
+    delivering(send) ||
+    responder.resolving ||
+    responder.failed
+  )
 }
 
 export function useComposer(input: ComposerInput): ComposerModel {
@@ -397,11 +449,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
   const signalKind = input.offersSearch ? (picked ?? signalKindOf(text)) : null
   const [tokenState, setStored] = useTokens(text)
   const mentions = offers.mentions ? mentionSpans(text, picks.displays) : []
-  const time = timeToken(
-    text,
-    [...tokenState.tokens, ...mentions],
-    tokenState.dismissed
-  )
+  const time = typedTime(offers, text, tokenState, mentions)
   const unreadable = unreadableTokens(
     tokenState.tokens,
     useReadability(tokenState.tokens)
@@ -420,7 +468,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
     gate,
     unreadableText(unreadable)
   )
-  const pending = delivering(send)
+  const pending = delivering(send) || input.busy === true
   const queryClient = useQueryClient()
   const holdsForAgent = holdsUntilReady(place)
   const submitNow = useRef<() => Promise<void>>(() => Promise.resolve())
@@ -701,27 +749,29 @@ export function useComposer(input: ComposerInput): ComposerModel {
     return plan
   }
 
+  async function giveOver(handOver: (text: string) => Promise<boolean>) {
+    dispatch({ type: "send_started", place: key, body: wire })
+    const taken = await handOver(wire).catch(() => false)
+    if (!taken) {
+      fail(null)
+      return
+    }
+    sent()
+    dispatch({
+      type: "delivered",
+      place: key,
+      clientId: newClientId(),
+      started: null,
+    })
+    dispatch({ type: "opened", place: key })
+  }
+
   async function submit() {
-    if (delivering(sendNow()) || responder.resolving || responder.failed) {
-      return
-    }
-    if (input.ask?.waiting === true) return
-    if (wire === "") {
-      if (offers.emptySendExplains) {
-        fail({
-          text: emptyPromptText(
-            subject?.kind === "dashboard" ? { dashboardId: subject.id } : {}
-          ),
-          invalid: true,
-        })
-      }
-      return
-    }
-    if (Array.from(wire).length > maxPromptLength) {
-      fail({
-        text: `Use at most ${maxPromptLength} characters.`,
-        invalid: true,
-      })
+    if (notNow(input, sendNow(), responder)) return
+    if (wire === "" && !offers.emptySendExplains) return
+    const wrong = textProblem(input, wire)
+    if (wrong !== null) {
+      fail({ text: wrong, invalid: true })
       return
     }
     const agentNow =
@@ -752,6 +802,10 @@ export function useComposer(input: ComposerInput): ComposerModel {
     )
     if (liveBlock !== null) {
       fail({ text: liveBlock, invalid: false })
+      return
+    }
+    if (input.handOver !== undefined) {
+      await giveOver(input.handOver)
       return
     }
     const planned = planTurn({
@@ -852,7 +906,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
       delivery.to === "agent"
         ? (askedAgentName(place) ?? shownRecipient(wire))
         : everyoneHere,
-    ...responderShown(responder, place),
+    ...responderShown(responder, place, offers),
     ask: shownAsk(typed, input.ask),
     landing: landingLabel(place),
     outcome,
@@ -877,7 +931,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
     agents,
     users: input.users ?? [],
     mentionTarget,
-    ...sendShown(send),
+    ...sendShown(send, input.problem),
     announcement,
     leftOut,
     pending,

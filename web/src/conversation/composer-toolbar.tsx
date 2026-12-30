@@ -50,7 +50,7 @@ function recipientPicker(model: ComposerModel): ReactNode {
   )
 }
 
-function sendLabel(model: ComposerModel): string {
+function sendLabelOf(model: ComposerModel): string {
   if (model.queues) return "Queue a follow-up"
   if (model.offers.writesTo === "people") {
     return model.ask?.ticked === true ? "Ask" : "Comment"
@@ -157,7 +157,8 @@ function Recipient({
       picker={recipientPicker(model)}
       landing={model.landing}
       onlyYou={
-        full && (model.landing !== null || responder.locked)
+        full &&
+        (model.landing !== null || responder.locked || !responder.active)
           ? model.delivery.visibleTo === "me"
           : null
       }
@@ -170,12 +171,14 @@ export function ComposerToolbar({
   size,
   unavailable,
   onlyYou,
+  sendLabel = sendLabelOf(model),
   counterId,
 }: {
   model: ComposerModel
   size: ComposerSize
   unavailable: boolean
   onlyYou: boolean | undefined
+  sendLabel?: string | undefined
   counterId: string
 }) {
   const narrow = useNarrow()
@@ -221,7 +224,7 @@ export function ComposerToolbar({
       ) : null}
       <SendAndStop
         model={model}
-        label={sendLabel(model)}
+        label={sendLabel}
         disabled={cannotSend(model) || unavailable}
       />
     </div>

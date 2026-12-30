@@ -26,7 +26,10 @@ describe("what a composer offers", () => {
   it.each(privateChats)("is the same for every private chat: %s", (_, place) =>
     expect(composerOffers(place)).toEqual({
       writesTo: "agent",
+      otherAgents: true,
+      modelChoice: true,
       savedPrompts: true,
+      thingsAndTimes: true,
       mentions: false,
       emptySendExplains: true,
     })
@@ -35,9 +38,24 @@ describe("what a composer offers", () => {
   it.each(discussions)("is the same wherever people read it: %s", (_, place) =>
     expect(composerOffers(place)).toEqual({
       writesTo: "people",
+      otherAgents: true,
+      modelChoice: true,
       savedPrompts: false,
+      thingsAndTimes: true,
       mentions: true,
       emptySendExplains: false,
     })
   )
+
+  it("offers only the text when it describes an agent", () => {
+    expect(composerOffers({ kind: "studio" })).toEqual({
+      writesTo: "agent",
+      otherAgents: false,
+      modelChoice: false,
+      savedPrompts: false,
+      thingsAndTimes: false,
+      mentions: false,
+      emptySendExplains: true,
+    })
+  })
 })

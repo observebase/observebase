@@ -65,7 +65,7 @@ export function ConversationComposer({
   size?: "full" | "line"
   reuse?: RefObject<ReuseText | null>
   autoFocus?: boolean
-  onSent: (request: ObservebaseRequest, opens: Opens) => Promise<void>
+  onSent: (request: ObservebaseRequest, opens: Opens) => void | Promise<void>
 }) {
   const narrow = useNarrow()
   const dashboardId = subject?.kind === "dashboard" ? subject.id : null

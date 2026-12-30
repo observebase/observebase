@@ -167,10 +167,7 @@ function ExplorerChatPanel({
             state={nothingYet}
             size="line"
             autoFocus={autoFocus}
-            onSent={(request) => {
-              onChat(request.chat_id ?? request.id)
-              return Promise.resolve()
-            }}
+            onSent={(request) => onChat(request.chat_id ?? request.id)}
           />
         ) : (
           <ConversationBody

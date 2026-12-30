@@ -925,20 +925,19 @@ export class Guard {
     s.rejectedTotal = 0
     s.turn.rejected = false
     s.turn.progress = true
+    s.evidence.carded ||= outcome.as === "card"
     let settled: Settled = {}
     switch (outcome.as) {
-      case "saved":
-        s.window = freshWindow()
-        break
       case "finding":
         if (s.loop !== null && stage !== "") {
           s.loop.savedStage = stage
         }
         s.window = freshWindow()
         break
+      case "saved":
+      case "card":
       case "proposed":
       case "drafted":
-      case "card":
         s.window = freshWindow()
         break
       case "built": {

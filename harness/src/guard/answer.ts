@@ -71,6 +71,7 @@ export type Evidence = {
   scopedMetrics: boolean
   annotations: boolean
   queried: boolean
+  carded?: boolean
 }
 
 export function noEvidence(): Evidence {
@@ -155,6 +156,7 @@ export function evidenceFault(
 ): Fault | undefined {
   if (
     evidence.queried &&
+    evidence.carded !== true &&
     finding.evidence === 0 &&
     countClaim.test(finding.markdown)
   ) {

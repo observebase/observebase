@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/observebase/observebase/internal/agent/route"
 	"github.com/observebase/observebase/internal/anchor"
 	"github.com/observebase/observebase/internal/auth"
 	"github.com/observebase/observebase/internal/db"
@@ -222,7 +223,7 @@ func (s *Service) startKind(ctx context.Context, by auth.Principal, req StartReq
 		kind = *req.Kind
 	}
 	if kind == KindAuto {
-		kind, ctx = KindAsk, withKindOpen(ctx, req.Assignee.builtin())
+		kind, ctx = s.openKind(ctx, by, req, prompt)
 	}
 	if !req.Assignee.builtin() {
 		if kind != KindAsk {
@@ -231,7 +232,7 @@ func (s *Service) startKind(ctx context.Context, by auth.Principal, req StartReq
 		return s.startInvestigation(ctx, by, req, prompt, turn, investigateParams{private: true})
 	}
 	creates := kind == KindAsk && req.DashboardID == nil && req.ObservationID == nil
-	buildNew := req.BuildNew != nil && *req.BuildNew
+	buildNew := req.buildsNew()
 	if buildNew && !creates {
 		return Run{}, refused("build_new applies only to a request for a new dashboard")
 	}
@@ -249,6 +250,20 @@ func (s *Service) startKind(ctx context.Context, by auth.Principal, req StartReq
 	}
 	return Run{}, refused("kind must be auto, ask, search, revise or investigate")
 }
+
+func (s *Service) openKind(ctx context.Context, by auth.Principal, req StartRequest, prompt string) (string, context.Context) {
+	if req.mayStartAsSearch(ctx) && route.IsLookup(route.Message{Text: prompt, OnDashboard: req.DashboardID != nil, SourceTypes: s.sourceTypesInScope(ctx, by)}) {
+		return KindSearch, ctx
+	}
+	return KindAsk, withKindOpen(ctx, req.Assignee.builtin())
+}
+
+func (r StartRequest) mayStartAsSearch(ctx context.Context) bool {
+	toObserver := r.Assignee.builtin() && !pickedAgentOf(ctx).Valid && askedAgentOf(ctx) == nil
+	return toObserver && r.AppliesFindingID == nil && !r.buildsNew()
+}
+
+func (r StartRequest) buildsNew() bool { return r.BuildNew != nil && *r.BuildNew }
 
 func (s *Service) replayTurn(ctx context.Context, by auth.Principal, clientID pgtype.UUID, req StartRequest, prompt string) (Started, bool, error) {
 	requesterID, err := db.ParseUUID(by.ID)

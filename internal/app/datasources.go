@@ -43,6 +43,16 @@ func datasourceTypes(registry *datasource.Registry) revisions.DatasourceTyper {
 	}
 }
 
+func readableSourceTypes(registry *datasource.Registry) revisions.SourceTypes {
+	return func(ctx context.Context, by auth.Principal) map[string]string {
+		types := map[string]string{}
+		for _, inst := range registry.Visible(datasource.WithAccess(ctx, datasource.Access{By: by})) {
+			types[inst.UID] = inst.Datasource.Type()
+		}
+		return types
+	}
+}
+
 func maxConcurrentQueries(datasources []config.Datasource) map[string]int {
 	totals := make(map[string]int, len(datasources))
 	for _, ds := range datasources {

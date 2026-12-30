@@ -179,6 +179,7 @@ func revisionOptions(s *contentServices) []revisions.Option {
 			return err == nil
 		}),
 		revisions.WithDatasourceTypes(datasourceTypes(s.registry)),
+		revisions.WithSourceTypes(readableSourceTypes(s.registry)),
 	}
 }
 

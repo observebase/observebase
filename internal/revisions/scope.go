@@ -20,6 +20,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/httpapi"
+	"github.com/observebase/observebase/internal/runresults"
 	"github.com/observebase/observebase/internal/usertext"
 )
 
@@ -158,6 +159,27 @@ type DatasourceTyper func(ctx context.Context, by auth.Principal, uid string) (s
 
 func WithDatasourceTypes(typer DatasourceTyper) Option {
 	return func(s *Service) { s.datasourceType = typer }
+}
+
+type SourceTypes func(ctx context.Context, by auth.Principal) map[string]string
+
+func WithSourceTypes(types SourceTypes) Option {
+	return func(s *Service) { s.sourceTypes = types }
+}
+
+func (s *Service) sourceTypesInScope(ctx context.Context, by auth.Principal) []string {
+	if s.sourceTypes == nil {
+		return nil
+	}
+	chosen := unionNames(scopeFrom(ctx).DatasourceUIDs, contextDatasources(contextFrom(ctx)))
+	var types []string
+	for uid, kind := range s.sourceTypes(ctx, by) {
+		inScope := len(chosen) == 0 || slices.Contains(chosen, uid)
+		if inScope && len(runresults.LanguagesOfType(kind)) > 0 {
+			types = append(types, kind)
+		}
+	}
+	return types
 }
 
 type scopeKey struct{}

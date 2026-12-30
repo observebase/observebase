@@ -39,6 +39,7 @@ type Service struct {
 
 	datasourceReadable DatasourceReadable
 	datasourceType     DatasourceTyper
+	sourceTypes        SourceTypes
 	customAgents       CustomAgents
 	a2aRunners         A2ARunners
 	responders         Responders

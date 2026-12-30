@@ -190,6 +190,20 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
+describe("writing a query from a question", () => {
+  it("puts the question on its own row, under the input modes", async () => {
+    localStorage.setItem("observebase-input-mode", "ask")
+    open("/traces/tempo", { "GET /agent": { available: true } })
+    const question = await screen.findByRole("textbox", { name: "Question" })
+    expect(question).toHaveAttribute("placeholder", "Describe the query")
+    const modes = screen.getByRole("radiogroup", { name: "Input mode" })
+    expect(modes.parentElement).not.toContainElement(question)
+    expect(modes.compareDocumentPosition(question)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+  })
+})
+
 describe("a question asked before a reload", () => {
   const place = `observebase-draft-traces-tempo:${appEditor.id}`
 

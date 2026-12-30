@@ -820,7 +820,7 @@ No shadows, no bounce.
 - **Selection.** A selected chart range or highlighted sentence takes `selection` with an accent edge. A small toolbar appears beside it: Comment, Ask @observer, Snapshot.
 - **Suggestions.** A change proposed by an agent or a user appears in place with a dashed border and two buttons, Keep (primary) and Discard (outline).
 - **Cards and panels.** `card` for content, `card-inset` for code and diffs, `side-panel` for the discussion or an editor beside the page.
-- **Tabs and toggles.** The active item takes `tab-active`. Tabs are never filled with the accent. A tab list that does not fit its column wraps onto a second line instead of scrolling out of sight. Logs, Traces and Metrics share one input-mode switch, `InputModeToggle`: icon and word for Builder, the query language and Write a query; a mode that cannot be used says why.
+- **Tabs and toggles.** The active item takes `tab-active`. Tabs are never filled with the accent. A tab list that does not fit its column wraps onto a second line instead of scrolling out of sight. Logs, Traces and Metrics share one input-mode switch, `InputModeToggle`: icon and word for Builder, the query language and Write a query; a mode that cannot be used says why. The switch has its own row, and the field or editor of the chosen mode starts on the row below it.
   - `Tabs` (`src/components/ui/tabs.tsx`) has two looks: `segmented` (the default) for switching a view in place, and `line`, only for the outer group when tabs nest.
   - A segmented control is a `muted` track, 28px high (32px beside the query field, 44px on a phone), with 2px padding and `rounded-control`.
   - Its items fill the track's height exactly, so the gap above and below is equal, and are `rounded-segment`.

@@ -345,6 +345,30 @@ describe("logs page", () => {
   })
 })
 
+describe("logs page JSON lines", () => {
+  it("offers to format JSON when a line is JSON, and formats it", async () => {
+    const { user } = open(`/logs/loki?q=${encodeURIComponent(query)}`, {
+      "POST /datasources/loki/query": panelData([
+        stream({ app: "api" }, t0, '{"order":42}'),
+      ]),
+    })
+    const button = await screen.findByRole("button", { name: "Format JSON" })
+    await user.click(button)
+    expect(button).toHaveAttribute("aria-pressed", "true")
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('{\n  "order": 42\n}')
+    )
+  })
+
+  it("leaves the button out when no line is JSON", async () => {
+    open(`/logs/loki?q=${encodeURIComponent(query)}`)
+    expect(await screen.findByText("token refused")).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Format JSON" })
+    ).not.toBeInTheDocument()
+  })
+})
+
 describe("logs page context", () => {
   it("loads the lines around the selected one", async () => {
     const app = open(lokiUrl, {

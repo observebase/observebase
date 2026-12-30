@@ -345,14 +345,22 @@ export function breaksLines(message: string): boolean {
   return message.trimEnd().includes("\n")
 }
 
-export function prettifyMessage(message: string): string {
+function formattedJson(message: string): string | null {
   const trimmed = message.trim()
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return message
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null
   try {
     return JSON.stringify(JSON.parse(trimmed), null, 2)
   } catch {
-    return message
+    return null
   }
+}
+
+export function isJsonMessage(message: string): boolean {
+  return formattedJson(message) !== null
+}
+
+export function prettifyMessage(message: string): string {
+  return formattedJson(message) ?? message
 }
 
 export type MessageToken = {

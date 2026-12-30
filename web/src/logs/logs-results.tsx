@@ -26,6 +26,7 @@ import type { DatasourceStatus } from "@/datasources/queries"
 import { traceLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import {
+  isJsonMessage,
   logsDisplay,
   type LogEntry,
   type LogLevelKind,
@@ -147,12 +148,10 @@ function sortOptions(sort: ColumnSort | null, type: string) {
 
 function TogglePill({
   pressed,
-  label,
   onToggle,
   children,
 }: {
   pressed: boolean
-  label?: string
   onToggle: () => void
   children: React.ReactNode
 }) {
@@ -162,7 +161,6 @@ function TogglePill({
       variant="outline"
       size="xs"
       aria-pressed={pressed}
-      aria-label={label}
       className="aria-pressed:bg-selection narrow:h-11"
       onClick={onToggle}
     >
@@ -459,6 +457,11 @@ export function LogsResults({
     [model]
   )
 
+  const hasJson = useMemo(
+    () => model?.entries.some(({ message }) => isJsonMessage(message)) ?? false,
+    [model]
+  )
+
   const linkedMissing = useLinkedLine({
     model,
     phone,
@@ -506,13 +509,14 @@ export function LogsResults({
         >
           Wrap
         </TogglePill>
-        <TogglePill
-          pressed={view.prettify}
-          label="Pretty-print JSON"
-          onToggle={() => onViewChange({ prettify: !view.prettify })}
-        >
-          JSON
-        </TogglePill>
+        {hasJson ? (
+          <TogglePill
+            pressed={view.prettify}
+            onToggle={() => onViewChange({ prettify: !view.prettify })}
+          >
+            Format JSON
+          </TogglePill>
+        ) : null}
         {phone ? null : (
           <FieldsMenu
             names={names}

@@ -16,6 +16,7 @@ import (
 	"github.com/observebase/observebase/internal/db"
 	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/objects"
+	"github.com/observebase/observebase/internal/runresults"
 )
 
 const (
@@ -36,6 +37,7 @@ type ThreadReads interface {
 	ListPrivateChatThreads(ctx context.Context, arg dbsqlc.ListPrivateChatThreadsParams) ([]dbsqlc.ListPrivateChatThreadsRow, error)
 	GetChatLayerResult(ctx context.Context, arg dbsqlc.GetChatLayerResultParams) (dbsqlc.GetChatLayerResultRow, error)
 	GetLastInlineTurn(ctx context.Context, arg dbsqlc.GetLastInlineTurnParams) (dbsqlc.GetLastInlineTurnRow, error)
+	GetLastShownCards(ctx context.Context, arg dbsqlc.GetLastShownCardsParams) (dbsqlc.GetLastShownCardsRow, error)
 }
 
 type PlaceRequest struct {
@@ -102,9 +104,19 @@ func ReadChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, error)
 	if in.Before.IsZero() {
 		return Chat{}, ErrNoCutoff
 	}
+	read := readMainChat
 	if in.ThreadID.Valid {
-		return readThreadChat(ctx, q, in)
+		read = readThreadChat
 	}
+	chat, err := read(ctx, q, in)
+	if err != nil {
+		return Chat{}, err
+	}
+	chat.Messages, err = withShownCards(ctx, q, in, chat.Messages)
+	return chat, err
+}
+
+func readMainChat(ctx context.Context, q ThreadReads, in PlaceRequest) (Chat, error) {
 	rows, err := q.ListChatLayerMessages(ctx, dbsqlc.ListChatLayerMessagesParams{
 		ConversationID: in.ConversationID, CauseID: in.CauseID, Before: timestamp(in.Before), Most: chatMessages,
 	})
@@ -234,6 +246,36 @@ func withLastAnswer(messages []Message, last dbsqlc.GetLastInlineTurnRow, body s
 		return messages
 	}
 	return append(messages, Message{ID: uuidText(last.RunID), Author: lastTurnAuthor, Kind: "run", CreatedAt: last.FinishedAt.Time, Body: body})
+}
+
+func withShownCards(ctx context.Context, q ThreadReads, in PlaceRequest, messages []Message) ([]Message, error) {
+	last, err := q.GetLastShownCards(ctx, dbsqlc.GetLastShownCardsParams{ConversationID: in.ConversationID, ThreadID: in.ThreadID, CauseID: in.CauseID, Before: timestamp(in.Before)})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return messages, nil
+	case err != nil:
+		return nil, fmt.Errorf("read the result cards of the run's chat: %w", err)
+	case last.KeptWithAdmins:
+		return messages, nil
+	}
+	var cards []runresults.Body
+	if err := json.Unmarshal(last.Cards, &cards); err != nil {
+		return nil, fmt.Errorf("decode the result cards of the run's chat: %w", err)
+	}
+	shown := Message{ID: uuidText(last.RunID), Author: lastTurnAuthor, Kind: "run", CreatedAt: last.FinishedAt.Time, Body: cardsText(cards)}
+	at := slices.IndexFunc(messages, func(m Message) bool { return m.CreatedAt.After(shown.CreatedAt) })
+	if at < 0 {
+		at = len(messages)
+	}
+	return slices.Insert(messages, at, shown), nil
+}
+
+func cardsText(cards []runresults.Body) string {
+	lines := []string{"Showed the user these result cards, which is what \"this\", \"these\" or \"only ...\" in the request means:"}
+	for _, c := range cards {
+		lines = append(lines, fmt.Sprintf("- %s from %s, %s to %s (%s)\n  %s: %s", c.Signal, c.DatasourceUID, c.From, c.To, c.Summary, c.Language, c.Query))
+	}
+	return objects.Cut(strings.Join(lines, "\n"), lastAnswerCut)
 }
 
 func lastTurnResult(r dbsqlc.GetChatLayerResultRow) string {

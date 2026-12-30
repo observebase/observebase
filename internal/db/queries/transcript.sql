@@ -66,6 +66,20 @@ WHERE x.conversation_id = @conversation_id::uuid AND x.thread_id IS NULL AND x.s
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT 1;
 
+-- name: GetLastShownCards :one
+SELECT x.id AS run_id, coalesce(x.finished_at, m.created_at)::timestamptz AS finished_at,
+       (SELECT jsonb_agg(o.body - 'snapshot' ORDER BY o.seq) FROM run_outputs o WHERE o.run_id = x.id AND o.kind = 'result')::jsonb AS cards,
+       run_answer_kept_with_admins(x.id, '{}')::boolean AS kept_with_admins
+FROM runs x
+JOIN messages m ON m.id = x.message_id
+WHERE x.conversation_id = @conversation_id::uuid AND x.state = 'succeeded'
+  AND (sqlc.narg('thread_id')::uuid IS NULL OR x.thread_id = sqlc.narg('thread_id')::uuid
+       OR m.created_at <= (SELECT root.created_at FROM messages root WHERE root.id = sqlc.narg('thread_id')::uuid))
+  AND m.id IS DISTINCT FROM sqlc.narg('cause_id')::uuid AND m.created_at <= @before::timestamptz
+  AND EXISTS (SELECT 1 FROM run_outputs o WHERE o.run_id = x.id AND o.kind = 'result')
+ORDER BY coalesce(x.thread_id = sqlc.narg('thread_id')::uuid, false) DESC, x.created_at DESC, x.id DESC
+LIMIT 1;
+
 -- name: ListChatLayerMessages :many
 SELECT m.id, (CASE WHEN m.run_id IS NULL THEN m.kind ELSE 'run' END)::text AS kind, m.author_name, m.created_at, m.body,
        coalesce((SELECT string_agg(r.emoji || ' ' || r.n, ', ' ORDER BY r.n DESC, r.emoji)

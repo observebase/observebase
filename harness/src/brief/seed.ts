@@ -21,7 +21,7 @@ const seedSentences: Record<Exclude<Reason, "">, string> = {
   no_finding:
     "You answered without a tool call. Call save_answer now with your answer and the evidence you checked; your text alone is not saved. If you made something the user asked for, the finding names it and links it.",
   no_result:
-    "You answered without a tool call, and your text is not shown to anyone. Call save_result now, once for each source, with the best query you ran on it. A query that found nothing is saved too.",
+    "You answered without a tool call, and your text is not shown to anyone. Call save_result now, once for each query that shows what was asked. A query that found nothing is saved too.",
   no_answer:
     "Your answer is not kept once the run ends. Call save_answer with it, or save a panel. If you made something the user asked for, the finding names it and links it.",
   saved:

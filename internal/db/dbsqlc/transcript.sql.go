@@ -237,6 +237,52 @@ func (q *Queries) GetLastInlineTurn(ctx context.Context, arg GetLastInlineTurnPa
 	return i, err
 }
 
+const getLastShownCards = `-- name: GetLastShownCards :one
+SELECT x.id AS run_id, coalesce(x.finished_at, m.created_at)::timestamptz AS finished_at,
+       (SELECT jsonb_agg(o.body - 'snapshot' ORDER BY o.seq) FROM run_outputs o WHERE o.run_id = x.id AND o.kind = 'result')::jsonb AS cards,
+       run_answer_kept_with_admins(x.id, '{}')::boolean AS kept_with_admins
+FROM runs x
+JOIN messages m ON m.id = x.message_id
+WHERE x.conversation_id = $1::uuid AND x.state = 'succeeded'
+  AND ($2::uuid IS NULL OR x.thread_id = $2::uuid
+       OR m.created_at <= (SELECT root.created_at FROM messages root WHERE root.id = $2::uuid))
+  AND m.id IS DISTINCT FROM $3::uuid AND m.created_at <= $4::timestamptz
+  AND EXISTS (SELECT 1 FROM run_outputs o WHERE o.run_id = x.id AND o.kind = 'result')
+ORDER BY coalesce(x.thread_id = $2::uuid, false) DESC, x.created_at DESC, x.id DESC
+LIMIT 1
+`
+
+type GetLastShownCardsParams struct {
+	ConversationID pgtype.UUID
+	ThreadID       pgtype.UUID
+	CauseID        pgtype.UUID
+	Before         pgtype.Timestamptz
+}
+
+type GetLastShownCardsRow struct {
+	RunID          pgtype.UUID
+	FinishedAt     pgtype.Timestamptz
+	Cards          []byte
+	KeptWithAdmins bool
+}
+
+func (q *Queries) GetLastShownCards(ctx context.Context, arg GetLastShownCardsParams) (GetLastShownCardsRow, error) {
+	row := q.db.QueryRow(ctx, getLastShownCards,
+		arg.ConversationID,
+		arg.ThreadID,
+		arg.CauseID,
+		arg.Before,
+	)
+	var i GetLastShownCardsRow
+	err := row.Scan(
+		&i.RunID,
+		&i.FinishedAt,
+		&i.Cards,
+		&i.KeptWithAdmins,
+	)
+	return i, err
+}
+
 const getSiblingChat = `-- name: GetSiblingChat :one
 SELECT h.subject_kind, (h.visibility = 'private')::boolean AS private, h.agent_id, s.id AS shared_id
 FROM conversations h

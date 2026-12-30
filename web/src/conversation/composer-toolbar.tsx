@@ -12,7 +12,6 @@ import {
   composerRoundButtonClass,
   ModelControl,
   RecipientLine,
-  SignalKindChip,
 } from "./composer-parts"
 import { CommentFooter } from "./comment-box"
 import { ResponderPicker } from "./responder-menu"
@@ -190,15 +189,6 @@ export function ComposerToolbar({
         full && "flex-wrap"
       )}
     >
-      {full && model.signalKind !== null && model.command === null ? (
-        <SignalKindChip
-          value={model.signalKind}
-          onChange={(next) => {
-            model.setSignalKind(next)
-            model.field.current?.focus()
-          }}
-        />
-      ) : null}
       {!model.offers.mentions ? null : (
         <MentionButton
           agents={model.agents}

@@ -54,7 +54,6 @@ import {
 } from "@/chat/queued-turn"
 import type { TextField, TextFieldRef } from "@/message-field/text-field"
 
-import { signalKindOf, type SignalKind } from "./composer-kind"
 import { composerOffers, type ComposerOffers } from "./composer-rules"
 import {
   agentLoadOf,
@@ -130,7 +129,6 @@ export type ComposerInput = {
   replyToId?: string | undefined
   range?: { from: string; to: string }
   scope?: TurnScope | undefined
-  offersSearch?: boolean
   contextChips?: readonly ContextChip[]
   timeZone?: string
   runningRequestId?: string | undefined
@@ -197,8 +195,6 @@ export type ComposerModel = {
   commands: readonly PageCommand[]
   command: PageCommand | null
   clearCommand: () => void
-  signalKind: SignalKind | null
-  setSignalKind: (kind: SignalKind) => void
   tokens: readonly ThingToken[]
   mentions: readonly Span[]
   time: TimePhrase | null
@@ -415,7 +411,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
   const [command, setCommand] = useState<PageCommand | null>(
     input.initialCommand ?? null
   )
-  const [picked, setPicked] = useState<SignalKind | null>(null)
   const [cursor, setCursor] = useState<HistoryCursor>(freshCursor)
   const [browsed, setBrowsed] = useState<HistoryList>("prompts")
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 })
@@ -425,7 +420,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
   const [seenKey, setSeenKey] = useState(key)
   if (seenKey !== key) {
     setSeenKey(key)
-    setPicked(null)
     setCommand(null)
     setOutcome(null)
   }
@@ -450,7 +444,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
     subject,
     roleAtLeast(principal.role, "editor")
   )
-  const signalKind = input.offersSearch ? (picked ?? signalKindOf(text)) : null
   const [tokenState, setStored] = useTokens(text)
   const mentions = offers.mentions ? mentionSpans(text, picks.displays) : []
   const time = typedTime(offers, text, tokenState, mentions)
@@ -660,7 +653,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
     recordHistory(historyOf(delivery), withCommand(command, typed))
     writeText("")
     setCommand(null)
-    setPicked(null)
     setCursor(freshCursor)
     responder.reset()
     returnFocus()
@@ -727,7 +719,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
       body: turn.body,
       clientId: turn.clientId,
       command: turn.command,
-      search: signalKind === "search",
       queues: input.queues === true,
       target: time === null ? input.target : withoutWindow(input.target),
       replyToId: input.replyToId,
@@ -920,8 +911,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
     commands,
     command,
     clearCommand,
-    signalKind,
-    setSignalKind: setPicked,
     tokens: tokenState.tokens,
     mentions,
     time,

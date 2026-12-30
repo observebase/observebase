@@ -17,17 +17,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { effortName } from "@/settings/format"
 
-import { signalKindLabels, signalKinds, type SignalKind } from "./composer-kind"
 import { AudienceLabel } from "./audience-label"
 import { EffortSlider } from "./effort-slider"
 import { choiceText, providerGroups, useModelChoice } from "./model-choice"
@@ -72,46 +64,6 @@ export function ComposerSendButton({
     >
       <ArrowUpIcon aria-hidden="true" className="size-4 narrow:size-[18px]" />
     </Button>
-  )
-}
-
-export function SignalKindChip({
-  value,
-  onChange,
-}: {
-  value: SignalKind
-  onChange: (kind: SignalKind) => void
-}) {
-  const items = signalKinds.map((kind) => ({
-    value: kind,
-    label: signalKindLabels[kind],
-  }))
-  return (
-    <Select<SignalKind>
-      items={items}
-      value={value}
-      onValueChange={(next) => {
-        if (next !== null) onChange(next)
-      }}
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label="Search or ask"
-        className={cn(
-          composerChipSelectClass,
-          "w-fit flex-none gap-1 rounded-chip border-0 bg-primary-container px-2 font-medium text-on-primary-container narrow:h-7 [&_svg:not([class*='size-'])]:size-3"
-        )}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} align="start" side="top">
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 

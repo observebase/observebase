@@ -140,7 +140,7 @@ function looksLikeQuery(name: string): boolean {
   return /[({[]/.test(name)
 }
 
-function valueSeries(anchor: Anchor): Anchor {
+function namedSeries(anchor: Anchor): Anchor {
   const names = anchor.series ? Object.keys(anchor.series) : []
   const [only] = names
   if (
@@ -170,10 +170,14 @@ function subject(anchor: Anchor, times: TimeStyle): string {
       return `the range ${
         anchor.from && anchor.to ? times.span(anchor.from, anchor.to) : ""
       }`
-    case "series":
-      return `the series ${series}`
-    case "point":
-      return `the point at ${from} on the series ${series}`
+    case "series": {
+      const named = namedSeries(anchor).series
+      return named ? `the series ${labelPairs(named)}` : "the series"
+    }
+    case "point": {
+      const named = namedSeries(anchor).series
+      return `the point at ${from}${named ? ` on the series ${labelPairs(named)}` : ""}`
+    }
     case "row":
       return [`the row ${row}`.trim(), quote].filter(Boolean).join(", ")
     case "column":
@@ -189,7 +193,7 @@ function subject(anchor: Anchor, times: TimeStyle): string {
     case "slice":
       return `the slice ${anchor.category}`
     case "value":
-      return `the value${ofSeries(valueSeries(anchor))}`
+      return `the value${ofSeries(namedSeries(anchor))}`
     case "log_line":
       return [
         ["the log line", quote && `"${quote}"`, from && `at ${from}`]

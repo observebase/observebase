@@ -439,6 +439,15 @@ function ComposerField({
   )
 }
 
+function HiddenText({ id, text }: { id: string; text: string }) {
+  if (text === "") return null
+  return (
+    <p id={id} className="sr-only">
+      {text}
+    </p>
+  )
+}
+
 function PickerAnnouncement({ text }: { text: string }) {
   if (text === "") return null
   return (
@@ -584,19 +593,11 @@ function ComposerBox({
             onlyYou={onlyYou}
             counterId={ids.counter}
           />
-          {showsHint ? (
-            <p id={ids.hint} className="sr-only">
-              {keyboardHint}
-            </p>
-          ) : null}
+          <HiddenText id={ids.hint} text={showsHint ? keyboardHint : ""} />
         </form>
         <PickerPopups pickers={pickers} />
       </div>
-      {summary === "" ? null : (
-        <p id={ids.context} className="sr-only">
-          {summary}
-        </p>
-      )}
+      <HiddenText id={ids.context} text={summary} />
       <PickerAnnouncement text={pickers.things.announcement} />
       <PickerAnnouncement text={pickers.prompts.announcement} />
       <ComposerNotes

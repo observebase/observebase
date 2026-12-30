@@ -99,7 +99,7 @@ const pageAttributes = {
   "aria-describedby": hintId,
   class: cn(
     rowGridClass,
-    "gap-y-6 outline-none [&>.ProseMirror-selectednode]:rounded-card [&>.ProseMirror-selectednode]:outline-2 [&>.ProseMirror-selectednode]:outline-ring"
+    "gap-y-6 outline-none [&.ProseMirror-focused>.ProseMirror-selectednode]:rounded-card [&.ProseMirror-focused>.ProseMirror-selectednode]:outline-2 [&.ProseMirror-focused>.ProseMirror-selectednode]:outline-offset-2 [&.ProseMirror-focused>.ProseMirror-selectednode]:outline-ring"
   ),
 }
 

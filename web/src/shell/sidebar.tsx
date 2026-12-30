@@ -202,20 +202,20 @@ type SidebarView = "open" | "peek" | "hidden"
 function SidebarToggle({
   ref,
   view,
-  pins,
+  folded,
 }: {
   ref: Ref<HTMLButtonElement>
   view: SidebarView
-  pins: boolean
+  folded: boolean
 }) {
-  const setCollapsed = useSidebarStore((state) => state.setCollapsed)
-  const setPeeking = useSidebarStore((state) => state.setPeeking)
+  const expand = useSidebarStore((state) => state.expand)
+  const collapse = useSidebarStore((state) => state.collapse)
   const unread = useUnreadOpenCount(useOpenObservationsPage().observations)
   const showsUnread = view === "hidden" && unread > 0
   const label =
     view === "open"
       ? "Collapse sidebar"
-      : view === "peek" && pins
+      : view === "peek"
         ? "Keep sidebar open"
         : "Expand sidebar"
   return (
@@ -227,20 +227,15 @@ function SidebarToggle({
       aria-keyshortcuts={sidebarKeyShortcuts}
       aria-expanded={view !== "hidden"}
       aria-controls="app-sidebar"
-      onClick={({ nativeEvent }) => {
-        const hovers =
-          nativeEvent instanceof PointerEvent &&
-          nativeEvent.pointerType === "mouse"
-        if (pins) setCollapsed(view === "open")
-        else if (view === "hidden" || !hovers) {
-          setPeeking(view === "hidden")
-        }
+      onClick={() => {
+        if (view === "open") collapse()
+        else expand(folded)
       }}
       className={cn(
-        "absolute left-2.5 z-10 grid size-8 place-items-center rounded-control text-muted-foreground hover:bg-nav-active hover:text-foreground",
+        "left-2.5 z-10 grid size-8 place-items-center rounded-control text-muted-foreground hover:bg-nav-active hover:text-foreground",
         view === "hidden"
-          ? "top-[calc(9px-var(--page-scrolled,0px))] bg-background hover:bg-muted"
-          : "top-[9px]",
+          ? "absolute top-[calc(9px-var(--page-scrolled,0px))] bg-background hover:bg-muted"
+          : "sticky top-[9px] mt-[9px] -mb-[41px] ml-2.5",
         focusRing
       )}
     >
@@ -433,24 +428,19 @@ export function SidebarContent({
   )
 }
 
-export function Sidebar({
-  alwaysCollapsed = false,
-}: {
-  alwaysCollapsed?: boolean
-}) {
+export function Sidebar() {
   const width = useSidebarStore((state) => state.width)
   const storedCollapsed = useSidebarStore((state) => state.collapsed)
   const peeking = useSidebarStore((state) => state.peeking)
   const folded = useSidebarFolded()
-  const forced = alwaysCollapsed || folded
-  const collapsed = forced || storedCollapsed
+  const collapsed = folded || storedCollapsed
   const view = collapsed ? (peeking ? "peek" : "hidden") : "open"
   const [dragWidth, setDragWidth] = useState<number | null>(null)
   const full = dragWidth ?? width
   const sidebar = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const { onPointerOver, onNavigate } = usePeek(sidebar, toggle, collapsed)
-  useSidebarShortcut(toggle, forced)
+  useSidebarShortcut(toggle, folded)
 
   return (
     <nav
@@ -462,7 +452,7 @@ export function Sidebar({
       className={cn("relative flex-none narrow:hidden", collapsed && "z-40")}
       style={{ width: collapsed ? 0 : full }}
     >
-      <SidebarToggle ref={toggle} view={view} pins={!forced} />
+      <SidebarToggle ref={toggle} view={view} folded={folded} />
       <div className="sticky top-0 h-svh">
         {collapsed ? (
           <div aria-hidden="true" className="absolute inset-y-0 left-0 w-2" />

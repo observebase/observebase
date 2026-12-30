@@ -203,17 +203,9 @@ describe("sidebar width", () => {
 
 describe("sidebarShortcut", () => {
   it.each([
-    [{ phone: true, forced: false, collapsed: false, peeking: false }, "none"],
-    [{ phone: false, forced: true, collapsed: false, peeking: false }, "peek"],
-    [{ phone: false, forced: true, collapsed: false, peeking: true }, "close"],
-    [
-      { phone: false, forced: false, collapsed: true, peeking: false },
-      "expand",
-    ],
-    [
-      { phone: false, forced: false, collapsed: false, peeking: false },
-      "collapse",
-    ],
+    [{ phone: true, collapsed: false }, "none"],
+    [{ phone: false, collapsed: true }, "expand"],
+    [{ phone: false, collapsed: false }, "collapse"],
   ])("answers %j with %s", (state, action) => {
     expect(sidebarShortcut(state)).toBe(action)
   })

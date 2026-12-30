@@ -22,10 +22,7 @@ import { useCurrentChat } from "./activity-store"
 import { useDashboardThread } from "./dashboard-thread"
 
 const dashboardThreads = { kind: "dashboard" } as const
-const besideConversation = {
-  otherPanels: [rightPanelMin],
-  sidebarCollapsed: true,
-}
+const besideConversation = { otherPanels: [rightPanelMin] }
 
 export type CardConversation = ReturnType<typeof useCardConversation>
 

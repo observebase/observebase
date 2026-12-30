@@ -41,13 +41,15 @@ function toggled(parts: readonly string[], part: string): string[] {
 type SidebarState = {
   width: number
   collapsed: boolean
+  heldOpen: boolean
   closed: readonly string[]
   peeking: boolean
   peekOpened: readonly string[]
   panelFolds: number
   setWidth: (width: number) => void
   resetWidth: () => void
-  setCollapsed: (collapsed: boolean) => void
+  expand: (hiddenForRoom: boolean) => void
+  collapse: () => void
   toggleClosed: (part: string) => void
   togglePeekOpened: (part: string) => void
   setPeeking: (peeking: boolean) => void
@@ -57,6 +59,7 @@ type SidebarState = {
 export const useSidebarStore = create<SidebarState>((set, get) => ({
   width: parseStoredWidth(read(widthKey)),
   collapsed: read(collapsedKey) === "true",
+  heldOpen: false,
   closed: parseJson(storedClosed, read(closedKey), []),
   peeking: false,
   peekOpened: [],
@@ -67,9 +70,13 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
     set({ width: next })
   },
   resetWidth: () => get().setWidth(sidebarDefaultWidth),
-  setCollapsed: (collapsed) => {
-    write(collapsedKey, collapsed ? "true" : null)
-    set({ collapsed })
+  expand: (hiddenForRoom) => {
+    write(collapsedKey, null)
+    set({ collapsed: false, heldOpen: hiddenForRoom })
+  },
+  collapse: () => {
+    write(collapsedKey, "true")
+    set({ collapsed: true, heldOpen: false })
   },
   toggleClosed: (part) => {
     const closed = toggled(get().closed, part)

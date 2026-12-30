@@ -110,7 +110,7 @@ function HistoryRoute() {
 
   return (
     <div className="flex min-h-svh bg-chrome">
-      <Sidebar alwaysCollapsed />
+      <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col bg-background text-foreground">
         <PhoneBar title={title ? `Versions of ${title}` : "Versions"} />
         <CommandPalette />

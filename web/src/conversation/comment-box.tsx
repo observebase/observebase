@@ -14,7 +14,9 @@ export function CommentContext({ text }: { text: string }) {
   return (
     <p className="flex items-center gap-1.5 px-3 pt-2.5 text-xs text-muted-foreground">
       <ChartLineIcon aria-hidden="true" className="size-3 flex-none" />
-      <span className="min-w-0">{text}</span>
+      <span className="line-clamp-2 min-w-0 wrap-anywhere" title={text}>
+        {text}
+      </span>
     </p>
   )
 }

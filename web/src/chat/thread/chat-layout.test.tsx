@@ -62,6 +62,23 @@ describe("chat with a thread beside it", () => {
     expect(line).toHaveFocus()
   })
 
+  it("keeps the sidebar open when it is opened beside a thread, which then takes the chat's place", async () => {
+    vi.stubGlobal("innerWidth", 1220)
+    screenWidth(1220)
+    useSidebarStore.setState({ width: 320 })
+    const { user } = renderApp("/chats/c1/t/m1", { routes: routes(request()) })
+    expect(
+      await screen.findByRole("complementary", { name: title })
+    ).toBeVisible()
+    expect(sidebarWidth()).toBe("0px")
+    await user.click(screen.getByRole("button", { name: "Expand sidebar" }))
+    await waitFor(() => expect(sidebarWidth()).toBe("320px"))
+    expect(screen.queryByRole("complementary", { name: title })).toBeNull()
+    expect(
+      await screen.findByRole("heading", { name: title, level: 1 })
+    ).toBeVisible()
+  })
+
   it("leaves the sidebar open when everything fits", async () => {
     vi.stubGlobal("innerWidth", 1440)
     screenWidth(1440)

@@ -105,6 +105,7 @@ beforeEach(() => {
   useSidebarStore.setState({
     closed: [],
     collapsed: false,
+    heldOpen: false,
     peeking: false,
     peekOpened: [],
     width: 248,
@@ -530,117 +531,56 @@ describe("sidebar on a medium screen", () => {
     screenWidth(1000)
   })
 
-  it("opens over the page from the shortcut and gives the focus back", async () => {
-    const { user } = app()
+  async function hiddenSidebar() {
     const nav = await screen.findByRole("navigation", { name: "Main" })
     const toggle = await within(nav).findByRole("button", {
       name: "Expand sidebar",
     })
-    const search = screen.getByRole("button", { name: /^Search/ })
-    act(() => search.focus())
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
-    await user.keyboard("{Control>}\\{/Control}")
-    expect(toggle).toHaveAttribute("aria-expanded", "true")
-    expect(toggle).toHaveFocus()
     expect(nav).toHaveStyle({ width: "0px" })
-    await user.keyboard("{Control>}\\{/Control}")
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
-    expect(search).toHaveFocus()
-  })
+    return { nav, toggle }
+  }
 
-  it("opens and closes from the keyboard on its button", async () => {
-    const { user } = app()
-    const nav = await screen.findByRole("navigation", { name: "Main" })
-    const toggle = await within(nav).findByRole("button", {
-      name: "Expand sidebar",
-    })
-    act(() => toggle.focus())
-    await user.keyboard("{Enter}")
-    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "true"))
-    await user.keyboard("{Enter}")
-    await waitFor(() =>
-      expect(toggle).toHaveAttribute("aria-expanded", "false")
-    )
-  })
+  it.each(["click", "tap", "Enter", "shortcut"])(
+    "opens beside the page and closes again by %s",
+    async (how) => {
+      const { user } = app()
+      const { nav, toggle } = await hiddenSidebar()
+      const press = {
+        click: () => user.click(toggle),
+        tap: () => user.pointer({ target: toggle, keys: "[TouchA]" }),
+        Enter: async () => {
+          act(() => toggle.focus())
+          await user.keyboard("{Enter}")
+        },
+        shortcut: () => user.keyboard("{Control>}\\{/Control}"),
+      }[how]
+      await press?.()
+      await waitFor(() => expect(nav).toHaveStyle({ width: "248px" }))
+      expect(toggle).toHaveAccessibleName("Collapse sidebar")
+      await press?.()
+      await waitFor(() => expect(nav).toHaveStyle({ width: "0px" }))
+    }
+  )
 
-  it("closes after a link in it is used", async () => {
+  it("stays open on the next page", async () => {
     const { user } = app()
-    const nav = await screen.findByRole("navigation", { name: "Main" })
-    const toggle = await within(nav).findByRole("button", {
-      name: "Expand sidebar",
-    })
-    await user.keyboard("{Control>}\\{/Control}")
-    act(() => within(nav).getByRole("link", { name: "Settings" }).focus())
-    await user.keyboard("{Enter}")
+    const { nav, toggle } = await hiddenSidebar()
+    await user.click(toggle)
+    await user.click(within(nav).getByRole("link", { name: "Settings" }))
     expect(
       await screen.findByRole("heading", { name: "Settings", level: 1 })
     ).toBeInTheDocument()
-    await waitFor(() =>
-      expect(toggle).toHaveAttribute("aria-expanded", "false")
-    )
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
-    )
-  })
-
-  it("stays open when it is opened right after the focus left the page", async () => {
-    const { user } = app()
-    const nav = await screen.findByRole("navigation", { name: "Main" })
-    const toggle = await within(nav).findByRole("button", {
-      name: "Expand sidebar",
-    })
-    act(() => screen.getByRole("button", { name: /^Search/ }).focus())
-    act(() => toggle.focus())
-    await user.keyboard("{Enter}")
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    expect(nav).toHaveStyle({ width: "248px" })
   })
 
   it("puts the focus back on its button when the shortcut closes it from a link", async () => {
     const { user } = app()
-    const nav = await screen.findByRole("navigation", { name: "Main" })
-    const toggle = await within(nav).findByRole("button", {
-      name: "Expand sidebar",
-    })
-    act(() => toggle.focus())
-    await user.keyboard("{Enter}")
+    const { nav, toggle } = await hiddenSidebar()
+    await user.click(toggle)
     act(() => within(nav).getByRole("link", { name: "Settings" }).focus())
     await user.keyboard("{Control>}\\{/Control}")
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    expect(nav).toHaveStyle({ width: "0px" })
     expect(toggle).toHaveFocus()
-  })
-
-  it("closes with a second tap on its button", async () => {
-    app()
-    const nav = await screen.findByRole("navigation", { name: "Main" })
-    const toggle = await within(nav).findByRole("button", {
-      name: "Expand sidebar",
-    })
-    const tap = () =>
-      fireEvent(
-        toggle,
-        new PointerEvent("click", {
-          bubbles: true,
-          detail: 1,
-          pointerType: "touch",
-        })
-      )
-    tap()
-    expect(toggle).toHaveAttribute("aria-expanded", "true")
-    tap()
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
-  })
-
-  it("opens with a tap and closes with a tap on the page", async () => {
-    app()
-    const nav = await screen.findByRole("navigation", { name: "Main" })
-    const toggle = await within(nav).findByRole("button", {
-      name: "Expand sidebar",
-    })
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute("aria-expanded", "true")
-    fireEvent.pointerDown(screen.getByRole("main"), { pointerType: "touch" })
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
   })
 })
 

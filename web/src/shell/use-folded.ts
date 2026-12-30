@@ -16,11 +16,15 @@ function read() {
 }
 
 export function useFoldedByWidth(): boolean {
-  return useSyncExternalStore(subscribe, read, () => false)
+  const tooNarrow = useSyncExternalStore(subscribe, read, () => false)
+  const heldOpen = useSidebarStore((state) => state.heldOpen)
+  return tooNarrow && !heldOpen
 }
 
 export function useSidebarFolded(): boolean {
   const byWidth = useFoldedByWidth()
-  const forPanels = useSidebarStore((state) => state.panelFolds > 0)
+  const forPanels = useSidebarStore(
+    (state) => state.panelFolds > 0 && !state.heldOpen
+  )
   return byWidth || forPanels
 }

@@ -62,6 +62,23 @@ describe("anchors", () => {
     ],
     [
       {
+        kind: "point",
+        pos,
+        from: at,
+        series: { name: 'histogram_quantile(0.95, sum by (le) (rate(a{b="c"' },
+      },
+      "the point at 2026-11-25 14:05 UTC",
+    ],
+    [
+      { kind: "series", pos, series: { name: "sum(rate(a[5m]))" } },
+      "the series",
+    ],
+    [
+      { kind: "point", pos, from: at, series: { name: "checkout" } },
+      "the point at 2026-11-25 14:05 UTC on the series name=checkout",
+    ],
+    [
+      {
         kind: "row",
         pos,
         row: {

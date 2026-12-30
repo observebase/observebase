@@ -93,3 +93,20 @@ func TestCardsShowOnlyForARunThatSucceeded(t *testing.T) {
 		}
 	}
 }
+
+func TestARunFromHomeWithCardsAndAnAnswerEndsAnsweredWithoutADashboard(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	id := w.start(ada, map[string]any{"prompt": "checkout health by service, last hour", "kind": KindAuto})["id"].(string)
+	held := w.claim(builtin)
+	w.d.Exec(t, `INSERT INTO run_outputs (workspace_id, run_id, seq, kind, body) VALUES ('00000000-0000-0000-0000-000000000001', $1, 1, 'result', $2::jsonb)`, held.Row.ID, savedCard)
+	w.finding(held.Row, nil)
+	ended, err := w.svc.End(t.Context(), held.Row, Ending{})
+	if err != nil || ended.State != "succeeded" || ended.ResultVersion.Valid || ended.DashboardID.Valid {
+		t.Fatalf("the run ended %s with version %v of dashboard %v, %v", ended.State, ended.ResultVersion, ended.DashboardID, err)
+	}
+	if cards, _ := w.get(ada, id)["results"].([]any); len(cards) != 1 {
+		t.Errorf("%d cards beside the answer, want 1", len(cards))
+	}
+}

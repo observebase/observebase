@@ -309,6 +309,34 @@ describe("result cards", () => {
     expect(guard.admit(answerCall).verdict).toBe("dispatch")
   })
 
+  test("stand in for the evidence panels of an answer that gives counts", () => {
+    const counting = {
+      name: "save_answer",
+      input: '{"markdown":"Checkout logged 12 errors."}',
+    }
+    const verdictAfter = (saved: string[]) => {
+      const guard = Guard.create(
+        {
+          mode: "create",
+          agent: agentSettings.parse({}),
+          investigation: false,
+          building: false,
+        },
+        phaseOf
+      )
+      for (const name of ["query_range", ...saved]) {
+        const call = { name, input: '{"query":"a"}' }
+        guard.beginTurn({ saves: name === "save_result" ? 1 : 0 })
+        guard.settle(call, guard.admit(call), built)
+        guard.endTurn()
+      }
+      guard.beginTurn({ saves: 1 })
+      return guard.admit(counting).verdict
+    }
+    expect(verdictAfter([])).toBe("refuse")
+    expect(verdictAfter(["save_result"])).toBe("dispatch")
+  })
+
   test("differ from built panels, after which no answer can be saved", () => {
     const guard = searching()
     guard.beginTurn({ saves: 1 })

@@ -64,7 +64,7 @@ type saveResultOut struct {
 }
 
 func (run Run) mayHoldResults() bool {
-	return run.Mode == ModeInvestigate
+	return run.Mode == ModeInvestigate || run.Mode == ModeCreate
 }
 
 type resultRequest struct {
@@ -122,7 +122,7 @@ func (r *Registry) saveResult(ctx context.Context, input json.RawMessage) (Resul
 	}
 	run, inRun := RunFrom(ctx)
 	if !inRun || run.RequestID == "" || !run.mayHoldResults() {
-		return toolError(codeNotInThisRun, "save_result works in a search, an ask about a dashboard or an observation, or an investigation"), nil
+		return toolError(codeNotInThisRun, "save_result works in a search, an ask or an investigation, not when a dashboard is revised or a panel is suggested"), nil
 	}
 	req, res, ok := r.resultRequestOf(ctx, input)
 	if !ok {

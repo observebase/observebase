@@ -254,6 +254,7 @@ func (r *Registry) saveFinding(ctx context.Context, input json.RawMessage) (Resu
 	}
 	res = success(stepSavedAnswer, out)
 	res.Evidence = r.evidenceQueries(ctx, f.Evidence)
+	r.showEvidence(ctx, run, requestID, f)
 	return res, nil
 }
 

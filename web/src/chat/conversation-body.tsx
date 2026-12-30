@@ -24,7 +24,11 @@ import { QuietRuns } from "./automated-run-row"
 import { useChatMessages, type ChatMessage } from "./chat-messages"
 import { useChatScroll } from "./chat-scroll"
 import { chatWorks, isMissing, useChat, type Chat } from "./chats-queries"
-import { ConversationComposer, chatSubject } from "./conversation"
+import {
+  ConversationComposer,
+  chatSubject,
+  type PageBeside,
+} from "./conversation"
 import { JumpToLatest } from "./jump-to-latest"
 import { digestTitle, liveRuns } from "./message-model"
 import type { ThreadOpensIn } from "./message-thread-link"
@@ -223,6 +227,7 @@ export function ConversationBody({
   hidden = false,
   insteadOfBox,
   panel = null,
+  beside,
   opensIn,
   highlight,
   bring,
@@ -239,6 +244,7 @@ export function ConversationBody({
   hidden?: boolean
   insteadOfBox?: ReactNode
   panel?: ChatPanel | null
+  beside?: PageBeside | undefined
   opensIn?: ThreadOpensIn | undefined
   highlight?: string | undefined
   bring?: string | undefined
@@ -361,6 +367,7 @@ export function ConversationBody({
           subject={chatSubject(chat)}
           dashboardTitle={chat?.dashboard_title ?? undefined}
           panel={panel}
+          beside={beside}
           run={askedRun(messages, askedRunId, askAbout)}
           askedBy={asking?.actor.label}
           state={composerState(chat, turns)}

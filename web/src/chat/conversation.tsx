@@ -3,11 +3,12 @@ import type { RefObject } from "react"
 import { Composer } from "@/conversation/composer"
 import { followUpPlaceholder } from "@/conversation/composer-run"
 import { ungated } from "@/conversation/delivery"
-import type { Opens, Subject } from "@/conversation/send-plan"
+import type { Opens, Subject, TurnScope } from "@/conversation/send-plan"
 import { useComposer } from "@/conversation/use-composer"
 import { useNarrow } from "@/lib/use-narrow"
 import type { ObservebaseRequest } from "@/observebase/queries"
 
+import type { ContextChip } from "./context-chips"
 import {
   runChips,
   type AskedRun,
@@ -21,6 +22,13 @@ import { useReuseText, type ReuseText } from "./reuse-text"
 
 const answerPlaceholder = "Choose above, or type your answer"
 export const dashboardAsk = "Ask about this dashboard"
+
+export type PageBeside = {
+  chips: readonly ContextChip[]
+  scope: TurnScope
+  range: { from: string; to: string }
+  placeholder: string
+}
 
 export type ComposerState = {
   active: boolean
@@ -36,6 +44,7 @@ export function ConversationComposer({
   dashboardTitle,
   panel,
   run = null,
+  beside,
   askedBy,
   state,
   runningRequestId,
@@ -49,6 +58,7 @@ export function ConversationComposer({
   dashboardTitle: string | undefined
   panel: ChatPanel | null
   run?: AskedRun | null
+  beside?: PageBeside | undefined
   askedBy?: string | undefined
   state: ComposerState
   runningRequestId?: string | undefined
@@ -71,6 +81,7 @@ export function ConversationComposer({
         ]),
     ...panelChips(panel),
     ...runChips(run),
+    ...(beside?.chips ?? []),
   ]
   const model = useComposer({
     subject,
@@ -81,6 +92,9 @@ export function ConversationComposer({
     },
     target: panelTarget(panel),
     contextChips,
+    ...(beside === undefined
+      ? {}
+      : { scope: beside.scope, range: beside.range }),
     gate: ungated,
     runningRequestId,
     queues: state.active,
@@ -107,19 +121,21 @@ export function ConversationComposer({
       placeholder={
         model.answering
           ? answerPlaceholder
-          : size === "line"
-            ? dashboardAsk
-            : followUpPlaceholder({
-                active: state.active,
-                command: model.command,
-                about,
-                dashboardTitle,
-                replaying: state.replaying,
-                afterFinding: state.afterFinding,
-                scoped: state.scoped,
-                narrow,
-                queued: state.queued,
-              })
+          : beside !== undefined
+            ? beside.placeholder
+            : size === "line"
+              ? dashboardAsk
+              : followUpPlaceholder({
+                  active: state.active,
+                  command: model.command,
+                  about,
+                  dashboardTitle,
+                  replaying: state.replaying,
+                  afterFinding: state.afterFinding,
+                  scoped: state.scoped,
+                  narrow,
+                  queued: state.queued,
+                })
       }
     />
   )

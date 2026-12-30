@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
@@ -7,20 +6,13 @@ import {
   MessageSquareIcon,
 } from "lucide-react"
 
-import { chatKeys } from "@/api/keys"
-import { ChatMessageRow } from "@/chat/chat-message-row"
-import { useChatMessages } from "@/chat/chat-messages"
-import { liveRuns } from "@/chat/message-model"
 import { useChat } from "@/chat/chats-queries"
-import { agentReplyOf, threadsByMessage } from "@/chat/started-threads"
+import type { ContextChip } from "@/chat/context-chips"
+import { ConversationComposer, type PageBeside } from "@/chat/conversation"
+import { ConversationBody } from "@/chat/conversation-body"
 import type { ThreadOpensIn } from "@/chat/message-thread-link"
 import { OpenThread } from "@/chat/thread/open-thread"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
-import type { ContextChip } from "@/chat/context-chips"
-import { Composer } from "@/conversation/composer"
-import { ungated } from "@/conversation/delivery"
-import { useComposer } from "@/conversation/use-composer"
-import type { SentResult } from "@/conversation/use-deliver"
 import { rightPanelMin } from "@/components/dock/panel-width"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { chatLink } from "@/lib/links"
@@ -82,60 +74,9 @@ function ChatToggle({
   )
 }
 
-function Messages({
-  chat,
-  message,
-  thread,
-  opensIn,
-}: {
-  chat: string
-  message: string | undefined
-  thread: string | undefined
-  opensIn: ThreadOpensIn
-}) {
-  const { messages } = useChatMessages(chat)
-  const end = useRef<HTMLDivElement>(null)
-  const count = messages.length
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" })
-  }, [count])
-  const live = liveRuns(messages)
-  const started = threadsByMessage(messages)
-  return (
-    <div role="region" aria-label="Conversation" className="flex flex-col">
-      {messages.map((entry) => (
-        <ChatMessageRow
-          key={entry.id}
-          chatId={chat}
-          message={entry}
-          highlighted={entry.id === message && entry.id !== thread}
-          threadOpen={entry.id === thread}
-          openThreadId={thread}
-          opensIn={opensIn}
-          liveRunId={live.get(entry.id)}
-          startedThreads={started.get(entry.id)}
-          {...agentReplyOf(messages, entry)}
-        />
-      ))}
-      <div ref={end} />
-    </div>
-  )
-}
-
 const queryTooLongLabel = "Query too long"
 
-function PanelComposer({
-  chat,
-  view,
-  autoFocus,
-  onChat,
-}: {
-  chat: string | undefined
-  view: ExplorerView
-  autoFocus: boolean
-  onChat: (id: string) => void
-}) {
-  const queryClient = useQueryClient()
+function usePageBeside(view: ExplorerView): PageBeside {
   const viewKey = JSON.stringify([
     view.query,
     view.datasourceUid,
@@ -143,7 +84,6 @@ function PanelComposer({
     view.range.to,
   ])
   const [dismissed, setDismissed] = useState<string | null>(null)
-  const chipShown = dismissed !== viewKey
   const query = explorerQuery(view)
   const chip: ContextChip = {
     id: "results",
@@ -157,34 +97,20 @@ function PanelComposer({
         ? "Remove the query status"
         : "Remove these results",
   }
-  const model = useComposer({
-    subject: null,
-    place: { kind: "chat", chatId: chat ?? null },
-    gate: ungated,
-    contextChips: chipShown ? [chip] : [],
+  return {
+    chips: dismissed === viewKey ? [] : [chip],
     scope: explorerScope(view),
     range: clampedRange(view.range),
-    onSent: (sent: SentResult) => {
-      if (sent.via === "chat" && chat === undefined) {
-        onChat(sent.request.chat_id ?? sent.request.id)
-      }
-      if (chat !== undefined) {
-        void queryClient.invalidateQueries({
-          queryKey: chatKeys.messages(chat),
-        })
-      }
-    },
-  })
-  return (
-    <div className="w-full">
-      <Composer
-        model={model}
-        size="line"
-        autoFocus={autoFocus}
-        placeholder="Ask about these results"
-      />
-    </div>
-  )
+    placeholder: "Ask about these results",
+  }
+}
+
+const nothingYet = {
+  active: false,
+  replaying: false,
+  afterFinding: false,
+  scoped: false,
+  queued: false,
 }
 
 function ExplorerChatPanel({
@@ -208,6 +134,7 @@ function ExplorerChatPanel({
   onClose: () => void
   onChat: (id: string) => void
 }) {
+  const beside = usePageBeside(view)
   return (
     <SidePanel
       title={title}
@@ -228,23 +155,36 @@ function ExplorerChatPanel({
           </Link>
         )
       }
-      footer={
-        <PanelComposer
-          chat={chat}
-          view={view}
-          autoFocus={autoFocus}
-          onChat={onChat}
-        />
-      }
     >
-      {chat === undefined ? null : (
-        <Messages
-          chat={chat}
-          message={message}
-          thread={thread}
-          opensIn={opensIn}
-        />
-      )}
+      <div className="flex min-h-0 flex-1 flex-col justify-end">
+        {chat === undefined ? (
+          <ConversationComposer
+            chatId={null}
+            subject={null}
+            dashboardTitle={undefined}
+            panel={null}
+            beside={beside}
+            state={nothingYet}
+            size="line"
+            autoFocus={autoFocus}
+            onSent={(request) => {
+              onChat(request.chat_id ?? request.id)
+              return Promise.resolve()
+            }}
+          />
+        ) : (
+          <ConversationBody
+            key={chat}
+            chatId={chat}
+            size="panel"
+            beside={beside}
+            highlight={message}
+            openThreadId={thread}
+            opensIn={opensIn}
+            justStarted={autoFocus}
+          />
+        )}
+      </div>
     </SidePanel>
   )
 }

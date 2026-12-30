@@ -194,6 +194,65 @@ describe("the explorer's chat", () => {
   })
 })
 
+describe("the explorer's chat while a run goes", () => {
+  function serveRunning() {
+    const run = fixture(componentSchemas.AgentRequest, {
+      id: "r1",
+      chat_id: "c1",
+      status: "running",
+      state: "running",
+      can_cancel: true,
+      thread_id: null,
+      waits_until: null,
+      requested_by: { id: "u1", kind: "user", name: "Ada" },
+    })
+    return fakeApi({
+      "GET /agent": fixture(componentSchemas.AgentInfo, { available: true }),
+      "GET /datasources": pageOf("datasources", []),
+      "GET /runs/r1": { request: run },
+      "GET /chats/c1": fixture(componentSchemas.ChatDetail, {
+        chat: { id: "c1", queued_turn: null },
+        turns: [run],
+      }),
+      "GET /chats/c1/messages": chatMessages([
+        chatMessage({
+          id: "m1",
+          body: "Show me just the charge timeouts",
+          run: { id: "r1", kind: "ask", state: "running" },
+        }),
+      ]),
+      "PUT /chats/c1/queued-turn": fixture(componentSchemas.Chat, { id: "c1" }),
+    })
+  }
+
+  it("stops the run and queues a follow-up, like the chat page", async () => {
+    const api = serveRunning()
+    const { user } = await renderSignedIn(
+      <Bar>
+        <ExplorerChat search={{ chat: "c1" }} update={vi.fn()} view={view} />
+      </Bar>
+    )
+    expect(
+      await screen.findByRole("button", { name: "Stop the run" })
+    ).toBeVisible()
+    await user.type(
+      screen.getByRole("textbox", { name: "Message the agent" }),
+      "only over 500 USD"
+    )
+    await user.click(screen.getByRole("button", { name: "Queue a follow-up" }))
+    await waitFor(() =>
+      expect(api.sent("PUT", "/chats/c1/queued-turn")).toHaveLength(1)
+    )
+    expect(api.sent("PUT", "/chats/c1/queued-turn")[0]?.body).toMatchObject({
+      prompt: "only over 500 USD",
+      context: [
+        { kind: "datasource", id: "loki" },
+        { kind: "query", parent_id: "loki" },
+      ],
+    })
+  })
+})
+
 function Remembering({
   start,
   onUpdate,

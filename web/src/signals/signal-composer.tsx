@@ -36,7 +36,6 @@ export function SignalComposer({
     place: { kind: "chat", chatId: null },
     scope: { ...turnScopeOf(scope), ...(attached ? { signal } : {}) },
     contextChips,
-    offersSearch: attached,
     gate: ungated,
     onSent: useOpenSentTurn(),
   })

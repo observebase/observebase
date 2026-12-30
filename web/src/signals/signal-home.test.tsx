@@ -138,21 +138,19 @@ describe("the signal composer", () => {
     },
   }
 
-  it("searches by default and sends the signal in the scope of the new chat", async () => {
+  it("leaves the kind to the agent and sends the signal in the scope of the new chat", async () => {
     const { user, sent } = home("/logs", agent)
     const field = await screen.findByPlaceholderText(
       "Search or ask about your logs"
     )
-    expect(
-      screen.getByRole("combobox", { name: "Search or ask" })
-    ).toHaveTextContent("Search")
+    expect(screen.queryByRole("combobox", { name: "Search or ask" })).toBeNull()
     await waitFor(() => expect(field).not.toBeDisabled())
     await user.click(field)
     await user.keyboard("checkout timeouts{Enter}")
     await waitFor(() => expect(sent("POST", "/runs")).toHaveLength(1))
     expect(sent("POST", "/runs")[0]?.body).toMatchObject({
       prompt: "checkout timeouts",
-      kind: "search",
+      kind: "auto",
       signal: "logs",
     })
   }, 20000)

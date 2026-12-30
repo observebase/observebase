@@ -169,16 +169,11 @@ describe("what a send does", () => {
     })
   })
 
-  it("searches from a signal home with the signal in the scope", () => {
+  it("starts from a signal home with the signal in the scope", () => {
     const scope = { services: ["cart"], signal: "logs" as const }
-    expect(
-      planSend(newChat, null, toAgent, draft({ search: true, scope }))
-    ).toMatchObject({
-      via: "chat.turn",
-      input: { kind: "search", signal: "logs", services: ["cart"] },
-    })
     expect(planSend(newChat, null, toAgent, draft({ scope }))).toMatchObject({
-      input: { kind: "auto", signal: "logs" },
+      via: "chat.turn",
+      input: { kind: "auto", signal: "logs", services: ["cart"] },
     })
   })
 

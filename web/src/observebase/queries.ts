@@ -237,8 +237,11 @@ export function useObservebaseRequest(id: string) {
   return useQuery(observebaseRequestQuery(id))
 }
 
-type ObservebaseKind = NonNullable<
-  paths["/runs"]["post"]["requestBody"]["content"]["application/json"]["kind"]
+type ObservebaseKind = Exclude<
+  NonNullable<
+    paths["/runs"]["post"]["requestBody"]["content"]["application/json"]["kind"]
+  >,
+  "search"
 >
 
 export type ObservebaseTurn = {

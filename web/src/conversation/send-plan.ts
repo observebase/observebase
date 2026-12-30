@@ -24,7 +24,6 @@ export type Draft = {
   body: string
   clientId: string
   command?: PageCommand | null
-  search?: boolean
   queues?: boolean
   target?: SpotTarget | undefined
   replyToId?: string | undefined
@@ -191,7 +190,7 @@ function turnInput(place: Place, subject: Subject | null, draft: Draft): Send {
       const input: ObservebaseInput = {
         ...base,
         ...chat,
-        kind: draft.search === true ? "search" : freeKind(place),
+        kind: freeKind(place),
         ...subjectFields(subject),
         ...spotFields(subject, draft.target),
         ...scope,
@@ -210,7 +209,7 @@ function threadFields(threadId: string | undefined): { threadId?: string } {
 function postedKind(send: Send): "auto" | "ask" | "investigate" | null {
   if (send.via !== "chat.turn") return null
   const { kind } = send.input
-  return kind === "search" || kind === "revise" ? null : kind
+  return kind === "revise" ? null : kind
 }
 
 function withPick(send: Send, pick: AgentRef | null): Send {
@@ -263,8 +262,7 @@ function chatTurn(place: Place, subject: Subject | null, draft: Draft): Send {
     draft.queues !== true ||
     chatId === null ||
     apart ||
-    send.via !== "chat.turn" ||
-    send.input.kind === "search"
+    send.via !== "chat.turn"
   ) {
     return chatId === null && !apart ? withPick(send, draft.pick ?? null) : send
   }

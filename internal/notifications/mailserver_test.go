@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -41,6 +42,7 @@ func (allowlist) Allowed(context.Context) (domains.List, error) {
 }
 
 type outbox struct {
+	mu   sync.Mutex
 	sent []egress.Mail
 	err  error
 	stop func()
@@ -49,10 +51,7 @@ type outbox struct {
 }
 
 func (o *outbox) SendMail(ctx context.Context, m egress.Mail) error {
-	o.sent = append(o.sent, m)
-	if until, ok := ctx.Deadline(); ok {
-		o.left = time.Until(until)
-	}
+	o.keep(ctx, m)
 	if o.hang {
 		<-ctx.Done()
 		return ctx.Err()
@@ -62,6 +61,15 @@ func (o *outbox) SendMail(ctx context.Context, m egress.Mail) error {
 		return context.Canceled
 	}
 	return o.err
+}
+
+func (o *outbox) keep(ctx context.Context, m egress.Mail) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.sent = append(o.sent, m)
+	if until, ok := ctx.Deadline(); ok {
+		o.left = time.Until(until)
+	}
 }
 
 type env struct {

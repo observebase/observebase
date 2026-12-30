@@ -196,7 +196,8 @@ runs:
                 default: ask
                 description: >-
                   What the run can do.
-                  `auto` lets the agent turn an `ask` into an investigation or a revise, with the checks of the new kind.
+                  `auto` starts a `search` when the prompt plainly asks to see logs, traces or metrics.
+                  Otherwise it starts an `ask` that the agent may turn into an investigation, a new dashboard or a revise, with the checks of the new kind.
               panel_id:
                 type: string
                 minLength: 1

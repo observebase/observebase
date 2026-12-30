@@ -60,31 +60,6 @@ describe("a question is routed by what it is asked on", () => {
   })
 })
 
-describe("a request to find or list is routed to the search task", () => {
-  test.each([
-    "show me the error lines from pod cart-7",
-    "find the slowest traces of checkout",
-    "list the error logs of cart",
-    "only the error lines from pod cart-7",
-    "which pods are slowest to start",
-  ])("%p", (text) => {
-    expect(classify({ text })).toBe("search")
-  })
-
-  test.each([
-    "why did the checkout logs fill with errors",
-    "how do I find the slowest traces",
-    "how are the error logs of cart produced",
-    "what is the p99 latency of cart",
-  ])("%p stays out of it", (text) => {
-    expect(classify({ text })).not.toBe("search")
-  })
-
-  test("a find that names no logs, traces or numbers is not a search", () => {
-    expect(classify({ text: "find checkout" })).toBe(full)
-  })
-})
-
 describe("a search run is routed to the search task", () => {
   test.each([
     "show me the error lines from pod cart-7",
@@ -98,10 +73,7 @@ describe("a search run is routed to the search task", () => {
 
   test("the same words in a run that is not a search stay on their signal task", () => {
     expect(
-      classify({
-        search: false,
-        text: "show me the error logs of the cart service",
-      })
+      classify({ text: "show me the error logs of the cart service" })
     ).toBe("logs")
   })
 })

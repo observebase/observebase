@@ -56,31 +56,13 @@ export function classify(q: Question): Task {
     return "explain"
   }
   const found = signalsOf(w, q.types ?? [])
-  if (q.search === undefined && asksToFind(w) && hasSignal(found)) {
-    return "search"
-  }
   return bySignal(w, found)
-}
-
-function asksToFind(w: Words): boolean {
-  if (w.any(words.askLeads)) {
-    return false
-  }
-  return (
-    w.any(words.searchWords) ||
-    w.phrase(words.searchPhrases) ||
-    (w.any(["which"]) && w.any(words.searchWhich))
-  )
-}
-
-function hasSignal(found: Signals): boolean {
-  return found.logs || found.traces || found.measure
 }
 
 type Signals = { logs: boolean; traces: boolean; measure: boolean }
 
 function bySignal(w: Words, found: Signals): Task {
-  if (!hasSignal(found)) {
+  if (!found.logs && !found.traces && !found.measure) {
     return w.phrase(words.inventoryPhrases) ? "inventory" : full
   }
   if (found.logs && found.traces) {

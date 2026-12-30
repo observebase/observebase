@@ -33,7 +33,7 @@ export function cardsShown(
   return runKind === "search" ? results : results.slice(0, maxCardsPerAnswer)
 }
 
-export type ResultCount = { count: number; noun: "lines" | "traces" }
+type ResultCount = { count: number; noun: "lines" | "traces" }
 
 const countPattern = /^([\d,]+) (lines?|traces?)\b/
 
@@ -59,10 +59,20 @@ export function openLabel(result: RunResult): string {
   return count === null ? base : `${base} · ${countWords(count)}`
 }
 
-export function chipLabel(count: ResultCount | null): string {
-  return count === null
-    ? "These results"
-    : `These results · ${countWords(count)}`
+export function chipLabel(found: string | null): string {
+  return found === null ? "These results" : `These results · ${found}`
+}
+
+export function foundNothing({ snapshot }: RunResult): boolean {
+  if (isLogs(snapshot)) {
+    return (
+      snapshot.lines.length === 0 &&
+      snapshot.patterns.length === 0 &&
+      snapshot.histogram.every((bucket) => bucket.count === 0)
+    )
+  }
+  if (isTraces(snapshot)) return snapshot.traces.length === 0
+  return isMetrics(snapshot) && snapshot.series.length === 0
 }
 
 export function summaryLine(result: RunResult): string {

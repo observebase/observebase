@@ -3,7 +3,6 @@ import { formOf, type QueryLanguage } from "@/logs/query-form"
 import type { TurnScope } from "@/conversation/send-plan"
 import { isRangeTooLong, maxRangeDays, resolveTime } from "@/lib/time"
 
-import type { ResultCount } from "./result-model"
 import type { Signal } from "./signal"
 
 type QueryRef = components["schemas"]["ContextRefInput"]
@@ -16,7 +15,7 @@ export type ExplorerView = {
   queryLanguage?: QueryLanguage
   query: string | undefined
   range: { from: string; to: string }
-  count: ResultCount | null
+  found: string | null
 }
 
 export function explorerScope(view: ExplorerView): TurnScope {

@@ -195,7 +195,7 @@ function MetricsWorkspaceView({
           datasourceType: "prometheus",
           query: q,
           range,
-          count: null,
+          found: null,
         }}
       />
       <div className="flex h-full min-h-0 flex-col gap-3">

@@ -9,6 +9,13 @@ import type { DatasourceStatus } from "@/datasources/queries"
 import { SourceTitle } from "@/datasources/source-title"
 import { UnknownSource } from "@/datasources/unknown-source"
 import { useExploreSources } from "@/datasources/use-sources"
+import type { PanelDataResponse } from "@/dashboards/queries"
+import {
+  pageStateOf,
+  pagesByOffset,
+  totalText,
+  type PageSize,
+} from "@/lib/paging"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
 import { liveRegionText } from "@/lib/live-region"
@@ -203,6 +210,19 @@ function RunVolume() {
   )
 }
 
+function foundLines(
+  { meta }: PanelDataResponse,
+  type: string,
+  { page, pageSize }: { page: number; pageSize: PageSize }
+): string {
+  const state = pageStateOf(meta.page, meta.rows, pagesByOffset(type), {
+    page,
+    pageSize,
+    truncated: meta.truncated,
+  })
+  return totalText(state, "lines")
+}
+
 function actionBlockOf(q: string | undefined, runFailed: boolean) {
   if (q === undefined) return notRunText
   return runFailed ? failedRunText : undefined
@@ -343,10 +363,10 @@ function LogsWorkspaceView({
           queryLanguage: language,
           query: effectiveQuery,
           range,
-          count:
+          found:
             results.data === undefined || effectiveQuery === undefined
               ? null
-              : { count: results.data.meta.rows, noun: "lines" },
+              : foundLines(results.data, type, paging),
         }}
       />
       <div className="flex h-full min-h-0 flex-col gap-3">

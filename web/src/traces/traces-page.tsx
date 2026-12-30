@@ -195,7 +195,7 @@ export function TracesPage({ uid }: { uid: string }) {
           datasourceType: datasource.type,
           query: search.q,
           range,
-          count: null,
+          found: null,
         }}
       />
       <SaveSearchDialog

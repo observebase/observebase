@@ -123,6 +123,23 @@ function serve() {
 const origin = { chat: "c1", message: "m1" }
 
 describe("ResultCard", () => {
+  it.each([
+    [
+      "logs",
+      { ...logs, snapshot: { histogram: [], patterns: [], lines: [] } },
+      "Open in Logs",
+    ],
+    ["traces", { ...traces, snapshot: { traces: [] } }, "Open in Traces"],
+    ["metrics", { ...metrics, snapshot: { series: [] } }, "Open in Metrics"],
+  ])("takes one line when no %s matched", async (_, result, open) => {
+    fakeApi({ "GET /datasources": pageOf("datasources", []) })
+    await renderSignedIn(<ResultCard result={result} origin={null} />)
+    expect(await screen.findByText(/^No matches in /)).toBeVisible()
+    expect(screen.getByText(result.query)).toBeVisible()
+    expect(screen.getByRole("link", { name: open })).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Save search" })).toBeNull()
+  })
+
   it("shows a logs card with its code strip, patterns and lines", async () => {
     serve()
     await renderSignedIn(<ResultCard result={logs} origin={origin} />)

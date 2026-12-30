@@ -88,7 +88,7 @@ function usePageBeside(view: ExplorerView): PageBeside {
   const chip: ContextChip = {
     id: "results",
     label:
-      query.state === "too_long" ? queryTooLongLabel : chipLabel(view.count),
+      query.state === "too_long" ? queryTooLongLabel : chipLabel(view.found),
     covers: { kind: "datasource", id: view.datasourceUid },
     ...(query.state === "ready" ? { ref: query.ref } : {}),
     onRemove: () => setDismissed(viewKey),
@@ -158,17 +158,19 @@ function ExplorerChatPanel({
     >
       <div className="flex min-h-0 flex-1 flex-col justify-end">
         {chat === undefined ? (
-          <ConversationComposer
-            chatId={null}
-            subject={null}
-            dashboardTitle={undefined}
-            panel={null}
-            beside={beside}
-            state={nothingYet}
-            size="line"
-            autoFocus={autoFocus}
-            onSent={(request) => onChat(request.chat_id ?? request.id)}
-          />
+          <div className="pt-2 pb-1">
+            <ConversationComposer
+              chatId={null}
+              subject={null}
+              dashboardTitle={undefined}
+              panel={null}
+              beside={beside}
+              state={nothingYet}
+              size="line"
+              autoFocus={autoFocus}
+              onSent={(request) => onChat(request.chat_id ?? request.id)}
+            />
+          </div>
         ) : (
           <ConversationBody
             key={chat}

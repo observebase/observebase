@@ -20,7 +20,7 @@ const view: ExplorerView = {
   datasourceType: "loki",
   query: '{service="payment"} |= "timeout"',
   range: { from: "now-1h", to: "now" },
-  count: { count: 418, noun: "lines" },
+  found: "418 lines",
 }
 
 function Bar({ children }: { children: ReactNode }) {

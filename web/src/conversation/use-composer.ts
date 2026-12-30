@@ -55,6 +55,7 @@ import {
 import type { TextField, TextFieldRef } from "@/message-field/text-field"
 
 import { signalKindOf, type SignalKind } from "./composer-kind"
+import { composerOffers, type ComposerOffers } from "./composer-rules"
 import {
   agentLoadOf,
   defaultDelivery,
@@ -171,12 +172,14 @@ function outcomeOf(
 }
 
 export type ComposerModel = {
+  offers: ComposerOffers
+  queues: boolean
+  contextChips: readonly ContextChip[]
   text: string
   wire: string
   setText: (value: string, caret?: number) => void
   replaceText: (value: string) => void
   delivery: Delivery
-  flips: { to: boolean }
   recipient: string
   responder: ResponderState
   ask: CommentAsk | null
@@ -186,7 +189,6 @@ export type ComposerModel = {
   outcome: DeliveryOutcome | null
   dismissOutcome: () => void
   answering: boolean
-  turnTo: () => void
   gate: AgentGate
   commands: readonly PageCommand[]
   command: PageCommand | null
@@ -222,7 +224,7 @@ export type ComposerModel = {
   stopBrowsing: () => void
 }
 
-export const everyoneHere = "everyone here"
+const everyoneHere = "everyone here"
 export const oneAgentText = "Mention one agent per message"
 const agentWaitMs = 15_000
 export const agentFailedText =
@@ -326,14 +328,13 @@ function commandsIn(
 function plannedDelivery(
   place: Place,
   wire: string,
-  askOff: boolean,
-  chosen: Partial<Pick<Delivery, "to">>
+  askOff: boolean
 ): { delivery: Delivery; answering: boolean } {
   const namesNoAgent = agentMentionsIn(wire) === 0
   const delivery = chosenDelivery(
     place,
     wire,
-    askOff && namesNoAgent ? { ...chosen, to: "everyone" } : chosen
+    askOff && namesNoAgent ? { to: "everyone" } : {}
   )
   return {
     delivery,
@@ -359,7 +360,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
     input.initialCommand ?? null
   )
   const [picked, setPicked] = useState<SignalKind | null>(null)
-  const [chosen, setChosen] = useState<Partial<Pick<Delivery, "to">>>({})
   const [cursor, setCursor] = useState<HistoryCursor>(freshCursor)
   const [browsed, setBrowsed] = useState<HistoryList>("prompts")
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 })
@@ -369,7 +369,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
   const [seenKey, setSeenKey] = useState(key)
   if (seenKey !== key) {
     setSeenKey(key)
-    setChosen({})
     setPicked(null)
     setCommand(null)
     setOutcome(null)
@@ -381,7 +380,8 @@ export function useComposer(input: ComposerInput): ComposerModel {
     prompts: useHistory("prompts"),
     comments: useHistory("comments"),
   }
-  const agents = useMentionableAgents(place.kind !== "chat")
+  const offers = composerOffers(place)
+  const agents = useMentionableAgents(offers.mentions)
   const mentionTarget = subject === null ? null : threadTargetOf(subject)
   const { deliver } = useDeliver(subject, input.timeZone)
   const responder = useResponder(place, subject, subjectKey(key, subject))
@@ -396,8 +396,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
   )
   const signalKind = input.offersSearch ? (picked ?? signalKindOf(text)) : null
   const [tokenState, setStored] = useTokens(text)
-  const mentions =
-    place.kind === "chat" ? [] : mentionSpans(text, picks.displays)
+  const mentions = offers.mentions ? mentionSpans(text, picks.displays) : []
   const time = timeToken(
     text,
     [...tokenState.tokens, ...mentions],
@@ -412,8 +411,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
   const { delivery, answering } = plannedDelivery(
     place,
     wire,
-    input.ask?.on === false,
-    chosen
+    input.ask?.on === false
   )
   const gate = deliveryGate(input.gate, delivery)
   const sendBlock = sendBlockOf(
@@ -562,13 +560,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
     announce("")
   }
 
-  function turnTo() {
-    setChosen((current) => ({
-      ...current,
-      to: delivery.to === "agent" ? "everyone" : "agent",
-    }))
-  }
-
   function recall(direction: "older" | "newer"): boolean {
     const list =
       cursor.index !== -1
@@ -618,7 +609,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
     writeText("")
     setCommand(null)
     setPicked(null)
-    setChosen({})
     setCursor(freshCursor)
     responder.reset()
     returnFocus()
@@ -701,7 +691,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
               mentions: turn.body,
             })
           : [],
-      toChosen: chosen.to !== undefined || input.ask !== undefined,
+      toChosen: input.ask !== undefined,
       outside,
       answers: answering && place.kind === "chat",
       unrun:
@@ -717,7 +707,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
     }
     if (input.ask?.waiting === true) return
     if (wire === "") {
-      if (place.kind === "chat") {
+      if (offers.emptySendExplains) {
         fail({
           text: emptyPromptText(
             subject?.kind === "dashboard" ? { dashboardId: subject.id } : {}
@@ -850,12 +840,14 @@ export function useComposer(input: ComposerInput): ComposerModel {
   })
 
   return {
+    offers,
+    queues: input.queues === true && !answering,
+    contextChips: input.contextChips ?? [],
     text,
     wire,
     setText,
     replaceText,
     delivery,
-    flips: flips(place),
     recipient:
       delivery.to === "agent"
         ? (askedAgentName(place) ?? shownRecipient(wire))
@@ -866,7 +858,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
     outcome,
     dismissOutcome: () => setOutcome(null),
     answering,
-    turnTo,
     gate,
     commands,
     command,

@@ -178,7 +178,7 @@ describe("DashboardChat", () => {
     ).toHaveAttribute("href", href)
   })
 
-  it("asks from a one-line composer addressed to the agent in this chat", async () => {
+  it("asks from a one-line composer that mentions nobody, like the chat page", async () => {
     serve([chat({ id: "c1" })])
     await renderChat()
 
@@ -187,10 +187,10 @@ describe("DashboardChat", () => {
     const form = field.closest("form")
     expect(form).toHaveAttribute("data-size", "line")
     expect(
-      within(form as HTMLElement).getByRole("combobox", {
+      within(form as HTMLElement).queryByRole("combobox", {
         name: "Mention a user or an agent",
       })
-    ).toBeVisible()
+    ).toBeNull()
   })
 
   it.each([

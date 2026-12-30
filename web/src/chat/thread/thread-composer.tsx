@@ -120,7 +120,6 @@ function SharedThreadComposer({
   return (
     <Composer
       model={model}
-      size="comment"
       placeholder={placeholder}
       label="Message"
       formLabel="Reply in this thread"
@@ -202,7 +201,6 @@ export function SharedChatComposer({ chatId }: { chatId: string }) {
   return (
     <Composer
       model={model}
-      size="comment"
       label="Write a comment"
       placeholder="Write a comment"
       disabledReason={

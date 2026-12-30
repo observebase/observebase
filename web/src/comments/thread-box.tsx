@@ -83,7 +83,6 @@ export function ThreadBox({
         <div className={cn(sized && "mt-auto")}>
           <Composer
             model={model}
-            size="comment"
             label="Reply"
             formLabel="Reply in this thread"
             placeholder="Reply in this thread"

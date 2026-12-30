@@ -76,7 +76,7 @@ type AskSpot = {
 type AskedTurn = { requestId: string; chatId: string }
 
 export const privateText = "Only you and Superusers can see this."
-export const noModelAskText = `${noModelText}, so the agent cannot answer.`
+const noModelAskText = `${noModelText}, so the agent cannot answer.`
 
 type Props = {
   subject: CanvasSubject
@@ -241,6 +241,7 @@ function AskDraft({
     subject,
     place: { kind: "canvas", tool: "ask", chatId },
     target: spotTarget(subject, spot.ownerId, spot.anchor),
+    contextChips: askChips(panelTitle, spot.anchor, zone),
     gate,
     onSent: (sent) => {
       if (sent.via !== "chat") return
@@ -266,7 +267,6 @@ function AskDraft({
         formLabel="Ask on the canvas"
         placeholder="Ask about this"
         disabledReason={disabledReasonOf(model)}
-        contextChips={askChips(panelTitle, spot.anchor, zone)}
       />
     </div>
   )

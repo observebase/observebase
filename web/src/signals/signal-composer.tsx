@@ -46,7 +46,6 @@ export function SignalComposer({
       size="full"
       rows={dockRows}
       disabled={disabled}
-      contextChips={contextChips}
       placeholder={text.placeholder}
       autoFocus
     />

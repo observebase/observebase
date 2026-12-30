@@ -83,12 +83,10 @@ function HomeComposer({
       size="full"
       rows={3}
       disabled={disabled || noDatasource}
-      contextChips={contextChips}
       placeholder={
         noDatasource ? noDatasourcePlaceholder : scopePlaceholder(scope, narrow)
       }
       autoFocus
-      promptPicker
     />
   )
 }

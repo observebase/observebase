@@ -122,7 +122,7 @@ export function FeedComposer({
   blocks: DiscussionBlocks | undefined
 }) {
   const label = replying === null ? "Write a comment" : "Reply in this thread"
-  const aboutChips =
+  const pageChips =
     about === undefined
       ? []
       : [
@@ -140,13 +140,12 @@ export function FeedComposer({
     <Composer
       {...rest}
       model={model}
-      size="comment"
       label={label}
       placeholder={label}
       context={replying === null ? anchored?.title : undefined}
-      contextChips={
+      aboutChips={
         replying === null
-          ? aboutChips
+          ? pageChips
           : [
               {
                 id: "replying",

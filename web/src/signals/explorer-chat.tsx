@@ -182,7 +182,6 @@ function PanelComposer({
         size="line"
         autoFocus={autoFocus}
         placeholder="Ask about these results"
-        contextChips={chipShown ? [chip] : []}
       />
     </div>
   )

@@ -304,7 +304,6 @@ function NewChat({
         model={model}
         size="line"
         autoFocus
-        contextChips={contextChips}
         things={things}
         placeholder={dashboardAsk}
       />

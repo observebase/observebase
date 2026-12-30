@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { PencilIcon, XIcon } from "lucide-react"
 
 import { problemText } from "@/api/errors"
@@ -7,8 +7,7 @@ import { MessageBody, noMentions } from "@/comments/message-body"
 import { refInputsOf, withContext } from "@/conversation/context-refs"
 import { useSentChoice, withModelChoice } from "@/conversation/model-choice"
 import { cleanText } from "@/lib/user-text"
-import { messageBoxClass } from "@/message-field/box-class"
-import { MessageField } from "@/message-field/message-field"
+import { EditBox } from "@/message-field/edit-box"
 import type { TextField } from "@/message-field/text-field"
 import { SendQueuedNowButton } from "@/observebase/request-actions"
 import { maxPromptLength } from "@/prompts/rules"
@@ -48,7 +47,6 @@ export function QueuedTurnRow({
   const remove = useRemoveQueuedTurn(chatId, queued.thread_id)
   const sentChoice = useSentChoice()
   const field = useRef<TextField | null>(null)
-  const problemId = useId()
   const busy = queue.isPending || remove.isPending
   const editable = editing && view.changes
   const unsaved = useRef<string | null>(null)
@@ -115,59 +113,21 @@ export function QueuedTurnRow({
       className="group/message flex min-w-0 flex-col items-end gap-1 pt-5 pl-24 text-13 narrow:pl-10"
     >
       {editable ? (
-        <form
-          className="flex w-full flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            save()
+        <EditBox
+          field={field}
+          label="Queued follow-up"
+          formLabel="Edit the queued follow-up"
+          className="w-full"
+          value={text}
+          busy={queue.isPending}
+          problem={problem}
+          onChange={(value) => {
+            setText(value)
+            setProblem(null)
           }}
-        >
-          <div className={messageBoxClass}>
-            <MessageField
-              field={field}
-              label="Queued follow-up"
-              value={text}
-              rows={2}
-              autoFocus
-              readOnly={queue.isPending}
-              invalid={problem !== null}
-              attributes={
-                problem === null ? {} : { "aria-describedby": problemId }
-              }
-              onChange={(value) => {
-                setText(value)
-                setProblem(null)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault()
-                  close()
-                }
-              }}
-              textClassName="px-3 py-2 text-sm leading-[1.55]"
-              heightClassName="max-h-64"
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={queue.isPending}
-              onClick={close}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={queue.isPending}
-              aria-busy={queue.isPending || undefined}
-            >
-              Save
-            </Button>
-          </div>
-        </form>
+          onSave={save}
+          onClose={close}
+        />
       ) : (
         <>
           <div className="max-w-full rounded-card border border-dashed px-3.5 py-2 text-sm leading-[1.55] text-muted-foreground">
@@ -233,8 +193,8 @@ export function QueuedTurnRow({
           </div>
         </>
       )}
-      {problem === null ? null : (
-        <p id={problemId} role="alert" className="text-xs text-status-critical">
+      {problem === null || editable ? null : (
+        <p role="alert" className="text-xs text-status-critical">
           {problem}
         </p>
       )}

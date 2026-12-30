@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
@@ -74,4 +74,26 @@ it("gives the message box the focus back after Send now", async () => {
   await user.click(await screen.findByRole("button", { name: "Send now" }))
   await user.click(screen.getByRole("button", { name: "Start it" }))
   expect(onHandBack.mock.calls).toEqual([[""]])
+})
+
+it("saves an edit with Enter and drops it with Escape, like a comment", async () => {
+  const saved = fakeServer({
+    "GET /runs/r1": () => running,
+    "PUT /chats/c1/queued-turn": () =>
+      fixture(componentSchemas.Chat, { id: "c1" }),
+  })
+  const { user } = renderAuthed(<Row onHandBack={vi.fn()} />)
+  await user.click(await screen.findByRole("button", { name: "Edit" }))
+  await user.keyboard(" Never mind{Escape}")
+  expect(screen.queryByRole("textbox")).toBeNull()
+  expect(saved.calls("PUT", "/chats/c1/queued-turn")).toHaveLength(0)
+
+  await user.click(screen.getByRole("button", { name: "Edit" }))
+  await user.keyboard(" With counts{Enter}")
+  await waitFor(() =>
+    expect(saved.calls("PUT", "/chats/c1/queued-turn")).toHaveLength(1)
+  )
+  expect(saved.calls("PUT", "/chats/c1/queued-turn")[0]?.body).toMatchObject({
+    prompt: "And the cart? With counts",
+  })
 })

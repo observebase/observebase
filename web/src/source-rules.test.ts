@@ -125,7 +125,7 @@ describe("test files", () => {
 const lineBudget = 800
 
 const filesOverBudget: Record<string, number> = {
-  "./conversation/use-composer.ts": 1076,
+  "./conversation/use-composer.ts": 902,
   "./lib/units.ts": 831,
   "./panels/barchart/barchart-model.ts": 1097,
   "./panels/geomap/geo-model.ts": 1430,

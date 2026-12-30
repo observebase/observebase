@@ -3,7 +3,7 @@ import { toast } from "sonner"
 
 import { chatLink } from "@/lib/links"
 import type { Opens } from "@/conversation/send-plan"
-import type { SentResult } from "@/conversation/use-composer"
+import type { SentResult } from "@/conversation/use-deliver"
 import {
   describeSubmitError,
   useCreateObservebaseRequest,

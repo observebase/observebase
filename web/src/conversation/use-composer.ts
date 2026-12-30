@@ -3,7 +3,7 @@ import { onlineManager, useQueryClient } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 import { toast } from "sonner"
 
-import { ApiError, sentence } from "@/api/errors"
+import { ApiError } from "@/api/errors"
 import { observebaseKeys, threadKeys } from "@/api/keys"
 import {
   freshCursor,
@@ -27,13 +27,7 @@ import {
   type MentionAgent,
   type MentionUser,
 } from "@/comments/mentions"
-import {
-  askedAgent,
-  useOpenThread,
-  useApplySuggestedChange,
-  useReplyToThread,
-  type SentMessage,
-} from "@/comments/thread-queries"
+import { askedAgent, type SentMessage } from "@/comments/thread-queries"
 import {
   useInlineMention,
   type InlineMention,
@@ -45,15 +39,10 @@ import {
 import { useMentionableAgents } from "@/comments/use-mentionable-agents"
 import { useServerOffers } from "@/api/me"
 import { roleAtLeast } from "@/lib/roles"
-import { agentZone, askZone } from "@/lib/preferences"
+import { agentZone } from "@/lib/preferences"
 import { withoutKeys } from "@/lib/without-keys"
 import { cleanText } from "@/lib/user-text"
-import {
-  agentInfoQuery,
-  describeSubmitError,
-  useCreateObservebaseTurn,
-  type ObservebaseRequest,
-} from "@/observebase/queries"
+import { agentInfoQuery } from "@/observebase/queries"
 import { maxPromptLength } from "@/prompts/rules"
 
 import { chatQuery } from "@/chat/chats-queries"
@@ -61,7 +50,6 @@ import {
   joinQueued,
   queuedTurnProblem,
   refreshQueuedChat,
-  useQueueTurn,
   type QueuedTurn,
 } from "@/chat/queued-turn"
 import type { TextField, TextFieldRef } from "@/message-field/text-field"
@@ -81,15 +69,12 @@ import {
   type Place,
 } from "./delivery"
 import { shownAsk, type CommentAsk } from "./comment-ask"
-import { contextRefs, leftOutText, withContext } from "./context-refs"
-import { useSentChoice, withModelChoice } from "./model-choice"
-import { usePostChatMessage, type ChatPosted } from "./post-chat-message"
+import { contextRefs, leftOutText } from "./context-refs"
 import {
   answersOutside,
   deliveryOutcome,
   landingLabel,
   placeholderFor,
-  refusalText,
   takesModel,
   type DeliveryOutcome,
 } from "./responder"
@@ -97,7 +82,6 @@ import { useResponder, type ResponderState } from "./use-responder"
 import {
   planSend,
   threadTargetOf,
-  type Opens,
   type PageCommand,
   type Send,
   type SpotTarget,
@@ -121,18 +105,13 @@ import {
 } from "./tokens"
 import { useDraftText, useTokens } from "./use-draft-text"
 import { newClientId, sendShown, usePlacedSend } from "./use-placed-send"
-
-export type SentResult =
-  | { via: "thread"; sent: SentMessage }
-  | {
-      via: "chat"
-      request: ObservebaseRequest
-      opens: Opens
-      delivery: ChatPosted["delivery"]
-      agent: ChatPosted["agent"]
-    }
-  | { via: "posted"; posted: ChatPosted }
-  | { via: "queued"; queued: QueuedTurn | null; dropped: number }
+import {
+  chatFailureText,
+  threadFailureText,
+  useDeliver,
+  type Failure,
+  type SentResult,
+} from "./use-deliver"
 
 export type ComposerInput = {
   subject: Subject | null
@@ -190,8 +169,6 @@ function outcomeOf(
       return null
   }
 }
-
-export type Failure = { text: string; invalid: boolean }
 
 export type ComposerModel = {
   text: string
@@ -325,157 +302,6 @@ export function sendBlockOf(
   if (unreadable !== null) return unreadable
   if (delivery.to === "agent" && gate.kind === "blocked") return gate.reason
   return null
-}
-
-function threadFailureText(error: unknown): Failure {
-  if (error instanceof ApiError) {
-    if (error.status === 422 && error.code === "unknown_panel") {
-      return {
-        text: "That panel no longer exists. Pick another target.",
-        invalid: true,
-      }
-    }
-    return error.status >= 500
-      ? {
-          text: "The message could not be sent right now. Try again.",
-          invalid: false,
-        }
-      : { text: sentence(error.message), invalid: false }
-  }
-  return {
-    text: "The message could not be sent. Check your connection and try again.",
-    invalid: false,
-  }
-}
-
-function chatFailureText(error: unknown): Failure | null {
-  const refused = refusalText(error)
-  if (refused !== null) return { text: refused, invalid: false }
-  const described = describeSubmitError(error)
-  if (!described.inline) {
-    toast.error(described.message)
-    return null
-  }
-  return { text: described.message, invalid: described.invalid }
-}
-
-export function useDeliver(subject: Subject | null, timeZone?: string) {
-  const zone = askZone(timeZone)
-  const target = subject === null ? "" : threadTargetOf(subject)
-  const openThread = useOpenThread(target)
-  const replyToThread = useReplyToThread(target)
-  const applyChange = useApplySuggestedChange(target)
-  const createTurn = useCreateObservebaseTurn()
-  const queueTurn = useQueueTurn()
-  const postChat = usePostChatMessage()
-  const choice = useSentChoice()
-
-  async function deliver(send: Send, withModel = true): Promise<SentResult> {
-    const sentChoice = () => (withModel ? choice() : {})
-    switch (send.via) {
-      case "thread.open":
-        return {
-          via: "thread",
-          sent: await openThread.mutateAsync({
-            body: send.body,
-            to: send.to,
-            clientId: send.clientId,
-            panelId: send.panelId,
-            blockId: send.blockId,
-            anchor: send.anchor,
-            timeZone: zone,
-            context: send.context,
-            ...sentChoice(),
-          }),
-        }
-      case "thread.reply":
-        return {
-          via: "thread",
-          sent: await replyToThread.mutateAsync({
-            threadId: send.threadId,
-            body: send.body,
-            to: send.to,
-            clientId: send.clientId,
-            blockId: send.blockId,
-            replyToId: send.replyToId,
-            timeZone: zone,
-            context: send.context,
-            ...sentChoice(),
-          }),
-        }
-      case "thread.apply":
-        return {
-          via: "thread",
-          sent: await applyChange.mutateAsync({
-            threadId: send.threadId,
-            answerId: send.answerId,
-          }),
-        }
-      case "chat.turn": {
-        const started = await createTurn.mutateAsync(
-          withModelChoice(
-            {
-              ...send.input,
-              ...(timeZone === undefined ? {} : { timeZone }),
-            },
-            sentChoice()
-          )
-        )
-        return {
-          via: "chat",
-          request: started.request,
-          opens: send.opens,
-          delivery: started.delivery,
-          agent: started.agent,
-        }
-      }
-      case "chat.post":
-        return {
-          via: "posted",
-          posted: await postChat.mutateAsync({
-            target: send.target,
-            threadId: send.threadId,
-            body: send.prompt,
-            kind: send.kind,
-            clientId: send.clientId,
-            timeZone: zone,
-            context: send.context,
-          }),
-        }
-      case "chat.queue": {
-        const chat = await queueTurn.mutateAsync(
-          withModelChoice(
-            {
-              chatId: send.chatId,
-              ...(send.threadId === undefined
-                ? {}
-                : { threadId: send.threadId }),
-              prompt: send.prompt,
-              kind: send.kind,
-              ...withContext(send.context),
-            },
-            sentChoice()
-          )
-        )
-        return {
-          via: "queued",
-          queued: chat.queued_turn,
-          dropped: chat.context_dropped ?? 0,
-        }
-      }
-    }
-  }
-
-  return {
-    deliver,
-    pending:
-      openThread.isPending ||
-      replyToThread.isPending ||
-      applyChange.isPending ||
-      createTurn.isPending ||
-      postChat.isPending ||
-      queueTurn.isPending,
-  }
 }
 
 function subjectKey(key: string, subject: Subject | null): string {

@@ -36,8 +36,8 @@ import {
   supersededText,
   useComposer,
   type ComposerInput,
-  type SentResult,
 } from "./use-composer"
+import type { SentResult } from "./use-deliver"
 
 vi.mock("@/lib/scoped-storage", () => ({
   scopedKey: (base: string) => `${base}:u1`,

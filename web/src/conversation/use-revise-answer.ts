@@ -3,7 +3,7 @@ import { ApiError, problemText, type ProblemTexts } from "@/api/errors"
 import { starterNote } from "@/dashboards/permissions"
 import type { Place } from "./delivery"
 import { planRevise, type Subject } from "./send-plan"
-import { useDeliver, type SentResult } from "./use-composer"
+import { useDeliver, type SentResult } from "./use-deliver"
 
 type RevisionAsked = boolean | string
 

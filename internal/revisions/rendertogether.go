@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
-	"github.com/observebase/observebase/internal/runresults"
 )
 
 type renderReads struct {
@@ -114,11 +113,7 @@ func (t *renderReads) resultCards(row Run, view runView) []json.RawMessage {
 	if view == viewRedacted || State(row.State) != StateSucceeded {
 		return nil
 	}
-	cards := t.results[row.ID]
-	if row.RunKind != KindSearch {
-		return cards[:min(len(cards), runresults.MaxCitedPerRun)]
-	}
-	return cards
+	return t.results[row.ID]
 }
 
 func (t *renderReads) question(row Run, view runView) *QuestionView {

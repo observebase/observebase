@@ -121,16 +121,17 @@ func TestASearchRunOffersNoAnswerToSave(t *testing.T) {
 	wantCode(t, w.callIn(w.editor, run, "save_answer", map[string]any{"markdown": "x"}), "unknown_tool")
 }
 
-func TestAnInvestigationKeepsAtMostTwoCitedQueries(t *testing.T) {
+func TestAnInvestigationKeepsAtMostEightCards(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, nil)
 	id := w.request(w.editor, "ask", nil)
 	run := tools.Run{Mode: tools.ModeInvestigate, Investigation: true, BuiltIn: true, RequestID: id}
-	w.okIn(w.editor, run, "save_result", metricsCard("vector(1)"))
-	w.okIn(w.editor, run, "save_result", metricsCard("vector(2)"))
-	wantCode(t, w.callIn(w.editor, run, "save_result", metricsCard("vector(3)")), "too_many_results")
-	if got := w.results(id); got != 2 {
-		t.Errorf("%d cards saved, want 2", got)
+	for i := range 8 {
+		w.okIn(w.editor, run, "save_result", metricsCard(fmt.Sprintf("vector(%d)", i)))
+	}
+	wantCode(t, w.callIn(w.editor, run, "save_result", metricsCard("vector(8)")), "too_many_results")
+	if got := w.results(id); got != 8 {
+		t.Errorf("%d cards saved, want 8", got)
 	}
 }
 
@@ -242,11 +243,11 @@ func TestParallelSavesKeepToTheLimitsOfTheRun(t *testing.T) {
 	askID := w.request(w.editor, "ask", nil)
 	ask := tools.Run{Mode: tools.ModeInvestigate, Investigation: true, BuiltIn: true, RequestID: askID}
 	var cards []map[string]any
-	for i := range 4 {
+	for i := range 10 {
 		cards = append(cards, metricsCard(fmt.Sprintf("vector(%d)", i)))
 	}
 	together(ask, cards)
-	if got := w.results(askID); got != 2 {
-		t.Errorf("an ask saved %d cards, want 2", got)
+	if got := w.results(askID); got != 8 {
+		t.Errorf("an ask saved %d cards, want 8", got)
 	}
 }

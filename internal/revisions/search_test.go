@@ -60,7 +60,7 @@ func TestAFailedSearchTriedAgainIsStillASearch(t *testing.T) {
 	}
 }
 
-func TestCitedCardsShowOnlyForAnAnswerAndAtMostTwo(t *testing.T) {
+func TestCardsShowOnlyForARunThatSucceeded(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	ada := w.user("Ada", auth.RoleEditor)
@@ -82,7 +82,8 @@ func TestCitedCardsShowOnlyForAnAnswerAndAtMostTwo(t *testing.T) {
 		{"running", KindInvestigate, 0},
 		{"failed", KindInvestigate, 0},
 		{"canceled", KindSearch, 0},
-		{"succeeded", KindInvestigate, 2},
+		{"succeeded", KindInvestigate, 3},
+		{"succeeded", KindAsk, 3},
 		{"succeeded", KindSearch, 3},
 	} {
 		row := held.Row

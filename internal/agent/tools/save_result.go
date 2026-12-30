@@ -28,7 +28,7 @@ const (
 	maxRememberedQuestion = 2000
 	maxCaption            = 120
 
-	descSaveResult = "Run one query on one source and save its result as a card in the chat. The server runs the query as the user who asked, in that source's language, and builds the card from what comes back: the counts, a histogram, patterns and lines for logs, the traces for traces, the series for metrics. You send only the query, its source and its range, and at most a one-line caption; you cannot write the card's numbers. An empty result is saved as an empty card. A search run saves one card for each source and ends once it has saved them, with no prose answer. In an ask or an investigation, save a query your answer cites, at most 2 per run."
+	descSaveResult = "Run one query on one source and save its result as a card in the chat. The server runs the query as the user who asked, in that source's language, and builds the card from what comes back: the counts, a histogram, patterns and lines for logs, the traces for traces, the series for metrics. You send only the query, its source and its range, and at most a one-line caption; you cannot write the card's numbers. An empty result is saved as an empty card. A search run saves one card for each source and ends once it has saved them, with no prose answer. In an ask or an investigation, save each query your answer relies on, before you save the answer. A run holds at most 8 cards."
 
 	schemaSaveResult = `{"type":"object","properties":{` +
 		`"signal":{"type":"string","enum":["logs","traces","metrics"]},` +
@@ -65,13 +65,6 @@ type saveResultOut struct {
 
 func (run Run) mayHoldResults() bool {
 	return run.Mode == ModeInvestigate
-}
-
-func (run Run) resultLimits() runresults.Limits {
-	if run.Search {
-		return runresults.Limits{Max: runresults.MaxSearchPerRun, OnePerSource: true}
-	}
-	return runresults.Limits{Max: runresults.MaxCitedPerRun}
 }
 
 type resultRequest struct {
@@ -151,7 +144,7 @@ func (r *Registry) saveResult(ctx context.Context, input json.RawMessage) (Resul
 		Signal: req.signal, DatasourceUID: req.inst.UID, Language: req.lang, Query: req.query,
 		From: req.rng.From.UTC().Format(time.RFC3339), To: req.rng.To.UTC().Format(time.RFC3339), Summary: summaryOf(read.counts, req.caption), Snapshot: snapshot,
 	}
-	saved, err := r.deps.Results.Save(ctx, runID, run.ClaimEpoch, run.resultLimits(), card)
+	saved, err := r.deps.Results.Save(ctx, runID, run.ClaimEpoch, runresults.Limits{Max: runresults.MaxPerRun, OnePerSource: run.Search}, card)
 	if err != nil {
 		return resultRefusal(err, req.inst.UID)
 	}

@@ -22,8 +22,7 @@ const (
 	MaxSeries      = 4
 	MaxPoints      = 120
 
-	MaxCitedPerRun  = 2
-	MaxSearchPerRun = 8
+	MaxPerRun = 8
 
 	maxQueryRunes   = 4000
 	maxSummaryRunes = 200

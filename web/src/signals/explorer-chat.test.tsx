@@ -248,6 +248,7 @@ describe("the explorer's chat while a run goes", () => {
       context: [
         { kind: "datasource", id: "loki" },
         { kind: "query", parent_id: "loki" },
+        { kind: "time_range" },
       ],
     })
   })

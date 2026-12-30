@@ -378,6 +378,10 @@ function textProblem(
     : null
 }
 
+function queuedWindow({ queues, range }: ComposerInput) {
+  return queues === true ? (range ?? null) : null
+}
+
 function typedTime(
   offers: ComposerOffers,
   text: string,
@@ -735,7 +739,7 @@ export function useComposer(input: ComposerInput): ComposerModel {
               chips: input.contextChips ?? [],
               tokens: tokenState.tokens,
               subject,
-              window,
+              window: window ?? queuedWindow(input),
               mentions: turn.body,
             })
           : [],

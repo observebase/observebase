@@ -159,17 +159,17 @@ describe("following the audit stream", () => {
     [
       "a query it refuses",
       refusedStream(400, "bad"),
-      "Live stopped: refused bad",
+      "Live tail stopped: refused bad",
     ],
     [
       "a query it cannot follow",
       refusedStream(422, "slow"),
-      "Live stopped: refused slow",
+      "Live tail stopped: refused slow",
     ],
     [
       "a session that ended",
       refusedStream(401, "unauthorized"),
-      "Live stopped: sign in again.",
+      "Live tail stopped: sign in again.",
     ],
   ])("stops for good on %s", async (_, answer, message) => {
     answers = [answer]
@@ -190,7 +190,7 @@ describe("following the audit stream", () => {
     await wait(60_000)
     expect(requests).toHaveLength(1)
     expect(seen).toEqual([
-      "Live stopped: this query is too slow to follow. Narrow it and turn Live on again.",
+      "Live tail stopped: this query is too slow to follow. Narrow it and turn live tail on again.",
     ])
   })
 

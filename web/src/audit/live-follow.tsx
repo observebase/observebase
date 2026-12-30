@@ -1,26 +1,23 @@
-import { useId, useState } from "react"
+import { useState } from "react"
 
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
+import { LiveTailButton } from "@/components/live-tail-button"
 
 import type { AuditEvent } from "./stream"
 import { useAuditStream } from "./use-audit-stream"
 
 const leftLiveText =
-  "Live stopped because you left the first page. Go back to page 1 and turn it on again."
+  "Live tail stopped because you left the first page. Go back to page 1 and turn it on again."
 
 const restartedText =
-  "Live follow restarted: the stream could not resume from the last event it showed, so the list was reloaded up to now."
+  "Live tail restarted: the stream could not resume from the last event it showed, so the list was reloaded up to now."
 
-function liveStatus(state: {
-  endsNow: boolean
+function blockedReason(
+  endsNow: boolean,
   onFirstPage: boolean
-  following: boolean
-  connected: boolean
-}): string | null {
-  if (!state.endsNow) return "Needs a range ending now"
-  if (!state.onFirstPage) return "First page only"
-  return state.following && !state.connected ? "Connecting..." : null
+): string | undefined {
+  if (!endsNow) return "Live tail needs a time range that ends now"
+  if (!onFirstPage) return "Live tail works on the first page only"
+  return undefined
 }
 
 export function useLiveFollow({
@@ -71,7 +68,7 @@ export function useLiveFollow({
   }
 }
 
-export function LiveSwitch({
+export function LiveTail({
   live,
   endsNow,
   onFirstPage,
@@ -80,32 +77,17 @@ export function LiveSwitch({
   endsNow: boolean
   onFirstPage: boolean
 }) {
-  const liveId = useId()
-  const canFollow = endsNow && onFirstPage
+  const blocked = blockedReason(endsNow, onFirstPage)
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <div className="flex items-center gap-2">
-        <Switch
-          id={liveId}
-          checked={live.on && canFollow}
-          disabled={!canFollow}
-          aria-describedby={`${liveId}-hint`}
-          onCheckedChange={live.toggle}
-        />
-        <Label htmlFor={liveId}>Live</Label>
-      </div>
-      <p
-        id={`${liveId}-hint`}
-        role="status"
-        className="text-xs text-muted-foreground"
-      >
-        {liveStatus({
-          endsNow,
-          onFirstPage,
-          following: live.following,
-          connected: live.connected,
-        })}
-      </p>
-    </div>
+    <>
+      <LiveTailButton
+        on={live.on && blocked === undefined}
+        blocked={blocked}
+        onToggle={() => live.toggle(!live.on)}
+      />
+      <span role="status" className="sr-only">
+        {live.following && !live.connected ? "Connecting..." : null}
+      </span>
+    </>
   )
 }

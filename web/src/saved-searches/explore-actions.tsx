@@ -1,14 +1,9 @@
 import type { RefObject } from "react"
-import {
-  BookmarkIcon,
-  FolderSearchIcon,
-  LinkIcon,
-  RadioIcon,
-} from "lucide-react"
+import { BookmarkIcon, FolderSearchIcon, LinkIcon } from "lucide-react"
 
 import { useNarrow } from "@/lib/use-narrow"
+import { LiveTailButton } from "@/components/live-tail-button"
 import { MoreActions } from "@/components/more-actions"
-import { Button } from "@/components/ui/button"
 import {
   DropdownMenuItem,
   DropdownMenuSub,
@@ -57,21 +52,12 @@ export function ExploreActions({
           <TimeRangeControl value={range} onChange={onRangeChange} />
         </span>
         {tail === undefined ? null : (
-          <Button
-            type="button"
-            variant="outline"
-            aria-pressed={tail.on}
-            disabled={tail.blocked !== undefined}
-            title={tail.blocked}
-            aria-describedby={describedBy}
-            className={cn(phone && "h-11")}
-            onClick={tail.toggle}
-          >
-            <RadioIcon aria-hidden="true" />
-            <span className="@max-[900px]/top:sr-only">
-              {tail.on ? "Stop live tail" : "Live tail"}
-            </span>
-          </Button>
+          <LiveTailButton
+            on={tail.on}
+            blocked={tail.blocked}
+            describedBy={describedBy}
+            onToggle={tail.toggle}
+          />
         )}
       </div>
       <div className="order-last flex items-center">

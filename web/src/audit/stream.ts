@@ -29,18 +29,18 @@ const stopFrame = z.object({
 })
 
 export const forbiddenText =
-  "Live stopped: only Admins can follow the audit log."
-const tooManyText = `Live stopped: you already follow ${streamsPerCaller} audit streams in other tabs or tools. Close one and turn Live on again.`
+  "Live tail stopped: only Admins can follow the audit log."
+const tooManyText = `Live tail stopped: you already follow ${streamsPerCaller} audit streams in other tabs or tools. Close one and turn live tail on again.`
 const tooExpensiveText =
-  "Live stopped: this query is too slow to follow. Narrow it and turn Live on again."
+  "Live tail stopped: this query is too slow to follow. Narrow it and turn live tail on again."
 
 export function stopFrameText(name: "forbidden" | "error", data: string) {
   if (name === "forbidden") return forbiddenText
   const raw = parsePayload(stopFrame, data, null)
   if (raw?.code === "query_too_expensive") return tooExpensiveText
   return raw?.error === undefined
-    ? "Live stopped: the stream reported an error."
-    : `Live stopped: ${raw.error}`
+    ? "Live tail stopped: the stream reported an error."
+    : `Live tail stopped: ${raw.error}`
 }
 
 export type StreamRefusal =
@@ -55,11 +55,11 @@ export function streamRefusal(
     case 400:
       return { kind: "gap" }
     case 401:
-      return { kind: "stop", message: "Live stopped: sign in again." }
+      return { kind: "stop", message: "Live tail stopped: sign in again." }
     case 403:
       return { kind: "stop", message: forbiddenText }
     case 422:
-      return { kind: "stop", message: `Live stopped: ${message}` }
+      return { kind: "stop", message: `Live tail stopped: ${message}` }
     case 429:
       return code === "too_many_streams"
         ? { kind: "stop", message: tooManyText }
@@ -90,5 +90,5 @@ export function withLiveEvent(
 
 export function notAStreamText(contentType: string): string {
   const answer = contentType === "" ? "no content type" : contentType
-  return `Live stopped: the server answered with ${answer} instead of an event stream.`
+  return `Live tail stopped: the server answered with ${answer} instead of an event stream.`
 }

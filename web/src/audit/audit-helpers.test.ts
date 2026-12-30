@@ -771,18 +771,18 @@ describe("stream", () => {
     [
       "error",
       JSON.stringify({ code: "x", error: "boom" }),
-      "Live stopped: boom",
+      "Live tail stopped: boom",
     ],
-    ["error", "garbage", "Live stopped: the stream reported an error."],
+    ["error", "garbage", "Live tail stopped: the stream reported an error."],
   ] as const)("explains a %s frame %s", (name, data, text) => {
     expect(stopFrameText(name, data)).toMatch(text)
   })
 
   it.each([
     [400, "", { kind: "gap" }],
-    [401, "", { kind: "stop", message: "Live stopped: sign in again." }],
+    [401, "", { kind: "stop", message: "Live tail stopped: sign in again." }],
     [403, "", { kind: "stop", message: forbiddenText }],
-    [422, "", { kind: "stop", message: "Live stopped: bad query" }],
+    [422, "", { kind: "stop", message: "Live tail stopped: bad query" }],
     [
       429,
       "too_many_streams",

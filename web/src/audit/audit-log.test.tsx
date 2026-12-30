@@ -215,7 +215,10 @@ describe("audit log", () => {
       Date.parse(request?.search.get("until") ?? "") -
         Date.parse(request?.search.get("since") ?? "")
     ).toBe(86_400_000)
-    expect(screen.getByRole("link", { name: "Open in Logs" })).toHaveAttribute(
+    await app.user.click(screen.getByRole("button", { name: "More actions" }))
+    expect(
+      await screen.findByRole("menuitem", { name: "Open in Logs" })
+    ).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/logs\/observebase-audit\?from=now-24h&to=now/)
     )
@@ -341,20 +344,30 @@ describe("audit log", () => {
       "GET /audit/stream": () => stream.response,
     })
     await (await rows()).findByText("action.50")
-    expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true")
-    expect(screen.getByText("First page only")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Live tail" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    )
+    expect(
+      screen.getByRole("button", { name: "Live tail" })
+    ).toHaveAccessibleDescription("Live tail works on the first page only")
     await app.user.click(screen.getByRole("link", { name: "Page 1" }))
     await waitFor(() => expect(search(app).page).toBeUndefined())
-    await app.user.click(screen.getByRole("switch"))
+    await app.user.click(screen.getByRole("button", { name: "Live tail" }))
     act(() => stream.frame("ready", {}))
     await waitFor(() =>
       expect(screen.queryByText("Connecting...")).not.toBeInTheDocument()
     )
     await app.user.click(screen.getByRole("link", { name: "Page 2" }))
     expect(
-      await screen.findByText(/Live stopped because you left the first page/)
+      await screen.findByText(
+        /Live tail stopped because you left the first page/
+      )
     ).toBeInTheDocument()
-    expect(screen.getByRole("switch")).not.toBeChecked()
+    expect(screen.getByRole("button", { name: "Live tail" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    )
   })
 
   it("shows an event's fields and related events beside the table", async () => {
@@ -477,7 +490,7 @@ describe("audit log", () => {
   })
 
   it("marks the rejected part of a query from the address and blocks export", async () => {
-    open("/audit?q=action%3A%3A", {
+    const app = open("/audit?q=action%3A%3A", {
       "GET /audit/events": Response.json(
         { code: "query_invalid", error: "unexpected colon", start: 7, end: 8 },
         { status: 422 }
@@ -489,11 +502,11 @@ describe("audit log", () => {
     expect(
       within(alert).getByText(":", { selector: "mark" })
     ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Export" })).toHaveAttribute(
-      "aria-disabled",
-      "true"
-    )
     expect(screen.queryByRole("grid")).toBeNull()
+    await app.user.click(screen.getByRole("button", { name: "More actions" }))
+    expect(
+      await screen.findByRole("menuitem", { name: "Export as CSV" })
+    ).toHaveAttribute("aria-disabled", "true")
   })
 
   it("explains an empty last day and a filtered empty", async () => {
@@ -518,8 +531,13 @@ describe("audit log", () => {
     expect(
       await screen.findByText("The time range ends before it starts.")
     ).toBeInTheDocument()
-    expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true")
-    expect(screen.getByText("Needs a range ending now")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Live tail" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    )
+    expect(
+      screen.getByRole("button", { name: "Live tail" })
+    ).toHaveAccessibleDescription("Live tail needs a time range that ends now")
   })
 
   it("reports a list that could not load and retries", async () => {
@@ -601,10 +619,10 @@ describe("audit log", () => {
       },
     })
     await (await rows()).findByText("dashboard.update")
-    await app.user.click(screen.getByRole("button", { name: "Export" }))
+    await app.user.click(screen.getByRole("button", { name: "More actions" }))
     await app.user.click(
       await screen.findByRole("menuitem", {
-        name: "CSV",
+        name: "Export as CSV",
       })
     )
     await waitFor(() =>
@@ -628,7 +646,7 @@ describe("audit log", () => {
     const app = open("/audit", { "GET /audit/stream": () => stream.response })
     const table = await rows()
     await table.findByText("dashboard.update")
-    await app.user.click(screen.getByRole("switch"))
+    await app.user.click(screen.getByRole("button", { name: "Live tail" }))
     expect(await screen.findByText("Connecting...")).toBeInTheDocument()
 
     act(() => stream.frame("ready", {}))
@@ -654,10 +672,13 @@ describe("audit log", () => {
     act(() => stream.frame("forbidden", {}))
     expect(
       await screen.findByText(
-        "Live stopped: only Admins can follow the audit log."
+        "Live tail stopped: only Admins can follow the audit log."
       )
     ).toBeInTheDocument()
-    expect(screen.getByRole("switch")).not.toBeChecked()
+    expect(screen.getByRole("button", { name: "Live tail" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    )
   })
 
   it("puts a live event first in the page's reading order", async () => {
@@ -665,7 +686,7 @@ describe("audit log", () => {
     const app = open("/audit", { "GET /audit/stream": () => stream.response })
     const table = await rows()
     await table.findByText("dashboard.update")
-    await app.user.click(screen.getByRole("switch"))
+    await app.user.click(screen.getByRole("button", { name: "Live tail" }))
     act(() => stream.frame("ready", {}))
     act(() =>
       stream.frame("audit", event(ids.live, { action: "run.started" }), "9")
@@ -684,7 +705,7 @@ describe("audit log", () => {
       "GET /audit/stream": () => refusedStream(429, "too_many_streams"),
     })
     await (await rows()).findByText("dashboard.update")
-    await app.user.click(screen.getByRole("switch"))
+    await app.user.click(screen.getByRole("button", { name: "Live tail" }))
     expect(
       await screen.findByText(/already follow 5 audit streams/)
     ).toBeInTheDocument()
@@ -697,7 +718,7 @@ describe("audit log", () => {
         new Response("<html>", { headers: { "content-type": "text/html" } }),
     })
     await (await rows()).findByText("dashboard.update")
-    await app.user.click(screen.getByRole("switch"))
+    await app.user.click(screen.getByRole("button", { name: "Live tail" }))
     expect(
       await screen.findByText(/answered with text\/html instead/)
     ).toBeInTheDocument()
@@ -716,7 +737,7 @@ describe("audit log", () => {
       },
     })
     await (await rows()).findByText("dashboard.update")
-    await app.user.click(screen.getByRole("switch"))
+    await app.user.click(screen.getByRole("button", { name: "Live tail" }))
     await waitFor(() => expect(calls).toBe(1))
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await act(async () => {
@@ -727,7 +748,7 @@ describe("audit log", () => {
     await act(() => vi.advanceTimersByTimeAsync(3_000))
     await waitFor(() => expect(calls).toBe(3))
     act(() => must(streams.at(-1)).frame("ready", {}))
-    expect(await screen.findByText(/Live follow restarted/)).toBeInTheDocument()
+    expect(await screen.findByText(/Live tail restarted/)).toBeInTheDocument()
   })
 })
 

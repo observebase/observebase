@@ -163,6 +163,7 @@ export function refOf(responder: Responder): AgentRef | null {
 export function landingLabel(place: Place): string | null {
   switch (place.kind) {
     case "chat":
+    case "studio":
       return null
     case "thread":
       return place.threadId === null ? "In a new thread" : null

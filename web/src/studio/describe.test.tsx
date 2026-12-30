@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -665,14 +665,24 @@ describe("Describe on the new agent page", () => {
     expect(screen.queryByLabelText("Describe the agent")).toBeNull()
   })
 
-  it("holds the send button while the agent is still loading", async () => {
-    app("/agents/new", {
-      "GET /agent": () => new Promise<Response>(() => undefined),
+  it("keeps a request while the agent is still loading and sends it once it is ready", async () => {
+    let ready: (response: Response) => void = () => undefined
+    const { user, calls } = app("/agents/new", {
+      ...drafting("/custom-agents/draft", answer(draft())),
+      "GET /agent": () =>
+        new Promise<Response>((resolve) => {
+          ready = resolve
+        }),
     })
+    await describeIt(user, "Watch checkout")
     expect(
-      await screen.findByRole("button", { name: "Draft the agent" })
-    ).toHaveAttribute("aria-disabled", "true")
-    expect(screen.getByText("Sending when the agent is ready")).toBeVisible()
+      await screen.findByText("Sending when the agent is ready")
+    ).toBeVisible()
+    expect(calls("POST", "/custom-agents/draft")).toHaveLength(0)
+    act(() => ready(Response.json(agentInfo(true))))
+    await waitFor(() =>
+      expect(calls("POST", "/custom-agents/draft")).toHaveLength(1)
+    )
   })
 
   it("says the agent could not be reached and sends nothing", async () => {

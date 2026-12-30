@@ -9,6 +9,7 @@ import {
   type SendEvent,
   type SendState,
 } from "./send-state"
+import type { Failure } from "./use-deliver"
 
 export function newClientId(): string {
   return crypto.randomUUID()
@@ -36,9 +37,14 @@ export function usePlacedSend(key: string) {
   return { store, send, dispatch, sendNow }
 }
 
-export function sendShown(send: SendState) {
+function failureOf(send: SendState, problem: string | null): Failure | null {
+  if (send.status === "failed") return send.failure
+  return problem === null ? null : { text: problem, invalid: true }
+}
+
+export function sendShown(send: SendState, problem: string | null = null) {
   return {
-    failure: send.status === "failed" ? send.failure : null,
+    failure: failureOf(send, problem),
     started:
       send.status === "started" || send.status === "opening"
         ? send.started

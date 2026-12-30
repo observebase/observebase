@@ -20,7 +20,7 @@ const view: ExplorerView = {
   datasourceType: "loki",
   query: '{service="payment"} |= "timeout"',
   range: { from: "now-1h", to: "now" },
-  count: { count: 418, noun: "lines" },
+  found: "418 lines",
 }
 
 function Bar({ children }: { children: ReactNode }) {
@@ -248,6 +248,7 @@ describe("the explorer's chat while a run goes", () => {
       context: [
         { kind: "datasource", id: "loki" },
         { kind: "query", parent_id: "loki" },
+        { kind: "time_range" },
       ],
     })
   })

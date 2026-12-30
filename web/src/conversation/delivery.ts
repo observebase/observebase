@@ -28,6 +28,7 @@ export type Place =
     }
   | { kind: "canvas"; tool: "comment" }
   | { kind: "canvas"; tool: "ask"; chatId: string | null }
+  | { kind: "studio" }
 
 export type Store = "thread" | "chat"
 
@@ -65,6 +66,7 @@ export function placeAsks(place: Place): boolean {
     case "chat":
       return place.asking !== undefined
     case "canvas":
+    case "studio":
       return false
   }
 }
@@ -76,6 +78,7 @@ export function askedAgentName(place: Place): string | null {
 export function defaultDelivery(place: Place, body: string): Delivery {
   switch (place.kind) {
     case "chat":
+    case "studio":
       return { to: "agent", visibleTo: "me" }
     case "thread":
       return { to: threadRecipient(place, body), visibleTo: "everyone" }
@@ -97,6 +100,7 @@ export function storeOf(delivery: Delivery): Store | null {
 export function flips(place: Place): { to: boolean } {
   switch (place.kind) {
     case "chat":
+    case "studio":
       return { to: false }
     case "thread":
       return { to: true }

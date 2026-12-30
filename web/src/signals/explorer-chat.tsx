@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
 import { Link } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
@@ -29,6 +29,7 @@ import {
   type ExplorerView,
 } from "./explorer-context"
 import { chipLabel } from "./result-model"
+import { useSideChatPlace } from "./side-chat-place"
 
 function ExplorerBack({
   chat,
@@ -88,7 +89,7 @@ function usePageBeside(view: ExplorerView): PageBeside {
   const chip: ContextChip = {
     id: "results",
     label:
-      query.state === "too_long" ? queryTooLongLabel : chipLabel(view.count),
+      query.state === "too_long" ? queryTooLongLabel : chipLabel(view.found),
     covers: { kind: "datasource", id: view.datasourceUid },
     ...(query.state === "ready" ? { ref: query.ref } : {}),
     onRemove: () => setDismissed(viewKey),
@@ -111,6 +112,16 @@ const nothingYet = {
   afterFinding: false,
   scoped: false,
   queued: false,
+}
+
+function OpenChat({
+  chatId,
+  ...body
+}: Omit<ComponentProps<typeof ConversationBody>, "size" | "place">) {
+  const place = useSideChatPlace(chatId, body.highlight)
+  return (
+    <ConversationBody {...body} chatId={chatId} size="panel" place={place} />
+  )
 }
 
 function ExplorerChatPanel({
@@ -158,25 +169,23 @@ function ExplorerChatPanel({
     >
       <div className="flex min-h-0 flex-1 flex-col justify-end">
         {chat === undefined ? (
-          <ConversationComposer
-            chatId={null}
-            subject={null}
-            dashboardTitle={undefined}
-            panel={null}
-            beside={beside}
-            state={nothingYet}
-            size="line"
-            autoFocus={autoFocus}
-            onSent={(request) => {
-              onChat(request.chat_id ?? request.id)
-              return Promise.resolve()
-            }}
-          />
+          <div className="pt-2 pb-1">
+            <ConversationComposer
+              chatId={null}
+              subject={null}
+              dashboardTitle={undefined}
+              panel={null}
+              beside={beside}
+              state={nothingYet}
+              size="line"
+              autoFocus={autoFocus}
+              onSent={(request) => onChat(request.chat_id ?? request.id)}
+            />
+          </div>
         ) : (
-          <ConversationBody
+          <OpenChat
             key={chat}
             chatId={chat}
-            size="panel"
             beside={beside}
             highlight={message}
             openThreadId={thread}

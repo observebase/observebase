@@ -13,6 +13,7 @@ import { useDatasourceName } from "./datasource-name"
 import {
   epoch,
   explorerLink,
+  foundNothing,
   languageLabel,
   openLabel,
   summaryLine,
@@ -20,6 +21,7 @@ import {
   type RunResult,
 } from "./result-model"
 import { ResultSnapshot } from "./result-snapshot"
+import { signalWord } from "./signal"
 
 export function searchDraft(result: RunResult): SearchDraft {
   return {
@@ -55,7 +57,45 @@ function CodeStrip({ result }: { result: RunResult }) {
   )
 }
 
-export function ResultCard({
+function EmptyResult({
+  result,
+  origin,
+}: {
+  result: RunResult
+  origin: ExplorerOrigin | null
+}) {
+  const source = useDatasourceName(result.datasource_uid)
+  return (
+    <section
+      aria-label={`${languageLabel(result.language)} result`}
+      className="flex min-w-0 items-center gap-2 text-13 text-muted-foreground"
+    >
+      <span className="flex-none">No matches in {source}</span>
+      <code title={result.query} className="min-w-0 truncate font-mono text-xs">
+        {result.query}
+      </code>
+      <Link
+        {...explorerLink(result, origin)}
+        className="flex-none underline underline-offset-3 hover:text-foreground"
+      >
+        Open in {signalWord(result.signal)}
+      </Link>
+    </section>
+  )
+}
+
+export function ResultCard(props: {
+  result: RunResult
+  origin: ExplorerOrigin | null
+}) {
+  return foundNothing(props.result) ? (
+    <EmptyResult {...props} />
+  ) : (
+    <FullResult {...props} />
+  )
+}
+
+function FullResult({
   result,
   origin,
 }: {
@@ -67,7 +107,7 @@ export function ResultCard({
   return (
     <section
       aria-label={`${languageLabel(result.language)} result`}
-      className="overflow-hidden rounded-card border bg-card"
+      className="@container/result overflow-hidden rounded-card border bg-card"
     >
       <CodeStrip result={result} />
       <p className="px-3 pt-2.5 pb-1 text-xs text-muted-foreground">

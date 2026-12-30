@@ -20,6 +20,7 @@ import type { FieldKeyEvent } from "@/message-field/text-field"
 import { usePromptPicker } from "@/prompts/use-prompt-picker"
 
 import { composerFrameClass, composerFullTextClass } from "./composer-parts"
+import type { ComposerOffers } from "./composer-rules"
 import { ComposerToolbar, type ComposerSize } from "./composer-toolbar"
 import { CommentContext } from "./comment-box"
 import { DeliveryNote } from "./delivery-note"
@@ -36,6 +37,7 @@ import {
 import { UnreadableNotice } from "./unreadable-notice"
 import { type ComposerModel } from "./use-composer"
 import { useThingPicker } from "./use-thing-picker"
+import { answersOutside } from "./responder"
 
 export type { ComposerSize }
 
@@ -44,6 +46,7 @@ type ComposerProps = {
   size?: ComposerSize
   placeholder: string
   label?: string
+  sendLabel?: string
   formLabel?: string
   chips?: ReactNode
   aboutChips?: readonly ContextChip[]
@@ -60,8 +63,13 @@ type ComposerProps = {
   runShown?: (runId: string) => boolean
 }
 
-const keyboardHint =
-  "Enter sends. Shift+Enter adds a new line. Up arrow recalls an earlier prompt. Type a slash for commands, a hash to name a thing."
+function keyboardHint({ savedPrompts, thingsAndTimes }: ComposerOffers) {
+  return [
+    "Enter sends. Shift+Enter adds a new line. Up arrow recalls an earlier prompt.",
+    ...(savedPrompts ? ["Type a slash for commands."] : []),
+    ...(thingsAndTimes ? ["Type a hash to name a thing."] : []),
+  ].join(" ")
+}
 
 export const holdingText = "Sending when the agent is ready"
 
@@ -246,7 +254,9 @@ export function Composer(props: ComposerProps) {
 function AgentComposer(props: ComposerProps) {
   const agent = useAgentInfo()
   const builtinOff = !useServerOffers().builtin_agent
-  if (agent.data?.available !== false || builtinOff) {
+  const othersAnswer = builtinOff && props.model.offers.otherAgents
+  const outside = answersOutside(props.model.responder.current)
+  if (agent.data?.available !== false || othersAnswer || outside) {
     return <ComposerBox {...props} />
   }
   const { failure } = props.model
@@ -267,7 +277,7 @@ type Pickers = ReturnType<typeof usePickers>
 function usePickers(model: ComposerModel, pageThings: readonly Thing[]) {
   const [caret, setCaret] = useState<number | null>(null)
   const things = useThingPicker({
-    enabled: !model.pending,
+    enabled: !model.pending && model.offers.thingsAndTimes,
     text: model.text,
     caret,
     pageThings,
@@ -493,6 +503,7 @@ function ComposerBox({
   placeholder,
   label = "Message the agent",
   formLabel = label,
+  sendLabel,
   chips,
   aboutChips = [],
   context,
@@ -591,9 +602,13 @@ function ComposerBox({
             size={size}
             unavailable={unavailable}
             onlyYou={onlyYou}
+            sendLabel={sendLabel}
             counterId={ids.counter}
           />
-          <HiddenText id={ids.hint} text={showsHint ? keyboardHint : ""} />
+          <HiddenText
+            id={ids.hint}
+            text={showsHint ? keyboardHint(model.offers) : ""}
+          />
         </form>
         <PickerPopups pickers={pickers} />
       </div>

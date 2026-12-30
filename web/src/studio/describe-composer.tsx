@@ -1,27 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 
-import { NoAgentNote } from "@/chat/no-agent-note"
-import { useRecall } from "@/chat/prompt-history"
-import { useCoarsePointer } from "@/lib/coarse-pointer"
-import { MessageField } from "@/message-field/message-field"
-import type { FieldKeyEvent, TextField } from "@/message-field/text-field"
-import { sendsOnEnter } from "@/lib/shortcuts"
-import { agentInfoQuery, useAgentInfo } from "@/observebase/queries"
-import { holdingText } from "@/conversation/composer"
-import {
-  ComposerSendButton,
-  RecipientLine,
-  composerFrameClass,
-  composerFullTextClass,
-} from "@/conversation/composer-parts"
-import {
-  agentLoadOf,
-  deliveryGate,
-  ungated,
-  type Delivery,
-} from "@/conversation/delivery"
-import { agentFailedText } from "@/conversation/use-composer"
+import { Composer } from "@/conversation/composer"
+import { ungated } from "@/conversation/delivery"
+import { useComposer } from "@/conversation/use-composer"
 
 type Props = {
   revising: boolean
@@ -60,7 +41,11 @@ const wording = {
     placeholder: "Ask for another modification",
   },
 }
-const toTheAgent: Delivery = { to: "agent", visibleTo: "me" }
+
+function wordsFor(revising: boolean, changing: boolean) {
+  if (revising) return changing ? wording.reviseChange : wording.revise
+  return changing ? wording.change : wording.agent
+}
 
 export function DescribeComposer({
   revising,
@@ -72,124 +57,40 @@ export function DescribeComposer({
   changing = false,
   focusToken = 0,
 }: Props) {
-  const errorId = useId()
-  const field = useRef<TextField | null>(null)
-  const coarse = useCoarsePointer()
-  const queryClient = useQueryClient()
-  const agent = useAgentInfo()
   const [text, setText] = useState(initialText)
-  const history = useRecall("prompts", text, changeText)
-  const [unreachable, setUnreachable] = useState(false)
-  const gate = deliveryGate(
-    {
-      ...ungated,
-      agentAvailable: agent.data?.available,
-      agentLoad: agentLoadOf(agent),
+  const words = wordsFor(revising, changing)
+  const model = useComposer({
+    subject: null,
+    place: { kind: "studio" },
+    gate: ungated,
+    draft: {
+      value: text,
+      onChange: (next) => {
+        setText(next)
+        onTextChange?.(next)
+      },
     },
-    toTheAgent
-  )
-  const words =
-    wording[
-      revising
-        ? changing
-          ? "reviseChange"
-          : "revise"
-        : changing
-          ? "change"
-          : "agent"
-    ]
-  const held = gate.kind === "hold"
-  const shownProblem = unreachable ? agentFailedText : problem
+    busy: pending,
+    problem,
+    handOver: onSend,
+    onSent: () => undefined,
+  })
+  const { field } = model
 
   useEffect(() => {
     if (focusToken > 0) field.current?.focus()
-  }, [focusToken])
-
-  if (gate.kind === "no-model") return <NoAgentNote />
-
-  async function send() {
-    if (pending || held) return
-    if (gate.kind === "unreachable") {
-      setUnreachable(true)
-      void queryClient.invalidateQueries({
-        queryKey: agentInfoQuery().queryKey,
-      })
-      return
-    }
-    setUnreachable(false)
-    if (await onSend(text)) {
-      history.record(text)
-      changeText("")
-    }
-    field.current?.focus()
-  }
-
-  function changeText(next: string) {
-    setText(next)
-    onTextChange?.(next)
-  }
-
-  function onKeyDown(event: FieldKeyEvent) {
-    if (history.onKeyDown(event)) return
-    if (!sendsOnEnter(event, coarse)) return
-    event.preventDefault()
-    void send()
-  }
+  }, [focusToken, field])
 
   return (
-    <div className="flex w-full flex-col gap-1.5">
-      <form
-        aria-label={words.form}
-        onSubmit={(event) => {
-          event.preventDefault()
-          void send()
-        }}
-        className={composerFrameClass}
-      >
-        <MessageField
-          field={field}
-          label={words.label}
-          attributes={
-            shownProblem === null ? {} : { "aria-describedby": errorId }
-          }
-          invalid={shownProblem !== null}
-          value={text}
-          rows={revising ? 1 : 3}
-          placeholder={words.placeholder}
-          autoFocus={initialText !== ""}
-          readOnly={pending}
-          enterKeyHint={coarse ? "enter" : "send"}
-          onChange={(value) => {
-            changeText(value)
-            history.stopBrowsing()
-          }}
-          onClick={history.stopBrowsing}
-          onKeyDown={onKeyDown}
-          textClassName={composerFullTextClass}
-          heightClassName="max-h-60"
-        />
-        <div className="flex items-center justify-between gap-2 pt-1 pr-2 pb-2 pl-3">
-          <RecipientLine recipient={null} onlyYou />
-          <ComposerSendButton
-            label={words.send}
-            empty={text.trim() === ""}
-            disabled={pending || held}
-            busy={pending}
-          />
-        </div>
-      </form>
-      <div className="flex flex-col gap-1 text-13">
-        {held ? (
-          <p role="status" className="text-xs text-muted-foreground">
-            {holdingText}
-          </p>
-        ) : null}
-        {shownProblem === null ? null : (
-          <p id={errorId} role="alert" className="text-xs text-status-critical">
-            {shownProblem}
-          </p>
-        )}
-      </div>
-    </div>
+    <Composer
+      model={model}
+      size="full"
+      rows={revising ? 1 : 3}
+      label={words.label}
+      formLabel={words.form}
+      sendLabel={words.send}
+      placeholder={words.placeholder}
+      autoFocus={initialText !== ""}
+    />
   )
 }

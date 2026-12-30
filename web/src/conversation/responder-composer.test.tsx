@@ -208,6 +208,22 @@ describe("the responder picker", () => {
     ).toBeVisible()
   })
 
+  it("keeps the box of a chat an outside agent answers when no model is connected", async () => {
+    fakeApi(
+      routes({
+        "GET /agent": fixture(componentSchemas.AgentInfo, { available: false }),
+        "GET /chats/c9/responder": fixture(componentSchemas.ChatResponder, {
+          chat_id: "c9",
+          responder: { kind: "mcp", id: "c1", name: "Claude Code" },
+        }),
+      })
+    )
+    await renderSignedIn(
+      <Harness size="line" place={{ kind: "chat", chatId: "c9" }} />
+    )
+    expect(await screen.findByPlaceholderText(/Claude Code/)).toBeVisible()
+  })
+
   it("shows the model picker for Observer", async () => {
     fakeApi(routes())
     await renderSignedIn(<Harness place={newChat} />)

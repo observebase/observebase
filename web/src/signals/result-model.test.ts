@@ -67,10 +67,8 @@ describe("result cards", () => {
     )
   })
 
-  it("labels the explorer chip with the lines on screen", () => {
-    expect(chipLabel({ count: 418, noun: "lines" })).toBe(
-      "These results · 418 lines"
-    )
+  it("labels the explorer chip with what the page found", () => {
+    expect(chipLabel("78,692 lines")).toBe("These results · 78,692 lines")
     expect(chipLabel(null)).toBe("These results")
   })
 
@@ -125,7 +123,7 @@ describe("the explorer's view of a chat", () => {
     datasourceType: "loki",
     query: '{a="b"}',
     range: { from: "now-1h", to: "now" },
-    count: null,
+    found: null,
   }
 
   it("scopes a new chat to the signal, source and window", () => {

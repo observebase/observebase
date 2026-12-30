@@ -458,8 +458,9 @@ export function LogsResults({
   )
 
   const hasJson = useMemo(
-    () => model?.entries.some(({ message }) => isJsonMessage(message)) ?? false,
-    [model]
+    () =>
+      emitted?.entries.some(({ message }) => isJsonMessage(message)) ?? false,
+    [emitted]
   )
 
   const linkedMissing = useLinkedLine({

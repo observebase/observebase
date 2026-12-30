@@ -472,6 +472,35 @@ describe("logs page live tail", () => {
       await screen.findByRole("list", { name: "Query results log lines" })
     ).toBeInTheDocument()
   })
+
+  it("keeps the focus on Format JSON as new lines arrive", async () => {
+    const app = open(lokiUrl)
+    await screen.findByRole("list", { name: "Query results log lines" })
+    await app.user.click(screen.getByRole("button", { name: "Live tail" }))
+    const tail = must(
+      FakeEventSource.open().find((source) => source.url.includes("/tail?"))
+    )
+    const now = Date.now()
+    const emitLine = (order: number) =>
+      act(() =>
+        tail.emit("lines", {
+          frames: [
+            frame([
+              { name: "Time", type: "time", values: [now + order] },
+              str("Line", [`{"order":${order}}`]),
+            ]),
+          ],
+          newest: new Date(now + order).toISOString(),
+        })
+      )
+    act(() => tail.emit("ready", { from: new Date(now - 1000).toISOString() }))
+    emitLine(1)
+    const button = await screen.findByRole("button", { name: "Format JSON" })
+    button.focus()
+    emitLine(2)
+    expect(await screen.findByText(/"order":2/)).toBeInTheDocument()
+    expect(button).toHaveFocus()
+  })
 })
 
 describe("logs page problems", () => {

@@ -132,7 +132,7 @@ describe("a source that reads Lucene by default", () => {
             fields: [
               {
                 name: "level",
-                kind: "field",
+                kind: "keyword",
                 values: [{ value: "error", count: 3 }],
               },
             ],

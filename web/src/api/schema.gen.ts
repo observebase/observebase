@@ -7700,7 +7700,7 @@ export interface components {
             lines_sampled: number;
             fields: {
                 name: string;
-                kind: "label" | "field" | "metadata" | "column";
+                kind: string;
                 exact: boolean;
                 unit?: string;
                 cardinality?: number;

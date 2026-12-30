@@ -15,11 +15,8 @@ import { withClickhouseCondition, withLokiStage } from "./query-filters"
 import { splitForm } from "./query-form"
 import { isSearchFamily } from "./search"
 
-type ServedFacets = components["schemas"]["LogFacets"]
-export type FacetField = Omit<ServedFacets["fields"][number], "kind"> & {
-  kind: string
-}
-export type LogFacets = Omit<ServedFacets, "fields"> & { fields: FacetField[] }
+export type LogFacets = components["schemas"]["LogFacets"]
+export type FacetField = LogFacets["fields"][number]
 export type FacetValue = FacetField["values"][number]
 export type FilterMode = "in" | "out"
 export type FieldRow = { name: string; facet: FacetField | null }

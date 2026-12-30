@@ -6992,8 +6992,7 @@ components:
                 type: string
               kind:
                 type: string
-                enum: [label, field, metadata, column]
-                description: A Loki index label, parsed field or structured metadata, or a ClickHouse column or `LogAttributes.<key>`.
+                description: "`label`, `field` or `metadata` on Loki, `column` on ClickHouse, and the type in the mapping on Elasticsearch and OpenSearch, such as `keyword` or `number`."
               exact:
                 type: boolean
                 description: False when the counts come from the newest `lines_sampled` lines.

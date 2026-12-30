@@ -38,7 +38,8 @@ import type { PageReveal } from "./use-page-reveal"
 
 const PageEditor = lazy(guardLoad(() => import("./page-editor/page-editor")))
 
-const columnWithMarginClass = "max-w-[1046px] pr-[326px]"
+const columnWithMarginClass =
+  "max-w-[calc(var(--container-chat)+326px)] pr-[326px]"
 const roomForMargin = 1046
 
 function withoutDecisions(block: Block): Block {

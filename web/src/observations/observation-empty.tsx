@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { observationsLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
 
-export const columnClass = "mx-auto flex w-full max-w-[720px] flex-col"
+export const columnClass = "mx-auto flex w-full max-w-chat flex-col"
 
 export function BlocksSkeleton() {
   return (

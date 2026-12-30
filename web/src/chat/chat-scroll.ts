@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
-import { feedPlace, showFeedPlace, type FeedKeeper } from "@/lib/feed-place"
+import {
+  feedPlace,
+  showFeedPlace,
+  type FeedKeeper,
+  type FeedPlace,
+} from "@/lib/feed-place"
 
 const stickThreshold = 80
 const awayThreshold = 160
@@ -66,6 +71,7 @@ export function useChatScroll(
 ) {
   const pinned = useRef(false)
   const aimed = useRef<HTMLElement | undefined>(undefined)
+  const restored = useRef<FeedPlace | undefined>(undefined)
   const scroller = useRef<HTMLElement | null>(null)
   const lastTarget = useRef<string | null>(null)
   const [away, setAway] = useState(false)
@@ -86,6 +92,7 @@ export function useChatScroll(
     let wasAtEnd = false
     const userMoves = () => {
       aimed.current = undefined
+      restored.current = undefined
       lastIntent = performance.now()
     }
     const userKeys = (event: KeyboardEvent) => {
@@ -128,6 +135,7 @@ export function useChatScroll(
             element.querySelectorAll<HTMLElement>("[data-request]")
           ).find((each) => each.dataset.request === target)
     aimed.current = section
+    restored.current = kept === "end" ? undefined : kept
     if (kept !== undefined) showFeedPlace(parent, element, kept)
     else if (section === undefined) parent.scrollTop = parent.scrollHeight
     else showSection(parent, section)
@@ -151,6 +159,8 @@ export function useChatScroll(
       lastHeight = height
       const busy = element.querySelector('[aria-busy="true"]') !== null
       if (aimed.current !== undefined) showSection(parent, aimed.current)
+      else if (restored.current !== undefined)
+        showFeedPlace(parent, element, restored.current)
       else if (pinned.current && (grew || busy || lastIntent === -Infinity))
         followEnd(parent, element)
       noteAway()
@@ -169,6 +179,7 @@ export function useChatScroll(
 
   const pinToEnd = useCallback(() => {
     aimed.current = undefined
+    restored.current = undefined
     pinned.current = true
     const parent = scroller.current
     if (parent !== null) parent.scrollTop = parent.scrollHeight

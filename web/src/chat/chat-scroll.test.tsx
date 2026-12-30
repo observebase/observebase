@@ -204,6 +204,24 @@ describe("chat scroll", () => {
     expect(parent.scrollTop).toBe(1000)
   })
 
+  it("holds the point it came back to while the page settles, until the user moves", () => {
+    const { result } = renderHook(() => useFeedKeeper("c1"))
+    const place = result.current
+    place.keep({ index: 0, into: 0.5 })
+    const { parent, list } = scroller()
+    let height = 800
+    turn(list, "r1", () => ({ top: 100 - parent.scrollTop, height }))
+    renderHook(() => useChatScroll({ current: list }, "r1", { place }))
+    expect(parent.scrollTop).toBe(500)
+    height = 400
+    resize()
+    expect(parent.scrollTop).toBe(300)
+    parent.dispatchEvent(new Event("wheel"))
+    height = 800
+    resize()
+    expect(parent.scrollTop).toBe(300)
+  })
+
   it("does not follow growth after opening on an earlier turn until pinned", () => {
     const { parent, list, grow } = scroller()
     turn(list, "r1", () => ({ top: 900 - parent.scrollTop, height: 100 }))

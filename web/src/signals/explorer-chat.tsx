@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
 import { Link } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
@@ -29,6 +29,7 @@ import {
   type ExplorerView,
 } from "./explorer-context"
 import { chipLabel } from "./result-model"
+import { useSideChatPlace } from "./side-chat-place"
 
 function ExplorerBack({
   chat,
@@ -113,6 +114,16 @@ const nothingYet = {
   queued: false,
 }
 
+function OpenChat({
+  chatId,
+  ...body
+}: Omit<ComponentProps<typeof ConversationBody>, "size" | "place">) {
+  const place = useSideChatPlace(chatId, body.highlight)
+  return (
+    <ConversationBody {...body} chatId={chatId} size="panel" place={place} />
+  )
+}
+
 function ExplorerChatPanel({
   chat,
   message,
@@ -172,10 +183,9 @@ function ExplorerChatPanel({
             />
           </div>
         ) : (
-          <ConversationBody
+          <OpenChat
             key={chat}
             chatId={chat}
-            size="panel"
             beside={beside}
             highlight={message}
             openThreadId={thread}

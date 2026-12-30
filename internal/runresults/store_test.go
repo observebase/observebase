@@ -40,11 +40,11 @@ func TestAStoreKeepsCardsInOrderAndRefusesTheOneOverTheLimit(t *testing.T) {
 	first := body(runresults.Logs, "logql", `{}`)
 	second := body(runresults.Traces, "traceql", `{}`)
 	for _, in := range []runresults.Body{first, second} {
-		if _, err := store.Save(t.Context(), run, 3, runresults.Limits{Max: 2}, in); err != nil {
+		if _, err := store.Save(t.Context(), run, 3, 2, in); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.Save(t.Context(), run, 3, runresults.Limits{Max: 2}, first); !errors.Is(err, runresults.ErrLimit) {
+	if _, err := store.Save(t.Context(), run, 3, 2, first); !errors.Is(err, runresults.ErrLimit) {
 		t.Errorf("a third card over a limit of 2: %v", err)
 	}
 	got, err := store.List(t.Context(), run)
@@ -61,10 +61,10 @@ func TestAStoreRefusesACardOfAnotherAttemptAndABadCard(t *testing.T) {
 	store := runresults.NewStore(d.DB)
 	run := newRun(t, d, "search")
 
-	if _, err := store.Save(t.Context(), run, 2, runresults.Limits{Max: 8}, body(runresults.Logs, "logql", `{}`)); !errors.Is(err, runresults.ErrRunLost) {
+	if _, err := store.Save(t.Context(), run, 2, 8, body(runresults.Logs, "logql", `{}`)); !errors.Is(err, runresults.ErrRunLost) {
 		t.Errorf("a card from a lost attempt: %v", err)
 	}
-	if _, err := store.Save(t.Context(), run, 3, runresults.Limits{Max: 8}, body("events", "logql", `{}`)); err == nil {
+	if _, err := store.Save(t.Context(), run, 3, 8, body("events", "logql", `{}`)); err == nil {
 		t.Error("a card of an unknown signal was saved")
 	}
 	if got, err := store.List(t.Context(), run); err != nil || len(got) != 0 {
@@ -72,30 +72,28 @@ func TestAStoreRefusesACardOfAnotherAttemptAndABadCard(t *testing.T) {
 	}
 }
 
-func TestAStoreCanKeepOneCardForEachSource(t *testing.T) {
+func TestAStoreKeepsEachQueryOnce(t *testing.T) {
 	d := dbtest.New(t)
 	store := runresults.NewStore(d.DB)
 	run := newRun(t, d, "search")
-	limits := runresults.Limits{Max: 8, OnePerSource: true}
 
 	first := body(runresults.Logs, "logql", `{}`)
-	if _, err := store.Save(t.Context(), run, 3, limits, first); err != nil {
+	if _, err := store.Save(t.Context(), run, 3, 8, first); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Save(t.Context(), run, 3, limits, first); !errors.Is(err, runresults.ErrSource) {
-		t.Errorf("a second card for one source: %v", err)
+	if _, err := store.Save(t.Context(), run, 3, 8, first); !errors.Is(err, runresults.ErrSame) {
+		t.Errorf("the same query over the same window: %v", err)
 	}
-	other := first
-	other.DatasourceUID = "other"
-	if _, err := store.Save(t.Context(), run, 3, limits, other); err != nil {
-		t.Errorf("a card for another source: %v", err)
-	}
-	if _, err := store.Save(t.Context(), run, 3, runresults.Limits{Max: 8}, first); err != nil {
-		t.Errorf("a second card for one source without the rule: %v", err)
+	source, query, window := first, first, first
+	source.DatasourceUID, query.Query, window.From = "other", `{app="other"}`, "2020-01-01T00:00:00Z"
+	for name, other := range map[string]runresults.Body{"source": source, "query": query, "window": window} {
+		if _, err := store.Save(t.Context(), run, 3, 8, other); err != nil {
+			t.Errorf("a card with another %s: %v", name, err)
+		}
 	}
 }
 
-func saveTogether(t *testing.T, store *runresults.Store, run pgtype.UUID, limits runresults.Limits, sources []string) []error {
+func saveTogether(t *testing.T, store *runresults.Store, run pgtype.UUID, limit int32, sources []string) []error {
 	t.Helper()
 	errs := make([]error, len(sources))
 	var wg sync.WaitGroup
@@ -107,7 +105,7 @@ func saveTogether(t *testing.T, store *runresults.Store, run pgtype.UUID, limits
 			card := body(runresults.Logs, "logql", `{}`)
 			card.DatasourceUID = source
 			<-start
-			_, errs[i] = store.Save(t.Context(), run, 3, limits, card)
+			_, errs[i] = store.Save(t.Context(), run, 3, limit, card)
 		}()
 	}
 	close(start)
@@ -115,18 +113,18 @@ func saveTogether(t *testing.T, store *runresults.Store, run pgtype.UUID, limits
 	return errs
 }
 
-func TestSavesAtOnceForOneSourceKeepOneCard(t *testing.T) {
+func TestSavesAtOnceOfOneQueryKeepOneCard(t *testing.T) {
 	d := dbtest.New(t)
 	store := runresults.NewStore(d.DB)
 	for round := range 5 {
 		run := newRun(t, d, "search")
-		errs := saveTogether(t, store, run, runresults.Limits{Max: 8, OnePerSource: true}, []string{"loki", "loki", "loki", "loki"})
+		errs := saveTogether(t, store, run, 8, []string{"loki", "loki", "loki", "loki"})
 		saved, refused := 0, 0
 		for _, err := range errs {
 			switch {
 			case err == nil:
 				saved++
-			case errors.Is(err, runresults.ErrSource):
+			case errors.Is(err, runresults.ErrSame):
 				refused++
 			default:
 				t.Fatalf("round %d: %v", round, err)
@@ -148,7 +146,7 @@ func TestSavesAtOnceNeverPassTheLimit(t *testing.T) {
 			sources[i] = fmt.Sprintf("source-%d", i)
 		}
 		saved := 0
-		for _, err := range saveTogether(t, store, run, runresults.Limits{Max: 2}, sources) {
+		for _, err := range saveTogether(t, store, run, 2, sources) {
 			switch {
 			case err == nil:
 				saved++

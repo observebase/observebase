@@ -28,7 +28,7 @@ const (
 	maxRememberedQuestion = 2000
 	maxCaption            = 120
 
-	descSaveResult = "Run one query on one source and save its result as a card in the chat. The server runs the query as the user who asked, in that source's language, and builds the card from what comes back: the counts, a histogram, patterns and lines for logs, the traces for traces, the series for metrics. You send only the query, its source and its range, and at most a one-line caption; you cannot write the card's numbers. An empty result is saved as an empty card. A search run saves one card for each source and ends once it has saved them, with no prose answer. In an ask or an investigation, save each query your answer relies on, before you save the answer. A run holds at most 8 cards."
+	descSaveResult = "Run one query on one source and save its result as a card in the chat. The server runs the query as the user who asked, in that source's language, and builds the card from what comes back: the counts, a histogram, patterns and lines for logs, the traces for traces, the series for metrics. You send only the query, its source and its range, and at most a one-line caption; you cannot write the card's numbers. An empty result is saved as an empty card. A search run saves one card for each source, or one for each figure when the request names several, and ends once it has saved them, with no prose answer. In an ask or an investigation, save the queries that show what was asked before you save the answer; an investigation in a chat also shows its first evidence panels as cards by itself. A run holds at most 8 cards."
 
 	schemaSaveResult = `{"type":"object","properties":{` +
 		`"signal":{"type":"string","enum":["logs","traces","metrics"]},` +
@@ -132,35 +132,42 @@ func (r *Registry) saveResult(ctx context.Context, input json.RawMessage) (Resul
 	if err != nil {
 		return Result{}, err
 	}
-	read, res, ok, err := r.readCard(ctx, req.inst, req.signal, req.query, req.rng)
+	card, counts, res, ok, err := r.buildCard(ctx, req)
 	if !ok || err != nil {
 		return res, err
 	}
-	snapshot, err := json.Marshal(read.snapshot)
+	saved, err := r.deps.Results.Save(ctx, runID, run.ClaimEpoch, runresults.MaxPerRun, card)
 	if err != nil {
-		return Result{}, fmt.Errorf("encode a result snapshot: %w", err)
-	}
-	card := runresults.Body{
-		Signal: req.signal, DatasourceUID: req.inst.UID, Language: req.lang, Query: req.query,
-		From: req.rng.From.UTC().Format(time.RFC3339), To: req.rng.To.UTC().Format(time.RFC3339), Summary: summaryOf(read.counts, req.caption), Snapshot: snapshot,
-	}
-	saved, err := r.deps.Results.Save(ctx, runID, run.ClaimEpoch, runresults.Limits{Max: runresults.MaxPerRun, OnePerSource: run.Search}, card)
-	if err != nil {
-		return resultRefusal(err, req.inst.UID)
+		return resultRefusal(err)
 	}
 	r.rememberSearch(ctx, run, saved, req.rng.From, req.rng.To)
-	return success(stepSavedResult+" from "+read.counts, saveResultOut{Signal: saved.Signal, Datasource: saved.DatasourceUID, From: saved.From, To: saved.To, Summary: saved.Summary}), nil
+	return success(stepSavedResult+" from "+counts, saveResultOut{Signal: saved.Signal, Datasource: saved.DatasourceUID, From: saved.From, To: saved.To, Summary: saved.Summary}), nil
 }
 
-func resultRefusal(err error, uid string) (Result, error) {
+func (r *Registry) buildCard(ctx context.Context, req resultRequest) (card runresults.Body, counts string, res Result, ok bool, err error) {
+	read, res, ok, err := r.readCard(ctx, req.inst, req.signal, req.query, req.rng)
+	if !ok || err != nil {
+		return runresults.Body{}, "", res, false, err
+	}
+	snapshot, err := json.Marshal(read.snapshot)
+	if err != nil {
+		return runresults.Body{}, "", Result{}, false, fmt.Errorf("encode a result snapshot: %w", err)
+	}
+	return runresults.Body{
+		Signal: req.signal, DatasourceUID: req.inst.UID, Language: req.lang, Query: req.query,
+		From: req.rng.From.UTC().Format(time.RFC3339), To: req.rng.To.UTC().Format(time.RFC3339), Summary: summaryOf(read.counts, req.caption), Snapshot: snapshot,
+	}, read.counts, Result{}, true, nil
+}
+
+func resultRefusal(err error) (Result, error) {
 	var refused *runresults.Invalid
 	switch {
 	case errors.As(err, &refused):
 		return invalid("%s", refused.Message), nil
 	case errors.Is(err, runresults.ErrTooLarge):
 		return toolError(codeTooLarge, err.Error()), nil
-	case errors.Is(err, runresults.ErrSource):
-		return invalid("a search saves one card for each source, and this run already saved one for %s", uid), nil
+	case errors.Is(err, runresults.ErrSame):
+		return invalid("%s", err.Error()), nil
 	case errors.Is(err, runresults.ErrLimit):
 		return toolError(codeTooManyResults, err.Error()), nil
 	case errors.Is(err, runresults.ErrRunLost):

@@ -142,20 +142,34 @@ func (q *Queries) RunHasResult(ctx context.Context, id pgtype.UUID) (bool, error
 	return exists, err
 }
 
-const runHasResultFor = `-- name: RunHasResultFor :one
+const runHasSameResult = `-- name: RunHasSameResult :one
 SELECT EXISTS (
   SELECT 1 FROM run_outputs
-  WHERE run_id = $1 AND kind = 'result' AND body->>'datasource_uid' = $2::text
+  WHERE run_id = $1 AND kind = 'result'
+    AND body->>'signal' = $2::text
+    AND body->>'datasource_uid' = $3::text AND body->>'query' = $4::text
+    AND body->>'from' = $5::text AND body->>'to' = $6::text
 )
 `
 
-type RunHasResultForParams struct {
+type RunHasSameResultParams struct {
 	RunID         pgtype.UUID
+	Signal        string
 	DatasourceUid string
+	Query         string
+	WindowFrom    string
+	WindowTo      string
 }
 
-func (q *Queries) RunHasResultFor(ctx context.Context, arg RunHasResultForParams) (bool, error) {
-	row := q.db.QueryRow(ctx, runHasResultFor, arg.RunID, arg.DatasourceUid)
+func (q *Queries) RunHasSameResult(ctx context.Context, arg RunHasSameResultParams) (bool, error) {
+	row := q.db.QueryRow(ctx, runHasSameResult,
+		arg.RunID,
+		arg.Signal,
+		arg.DatasourceUid,
+		arg.Query,
+		arg.WindowFrom,
+		arg.WindowTo,
+	)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

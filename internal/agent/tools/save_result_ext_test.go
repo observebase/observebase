@@ -103,14 +103,17 @@ func TestACaptionJoinsTheCountsAndASuppliedSnapshotIsRefused(t *testing.T) {
 	}
 }
 
-func TestASearchRunSavesOneCardForEachSource(t *testing.T) {
+func TestASearchRunSavesEachQueryOnce(t *testing.T) {
 	t.Parallel()
 	w := resultWorld(t)
 	id, run := w.searchRun(t)
-	w.okIn(w.editor, run, "save_result", logsCard(checkoutLogs))
-	wantCode(t, w.callIn(w.editor, run, "save_result", logsCard(`{service_name="cart"}`)), "invalid_request")
-	if got := w.results(id); got != 1 {
-		t.Errorf("%d cards saved, want 1", got)
+	first := logsCard(checkoutLogs)
+	first["from"], first["to"] = "2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"
+	w.okIn(w.editor, run, "save_result", first)
+	wantCode(t, w.callIn(w.editor, run, "save_result", first), "invalid_request")
+	w.okIn(w.editor, run, "save_result", logsCard(`{service_name="cart"}`))
+	if got := w.results(id); got != 2 {
+		t.Errorf("%d cards saved, want 2", got)
 	}
 }
 
@@ -250,11 +253,6 @@ func TestParallelSavesKeepToTheLimitsOfTheRun(t *testing.T) {
 		}
 		wg.Wait()
 	}
-	searchID, search := w.searchRun(t)
-	together(search, []map[string]any{metricsCard("vector(1)"), metricsCard("vector(2)"), metricsCard("vector(3)")})
-	if got := w.results(searchID); got != 1 {
-		t.Errorf("a search saved %d cards for one source, want 1", got)
-	}
 	askID := w.request(w.editor, "ask", nil)
 	ask := tools.Run{Mode: tools.ModeInvestigate, Investigation: true, BuiltIn: true, RequestID: askID}
 	var cards []map[string]any
@@ -264,5 +262,73 @@ func TestParallelSavesKeepToTheLimitsOfTheRun(t *testing.T) {
 	together(ask, cards)
 	if got := w.results(askID); got != 8 {
 		t.Errorf("an ask saved %d cards, want 8", got)
+	}
+}
+
+func (w *world) cardQueries(id string) string {
+	return w.text(`SELECT coalesce(string_agg(body->>'signal' || ' ' || (body->>'query') || ' ' || (body->>'from'), E'\n' ORDER BY seq), '') FROM run_outputs WHERE run_id = $1 AND kind = 'result'`, id)
+}
+
+func evidenceOf(panels ...string) map[string]any {
+	evidence := make([]any, len(panels))
+	for i, p := range panels {
+		evidence[i] = rawJSON(p)
+	}
+	return map[string]any{"markdown": "Errors rose in checkout.", "evidence": evidence, "from": "2026-01-01T00:00:00Z", "to": "2026-01-01T01:00:00Z"}
+}
+
+func timeseries(query, window string) string {
+	return fmt.Sprintf(`{"type":"timeseries","title":"Errors","datasource":"prom","queries":[{"query":%q}]%s}`, query, window)
+}
+
+const partsOfAPanel = `{"type":"timeseries","title":"Parts","datasource":"prom","queries":[{"ref":"A","query":"vector(7)","hide":true},{"ref":"B","query":"vector(2)"},{"ref":"C","query":"vector(8)"}]}`
+
+func TestAnInvestigationInAChatShowsItsFirstEvidenceAsCards(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	id := w.request(w.editor, "ask", nil)
+	run := tools.Run{Mode: tools.ModeInvestigate, Investigation: true, PrivateInvestigation: true, BuiltIn: true, RequestID: id}
+	saved := metricsCard("vector(1)")
+	saved["from"], saved["to"] = "2026-01-01T00:00:20Z", "2026-01-01T01:00:20Z"
+	w.okIn(w.editor, run, "save_result", saved)
+	stat := `{"type":"stat","title":"Now","datasource":"prom","queries":[{"query":"vector(9)"}]}`
+	w.okIn(w.editor, run, "save_answer", evidenceOf(stat, timeseries("vector(1)", ""), partsOfAPanel,
+		timeseries("vector(3)", `,"from":"2025-12-31T00:00:00Z","to":"2025-12-31T01:00:00Z"`), timeseries("vector(4)", "")))
+	got := strings.Split(w.cardQueries(id), "\n")
+	want := []string{"metrics vector(1) ", "metrics vector(2) 2026-01-01T00:00:00Z", "metrics vector(3) 2025-12-31T00:00:00Z"}
+	if len(got) != len(want) {
+		t.Fatalf("cards = %q, want %q", got, want)
+	}
+	for i := range want {
+		if !strings.HasPrefix(got[i], want[i]) {
+			t.Errorf("card %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestOnlyAnInvestigationOfTheBuiltInAgentInAChatShowsItsEvidence(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, nil)
+	for name, run := range map[string]tools.Run{
+		"outside a chat":   {Mode: tools.ModeInvestigate, Investigation: true, BuiltIn: true},
+		"an outside agent": {Mode: tools.ModeInvestigate, Investigation: true, PrivateInvestigation: true},
+	} {
+		run.RequestID = w.request(w.editor, "ask", nil)
+		w.okIn(w.editor, run, "save_answer", evidenceOf(timeseries("vector(1)", "")))
+		if got := w.results(run.RequestID); got != 0 {
+			t.Errorf("%s: %d cards, want none", name, got)
+		}
+	}
+}
+
+func TestEvidenceThatCannotBeACardLeavesRoomForTheNext(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, []datasource.Instance{clickhouseSource(t)})
+	run := tools.Run{Mode: tools.ModeInvestigate, Investigation: true, PrivateInvestigation: true, BuiltIn: true, RequestID: w.request(w.editor, "ask", nil)}
+	fixedTimes := `{"type":"timeseries","title":"Spans","datasource":"ch","queries":[{"query":"SELECT toDateTime('2026-01-01 00:10:00') AS time, 1 AS spans"}]}`
+	ratio := `{"type":"timeseries","title":"Ratio","datasource":"prom","queries":[{"ref":"A","query":"vector(7)","hide":true},{"ref":"B","query":"vector(8)","hide":true},{"ref":"C","expression":{"type":"math","math":"$A / $B"}}]}`
+	w.okIn(w.editor, run, "save_answer", evidenceOf(ratio, fixedTimes, fixedTimes, fixedTimes, timeseries("vector(1)", "")))
+	if got := w.cardQueries(run.RequestID); !strings.HasPrefix(got, "metrics vector(1) ") || strings.Contains(got, "\n") {
+		t.Errorf("cards = %q, want only the panel that opens in an explorer", got)
 	}
 }

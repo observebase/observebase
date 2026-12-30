@@ -295,6 +295,10 @@ func (f failingThreadReads) GetLastInlineTurn(context.Context, dbsqlc.GetLastInl
 	return dbsqlc.GetLastInlineTurnRow{}, errRead
 }
 
+func (f failingThreadReads) GetLastShownCards(context.Context, dbsqlc.GetLastShownCardsParams) (dbsqlc.GetLastShownCardsRow, error) {
+	return dbsqlc.GetLastShownCardsRow{}, errRead
+}
+
 type failingOwnThreads struct{ failingThreadReads }
 
 func (failingOwnThreads) ListChatLayerMessages(context.Context, dbsqlc.ListChatLayerMessagesParams) ([]dbsqlc.ListChatLayerMessagesRow, error) {
@@ -774,5 +778,105 @@ func TestALongQuestionIsCutBeforeTheAnswerAPersonGave(t *testing.T) {
 	}
 	if long := strings.Repeat("q", 100) + "\n\n" + strings.Repeat("r", 300); cutKeepingAnswer(long, 200) != objects.Cut(long, 200) {
 		t.Error("a body without an answer is cut in another way")
+	}
+}
+
+func (e *causeEnv) shownCards(t *testing.T, minute int, inThread pgtype.UUID, restricted bool, queries ...string) pgtype.UUID {
+	t.Helper()
+	prompt := e.post(t, chatMessage{kind: "message", body: "show me", at: at(minute)})
+	e.cardsFor(t, prompt, minute, inThread, restricted, queries...)
+	return prompt
+}
+
+func (e *causeEnv) cardsFor(t *testing.T, prompt pgtype.UUID, minute int, inThread pgtype.UUID, restricted bool, queries ...string) {
+	t.Helper()
+	var run string
+	mustScan(t, e.d, &run, `INSERT INTO runs (workspace_id, conversation_id, message_id, thread_id, kind, intent, input, requested_by_kind, requested_by_id, requested_by_name, origin, state, created_at, finished_at, read_restricted)
+VALUES ($1, $2, $3, $4, 'investigate', 'ask', '{}', 'user', gen_random_uuid(), 'Ada', 'agent', 'succeeded', $5, $5::timestamptz + interval '1 second', $6) RETURNING id::text`, workspaceID, e.conversation, prompt.String(), inThread, at(minute), restricted)
+	for i, query := range queries {
+		if _, err := e.d.SQLDB(t).ExecContext(t.Context(), `INSERT INTO run_outputs (workspace_id, run_id, seq, kind, body)
+VALUES ($4, $1, $2, 'result', jsonb_build_object('signal', 'logs', 'datasource_uid', 'loki', 'language', 'logql', 'query', $3::text, 'from', 'F', 'to', 'T', 'summary', '3 lines', 'snapshot', '{"lines":["secret line"]}'::jsonb))`, run, i+1, query, workspaceID); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (e *causeEnv) shownIn(t *testing.T, thread, cause pgtype.UUID, minute int) string {
+	t.Helper()
+	chat, err := ReadChat(t.Context(), e.d.Queries(), PlaceRequest{ConversationID: e.conversationID(t), ThreadID: thread, CauseID: cause, Before: at(minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown []string
+	for i, m := range chat.Messages {
+		if m.Kind == "run" {
+			shown = append(shown, m.Body)
+		}
+		if i > 0 && m.CreatedAt.Before(chat.Messages[i-1].CreatedAt) {
+			t.Errorf("messages are not oldest first: %+v", chat.Messages)
+		}
+	}
+	return strings.Join(shown, "\n")
+}
+
+func TestTheChatLayerCarriesTheQueriesOfTheLastCardsShown(t *testing.T) {
+	e := newCauseEnv(t)
+	e.shownCards(t, 1, pgtype.UUID{}, false, "{old}")
+	e.shownCards(t, 2, pgtype.UUID{}, false, "{a}", "{b}")
+	e.shownCards(t, 4, pgtype.UUID{}, false)
+	cause := e.post(t, chatMessage{kind: "message", body: "only checkout", at: at(5)})
+	want := "Showed the user these result cards, which is what \"this\", \"these\" or \"only ...\" in the request means:\n- logs from loki, F to T (3 lines)\n  logql: {a}\n- logs from loki, F to T (3 lines)\n  logql: {b}"
+	for name, thread := range map[string]pgtype.UUID{"the main chat": {}, "a thread the request opened": cause} {
+		if got := e.shownIn(t, thread, cause, 5); got != want {
+			t.Errorf("%s shows %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestCardsKeptWithAdminsAreNotReplacedByOlderOnes(t *testing.T) {
+	e := newCauseEnv(t)
+	e.shownCards(t, 1, pgtype.UUID{}, false, "{old}")
+	e.shownCards(t, 2, pgtype.UUID{}, true, "{admins}")
+	cause := e.post(t, chatMessage{kind: "message", body: "only checkout", at: at(3)})
+	if got := e.shownIn(t, pgtype.UUID{}, cause, 3); got != "" {
+		t.Errorf("cards = %q, want none", got)
+	}
+}
+
+func TestTheCardsOfAnotherThreadAreTheLastOnesShownInTheChat(t *testing.T) {
+	e := newCauseEnv(t)
+	e.shownCards(t, 1, pgtype.UUID{}, false, "{main}")
+	root := e.post(t, chatMessage{kind: "message", body: "why?", at: at(2)})
+	e.cardsFor(t, root, 2, root, false, "{thread}")
+	cause := e.post(t, chatMessage{kind: "message", body: "build a dashboard from this", at: at(3)})
+	for name, thread := range map[string]pgtype.UUID{"the main chat": {}, "a thread the request opened": cause} {
+		if got := e.shownIn(t, thread, cause, 3); !strings.HasSuffix(got, "{thread}") {
+			t.Errorf("%s shows %q, want the cards of the investigation", name, got)
+		}
+	}
+}
+
+func TestARerunsCardsReplaceTheFirstOnes(t *testing.T) {
+	e := newCauseEnv(t)
+	prompt := e.shownCards(t, 1, pgtype.UUID{}, false, "{first}")
+	e.cardsFor(t, prompt, 2, pgtype.UUID{}, false, "{second}")
+	cause := e.post(t, chatMessage{kind: "message", body: "only checkout", at: at(3)})
+	if got := e.shownIn(t, pgtype.UUID{}, cause, 3); !strings.HasSuffix(got, "{second}") {
+		t.Errorf("cards = %q, want those of the second run", got)
+	}
+}
+
+func TestAThreadTakesItsOwnCardsOrThoseShownBeforeItBegan(t *testing.T) {
+	e := newCauseEnv(t)
+	e.shownCards(t, 0, pgtype.UUID{}, false, "{before}")
+	root := e.post(t, chatMessage{kind: "message", body: "why?", at: at(1)})
+	e.shownCards(t, 3, pgtype.UUID{}, false, "{after}")
+	cause := e.post(t, chatMessage{kind: "message", body: "only checkout", thread: root.String(), at: at(5)})
+	if got := e.shownIn(t, root, cause, 5); !strings.HasSuffix(got, "{before}") {
+		t.Errorf("cards = %q, want those shown before the thread began", got)
+	}
+	e.shownCards(t, 2, root, false, "{thread}")
+	if got := e.shownIn(t, root, cause, 5); !strings.HasSuffix(got, "{thread}") {
+		t.Errorf("cards = %q, want those of the thread", got)
 	}
 }

@@ -1,4 +1,5 @@
 import askPerson from "../../../internal/agent/prompts/ask_person.md" with { type: "text" }
+import cards from "../../../internal/agent/prompts/cards.md" with { type: "text" }
 import changeKind from "../../../internal/agent/prompts/change_kind.md" with { type: "text" }
 import code from "../../../internal/agent/prompts/code.md" with { type: "text" }
 import facts from "../../../internal/agent/prompts/facts.md" with { type: "text" }
@@ -99,6 +100,10 @@ export function investigateBody(v: Variant): string {
 
 export function startsThreadsText(startsThreads: boolean): string {
   return startsThreads ? threadsText : ""
+}
+
+export function cardsText(savesCards: boolean): string {
+  return savesCards ? cards : ""
 }
 
 export function askPersonText(mayAsk: boolean): string {

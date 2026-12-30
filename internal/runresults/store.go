@@ -18,13 +18,8 @@ import (
 var (
 	ErrLimit   = errors.New("the run already holds as many result cards as it may")
 	ErrRunLost = errors.New("the run no longer belongs to this attempt")
-	ErrSource  = errors.New("the run already holds a result card for this source")
+	ErrSame    = errors.New("the run already holds a result card of this query over this window")
 )
-
-type Limits struct {
-	Max          int32
-	OnePerSource bool
-}
 
 type Store struct {
 	db *db.DB
@@ -34,7 +29,7 @@ func NewStore(database *db.DB) *Store {
 	return &Store{db: database}
 }
 
-func (s *Store) Save(ctx context.Context, run pgtype.UUID, claimEpoch int, limits Limits, in Body) (Body, error) {
+func (s *Store) Save(ctx context.Context, run pgtype.UUID, claimEpoch int, limit int32, in Body) (Body, error) {
 	checked, err := Check(in)
 	if err != nil {
 		return Body{}, err
@@ -44,7 +39,7 @@ func (s *Store) Save(ctx context.Context, run pgtype.UUID, claimEpoch int, limit
 		return Body{}, fmt.Errorf("encode a result card: %w", err)
 	}
 	err = s.db.InTx(ctx, func(q *dbsqlc.Queries) error {
-		if err := insertCard(ctx, q, run, claimEpoch, limits, checked, encoded); err != nil {
+		if err := insertCard(ctx, q, run, claimEpoch, limit, checked, encoded); err != nil {
 			return err
 		}
 		return audit.RecordCall(ctx, q, audit.Event{Datasource: checked.DatasourceUID})
@@ -55,7 +50,7 @@ func (s *Store) Save(ctx context.Context, run pgtype.UUID, claimEpoch int, limit
 	return checked, nil
 }
 
-func insertCard(ctx context.Context, q *dbsqlc.Queries, run pgtype.UUID, claimEpoch int, limits Limits, card Body, encoded []byte) error {
+func insertCard(ctx context.Context, q *dbsqlc.Queries, run pgtype.UUID, claimEpoch int, limit int32, card Body, encoded []byte) error {
 	if _, err := q.LockRunForResult(ctx, dbsqlc.LockRunForResultParams{RunID: run, ClaimEpoch: httpapi.Int32(claimEpoch)}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrRunLost
@@ -66,17 +61,17 @@ func insertCard(ctx context.Context, q *dbsqlc.Queries, run pgtype.UUID, claimEp
 	if err != nil {
 		return fmt.Errorf("count the result cards of a run: %w", err)
 	}
-	if held >= int64(limits.Max) {
+	if held >= int64(limit) {
 		return ErrLimit
 	}
-	if limits.OnePerSource {
-		taken, err := q.RunHasResultFor(ctx, dbsqlc.RunHasResultForParams{RunID: run, DatasourceUid: card.DatasourceUID})
-		if err != nil {
-			return fmt.Errorf("look for a result card of a source: %w", err)
-		}
-		if taken {
-			return ErrSource
-		}
+	same, err := q.RunHasSameResult(ctx, dbsqlc.RunHasSameResultParams{
+		RunID: run, Signal: card.Signal, DatasourceUid: card.DatasourceUID, Query: card.Query, WindowFrom: card.From, WindowTo: card.To,
+	})
+	if err != nil {
+		return fmt.Errorf("look for a result card of the same query: %w", err)
+	}
+	if same {
+		return ErrSame
 	}
 	if _, err := q.InsertRunResult(ctx, dbsqlc.InsertRunResultParams{RunID: run, Body: encoded}); err != nil {
 		return fmt.Errorf("save a result card: %w", err)

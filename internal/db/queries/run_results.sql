@@ -22,10 +22,13 @@ SELECT body FROM run_outputs WHERE run_id = @run_id AND kind = 'result' ORDER BY
 -- name: ListResultsOfRuns :many
 SELECT run_id, body FROM run_outputs WHERE run_id = ANY(@run_ids::uuid[]) AND kind = 'result' ORDER BY run_id, seq;
 
--- name: RunHasResultFor :one
+-- name: RunHasSameResult :one
 SELECT EXISTS (
   SELECT 1 FROM run_outputs
-  WHERE run_id = @run_id AND kind = 'result' AND body->>'datasource_uid' = @datasource_uid::text
+  WHERE run_id = @run_id AND kind = 'result'
+    AND body->>'signal' = @signal::text
+    AND body->>'datasource_uid' = @datasource_uid::text AND body->>'query' = @query::text
+    AND body->>'from' = @window_from::text AND body->>'to' = @window_to::text
 );
 
 -- name: RunHasResult :one

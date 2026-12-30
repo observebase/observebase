@@ -1,5 +1,6 @@
 export const textClass = [
   "min-w-0 wrap-anywhere",
+  "[&_:is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6)]:max-w-message",
   "[&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
   "[&_:is(h1,h2,h3,h4,h5,h6)]:mt-2 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold",
   "[&_h1]:text-[18px] [&_h2]:text-[16px] [&_:is(h3,h4,h5,h6)]:text-[14px]",

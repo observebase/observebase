@@ -122,7 +122,6 @@ function server({
       }),
     "GET /observations/o1/rcas": { rcas: [] },
     "GET /observations/o1/timeline": { entries: [], next_cursor: null },
-    "GET /observations/o1/follow-ups": { follow_ups: [] },
     "GET /observations/o1/suggestions": () => ({
       suggestions: held.suggestions,
     }),

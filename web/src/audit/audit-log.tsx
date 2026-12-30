@@ -1,24 +1,21 @@
 import { useState } from "react"
-import { Link, useRouteContext } from "@tanstack/react-router"
-import { TextSearchIcon } from "lucide-react"
 
 import { PageHeader } from "@/components/page-header"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { buttonVariants } from "@/components/ui/button"
 import { TimeRangeControl } from "@/dashboards/time-range-picker"
 import { quickRanges } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 import { AuditDetail } from "./audit-detail"
-import { ExportMenu, ExportNotice, useAuditExport } from "./audit-export"
+import { ExportNotice, useAuditExport } from "./audit-export"
 import { AuditFacets } from "./audit-facets"
 import { AuditFilterBar } from "./audit-filter-bar"
 import { AuditHistogram } from "./audit-histogram"
-import { auditInLogsLink } from "./open-in-logs"
+import { AuditMenu } from "./audit-menu"
 import { queryProblemOf } from "./query-problem"
 import { defaultFrom, defaultTo, followsNow, type AuditView } from "./search"
 import { AuditResults, useShownEvents } from "./audit-results"
-import { LiveSwitch, useLiveFollow } from "./live-follow"
+import { LiveTail, useLiveFollow } from "./live-follow"
 import { useAuditSearch } from "./use-audit-search"
 
 const auditRanges = [
@@ -34,7 +31,6 @@ export function AuditLog({
   view: AuditView
   onView: (next: AuditView) => void
 }) {
-  const { principal } = useRouteContext({ from: "/_authed" })
   const [liveNotice, setLiveNotice] = useState<string | null>(null)
   const asked = useAuditSearch({
     view,
@@ -75,20 +71,11 @@ export function AuditLog({
               onChange={searchRange}
               quickRanges={auditRanges}
             />
-            {principal.role === "auditor" ? null : (
-              <Link
-                {...auditInLogsLink(applied)}
-                title="Open the same events in the log explorer"
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                <TextSearchIcon aria-hidden="true" />
-                Open in Logs
-              </Link>
-            )}
-            <ExportMenu
-              disabled={window === null || problem !== null}
-              pending={exporter.pending}
-              onExport={(format) => void exporter.start(format)}
+            <LiveTail live={live} endsNow={endsNow} onFirstPage={onFirstPage} />
+            <AuditMenu
+              applied={applied}
+              canExport={window !== null && problem === null}
+              exporter={exporter}
             />
           </>
         }
@@ -99,7 +86,6 @@ export function AuditLog({
         onRun={() => asked.run(asked.draft)}
         problem={asked.rejected ?? problem}
       />
-      <LiveSwitch live={live} endsNow={endsNow} onFirstPage={onFirstPage} />
       {liveNotice !== null ? (
         <Alert role="alert">
           <AlertDescription>{liveNotice}</AlertDescription>

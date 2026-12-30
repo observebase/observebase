@@ -1,17 +1,12 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { DownloadIcon, LoaderCircleIcon, XIcon } from "lucide-react"
+import { DownloadIcon, XIcon } from "lucide-react"
 
 import type { AuditWindowKey } from "@/api/keys"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 
 import {
   auditExportUrl,
@@ -44,49 +39,29 @@ export function useAuditExport(window: AuditWindowKey | null) {
   return { pending, notice, start, dismiss: () => setNotice(null) }
 }
 
-export function ExportMenu({
+const formats: readonly { format: ExportFormat; label: string }[] = [
+  { format: "ndjson", label: "Export as NDJSON" },
+  { format: "csv", label: "Export as CSV" },
+]
+
+export function ExportItems({
   disabled,
-  pending,
   onExport,
 }: {
   disabled: boolean
-  pending: boolean
   onExport: (format: ExportFormat) => void
 }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="outline"
-            disabled={disabled || pending}
-            focusableWhenDisabled
-            aria-busy={pending}
-          />
-        }
-      >
-        {pending ? (
-          <LoaderCircleIcon
-            aria-hidden="true"
-            className="motion-safe:animate-spin"
-          />
-        ) : (
-          <DownloadIcon aria-hidden="true" />
-        )}
-        Export
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="left"
-        align="start"
-        className="w-max max-w-[calc(100vw-2rem)] min-w-64"
-      >
-        <DropdownMenuItem onClick={() => onExport("ndjson")}>
-          NDJSON
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onExport("csv")}>CSV</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
+  return formats.map(({ format, label }) => (
+    <DropdownMenuItem
+      key={format}
+      disabled={disabled}
+      className="narrow:min-h-11"
+      onClick={() => onExport(format)}
+    >
+      <DownloadIcon aria-hidden="true" />
+      {label}
+    </DropdownMenuItem>
+  ))
 }
 
 export function ExportNotice({

@@ -129,7 +129,7 @@ export function useAuditStream({
           continue
         }
         if (refusal.kind === "gap") {
-          stop(`Live stopped: ${reason.message}`)
+          stop(`Live tail stopped: ${reason.message}`)
           return
         }
         await pause(backoffDelay(attempt++), signal)

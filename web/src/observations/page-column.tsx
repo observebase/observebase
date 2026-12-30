@@ -19,7 +19,6 @@ import type { AskedAbout } from "./asked-about"
 import { BlockEditorContext, newQueryPanel } from "./block-editor"
 import { BlockList } from "./block-list"
 import { BlockInspectContext } from "./blocks/block-inspect"
-import { FollowUps } from "./follow-ups"
 import type { MarginHost } from "./margin/margin-context"
 import { PageMargin } from "./margin/page-margin"
 import { BlocksSkeleton, columnClass } from "./observation-empty"
@@ -39,7 +38,8 @@ import type { PageReveal } from "./use-page-reveal"
 
 const PageEditor = lazy(guardLoad(() => import("./page-editor/page-editor")))
 
-const columnWithMarginClass = "max-w-[1046px] pr-[326px]"
+const columnWithMarginClass =
+  "max-w-[calc(var(--container-chat)+326px)] pr-[326px]"
 const roomForMargin = 1046
 
 function withoutDecisions(block: Block): Block {
@@ -237,10 +237,6 @@ export function PageColumn({
               </SuggestingProvider>
             </BlockInspectContext>
           </BlockEditorContext>
-          <FollowUps
-            observationId={observation.id}
-            canEdit={permissions.edit}
-          />
         </div>
         {isEditing ? (
           <div ref={setBarSlot} className="contents" />

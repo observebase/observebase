@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { useRouteContext } from "@tanstack/react-router"
 
 import { AgentAnswerText } from "@/answers/agent-answer-text"
-import { cardsShown } from "@/signals/result-model"
+import { foundNothing } from "@/signals/result-model"
 import { ResultCards } from "@/signals/result-cards"
 import type { ExplorerOrigin } from "@/signals/result-model"
 import { arrivingClass } from "@/components/motion"
@@ -43,16 +43,23 @@ function BesideSwitcher({
 
 function AnswerOrFailure({
   request,
+  runKind,
   body,
   onRetried,
 }: {
   request: ObservebaseRequest
+  runKind: string
   body: string
   onRetried: (next: ObservebaseRequest) => void
 }) {
   const draft = draftOutcome(request)
+  const results = request.results ?? []
   if (draft !== null && draft.kind !== "kept") return null
-  if (request.error === null) return <AgentAnswerText markdown={body} />
+  if (request.error === null) {
+    const cardsSayIt =
+      runKind === "search" && results.length > 0 && results.every(foundNothing)
+    return cardsSayIt ? null : <AgentAnswerText markdown={body} />
+  }
   return (
     <TurnFailure request={request} onRetried={onRetried} opensRunsIn="here" />
   )
@@ -113,14 +120,18 @@ export function InlineAnswer({
       </BesideSwitcher>
     )
   }
-  const cards = cardsShown(request.results, runKind)
   const own = request.requested_by.id === principal.id
   if (finding === null) {
     return (
       <div className={cn("flex flex-col gap-2", arrived && arrivingClass)}>
-        <AnswerOrFailure request={request} body={body} onRetried={onRetried} />
+        <AnswerOrFailure
+          runKind={runKind}
+          request={request}
+          body={body}
+          onRetried={onRetried}
+        />
         <DraftOutcomeView run={request} mayAct={own && !request.read_only} />
-        <ResultCards cards={cards} origin={origin} />
+        <ResultCards cards={request.results} origin={origin} />
         <AnswerButtons finding={null} request={request} at={at} />
         <BesideSwitcher switcher={switcher}>
           <RunLine kind={runKind} request={request} onOpen={openTrace} />
@@ -136,7 +147,7 @@ export function InlineAnswer({
         prompt={own && request.dashboard_id === null ? runWords(request) : null}
         request={request}
       />
-      <ResultCards cards={cards} origin={origin} />
+      <ResultCards cards={request.results} origin={origin} />
       <AnswerButtons finding={finding} request={request} at={at} />
       {startedThreads ? (
         switcher

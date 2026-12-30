@@ -9,8 +9,6 @@ export type LogsSnapshot = components["schemas"]["LogsSnapshot"]
 export type TracesSnapshot = components["schemas"]["TracesSnapshot"]
 export type MetricsSnapshot = components["schemas"]["MetricsSnapshot"]
 
-const maxCardsPerAnswer = 2
-
 const languageLabels: Record<RunResult["language"], string> = {
   logql: "LogQL",
   lucene: "Lucene",
@@ -23,14 +21,6 @@ const languageLabels: Record<RunResult["language"], string> = {
 
 export function languageLabel(language: RunResult["language"]): string {
   return languageLabels[language]
-}
-
-export function cardsShown(
-  results: readonly RunResult[] | undefined,
-  runKind: string
-): readonly RunResult[] {
-  if (results === undefined) return []
-  return runKind === "search" ? results : results.slice(0, maxCardsPerAnswer)
 }
 
 type ResultCount = { count: number; noun: "lines" | "traces" }

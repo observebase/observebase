@@ -4,7 +4,6 @@ import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 
 import {
-  cardsShown,
   chipLabel,
   durationText,
   explorerLink,
@@ -37,15 +36,6 @@ function result(patch: Partial<RunResult> = {}): RunResult {
 }
 
 describe("result cards", () => {
-  const three = [result(), result({ query: "b" }), result({ query: "c" })]
-
-  it("shows at most 2 under an ask or an investigation and all of a search", () => {
-    expect(cardsShown(three, "ask")).toHaveLength(2)
-    expect(cardsShown(three, "investigate")).toHaveLength(2)
-    expect(cardsShown(three, "search")).toHaveLength(3)
-    expect(cardsShown(undefined, "search")).toEqual([])
-  })
-
   it("names the language", () => {
     expect(languageLabel("logql")).toBe("LogQL")
     expect(languageLabel("traceql")).toBe("TraceQL")

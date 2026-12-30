@@ -5,10 +5,10 @@ export function ResultCards({
   cards,
   origin,
 }: {
-  cards: readonly RunResult[]
+  cards: readonly RunResult[] | undefined
   origin: ExplorerOrigin | null
 }) {
-  if (cards.length === 0) return null
+  if (cards === undefined || cards.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
       {cards.map((card) => (

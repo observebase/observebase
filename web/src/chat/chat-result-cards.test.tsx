@@ -110,7 +110,7 @@ function serve(run: ObservebaseRequest, kind: string) {
 }
 
 describe("result cards in a chat", () => {
-  it("shows at most 2 cards under an answer", async () => {
+  it("shows every card under an answer", async () => {
     serve(
       request({
         finding: answer(),
@@ -120,7 +120,7 @@ describe("result cards in a chat", () => {
     )
     await renderSignedIn(<ChatPage chatId="c1" />)
     const cards = await screen.findAllByRole("region", { name: "LogQL result" })
-    expect(cards).toHaveLength(2)
+    expect(cards).toHaveLength(3)
     const prose = await screen.findByText("The deploy raised latency.")
     expect(
       prose.compareDocumentPosition(cards[0] as HTMLElement) &
@@ -139,6 +139,28 @@ describe("result cards in a chat", () => {
     ).toHaveLength(3)
     const row = screen.getByText("Here is what matched.").closest("article")
     expect(row).toHaveTextContent("Search")
+  })
+
+  it("says once that nothing matched", async () => {
+    const empty = {
+      ...card("a"),
+      snapshot: { histogram: [], patterns: [], lines: [] },
+    }
+    serve(request({ finding: null, results: [empty] }), "search")
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    expect(await screen.findByText(/^No matches in /)).toBeVisible()
+    expect(screen.queryByText("Here is what matched.")).toBeNull()
+  })
+
+  it("keeps the words of a run that did more than search", async () => {
+    const empty = {
+      ...card("a"),
+      snapshot: { histogram: [], patterns: [], lines: [] },
+    }
+    serve(request({ finding: null, results: [empty] }), "ask")
+    await renderSignedIn(<ChatPage chatId="c1" />)
+    expect(await screen.findByText(/^No matches in /)).toBeVisible()
+    expect(screen.getByText("Here is what matched.")).toBeVisible()
   })
 
   it("opens the explorer with the chat and the message the card came from", async () => {

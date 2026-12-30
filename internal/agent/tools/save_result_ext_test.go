@@ -103,14 +103,17 @@ func TestACaptionJoinsTheCountsAndASuppliedSnapshotIsRefused(t *testing.T) {
 	}
 }
 
-func TestASearchRunSavesOneCardForEachSource(t *testing.T) {
+func TestASearchRunSavesEachQueryOnce(t *testing.T) {
 	t.Parallel()
 	w := resultWorld(t)
 	id, run := w.searchRun(t)
-	w.okIn(w.editor, run, "save_result", logsCard(checkoutLogs))
-	wantCode(t, w.callIn(w.editor, run, "save_result", logsCard(`{service_name="cart"}`)), "invalid_request")
-	if got := w.results(id); got != 1 {
-		t.Errorf("%d cards saved, want 1", got)
+	first := logsCard(checkoutLogs)
+	first["from"], first["to"] = "2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"
+	w.okIn(w.editor, run, "save_result", first)
+	wantCode(t, w.callIn(w.editor, run, "save_result", first), "invalid_request")
+	w.okIn(w.editor, run, "save_result", logsCard(`{service_name="cart"}`))
+	if got := w.results(id); got != 2 {
+		t.Errorf("%d cards saved, want 2", got)
 	}
 }
 
@@ -249,11 +252,6 @@ func TestParallelSavesKeepToTheLimitsOfTheRun(t *testing.T) {
 			}()
 		}
 		wg.Wait()
-	}
-	searchID, search := w.searchRun(t)
-	together(search, []map[string]any{metricsCard("vector(1)"), metricsCard("vector(2)"), metricsCard("vector(3)")})
-	if got := w.results(searchID); got != 1 {
-		t.Errorf("a search saved %d cards for one source, want 1", got)
 	}
 	askID := w.request(w.editor, "ask", nil)
 	ask := tools.Run{Mode: tools.ModeInvestigate, Investigation: true, BuiltIn: true, RequestID: askID}

@@ -19,7 +19,6 @@ import type { AskedAbout } from "./asked-about"
 import { BlockEditorContext, newQueryPanel } from "./block-editor"
 import { BlockList } from "./block-list"
 import { BlockInspectContext } from "./blocks/block-inspect"
-import { FollowUps } from "./follow-ups"
 import type { MarginHost } from "./margin/margin-context"
 import { PageMargin } from "./margin/page-margin"
 import { BlocksSkeleton, columnClass } from "./observation-empty"
@@ -237,10 +236,6 @@ export function PageColumn({
               </SuggestingProvider>
             </BlockInspectContext>
           </BlockEditorContext>
-          <FollowUps
-            observationId={observation.id}
-            canEdit={permissions.edit}
-          />
         </div>
         {isEditing ? (
           <div ref={setBarSlot} className="contents" />

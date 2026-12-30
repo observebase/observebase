@@ -589,7 +589,6 @@ export function useObservationLive(
   const queryClient = useQueryClient()
   const discussion = threadKeys.list(`observation:${observation.id}`)
   const timeline = observationKeys.timeline(observation.id)
-  const followUps = observationKeys.followUps(observation.id)
   const history = observationKeys.history(observation.id)
   const suggestions = observationKeys.suggestions(observation.id)
   useActivitySubscription({
@@ -604,7 +603,6 @@ export function useObservationLive(
           queryKey: observationKeys.one(observation.id),
           exact: true,
         })
-        void queryClient.invalidateQueries({ queryKey: followUps })
         void queryClient.invalidateQueries({ queryKey: history })
         void queryClient.invalidateQueries({ queryKey: suggestions })
       }
@@ -618,7 +616,6 @@ export function useObservationLive(
         queryKey: observationKeys.one(observation.id),
         exact: true,
       })
-      void queryClient.invalidateQueries({ queryKey: followUps })
       void queryClient.invalidateQueries({ queryKey: history })
       void queryClient.invalidateQueries({ queryKey: suggestions })
       void queryClient.invalidateQueries({ queryKey: discussion })

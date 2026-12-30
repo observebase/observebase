@@ -1,6 +1,10 @@
 import { RadioIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
+const pulsingRing =
+  "relative border-primary text-primary hover:text-primary after:pointer-events-none after:absolute after:-inset-px after:rounded-[inherit] after:ring-3 after:ring-primary/40 motion-safe:after:animate-pulse"
 
 export function LiveTailButton({
   on,
@@ -22,7 +26,10 @@ export function LiveTailButton({
       focusableWhenDisabled
       title={blocked}
       aria-describedby={describedBy}
-      className="narrow:h-11"
+      className={cn(
+        "aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed narrow:h-11",
+        on && pulsingRing
+      )}
       onClick={onToggle}
     >
       <RadioIcon aria-hidden="true" />

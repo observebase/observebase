@@ -1,21 +1,17 @@
 import { useState } from "react"
-import { Link, useRouteContext } from "@tanstack/react-router"
-import { TextSearchIcon } from "lucide-react"
 
-import { MoreActions } from "@/components/more-actions"
 import { PageHeader } from "@/components/page-header"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { TimeRangeControl } from "@/dashboards/time-range-picker"
 import { quickRanges } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 import { AuditDetail } from "./audit-detail"
-import { ExportItems, ExportNotice, useAuditExport } from "./audit-export"
+import { ExportNotice, useAuditExport } from "./audit-export"
 import { AuditFacets } from "./audit-facets"
 import { AuditFilterBar } from "./audit-filter-bar"
 import { AuditHistogram } from "./audit-histogram"
-import { auditInLogsLink } from "./open-in-logs"
+import { AuditMenu } from "./audit-menu"
 import { queryProblemOf } from "./query-problem"
 import { defaultFrom, defaultTo, followsNow, type AuditView } from "./search"
 import { AuditResults, useShownEvents } from "./audit-results"
@@ -35,7 +31,6 @@ export function AuditLog({
   view: AuditView
   onView: (next: AuditView) => void
 }) {
-  const { principal } = useRouteContext({ from: "/_authed" })
   const [liveNotice, setLiveNotice] = useState<string | null>(null)
   const asked = useAuditSearch({
     view,
@@ -77,23 +72,11 @@ export function AuditLog({
               quickRanges={auditRanges}
             />
             <LiveTail live={live} endsNow={endsNow} onFirstPage={onFirstPage} />
-            <MoreActions>
-              {principal.role === "auditor" ? null : (
-                <DropdownMenuItem
-                  className="narrow:min-h-11"
-                  render={<Link {...auditInLogsLink(applied)} />}
-                >
-                  <TextSearchIcon aria-hidden="true" />
-                  Open in Logs
-                </DropdownMenuItem>
-              )}
-              <ExportItems
-                disabled={
-                  window === null || problem !== null || exporter.pending
-                }
-                onExport={(format) => void exporter.start(format)}
-              />
-            </MoreActions>
+            <AuditMenu
+              applied={applied}
+              canExport={window !== null && problem === null}
+              exporter={exporter}
+            />
           </>
         }
       />

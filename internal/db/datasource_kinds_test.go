@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/observebase/observebase/internal/datasourceadmin"
 	"github.com/observebase/observebase/internal/db/dbtest"
 	"github.com/observebase/observebase/internal/workspace"
 )
@@ -40,6 +41,17 @@ func TestADatasourceKindIsOneOfThree(t *testing.T) {
 	const insert = `INSERT INTO datasources (workspace_id, uid, kind, type, name, config) VALUES ($1, $2, $3, $4, $2, '{}')`
 	refused(t, raw, "datasources_kind_check", insert, workspace.DefaultID, "d", "other", "prometheus")
 	refused(t, raw, "datasources_type_check", insert, workspace.DefaultID, "e", "query", "other")
+}
+
+func TestEveryTypeADatasourceCanBeAddedAsIsStored(t *testing.T) {
+	t.Parallel()
+	raw := dbtest.New(t)
+	for _, typ := range []string{
+		datasourceadmin.TypePrometheus, datasourceadmin.TypeClickHouse, datasourceadmin.TypeLoki, datasourceadmin.TypeTempo,
+		datasourceadmin.TypeJaeger, datasourceadmin.TypeElasticsearch, datasourceadmin.TypeOpenSearch,
+	} {
+		datasourceOf(t, raw, typ, "query", typ)
+	}
 }
 
 func TestToolsAndSyncsPointOnlyAtTheirKindOfDatasource(t *testing.T) {

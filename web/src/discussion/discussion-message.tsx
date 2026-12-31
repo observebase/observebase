@@ -6,16 +6,21 @@ import {
 } from "react"
 import type { QueryKey } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
+import { MessageSquareIcon } from "lucide-react"
 
 import { EntryAction, EntryFrame, EntryMeta } from "@/activity/entry-frame"
 import { OwnEntry } from "@/activity/own-entry"
 import { AgentAnswerText } from "@/answers/agent-answer-text"
 import { threadKeys } from "@/api/keys"
+import { messageActionClass } from "@/chat/message-action-class"
 import { isOwnMessage } from "@/chat/message-model"
+import { MessageToolbar } from "@/chat/message-toolbar"
 import { focusReplyIn } from "@/chat/thread/reply-focus"
 import type { MentionUser } from "@/comments/mentions"
 import { MessageReactions, ReactButton } from "@/comments/message-reactions"
 import { MessageText } from "@/comments/message-text"
+import { QuotedReply } from "@/comments/quoted-reply"
+import { Button } from "@/components/ui/button"
 import { QuestionSlot } from "@/question/question-slot"
 import type {
   Message,
@@ -37,7 +42,6 @@ import {
   askedTitle,
   hasThreadLine,
   openingLine,
-  quotedText,
   staysOnItsBlock,
   type BlockRef,
 } from "./discussion-model"
@@ -126,24 +130,35 @@ function SaidMessage({
   target,
   queryKey,
   anchorChip,
-  bodyHidden,
-  tools,
+  answer,
+  own,
+  firstTools,
+  moreTools,
 }: Pick<Props, "message" | "users" | "target"> & {
   queryKey: QueryKey
   anchorChip: ReactNode
-  bodyHidden: boolean
-  tools: ReactNode
+  answer: ReturnType<typeof shownAnswer>
+  own: boolean
+  firstTools: ReactNode
+  moreTools: ReactNode
 }) {
   return (
     <>
       {message.reply_to === null ? null : (
-        <p className="border-l-2 pl-2 text-13 wrap-anywhere text-muted-foreground">
-          {quotedText(message.reply_to.excerpt)}
-        </p>
+        <QuotedReply excerpt={message.reply_to.excerpt} />
       )}
       {anchorChip}
       {message.question != null ? (
-        <QuestionSlot question={message.question} agent={message.actor.label} />
+        <>
+          <QuestionSlot
+            question={message.question}
+            agent={message.actor.label}
+          />
+          <MessageToolbar at={message.created_at}>
+            {firstTools}
+            {moreTools}
+          </MessageToolbar>
+        </>
       ) : (
         <MessageText
           message={message}
@@ -151,8 +166,11 @@ function SaidMessage({
           target={target}
           queryKey={queryKey}
           root={message.is_root}
-          bodyHidden={bodyHidden}
-          tools={tools}
+          bodyHidden={answerCoversBody(message, answer)}
+          own={own}
+          copies={answer?.finding.markdown}
+          firstTools={firstTools}
+          moreTools={moreTools}
         />
       )}
     </>
@@ -263,16 +281,19 @@ function ReplyInThread({
   onOpen: ThreadOpening["onOpen"]
 }) {
   return (
-    <EntryAction
-      icon={null}
+    <Button
+      type="button"
+      size="icon-sm"
       aria-label={`Reply in thread to ${actorText(message.actor)}`}
+      title="Reply in thread"
+      className={messageActionClass}
       onClick={() => {
         focusReplyIn(message.thread_id)
         onOpen(message.thread_id)
       }}
     >
-      Reply in thread
-    </EntryAction>
+      <MessageSquareIcon aria-hidden="true" />
+    </Button>
   )
 }
 
@@ -381,7 +402,7 @@ export function DiscussionMessage(props: Props) {
         opening={opening}
       />
     )
-  const tools = (
+  const firstTools = (
     <>
       <ReactButton
         messageId={message.id}
@@ -389,12 +410,12 @@ export function DiscussionMessage(props: Props) {
         queryKey={queryKey}
         label="Add a reaction"
         buttonRef={addReaction}
-        className="text-muted-foreground hover:text-foreground"
+        size="icon-sm"
+        className={messageActionClass}
       />
       {opening !== null && thread?.allowed_actions.includes("reply") ? (
         <ReplyInThread message={message} onOpen={opening.onOpen} />
       ) : null}
-      {messageActions?.(message, thread)}
     </>
   )
   const own = isOwnMessage(message.actor, principal.id)
@@ -414,8 +435,10 @@ export function DiscussionMessage(props: Props) {
           />
         ) : null
       }
-      bodyHidden={answerCoversBody(message, answer)}
-      tools={own ? undefined : tools}
+      answer={answer}
+      own={own}
+      firstTools={firstTools}
+      moreTools={messageActions?.(message, thread)}
     />
   )
   const attached = (
@@ -444,7 +467,6 @@ export function DiscussionMessage(props: Props) {
       <OwnEntry
         {...about}
         verb={plainFromTheBubble(verb) ? undefined : verb}
-        actions={tools}
         after={attached}
         below={waiting}
       >

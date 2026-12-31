@@ -63,7 +63,7 @@ export function ThreadBox({
     <div
       data-shown-thread={thread.id}
       className={cn(
-        "flex flex-col gap-2 [&_[data-own]]:pt-1 [&_[data-own]]:pl-10",
+        "flex flex-col gap-2 pt-2 [&_[data-own]]:pl-10",
         scrolls && "overflow-y-auto",
         scrolls && (sized ? "min-h-0 flex-auto" : "max-h-[min(32rem,70vh)]")
       )}

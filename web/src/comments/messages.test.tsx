@@ -57,6 +57,7 @@ function message(partial: Partial<MessageProps["message"]> = {}) {
   return {
     id: "m1",
     body: "Looks **high**",
+    created_at: "2026-12-30T20:56:00",
     actor: user,
     mentions: [],
     can_edit: true,
@@ -355,12 +356,16 @@ describe("MessageText", () => {
     expect(link === null).toBe(!linked)
   })
 
-  it("shows nothing for a hidden body without actions and a clamped line when folded", async () => {
-    const { container, unmount } = renderMessage({
+  it("keeps the time and Copy for a hidden body, and shows a clamped line when folded", async () => {
+    const { unmount } = renderMessage({
       message: message({ can_edit: false, can_delete: false }),
       bodyHidden: true,
     })
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    expect(
+      await screen.findByRole("button", { name: "Copy text" })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole("button")).toHaveLength(1)
+    expect(screen.queryByText(/Looks/)).toBeNull()
     unmount()
     renderMessage({ folded: true, root: true })
     expect(await screen.findByText("Looks **high**")).toBeInTheDocument()
@@ -375,10 +380,7 @@ describe("MessageText", () => {
     const { user } = renderMessage({
       message: message({ body: `Ask @[Grace](user:${grace})` }),
     })
-    await user.click(
-      await screen.findByRole("button", { name: "Comment actions" })
-    )
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }))
+    await user.click(await screen.findByRole("button", { name: "Edit" }))
     const field = screen.getByRole("textbox", { name: "Edit comment" })
     expect(field).toHaveValue("Ask @Grace")
     expect(field).toHaveFocus()
@@ -390,27 +392,36 @@ describe("MessageText", () => {
       })
     )
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "Comment actions" })
-      ).toHaveFocus()
+      expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus()
     )
+  })
+
+  it("shows the date and time with the actions, in one order", async () => {
+    serveApi({})
+    renderMessage({ firstTools: <button type="button">First</button> })
+    const toolbar = await screen.findByRole("toolbar", {
+      name: "Message actions",
+    })
+    expect(within(toolbar).getByText("Dec 30, 20:56")).toBeInTheDocument()
+    expect(
+      within(toolbar)
+        .getAllByRole("button")
+        .map(
+          (button) => button.getAttribute("aria-label") ?? button.textContent
+        )
+    ).toEqual(["First", "Copy text", "Edit", "Comment actions"])
   })
 
   it("closes an unchanged edit without saving and on Escape", async () => {
     const { sent } = serveApi({})
     const { user } = renderMessage()
-    await user.click(
-      await screen.findByRole("button", { name: "Comment actions" })
-    )
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }))
+    await user.click(await screen.findByRole("button", { name: "Edit" }))
     await user.click(screen.getByRole("button", { name: "Save" }))
     expect(screen.queryByRole("form")).toBeNull()
-    await user.click(screen.getByRole("button", { name: "Comment actions" }))
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }))
+    await user.click(await screen.findByRole("button", { name: "Edit" }))
     await user.keyboard("{Escape}")
     expect(screen.queryByRole("form", { name: "Edit this comment" })).toBeNull()
-    await user.click(screen.getByRole("button", { name: "Comment actions" }))
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }))
+    await user.click(await screen.findByRole("button", { name: "Edit" }))
     await user.click(screen.getByRole("button", { name: "Cancel" }))
     expect(sent.filter((request) => request.method === "PATCH")).toEqual([])
   })
@@ -420,10 +431,7 @@ describe("MessageText", () => {
       "PATCH /messages/m1": problem(422, "invalid", "Too long"),
     })
     const { user } = renderMessage()
-    await user.click(
-      await screen.findByRole("button", { name: "Comment actions" })
-    )
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }))
+    await user.click(await screen.findByRole("button", { name: "Edit" }))
     const field = screen.getByRole("textbox", { name: "Edit comment" })
     await user.clear(field)
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
@@ -485,10 +493,7 @@ describe("mentions while editing", () => {
 
   async function startEditing() {
     const view = renderMessage({ message: message({ body: "Hi" }) })
-    await view.user.click(
-      await screen.findByRole("button", { name: "Comment actions" })
-    )
-    await view.user.click(await screen.findByRole("menuitem", { name: "Edit" }))
+    await view.user.click(await screen.findByRole("button", { name: "Edit" }))
     return {
       ...view,
       field: screen.getByRole("textbox", { name: "Edit comment" }),

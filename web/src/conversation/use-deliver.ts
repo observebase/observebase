@@ -111,7 +111,6 @@ export function useDeliver(subject: Subject | null, timeZone?: string) {
             to: send.to,
             clientId: send.clientId,
             blockId: send.blockId,
-            replyToId: send.replyToId,
             timeZone: zone,
             context: send.context,
             ...sentChoice(),

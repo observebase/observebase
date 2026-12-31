@@ -320,7 +320,11 @@ export function withoutLeftThread(
 ): DashboardSearch {
   const left = before.tab !== after.tab || before.chat !== after.chat
   return left && before.open === after.open
-    ? { ...after, open: undefined }
+    ? {
+        ...after,
+        open: undefined,
+        thread: before.thread === after.thread ? undefined : after.thread,
+      }
     : after
 }
 

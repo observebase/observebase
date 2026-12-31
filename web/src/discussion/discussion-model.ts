@@ -41,23 +41,6 @@ function byCreation(
   return gap !== 0 ? gap : a.id.localeCompare(b.id)
 }
 
-type Posting = { thread: ThreadWithMessages | null; canWrite: boolean }
-
-export type DiscussionModel = {
-  messages: Message[]
-  posting: Posting
-}
-
-export function threadAllowsReply(
-  threads: readonly ThreadWithMessages[],
-  threadId: string
-): boolean {
-  return threads.some(
-    ({ thread }) =>
-      thread.id === threadId && thread.allowed_actions.includes("reply")
-  )
-}
-
 export function firstReplyLine(
   threads: readonly ThreadWithMessages[],
   threadId: string
@@ -72,31 +55,10 @@ export function firstReplyLine(
   return plainText(answered || reply.body)
 }
 
-function postingOf(
-  threads: readonly ThreadWithMessages[],
-  canComment: boolean,
-  replyingTo: Pick<Message, "thread_id"> | null
-): Posting {
-  if (replyingTo !== null) {
-    const quoted = threads.find(
-      ({ thread }) =>
-        thread.id === replyingTo.thread_id &&
-        thread.allowed_actions.includes("reply")
-    )
-    if (quoted !== undefined) return { thread: quoted, canWrite: true }
-  }
-  return { thread: null, canWrite: canComment }
-}
-
-export function discussionModel(
-  threads: readonly ThreadWithMessages[],
-  canComment: boolean,
-  replyingTo: Pick<Message, "thread_id"> | null
-): DiscussionModel {
-  return {
-    messages: threads.flatMap((entry) => entry.messages).sort(byCreation),
-    posting: postingOf(threads, canComment, replyingTo),
-  }
+export function messagesInOrder(
+  threads: readonly ThreadWithMessages[]
+): Message[] {
+  return threads.flatMap((entry) => entry.messages).sort(byCreation)
 }
 
 export function staysOnItsBlock({
@@ -107,6 +69,33 @@ export function staysOnItsBlock({
     thread.block_id !== null &&
     !messages.some((message) => message.is_root && message.run != null)
   )
+}
+
+function comesFromRun({ actor, answer }: Message): boolean {
+  return actor.run_id !== null || answer != null
+}
+
+export function messagesOutsideThreads(
+  threads: readonly ThreadWithMessages[]
+): Message[] {
+  return threads
+    .flatMap((entry) =>
+      entry.messages.filter(
+        (message) =>
+          message.is_root || (comesFromRun(message) && !staysOnItsBlock(entry))
+      )
+    )
+    .sort(byCreation)
+}
+
+export function repliesOutOfSight({ messages }: ThreadWithMessages): Message[] {
+  return messages.filter(
+    (message) => !message.is_root && !comesFromRun(message)
+  )
+}
+
+export function hasThreadLine(entry: ThreadWithMessages): boolean {
+  return staysOnItsBlock(entry) || repliesOutOfSight(entry).length > 0
 }
 
 const commented = "commented"

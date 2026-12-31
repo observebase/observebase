@@ -1,28 +1,47 @@
 import { useCallback, useEffect, useRef } from "react"
 
 import { useThreadHome } from "@/chat/thread/open-thread"
+import { useThreadChat } from "@/chat/thread/thread-chat"
 import { threadLineOf } from "@/chat/thread/thread-line-element"
 import {
   useThreadListEndsWith,
   useThreadListOf,
 } from "@/chat/thread/thread-list-store"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
-import { openThreadCount, useThreads } from "@/comments/thread-queries"
+import {
+  openThreadCount,
+  useThreads,
+  type ThreadWithMessages,
+} from "@/comments/thread-queries"
 import { rightPanelMin } from "@/components/dock/panel-width"
 import type { SidePanelCard } from "@/dashboards/dock"
 import {
   useDashboardSearch,
   useSetDashboardSearch,
+  type DashboardSearch,
   type SidePanelTab,
 } from "@/dashboards/search"
 import { useFeedKeeper } from "@/lib/feed-place"
 import { withoutKeys } from "@/lib/without-keys"
 
 import { useCurrentChat } from "./activity-store"
-import { useDashboardThread } from "./dashboard-thread"
 
 const dashboardThreads = { kind: "dashboard" } as const
 const besideConversation = { otherPanels: [rightPanelMin] }
+
+function threadInAddress(
+  { open, thread: linked }: DashboardSearch,
+  view: SidePanelCard,
+  threads: readonly ThreadWithMessages[]
+): string | undefined {
+  if (view === "chat") return open
+  if (view !== "discussion") return undefined
+  return (
+    open ??
+    threads.find(({ messages }) => messages.some(({ id }) => id === linked))
+      ?.thread.id
+  )
+}
 
 export type CardConversation = ReturnType<typeof useCardConversation>
 
@@ -36,11 +55,9 @@ export function useCardConversation(
   const chatId = useCurrentChat(dashboardId, search.chat)
   const conversing = view === "chat" || view === "discussion"
   const tab: SidePanelTab = conversing ? view : "activity"
-  const threadId = conversing && !hidden ? search.open : undefined
-  const thread = useDashboardThread(
-    threadId,
-    view === "chat" ? chatId : undefined
-  )
+  const { threads } = useThreads(`dashboard:${dashboardId}`)
+  const threadId = hidden ? undefined : threadInAddress(search, view, threads)
+  const thread = useThreadChat(threadId, view === "chat" ? chatId : undefined)
   const placement = useThreadPlacement(besideConversation)
   const beside = placement.at === "beside"
   const home = useThreadHome()
@@ -51,12 +68,10 @@ export function useCardConversation(
     !hidden &&
     view === "chat" &&
     threadId === undefined
-  const openThreads = openThreadCount(
-    useThreads(`dashboard:${dashboardId}`).threads
-  )
   const closeThread = useCallback(
-    () => setSearch((state) => withoutKeys(state, ["open"])),
-    [setSearch]
+    () =>
+      setSearch((state) => withoutKeys({ ...state, tab }, ["open", "thread"])),
+    [setSearch, tab]
   )
   return {
     chatId,
@@ -73,7 +88,7 @@ export function useCardConversation(
       chatId === undefined
         ? null
         : ({ kind: "chat", chatId, opensIn: dashboardThreads } as const),
-    openThreads,
+    openThreads: openThreadCount(threads),
     closeThread,
     back: {
       label: tab === "chat" ? "Back to chat" : "Back to discussion",

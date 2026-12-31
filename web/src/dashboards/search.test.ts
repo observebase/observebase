@@ -27,6 +27,12 @@ describe("withoutLeftThread", () => {
   ] as const)("after %j keeps %s open", (change, open) => {
     expect(withoutLeftThread(before, { ...before, ...change }).open).toBe(open)
   })
+
+  it("lets go of the thread a link opened", () => {
+    const linked = validateDashboardSearch({ tab: "discussion", thread: "m1" })
+    const left = withoutLeftThread(linked, { ...linked, tab: "activity" })
+    expect(left.thread).toBeUndefined()
+  })
 })
 
 describe("the dashboard address", () => {

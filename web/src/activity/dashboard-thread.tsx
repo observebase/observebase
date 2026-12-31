@@ -1,31 +1,9 @@
 import type { Ref } from "react"
-import { useQuery } from "@tanstack/react-query"
 import { ArrowLeftIcon } from "lucide-react"
 
 import { ThreadSlot } from "@/chat/thread/open-thread"
-import { cardQuery } from "@/comments/thread-link-card"
+import type { useThreadChat } from "@/chat/thread/thread-chat"
 import { Button } from "@/components/ui/button"
-
-export type DashboardThread = {
-  chatId: string | undefined
-  missing: boolean
-}
-
-export function useDashboardThread(
-  threadId: string | undefined,
-  knownChatId: string | undefined
-): DashboardThread {
-  const card = useQuery({
-    ...cardQuery("thread", threadId ?? ""),
-    enabled: threadId !== undefined && knownChatId === undefined,
-  })
-  const chatId =
-    knownChatId ?? card.data?.links.find((link) => link.kind === "chat")?.id
-  return {
-    chatId,
-    missing: chatId === undefined && (card.isError || card.isSuccess),
-  }
-}
 
 export function ThreadInCard({
   thread: { chatId, missing },
@@ -34,7 +12,7 @@ export function ThreadInCard({
   headingId,
   headingRef,
 }: {
-  thread: DashboardThread
+  thread: ReturnType<typeof useThreadChat>
   home: HTMLElement
   back: { label: string; onBack: () => void }
   headingId: string

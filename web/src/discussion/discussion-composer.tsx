@@ -5,18 +5,12 @@ import {
   type RefObject,
 } from "react"
 
-import type {
-  Message,
-  ThreadWithMessages,
-  useThreads,
-} from "@/comments/thread-queries"
+import type { useThreads } from "@/comments/thread-queries"
 import { RoleNote } from "@/components/role-note"
-import type { useCommentAsk } from "@/conversation/comment-ask"
 import { Composer } from "@/conversation/composer"
 import { composerChipSelectClass } from "@/conversation/composer-parts"
 import type { SpotTarget } from "@/conversation/send-plan"
 import type { ComposerModel } from "@/conversation/use-composer"
-import { actorText } from "@/lib/author"
 import { cn } from "@/lib/utils"
 import type { TextField } from "@/message-field/text-field"
 
@@ -44,29 +38,12 @@ export function disabledReasonOf(
   return canWrite ? null : readOnlyText
 }
 
-export function commentThreadOf(
-  posting: ThreadWithMessages | null
-): Parameters<typeof useCommentAsk>[2] {
-  if (posting === null) return null
-  const { id, agent, agent_off } = posting.thread
-  return { id, agent, agentOff: agent_off }
-}
-
-export function spotOf({
-  isReplying,
-  about,
-  anchor,
-  onDashboard,
-}: {
-  isReplying: boolean
-  about: SpotTarget | undefined
-  anchor: string | null
+export function spotOf(
+  anchor: string | null,
   onDashboard: boolean
-}): SpotTarget | undefined {
-  if (!isReplying && about !== undefined) return about
+): SpotTarget | undefined {
   if (anchor === null) return undefined
-  if (!onDashboard) return { blockId: anchor }
-  return isReplying ? undefined : { panelId: anchor }
+  return onDashboard ? { panelId: anchor } : { blockId: anchor }
 }
 
 export function useWantedFocus(
@@ -104,8 +81,6 @@ export function ReadOnlyNote({
 
 export function FeedComposer({
   model,
-  replying,
-  onStopReplying,
   about,
   anchored,
   blocks,
@@ -115,13 +90,11 @@ export function FeedComposer({
   "onlyYou" | "notice" | "disabledReason" | "runShown"
 > & {
   model: ComposerModel
-  replying: Message | null
-  onStopReplying: () => void
   about: ComposerAbout | undefined
   anchored: BlockRef | undefined
   blocks: DiscussionBlocks | undefined
 }) {
-  const label = replying === null ? "Write a comment" : "Reply in this thread"
+  const label = "Write a comment"
   const pageChips =
     about === undefined
       ? []
@@ -142,22 +115,8 @@ export function FeedComposer({
       model={model}
       label={label}
       placeholder={label}
-      context={replying === null ? anchored?.title : undefined}
-      aboutChips={
-        replying === null
-          ? pageChips
-          : [
-              {
-                id: "replying",
-                label: `Replying to ${actorText(replying.actor)}`,
-                removeLabel: "Stop replying",
-                onRemove: () => {
-                  onStopReplying()
-                  model.field.current?.focus()
-                },
-              },
-            ]
-      }
+      context={anchored?.title}
+      aboutChips={pageChips}
       chips={
         blocks?.onAnchorChange === undefined ? undefined : (
           <BlockSelect

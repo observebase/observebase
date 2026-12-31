@@ -221,7 +221,6 @@ export function useReplyToThread(target: string) {
       to?: "agent" | "everyone" | undefined
       clientId?: string
       blockId?: string | null | undefined
-      replyToId?: string | null | undefined
       timeZone?: string | undefined
       context?: ContextInput[] | undefined
       model?: string | undefined
@@ -237,9 +236,6 @@ export function useReplyToThread(target: string) {
               ? {}
               : { client_id: input.clientId }),
             ...(input.blockId == null ? {} : { block_id: input.blockId }),
-            ...(input.replyToId == null
-              ? {}
-              : { reply_to_id: input.replyToId }),
             ...(input.timeZone === undefined
               ? {}
               : { time_zone: input.timeZone }),

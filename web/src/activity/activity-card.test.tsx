@@ -311,7 +311,11 @@ describe("ActivityCard", () => {
       }
       const asked = {
         threads: [
-          fixture(componentSchemas.Thread, { id: "m1", status: "open" }),
+          fixture(componentSchemas.Thread, {
+            id: "m1",
+            status: "open",
+            allowed_actions: ["reply"],
+          }),
         ],
         messages: [
           fixture(componentSchemas.Message, question),
@@ -390,6 +394,40 @@ describe("ActivityCard", () => {
       await waitFor(async () =>
         expect(await screen.findByRole("button", line)).toHaveFocus()
       )
+    })
+
+    it.each(["m1", "m2"])(
+      "opens the thread of the message %s a link names, and closes only the thread",
+      async (linked) => {
+        vi.stubGlobal("innerWidth", 1440)
+        serveThread()
+        const { user, router } = renderCard(`/d/d1?thread=${linked}`, {
+          view: "discussion",
+        })
+        await screen.findByRole("complementary", { name: title })
+        await user.click(screen.getByRole("button", { name: "Close thread" }))
+        await waitFor(() =>
+          expect(router.state.location.search).toEqual({ tab: "discussion" })
+        )
+        expect(screen.queryByRole("complementary", { name: title })).toBeNull()
+      }
+    )
+
+    it("puts the caret in the thread's composer after Reply in thread", async () => {
+      vi.stubGlobal("innerWidth", 1440)
+      serveThread()
+      const { user } = renderCard("/d/d1?tab=discussion", {
+        view: "discussion",
+      })
+      const [reply] = await screen.findAllByRole("button", {
+        name: /^Reply in thread/,
+      })
+      await user.click(reply!)
+      const pane = await screen.findByRole("complementary", { name: title })
+      const field = await within(pane).findByRole("textbox", {
+        name: "Message",
+      })
+      await waitFor(() => expect(field).toHaveFocus())
     })
 
     it("moves into the card and back out with an unsent reply", async () => {

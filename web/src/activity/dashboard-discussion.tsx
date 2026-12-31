@@ -17,7 +17,6 @@ import {
 import { deliveryGate } from "@/conversation/delivery"
 import { DiscussionFeed } from "@/discussion/discussion"
 import type { FeedKeeper } from "@/lib/feed-place"
-import { actorText } from "@/lib/author"
 import { useAgentInfo, useMyRequests } from "@/observebase/queries"
 import { isActive, useRevisions } from "@/revisions/queries"
 import type { TextField } from "@/message-field/text-field"
@@ -162,38 +161,25 @@ export function DashboardDiscussion({
       readOnlyAction={
         <RequestCommentAccess object={{ kind: "dashboard", id: apiId }} />
       }
-      messageActions={(message, { reply, thread }) => {
+      messageActions={(message, thread) => {
         const status =
           !message.is_root || thread === undefined
             ? null
             : threadStatusChange(thread)
-        if (reply === null && status === null) return undefined
+        if (status === null || thread === undefined) return undefined
         return (
-          <>
-            {reply === null ? null : (
-              <EntryAction
-                icon={null}
-                aria-label={`Reply to ${actorText(message.actor)}`}
-                onClick={reply}
-              >
-                Reply
-              </EntryAction>
-            )}
-            {status === null || thread === undefined ? null : (
-              <EntryAction
-                icon={null}
-                aria-disabled={setStatus.isPending || undefined}
-                aria-busy={setStatus.isPending || undefined}
-                onClick={() => {
-                  if (!setStatus.isPending) {
-                    setStatus.mutate({ threadId: thread.id, status })
-                  }
-                }}
-              >
-                {status === "open" ? "Reopen" : "Resolve"}
-              </EntryAction>
-            )}
-          </>
+          <EntryAction
+            icon={null}
+            aria-disabled={setStatus.isPending || undefined}
+            aria-busy={setStatus.isPending || undefined}
+            onClick={() => {
+              if (!setStatus.isPending) {
+                setStatus.mutate({ threadId: thread.id, status })
+              }
+            }}
+          >
+            {status === "open" ? "Reopen" : "Resolve"}
+          </EntryAction>
         )
       }}
     />

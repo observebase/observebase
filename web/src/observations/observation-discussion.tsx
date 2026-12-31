@@ -2,7 +2,6 @@ import { useMemo } from "react"
 import { useQueries, useQuery } from "@tanstack/react-query"
 
 import { RequestCommentAccess } from "@/access/request-comment-access"
-import { EntryAction } from "@/activity/entry-frame"
 import { api } from "@/api/client"
 import { unwrap } from "@/api/errors"
 import { observationKeys } from "@/api/keys"
@@ -20,7 +19,6 @@ import {
 import { AddToPage } from "./add-to-page"
 import type { AskedAbout } from "./asked-about"
 import type { Block, Observation } from "./queries"
-import { actorText } from "@/lib/author"
 
 const changeEventLimit = 100
 const changeEventPages = 5
@@ -193,28 +191,15 @@ export function ObservationDiscussion({
           object={{ kind: "observation", id: observation.id }}
         />
       }
-      messageActions={(message, { reply }) =>
-        reply === null && !canAdd ? undefined : (
-          <>
-            {reply === null ? null : (
-              <EntryAction
-                icon={null}
-                aria-label={`Reply to ${actorText(message.actor)}`}
-                onClick={reply}
-              >
-                Reply
-              </EntryAction>
-            )}
-            {canAdd ? (
-              <AddToPage
-                observationId={observation.id}
-                message={message}
-                canEdit={canEdit}
-                onAdded={onAdded}
-              />
-            ) : null}
-          </>
-        )
+      messageActions={(message) =>
+        canAdd ? (
+          <AddToPage
+            observationId={observation.id}
+            message={message}
+            canEdit={canEdit}
+            onAdded={onAdded}
+          />
+        ) : undefined
       }
     />
   )

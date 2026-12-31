@@ -8,7 +8,12 @@ import type { ThreadWithMessages } from "@/comments/thread-queries"
 import { useNow } from "@/components/relative-time"
 import { waitingWords } from "@/question/question-model"
 
-import { firstReplyLine, type BlockRef } from "./discussion-model"
+import {
+  firstReplyLine,
+  repliesOutOfSight,
+  staysOnItsBlock,
+  type BlockRef,
+} from "./discussion-model"
 import { threadDigest } from "./thread-digest"
 
 type Props = {
@@ -110,31 +115,40 @@ function WordsChip({ quote, onShow }: { quote: string; onShow: () => void }) {
   )
 }
 
-export function BlockThreadLine({
+export function CommentThreadLine({
   entry,
   blocks,
   onShowWords,
   ...rest
 }: Pick<Props, "entry" | "open" | "onOpen" | "onHover"> & {
   blocks: readonly BlockRef[]
-  onShowWords?: (threadId: string) => void
+  onShowWords: ((threadId: string) => void) | undefined
 }) {
-  const quote = entry.thread.anchor?.quote
-  const title =
-    blocks.find((block) => block.id === entry.thread.block_id)?.title ??
-    "a block"
+  const { id, block_id, anchor } = entry.thread
+  const quote = anchor?.quote
+  const block = blocks.find((each) => each.id === block_id)?.title ?? "a block"
+  const standsForThread = staysOnItsBlock(entry)
+  const messages = standsForThread ? entry.messages : repliesOutOfSight(entry)
+  const reply = firstReplyLine([{ ...entry, messages }], id)
   const digest = threadDigest(entry)
+  const works = digest?.state === "working" || digest?.state === "waiting"
   return (
     <>
       {quote === undefined || onShowWords === undefined ? null : (
-        <WordsChip quote={quote} onShow={() => onShowWords(entry.thread.id)} />
+        <WordsChip quote={quote} onShow={() => onShowWords(id)} />
       )}
       <DiscussionThreadLine
         {...rest}
         entry={entry}
-        title={firstReplyLine([entry], entry.thread.id) ?? `Thread on ${title}`}
-        label={`Open the thread on ${title}`}
-        state={digest?.state ?? "idle"}
+        title={reply ?? `Thread on ${block}`}
+        label={
+          standsForThread
+            ? `Open the thread on ${block}`
+            : `Open thread: ${reply}`
+        }
+        state={
+          digest !== null && (standsForThread || works) ? digest.state : "idle"
+        }
         runId={digest?.runId ?? null}
       />
     </>

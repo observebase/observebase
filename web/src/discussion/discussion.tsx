@@ -19,11 +19,7 @@ import {
 import { sentence } from "@/api/errors"
 import { isOwnMessage } from "@/chat/message-model"
 import { threadParticipants } from "@/comments/mentions"
-import {
-  useThreads,
-  type Message,
-  type ThreadWithMessages,
-} from "@/comments/thread-queries"
+import { useThreads, type ThreadWithMessages } from "@/comments/thread-queries"
 import { AuthorStack } from "@/components/author-mark"
 import { ComposerDock } from "@/components/composer-dock"
 import { LoadProblem } from "@/components/load-problem"
@@ -47,7 +43,6 @@ import type { TextField } from "@/message-field/text-field"
 
 import { ChangeRow, PageEditsRow } from "./change-rows"
 import {
-  commentThreadOf,
   disabledReasonOf,
   FeedComposer,
   ReadOnlyNote,
@@ -62,15 +57,13 @@ import {
   type MessageActions,
 } from "./discussion-message"
 import {
+  messagesInOrder,
+  messagesOutsideThreads,
   showsRun,
   type DiscussionChange,
   type DiscussionRow,
 } from "./discussion-model"
-import {
-  useDiscussionRows,
-  useNewMessageNotice,
-  useReplying,
-} from "./use-discussion-rows"
+import { useDiscussionRows, useNewMessageNotice } from "./use-discussion-rows"
 
 type DiscussionFeedProps = {
   target: string
@@ -140,7 +133,7 @@ function UnreadFeed({
 
 type SharedMessageProps = Omit<
   ComponentProps<typeof DiscussionMessage>,
-  "message" | "verb" | "home" | "onReply"
+  "message" | "verb" | "home"
 >
 
 function FeedRows({
@@ -148,14 +141,12 @@ function FeedRows({
   rows,
   threads,
   shared,
-  onReply,
   onSelectChange,
 }: {
   listRef: RefObject<HTMLOListElement | null>
   rows: readonly DiscussionRow[]
   threads: readonly ThreadWithMessages[]
   shared: SharedMessageProps
-  onReply: (message: Message) => void
   onSelectChange: ((subjectId: string) => void) | undefined
 }) {
   const today = useToday()
@@ -181,7 +172,6 @@ function FeedRows({
               home={threads.find(
                 (item) => item.thread.id === message.thread_id
               )}
-              onReply={() => onReply(message)}
             />
           )
         }
@@ -291,23 +281,25 @@ export function DiscussionFeed({
 }: DiscussionFeedProps) {
   const { principal } = useRouteContext({ from: "/_authed" })
   const query = useThreads(target)
-  const { threads, isPending, isError } = query
+  const { threads, isPending, isError, canComment: canWrite } = query
   const isLoaded = !isPending && !isError
   const subject = subjectOf(target)
   const onDashboard = subject?.kind === "dashboard"
-  const { replying, setReplyingTo, messages, posting, canWrite } = useReplying(
-    query,
-    onDashboard ? focusedThreadId : undefined
-  )
+  const messages = useMemo(() => messagesInOrder(threads), [threads])
   const users = useMemo(
     () => threadParticipants(messages.map((message) => message.actor)),
     [messages]
   )
+  const opensThreads =
+    blocks?.thread !== undefined || onOpenThread !== undefined
+  const feed = useMemo(
+    () => (opensThreads ? messagesOutsideThreads(threads) : messages),
+    [opensThreads, threads, messages]
+  )
   const rows = useDiscussionRows({
-    messages,
+    messages: feed,
     threads,
     changes: changes?.entries,
-    openBlockThreads: blocks?.thread !== undefined,
     focusedThreadId,
   })
   const { entries, shown } = rows
@@ -318,32 +310,22 @@ export function DiscussionFeed({
     `${shown.length}:${shown.at(-1)?.key ?? ""}`,
     list,
     place,
-    messages.findLast((message) => isOwnMessage(message.actor, principal.id))
-      ?.id
+    feed.findLast((message) => isOwnMessage(message.actor, principal.id))?.id
   )
   const announcement = useNewMessageNotice(messages, isLoaded, principal.id)
 
   const gateInput = { ...ungated, ...gate, canComment: canWrite }
-  const ask = useCommentAsk(subject, gateInput, commentThreadOf(posting))
+  const ask = useCommentAsk(subject, gateInput)
   const model = useComposer({
     ask,
     subject,
-    place: threadPlace(posting?.thread.id ?? null, posting?.thread),
-    target: spotOf({
-      isReplying: replying !== null,
-      about: about?.target,
-      anchor,
-      onDashboard,
-    }),
+    place: threadPlace(null),
+    target: about?.target ?? spotOf(anchor, onDashboard),
     gate: gateInput,
     users,
-    replyToId: replying?.id,
     ...(draft === undefined ? {} : { draft }),
     runningRequestId,
-    onSent: () => {
-      setReplyingTo(null)
-      if (replying === null) about?.onRemove()
-    },
+    onSent: () => about?.onRemove(),
   })
   const { field } = model
   useLoadedRichField()
@@ -376,7 +358,6 @@ export function DiscussionFeed({
               onOpenThread,
               messageActions,
             }}
-            onReply={setReplyingTo}
             onSelectChange={changes?.onSelect}
           />
         )}
@@ -387,11 +368,9 @@ export function DiscussionFeed({
         ) : (
           <FeedComposer
             model={model}
-            replying={replying}
-            onStopReplying={() => setReplyingTo(null)}
             about={about}
             anchored={anchored}
-            blocks={onDashboard && replying !== null ? undefined : blocks}
+            blocks={blocks}
             onlyYou={onlyYou}
             notice={notice}
             disabledReason={disabledReason}

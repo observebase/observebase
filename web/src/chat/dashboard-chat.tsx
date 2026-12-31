@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react"
+import { useEffect, useId, useRef, useState, type RefObject } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { LockIcon, PlusIcon } from "lucide-react"
+import { HistoryIcon, LockIcon, PlusIcon } from "lucide-react"
 
 import { LoadProblem } from "@/components/load-problem"
 import { RoleNote } from "@/components/role-note"
@@ -22,6 +22,7 @@ import {
   type ObservebaseRequest,
 } from "@/observebase/queries"
 
+import { HistoryList } from "./chat-history"
 import {
   aboutLabel,
   chatToAutoOpen,
@@ -74,6 +75,17 @@ export function useLatestDashboardChat(
   return useDashboardChats(dashboardId).latestId
 }
 
+function useHistoryList(chatId: string | undefined, panel: ChatPanel | null) {
+  const [listedOver, setListedOver] = useState<string>()
+  const shown = `${chatId ?? newChatId}|${panel?.id ?? ""}`
+  const listing = listedOver === shown
+  return {
+    listing,
+    toggleList: () => setListedOver(listing ? undefined : shown),
+    closeList: () => setListedOver(undefined),
+  }
+}
+
 export function DashboardChat({
   dashboardId,
   dashboardTitle,
@@ -88,6 +100,8 @@ export function DashboardChat({
   const mayAsk = useMayAsk(dashboardId)
   const [draft, setDraft] = useState("")
   const [startedId, setStartedId] = useState<string>()
+  const historyButton = useRef<HTMLButtonElement>(null)
+  const historyId = useId()
   const drafting = draft.trim() !== ""
   const { latestId, query } = useDashboardChats(dashboardId)
   const openId = fresh ? undefined : (chatId ?? latestId)
@@ -109,37 +123,46 @@ export function DashboardChat({
     const place: Place = { kind: "chat", chatId: startedId }
     holdUnsentText(place, placeKey(place), draft)
   }, [startedId, draft])
-  const readers =
-    open.data === undefined ? "Only you" : readersLabel(open.data.chat)
+  function startNew() {
+    setDraft("")
+    setStartedId(undefined)
+    onOpenChat(newChatId)
+  }
+  const { listing, toggleList, closeList } = useHistoryList(openId, panel)
   const unlisted = query.data === undefined && chatId === undefined
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-none items-center gap-2 px-4 pt-1 pb-1">
-        <span className="inline-flex flex-none items-center gap-1 text-xs text-muted-foreground">
-          <LockIcon aria-hidden="true" className="size-3" />
-          {readers}
-        </span>
-        <span className="ml-auto" />
-        {openId === undefined || startsChat ? null : (
-          <ChatThreadsButton chatId={openId} />
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="flex-none"
-          disabled={openId === undefined}
-          onClick={() => {
-            setDraft("")
-            setStartedId(undefined)
-            onOpenChat(newChatId)
+      <ChatBar
+        chat={open.data?.chat}
+        threadsOf={startsChat ? undefined : openId}
+        mayStart={openId !== undefined}
+        onNew={() => {
+          closeList()
+          startNew()
+        }}
+        historyButton={historyButton}
+        history={{
+          panelId: historyId,
+          open: listing,
+          any: latestId !== undefined,
+          onToggle: toggleList,
+        }}
+      />
+      {listing ? (
+        <DashboardHistory
+          id={historyId}
+          dashboardId={dashboardId}
+          currentChatId={openId}
+          button={historyButton}
+          onOpenChat={(id) => {
+            closeList()
+            onOpenChat(id)
           }}
-        >
-          <PlusIcon aria-hidden="true" />
-          New chat
-        </Button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col px-4 pt-3">
+          onLeaveChat={startNew}
+        />
+      ) : null}
+      <div hidden={listing} className="flex min-h-0 flex-1 flex-col px-4 pt-3">
         {unlisted ? (
           <UnlistedChats query={query} />
         ) : openId === undefined && !mayAsk ? (
@@ -164,13 +187,105 @@ export function DashboardChat({
             dashboardId={dashboardId}
             mayAsk={mayAsk}
             justStarted={openId === startedId}
-            hidden={hidden}
+            hidden={hidden || listing}
             panel={panel}
             openThreadId={openThreadId}
             place={place}
           />
         )}
       </div>
+    </div>
+  )
+}
+
+function DashboardHistory({
+  id,
+  dashboardId,
+  currentChatId,
+  button,
+  onOpenChat,
+  onLeaveChat,
+}: {
+  id: string
+  dashboardId: string
+  currentChatId: string | undefined
+  button: RefObject<HTMLButtonElement | null>
+  onOpenChat: (chatId: string) => void
+  onLeaveChat: () => void
+}) {
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4">
+      <HistoryList
+        panelId={id}
+        heading={button}
+        currentChatId={currentChatId}
+        dashboard={{
+          id: dashboardId,
+          onOpenChat: (chatId) => {
+            button.current?.focus()
+            onOpenChat(chatId)
+          },
+          onLeaveChat,
+        }}
+      />
+    </div>
+  )
+}
+
+function ChatBar({
+  chat,
+  threadsOf,
+  mayStart,
+  onNew,
+  historyButton,
+  history,
+}: {
+  chat: Chat | undefined
+  threadsOf: string | undefined
+  mayStart: boolean
+  onNew: () => void
+  historyButton: RefObject<HTMLButtonElement | null>
+  history: {
+    panelId: string
+    open: boolean
+    any: boolean
+    onToggle: () => void
+  }
+}) {
+  return (
+    <div className="flex flex-none items-center gap-2 px-4 pt-1 pb-1">
+      <span className="inline-flex flex-none items-center gap-1 text-xs text-muted-foreground">
+        <LockIcon aria-hidden="true" className="size-3" />
+        {chat === undefined ? "Only you" : readersLabel(chat)}
+      </span>
+      <span className="ml-auto" />
+      {threadsOf === undefined ? null : (
+        <ChatThreadsButton chatId={threadsOf} />
+      )}
+      {history.any || history.open ? (
+        <Button
+          ref={historyButton}
+          variant="ghost"
+          size="sm"
+          className="flex-none"
+          aria-expanded={history.open}
+          aria-controls={history.panelId}
+          onClick={history.onToggle}
+        >
+          <HistoryIcon aria-hidden="true" />
+          History
+        </Button>
+      ) : null}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="flex-none"
+        disabled={!mayStart}
+        onClick={onNew}
+      >
+        <PlusIcon aria-hidden="true" />
+        New chat
+      </Button>
     </div>
   )
 }

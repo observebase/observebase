@@ -90,6 +90,7 @@ export function ChatRowMenu({
   current,
   onRename,
   afterDelete,
+  onLeave,
   className,
 }: {
   request: ChatRef
@@ -98,6 +99,7 @@ export function ChatRowMenu({
   current: boolean
   onRename: () => void
   afterDelete: RefObject<HTMLElement | null>
+  onLeave?: (() => void) | undefined
   className?: string
 }) {
   const navigate = useNavigate()
@@ -180,7 +182,9 @@ export function ChatRowMenu({
     }
     setConfirming(false)
     afterDelete.current?.focus({ preventScroll: true })
-    if (current) void navigate({ to: "/ask" })
+    if (!current) return
+    if (onLeave === undefined) void navigate({ to: "/ask" })
+    else onLeave()
   }
 
   return (

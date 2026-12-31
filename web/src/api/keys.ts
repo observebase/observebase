@@ -132,6 +132,7 @@ export type ChatsFilters = {
   visibility?: "private" | "shared"
   scope?: "all"
   archived?: true
+  startedAtHome?: true
 }
 
 export const chatKeys = {

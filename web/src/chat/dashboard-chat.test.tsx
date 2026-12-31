@@ -105,6 +105,71 @@ describe("DashboardChat", () => {
     expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled()
   })
 
+  it("reaches older chats from History, in the panel, and keeps an unsent text", async () => {
+    const api = serve([
+      chat({ id: "c1" }),
+      chat({ id: "c2", title: "Older question" }),
+    ])
+    const onOpenChat = vi.fn()
+    const { user } = await renderChat(onOpenChat)
+    await screen.findByText("Why is it slow?")
+    await user.type(screen.getByRole("textbox"), "not sent yet")
+    const history = screen.getByRole("button", { name: "History" })
+    await user.click(history)
+    expect(history).toHaveAttribute("aria-expanded", "true")
+    const older = await screen.findByRole("button", { name: /^Older question/ })
+    expect(screen.queryByRole("button", { name: "Save prompt" })).toBeNull()
+    expect(
+      api.requests
+        .filter((sent) => sent.path === "/chats")
+        .map((sent) => Object.fromEntries(sent.search))
+    ).toContainEqual({
+      dashboard_id: "d1",
+      visibility: "private",
+      limit: "20",
+      offset: "0",
+    })
+    await user.click(older)
+    expect(onOpenChat).toHaveBeenCalledWith("c2")
+    expect(history).toHaveAttribute("aria-expanded", "false")
+    expect(history).toHaveFocus()
+    expect(screen.getByRole("textbox")).toHaveTextContent("not sent yet")
+  })
+
+  it.each([
+    ["another chat", { chatId: "c2" }],
+    [
+      "a panel to ask about",
+      { panel: { id: "p1", title: "Errors", onRemove: vi.fn() } },
+    ],
+  ])("closes History when the page opens %s", async (_, opened) => {
+    serve([chat({ id: "c1" }), chat({ id: "c2", title: "Older question" })])
+    function Page() {
+      const [elsewhere, setElsewhere] = useState(false)
+      return (
+        <>
+          <button onClick={() => setElsewhere(true)}>Open elsewhere</button>
+          <DashboardChat
+            dashboardId="d1"
+            dashboardTitle="Checkout"
+            chatId="c1"
+            onOpenChat={vi.fn()}
+            {...(elsewhere ? opened : {})}
+          />
+        </>
+      )
+    }
+    const { user } = await renderSignedIn(<Page />)
+    const history = await screen.findByRole("button", { name: "History" })
+    await user.click(history)
+    expect(history).toHaveAttribute("aria-expanded", "true")
+    await user.click(screen.getByRole("button", { name: "Open elsewhere" }))
+    expect(
+      await screen.findByRole("button", { name: "History" })
+    ).toHaveAttribute("aria-expanded", "false")
+    expect(await screen.findByRole("textbox")).toBeVisible()
+  })
+
   it("names the owner when a Superuser reads someone's chat", async () => {
     serve([chat({ id: "c1", read_only: true })])
     await renderChat()

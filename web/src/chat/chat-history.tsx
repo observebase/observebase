@@ -112,14 +112,22 @@ function useSearchText(): [string, (text: string) => void, string | undefined] {
   return [text, setText, q]
 }
 
-function HistoryList({
+type HistoryOfDashboard = {
+  id: string
+  onOpenChat: (chatId: string) => void
+  onLeaveChat: () => void
+}
+
+export function HistoryList({
   panelId,
   heading,
   currentChatId,
+  dashboard,
 }: {
   panelId: string
-  heading: RefObject<HTMLHeadingElement | null>
+  heading: RefObject<HTMLElement | null>
   currentChatId?: string | undefined
+  dashboard?: HistoryOfDashboard | undefined
 }) {
   const [text, setText, q] = useSearchText()
   return (
@@ -136,6 +144,7 @@ function HistoryList({
         q={q}
         heading={heading}
         currentChatId={currentChatId}
+        dashboard={dashboard}
       />
     </div>
   )
@@ -145,13 +154,23 @@ function HistoryResults({
   q,
   heading,
   currentChatId,
+  dashboard,
 }: {
   q: string | undefined
-  heading: RefObject<HTMLHeadingElement | null>
+  heading: RefObject<HTMLElement | null>
   currentChatId?: string | undefined
+  dashboard?: HistoryOfDashboard | undefined
 }) {
   const groupIdPrefix = useId()
-  const { chats, query } = useChatFeed(q === undefined ? {} : { q }, pageSize)
+  const { chats, query } = useChatFeed(
+    {
+      ...(q === undefined ? {} : { q }),
+      ...(dashboard === undefined
+        ? { startedAtHome: true }
+        : { dashboardId: dashboard.id, visibility: "private" }),
+    },
+    pageSize
+  )
   const loadMoreFailed = query.isFetchNextPageError
   const loadMoreErrorId = useId()
   const rows = useRef<HTMLDivElement>(null)
@@ -224,9 +243,7 @@ function HistoryResults({
   if (chats.length === 0) {
     return (
       <p className="text-13 text-muted-foreground">
-        {q === undefined
-          ? "No chats yet. Ask a question or for a dashboard to start one."
-          : `No chats match "${q}".`}
+        {q === undefined ? noChatsText(dashboard) : `No chats match "${q}".`}
       </p>
     )
   }
@@ -242,7 +259,9 @@ function HistoryResults({
                 id={headingId}
                 className="px-0.5 pb-1 text-xs font-medium text-muted-foreground"
               >
-                {group.label}
+                {dashboard === undefined || group.key === "pinned"
+                  ? group.label
+                  : "Your chats"}
               </h3>
               <ul className="-mx-2 flex flex-col">
                 {group.chats.map((chat) => (
@@ -251,6 +270,7 @@ function HistoryResults({
                     chat={chat}
                     current={chat.id === currentChatId}
                     heading={heading}
+                    dashboard={dashboard}
                   />
                 ))}
               </ul>
@@ -287,6 +307,12 @@ function HistoryResults({
   )
 }
 
+function noChatsText(dashboard: HistoryOfDashboard | undefined): string {
+  return dashboard === undefined
+    ? "No chats yet. Ask a question or for a dashboard to start one."
+    : "No chats about this dashboard yet."
+}
+
 const rowActionClass =
   "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
 
@@ -294,17 +320,22 @@ function HistoryRow({
   chat,
   current,
   heading,
+  dashboard,
 }: {
   chat: Chat
   current: boolean
-  heading: RefObject<HTMLHeadingElement | null>
+  dashboard: HistoryOfDashboard | undefined
+  heading: RefObject<HTMLElement | null>
 }) {
   const navigate = useNavigate()
   const { principal } = useRouteContext({ from: "/_authed" })
   const openPanel = usePromptPanel((state) => state.openPanel)
   const [renaming, setRenaming] = useState(false)
   const titleId = `history-title-${chat.id}`
-  const prompt = canSavePrompts(principal) ? promptToSave(chat) : null
+  const prompt =
+    dashboard === undefined && canSavePrompts(principal)
+      ? promptToSave(chat)
+      : null
 
   if (renaming) {
     return (
@@ -325,12 +356,18 @@ function HistoryRow({
           "flex min-w-0 flex-1 flex-col gap-1 rounded-control px-2 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-muted",
           prompt === null ? "pr-9" : "pr-16"
         )}
-        onClick={() => void navigate(chatLink(chat.id))}
+        onClick={() => {
+          if (dashboard === undefined) void navigate(chatLink(chat.id))
+          else dashboard.onOpenChat(chat.id)
+        }}
       >
         <span id={titleId} className="line-clamp-2 text-13 wrap-anywhere">
           {chat.title}
         </span>
-        <HistoryMeta chat={chat} />
+        <HistoryMeta
+          chat={chat}
+          dashboardTitle={dashboard === undefined ? chat.dashboard_title : null}
+        />
       </button>
       <div className="absolute top-2 right-0 flex items-center">
         {prompt === null ? null : (
@@ -357,6 +394,7 @@ function HistoryRow({
           current={current}
           onRename={() => setRenaming(true)}
           afterDelete={heading}
+          onLeave={dashboard?.onLeaveChat}
           className={rowActionClass}
         />
       </div>
@@ -364,7 +402,13 @@ function HistoryRow({
   )
 }
 
-function HistoryMeta({ chat }: { chat: Chat }) {
+function HistoryMeta({
+  chat,
+  dashboardTitle,
+}: {
+  chat: Chat
+  dashboardTitle: string | null
+}) {
   const state =
     chat.last_turn === null ? null : chatStatus(chat.last_turn.state)
   return (
@@ -372,8 +416,8 @@ function HistoryMeta({ chat }: { chat: Chat }) {
       {state === null ? null : (
         <StatusLabel tone={state.tone}>{state.word}</StatusLabel>
       )}
-      {chat.dashboard_title !== null ? (
-        <span className="max-w-[200px] truncate">{chat.dashboard_title}</span>
+      {dashboardTitle !== null ? (
+        <span className="max-w-[200px] truncate">{dashboardTitle}</span>
       ) : null}
       <RelativeTime iso={chat.last_turn_at} />
     </span>

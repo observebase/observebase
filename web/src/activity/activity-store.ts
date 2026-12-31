@@ -204,7 +204,8 @@ export function unusableChat(
     return error.status === 403 || error.status === 404
   }
   return (
-    chat !== undefined && (chat.read_only || chat.dashboard_id !== dashboardId)
+    chat !== undefined &&
+    (chat.read_only || chat.archived || chat.dashboard_id !== dashboardId)
   )
 }
 

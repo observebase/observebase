@@ -73,6 +73,9 @@ function fetchChats(
             : { visibility: filters.visibility }),
           ...(filters.scope === undefined ? {} : { scope: filters.scope }),
           ...(filters.archived === undefined ? {} : { archived: true }),
+          ...(filters.startedAtHome === undefined
+            ? {}
+            : { started_at_home: true }),
           limit,
           offset,
         },

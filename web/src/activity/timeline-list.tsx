@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react"
 
+import { FeedSeparator } from "@/components/feed-separator"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { couldNotLoad } from "@/lib/copy"
@@ -127,12 +128,8 @@ export function useToday(): number {
 
 export function DayBreakRow({ label }: { label: string }) {
   return (
-    <li
-      data-day
-      className="flex items-center gap-2 pt-3 pb-1 text-xs text-muted-foreground"
-    >
-      {label}
-      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+    <li data-day>
+      <FeedSeparator label={label} />
     </li>
   )
 }

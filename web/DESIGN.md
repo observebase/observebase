@@ -756,7 +756,7 @@ Emphasis uses a stronger border: a selected panel or the active composer takes a
 | `tile`    | 11px  | `rounded-tile`    | Observer mark tile                                                        |
 | `item`    | 11px  | `rounded-item`    | Items inside a popup: the card radius less its border and padding         |
 | `md`      | 16px  | `rounded-card`    | Cards, panels, composers, menus, dialogs                                  |
-| `full`    | round | `rounded-full`    | User and agent avatars, counts, switches, status dots                     |
+| `full`    | round | `rounded-full`    | User and agent avatars, counts, switches, status dots, feed separators    |
 
 Every corner but `full` is a squircle: continuous curvature (`corner-shape: squircle`), so the curve starts gently instead of meeting the edge at a point.
 `src/index.css` applies it to every element with a `rounded-*` class except `rounded-full`, so a component takes it from its radius class and never sets it by hand.
@@ -850,6 +850,7 @@ No shadows, no bounce.
   - A destructive item takes `text-destructive` and a soft destructive fill.
   - Motion is a fade plus a scale from 0.96, on opacity and transform only, under `motion-safe:`.
 - **Selects.** A select is never an empty box. `SelectValue` shows its `placeholder`, which names the choice ("Choose a datasource") and defaults to "Select an option", or the absent label when none is a valid answer. A choice whose missing value means a real default shows that option (Graph style shows Area). The trigger truncates a long label with an ellipsis, and a trigger that shares a row with another shrinks (`min-w-0`) while the other sizes to its content. The popup is at least as wide as the trigger and grows to its longest option, up to 32rem; an option that is still cut gets a title with its full text.
+- **Feed separators.** A new day in a chat, a discussion or the activity list, and the start of a thread's replies, is one component, `FeedSeparator` (`src/components/feed-separator.tsx`): a small outlined pill in the middle of a line.
 - **Empty states.** One component, `EmptyState` (`src/components/empty-state.tsx`): a 13px medium title, a muted paragraph of at most 44ch, an optional action and an optional docs link, centred. Inside a page with no card of its own it takes `framed` for the card border. A time range in a sentence goes through `rangePhrase`, which carries its own preposition ("in the last hour", "so far today", "yesterday"), so write "No lines {phrase}." and never put "in" before it. A filter that is the only thing set (a state tab) never says "match these filters" and never offers Clear filters; it names what is empty ("No resolved observations yet.").
 - **Bulk actions.** The bar for a selection replaces the list summary in the filter row, so choosing a row never moves the rows below it.
 - **Settings rows.** Every row is at least 44px, so a copy button or a pill does not change the rhythm of a card. A row whose value is a block of content top-aligns its label (`block`). A settings card never shrinks inside a scrolling sheet, and a section description is capped at 600px so a two-button action stays beside it.
@@ -895,7 +896,7 @@ Don't:
 
 - Don't use a series colour for anything that is not data, or the accent for data.
 - Don't use shadows, gradients, blur or coloured left-border callouts.
-- Don't use pills for buttons or tags. Round is for users and counts.
+- Don't use pills for buttons or tags. Round is for users, counts and feed separators.
 - Don't use emoji, uppercase labels or more than two weights in one line.
 - Don't tint agents with user colours, or draw any author as a square.
 - Don't invent a fourth button type or a new corner size.

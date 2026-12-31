@@ -8,6 +8,7 @@ import { loadProblemText } from "@/api/errors"
 import { chatKeys } from "@/api/keys"
 import { ComposerDock } from "@/components/composer-dock"
 import { rightPanelMin } from "@/components/dock/panel-width"
+import { FeedSeparator } from "@/components/feed-separator"
 import { LoadProblem } from "@/components/load-problem"
 import { ScrollPane } from "@/components/scroll-pane"
 import { Button } from "@/components/ui/button"
@@ -53,20 +54,6 @@ function MessagesSkeleton() {
     <div aria-busy="true" className="flex flex-col gap-4 pt-4">
       <Skeleton className="h-11 w-2/3" />
       <Skeleton className="h-32 w-full rounded-card" />
-    </div>
-  )
-}
-
-function DayRow({ label }: { label: string }) {
-  return (
-    <div
-      role="separator"
-      aria-label={label}
-      className="mt-4 mb-1.5 flex items-center gap-3 text-xs text-muted-foreground"
-    >
-      <span aria-hidden="true" className="h-px flex-1 bg-border" />
-      {label}
-      <span aria-hidden="true" className="h-px flex-1 bg-border" />
     </div>
   )
 }
@@ -398,7 +385,7 @@ export function ConversationBody({
             >
               {rows.map((row) => {
                 if (row.kind === "day") {
-                  return <DayRow key={row.key} label={row.label} />
+                  return <FeedSeparator key={row.key} label={row.label} />
                 }
                 if (row.kind === "quiet") {
                   const runs = row.rows.flatMap((each) =>

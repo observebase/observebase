@@ -25,6 +25,7 @@ import {
   type ThreadWithMessages,
 } from "@/comments/thread-queries"
 import { AuthorStack } from "@/components/author-mark"
+import { ComposerDock } from "@/components/composer-dock"
 import { LoadProblem } from "@/components/load-problem"
 import { ScrollPane } from "@/components/scroll-pane"
 import { Button } from "@/components/ui/button"
@@ -380,7 +381,7 @@ export function DiscussionFeed({
           />
         )}
       </ScrollPane>
-      <div className="border-t px-4 pt-3 pb-4">
+      <ComposerDock inPane>
         {isLoaded && !canWrite && readOnlyAction !== undefined ? (
           <ReadOnlyNote notice={notice} action={readOnlyAction} />
         ) : (
@@ -399,7 +400,7 @@ export function DiscussionFeed({
             }
           />
         )}
-      </div>
+      </ComposerDock>
       <p role="status" className="sr-only">
         {liveRegionText(announcement.text, announcement.count)}
       </p>

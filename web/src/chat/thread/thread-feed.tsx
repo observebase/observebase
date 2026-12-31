@@ -8,6 +8,7 @@ import { MessageReactions, ReactButton } from "@/comments/message-reactions"
 import { MessageText } from "@/comments/message-text"
 import { AuthorMark } from "@/components/author-mark"
 import { BylineName } from "@/components/byline-name"
+import { FeedSeparator } from "@/components/feed-separator"
 import { LoadProblem } from "@/components/load-problem"
 import {
   actingLine,
@@ -62,20 +63,6 @@ import {
   type ThreadReply,
   type ThreadState,
 } from "./use-thread"
-
-function Separator({ label }: { label: string }) {
-  return (
-    <div
-      role="separator"
-      aria-label={label}
-      className="mt-4 mb-1.5 flex items-center gap-3 text-xs text-muted-foreground"
-    >
-      <span aria-hidden="true" className="h-px flex-1 bg-border" />
-      {label}
-      <span aria-hidden="true" className="h-px flex-1 bg-border" />
-    </div>
-  )
-}
 
 type ReactedMessage = Pick<ThreadReply, "id" | "reactions">
 
@@ -333,7 +320,9 @@ function PostedReply({
 
 function ReplyCount({ count }: { count: number }) {
   if (count === 0) return null
-  return <Separator label={`${count} ${count === 1 ? "reply" : "replies"}`} />
+  return (
+    <FeedSeparator label={`${count} ${count === 1 ? "reply" : "replies"}`} />
+  )
 }
 
 function ownWorkingRun(

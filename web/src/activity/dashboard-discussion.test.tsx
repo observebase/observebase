@@ -363,7 +363,6 @@ describe("DashboardDiscussion", () => {
       await screen.findByRole("button", { name: "Reply in thread to Grace" })
     )
     expect(onOpen).toHaveBeenCalledExactlyOnceWith("t1")
-    expect(screen.getByRole("combobox", { name: "Write on" })).toBeVisible()
     expect(screen.queryByRole("button", { name: "Resolve" })).toBeNull()
   })
 

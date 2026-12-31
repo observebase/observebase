@@ -51,7 +51,6 @@ type incident struct {
 	summary string
 	entries []TimelineEntry
 	finding *dbsqlc.Answer
-	todo    []FollowUp
 }
 
 func (s *Service) DraftPostmortem(ctx context.Context, by auth.Principal, id pgtype.UUID) ([]Block, error) {
@@ -121,8 +120,7 @@ func readIncident(ctx context.Context, q *dbsqlc.Queries, row dbsqlc.Observation
 		out.entries = append(out.entries, e)
 	}
 	slices.Reverse(out.entries)
-	out.todo, err = followUpsOf(ctx, q, row.ID)
-	return out, err
+	return out, nil
 }
 
 func (in incident) postmortem() []string {
@@ -132,21 +130,12 @@ func (in incident) postmortem() []string {
 		section("## Timeline", in.course(), "Nothing is recorded yet."),
 		section("## Root cause", in.cause(), "Say what caused it, and link the evidence."),
 		section("## What helped and what slowed us down", nil, "Say what made it quick to find and fix, and what got in the way."),
-		section("## Follow-ups", in.next(), "List what to do next, each with a user or user group who owns it."),
 	}
 }
 
 func section(heading string, lines []string, prompt string) string {
 	if len(lines) == 0 {
 		lines = []string{"_" + prompt + "_"}
-	}
-	size := 0
-	for i, line := range lines {
-		size += utf8.RuneCountInString(line) + 1
-		if size > MaxTextRunes-100 {
-			lines = append(lines[:i:i], "", fmt.Sprintf("_Left out for length: %d of %d lines._", len(lines)-i, len(lines)))
-			break
-		}
 	}
 	return heading + "\n\n" + strings.Join(lines, "\n")
 }
@@ -216,26 +205,6 @@ func (in incident) cause() []string {
 	}
 	if in.finding.RootCauseComponent.String != "" {
 		out = append(out, "- Component: "+plain(in.finding.RootCauseComponent.String))
-	}
-	return out
-}
-
-func (in incident) next() []string {
-	var out []string
-	for _, f := range in.todo {
-		line := "- " + plain(f.Title)
-		if f.Owner != nil {
-			line += ". Owner: " + plain(f.Owner.Name)
-		}
-		if f.DoneAt != nil {
-			line += ". Done: " + clock(*f.DoneAt)
-		}
-		out = append(out, line)
-	}
-	if in.finding != nil {
-		for _, step := range in.finding.NextSteps {
-			out = append(out, "- Suggested by the latest finding: "+plain(step))
-		}
 	}
 	return out
 }

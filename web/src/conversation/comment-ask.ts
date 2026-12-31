@@ -96,9 +96,10 @@ export function shownAsk(
   if (agentMentionsIn(typed) === 0) return ask
   return {
     ...ask,
+    state: "ready",
+    shown: false,
+    waiting: false,
     ticked: true,
-    tickable: false,
-    current: null,
   }
 }
 

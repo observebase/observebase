@@ -21,9 +21,7 @@ export function CommentContext({ text }: { text: string }) {
 }
 
 function askLabel({ current }: CommentAsk): string {
-  return current === null || current.kind === "builtin"
-    ? "Ask"
-    : `Ask ${current.name}`
+  return `Send to ${current?.name ?? "agent"}`
 }
 
 function AskControl({ ask }: { ask: CommentAsk }) {

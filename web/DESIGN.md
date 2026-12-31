@@ -808,7 +808,7 @@ No shadows, no bounce.
   - It carries the shared tooltip with its label. Its size follows the row it sits in: 32px beside page actions, 28px in a card or a panel, 24px in dense rows.
   - Where a label collapses to an icon the button becomes a 32px square like its neighbours and loses its border and fill the same way.
   - A copy button swaps its icon for a check with a short fade and scale. Only the send button keeps an accent fill, through `variant="default"`.
-- **Composer.** One composer everywhere. Plain text is a comment, typing @ picks a user or an agent, and naming an agent starts a run. No button opens that list. It always sends with `send-button`, a 28px square accent button with an arrow. When replying, the quoted message sits above the text.
+- **Composer.** One composer everywhere. Plain text is a comment, typing @ picks a user or an agent, and naming an agent starts a run. No button opens that list. While the text names no agent, a checkbox offers to send it to the agent that would answer ("Send to Observer"); once it names one, the checkbox is gone. It always sends with `send-button`, a 28px square accent button with an arrow. When replying, the quoted message sits above the text.
   - Every box for writing a message or comment is a `MessageField`: it shows Markdown formatted while the user types and hides the marks until the caret is inside them.
   - Every full page with a composer at the bottom (Home, a chat, an agent's page, empty Agent Studio) mounts it in `ComposerDock`: an 820px centred column, 20px from the bottom, so moving between these pages never moves it.
   - Chips, and the selects in the chip row, are all 24px high.

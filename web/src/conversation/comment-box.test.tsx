@@ -136,14 +136,16 @@ function field() {
 }
 
 describe("the comment box", () => {
-  it("asks Observer when Ask is ticked", async () => {
+  it("asks Observer when Send to Observer is ticked", async () => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
     await user.click(tick)
     await user.type(field(), "Why the dip?")
-    await user.click(screen.getByRole("button", { name: "Ask" }))
+    await user.click(screen.getByRole("button", { name: "Send" }))
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     expect(api.calls("POST", "/threads")[0]?.body).toMatchObject({
       body: "Why the dip? @observer",
@@ -162,7 +164,9 @@ describe("the comment box", () => {
     )
     serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     await user.click(field())
     await user.keyboard("{ArrowUp}")
     expect(field()).toHaveValue("Nice panel")
@@ -177,7 +181,9 @@ describe("the comment box", () => {
   it("records an asked comment in the prompts and a plain one in the comments", async () => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     await user.type(field(), "Keeping this{Enter}")
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     await user.click(tick)
@@ -191,22 +197,24 @@ describe("the comment box", () => {
     ).toEqual(["Why the dip?"])
   })
 
-  it("shows Ask ticked while the text names an agent", async () => {
+  it("hides the checkbox while the text names an agent", async () => {
     serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     await user.type(field(), "@observer is this the cause")
-    expect(tick).toBeChecked()
-    expect(tick).toHaveAttribute("aria-disabled", "true")
+    expect(screen.queryByRole("checkbox")).toBeNull()
+    expect(screen.getByRole("button", { name: "Send" })).toBeVisible()
     await user.clear(field())
-    expect(tick).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
   })
 
-  it("posts a plain comment when Ask is unticked", async () => {
+  it("posts a plain comment when Send to Observer is unticked", async () => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
     expect(
-      await screen.findByRole("checkbox", { name: "Ask" })
+      await screen.findByRole("checkbox", { name: "Send to Observer" })
     ).not.toBeChecked()
     await user.type(field(), "Keeping this panel")
     await user.click(screen.getByRole("button", { name: "Comment" }))
@@ -233,7 +241,9 @@ describe("the comment box", () => {
         }}
       />
     )
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     await waitFor(() => expect(tick).toBeChecked())
     await user.click(tick)
     await user.type(field(), "Thanks{Enter}")
@@ -253,11 +263,11 @@ describe("the comment box", () => {
   ])("asks %s when it is picked after @", async (typed, token) => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     await user.type(field(), `Look at this @${typed}`)
     expect(await screen.findByRole("option")).toHaveTextContent(typed)
     await user.keyboard("{Enter}")
-    expect(tick).toBeChecked()
+    expect(screen.queryByRole("checkbox")).toBeNull()
     await user.keyboard("{Enter}")
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     expect(api.calls("POST", "/threads")[0]?.body).toMatchObject({
@@ -269,7 +279,7 @@ describe("the comment box", () => {
   it("has no button for a mention and no menu of agents beside Ask", async () => {
     serveApi(routes())
     renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     expect(
       screen.getAllByRole("button").map((button) => button.textContent)
     ).toEqual([""])
@@ -279,7 +289,7 @@ describe("the comment box", () => {
   it("asks the agent list for comments on the subject", async () => {
     const api = serveApi(routes())
     renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     const [listed] = api.calls("GET", "/agents")
     const search = new URLSearchParams(listed?.search)
     expect(search.get("purpose")).toBe("comment_agent")
@@ -303,14 +313,14 @@ describe("the comment box", () => {
     first.unmount()
 
     renderAuthed(<Harness place={reply} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     expect(screen.queryByText(/ · /)).toBeNull()
   })
 
   it("has no recipient or visibility chips and no hint line", async () => {
     serveApi(routes())
     const { container } = renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     expect(container.textContent).not.toMatch(/To:|Visible to|Enter to send/)
     expect(screen.queryByText(/In a new thread/)).toBeNull()
   })
@@ -335,7 +345,7 @@ describe("the comment box", () => {
         />
       )
       expect(
-        await screen.findByRole("checkbox", { name: `Ask ${name}` })
+        await screen.findByRole("checkbox", { name: `Send to ${name}` })
       ).toBeChecked()
       await user.type(field(), "And now?{Enter}")
       await waitFor(() =>
@@ -358,7 +368,7 @@ describe("the comment box", () => {
       />
     )
     const tick = await screen.findByRole("checkbox", {
-      name: "Ask Checkout watcher",
+      name: "Send to Checkout watcher",
     })
     expect(tick).not.toBeChecked()
     await user.click(tick)
@@ -381,7 +391,7 @@ describe("the comment box", () => {
       />
     )
     const tick = await screen.findByRole("checkbox", {
-      name: "Ask Claude Code",
+      name: "Send to Claude Code",
     })
     expect(tick).toBeEnabled()
     await user.click(tick)
@@ -391,7 +401,7 @@ describe("the comment box", () => {
   it("tells a screen reader which suggestion Enter picks", async () => {
     serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     await user.type(field(), "@")
     const list = await screen.findByRole("listbox", {
       name: "People and agents",
@@ -410,11 +420,12 @@ describe("the comment box", () => {
   it("starts a new comment unticked, and asks once ticked", async () => {
     serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("button", { name: "Comment" })
-    const tick = screen.getByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
     await user.click(tick)
-    expect(screen.getByRole("button", { name: "Ask" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "Send" })).toBeVisible()
   })
 
   it("starts unticked in a thread whose agent is not offered here", async () => {
@@ -437,7 +448,9 @@ describe("the comment box", () => {
       />
     )
     await screen.findByRole("button", { name: "Comment" })
-    expect(screen.getByRole("checkbox", { name: "Ask" })).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
     await user.type(field(), "Plain reply{Enter}")
     await waitFor(() =>
       expect(api.calls("POST", "/threads/t1/messages")).toHaveLength(1)
@@ -446,23 +459,29 @@ describe("the comment box", () => {
       body: "Plain reply",
       to: "everyone",
     })
-    await user.click(screen.getByRole("checkbox", { name: "Ask" }))
-    expect(screen.getByRole("button", { name: "Ask" })).toBeVisible()
+    await user.click(screen.getByRole("checkbox", { name: "Send to Observer" }))
+    expect(screen.getByRole("button", { name: "Send" })).toBeVisible()
   })
 
   it("forgets the tick when the reply moves to another target", async () => {
     serveApi({ ...routes(), "POST /threads/t2/messages": sent })
     const { user } = renderAuthed(<Switching />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
     await user.click(tick)
     expect(tick).toBeChecked()
     await user.click(screen.getByRole("button", { name: "Go to t2" }))
-    expect(screen.getByRole("checkbox", { name: "Ask" })).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
     await user.click(
       screen.getByRole("button", { name: "Go to a new comment" })
     )
-    expect(screen.getByRole("checkbox", { name: "Ask" })).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
   })
 
   it("holds Ask while the agents load and lets the user comment", async () => {
@@ -471,11 +490,13 @@ describe("the comment box", () => {
       "GET /agents": () => new Promise(() => undefined),
     })
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to agent",
+    })
     expect(tick).not.toBeChecked()
     await user.click(tick)
     await user.type(field(), "Early{Enter}")
-    expect(screen.getByRole("button", { name: "Ask" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute(
       "aria-disabled",
       "true"
     )
@@ -497,7 +518,9 @@ describe("the comment box", () => {
     const { user } = renderAuthed(<Harness place={newComment} />)
     expect(await screen.findByText("Could not load who answers")).toBeVisible()
     expect(screen.getByRole("button", { name: "Retry" })).toBeVisible()
-    expect(screen.queryByRole("checkbox", { name: "Ask" })).toBeNull()
+    expect(
+      screen.queryByRole("checkbox", { name: "Send to Observer" })
+    ).toBeNull()
     await user.type(field(), "Plain{Enter}")
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     expect(api.calls("POST", "/threads")[0]?.body).toMatchObject({
@@ -517,7 +540,9 @@ describe("the comment box", () => {
     renderAuthed(<Harness place={newComment} />)
     await screen.findByRole("textbox", { name: "Write a comment" })
     await waitFor(() =>
-      expect(screen.queryByRole("checkbox", { name: "Ask" })).toBeNull()
+      expect(
+        screen.queryByRole("checkbox", { name: "Send to Observer" })
+      ).toBeNull()
     )
     expect(screen.getByRole("button", { name: "Comment" })).toBeVisible()
   })

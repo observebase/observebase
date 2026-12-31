@@ -787,8 +787,8 @@ describe("Discussion", () => {
       />
     )
     expect(await screen.findByText("Latency")).toBeVisible()
-    await screen.findByRole("checkbox", { name: "Ask" })
-    const tick = screen.getByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
+    const tick = screen.getByRole("checkbox", { name: "Send to Observer" })
     expect(tick).not.toBeChecked()
     await user.click(tick)
     const field = screen.getByPlaceholderText("Write a comment")

@@ -45,7 +45,7 @@ function recipientPicker(model: ComposerModel): ReactNode {
 function sendLabelOf(model: ComposerModel): string {
   if (model.queues) return "Queue a follow-up"
   if (model.offers.writesTo === "people") {
-    return model.ask?.ticked === true ? "Ask" : "Comment"
+    return model.ask?.ticked === true ? "Send" : "Comment"
   }
   return model.answering ? "Send answer" : "Send"
 }

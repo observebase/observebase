@@ -1,12 +1,21 @@
 import { useLayoutEffect, useRef } from "react"
-import { Outlet, useMatch, useNavigate } from "@tanstack/react-router"
+import { Navigate, Outlet, useMatch, useNavigate } from "@tanstack/react-router"
 
 import { ChatHeader } from "@/chat/chat-header"
 import { useFeedKeeper, type FeedKeeper } from "@/lib/feed-place"
-import { chatLink } from "@/lib/links"
+import {
+  chatLink,
+  dashboardLink,
+  observationLink,
+  proposalLink,
+} from "@/lib/links"
 
 import { ChatPage } from "../chat-page"
-import { useChatName } from "../chats-queries"
+import {
+  useChatName,
+  useSharedChatSubject,
+  type ChatSubject,
+} from "../chats-queries"
 import {
   bringTraceForward,
   useIsThreadOpenedLast,
@@ -57,17 +66,54 @@ function ChatBehind({
   )
 }
 
-export function ChatLayout({
-  chatId,
-  message,
-  run,
-  runPage = false,
-}: {
+type ChatLayoutProps = {
   chatId: string
   message: string | undefined
   run: string | undefined
   runPage?: boolean
-}) {
+}
+
+export function ChatLayout(props: ChatLayoutProps) {
+  const { chatId, message, run } = props
+  const thread = useMatch({ from: threadRouteId, shouldThrow: false })
+  const subject = useSharedChatSubject(chatId)
+  const asksForPage = run !== undefined || thread?.search.view === "page"
+  const discussion =
+    subject === undefined || asksForPage
+      ? null
+      : discussionPlace(subject, thread?.params.threadId ?? message)
+  return discussion ?? <OpenChatLayout {...props} />
+}
+
+function discussionPlace(
+  { kind, id }: ChatSubject,
+  threadId: string | undefined
+) {
+  const thread = threadId === undefined ? {} : { thread: threadId }
+  switch (kind) {
+    case "dashboard":
+      return (
+        <Navigate
+          {...dashboardLink(id)}
+          search={{ tab: "discussion", ...thread }}
+          replace
+        />
+      )
+    case "observation":
+      return <Navigate {...observationLink(id)} search={thread} replace />
+    case "proposal":
+      return <Navigate {...proposalLink(id)} search={thread} replace />
+    case "custom_agent":
+      return null
+  }
+}
+
+function OpenChatLayout({
+  chatId,
+  message,
+  run,
+  runPage = false,
+}: ChatLayoutProps) {
   const { at, foldsSidebar } = useThreadPlacement()
   const thread = useMatch({ from: threadRouteId, shouldThrow: false })
   const threadId = thread?.params.threadId

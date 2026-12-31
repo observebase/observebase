@@ -67,6 +67,29 @@ describe("the visibility badge", () => {
     expect(screen.queryByText(/Admins can read/)).toBeNull()
   })
 
+  it("links to the dashboard a chat is about", async () => {
+    fakeApi({
+      "GET /chats/c1": fixture(componentSchemas.ChatDetail, {
+        chat: fixture(componentSchemas.Chat, {
+          id: "c1",
+          visibility: "private",
+          subject: { kind: "dashboard", id: "d1" },
+          dashboard_id: "d1",
+          dashboard_title: "Checkout",
+        }),
+        turns: [],
+      }),
+    })
+    await renderSignedIn(
+      <ActionsHost>
+        <ChatHeader chatId="c1" />
+      </ActionsHost>
+    )
+    expect(
+      await screen.findByRole("link", { name: "Checkout" })
+    ).toHaveAttribute("href", "/d/d1/checkout")
+  })
+
   it("reads Private on your own chat", async () => {
     fakeApi({
       "GET /chats/c1": fixture(componentSchemas.ChatDetail, {

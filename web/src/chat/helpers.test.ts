@@ -5,7 +5,7 @@ import { fixture, type Partially } from "@/test/api-fixtures"
 import { describe, expect, it, vi } from "vitest"
 
 import { groupChats } from "./chat-list"
-import { dashboardChoices, dashboardLabel, subjectLabel } from "./chat-rows"
+import { dashboardLabel, subjectLabel } from "./chat-rows"
 import {
   alsoRenamed,
   deleteChatText,
@@ -143,23 +143,18 @@ describe("small chat words", () => {
     expect(
       parseChatsSearch({
         q: "  slow ",
-        dashboard: uuid,
         scope: "all",
         page: "3",
         page_size: "100",
       })
     ).toEqual({
       q: "slow",
-      dashboard: uuid,
       scope: "all",
       page: 3,
       page_size: 100,
     })
-    expect(
-      parseChatsSearch({ q: "x".repeat(201), dashboard: "d1", scope: "mine" })
-    ).toEqual({
+    expect(parseChatsSearch({ q: "x".repeat(201), scope: "mine" })).toEqual({
       q: undefined,
-      dashboard: undefined,
       scope: undefined,
       page: undefined,
       page_size: undefined,
@@ -342,23 +337,6 @@ describe("chat rows and groups", () => {
     expect(
       subjectLabel({ ...none, observation_id: "o1", observation_title: "Slow" })
     ).toBe("Slow")
-  })
-
-  it("lists the dashboards to filter by, sorted, with the chosen one", () => {
-    expect(
-      dashboardChoices(
-        [
-          chat({ dashboard_id: "d2", dashboard_title: "Payments" }),
-          chat({ dashboard_id: "d1", dashboard_title: null }),
-          chat(),
-        ],
-        "d9"
-      )
-    ).toEqual([
-      { id: "d1", label: "A dashboard you cannot see" },
-      { id: "d9", label: "Chosen dashboard" },
-      { id: "d2", label: "Payments" },
-    ])
   })
 
   it("groups chats by subject with pinned ones first", () => {

@@ -231,24 +231,38 @@ const chatSubjectKinds = [
   "custom_agent",
 ] as const
 
-export function useChatName(id: string): {
-  title: string | undefined
-  missing: boolean
-} {
+export type ChatSubject = {
+  kind: (typeof chatSubjectKinds)[number]
+  id: string
+}
+
+function useChatCard(id: string) {
   const detail = useChat(id)
   const card = useQuery({
     ...cardQuery("chat", id),
     enabled: isMissing(detail.error),
   })
-  const subject = card.data?.links.find((link) =>
-    isOneOf(chatSubjectKinds, link.kind)
+  const link = card.data?.links.find((each) =>
+    isOneOf(chatSubjectKinds, each.kind)
   )
-  const kind = subject?.kind
+  const subject =
+    link !== undefined && isOneOf(chatSubjectKinds, link.kind)
+      ? { kind: link.kind, id: link.id }
+      : undefined
+  return { detail, card, subject }
+}
+
+export function useSharedChatSubject(id: string): ChatSubject | undefined {
+  return useChatCard(id).subject
+}
+
+export function useChatName(id: string): {
+  title: string | undefined
+  missing: boolean
+} {
+  const { detail, card, subject } = useChatCard(id)
   const subjectCard = useQuery({
-    ...cardQuery(
-      isOneOf(chatSubjectKinds, kind) ? kind : "dashboard",
-      subject?.id ?? ""
-    ),
+    ...cardQuery(subject?.kind ?? "dashboard", subject?.id ?? ""),
     enabled: subject !== undefined,
   })
   return {

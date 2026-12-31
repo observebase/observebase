@@ -129,12 +129,6 @@ export function EntryFrame({
       shownThreadId={shownThreadId}
       className={cn("gap-2.5", nested ? "py-1.5" : "py-2", className)}
     >
-      {nested ? null : (
-        <span
-          aria-hidden="true"
-          className="absolute top-[34px] bottom-0 left-[11px] w-px bg-border group-last/entry:hidden"
-        />
-      )}
       <AuthorMark mark={avatar} size={nested ? 20 : 24} />
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
         <div className="flex items-baseline gap-2 text-13">

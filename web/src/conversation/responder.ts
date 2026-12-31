@@ -84,30 +84,16 @@ function detailOf(agent: AgentListItem, isDefault: boolean): string {
   }
 }
 
-export function commentDetailOf(
-  viewerId: string
-): (agent: AgentListItem, isDefault: boolean) => string {
-  return (agent, isDefault) => {
-    if (isDefault) return "Default"
-    if (agent.kind === "custom" && agent.owner?.id === viewerId) return "Yours"
-    if (agent.kind === "a2a" && agent.write_mode === "propose") {
-      return "Proposes only"
-    }
-    return detailOf(agent, isDefault)
-  }
-}
-
 export function responderGroups(
   agents: readonly AgentListItem[],
-  defaultId: string | null,
-  detail: (agent: AgentListItem, isDefault: boolean) => string = detailOf
+  defaultId: string | null
 ): ResponderGroup[] {
   return groupOrder.flatMap((kind) => {
     const options = agents
       .filter((agent) => agent.kind === kind)
       .map((agent) => {
         const isDefault = agent.id === defaultId
-        return { agent, isDefault, detail: detail(agent, isDefault) }
+        return { agent, isDefault, detail: detailOf(agent, isDefault) }
       })
     return options.length === 0
       ? []
@@ -142,7 +128,7 @@ export function markOfResponder(responder: Responder): AuthorMarkModel {
   }
 }
 
-export function takesModel(responder: Responder | null): boolean {
+export function takesModel(responder: Pick<Responder, "kind"> | null): boolean {
   return responder?.kind === "builtin" || responder?.kind === "custom"
 }
 

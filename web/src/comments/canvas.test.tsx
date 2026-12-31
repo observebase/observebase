@@ -155,8 +155,10 @@ describe("CanvasPins", () => {
     expect(useCanvasTool.getState().openThreadId).toBe("t1")
     const popup = await screen.findByRole("dialog", { name: "Thread on CPU" })
     expect(within(popup).getByText("Note t1")).toBeInTheDocument()
-    await within(popup).findByRole("button", { name: /^Agent: Observer/ })
-    const tick = within(popup).getByRole("checkbox", { name: "Ask" })
+    await within(popup).findByRole("checkbox", { name: "Send to Observer" })
+    const tick = within(popup).getByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
     await user.click(tick)
     await user.type(
@@ -418,7 +420,7 @@ describe("CanvasSpots", () => {
     })
     expect(within(popup).getByText("CPU · Spot")).toBeInTheDocument()
     expect(
-      await within(popup).findByRole("checkbox", { name: "Ask" })
+      await within(popup).findByRole("checkbox", { name: "Send to Observer" })
     ).not.toBeChecked()
     await user.type(
       within(popup).getByPlaceholderText("Write a comment"),

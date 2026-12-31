@@ -39,19 +39,13 @@ function hasNoChoice(responder: ResponderState): boolean {
 
 function recipientPicker(model: ComposerModel): ReactNode {
   if (!model.responder.active || hasNoChoice(model.responder)) return undefined
-  return (
-    <ResponderPicker
-      state={model.responder}
-      field={model.field}
-      variant="line"
-    />
-  )
+  return <ResponderPicker state={model.responder} field={model.field} />
 }
 
 function sendLabelOf(model: ComposerModel): string {
   if (model.queues) return "Queue a follow-up"
   if (model.offers.writesTo === "people") {
-    return model.ask?.ticked === true ? "Ask" : "Comment"
+    return model.ask?.ticked === true ? "Send" : "Comment"
   }
   return model.answering ? "Send answer" : "Send"
 }
@@ -139,15 +133,11 @@ function Recipient({
   const full = size === "full"
   const { responder } = model
   if (model.offers.writesTo === "people") {
-    return (
-      <CommentFooter ask={model.ask} field={model.field} onlyYou={onlyYou} />
-    )
+    return <CommentFooter ask={model.ask} onlyYou={onlyYou} />
   }
   if (narrow) return null
   if (full && responder.active && responder.current === null && !model.queues) {
-    return (
-      <ResponderPicker state={responder} field={model.field} variant="line" />
-    )
+    return <ResponderPicker state={responder} field={model.field} />
   }
   return (
     <RecipientLine

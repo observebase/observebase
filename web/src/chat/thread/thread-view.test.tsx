@@ -210,7 +210,9 @@ describe("thread in the right pane", () => {
   it("replies in a shared thread as a comment through the thread's messages", async () => {
     const api = fakeApi(dashboardThreadRoutes())
     const { user } = await renderSignedIn(pane())
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
     await user.type(
       screen.getByRole("textbox", { name: "Message" }),
@@ -264,16 +266,18 @@ describe("thread in the right pane", () => {
     )
   })
 
-  it("asks the agent from a shared thread when Ask is ticked", async () => {
+  it("asks the agent from a shared thread when Send to Observer is ticked", async () => {
     const api = fakeApi(dashboardThreadRoutes())
     const { user } = await renderSignedIn(centre())
-    await user.click(await screen.findByRole("checkbox", { name: "Ask" }))
-    await screen.findByRole("button", { name: /^Agent: Observer/ })
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Send to Observer" })
+    )
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     await user.type(
       screen.getByRole("textbox", { name: "Message" }),
       "Which region?"
     )
-    await user.click(screen.getByRole("button", { name: "Ask" }))
+    await user.click(screen.getByRole("button", { name: "Send" }))
     await waitFor(() =>
       expect(api.sent("POST", "/threads/m1/messages")).toHaveLength(1)
     )
@@ -701,7 +705,9 @@ describe("thread in the centre", () => {
       })
     )
     await renderSignedIn(centre())
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     await waitFor(() => expect(tick).toBeChecked())
   })
 

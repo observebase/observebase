@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
 import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -10,7 +10,7 @@ import { renderAuthed } from "@/test/authed-render"
 
 import { useCommentAsk, type ThreadSeed } from "./comment-ask"
 import { Composer } from "./composer"
-import { ungated, type Place } from "./delivery"
+import { ungated, type GateInput, type Place } from "./delivery"
 import type { Subject } from "./send-plan"
 import { useComposer } from "./use-composer"
 
@@ -37,16 +37,18 @@ function item(
 }
 
 const grant = "11111111-1111-4111-8111-111111111111"
+const watcher = "33333333-3333-4333-8333-333333333333"
+const bot = "44444444-4444-4444-8444-444444444444"
 
 const choices = fixture(componentSchemas.AgentsOverview, {
   default_agent_id: "o1",
   agents: [
     item("o1", "builtin", "Observer"),
-    item("s1", "custom", "Checkout watcher", {
+    item(watcher, "custom", "Checkout watcher", {
       owner: { kind: "user", id: "u1", name: "Ada" },
     }),
     item("c1", "mcp", "Claude Code", { grant_id: grant }),
-    item("a1", "a2a", "Incident bot", { write_mode: "propose" }),
+    item(bot, "a2a", "Incident bot", { write_mode: "propose" }),
   ],
 })
 
@@ -57,25 +59,26 @@ const sent = fixture(componentSchemas.ThreadSent, {
 })
 
 const dashboard: Subject = { kind: "dashboard", id: "d1" }
-const other: Subject = { kind: "dashboard", id: "d2" }
 
 function Harness({
   subject = dashboard,
   place,
   context,
   thread = null,
+  gate = ungated,
 }: {
   subject?: Subject
   place: Place
   context?: string
   thread?: ThreadSeed | null
+  gate?: GateInput
 }) {
-  const ask = useCommentAsk(subject, ungated, thread)
+  const ask = useCommentAsk(subject, gate, thread)
   const model = useComposer({
     ask,
     subject,
     place,
-    gate: ungated,
+    gate,
     onSent: () => undefined,
   })
   return (
@@ -133,15 +136,16 @@ function field() {
 }
 
 describe("the comment box", () => {
-  it("asks the picked agent when Ask is ticked", async () => {
+  it("asks Observer when Send to Observer is ticked", async () => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
-    await screen.findByRole("button", { name: /^Agent: Observer/ })
     await user.click(tick)
     await user.type(field(), "Why the dip?")
-    await user.click(screen.getByRole("button", { name: "Ask" }))
+    await user.click(screen.getByRole("button", { name: "Send" }))
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     expect(api.calls("POST", "/threads")[0]?.body).toMatchObject({
       body: "Why the dip? @observer",
@@ -160,8 +164,9 @@ describe("the comment box", () => {
     )
     serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
-    await screen.findByRole("button", { name: /^Agent: Observer/ })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     await user.click(field())
     await user.keyboard("{ArrowUp}")
     expect(field()).toHaveValue("Nice panel")
@@ -176,8 +181,9 @@ describe("the comment box", () => {
   it("records an asked comment in the prompts and a plain one in the comments", async () => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
-    await screen.findByRole("button", { name: /^Agent: Observer/ })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     await user.type(field(), "Keeping this{Enter}")
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     await user.click(tick)
@@ -191,22 +197,24 @@ describe("the comment box", () => {
     ).toEqual(["Why the dip?"])
   })
 
-  it("shows Ask ticked while the text names an agent", async () => {
+  it("hides the checkbox while the text names an agent", async () => {
     serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     await user.type(field(), "@observer is this the cause")
-    expect(tick).toBeChecked()
-    expect(tick).toHaveAttribute("aria-disabled", "true")
+    expect(screen.queryByRole("checkbox")).toBeNull()
+    expect(screen.getByRole("button", { name: "Send" })).toBeVisible()
     await user.clear(field())
-    expect(tick).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
   })
 
-  it("posts a plain comment when Ask is unticked", async () => {
+  it("posts a plain comment when Send to Observer is unticked", async () => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
     expect(
-      await screen.findByRole("checkbox", { name: "Ask" })
+      await screen.findByRole("checkbox", { name: "Send to Observer" })
     ).not.toBeChecked()
     await user.type(field(), "Keeping this panel")
     await user.click(screen.getByRole("button", { name: "Comment" }))
@@ -233,7 +241,9 @@ describe("the comment box", () => {
         }}
       />
     )
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     await waitFor(() => expect(tick).toBeChecked())
     await user.click(tick)
     await user.type(field(), "Thanks{Enter}")
@@ -246,110 +256,44 @@ describe("the comment box", () => {
     })
   })
 
-  it("asks a connected agent by its connection", async () => {
+  it.each([
+    ["Checkout", `@[Checkout watcher](agent:${watcher})`],
+    ["Claude", `@[Claude Code](mcp:${grant})`],
+    ["Incident", `@[Incident bot](agent:${bot})`],
+  ])("asks %s when it is picked after @", async (typed, token) => {
     const api = serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    await user.click(
-      await screen.findByRole("button", {
-        name: "Agent: Observer. Choose another agent",
-      })
-    )
-    const menu = await screen.findByRole("menu", {
-      name: "Which agent answers",
-    })
-    for (const label of [
-      "Built in",
-      "Custom agents",
-      "Your connected agents",
-      "A2A agents",
-    ]) {
-      expect(within(menu).getByText(label)).toBeVisible()
-    }
-    expect(
-      within(
-        within(menu).getByRole("menuitemradio", { name: /Observer/ })
-      ).getByText("Default")
-    ).toBeVisible()
-    expect(
-      within(
-        within(menu).getByRole("menuitemradio", { name: /Checkout watcher/ })
-      ).getByText("Yours")
-    ).toBeVisible()
-    expect(
-      within(
-        within(menu).getByRole("menuitemradio", { name: /Incident bot/ })
-      ).getByText("Proposes only")
-    ).toBeVisible()
-    await user.click(
-      within(menu).getByRole("menuitemradio", { name: /Claude Code/ })
-    )
-    await user.click(screen.getByRole("checkbox", { name: "Ask" }))
-    await user.type(field(), "Look at this{Enter}")
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
+    await user.type(field(), `Look at this @${typed}`)
+    expect(await screen.findByRole("option")).toHaveTextContent(typed)
+    await user.keyboard("{Enter}")
+    expect(screen.queryByRole("checkbox")).toBeNull()
+    await user.keyboard("{Enter}")
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     expect(api.calls("POST", "/threads")[0]?.body).toMatchObject({
-      body: `Look at this @[Claude Code](mcp:${grant})`,
+      body: `Look at this ${token}`,
       to: "agent",
     })
+  })
+
+  it("has no button for a mention and no menu of agents beside Ask", async () => {
+    serveApi(routes())
+    renderAuthed(<Harness place={newComment} />)
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent)
+    ).toEqual([""])
+    expect(screen.queryByRole("combobox")).toBeNull()
   })
 
   it("asks the agent list for comments on the subject", async () => {
     const api = serveApi(routes())
     renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     const [listed] = api.calls("GET", "/agents")
     const search = new URLSearchParams(listed?.search)
     expect(search.get("purpose")).toBe("comment_agent")
     expect(search.get("subject")).toBe("dashboard:d1")
-  })
-
-  it("remembers the agent for the subject and not for another", async () => {
-    serveApi(routes())
-    const first = renderAuthed(<Harness place={newComment} />)
-    await first.user.click(
-      await screen.findByRole("button", {
-        name: "Agent: Observer. Choose another agent",
-      })
-    )
-    await first.user.click(
-      await screen.findByRole("menuitemradio", { name: /Incident bot/ })
-    )
-    expect(
-      await screen.findByRole("button", {
-        name: "Agent: Incident bot. Choose another agent",
-      })
-    ).toBeVisible()
-    first.unmount()
-
-    renderAuthed(<Harness place={newComment} />)
-    expect(
-      await screen.findByRole("button", {
-        name: "Agent: Incident bot. Choose another agent",
-      })
-    ).toBeVisible()
-  })
-
-  it("does not carry the agent to another subject", async () => {
-    serveApi(routes())
-    const first = renderAuthed(<Harness place={newComment} />)
-    await first.user.click(
-      await screen.findByRole("button", {
-        name: "Agent: Observer. Choose another agent",
-      })
-    )
-    await first.user.click(
-      await screen.findByRole("menuitemradio", { name: /Incident bot/ })
-    )
-    await screen.findByRole("button", {
-      name: "Agent: Incident bot. Choose another agent",
-    })
-    first.unmount()
-
-    renderAuthed(<Harness subject={other} place={newComment} />)
-    expect(
-      await screen.findByRole("button", {
-        name: "Agent: Observer. Choose another agent",
-      })
-    ).toBeVisible()
   })
 
   it("shows the context line on a new comment and none on a reply", async () => {
@@ -369,82 +313,119 @@ describe("the comment box", () => {
     first.unmount()
 
     renderAuthed(<Harness place={reply} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     expect(screen.queryByText(/ · /)).toBeNull()
   })
 
   it("has no recipient or visibility chips and no hint line", async () => {
     serveApi(routes())
     const { container } = renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Ask" })
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
     expect(container.textContent).not.toMatch(/To:|Visible to|Enter to send/)
     expect(screen.queryByText(/In a new thread/)).toBeNull()
   })
 
-  it("seeds a reply with the agent the thread follows", async () => {
-    const api = serveApi(routes())
-    const place: Place = {
-      kind: "thread",
-      threadId: "t1",
-      agent: { kind: "mcp", id: grant },
-      agentOff: false,
+  it.each([
+    ["mcp" as const, grant, "Claude Code", `@[Claude Code](mcp:${grant})`],
+    [
+      "custom" as const,
+      watcher,
+      "Checkout watcher",
+      `@[Checkout watcher](agent:${watcher})`,
+    ],
+  ])(
+    "names and asks the %s agent that the thread follows",
+    async (kind, id, name, token) => {
+      const api = serveApi(routes())
+      const agent = { kind, id }
+      const { user } = renderAuthed(
+        <Harness
+          place={{ kind: "thread", threadId: "t1", agent, agentOff: false }}
+          thread={{ id: "t1", agent, agentOff: false }}
+        />
+      )
+      expect(
+        await screen.findByRole("checkbox", { name: `Send to ${name}` })
+      ).toBeChecked()
+      await user.type(field(), "And now?{Enter}")
+      await waitFor(() =>
+        expect(api.calls("POST", "/threads/t1/messages")).toHaveLength(1)
+      )
+      expect(api.calls("POST", "/threads/t1/messages")[0]?.body).toMatchObject({
+        body: `And now? ${token}`,
+        to: "agent",
+      })
     }
+  )
+
+  it("asks the agent of a thread again after a reply that did not ask", async () => {
+    const api = serveApi(routes())
+    const agent = { kind: "custom" as const, id: watcher }
     const { user } = renderAuthed(
       <Harness
-        place={place}
-        thread={{
-          id: "t1",
-          agent: { kind: "mcp", id: grant },
-          agentOff: false,
-        }}
+        place={{ kind: "thread", threadId: "t1", agent, agentOff: true }}
+        thread={{ id: "t1", agent, agentOff: true }}
       />
     )
-    await screen.findByRole("button", {
-      name: "Agent: Claude Code. Choose another agent",
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Checkout watcher",
     })
+    expect(tick).not.toBeChecked()
+    await user.click(tick)
     await user.type(field(), "And now?{Enter}")
     await waitFor(() =>
       expect(api.calls("POST", "/threads/t1/messages")).toHaveLength(1)
     )
     expect(api.calls("POST", "/threads/t1/messages")[0]?.body).toMatchObject({
-      body: `And now? @[Claude Code](mcp:${grant})`,
+      body: `And now? @[Checkout watcher](agent:${watcher})`,
       to: "agent",
     })
   })
 
-  it("leaves the pick alone for a thread whose agent is off or not offered", async () => {
-    serveApi(routes())
-    const place: Place = {
-      kind: "thread",
-      threadId: "t1",
-      agent: { kind: "mcp", id: grant },
-      agentOff: true,
-    }
-    renderAuthed(
+  it("asks a connected agent while no model is connected", async () => {
+    serveApi({ ...routes(), "GET /agent": { available: false } })
+    const { user } = renderAuthed(
       <Harness
-        place={place}
-        thread={{
-          id: "t1",
-          agent: { kind: "mcp", id: grant },
-          agentOff: true,
-        }}
+        place={newComment}
+        gate={{ ...ungated, agentAvailable: false }}
       />
     )
-    expect(
-      await screen.findByRole("button", {
-        name: "Agent: Observer. Choose another agent",
-      })
-    ).toBeVisible()
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Claude Code",
+    })
+    expect(tick).toBeEnabled()
+    await user.click(tick)
+    expect(tick).toBeChecked()
+  })
+
+  it("tells a screen reader which suggestion Enter picks", async () => {
+    serveApi(routes())
+    const { user } = renderAuthed(<Harness place={newComment} />)
+    await screen.findByRole("checkbox", { name: "Send to Observer" })
+    await user.type(field(), "@")
+    const list = await screen.findByRole("listbox", {
+      name: "People and agents",
+    })
+    expect(field()).toHaveAttribute("aria-controls", list.id)
+    const selected = () => screen.getByRole("option", { selected: true })
+    expect(selected()).toHaveTextContent("Observer")
+    expect(field()).toHaveAttribute("aria-activedescendant", selected().id)
+    await user.keyboard("{ArrowDown}")
+    expect(selected()).toHaveTextContent("Checkout watcher")
+    expect(field()).toHaveAttribute("aria-activedescendant", selected().id)
+    await user.keyboard("{Escape}")
+    expect(field()).not.toHaveAttribute("aria-activedescendant")
   })
 
   it("starts a new comment unticked, and asks once ticked", async () => {
     serveApi(routes())
     const { user } = renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("button", { name: "Comment" })
-    const tick = screen.getByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
     await user.click(tick)
-    expect(screen.getByRole("button", { name: "Ask" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "Send" })).toBeVisible()
   })
 
   it("starts unticked in a thread whose agent is not offered here", async () => {
@@ -467,7 +448,9 @@ describe("the comment box", () => {
       />
     )
     await screen.findByRole("button", { name: "Comment" })
-    expect(screen.getByRole("checkbox", { name: "Ask" })).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
     await user.type(field(), "Plain reply{Enter}")
     await waitFor(() =>
       expect(api.calls("POST", "/threads/t1/messages")).toHaveLength(1)
@@ -476,23 +459,29 @@ describe("the comment box", () => {
       body: "Plain reply",
       to: "everyone",
     })
-    await user.click(screen.getByRole("checkbox", { name: "Ask" }))
-    expect(screen.getByRole("button", { name: "Ask" })).toBeVisible()
+    await user.click(screen.getByRole("checkbox", { name: "Send to Observer" }))
+    expect(screen.getByRole("button", { name: "Send" })).toBeVisible()
   })
 
   it("forgets the tick when the reply moves to another target", async () => {
     serveApi({ ...routes(), "POST /threads/t2/messages": sent })
     const { user } = renderAuthed(<Switching />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to Observer",
+    })
     expect(tick).not.toBeChecked()
     await user.click(tick)
     expect(tick).toBeChecked()
     await user.click(screen.getByRole("button", { name: "Go to t2" }))
-    expect(screen.getByRole("checkbox", { name: "Ask" })).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
     await user.click(
       screen.getByRole("button", { name: "Go to a new comment" })
     )
-    expect(screen.getByRole("checkbox", { name: "Ask" })).not.toBeChecked()
+    expect(
+      screen.getByRole("checkbox", { name: "Send to Observer" })
+    ).not.toBeChecked()
   })
 
   it("holds Ask while the agents load and lets the user comment", async () => {
@@ -501,12 +490,13 @@ describe("the comment box", () => {
       "GET /agents": () => new Promise(() => undefined),
     })
     const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", { name: "Ask" })
+    const tick = await screen.findByRole("checkbox", {
+      name: "Send to agent",
+    })
     expect(tick).not.toBeChecked()
-    expect(screen.queryByRole("button", { name: /^Agent:/ })).toBeNull()
     await user.click(tick)
     await user.type(field(), "Early{Enter}")
-    expect(screen.getByRole("button", { name: "Ask" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute(
       "aria-disabled",
       "true"
     )
@@ -528,7 +518,9 @@ describe("the comment box", () => {
     const { user } = renderAuthed(<Harness place={newComment} />)
     expect(await screen.findByText("Could not load who answers")).toBeVisible()
     expect(screen.getByRole("button", { name: "Retry" })).toBeVisible()
-    expect(screen.queryByRole("checkbox", { name: "Ask" })).toBeNull()
+    expect(
+      screen.queryByRole("checkbox", { name: "Send to Observer" })
+    ).toBeNull()
     await user.type(field(), "Plain{Enter}")
     await waitFor(() => expect(api.calls("POST", "/threads")).toHaveLength(1))
     expect(api.calls("POST", "/threads")[0]?.body).toMatchObject({
@@ -548,7 +540,9 @@ describe("the comment box", () => {
     renderAuthed(<Harness place={newComment} />)
     await screen.findByRole("textbox", { name: "Write a comment" })
     await waitFor(() =>
-      expect(screen.queryByRole("checkbox", { name: "Ask" })).toBeNull()
+      expect(
+        screen.queryByRole("checkbox", { name: "Send to Observer" })
+      ).toBeNull()
     )
     expect(screen.getByRole("button", { name: "Comment" })).toBeVisible()
   })

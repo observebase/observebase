@@ -834,7 +834,7 @@ describe("ChatPage", () => {
     const { user } = await renderSignedIn(<ChatPage chatId="c1" />)
     const box = await screen.findByRole("textbox", { name: "Write a comment" })
     expect(
-      await screen.findByRole("checkbox", { name: "Ask" })
+      await screen.findByRole("checkbox", { name: "Send to Observer" })
     ).not.toBeChecked()
     expect(screen.queryByRole("button", { name: /^Model:/ })).toBeNull()
     expect(api.sent("GET", "/threads")[0]?.search.get("chat_id")).toBe("c1")

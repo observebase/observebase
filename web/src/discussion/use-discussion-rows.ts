@@ -6,7 +6,6 @@ import { actorText } from "@/lib/author"
 import {
   discussionEntries,
   foldPageEdits,
-  messagesOutsideThreads,
   type DiscussionChange,
 } from "./discussion-model"
 
@@ -16,22 +15,16 @@ export function useDiscussionRows({
   messages,
   threads,
   changes = noChanges,
-  opensThreads,
   focusedThreadId,
 }: {
   messages: readonly Message[]
   threads: readonly ThreadWithMessages[]
   changes: readonly DiscussionChange[] | undefined
-  opensThreads: boolean
   focusedThreadId: string | undefined
 }) {
   const entries = useMemo(
-    () =>
-      discussionEntries(
-        opensThreads ? messagesOutsideThreads(threads) : messages,
-        changes
-      ),
-    [messages, changes, threads, opensThreads]
+    () => discussionEntries(messages, changes),
+    [messages, changes]
   )
   const [resolvedShown, setResolvedShown] = useState(false)
   const focusedHome = useMemo(

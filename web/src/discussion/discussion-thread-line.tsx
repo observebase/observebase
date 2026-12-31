@@ -8,7 +8,12 @@ import type { ThreadWithMessages } from "@/comments/thread-queries"
 import { useNow } from "@/components/relative-time"
 import { waitingWords } from "@/question/question-model"
 
-import { firstReplyLine, type BlockRef } from "./discussion-model"
+import {
+  firstReplyLine,
+  repliesOutOfSight,
+  staysOnItsBlock,
+  type BlockRef,
+} from "./discussion-model"
 import { threadDigest } from "./thread-digest"
 
 type Props = {
@@ -122,8 +127,11 @@ export function CommentThreadLine({
   const { id, block_id, anchor } = entry.thread
   const quote = anchor?.quote
   const block = blocks.find((each) => each.id === block_id)?.title ?? "a block"
-  const reply = firstReplyLine([entry], id)
+  const standsForThread = staysOnItsBlock(entry)
+  const messages = standsForThread ? entry.messages : repliesOutOfSight(entry)
+  const reply = firstReplyLine([{ ...entry, messages }], id)
   const digest = threadDigest(entry)
+  const works = digest?.state === "working" || digest?.state === "waiting"
   return (
     <>
       {quote === undefined || onShowWords === undefined ? null : (
@@ -134,11 +142,13 @@ export function CommentThreadLine({
         entry={entry}
         title={reply ?? `Thread on ${block}`}
         label={
-          block_id === null
-            ? `Open thread: ${reply}`
-            : `Open the thread on ${block}`
+          standsForThread
+            ? `Open the thread on ${block}`
+            : `Open thread: ${reply}`
         }
-        state={digest?.state ?? "idle"}
+        state={
+          digest !== null && (standsForThread || works) ? digest.state : "idle"
+        }
         runId={digest?.runId ?? null}
       />
     </>

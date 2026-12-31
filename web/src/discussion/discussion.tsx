@@ -58,6 +58,7 @@ import {
 } from "./discussion-message"
 import {
   messagesInOrder,
+  messagesOutsideThreads,
   showsRun,
   type DiscussionChange,
   type DiscussionRow,
@@ -289,11 +290,16 @@ export function DiscussionFeed({
     () => threadParticipants(messages.map((message) => message.actor)),
     [messages]
   )
+  const opensThreads =
+    blocks?.thread !== undefined || onOpenThread !== undefined
+  const feed = useMemo(
+    () => (opensThreads ? messagesOutsideThreads(threads) : messages),
+    [opensThreads, threads, messages]
+  )
   const rows = useDiscussionRows({
-    messages,
+    messages: feed,
     threads,
     changes: changes?.entries,
-    opensThreads: blocks?.thread !== undefined || onOpenThread !== undefined,
     focusedThreadId,
   })
   const { entries, shown } = rows
@@ -304,8 +310,7 @@ export function DiscussionFeed({
     `${shown.length}:${shown.at(-1)?.key ?? ""}`,
     list,
     place,
-    messages.findLast((message) => isOwnMessage(message.actor, principal.id))
-      ?.id
+    feed.findLast((message) => isOwnMessage(message.actor, principal.id))?.id
   )
   const announcement = useNewMessageNotice(messages, isLoaded, principal.id)
 

@@ -38,6 +38,7 @@ import {
   hasThreadLine,
   openingLine,
   quotedText,
+  staysOnItsBlock,
   type BlockRef,
 } from "./discussion-model"
 import {
@@ -242,16 +243,16 @@ function openingOf(
   return { onDashboard, openThreadId, onOpen, onHover: blocks?.thread?.onHover }
 }
 
-function showsThreadLine(
+function threadLineOf(
   { message, home }: Props,
   opening: ThreadOpening | null
-): boolean {
-  return (
-    opening !== null &&
-    message.is_root &&
-    home !== undefined &&
-    hasThreadLine(home)
-  )
+): { hasLine: boolean; shownThreadId: string | undefined } {
+  const needsLine =
+    opening !== null && home !== undefined && hasThreadLine(home)
+  return {
+    hasLine: needsLine && message.is_root,
+    shownThreadId: needsLine ? undefined : message.thread_id,
+  }
 }
 
 function ReplyInThread({
@@ -326,8 +327,9 @@ function AttachedLines({
   queryKey: QueryKey
   addButton: RefObject<HTMLButtonElement | null>
 }) {
+  const lineNamesBlock = hasLine && home !== undefined && staysOnItsBlock(home)
   const showsBlock =
-    !onDashboard && !(hasLine && home?.thread.block_id === block?.id)
+    !onDashboard && !(lineNamesBlock && home.thread.block_id === block?.id)
   return (
     <>
       {message.reactions.length === 0 ? null : (
@@ -367,7 +369,7 @@ export function DiscussionMessage(props: Props) {
   const blockId = blockIdOf(message, thread)
   const block = blocks?.items.find((item) => item.id === blockId)
   const opening = openingOf(props, onDashboard)
-  const hasLine = showsThreadLine(props, opening)
+  const { hasLine, shownThreadId } = threadLineOf(props, opening)
   const waitingOn = unansweredRun(message, messages)
   const waiting =
     waitingOn === null ? null : (
@@ -433,7 +435,7 @@ export function DiscussionMessage(props: Props) {
     verb,
     at: message.created_at,
     edited: message.edited_at !== null,
-    shownThreadId: hasLine ? undefined : message.thread_id,
+    shownThreadId,
     focused: isFocused(message, focusedThreadId, openThreadId),
   }
 

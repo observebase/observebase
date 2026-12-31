@@ -170,13 +170,13 @@ describe("discussion model", () => {
         "an asked comment, its answer and a reply",
         entryOf({}, { run } as Partially<Message>, { actor: byRun }, {}),
         ["m1", "r1"],
-        false,
+        true,
       ],
       [
         "an answer asked for in a reply",
         entryOf({}, {}, {}, { actor: byRun }),
         ["m1", "r2"],
-        false,
+        true,
       ],
       [
         "a comment on a block",
@@ -480,7 +480,7 @@ describe("Discussion", () => {
       expect(onOpen).toHaveBeenCalledWith("m1")
     })
 
-    it("shows a question about a block with the agent's answer as a reply, and leaves out what people add in the thread", async () => {
+    it("shows a question about a block with the agent's answer as a reply, and what people add as a line", async () => {
       serveThreads({
         threads: [thread({ id: "m1", block_id: "b1" })],
         messages: [
@@ -515,10 +515,9 @@ describe("Discussion", () => {
       const list = await screen.findByRole("list", { name: "Discussion" })
       expect(within(list).getByText("I added the chart.")).toBeVisible()
       expect(within(list).getByText("On Latency")).toBeVisible()
-      expect(within(list).queryByText("Thanks")).toBeNull()
       expect(
-        within(list).queryByRole("button", { name: /^Open the thread on/ })
-      ).toBeNull()
+        within(list).getByRole("button", { name: "Open thread: Thanks" })
+      ).toBeVisible()
     })
 
     it("shows an agent's answer as a line that opens its thread and tells how the run went", async () => {
@@ -856,6 +855,35 @@ describe("Discussion", () => {
     await user.click(reply)
     expect(onOpenThread).toHaveBeenCalledExactlyOnceWith("m1")
     expect(isReplyWantedIn("m1")).toBe(true)
+  })
+
+  it("shows a line for a reply that follows an agent's message", async () => {
+    const run = { id: "r1", status: "succeeded", assigned_kind: "builtin" }
+    serveThreads({
+      threads: [thread({ id: "m1" })],
+      messages: [
+        message({ id: "m1", thread_id: "m1", run } as Partially<Message>),
+        message({
+          id: "m2",
+          thread_id: "m1",
+          body: "Saved version 4",
+          actor: { ...actor("agent", "Observer"), run_id: "r1" },
+        }),
+        message({ id: "m3", thread_id: "m1", body: "This broke the layout" }),
+      ],
+      can_comment: true,
+    })
+    const { container } = renderAuthed(
+      <DiscussionFeed
+        target={target}
+        emptyText="Nothing yet"
+        onOpenThread={vi.fn()}
+      />
+    )
+    expect(await screen.findByText("Saved version 4")).toBeVisible()
+    const line = "Open thread: This broke the layout"
+    expect(screen.getByRole("button", { name: line })).toBeVisible()
+    expect(container.querySelector("[data-shown-thread]")).toBeNull()
   })
 
   it("offers no reply where no thread can open", async () => {

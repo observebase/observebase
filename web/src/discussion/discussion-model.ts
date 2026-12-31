@@ -61,7 +61,10 @@ export function messagesInOrder(
   return threads.flatMap((entry) => entry.messages).sort(byCreation)
 }
 
-function staysOnItsBlock({ thread, messages }: ThreadWithMessages): boolean {
+export function staysOnItsBlock({
+  thread,
+  messages,
+}: ThreadWithMessages): boolean {
   return (
     thread.block_id !== null &&
     !messages.some((message) => message.is_root && message.run != null)
@@ -85,15 +88,14 @@ export function messagesOutsideThreads(
     .sort(byCreation)
 }
 
-export function hasThreadLine(entry: ThreadWithMessages): boolean {
-  if (staysOnItsBlock(entry)) return true
-  return (
-    entry.messages.length > 1 &&
-    !entry.messages.some(
-      (message) =>
-        comesFromRun(message) || (message.is_root && message.run != null)
-    )
+export function repliesOutOfSight({ messages }: ThreadWithMessages): Message[] {
+  return messages.filter(
+    (message) => !message.is_root && !comesFromRun(message)
   )
+}
+
+export function hasThreadLine(entry: ThreadWithMessages): boolean {
+  return staysOnItsBlock(entry) || repliesOutOfSight(entry).length > 0
 }
 
 const commented = "commented"

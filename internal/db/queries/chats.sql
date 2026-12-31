@@ -125,13 +125,13 @@ WITH chat AS (
 SELECT c.id, c.dashboard_id, c.observation_id FROM chat c;
 
 -- name: SetChatSubjectDashboard :exec
-UPDATE conversations SET subject_kind = 'dashboard', dashboard_id = @dashboard_id
+UPDATE conversations SET subject_kind = 'dashboard', dashboard_id = @dashboard_id, was_home_chat = was_home_chat OR subject_kind = 'home'
 WHERE conversations.id = @id AND conversations.visibility = 'private' AND conversations.dashboard_id IS NULL AND conversations.observation_id IS NULL
   AND conversations.proposal_id IS NULL AND conversations.agent_id IS NULL
   AND EXISTS (SELECT 1 FROM dashboards d WHERE d.id = @dashboard_id);
 
 -- name: AttachRunChatToDashboard :exec
-UPDATE conversations SET subject_kind = 'dashboard', dashboard_id = @dashboard_id
+UPDATE conversations SET subject_kind = 'dashboard', dashboard_id = @dashboard_id, was_home_chat = was_home_chat OR subject_kind = 'home'
 FROM runs r
 WHERE r.id = @run_id AND conversations.id = r.conversation_id AND conversations.visibility = 'private'
   AND conversations.dashboard_id IS NULL AND conversations.observation_id IS NULL
@@ -145,7 +145,7 @@ WHERE r.id = @run_id AND conversations.id = r.conversation_id AND conversations.
 -- name: ListChats :many
 WITH c AS (
   SELECT v.id, (CASE WHEN oa.id IS NULL THEN 'user' ELSE 'service_account' END)::text AS owner_kind, coalesce(oa.service_account_id, v.owner_id)::uuid AS owner_id,
-    v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.responder_id, v.visibility,
+    v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.was_home_chat, v.responder_id, v.visibility,
     (CASE WHEN oa.id IS NULL THEN pin.marked_at ELSE v.pinned_at END)::timestamptz AS pinned_at,
     v.created_at, v.last_message_at AS last_turn_at, v.scope
   FROM conversations v
@@ -160,7 +160,7 @@ WITH c AS (
       ELSE false
     END)
   UNION ALL
-  SELECT v.id, ''::text, NULL::uuid, v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.responder_id, v.visibility,
+  SELECT v.id, ''::text, NULL::uuid, v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.was_home_chat, v.responder_id, v.visibility,
     pin.marked_at AS pinned_at, v.created_at, v.last_message_at, v.scope
   FROM conversations v
   LEFT JOIN user_bookmarks pin ON pin.conversation_id = v.id AND pin.user_id = @reader_id::uuid AND pin.kind = 'pin'
@@ -209,6 +209,7 @@ WHERE (sqlc.narg('dashboard_id')::uuid IS NULL OR c.dashboard_id = sqlc.narg('da
   AND (sqlc.narg('subject_kind')::text IS NULL OR (c.subject_kind = sqlc.narg('subject_kind')::text
     AND (sqlc.narg('subject_id')::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = sqlc.narg('subject_id')::uuid)))
   AND (sqlc.narg('visibility')::text IS NULL OR c.visibility = sqlc.narg('visibility')::text)
+  AND (NOT @started_at_home::boolean OR (c.visibility = 'private' AND (c.subject_kind = 'home' OR c.was_home_chat)))
   AND (sqlc.narg('mine')::boolean IS NULL
     OR (c.visibility = 'shared' OR (c.owner_kind = @reader_kind::text AND c.owner_id = @reader_id::uuid)) = sqlc.narg('mine')::boolean)
   AND (sqlc.narg('custom_agent')::uuid IS NULL OR c.agent_id = sqlc.narg('custom_agent')::uuid OR c.responder_id = sqlc.narg('custom_agent')::uuid)
@@ -225,7 +226,7 @@ LIMIT @row_limit OFFSET @row_offset;
 -- name: CountChats :one
 WITH c AS (
   SELECT v.id, (CASE WHEN oa.id IS NULL THEN 'user' ELSE 'service_account' END)::text AS owner_kind, coalesce(oa.service_account_id, v.owner_id)::uuid AS owner_id,
-    v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.responder_id, v.visibility,
+    v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.was_home_chat, v.responder_id, v.visibility,
     (CASE WHEN oa.id IS NULL THEN pin.marked_at ELSE v.pinned_at END)::timestamptz AS pinned_at
   FROM conversations v
   LEFT JOIN agents oa ON v.owner_kind = 'agent' AND oa.id = v.owner_id AND NOT oa.builtin AND oa.service_account_id IS NOT NULL
@@ -239,7 +240,7 @@ WITH c AS (
       ELSE false
     END)
   UNION ALL
-  SELECT v.id, ''::text, NULL::uuid, v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.responder_id, v.visibility,
+  SELECT v.id, ''::text, NULL::uuid, v.title, v.dashboard_id, v.observation_id, v.proposal_id, v.agent_id, v.subject_kind, v.was_home_chat, v.responder_id, v.visibility,
     pin.marked_at AS pinned_at
   FROM conversations v
   LEFT JOIN user_bookmarks pin ON pin.conversation_id = v.id AND pin.user_id = @reader_id::uuid AND pin.kind = 'pin'
@@ -265,6 +266,7 @@ WHERE (sqlc.narg('dashboard_id')::uuid IS NULL OR c.dashboard_id = sqlc.narg('da
   AND (sqlc.narg('subject_kind')::text IS NULL OR (c.subject_kind = sqlc.narg('subject_kind')::text
     AND (sqlc.narg('subject_id')::uuid IS NULL OR coalesce(c.dashboard_id, c.observation_id, c.proposal_id, c.agent_id) = sqlc.narg('subject_id')::uuid)))
   AND (sqlc.narg('visibility')::text IS NULL OR c.visibility = sqlc.narg('visibility')::text)
+  AND (NOT @started_at_home::boolean OR (c.visibility = 'private' AND (c.subject_kind = 'home' OR c.was_home_chat)))
   AND (sqlc.narg('mine')::boolean IS NULL
     OR (c.visibility = 'shared' OR (c.owner_kind = @reader_kind::text AND c.owner_id = @reader_id::uuid)) = sqlc.narg('mine')::boolean)
   AND (sqlc.narg('custom_agent')::uuid IS NULL OR c.agent_id = sqlc.narg('custom_agent')::uuid OR c.responder_id = sqlc.narg('custom_agent')::uuid)

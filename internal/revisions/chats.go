@@ -98,6 +98,7 @@ type ChatFilter struct {
 	CustomAgent   pgtype.UUID
 	Pinned        *bool
 	Archived      bool
+	StartedAtHome bool
 	Query         string
 	Everyone      bool
 }
@@ -200,6 +201,7 @@ func chatListParams(reader chatReader, f ChatFilter, visible []pgtype.UUID, page
 		CustomAgent:   f.CustomAgent,
 		Pattern:       pgtype.Text{String: "%" + escapeLike(f.Query) + "%", Valid: f.Query != ""},
 		Archived:      f.Archived,
+		StartedAtHome: f.StartedAtHome,
 		PinnedFirst:   pinnedFirst,
 		CursorPinned:  pinnedFirst && afterPinned,
 		RowLimit:      httpapi.Int32(page.Limit + 1),
@@ -318,6 +320,7 @@ func (s *Service) countChats(ctx context.Context, params dbsqlc.ListChatsParams)
 		CustomAgent:   params.CustomAgent,
 		Pinned:        params.Pinned,
 		Archived:      params.Archived,
+		StartedAtHome: params.StartedAtHome,
 		Pattern:       params.Pattern,
 	})
 	if err != nil {

@@ -19687,6 +19687,7 @@ export interface operations {
                 mine?: boolean;
                 custom_agent?: string;
                 archived?: boolean;
+                started_at_home?: boolean;
                 limit?: components["parameters"]["PageLimit"];
                 cursor?: components["parameters"]["PageCursor"];
                 offset?: components["parameters"]["PageOffset"];

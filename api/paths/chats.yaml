@@ -15,6 +15,7 @@ chats:
       - `custom_agent` keeps the chats about that agent and those it answers.
       - `q` matches the title and every prompt.
       - `archived=true` lists only archived chats.
+      - `started_at_home=true` keeps the private chats started on Home or on the logs, metrics or traces page, also those that built a dashboard since.
     parameters:
       - name: scope
         in: query
@@ -62,6 +63,11 @@ chats:
           type: string
           format: uuid
       - name: archived
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - name: started_at_home
         in: query
         schema:
           type: boolean

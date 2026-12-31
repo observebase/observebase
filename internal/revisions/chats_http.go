@@ -378,14 +378,16 @@ func chatFilter(c *gin.Context) (ChatFilter, bool) {
 			return filter, false
 		}
 	}
-	if raw, present := c.GetQuery("archived"); present {
-		switch raw {
-		case "true", "false":
-			filter.Archived = raw == "true"
-		default:
-			httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "archived must be true or false")
+	for name, into := range map[string]*bool{"archived": &filter.Archived, "started_at_home": &filter.StartedAtHome} {
+		raw, present := c.GetQuery(name)
+		if !present {
+			continue
+		}
+		if raw != "true" && raw != "false" {
+			httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", name+" must be true or false")
 			return filter, false
 		}
+		*into = raw == "true"
 	}
 	if !chatSubjectFilter(c, &filter) {
 		return filter, false

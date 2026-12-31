@@ -470,6 +470,48 @@ func TestAChatOnAnAgentOrProposalIsNotAttachedToADashboardAnAnswerMakes(t *testi
 	}
 }
 
+func TestOnlyChatsStartedAtHomeAreListedWithTheHomeFilter(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada := w.user("Ada", auth.RoleEditor)
+	dashboard := w.dashboard("Checkout", pgtype.UUID{})
+	open := func(subject map[string]any) string {
+		return w.want(ada, http.MethodPost, "/chats", map[string]any{"subject": subject}, http.StatusCreated)["id"].(string)
+	}
+	home, built := open(map[string]any{"kind": "home"}), open(map[string]any{"kind": "home"})
+	onDashboard := open(map[string]any{"kind": "dashboard", "id": dashboard.String()})
+	ofPurged := open(map[string]any{"kind": "dashboard", "id": dashboard.String()})
+	if _, err := w.d.SQLDB(t).ExecContext(t.Context(), `UPDATE conversations SET dashboard_id = NULL WHERE id = $1`, ofPurged); err != nil {
+		t.Fatal(err)
+	}
+	discussion := w.sharedChat(dashboard, ada)
+	for _, id := range []string{built, onDashboard, ofPurged} {
+		chat := mustUUID(t, id)
+		if err := w.svc.db.InTx(t.Context(), func(q *dbsqlc.Queries) error {
+			return q.SetChatSubjectDashboard(t.Context(), dbsqlc.SetChatSubjectDashboardParams{ID: chat, DashboardID: dashboard})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for query, want := range map[string][]string{
+		"":                       {home, built, onDashboard, ofPurged, discussion},
+		"?started_at_home=false": {home, built, onDashboard, ofPurged, discussion},
+		"?started_at_home=true":  {home, built},
+	} {
+		list := w.want(ada, http.MethodGet, "/chats"+query, nil, http.StatusOK)
+		var got []string
+		for _, chat := range list["chats"].([]any) {
+			got = append(got, chat.(map[string]any)["id"].(string))
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) || list["total_count"] != float64(len(want)) {
+			t.Errorf("chats%s lists %v of %v, want %v", query, got, list["total_count"], want)
+		}
+	}
+	w.want(ada, http.MethodGet, "/chats?started_at_home=yes", nil, http.StatusBadRequest)
+}
+
 func TestAProposalsDiscussionIsNotListedAsAChat(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

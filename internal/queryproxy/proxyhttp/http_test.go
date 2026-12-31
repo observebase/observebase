@@ -79,15 +79,17 @@ func TestDashboardRouteRunsTheSavedPanelWithServerLimits(t *testing.T) {
 	}
 }
 
+const fixedHour = "?from=2024-03-01T00:00:00Z&to=2024-03-01T01:00:00Z"
+
 func TestAVersionReadingTheUserIsCachedPerPrincipal(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	d := board()
 	d.Panels = append(d.Panels, panel("me", spec.Table, "prom", q("A", `up{user="${__user.id}"}`)))
 	e.specs.versions[1] = d
-	first := decode[dataJSON](t, e.get("viewer", path("me")))
-	second := decode[dataJSON](t, e.get("viewer2", path("me")))
-	again := decode[dataJSON](t, e.get("viewer", path("me")))
+	first := decode[dataJSON](t, e.get("viewer", path("me")+fixedHour))
+	second := decode[dataJSON](t, e.get("viewer2", path("me")+fixedHour))
+	again := decode[dataJSON](t, e.get("viewer", path("me")+fixedHour))
 	if first.Meta.Cached || second.Meta.Cached || !again.Meta.Cached {
 		t.Errorf("cached = %v, %v, %v", first.Meta.Cached, second.Meta.Cached, again.Meta.Cached)
 	}
@@ -99,8 +101,8 @@ func TestAVersionReadingTheUserIsCachedPerPrincipal(t *testing.T) {
 func TestPanelDataIsReadAgainOnceADatasourceChanges(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	first := decode[dataJSON](t, e.get("viewer", path("ts")))
-	again := decode[dataJSON](t, e.get("viewer", path("ts")))
+	first := decode[dataJSON](t, e.get("viewer", path("ts")+fixedHour))
+	again := decode[dataJSON](t, e.get("viewer", path("ts")+fixedHour))
 	if first.Meta.Cached || !again.Meta.Cached {
 		t.Fatalf("cached = %v, %v", first.Meta.Cached, again.Meta.Cached)
 	}
@@ -108,7 +110,7 @@ func TestPanelDataIsReadAgainOnceADatasourceChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := len(e.prom.seen())
-	after := decode[dataJSON](t, e.get("viewer", path("ts")))
+	after := decode[dataJSON](t, e.get("viewer", path("ts")+fixedHour))
 	if after.Meta.Cached || len(e.prom.seen()) <= calls {
 		t.Errorf("a datasource change is not served from the cache: cached=%v, %d calls after %d", after.Meta.Cached, len(e.prom.seen()), calls)
 	}

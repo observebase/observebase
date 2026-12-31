@@ -12,6 +12,7 @@ import { OwnEntry } from "@/activity/own-entry"
 import { AgentAnswerText } from "@/answers/agent-answer-text"
 import { threadKeys } from "@/api/keys"
 import { isOwnMessage } from "@/chat/message-model"
+import { focusReplyIn } from "@/chat/thread/reply-focus"
 import type { MentionUser } from "@/comments/mentions"
 import { MessageReactions, ReactButton } from "@/comments/message-reactions"
 import { MessageText } from "@/comments/message-text"
@@ -28,19 +29,19 @@ import {
   askedAgentName,
   unansweredRun,
 } from "@/conversation/thread-state"
-import { actingLine, markOf } from "@/lib/author"
+import { actingLine, actorText, markOf } from "@/lib/author"
 
 import { AnchorChip } from "./anchor-chip"
 import {
   plainFromTheBubble,
   askedTitle,
+  hasThreadLine,
   openingLine,
   quotedText,
-  staysOnItsBlock,
   type BlockRef,
 } from "./discussion-model"
 import {
-  BlockThreadLine,
+  CommentThreadLine,
   DashboardThreadLine,
   DiscussionThreadLine,
 } from "./discussion-thread-line"
@@ -62,7 +63,7 @@ export type DiscussionBlocks = {
 
 export type MessageActions = (
   message: Message,
-  tools: { reply: (() => void) | null; thread: Thread | undefined }
+  thread: Thread | undefined
 ) => ReactNode
 
 type Props = {
@@ -77,7 +78,6 @@ type Props = {
   focusedThreadId: string | undefined
   openThreadId: string | undefined
   onOpenThread: ((threadId: string) => void) | undefined
-  onReply: () => void
   messageActions: MessageActions | undefined
 }
 
@@ -242,12 +242,36 @@ function openingOf(
   return { onDashboard, openThreadId, onOpen, onHover: blocks?.thread?.onHover }
 }
 
-function opensBlockThread({ message, home, blocks }: Props): boolean {
+function showsThreadLine(
+  { message, home }: Props,
+  opening: ThreadOpening | null
+): boolean {
   return (
-    blocks?.thread !== undefined &&
+    opening !== null &&
     message.is_root &&
     home !== undefined &&
-    staysOnItsBlock(home)
+    hasThreadLine(home)
+  )
+}
+
+function ReplyInThread({
+  message,
+  onOpen,
+}: {
+  message: Message
+  onOpen: ThreadOpening["onOpen"]
+}) {
+  return (
+    <EntryAction
+      icon={null}
+      aria-label={`Reply in thread to ${actorText(message.actor)}`}
+      onClick={() => {
+        focusReplyIn(message.thread_id)
+        onOpen(message.thread_id)
+      }}
+    >
+      Reply in thread
+    </EntryAction>
   )
 }
 
@@ -256,15 +280,15 @@ function WaitingBelow({
   run,
   home,
   opening,
-  isBlockThread,
+  hasLine,
 }: {
   message: Message
   run: NonNullable<ReturnType<typeof unansweredRun>>
   home: ThreadWithMessages | undefined
   opening: ThreadOpening | null
-  isBlockThread: boolean
+  hasLine: boolean
 }) {
-  if (isBlockThread) return <RefreshWhenEnded run={run} />
+  if (hasLine) return <RefreshWhenEnded run={run} />
   return (
     <WaitingRun
       run={run}
@@ -289,20 +313,21 @@ function AttachedLines({
   home,
   block,
   blocks,
-  openThreadId,
+  opening,
   onDashboard,
-  isBlockThread,
+  hasLine,
   queryKey,
   addButton,
-}: Pick<Props, "message" | "home" | "blocks" | "openThreadId"> & {
+}: Pick<Props, "message" | "home" | "blocks"> & {
   block: BlockRef | undefined
+  opening: ThreadOpening | null
   onDashboard: boolean
-  isBlockThread: boolean
+  hasLine: boolean
   queryKey: QueryKey
   addButton: RefObject<HTMLButtonElement | null>
 }) {
   const showsBlock =
-    !onDashboard && !(isBlockThread && home?.thread.block_id === block?.id)
+    !onDashboard && !(hasLine && home?.thread.block_id === block?.id)
   return (
     <>
       {message.reactions.length === 0 ? null : (
@@ -313,12 +338,14 @@ function AttachedLines({
           addButton={addButton}
         />
       )}
-      {isBlockThread && home !== undefined && blocks?.thread !== undefined ? (
-        <BlockThreadLine
+      {hasLine && home !== undefined && opening !== null ? (
+        <CommentThreadLine
           entry={home}
-          blocks={blocks.items}
-          open={openThreadId === home.thread.id}
-          {...blocks.thread}
+          blocks={blocks?.items ?? []}
+          open={opening.openThreadId === home.thread.id}
+          onOpen={opening.onOpen}
+          onHover={opening.onHover}
+          onShowWords={blocks?.thread?.onShowWords}
         />
       ) : null}
       {showsBlock && block !== undefined && blocks !== undefined ? (
@@ -330,26 +357,22 @@ function AttachedLines({
 
 export function DiscussionMessage(props: Props) {
   const { message, verb, home, messages, users, target, blocks, zone } = props
-  const { focusedThreadId, openThreadId, onReply, messageActions } = props
+  const { focusedThreadId, openThreadId, messageActions } = props
   const { principal } = useRouteContext({ from: "/_authed" })
   const addReaction = useRef<HTMLButtonElement>(null)
   const queryKey = threadKeys.list(target)
   const onDashboard = subjectOf(target)?.kind === "dashboard"
   const thread = home?.thread
-  const actions = messageActions?.(message, {
-    reply: thread?.allowed_actions.includes("reply") ? onReply : null,
-    thread,
-  })
   const answer = shownAnswer(message, thread)
   const blockId = blockIdOf(message, thread)
   const block = blocks?.items.find((item) => item.id === blockId)
-  const isBlockThread = opensBlockThread(props)
   const opening = openingOf(props, onDashboard)
+  const hasLine = showsThreadLine(props, opening)
   const waitingOn = unansweredRun(message, messages)
   const waiting =
     waitingOn === null ? null : (
       <WaitingBelow
-        isBlockThread={isBlockThread}
+        hasLine={hasLine}
         message={message}
         run={waitingOn}
         home={home}
@@ -366,7 +389,10 @@ export function DiscussionMessage(props: Props) {
         buttonRef={addReaction}
         className="text-muted-foreground hover:text-foreground"
       />
-      {actions}
+      {opening !== null && thread?.allowed_actions.includes("reply") ? (
+        <ReplyInThread message={message} onOpen={opening.onOpen} />
+      ) : null}
+      {messageActions?.(message, thread)}
     </>
   )
   const own = isOwnMessage(message.actor, principal.id)
@@ -396,9 +422,9 @@ export function DiscussionMessage(props: Props) {
       home={home}
       block={block}
       blocks={blocks}
-      openThreadId={openThreadId}
+      opening={opening}
       onDashboard={onDashboard}
-      isBlockThread={isBlockThread}
+      hasLine={hasLine}
       queryKey={queryKey}
       addButton={addReaction}
     />
@@ -407,7 +433,7 @@ export function DiscussionMessage(props: Props) {
     verb,
     at: message.created_at,
     edited: message.edited_at !== null,
-    shownThreadId: isBlockThread ? undefined : message.thread_id,
+    shownThreadId: hasLine ? undefined : message.thread_id,
     focused: isFocused(message, focusedThreadId, openThreadId),
   }
 

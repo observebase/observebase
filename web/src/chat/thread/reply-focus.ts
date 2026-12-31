@@ -1,5 +1,7 @@
 import { useEffect } from "react"
 import { create } from "zustand"
+
+import { keepFocusThroughPaneSwitch } from "@/components/dock/dock-focus"
 import type { TextFieldRef } from "@/message-field/text-field"
 
 const useReplyFocus = create<{ threadId: string | null }>()(() => ({
@@ -7,7 +9,12 @@ const useReplyFocus = create<{ threadId: string | null }>()(() => ({
 }))
 
 export function focusReplyIn(threadId: string): void {
+  keepFocusThroughPaneSwitch()
   useReplyFocus.setState({ threadId })
+}
+
+export function isReplyWantedIn(threadId: string): boolean {
+  return useReplyFocus.getState().threadId === threadId
 }
 
 export function useFocusReply(threadId: string, field: TextFieldRef): void {

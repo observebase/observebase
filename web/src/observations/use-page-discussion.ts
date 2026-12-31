@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { isReplyWantedIn } from "@/chat/thread/reply-focus"
+import { useThreadChat } from "@/chat/thread/thread-chat"
 import { threadLineOf } from "@/chat/thread/thread-line-element"
 import { useThreadPlacement } from "@/chat/thread/thread-placement"
 import type { ThreadWithMessages } from "@/comments/thread-queries"
@@ -48,7 +50,7 @@ export function useNextFocus() {
 export type PageDiscussion = ReturnType<typeof usePageDiscussion>
 
 export function usePageDiscussion({
-  chatId,
+  chatId: knownChatId,
   threads,
   focusedThreadId,
   onThreadChange,
@@ -80,8 +82,9 @@ export function usePageDiscussion({
   const otherPanels = [panels.editing === null ? rightPanelMin : editWidth.min]
   const placement = useThreadPlacement({ otherPanels })
   const placementInPanel = useThreadPlacement({ otherPanels, inPlace: true })
+  const { chatId } = useThreadChat(focusedThreadId, knownChatId ?? undefined)
   const thread =
-    chatId === null || focusedThreadId === undefined || historyOpen
+    chatId === undefined || focusedThreadId === undefined || historyOpen
       ? null
       : { chatId, threadId: focusedThreadId }
   const threadBeside = isOpen && placement.at === "beside"
@@ -111,7 +114,7 @@ export function usePageDiscussion({
         const blockId = threads.find((entry) => entry.thread.id === threadId)
           ?.thread.block_id
         setHoveredThread(null)
-        if (!threadBeside) focusNext("discussion")
+        if (!threadBeside && !isReplyWantedIn(threadId)) focusNext("discussion")
         if (blockId !== null && blockId !== undefined) onReveal(blockId, false)
         onThreadChange(threadId)
       }),

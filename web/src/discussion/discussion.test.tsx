@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { threadKeys } from "@/api/keys"
 import { componentSchemas } from "@/api/schema.zod.gen"
+import { isReplyWantedIn } from "@/chat/thread/reply-focus"
 import type {
   Message,
   Thread,
@@ -17,12 +18,13 @@ import { Discussion, DiscussionFeed } from "./discussion"
 import {
   askedTitle,
   discussionEntries,
-  discussionModel,
   firstReplyLine,
   foldPageEdits,
+  hasThreadLine,
+  messagesInOrder,
+  messagesOutsideThreads,
   messageVerb,
   quotedText,
-  threadAllowsReply,
   type DiscussionChange,
 } from "./discussion-model"
 import { threadParam } from "./thread-param"
@@ -96,10 +98,6 @@ describe("threadParam", () => {
 })
 
 describe("discussion model", () => {
-  const page = thread({ id: "t1" })
-  const block = thread({ id: "t2", block_id: "b1", allowed_actions: ["reply"] })
-  const closed = thread({ id: "t3", block_id: "b2", allowed_actions: [] })
-
   it.each([
     [message({ id: "m1", thread_id: "m1" }), "commented"],
     [message({ id: "m2", thread_id: "m1" }), "replied"],
@@ -141,51 +139,72 @@ describe("discussion model", () => {
     expect(messageVerb(item)).toBe(verb)
   })
 
-  it("starts a new thread for a main message, whatever threads there are", () => {
-    const threads = [
-      {
-        thread: page,
-        messages: [message({ id: "b", created_at: "2026-12-01T11:00:00Z" })],
-      },
-      {
-        thread: block,
-        messages: [message({ id: "a", created_at: "2026-12-01T11:00:00Z" })],
-      },
-    ]
-    const model = discussionModel(threads, true, null)
-    expect(model.messages.map((item) => item.id)).toEqual(["a", "b"])
-    expect(model.posting).toEqual({ thread: null, canWrite: true })
-    expect(discussionModel(threads, false, null).posting).toEqual({
-      thread: null,
-      canWrite: false,
-    })
-  })
+  describe("what a discussion shows outside its threads", () => {
+    const byRun = { ...actor("agent", "Observer"), run_id: "r1" }
+    const run = { id: "r1", status: "succeeded", assigned_kind: "builtin" }
 
-  it("posts into the quoted thread when replying, if it allows replies", () => {
-    const threads = [
-      { thread: block, messages: [] },
-      { thread: closed, messages: [] },
-    ]
-    expect(
-      discussionModel(threads, false, { thread_id: "t2" }).posting.thread
-        ?.thread
-    ).toBe(block)
-    expect(discussionModel(threads, true, { thread_id: "t3" }).posting).toEqual(
-      {
-        thread: null,
-        canWrite: true,
+    function entryOf(
+      about: Partially<Thread>,
+      root: Partially<Message>,
+      ...replies: Partially<Message>[]
+    ): ThreadWithMessages {
+      const home = { thread_id: "m1" }
+      return {
+        thread: thread({ id: "m1", ...about }),
+        messages: [
+          message({ id: "m1", ...home, ...root }),
+          ...replies.map((reply, index) =>
+            message({ id: `r${index + 1}`, ...home, ...reply })
+          ),
+        ],
       }
-    )
-  })
+    }
 
-  it("knows which threads take replies", () => {
-    const threads: ThreadWithMessages[] = [
-      { thread: page, messages: [message({ id: "a" }), message({ id: "b" })] },
-      { thread: closed, messages: [message({ id: "c" })] },
-    ]
-    expect(threadAllowsReply(threads, "t1")).toBe(true)
-    expect(threadAllowsReply(threads, "t3")).toBe(false)
-    expect(threadAllowsReply(threads, "zz")).toBe(false)
+    const outside = (entry: ThreadWithMessages) =>
+      messagesOutsideThreads([entry]).map((item) => item.id)
+
+    it.each([
+      ["a comment nobody answered", entryOf({}, {}), ["m1"], false],
+      ["a comment with replies", entryOf({}, {}, {}, {}), ["m1"], true],
+      [
+        "an asked comment, its answer and a reply",
+        entryOf({}, { run } as Partially<Message>, { actor: byRun }, {}),
+        ["m1", "r1"],
+        false,
+      ],
+      [
+        "an answer asked for in a reply",
+        entryOf({}, {}, {}, { actor: byRun }),
+        ["m1", "r2"],
+        false,
+      ],
+      [
+        "a comment on a block",
+        entryOf({ block_id: "b1" }, {}, { actor: byRun }),
+        ["m1"],
+        true,
+      ],
+    ])("keeps the right messages of %s", (_, entry, ids, line) => {
+      expect(outside(entry)).toEqual(ids)
+      expect(hasThreadLine(entry)).toBe(line)
+    })
+
+    it("puts the messages of all threads in the order they were written", () => {
+      const at = (id: string, created_at: string) => ({
+        thread: thread({ id }),
+        messages: [message({ id, thread_id: id, created_at })],
+      })
+      const threads = [
+        at("b", "2026-12-01T11:00:00Z"),
+        at("c", "2026-12-01T10:00:00Z"),
+        at("a", "2026-12-01T11:00:00Z"),
+      ]
+      expect(messagesInOrder(threads).map((item) => item.id)).toEqual([
+        "c",
+        "a",
+        "b",
+      ])
+    })
   })
 
   it("quotes mentions by name", () => {
@@ -802,29 +821,52 @@ describe("Discussion", () => {
     })
   })
 
-  it("lets a reader reply to a message and stop replying", async () => {
+  it("opens the thread of a message to reply in it", async () => {
+    serveThreads({
+      threads: [
+        thread({ id: "m1" }),
+        thread({ id: "m2", allowed_actions: ["resolve"] }),
+      ],
+      messages: [
+        message({ id: "m1", thread_id: "m1", body: "First" }),
+        message({
+          id: "m2",
+          thread_id: "m2",
+          body: "Second",
+          actor: actor("u3", "Mei"),
+        }),
+      ],
+      can_comment: true,
+    })
+    const onOpenThread = vi.fn()
+    const { user } = renderAuthed(
+      <DiscussionFeed
+        target={target}
+        emptyText="Nothing yet"
+        onOpenThread={onOpenThread}
+      />
+    )
+    const reply = await screen.findByRole("button", {
+      name: "Reply in thread to Grace",
+    })
+    expect(reply).toHaveTextContent("Reply in thread")
+    expect(
+      screen.queryByRole("button", { name: "Reply in thread to Mei" })
+    ).toBeNull()
+    await user.click(reply)
+    expect(onOpenThread).toHaveBeenCalledExactlyOnceWith("m1")
+    expect(isReplyWantedIn("m1")).toBe(true)
+  })
+
+  it("offers no reply where no thread can open", async () => {
     serveThreads({
       threads: [thread({ id: "m1" })],
       messages: [message({ id: "m1", thread_id: "m1", body: "First" })],
       can_comment: true,
     })
-    const { user } = renderAuthed(
-      <DiscussionFeed
-        target={target}
-        emptyText="Nothing yet"
-        messageActions={(_, { reply }) =>
-          reply === null ? null : (
-            <button type="button" onClick={reply}>
-              Reply
-            </button>
-          )
-        }
-      />
-    )
-    await user.click(await screen.findByRole("button", { name: "Reply" }))
-    expect(screen.getByText("Replying to Grace")).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Stop replying" }))
-    expect(screen.queryByText("Replying to Grace")).not.toBeInTheDocument()
+    renderAuthed(<DiscussionFeed target={target} emptyText="Nothing yet" />)
+    await screen.findByText("First")
+    expect(screen.queryByRole("button", { name: /^Reply/ })).toBeNull()
   })
 
   it("puts the reader's own message on the right with its actions, and nobody else's", async () => {
@@ -853,13 +895,9 @@ describe("Discussion", () => {
           entries: [change({ actor: actor("u1", "Ada") })],
           onSelect,
         }}
-        messageActions={(item, { reply }) =>
-          reply === null ? null : (
-            <button type="button" onClick={reply}>
-              Reply to {item.body}
-            </button>
-          )
-        }
+        messageActions={(item) => (
+          <button type="button">Keep {item.body}</button>
+        )}
       />
     )
     const mine = (await screen.findByText("From me")).closest<HTMLElement>(
@@ -869,7 +907,7 @@ describe("Discussion", () => {
       within(mine).getByRole("button", { name: "Thread actions" })
     ).toBeInTheDocument()
     expect(
-      within(mine).getByRole("button", { name: "Reply to From me" })
+      within(mine).getByRole("button", { name: "Keep From me" })
     ).toBeInTheDocument()
     expect(within(mine).getByRole("button", { name: /👍/ })).toBeInTheDocument()
     expect(within(mine).getByText("edited")).toBeInTheDocument()
@@ -879,39 +917,6 @@ describe("Discussion", () => {
     expect(
       screen.getByRole("button", { name: "Latency" }).closest("[data-own]")
     ).toBeNull()
-  })
-
-  it("hides the panel to write on while replying to a dashboard message", async () => {
-    serveThreads({
-      threads: [thread({ id: "m1" })],
-      messages: [message({ id: "m1", thread_id: "m1", body: "First" })],
-      can_comment: true,
-    })
-    const { user } = renderAuthed(
-      <DiscussionFeed
-        target="dashboard:d1"
-        emptyText="Nothing yet"
-        blocks={{
-          items: [{ id: "p1", title: "Errors" }],
-          anchor: "p1",
-          onAnchorChange: () => {},
-          onShow: () => {},
-        }}
-        messageActions={(_, { reply }) =>
-          reply === null ? null : (
-            <button type="button" onClick={reply}>
-              Reply
-            </button>
-          )
-        }
-      />
-    )
-    await user.click(await screen.findByRole("button", { name: "Reply" }))
-    expect(screen.queryByRole("combobox", { name: "Write on" })).toBeNull()
-    await user.click(screen.getByRole("button", { name: "Stop replying" }))
-    expect(
-      screen.getByRole("combobox", { name: "Write on" })
-    ).toBeInTheDocument()
   })
 
   describe("reactions", () => {

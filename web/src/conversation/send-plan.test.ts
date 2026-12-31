@@ -384,7 +384,7 @@ describe("what a send does", () => {
         place,
         dashboard,
         delivery,
-        draft({ replyToId: "m1", target: { blockId: "b1" } })
+        draft({ target: { blockId: "b1" } })
       )
     ).toEqual({
       via: "thread.reply",
@@ -392,7 +392,6 @@ describe("what a send does", () => {
       body: "why",
       clientId: "k1",
       blockId: "b1",
-      replyToId: "m1",
     })
     expect(
       planSend(place, dashboard, delivery, draft({ toChosen: true }))

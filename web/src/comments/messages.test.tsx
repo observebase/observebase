@@ -681,7 +681,6 @@ describe("thread requests", () => {
         to: "everyone",
         clientId: "c2",
         blockId: "b1",
-        replyToId: "m0",
         timeZone: "UTC",
         model: "m",
       })
@@ -715,7 +714,6 @@ describe("thread requests", () => {
         to: "everyone",
         client_id: "c2",
         block_id: "b1",
-        reply_to_id: "m0",
         time_zone: "UTC",
         model: "m",
       },

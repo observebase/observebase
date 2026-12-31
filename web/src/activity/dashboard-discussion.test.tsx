@@ -355,14 +355,15 @@ describe("DashboardDiscussion", () => {
     }
   }
 
-  it("replies in a thread only when it takes replies", async () => {
+  it("replies in the thread of a message", async () => {
     serveApi(routes(threadsOf(thread({ allowed_actions: ["reply"] }))))
-    const { user } = renderDiscussion()
+    const onOpen = vi.fn()
+    const { user } = renderDiscussion({ openThread: { id: undefined, onOpen } })
     await user.click(
-      await screen.findByRole("button", { name: "Reply to Grace" })
+      await screen.findByRole("button", { name: "Reply in thread to Grace" })
     )
-    expect(screen.getByText("Replying to Grace")).toBeInTheDocument()
-    expect(screen.queryByRole("combobox", { name: "Write on" })).toBeNull()
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("t1")
+    expect(screen.getByRole("combobox", { name: "Write on" })).toBeVisible()
     expect(screen.queryByRole("button", { name: "Resolve" })).toBeNull()
   })
 
@@ -372,7 +373,9 @@ describe("DashboardDiscussion", () => {
     expect(
       await screen.findByRole("button", { name: "Resolve" })
     ).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Reply to Grace" })).toBeNull()
+    expect(
+      screen.queryByRole("button", { name: "Reply in thread to Grace" })
+    ).toBeNull()
   })
 
   it("resolves a thread it may resolve", async () => {
@@ -398,7 +401,7 @@ describe("DashboardDiscussion", () => {
     serveApi(routes(threadsOf(running)))
     renderDiscussion()
     expect(
-      await screen.findByRole("button", { name: "Reply to Grace" })
+      await screen.findByRole("button", { name: "Reply in thread to Grace" })
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Resolve" })).toBeNull()
   })
@@ -432,28 +435,6 @@ describe("DashboardDiscussion", () => {
     await user.type(field, "Separate question{Enter}")
     await waitFor(() => expect(calls("POST", "/threads")).toHaveLength(1))
     expect(calls("POST", "/threads/t1/messages")).toHaveLength(0)
-  })
-
-  it("replies in the thread an inbox link opened", async () => {
-    const { calls } = serveApi(
-      routes({
-        ...threadsOf(thread({})),
-        "POST /threads/t1/messages": fixture(componentSchemas.ThreadSent, {
-          thread: { id: "t1" },
-          to: "everyone",
-          replayed: false,
-        }),
-      })
-    )
-    const { user } = renderDiscussion({ focusedThreadId: "t1" })
-    expect(await screen.findByText("Replying to Grace")).toBeInTheDocument()
-    const field = screen.getByRole("textbox")
-    await waitFor(() => expect(field).toBeEnabled())
-    await user.type(field, "On it{Enter}")
-    await waitFor(() =>
-      expect(calls("POST", "/threads/t1/messages")).toHaveLength(1)
-    )
-    expect(calls("POST", "/threads")).toHaveLength(0)
   })
 
   it.each([
@@ -614,7 +595,7 @@ describe("DashboardDiscussion", () => {
       })
     }
 
-    it("lists a reply under its comment, with no card for a plain thread", async () => {
+    it("shows the replies of a plain comment as one line under it", async () => {
       serveApi(
         routes({
           "GET /threads": {
@@ -632,18 +613,23 @@ describe("DashboardDiscussion", () => {
             next_cursor: null,
             can_comment: true,
           },
-          "GET /objects/thread/card": problem(404, "not_found"),
+          "GET /objects/thread/card": inChat,
         })
       )
-      renderDiscussion()
+      const onOpen = vi.fn()
+      const { user } = renderDiscussion({
+        openThread: { id: undefined, onOpen },
+      })
       const list = await screen.findByRole("list", { name: "Discussion" })
-      expect(
-        await within(list).findByText("Only the payment routes")
-      ).toBeVisible()
-      expect(within(list).getAllByText("Errors look high")).toHaveLength(1)
-      expect(
-        within(list).queryByRole("button", { name: /Open thread/ })
-      ).toBeNull()
+      const line = await within(list).findByRole("button", {
+        name: "Open thread: Only the payment routes",
+      })
+      expect(within(list).getAllByText("Only the payment routes")).toHaveLength(
+        1
+      )
+      expect(within(list).getByText(/^1 reply/)).toBeVisible()
+      await user.click(line)
+      expect(onOpen).toHaveBeenCalledWith("t1")
     })
 
     it("shows an answer as a reply above the line of its thread", async () => {

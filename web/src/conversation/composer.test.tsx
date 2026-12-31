@@ -925,14 +925,12 @@ describe("the comment composer", () => {
         })}
         subject={dashboard}
 
-        input={{ replyToId: "m0" }}
       />
     )
     await user.type(field(), "Please check{Control>}{Enter}{/Control}")
     expect(await screen.findByText(/was asked/)).toBeInTheDocument()
     expect(api.sent("POST", "/threads/t1/messages")[0]?.body).toMatchObject({
       body: "Please check",
-      reply_to_id: "m0",
     })
   })
 

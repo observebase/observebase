@@ -110,30 +110,34 @@ function WordsChip({ quote, onShow }: { quote: string; onShow: () => void }) {
   )
 }
 
-export function BlockThreadLine({
+export function CommentThreadLine({
   entry,
   blocks,
   onShowWords,
   ...rest
 }: Pick<Props, "entry" | "open" | "onOpen" | "onHover"> & {
   blocks: readonly BlockRef[]
-  onShowWords?: (threadId: string) => void
+  onShowWords: ((threadId: string) => void) | undefined
 }) {
-  const quote = entry.thread.anchor?.quote
-  const title =
-    blocks.find((block) => block.id === entry.thread.block_id)?.title ??
-    "a block"
+  const { id, block_id, anchor } = entry.thread
+  const quote = anchor?.quote
+  const block = blocks.find((each) => each.id === block_id)?.title ?? "a block"
+  const reply = firstReplyLine([entry], id)
   const digest = threadDigest(entry)
   return (
     <>
       {quote === undefined || onShowWords === undefined ? null : (
-        <WordsChip quote={quote} onShow={() => onShowWords(entry.thread.id)} />
+        <WordsChip quote={quote} onShow={() => onShowWords(id)} />
       )}
       <DiscussionThreadLine
         {...rest}
         entry={entry}
-        title={firstReplyLine([entry], entry.thread.id) ?? `Thread on ${title}`}
-        label={`Open the thread on ${title}`}
+        title={reply ?? `Thread on ${block}`}
+        label={
+          block_id === null
+            ? `Open thread: ${reply}`
+            : `Open the thread on ${block}`
+        }
         state={digest?.state ?? "idle"}
         runId={digest?.runId ?? null}
       />

@@ -126,7 +126,6 @@ export type ComposerInput = {
   draft?: { value: string; onChange: (text: string) => void }
   initialText?: string | undefined
   users?: readonly MentionUser[] | undefined
-  replyToId?: string | undefined
   range?: { from: string; to: string }
   scope?: TurnScope | undefined
   contextChips?: readonly ContextChip[]
@@ -721,7 +720,6 @@ export function useComposer(input: ComposerInput): ComposerModel {
       command: turn.command,
       queues: input.queues === true,
       target: time === null ? input.target : withoutWindow(input.target),
-      replyToId: input.replyToId,
       range: window === null ? input.range : window,
       scope: input.scope,
       context:

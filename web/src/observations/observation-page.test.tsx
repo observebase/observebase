@@ -924,6 +924,33 @@ describe("block threads on the observation page", () => {
     expect(screen.getByRole("list", { name: "Discussion" })).toBeVisible()
   })
 
+  it.each([1000, 1440])(
+    "replies in the thread of the first comment, before the page knows its chat, %i px wide",
+    async (width) => {
+      vi.stubGlobal("innerWidth", width)
+      fakeApi({
+        ...heldThread,
+        "GET /observations/o1": envelope(),
+        "GET /objects/thread/card": {
+          kind: "thread",
+          id: "m1",
+          links: [{ kind: "chat", id: "c1", parent_id: null }],
+        },
+      })
+      const { user } = await renderSignedIn(<HeldThreadPage />, {
+        url: "/o/o1",
+      })
+      await openDiscussion(user)
+      const [reply] = await screen.findAllByRole("button", {
+        name: /^Reply in thread/,
+      })
+      await user.click(must(reply))
+      expect(await screen.findByText("Rolled payment back")).toBeVisible()
+      const field = await screen.findByRole("textbox", { name: "Message" })
+      await waitFor(() => expect(field).toHaveFocus())
+    }
+  )
+
   it("hides a thread with its discussion behind another panel, and brings both back", async () => {
     vi.stubGlobal("innerWidth", 1440)
     const held = envelope({ allowed_actions: ["move"] }, undefined, "c1")

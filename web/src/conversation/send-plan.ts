@@ -26,7 +26,6 @@ export type Draft = {
   command?: PageCommand | null
   queues?: boolean
   target?: SpotTarget | undefined
-  replyToId?: string | undefined
   range?: { from: string; to: string } | undefined
   scope?: TurnScope | undefined
   context?: readonly ContextRef[] | undefined
@@ -63,7 +62,6 @@ export type Send =
       to?: Delivery["to"]
       clientId: string
       blockId?: string
-      replyToId?: string
       context?: ContextRef[]
     }
   | { via: "thread.apply"; threadId: string; answerId: string }
@@ -302,7 +300,6 @@ function threadSend(
       ...(draft.target?.blockId === undefined
         ? {}
         : { blockId: draft.target.blockId }),
-      ...(draft.replyToId === undefined ? {} : { replyToId: draft.replyToId }),
       ...withContext(draft.context),
     }
   }

@@ -380,12 +380,7 @@ describe("what a send does", () => {
     const place = threadPlace("t1", { agent, agent_off: false })
     const delivery = { to: "agent" as const, visibleTo: "everyone" as const }
     expect(
-      planSend(
-        place,
-        dashboard,
-        delivery,
-        draft({ target: { blockId: "b1" } })
-      )
+      planSend(place, dashboard, delivery, draft({ target: { blockId: "b1" } }))
     ).toEqual({
       via: "thread.reply",
       threadId: "t1",

@@ -924,7 +924,6 @@ describe("the comment composer", () => {
           agent_off: false,
         })}
         subject={dashboard}
-
       />
     )
     await user.type(field(), "Please check{Control>}{Enter}{/Control}")

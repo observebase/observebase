@@ -18,6 +18,7 @@ import type { SidePanelCard } from "@/dashboards/dock"
 import {
   useDashboardSearch,
   useSetDashboardSearch,
+  type DashboardSearch,
   type SidePanelTab,
 } from "@/dashboards/search"
 import { useFeedKeeper } from "@/lib/feed-place"
@@ -28,15 +29,18 @@ import { useCurrentChat } from "./activity-store"
 const dashboardThreads = { kind: "dashboard" } as const
 const besideConversation = { otherPanels: [rightPanelMin] }
 
-function threadWith(
-  threads: readonly ThreadWithMessages[],
-  threadOrMessageId: string | undefined
+function threadInAddress(
+  { open, thread: linked }: DashboardSearch,
+  view: SidePanelCard,
+  threads: readonly ThreadWithMessages[]
 ): string | undefined {
-  return threads.find(
-    ({ thread, messages }) =>
-      thread.id === threadOrMessageId ||
-      messages.some((message) => message.id === threadOrMessageId)
-  )?.thread.id
+  if (view === "chat") return open
+  if (view !== "discussion") return undefined
+  return (
+    open ??
+    threads.find(({ messages }) => messages.some(({ id }) => id === linked))
+      ?.thread.id
+  )
 }
 
 export type CardConversation = ReturnType<typeof useCardConversation>
@@ -52,10 +56,7 @@ export function useCardConversation(
   const conversing = view === "chat" || view === "discussion"
   const tab: SidePanelTab = conversing ? view : "activity"
   const { threads } = useThreads(`dashboard:${dashboardId}`)
-  const linkedThreadId =
-    view === "discussion" ? threadWith(threads, search.thread) : undefined
-  const threadId =
-    conversing && !hidden ? (search.open ?? linkedThreadId) : undefined
+  const threadId = hidden ? undefined : threadInAddress(search, view, threads)
   const thread = useThreadChat(threadId, view === "chat" ? chatId : undefined)
   const placement = useThreadPlacement(besideConversation)
   const beside = placement.at === "beside"
@@ -69,10 +70,7 @@ export function useCardConversation(
     threadId === undefined
   const closeThread = useCallback(
     () =>
-      setSearch((state) => ({
-        ...withoutKeys(state, ["open", "thread"]),
-        tab,
-      })),
+      setSearch((state) => withoutKeys({ ...state, tab }, ["open", "thread"])),
     [setSearch, tab]
   )
   return {

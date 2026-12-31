@@ -2,7 +2,7 @@ import type { Ref } from "react"
 import { ArrowLeftIcon } from "lucide-react"
 
 import { ThreadSlot } from "@/chat/thread/open-thread"
-import type { ThreadChat } from "@/chat/thread/thread-chat"
+import type { useThreadChat } from "@/chat/thread/thread-chat"
 import { Button } from "@/components/ui/button"
 
 export function ThreadInCard({
@@ -12,7 +12,7 @@ export function ThreadInCard({
   headingId,
   headingRef,
 }: {
-  thread: ThreadChat
+  thread: ReturnType<typeof useThreadChat>
   home: HTMLElement
   back: { label: string; onBack: () => void }
   headingId: string

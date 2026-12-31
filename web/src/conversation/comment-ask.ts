@@ -1,12 +1,10 @@
 import { useState, useSyncExternalStore } from "react"
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 import * as z from "zod/mini"
 
-import { api } from "@/api/client"
-import { unwrap } from "@/api/errors"
-import { agentKeys } from "@/api/keys"
 import { agentMentionsIn, agentToken, observerAgent } from "@/comments/mentions"
+import { commentAgentsQuery } from "@/comments/use-mentionable-agents"
 import { parseJson } from "@/lib/parse"
 import { scopedKey } from "@/lib/scoped-storage"
 
@@ -23,7 +21,6 @@ import {
 import type { Subject } from "./send-plan"
 import type { ResponderState } from "./use-responder"
 
-const pageSize = 250
 const stickyKey = "observebase-comment-agent"
 const stickySchema = z.record(z.string(), z.string())
 
@@ -46,27 +43,6 @@ export type CommentAsk = {
   picker: ResponderState
   token: string | null
   agentName: string | null
-}
-
-function commentAgentsQuery(subject: string | undefined) {
-  return queryOptions({
-    queryKey: agentKeys.commentAgents(subject ?? ""),
-    queryFn: ({ signal }) =>
-      api
-        .GET("/agents", {
-          params: {
-            query: {
-              purpose: "comment_agent",
-              limit: pageSize,
-              ...(subject === undefined ? {} : { subject }),
-            },
-          },
-          signal,
-        })
-        .then(unwrap),
-    staleTime: 30_000,
-    retry: false,
-  })
 }
 
 const listeners = new Set<() => void>()

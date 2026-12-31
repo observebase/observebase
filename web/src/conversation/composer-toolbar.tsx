@@ -1,14 +1,13 @@
 import { type ReactNode } from "react"
 
 import { promptCounter } from "@/chat/prompt-length"
-import { MentionButton } from "@/comments/mention-button"
+import { MentionSuggestions } from "@/comments/mention-suggestions"
 import { useNarrow } from "@/lib/use-narrow"
 import { cn } from "@/lib/utils"
 import { StopRequestButton } from "@/observebase/request-actions"
 
 import {
   ComposerSendButton,
-  composerMentionClass,
   composerRoundButtonClass,
   ModelControl,
   RecipientLine,
@@ -190,7 +189,7 @@ export function ComposerToolbar({
       )}
     >
       {!model.offers.mentions ? null : (
-        <MentionButton
+        <MentionSuggestions
           agents={model.agents}
           users={model.users}
           target={model.mentionTarget}
@@ -198,11 +197,7 @@ export function ComposerToolbar({
           field={model.field}
           value={model.text}
           onChange={model.replaceText}
-          open={model.mention.open}
-          onOpenChange={model.mention.onOpenChange}
-          replaceFrom={model.mention.replaceFrom}
-          disabled={model.pending || unavailable}
-          className={composerMentionClass}
+          mention={model.mention}
         />
       )}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">

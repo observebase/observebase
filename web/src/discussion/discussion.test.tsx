@@ -1219,6 +1219,7 @@ describe("Discussion", () => {
   it("offers a retry when the discussion cannot load", async () => {
     let fail = true
     serveApi({
+      "GET /agents": fixture(componentSchemas.AgentsOverview, { agents: [] }),
       "GET /threads": () =>
         fail
           ? problem(500, "internal", "database is down")

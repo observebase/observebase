@@ -323,12 +323,7 @@ function TraceSearchWorkspace({
         aria-label="Query"
         className="flex flex-col rounded-card border bg-card"
       >
-        <div
-          className={cn(
-            "flex items-start gap-2 px-4 pt-3 narrow:flex-col narrow:items-stretch",
-            askRow && !answered && "pb-3"
-          )}
-        >
+        <div className="px-4 pt-3">
           <InputModeToggle
             mode={shown}
             modes={inputMode.modes}
@@ -336,19 +331,19 @@ function TraceSearchWorkspace({
             agentAvailable={agentAvailable}
             onChange={switchMode}
           />
-          {askRow ? (
-            <div className="min-w-0 flex-1">
-              <AskField
-                ref={askFieldRef}
-                value={ask.question}
-                onChange={ask.setQuestion}
-                onAsk={ask.ask}
-                pending={ask.asking}
-                onCancel={ask.cancel}
-              />
-            </div>
-          ) : null}
         </div>
+        {askRow ? (
+          <div className={cn("px-4 pt-3", !answered && "pb-4")}>
+            <AskField
+              ref={askFieldRef}
+              value={ask.question}
+              onChange={ask.setQuestion}
+              onAsk={ask.ask}
+              pending={ask.asking}
+              onCancel={ask.cancel}
+            />
+          </div>
+        ) : null}
         {askRow && answered ? (
           <WrittenQuery
             answer={ask.answer}

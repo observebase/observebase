@@ -50,7 +50,7 @@ function useOptions(query: string, target: string) {
     const timer = setTimeout(() => setTerm(query), searchDelayMs)
     return () => clearTimeout(timer)
   }, [query])
-  const agents = useMentionableAgents()
+  const agents = useMentionableAgents(target)
   const found = useMentionableUsers(target, term, true)
   const options = [
     ...matchingOptions(mentionOptions([], agents), query),

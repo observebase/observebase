@@ -44,7 +44,6 @@ import { withoutKeys } from "@/lib/without-keys"
 import { cleanText } from "@/lib/user-text"
 import { agentInfoQuery } from "@/observebase/queries"
 import { maxPromptLength } from "@/prompts/rules"
-
 import { chatQuery } from "@/chat/chats-queries"
 import {
   joinQueued,
@@ -75,6 +74,7 @@ import {
   deliveryOutcome,
   landingLabel,
   placeholderFor,
+  subjectParam,
   takesModel,
   type DeliveryOutcome,
 } from "./responder"
@@ -431,14 +431,14 @@ export function useComposer(input: ComposerInput): ComposerModel {
     comments: useHistory("comments"),
   }
   const offers = composerOffers(place)
-  const agents = useMentionableAgents(offers.mentions)
+  const askedOn = subject === null ? undefined : subjectParam(subject)
+  const agents = useMentionableAgents(askedOn, offers.mentions)
   const mentionTarget = subject === null ? null : threadTargetOf(subject)
   const { deliver } = useDeliver(subject, input.timeZone)
   const responder = useResponder(place, subject, subjectKey(key, subject))
   const builtinOff = !useServerOffers().builtin_agent
   const outside = answersOutside(responder.current)
   const answersWithoutBuiltin = responder.active && (outside || builtinOff)
-
   const commands = commandsIn(
     place,
     subject,

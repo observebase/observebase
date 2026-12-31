@@ -101,27 +101,3 @@ export function runTakingAccountsQuery() {
     staleTime: 30_000,
   })
 }
-
-export function activeA2AAgentsQuery() {
-  return queryOptions({
-    queryKey: agentKeys.a2aEvery(),
-    queryFn: ({ signal }) =>
-      followCursor(async (cursor) => {
-        const body = await api
-          .GET("/agents", {
-            params: {
-              query: {
-                kind: "a2a",
-                state: "active",
-                limit: everyPageSize,
-                ...(cursor === undefined ? {} : { cursor }),
-              },
-            },
-            signal,
-          })
-          .then(unwrap)
-        return { items: body.agents, next: body.next_cursor }
-      }, everyPageLimit),
-    staleTime: 30_000,
-  })
-}

@@ -86,7 +86,7 @@ import {
   type SentMessage,
   type ThreadWithMessages,
 } from "./thread-queries"
-import { mentionableAgents } from "./use-mentionable-agents"
+import { mentionAgentOf } from "./use-mentionable-agents"
 
 const ada = "0a1b2c3d-0000-4000-8000-000000000001"
 const bot = "0a1b2c3d-0000-4000-8000-000000000002"
@@ -363,23 +363,29 @@ describe("mentions", () => {
     )
   })
 
-  it("lists the agents a user may mention", () => {
-    expect(
-      mentionableAgents({
-        observerAvailable: true,
-        connected: [{ grant_id: "g1", client_name: "Cursor" }],
-        serviceAccounts: [{ id: "s1", name: "CI" }],
-        a2aAgents: [{ id: "a1", name: "Triage" }],
-      }).map((agent) => agent.kind)
-    ).toEqual(["observer", "mcp", "service_account", "a2a"])
-    expect(
-      mentionableAgents({
-        observerAvailable: false,
-        connected: [],
-        serviceAccounts: [],
-        a2aAgents: [],
-      })
-    ).toEqual([])
+  it("names each kind of listed agent the way a mention does", () => {
+    const listed = (
+      kind: "builtin" | "custom" | "mcp" | "service_account" | "a2a",
+      ids: { grant_id?: string; service_account_id?: string } = {}
+    ) => {
+      const agent = mentionAgentOf(
+        fixture(componentSchemas.AgentListItem, {
+          id: bot,
+          kind,
+          name: "Triage",
+          ...ids,
+        })
+      )
+      return agent === null ? null : agentToken(agent)
+    }
+    expect(listed("builtin")).toBe("@observer")
+    expect(listed("custom")).toBe(`@[Triage](agent:${bot})`)
+    expect(listed("a2a")).toBe(`@[Triage](agent:${bot})`)
+    expect(listed("mcp", { grant_id: ada })).toBe(`@[Triage](mcp:${ada})`)
+    expect(listed("service_account", { service_account_id: ada })).toBe(
+      `@[Triage](service_account:${ada})`
+    )
+    expect(listed("mcp")).toBeNull()
   })
 })
 

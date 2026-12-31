@@ -80,6 +80,7 @@ export function AskField({
           id={fieldId}
           rows={1}
           value={value}
+          placeholder="Describe the query"
           aria-controls={recentOpen ? recentId : undefined}
           onChange={(event) => {
             onChange(event.target.value)
@@ -87,12 +88,11 @@ export function AskField({
           }}
           onClick={history.stopBrowsing}
           onKeyDown={onKeyDown}
-          className="max-h-[4.75rem] min-h-8 flex-1 resize-none bg-background narrow:max-h-24 narrow:min-h-11"
+          className="max-h-[4.75rem] min-h-8 flex-1 resize-none bg-background py-[5px] narrow:max-h-24 narrow:min-h-11 narrow:py-2.5"
         />
         <Button
           type="button"
-          size="sm"
-          className="mt-0.5 narrow:mt-0 narrow:h-11"
+          className="narrow:h-11"
           onClick={ask}
           aria-busy={pending}
         >

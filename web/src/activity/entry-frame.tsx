@@ -27,6 +27,7 @@ export type EntryProps = {
   unread?: { onRead: () => void } | undefined
   shownThreadId?: string | undefined
   className?: string | undefined
+  below?: ReactNode
   children?: ReactNode
 }
 
@@ -120,6 +121,7 @@ export function EntryFrame({
   unread,
   shownThreadId,
   className,
+  below,
   children,
 }: EntryProps) {
   return (
@@ -131,22 +133,25 @@ export function EntryFrame({
     >
       <AuthorMark mark={avatar} size={nested ? 20 : 24} />
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
-        <div className="flex items-baseline gap-2 text-13">
-          <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-1">
-            {unread === undefined ? null : <UnreadMark {...unread} />}
-            <BylineName
-              name={who}
-              acting={acting}
-              className="font-medium wrap-anywhere text-foreground"
-            />
-            <EntrySubject verb={verb} panel={panel} />
-          </p>
-          <span className="ml-auto flex-none pl-2 text-xs text-muted-foreground tabular-nums">
-            {edited ? "edited · " : null}
-            <EntryTime iso={at} />
-          </span>
+        <div className="group/message relative flex flex-col gap-1">
+          <div className="flex items-baseline gap-2 text-13">
+            <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-1">
+              {unread === undefined ? null : <UnreadMark {...unread} />}
+              <BylineName
+                name={who}
+                acting={acting}
+                className="font-medium wrap-anywhere text-foreground"
+              />
+              <EntrySubject verb={verb} panel={panel} />
+            </p>
+            <span className="ml-auto flex-none pl-2 text-xs text-muted-foreground tabular-nums">
+              {edited ? "edited · " : null}
+              <EntryTime iso={at} />
+            </span>
+          </div>
+          {children}
         </div>
-        {children}
+        {below}
       </div>
     </EntryItem>
   )

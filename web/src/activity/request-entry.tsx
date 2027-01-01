@@ -1,5 +1,6 @@
 import { Link, useRouteContext } from "@tanstack/react-router"
 
+import { MessageToolbar } from "@/chat/message-toolbar"
 import { isOwnMessage } from "@/chat/message-model"
 import { tookText } from "@/chat/turn-model"
 import { MessageBody, noMentions } from "@/comments/message-body"
@@ -120,6 +121,7 @@ export function RequestEntry({
         after={progress}
       >
         {body}
+        <MessageToolbar at={request.created_at} over="bubble" />
       </OwnEntry>
     )
   }

@@ -16,6 +16,7 @@ import {
   awaitsAnswer,
   liveRuns,
   messageKind,
+  messageTime,
   outcomeWord,
   repliesText,
   runKindWord,
@@ -312,6 +313,14 @@ describe("messageKind and clockTime", () => {
   it("reads a time of day and ignores a bad stamp", () => {
     expect(clockTime("2026-11-25T14:00:00Z")).toMatch(/^\d\d:\d\d$/)
     expect(clockTime("nope")).toBe("")
+  })
+
+  it.each([
+    ["2026-12-30T20:56:00", "Dec 30, 20:56"],
+    ["2025-12-30T20:56:00", "Dec 30, 2025, 20:56"],
+    ["nope", ""],
+  ])("writes the date and time of %s", (at, text) => {
+    expect(messageTime(at, new Date("2026-12-31T12:00:00"))).toBe(text)
   })
 })
 

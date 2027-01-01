@@ -12,6 +12,7 @@ import { LockIcon, XIcon } from "lucide-react"
 
 import { useActivityStore, useCurrentChat } from "@/activity/activity-store"
 import { keepFocusThroughPaneSwitch } from "@/components/dock/dock-focus"
+import { MessageToolbar } from "@/chat/message-toolbar"
 import { useChatScroll } from "@/chat/chat-scroll"
 import { useAllChatTurns, useChat } from "@/chat/chats-queries"
 import { useLatestDashboardChat } from "@/chat/dashboard-chat"
@@ -345,7 +346,10 @@ function AskTurn({
   return (
     <li className="flex flex-col gap-2.5" data-request={requestId}>
       {request.requested_by.id === principal.id ? (
-        <OwnMessage createdAt={request.created_at}>{prompt}</OwnMessage>
+        <OwnMessage createdAt={request.created_at}>
+          {prompt}
+          <MessageToolbar at={request.created_at} over="bubble" />
+        </OwnMessage>
       ) : (
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium">

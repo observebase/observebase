@@ -194,9 +194,7 @@ describe("ThreadView", () => {
     expect(own("Why is checkout slow?")).not.toBeNull()
     expect(own("Rolling it back.")).not.toBeNull()
     expect(own("It is the deploy.")).toBeNull()
-    expect(
-      screen.getByRole("button", { name: "Comment actions" })
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument()
   })
 
   it("keeps a thread that someone else started on the left", async () => {
@@ -205,6 +203,20 @@ describe("ThreadView", () => {
     const own = (text: string) => screen.getByText(text).closest("[data-own]")
     expect(own("It is the deploy.")).toBeNull()
     expect(own("Why is checkout slow?")).not.toBeNull()
+  })
+
+  it("shows only the actions of the message under the pointer, not of its replies", async () => {
+    fakeApi({})
+    await view(
+      entry([
+        message(),
+        message({ id: "m2", body: "Looking", actor: actor({ label: "Lin" }) }),
+      ])
+    )
+    const bars = screen.getAllByRole("toolbar", { name: "Message actions" })
+    const owners = bars.map((bar) => bar.closest(".group\\/message"))
+    expect(new Set(owners).size).toBe(2)
+    expect(owners[0]).not.toContainElement(bars[1]!)
   })
 
   it("folds a resolved thread to its reply count until it is shown", async () => {
@@ -369,6 +381,13 @@ describe("ThreadView", () => {
 
     expect(screen.queryByText("Answered.")).toBeNull()
     expect(screen.getByText(/Checkout fails since the deploy\./)).toBeVisible()
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue()
+    await user.click(screen.getAllByRole("button", { name: "Copy text" })[1]!)
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining("Checkout fails since the deploy.")
+    )
     expect(screen.queryByText("Inferred")).toBeNull()
     expect(await screen.findByText(/1 step/)).toBeVisible()
     expect(

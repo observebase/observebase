@@ -848,7 +848,7 @@ describe("Discussion", () => {
     const reply = await screen.findByRole("button", {
       name: "Reply in thread to Grace",
     })
-    expect(reply).toHaveTextContent("Reply in thread")
+    expect(reply).toHaveAttribute("title", "Reply in thread")
     expect(
       screen.queryByRole("button", { name: "Reply in thread to Mei" })
     ).toBeNull()
@@ -932,7 +932,7 @@ describe("Discussion", () => {
       "[data-own]"
     )!
     expect(
-      within(mine).getByRole("button", { name: "Thread actions" })
+      within(mine).getByRole("button", { name: "Edit" })
     ).toBeInTheDocument()
     expect(
       within(mine).getByRole("button", { name: "Keep From me" })

@@ -12,9 +12,14 @@ import {
 import { EditorBoundary } from "@/activity/editor-boundary"
 import { loadProblemText } from "@/api/errors"
 import { KeptAnswerContext } from "@/chat/kept-answer-context"
+import { ReplyToolsContext } from "@/chat/reply-tools"
 import { OpenThread, useThreadHome } from "@/chat/thread/open-thread"
 import { plainTitle } from "@/comments/plain-title"
-import { useThreads, type ThreadWithMessages } from "@/comments/thread-queries"
+import {
+  useThreads,
+  type Message,
+  type ThreadWithMessages,
+} from "@/comments/thread-queries"
 import { LoadProblem } from "@/components/load-problem"
 import { couldNotLoad } from "@/lib/copy"
 import { useDocumentTitle } from "@/lib/document-title"
@@ -22,6 +27,7 @@ import { useFeedKeeper } from "@/lib/feed-place"
 import { cn } from "@/lib/utils"
 import { guardLoad } from "@/panels/renderer-load"
 
+import { AddToPage } from "./add-to-page"
 import { BlockQuote } from "./block-quote"
 import { PageRangeContext } from "./blocks/block-data"
 import { DiscussionPanel } from "./discussion-panel"
@@ -169,6 +175,8 @@ function ThreadDock({
   blocks,
   thread,
   hidden,
+  canAdd,
+  canEdit,
   discussion,
   onKept,
   onClose,
@@ -180,35 +188,52 @@ function ThreadDock({
   blocks: readonly Block[]
   thread: NonNullable<PageDiscussion["thread"]>
   hidden: boolean
+  canAdd: boolean
+  canEdit: boolean
   discussion: PageDiscussion
   onKept: (runId: string) => void
   onClose: () => void
 }) {
   const block = blocks.find(({ id }) => id === discussion.openedBlockId)
+  const { onAdded } = discussion
+  const replyTools = useCallback(
+    (message: Message) =>
+      canAdd ? (
+        <AddToPage
+          observationId={observation.id}
+          message={message}
+          canEdit={canEdit}
+          onAdded={onAdded}
+        />
+      ) : null,
+    [canAdd, canEdit, observation.id, onAdded]
+  )
   return (
     <KeptAnswerContext value={onKept}>
-      <OpenThread
-        {...thread}
-        place={{
-          kind: "observation",
-          observationId: observation.id,
-          ...thread,
-        }}
-        placement={discussion.threadPlacement}
-        hidden={hidden}
-        parentLabel={plainTitle(observation.title)}
-        quote={block === undefined ? null : <BlockQuote block={block} />}
-        card={{
-          home: threadHome,
-          back: {
-            label: "Back to discussion",
-            onBack: discussion.backFromThread,
-          },
-          headingId,
-          headingRef,
-        }}
-        onClose={onClose}
-      />
+      <ReplyToolsContext value={replyTools}>
+        <OpenThread
+          {...thread}
+          place={{
+            kind: "observation",
+            observationId: observation.id,
+            ...thread,
+          }}
+          placement={discussion.threadPlacement}
+          hidden={hidden}
+          parentLabel={plainTitle(observation.title)}
+          quote={block === undefined ? null : <BlockQuote block={block} />}
+          card={{
+            home: threadHome,
+            back: {
+              label: "Back to discussion",
+              onBack: discussion.backFromThread,
+            },
+            headingId,
+            headingRef,
+          }}
+          onClose={onClose}
+        />
+      </ReplyToolsContext>
     </KeptAnswerContext>
   )
 }
@@ -360,6 +385,8 @@ function LoadedObservation({
           blocks={blocks}
           thread={discussion.thread}
           hidden={panels.isAnyOpen}
+          canAdd={access.canAdd}
+          canEdit={envelope.permissions.edit}
           discussion={discussion}
           onKept={reveal.showKeptRun}
           onClose={() => onThreadChange(null)}

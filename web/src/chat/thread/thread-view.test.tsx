@@ -32,6 +32,7 @@ import {
 import { openMenu, pickAction } from "@/test/menus"
 
 import { useRunTarget } from "../run-panel/run-target"
+import { ReplyToolsContext } from "../reply-tools"
 import { OpenThread } from "./open-thread"
 import type { ThreadPlacement } from "./thread-placement"
 import { ThreadView } from "./thread-view"
@@ -227,6 +228,41 @@ describe("thread in the right pane", () => {
     })
     expect(api.sent("POST", "/runs")).toHaveLength(0)
     expect(api.sent("POST", "/chats/c1/messages")).toHaveLength(0)
+  })
+
+  it("offers the first reaction and the page's own action on a person's reply, and shows what it quotes", async () => {
+    fakeApi(
+      sharedRoutes(request(), {}, [
+        {
+          ...reply(),
+          reply_to: {
+            id: "m1",
+            actor: reply().actor,
+            excerpt: "Was it the 13:40 deploy?",
+          },
+        },
+      ])
+    )
+    await renderSignedIn(
+      <ReplyToolsContext
+        value={(message) => <button type="button">Keep {message.body}</button>}
+      >
+        {pane()}
+      </ReplyToolsContext>
+    )
+    const said = (await screen.findByText("Rolled payment back")).closest(
+      "article"
+    )!
+    const toolbar = within(said).getByRole("toolbar", {
+      name: "Message actions",
+    })
+    expect(
+      within(toolbar).getByRole("button", { name: "Add a reaction" })
+    ).toBeInTheDocument()
+    expect(
+      within(toolbar).getByRole("button", { name: "Keep Rolled payment back" })
+    ).toBeInTheDocument()
+    expect(within(said).getByText("Was it the 13:40 deploy?")).toBeVisible()
   })
 
   it("folds a long task an agent gave its thread", async () => {

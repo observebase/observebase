@@ -20,13 +20,11 @@ export function OwnEntry({
   shownThreadId,
   className,
   status,
-  actions,
   after,
   below,
   children,
 }: Omit<EntryProps, "avatar" | "who" | "acting" | "nested"> & {
   status?: ReactNode
-  actions?: ReactNode
   after?: ReactNode
   below?: ReactNode
 }) {
@@ -39,10 +37,9 @@ export function OwnEntry({
     >
       <OwnMessage
         createdAt={at}
-        actions={actions}
         after={after}
         status={
-          <span className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+          <span className="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground empty:hidden">
             {unread === undefined ? null : <UnreadMark {...unread} />}
             <EntrySubject verb={verb} panel={panel} />
             {status}

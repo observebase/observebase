@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react"
+import { Fragment, use, useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useRouteContext } from "@tanstack/react-router"
 
@@ -6,6 +6,7 @@ import { loadProblemText } from "@/api/errors"
 import { chatKeys } from "@/api/keys"
 import { MessageReactions, ReactButton } from "@/comments/message-reactions"
 import { MessageText } from "@/comments/message-text"
+import { QuotedReply } from "@/comments/quoted-reply"
 import { AuthorMark } from "@/components/author-mark"
 import { BylineName } from "@/components/byline-name"
 import { FeedSeparator } from "@/components/feed-separator"
@@ -25,7 +26,6 @@ import {
 
 import { useFeedKeeper } from "@/lib/feed-place"
 
-import { cn } from "@/lib/utils"
 import {
   placeInChat,
   placeInSharedThread,
@@ -34,10 +34,9 @@ import {
 import { useChatScroll } from "../chat-scroll"
 import { CopyMessage } from "../copy-message"
 import { InlineAnswer } from "../inline-answer"
-import {
-  messageActionClass,
-  messageActionsClass,
-} from "../message-action-class"
+import { messageActionClass } from "../message-action-class"
+import { answerPlace, MessageToolbar } from "../message-toolbar"
+import { ReplyToolsContext } from "../reply-tools"
 import { RunMessageActions } from "../run-message-actions"
 import { ChatMessageRow } from "../chat-message-row"
 import { QueuedTurnRow } from "../queued-row"
@@ -107,7 +106,7 @@ function RunRow({
   return (
     <article
       aria-label={`${name}, ${clockTime(startedAt)}`}
-      className="group/message -mx-3 flex gap-2.5 rounded-card px-3 pt-1.5 pb-1"
+      className="group/message relative -mx-3 flex gap-2.5 rounded-card px-3 pt-5 pb-1"
     >
       <SaidBy speaker={{ mark, name }} group={group}>
         <InlineAnswer
@@ -130,23 +129,11 @@ function RunRow({
           </div>
         )}
         {threadWorking(request) ? null : (
-          <div
-            role="toolbar"
-            aria-label="Message actions"
-            className={cn(
-              messageActionsClass,
-              "mt-1 -ml-1.5 min-h-7",
-              picking && "opacity-100"
-            )}
+          <MessageToolbar
+            at={startedAt}
+            over={answerPlace(group)}
+            shown={picking}
           >
-            {request.finding == null ? null : (
-              <CopyMessage body={request.finding.markdown} />
-            )}
-            <RunMessageActions
-              chatId={chatId}
-              runId={runId}
-              onRerun={onRerun}
-            />
             {message === undefined ? null : (
               <ReactButton
                 messageId={message.id}
@@ -158,13 +145,15 @@ function RunRow({
                 className={messageActionClass}
               />
             )}
-            <time
-              dateTime={startedAt}
-              className="px-1.5 text-11 text-muted-foreground"
-            >
-              {clockTime(startedAt)}
-            </time>
-          </div>
+            {request.finding == null ? null : (
+              <CopyMessage body={request.finding.markdown} />
+            )}
+            <RunMessageActions
+              chatId={chatId}
+              runId={runId}
+              onRerun={onRerun}
+            />
+          </MessageToolbar>
         )}
       </SaidBy>
     </article>
@@ -181,7 +170,9 @@ function Reply({
   queryKey: readonly unknown[]
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
+  const moreTools = use(ReplyToolsContext)
   const question = message.question ?? null
+  const reactButton = useRef<HTMLButtonElement>(null)
   const reactions =
     message.reactions.length === 0 ? null : (
       <div className="mt-1.5">
@@ -189,6 +180,7 @@ function Reply({
           messageId={message.id}
           reactions={message.reactions}
           queryKey={queryKey}
+          addButton={reactButton}
         />
       </div>
     )
@@ -197,7 +189,34 @@ function Reply({
       {queuedLineText}
     </p>
   ) : null
-  if (isOwnMessage(message.actor, principal.id)) {
+  const own = isOwnMessage(message.actor, principal.id)
+  const said = (
+    <>
+      {message.reply_to === null ? null : (
+        <QuotedReply excerpt={message.reply_to.excerpt} />
+      )}
+      <MessageText
+        message={message}
+        users={[]}
+        target={null}
+        queryKey={queryKey}
+        own={own}
+        firstTools={
+          <ReactButton
+            buttonRef={reactButton}
+            messageId={message.id}
+            reactions={message.reactions}
+            queryKey={queryKey}
+            label="Add a reaction"
+            size="icon-sm"
+            className={messageActionClass}
+          />
+        }
+        moreTools={moreTools(message)}
+      />
+    </>
+  )
+  if (own) {
     return (
       <OwnMessage
         createdAt={message.created_at}
@@ -208,19 +227,14 @@ function Reply({
           </>
         }
       >
-        <MessageText
-          message={message}
-          users={[]}
-          target={null}
-          queryKey={queryKey}
-        />
+        {said}
       </OwnMessage>
     )
   }
   return (
     <article
       aria-label={`${message.actor.label}, ${clockTime(message.created_at)}`}
-      className="-mx-3 flex gap-2.5 rounded-card px-3 py-2.5"
+      className="group/message relative flex gap-2.5 py-2.5"
     >
       <div className="pt-px">
         <AuthorMark mark={markOf(message.actor)} />
@@ -240,12 +254,7 @@ function Reply({
           </time>
         </div>
         {question === null ? (
-          <MessageText
-            message={message}
-            users={[]}
-            target={null}
-            queryKey={queryKey}
-          />
+          said
         ) : (
           <QuestionSlot question={question} agent={message.actor.label} />
         )}

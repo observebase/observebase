@@ -62,7 +62,8 @@ import type { StartedThread } from "./started-threads"
 import { useRunUntilEnded } from "./use-run-until-ended"
 import { isPaused } from "./thread/thread-model"
 import { wakeTrigger, wakeValue } from "./wake-text"
-import { messageActionClass, messageActionsClass } from "./message-action-class"
+import { messageActionClass } from "./message-action-class"
+import { answerPlace, MessageToolbar } from "./message-toolbar"
 
 type ContextRef = components["schemas"]["ContextRef"]
 
@@ -386,22 +387,6 @@ function MessageActions({
     message.result?.thread_id ?? message.opens_thread ?? message.id
   return (
     <>
-      <CopyMessage body={message.body} />
-      {onReuse !== undefined ? (
-        <Button
-          type="button"
-          size="icon-sm"
-          aria-label="Edit and send again"
-          title="Edit and send again"
-          className={messageActionClass}
-          onClick={() => onReuse(message.body)}
-        >
-          <PencilIcon aria-hidden="true" />
-        </Button>
-      ) : null}
-      {answerRunId !== null && threadId !== message.id ? (
-        <RunMessageActions chatId={chatId} runId={answerRunId} />
-      ) : null}
       <ReactButton
         messageId={message.id}
         reactions={message.reactions}
@@ -427,6 +412,22 @@ function MessageActions({
           <MessageSquareIcon aria-hidden="true" />
         </MessageThreadLink>
       )}
+      <CopyMessage body={message.body} />
+      {onReuse !== undefined ? (
+        <Button
+          type="button"
+          size="icon-sm"
+          aria-label="Edit and send again"
+          title="Edit and send again"
+          className={messageActionClass}
+          onClick={() => onReuse(message.body)}
+        >
+          <PencilIcon aria-hidden="true" />
+        </Button>
+      ) : null}
+      {answerRunId !== null && threadId !== message.id ? (
+        <RunMessageActions chatId={chatId} runId={answerRunId} />
+      ) : null}
       <CopyMessageLink
         link={
           threadId === undefined
@@ -557,17 +558,23 @@ function MessageRow(props: ChatMessageRowProps) {
   const own = !answer && isOwnMessage(message.actor, principal.id)
   const version = useAnswerVersion(message, answer)
   const { usedThreads } = version
-  const actions = (
-    <MessageActions
-      chatId={chatId}
-      message={message}
-      threadId={threadId}
-      opensIn={opensIn}
-      answerRunId={answer ? version.shownRunId : null}
-      picking={picking}
-      onPickingChange={setPicking}
-      onReuse={own ? onReuse : undefined}
-    />
+  const toolbar = (
+    <MessageToolbar
+      at={message.created_at}
+      over={own ? "bubble" : answerPlace(group)}
+      shown={picking}
+    >
+      <MessageActions
+        chatId={chatId}
+        message={message}
+        threadId={threadId}
+        opensIn={opensIn}
+        answerRunId={answer ? version.shownRunId : null}
+        picking={picking}
+        onPickingChange={setPicking}
+        onReuse={own ? onReuse : undefined}
+      />
+    </MessageToolbar>
   )
   const waiting =
     run === null || answer ? null : <WaitingForAgent runId={run.id} />
@@ -578,12 +585,6 @@ function MessageRow(props: ChatMessageRowProps) {
         data-request={message.id}
         createdAt={message.created_at}
         highlighted={highlighted || picking}
-        actions={
-          <div role="toolbar" aria-label="Message actions" className="flex">
-            {actions}
-          </div>
-        }
-        actionsShown={picking}
         after={
           <>
             {waiting}
@@ -593,6 +594,7 @@ function MessageRow(props: ChatMessageRowProps) {
         {...hold}
       >
         <MessageBody message={message} />
+        {toolbar}
       </OwnMessage>
     )
   }
@@ -602,7 +604,7 @@ function MessageRow(props: ChatMessageRowProps) {
       aria-label={`${message.actor.label}, ${clockTime(message.created_at)}`}
       {...hold}
       className={cn(
-        "group/message relative -mx-3 flex gap-2.5 rounded-card px-3 pt-1.5 pb-1",
+        "group/message relative -mx-3 flex gap-2.5 rounded-card px-3 pt-5 pb-1",
         highlighted && "point-out",
         picking && "bg-muted"
       )}
@@ -630,23 +632,7 @@ function MessageRow(props: ChatMessageRowProps) {
         )}
         {waiting}
         {below}
-        <div
-          role="toolbar"
-          aria-label="Message actions"
-          className={cn(
-            messageActionsClass,
-            "mt-1 -ml-1.5 min-h-7",
-            picking && "opacity-100"
-          )}
-        >
-          {actions}
-          <time
-            dateTime={message.created_at}
-            className="px-1.5 text-11 text-muted-foreground"
-          >
-            {clockTime(message.created_at)}
-          </time>
-        </div>
+        {toolbar}
       </SaidBy>
     </article>
   )

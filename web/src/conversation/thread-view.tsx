@@ -58,6 +58,7 @@ function MessageRow({
   gate: AgentGate
 }) {
   const { principal } = useRouteContext({ from: "/_authed" })
+  const own = isOwnMessage(message.actor, principal.id)
   const answer = shownAnswer(message, entry.thread)
   const builtinRunId = message.actor.run_id ?? null
   const pending = unansweredRun(message, entry.messages)
@@ -74,10 +75,12 @@ function MessageRow({
         users={users}
         target={target}
         queryKey={threadKeys.list(target)}
+        own={own}
+        copies={answer?.finding.markdown}
         bodyHidden={answerCoversBody(message, answer)}
       />
     )
-  if (isOwnMessage(message.actor, principal.id)) {
+  if (own) {
     return (
       <OwnEntry
         at={message.created_at}
@@ -312,6 +315,7 @@ export function ThreadView({
       target={target}
       queryKey={threadKeys.list(target)}
       root
+      own={isOwnMessage(root.actor, principal.id)}
       folded={folded}
     />
   )
@@ -322,7 +326,7 @@ export function ThreadView({
       )}
       {replies.length === 0 ? null : (
         <Fold open={!folded}>
-          <ol className="mt-1 flex flex-col">
+          <ol className="mt-2 flex flex-col">
             {replies.map((reply) => (
               <MessageRow
                 key={reply.id}
@@ -369,9 +373,9 @@ export function ThreadView({
       who={root.actor.label}
       acting={actingLine(root.actor)}
       {...about}
+      below={below}
     >
       {text}
-      {below}
     </EntryFrame>
   )
 }

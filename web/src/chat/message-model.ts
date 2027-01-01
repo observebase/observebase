@@ -282,6 +282,29 @@ const clock = new Intl.DateTimeFormat("en-GB", {
   hour12: false,
 })
 
+const dateAndClockParts = {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+} as const
+
+const dateAndClock = new Intl.DateTimeFormat("en-US", dateAndClockParts)
+
+const dateYearAndClock = new Intl.DateTimeFormat("en-US", {
+  ...dateAndClockParts,
+  year: "numeric",
+})
+
+export function messageTime(iso: string, now = new Date()): string {
+  const at = new Date(iso)
+  if (Number.isNaN(at.getTime())) return ""
+  const format =
+    at.getFullYear() === now.getFullYear() ? dateAndClock : dateYearAndClock
+  return format.format(at)
+}
+
 export function clockTime(iso: string): string {
   const at = new Date(iso)
   return Number.isNaN(at.getTime()) ? "" : clock.format(at)

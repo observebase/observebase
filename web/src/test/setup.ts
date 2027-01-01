@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest"
 import { cleanup } from "@testing-library/react"
-import { afterEach, vi } from "vitest"
+import { afterAll, afterEach, vi } from "vitest"
 
 import { loadApiSchemas } from "@/api/schemas"
 import { useRevisionsAsked } from "@/conversation/revisions-asked"
@@ -43,6 +43,20 @@ if (typeof EventSource === "undefined") {
 }
 
 afterEach(cleanup)
+
+const toastExitMs = 250
+const waitFor = globalThis.setTimeout
+let aToastWasLeaving = false
+
+afterEach(function noticeLeavingToasts() {
+  if (typeof document === "undefined") return
+  aToastWasLeaving ||=
+    document.querySelector('[data-sonner-toast][data-removed="true"]') !== null
+})
+afterAll(async function outliveTheTimersOfLeavingToasts() {
+  if (aToastWasLeaving) await new Promise((done) => waitFor(done, toastExitMs))
+})
+
 afterEach(() => {
   FakeEventSource.instances = []
 })

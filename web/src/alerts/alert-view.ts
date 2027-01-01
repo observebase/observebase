@@ -1,11 +1,12 @@
 import type { components } from "@/api/schema.gen"
 import type { StatusTone } from "@/components/status-label"
+import { validatePagingSearch, type PagingSearch } from "@/lib/paging"
 import { isOneOf } from "@/lib/parse"
 
 export type Alert = components["schemas"]["Alert"]
 export type AlertVerdict = components["schemas"]["AlertVerdict"]
 export type AlertStateFilter = Alert["state"] | "all"
-export type AlertsSearch = {
+export type AlertsSearch = PagingSearch & {
   state?: Exclude<AlertStateFilter, "firing"> | undefined
 }
 
@@ -22,6 +23,7 @@ export function parseAlertsSearch(
     state: isOneOf(["resolved", "all"] as const, search.state)
       ? search.state
       : undefined,
+    ...validatePagingSearch(search),
   }
 }
 

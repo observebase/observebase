@@ -1,24 +1,25 @@
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
 import { loadProblemText } from "@/api/errors"
-import type { ActionRequestFilter } from "@/api/keys"
 import { AuthorMark } from "@/components/author-mark"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
 import { EmptyState } from "@/components/empty-state"
 import { LoadProblem } from "@/components/load-problem"
+import { Pager } from "@/components/pager"
 import { RelativeTime } from "@/components/relative-time"
 import { StatusLabel } from "@/components/status-label"
-import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { actorText, markOf } from "@/lib/author"
 import { couldNotLoad } from "@/lib/copy"
 import { actionRequestLink } from "@/lib/links"
+import { offsetPageState, pagingOf, pagingSearch } from "@/lib/paging"
 
+import type { ActionRequestsSearch } from "./action-requests-search"
 import { stateViews } from "./action-request-text"
 import {
-  actionRequestsQuery,
+  actionRequestsPageQuery,
   useActionRequestsLive,
   type ActionRequest,
 } from "./queries"
@@ -76,27 +77,33 @@ const columns: DataGridColumn<ActionRequest>[] = [
 ]
 
 export function ActionRequestList({
-  filter,
-  onFilter,
+  search,
+  onSearch,
 }: {
-  filter: ActionRequestFilter
-  onFilter: (next: ActionRequestFilter) => void
+  search: ActionRequestsSearch
+  onSearch: (next: ActionRequestsSearch) => void
 }) {
-  const query = useInfiniteQuery(actionRequestsQuery(filter))
+  const { state: filter = "waiting" } = search
+  const { page, pageSize } = pagingOf(search)
+  const query = useQuery(actionRequestsPageQuery(filter, page, pageSize))
   useActionRequestsLive()
-  const requests = query.data?.pages.flatMap((page) => page.action_requests)
   return (
     <div className="flex flex-col gap-3">
       <Tabs
         value={filter}
-        onValueChange={(next) => onFilter(next === "all" ? "all" : "waiting")}
+        onValueChange={(next) =>
+          onSearch({
+            state: next === "all" ? "all" : undefined,
+            page_size: search.page_size,
+          })
+        }
       >
         <TabsList aria-label="Action requests shown">
           <TabsTrigger value="waiting">Waiting</TabsTrigger>
           <TabsTrigger value="all">All</TabsTrigger>
         </TabsList>
       </Tabs>
-      {requests === undefined ? (
+      {query.data === undefined ? (
         query.isError ? (
           <LoadProblem
             title={couldNotLoad("the action requests")}
@@ -107,7 +114,7 @@ export function ActionRequestList({
         ) : (
           <Skeleton aria-busy="true" className="h-28 rounded-card" />
         )
-      ) : requests.length === 0 ? (
+      ) : query.data.total_count === 0 ? (
         <EmptyState
           framed
           title={
@@ -118,26 +125,31 @@ export function ActionRequestList({
           call waits here until a user approves or rejects it.
         </EmptyState>
       ) : (
-        <>
-          <DataGrid
-            label="Action requests"
-            rows={requests}
-            columns={columns}
-            rowId={(request) => request.id}
-          />
-          {query.hasNextPage ? (
-            <div className="flex">
-              <Button
-                variant="outline"
-                disabled={query.isFetchingNextPage}
-                aria-busy={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                Load more
-              </Button>
-            </div>
-          ) : null}
-        </>
+        <DataGrid
+          label="Action requests"
+          rows={query.data.action_requests}
+          columns={columns}
+          rowId={(request) => request.id}
+          pager={
+            <Pager
+              state={offsetPageState({
+                page,
+                pageSize,
+                total: query.data.total_count,
+              })}
+              noun="requests"
+              qualifier=""
+              busy={query.isFetching}
+              navigation={{
+                kind: "links",
+                search: (nextPage, nextSize) => ({
+                  ...search,
+                  ...pagingSearch(nextPage, nextSize),
+                }),
+              }}
+            />
+          }
+        />
       )}
     </div>
   )

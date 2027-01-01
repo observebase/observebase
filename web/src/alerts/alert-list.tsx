@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
 import { loadProblemText } from "@/api/errors"
@@ -9,12 +9,14 @@ import { EmptyState } from "@/components/empty-state"
 import { FilterToolbar } from "@/components/filter-toolbar"
 import { LoadProblem } from "@/components/load-problem"
 import { PageHeader } from "@/components/page-header"
+import { Pager } from "@/components/pager"
 import { RelativeTime } from "@/components/relative-time"
 import { StatusLabel } from "@/components/status-label"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { couldNotLoad } from "@/lib/copy"
+import { offsetPageState, pagingOf, pagingSearch } from "@/lib/paging"
 import { cn } from "@/lib/utils"
 
 import { AlertService } from "./alert-service"
@@ -25,18 +27,19 @@ import {
   isStateFilter,
   stateFilters,
   type Alert,
-  type AlertStateFilter,
+  type AlertsSearch,
 } from "./alert-view"
-import { alertsQuery } from "./queries"
+import { alertsPageQuery } from "./queries"
 
 type Props = {
-  state: AlertStateFilter
-  onStateChange: (next: AlertStateFilter) => void
+  search: AlertsSearch
+  onSearch: (next: AlertsSearch) => void
 }
 
-export function AlertList({ state, onStateChange }: Props) {
-  const list = useInfiniteQuery(alertsQuery(state))
-  const alerts = list.data?.pages.flatMap((page) => page.alerts)
+export function AlertList({ search, onSearch }: Props) {
+  const { state = "firing" } = search
+  const { page, pageSize } = pagingOf(search)
+  const list = useQuery(alertsPageQuery(state, page, pageSize))
   const setupButton = useRef<HTMLButtonElement>(null)
   const [settingUp, setSettingUp] = useState(false)
   return (
@@ -65,7 +68,11 @@ export function AlertList({ state, onStateChange }: Props) {
         <Tabs
           value={state}
           onValueChange={(next) => {
-            if (isStateFilter(next)) onStateChange(next)
+            if (!isStateFilter(next)) return
+            onSearch({
+              state: next === "firing" ? undefined : next,
+              page_size: search.page_size,
+            })
           }}
         >
           <TabsList aria-label="State">
@@ -77,7 +84,7 @@ export function AlertList({ state, onStateChange }: Props) {
           </TabsList>
         </Tabs>
       </FilterToolbar>
-      {alerts === undefined ? (
+      {list.data === undefined ? (
         list.isError ? (
           <LoadProblem
             title={couldNotLoad("alerts")}
@@ -88,34 +95,37 @@ export function AlertList({ state, onStateChange }: Props) {
         ) : (
           <Skeleton aria-busy="true" className="h-28 rounded-card" />
         )
-      ) : alerts.length === 0 ? (
+      ) : list.data.total_count === 0 ? (
         <EmptyState framed title={emptyTitles[state]}>
           Alerts that Alertmanager sends or an alert rule opens show up here,
           and a custom agent can start work on them.
         </EmptyState>
       ) : (
-        <>
-          <DataGrid
-            label="Alerts"
-            rows={alerts}
-            columns={columns}
-            rowId={(alert) => alert.id}
-          />
-          {list.hasNextPage ? (
-            <div className="mt-3 flex">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={list.isFetchingNextPage}
-                focusableWhenDisabled
-                aria-busy={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
-                Show more
-              </Button>
-            </div>
-          ) : null}
-        </>
+        <DataGrid
+          label="Alerts"
+          rows={list.data.alerts}
+          columns={columns}
+          rowId={(alert) => alert.id}
+          pager={
+            <Pager
+              state={offsetPageState({
+                page,
+                pageSize,
+                total: list.data.total_count,
+              })}
+              noun="alerts"
+              qualifier=""
+              busy={list.isFetching}
+              navigation={{
+                kind: "links",
+                search: (nextPage, nextSize) => ({
+                  ...search,
+                  ...pagingSearch(nextPage, nextSize),
+                }),
+              }}
+            />
+          }
+        />
       )}
       {settingUp ? (
         <AlertSetupPanel

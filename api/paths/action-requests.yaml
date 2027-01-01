@@ -20,18 +20,9 @@ action-requests:
         schema:
           type: string
           format: uuid
-      - name: cursor
-        in: query
-        description: The `next_cursor` of the previous page.
-        schema:
-          type: string
-      - name: limit
-        in: query
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 200
-          default: 50
+      - $ref: "../openapi.yaml#/components/parameters/PageLimit"
+      - $ref: "../openapi.yaml#/components/parameters/PageOffset"
+      - $ref: "../openapi.yaml#/components/parameters/PageCursor"
     responses:
       "200":
         description: One page of action requests.

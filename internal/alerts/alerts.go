@@ -66,6 +66,7 @@ type Query struct {
 	Severity string
 	Service  string
 	After    *httpapi.TimeCursor
+	Offset   int
 	Limit    int
 }
 
@@ -131,6 +132,10 @@ func (s *Service) List(ctx context.Context, q Query) (Page, error) {
 		page.Next = &httpapi.TimeCursor{Time: last.StartedAt, ID: id}
 	}
 	return page, nil
+}
+
+func (s *Service) Count(ctx context.Context, q Query) (int, error) {
+	return s.store.count(ctx, q)
 }
 
 type change int

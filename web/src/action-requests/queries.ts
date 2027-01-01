@@ -1,5 +1,4 @@
 import {
-  infiniteQueryOptions,
   queryOptions,
   useMutation,
   useQueryClient,
@@ -9,32 +8,36 @@ import { api } from "@/api/client"
 import { unwrap } from "@/api/errors"
 import { actionRequestKeys, type ActionRequestFilter } from "@/api/keys"
 import type { components } from "@/api/schema.gen"
-import { noCursor } from "@/lib/paging"
+import { pageOffset } from "@/lib/paging"
 import { useActivitySubscription } from "@/live/activity-stream"
 
 export type ActionRequest = components["schemas"]["ActionRequest"]
 export type Decision = ActionRequest["allowed_actions"][number]
 
-const pageSize = 50
+const runRequestLimit = 50
 
-export function actionRequestsQuery(filter: ActionRequestFilter) {
-  return infiniteQueryOptions({
-    queryKey: actionRequestKeys.list(filter),
-    initialPageParam: noCursor,
-    queryFn: ({ pageParam, signal }) =>
+export function actionRequestsPageQuery(
+  filter: ActionRequestFilter,
+  page: number,
+  pageSize: number
+) {
+  return queryOptions({
+    queryKey: actionRequestKeys.list(filter, page, pageSize),
+    queryFn: ({ signal }) =>
       api
         .GET("/action-requests", {
           params: {
             query: {
               limit: pageSize,
               ...(filter === "waiting" ? { state: filter } : {}),
-              ...(pageParam === undefined ? {} : { cursor: pageParam }),
+              offset: pageOffset(page, pageSize),
             },
           },
           signal,
         })
         .then(unwrap),
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === filter ? previous : undefined,
   })
 }
 
@@ -44,7 +47,7 @@ export function runActionRequestsQuery(runId: string) {
     queryFn: ({ signal }) =>
       api
         .GET("/action-requests", {
-          params: { query: { limit: pageSize, run_id: runId } },
+          params: { query: { limit: runRequestLimit, run_id: runId } },
           signal,
         })
         .then(unwrap),

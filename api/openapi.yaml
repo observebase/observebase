@@ -2664,16 +2664,17 @@ components:
     ActionRequestList:
       type: object
       additionalProperties: false
-      required: [action_requests, next_cursor]
+      required: [action_requests, next_cursor, total_count]
       properties:
         action_requests:
           type: array
-          maxItems: 200
+          maxItems: 250
           items:
             $ref: "#/components/schemas/ActionRequest"
         next_cursor:
-          type: string
-          nullable: true
+          $ref: "#/components/schemas/NextCursor"
+        total_count:
+          $ref: "#/components/schemas/TotalCount"
     ActionRequestDecision:
       type: object
       additionalProperties: false
@@ -2807,16 +2808,17 @@ components:
     AlertList:
       type: object
       additionalProperties: false
-      required: [alerts, next_cursor]
+      required: [alerts, next_cursor, total_count]
       properties:
         alerts:
           type: array
-          maxItems: 200
+          maxItems: 250
           items:
             $ref: "#/components/schemas/Alert"
         next_cursor:
-          type: string
-          nullable: true
+          $ref: "#/components/schemas/NextCursor"
+        total_count:
+          $ref: "#/components/schemas/TotalCount"
     AlertRuleSource:
       oneOf:
         - $ref: "#/components/schemas/AlertRuleSignalSource"

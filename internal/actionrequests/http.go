@@ -23,7 +23,6 @@ const (
 	maxBodyBytes = 1 << 10
 
 	defaultLimit = 50
-	maxLimit     = 200
 )
 
 type sourceJSON struct {
@@ -75,7 +74,7 @@ type requestJSON struct {
 
 type listJSON struct {
 	ActionRequests []requestJSON `json:"action_requests"`
-	NextCursor     *string       `json:"next_cursor"`
+	httpapi.Page
 }
 
 type Handler struct {
@@ -117,16 +116,16 @@ func jsonOf(by auth.Principal, r Request) requestJSON {
 }
 
 func (h *Handler) list(c *gin.Context) {
-	limit, ok := httpapi.LimitParam(c, defaultLimit, maxLimit)
+	paging, ok := httpapi.PageParams(c, defaultLimit)
 	if !ok {
 		return
 	}
-	after, ok := httpapi.DecodeTimeCursor(c.Query("cursor"))
+	after, ok := httpapi.DecodeTimeCursor(paging.Cursor)
 	if !ok {
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "cursor is not valid")
 		return
 	}
-	q := Query{After: after, Limit: limit}
+	q := Query{After: after, Offset: paging.Offset, Limit: paging.Limit}
 	switch c.Query("state") {
 	case "":
 	case string(StateWaiting):
@@ -149,13 +148,13 @@ func (h *Handler) list(c *gin.Context) {
 		h.fail(c, "list action requests", err)
 		return
 	}
-	body := listJSON{ActionRequests: make([]requestJSON, len(page.Requests))}
+	next := ""
+	if page.Next != nil {
+		next = httpapi.EncodeTimeCursor(page.Next.Time, page.Next.ID.String())
+	}
+	body := listJSON{ActionRequests: make([]requestJSON, len(page.Requests)), Page: httpapi.NewPage(next, page.Total)}
 	for i, r := range page.Requests {
 		body.ActionRequests[i] = jsonOf(by, r)
-	}
-	if page.Next != nil {
-		next := httpapi.EncodeTimeCursor(page.Next.Time, page.Next.ID.String())
-		body.NextCursor = &next
 	}
 	c.JSON(http.StatusOK, body)
 }

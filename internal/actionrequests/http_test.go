@@ -130,7 +130,16 @@ func TestTheListHoldsOnlyWhatTheCallerMaySee(t *testing.T) {
 	if page, next = a.listed("Eve", "?limit=2&cursor="+*next); page != `"n": 1` || next != nil {
 		t.Errorf("second page = %s, %v", page, next)
 	}
-	for _, query := range []string{"?state=running", "?run_id=x", "?cursor=x", "?limit=0"} {
+	for query, want := range map[string]struct {
+		rows  int
+		total int
+	}{"?limit=2&offset=1": {2, 3}, "?limit=2&offset=2": {1, 3}, "?offset=3": {0, 3}, "?state=waiting&limit=1": {1, 2}} {
+		list := read[listJSON](t, a.do("Eve", http.MethodGet, query, ""))
+		if len(list.ActionRequests) != want.rows || list.TotalCount != want.total {
+			t.Errorf("%s = %d rows of %d, want %+v", query, len(list.ActionRequests), list.TotalCount, want)
+		}
+	}
+	for _, query := range []string{"?offset=-1", "?state=running", "?run_id=x", "?cursor=x", "?limit=0"} {
 		a.want(a.do("Eve", http.MethodGet, query, ""), http.StatusBadRequest, "invalid_request")
 	}
 }

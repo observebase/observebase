@@ -57,12 +57,19 @@ func TestAlertmanagerSendsAlertsThatTheAPIListsAndReads(t *testing.T) {
 		t.Fatalf("received = %+v", got)
 	}
 	first := decoded[listJSON](t, e.do(http.MethodGet, "/alerts?limit=1&state=firing&severity=CRITICAL&service=checkout", ""))
-	if len(first.Alerts) != 1 || first.Alerts[0].Title != "DiskFull" || first.NextCursor == nil {
+	if len(first.Alerts) != 1 || first.Alerts[0].Title != "DiskFull" || first.NextCursor == nil || first.TotalCount != 2 {
 		t.Fatalf("first page = %+v", first)
 	}
 	second := decoded[listJSON](t, e.do(http.MethodGet, "/alerts?limit=1&cursor="+*first.NextCursor, ""))
-	if len(second.Alerts) != 1 || second.NextCursor != nil {
+	if len(second.Alerts) != 1 || second.NextCursor != nil || second.TotalCount != 2 {
 		t.Fatalf("second page = %+v", second)
+	}
+	skipped := decoded[listJSON](t, e.do(http.MethodGet, "/alerts?limit=1&offset=1", ""))
+	if len(skipped.Alerts) != 1 || skipped.Alerts[0].ID != second.Alerts[0].ID || skipped.NextCursor != nil || skipped.TotalCount != 2 {
+		t.Fatalf("page at offset 1 = %+v", skipped)
+	}
+	if resolved := decoded[listJSON](t, e.do(http.MethodGet, "/alerts?state=resolved", "")); len(resolved.Alerts) != 0 || resolved.TotalCount != 0 {
+		t.Fatalf("resolved = %+v", resolved)
 	}
 	a := decoded[JSON](t, e.do(http.MethodGet, "/alerts/"+second.Alerts[0].ID, ""))
 	if a.Title != "HighErrorRate" || a.State != StateFiring || a.StartedAt != "2026-12-25T10:00:00Z" || a.EndedAt != nil || *a.Severity != "critical" || a.Labels["alertname"] != "HighErrorRate" || a.Source.Name != "alertmanager" {
@@ -83,6 +90,7 @@ func TestBadRequestsAreRefused(t *testing.T) {
 		{http.MethodPost, "/alerts", `{"alerts":[{"labels":{"alertname":"` + strings.Repeat("x", maxBodyBytes) + `"}}]}`, http.StatusRequestEntityTooLarge},
 		{http.MethodGet, "/alerts?state=open", "", http.StatusBadRequest},
 		{http.MethodGet, "/alerts?cursor=x", "", http.StatusBadRequest},
+		{http.MethodGet, "/alerts?offset=-1", "", http.StatusBadRequest},
 		{http.MethodGet, "/alerts?service=%00", "", http.StatusBadRequest},
 		{http.MethodGet, "/alerts?service=" + strings.Repeat("x", maxFilterBytes+1), "", http.StatusBadRequest},
 		{http.MethodGet, "/alerts?limit=0", "", http.StatusBadRequest},

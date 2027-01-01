@@ -63,8 +63,8 @@ type verdictsJSON struct {
 }
 
 type listJSON struct {
-	Alerts     []JSON  `json:"alerts"`
-	NextCursor *string `json:"next_cursor"`
+	Alerts []JSON `json:"alerts"`
+	httpapi.Page
 }
 
 type receivedJSON struct {
@@ -171,32 +171,36 @@ func (h *Handler) verdicts(c *gin.Context) {
 }
 
 func (h *Handler) list(c *gin.Context) {
-	limit, ok := httpapi.LimitParam(c, DefaultLimit, MaxLimit)
+	paging, ok := httpapi.PageParams(c, DefaultLimit)
 	if !ok {
 		return
 	}
-	after, ok := httpapi.DecodeTimeCursor(c.Query("cursor"))
+	after, ok := httpapi.DecodeTimeCursor(paging.Cursor)
 	if !ok {
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", "cursor is not valid")
 		return
 	}
-	q := Query{State: c.Query("state"), Severity: strings.ToLower(c.Query("severity")), Service: c.Query("service"), After: after, Limit: limit}
+	q := Query{State: c.Query("state"), Severity: strings.ToLower(c.Query("severity")), Service: c.Query("service"), After: after, Offset: paging.Offset, Limit: paging.Limit}
 	if problem := q.Problem(); problem != "" {
 		httpapi.AbortError(c, http.StatusBadRequest, "invalid_request", problem)
 		return
 	}
 	page, err := h.alerts.List(c.Request.Context(), q)
+	var total int
+	if err == nil {
+		total, err = h.alerts.Count(c.Request.Context(), q)
+	}
 	if err != nil {
 		h.fail(c, "list alerts", err)
 		return
 	}
-	body := listJSON{Alerts: make([]JSON, len(page.Alerts))}
+	next := ""
+	if page.Next != nil {
+		next = httpapi.EncodeTimeCursor(page.Next.Time, page.Next.ID.String())
+	}
+	body := listJSON{Alerts: make([]JSON, len(page.Alerts)), Page: httpapi.NewPage(next, total)}
 	for i, a := range page.Alerts {
 		body.Alerts[i] = JSONOf(a)
-	}
-	if page.Next != nil {
-		next := httpapi.EncodeTimeCursor(page.Next.Time, page.Next.ID.String())
-		body.NextCursor = &next
 	}
 	c.JSON(http.StatusOK, body)
 }

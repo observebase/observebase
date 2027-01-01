@@ -9,21 +9,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/observebase/observebase/internal/auth"
+	"github.com/observebase/observebase/internal/db/dbsqlc"
 	"github.com/observebase/observebase/internal/once"
 )
 
+type runLoader func(ctx context.Context, q *dbsqlc.Queries, ids []pgtype.UUID) ([]Run, error)
+
 type runPage struct {
-	by          auth.Principal
-	runs        func() (map[pgtype.UUID]Run, error)
-	kept        func() (map[pgtype.UUID]bool, error)
-	threads     func() map[pgtype.UUID]bool
-	proposals   func() (map[pgtype.UUID]bool, error)
-	dashboard   func(pgtype.UUID) (struct{}, error)
-	observation func(pgtype.UUID) (struct{}, error)
+	by           auth.Principal
+	runs         func() (map[pgtype.UUID]Run, error)
+	kept         func() (map[pgtype.UUID]bool, error)
+	threads      func() map[pgtype.UUID]bool
+	proposals    func() (map[pgtype.UUID]bool, error)
+	dashboard    func(pgtype.UUID) (struct{}, error)
+	observations func() (map[pgtype.UUID]bool, error)
 }
 
 func (s *Service) pageOf(ctx context.Context, by auth.Principal, ids ...pgtype.UUID) runPage {
-	runs := sync.OnceValues(func() (map[pgtype.UUID]Run, error) { return s.runsByID(ctx, ids) })
+	return s.pageLoadedBy(ctx, by, ids, LoadRuns)
+}
+
+func (s *Service) accessPageOf(ctx context.Context, by auth.Principal, ids []pgtype.UUID) runPage {
+	return s.pageLoadedBy(ctx, by, ids, loadRunsForAccess)
+}
+
+func (s *Service) pageLoadedBy(ctx context.Context, by auth.Principal, ids []pgtype.UUID, load runLoader) runPage {
+	runs := sync.OnceValues(func() (map[pgtype.UUID]Run, error) { return s.runsByID(ctx, ids, load) })
 	return runPage{
 		by:   by,
 		runs: runs,
@@ -45,23 +56,35 @@ func (s *Service) pageOf(ctx context.Context, by auth.Principal, ids ...pgtype.U
 			return ProposedTo(ctx, s.db.Queries(), s.access, by, ids)
 		}),
 		dashboard: once.PerKey(func(id pgtype.UUID) (struct{}, error) { return struct{}{}, s.checkVisible(ctx, id, by) }),
-		observation: once.PerKey(func(id pgtype.UUID) (struct{}, error) {
-			return struct{}{}, s.checkObservationVisible(ctx, id, by)
+		observations: sync.OnceValues(func() (map[pgtype.UUID]bool, error) {
+			found, err := runs()
+			if err != nil {
+				return nil, err
+			}
+			return s.visibleObservations(ctx, by, found)
 		}),
 	}
 }
 
-func (s *Service) MayReadRun(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error) {
-	row, _, err := s.pageOf(ctx, by, id).resolve(id)
-	if errors.Is(err, ErrRequestNotFound) {
-		return false, nil
+func (s *Service) MayReadRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error) {
+	page := s.accessPageOf(ctx, by, ids)
+	readable := make(map[pgtype.UUID]bool, len(ids))
+	for _, id := range ids {
+		if _, known := readable[id]; known {
+			continue
+		}
+		row, _, err := page.resolve(id)
+		if err != nil && !errors.Is(err, ErrRequestNotFound) {
+			return nil, err
+		}
+		onlyItsProposedAnswer := row.proposed
+		readable[id] = err == nil && !onlyItsProposedAnswer
 	}
-	onlyItsProposedAnswer := row.proposed
-	return err == nil && !onlyItsProposedAnswer, err
+	return readable, nil
 }
 
 func (s *Service) ReadableRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error) {
-	page := s.pageOf(ctx, by, ids...)
+	page := s.accessPageOf(ctx, by, ids)
 	readable := make(map[pgtype.UUID]bool, len(ids))
 	for _, id := range ids {
 		_, _, err := page.resolve(id)
@@ -73,8 +96,8 @@ func (s *Service) ReadableRuns(ctx context.Context, by auth.Principal, ids []pgt
 	return readable, nil
 }
 
-func (s *Service) runsByID(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]Run, error) {
-	rows, err := LoadRuns(ctx, s.db.Queries(), ids)
+func (s *Service) runsByID(ctx context.Context, ids []pgtype.UUID, load runLoader) (map[pgtype.UUID]Run, error) {
+	rows, err := load(ctx, s.db.Queries(), ids)
 	if err != nil {
 		return nil, fmt.Errorf("get agent requests: %w", err)
 	}
@@ -144,8 +167,14 @@ func (p runPage) get(id pgtype.UUID) (Run, error) {
 }
 
 func (p runPage) checkObservation(id pgtype.UUID) error {
-	_, err := p.observation(id)
-	return err
+	visible, err := p.observations()
+	if err != nil {
+		return err
+	}
+	if !visible[id] {
+		return ErrRequestNotFound
+	}
+	return nil
 }
 
 func (p runPage) resolve(id pgtype.UUID) (Run, bool, error) {

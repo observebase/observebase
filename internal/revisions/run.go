@@ -165,6 +165,21 @@ func LoadRuns(ctx context.Context, q *dbsqlc.Queries, ids []pgtype.UUID) ([]Run,
 	return runs, nil
 }
 
+func loadRunsForAccess(ctx context.Context, q *dbsqlc.Queries, ids []pgtype.UUID) ([]Run, error) {
+	rows, err := q.GetRunsForAccess(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	runs := make([]Run, len(rows))
+	for i, row := range rows {
+		runs[i], err = runOf(dbsqlc.GetRunsRow{Run: row.Run, CommentID: row.CommentID, ThreadMessageID: row.ThreadMessageID, ChatID: row.ChatID})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return runs, nil
+}
+
 func LoadRunsOf(ctx context.Context, q *dbsqlc.Queries, ids []pgtype.UUID, err error) ([]Run, error) {
 	if err != nil {
 		return nil, err

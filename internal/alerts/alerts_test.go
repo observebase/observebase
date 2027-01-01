@@ -340,6 +340,9 @@ func TestReceivingNeedsAnAlertAndADatabase(t *testing.T) {
 	if _, err := e.service.List(t.Context(), Query{Limit: 1}); err == nil {
 		t.Error("alerts were listed without a table")
 	}
+	if _, err := e.service.Count(t.Context(), Query{}); err == nil {
+		t.Error("alerts were counted without a table")
+	}
 }
 
 func TestOnlyAnAlertThatOpensNotifiesTheOwnerOfItsService(t *testing.T) {

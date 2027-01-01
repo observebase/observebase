@@ -186,13 +186,12 @@ func (h *Handler) list(c *gin.Context) {
 		return
 	}
 	page, err := h.alerts.List(c.Request.Context(), q)
+	var total int
+	if err == nil {
+		total, err = h.alerts.Count(c.Request.Context(), q)
+	}
 	if err != nil {
 		h.fail(c, "list alerts", err)
-		return
-	}
-	total, err := h.alerts.Count(c.Request.Context(), q)
-	if err != nil {
-		h.fail(c, "count alerts", err)
 		return
 	}
 	next := ""

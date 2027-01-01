@@ -6,6 +6,7 @@ import { ConnectedAgentsSection } from "@/connected-agents/connected-agents-card
 import { useDocumentTitle } from "@/lib/document-title"
 import { AppearanceSection } from "@/settings/appearance-card"
 import { HomeDashboardSection } from "@/settings/home-dashboard-section"
+import { SignInsSection } from "@/sign-ins/sign-ins-section"
 
 export const Route = createFileRoute("/_authed/_shell/preferences")({
   staticData: { crumbs: [{ label: "Preferences" }] },
@@ -30,6 +31,9 @@ function PreferencesPage() {
             <ConnectedAgentsSection />
           </div>
         ) : null}
+        <div id="sign-ins" className="scroll-mt-4">
+          <SignInsSection />
+        </div>
       </div>
     </>
   )

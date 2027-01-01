@@ -364,6 +364,12 @@ export const grantKeys = {
     ["grants", scope, page, pageSize] as const,
 }
 
+export const signInKeys = {
+  all: ["sign-ins"] as const,
+  browsers: () => ["sign-ins", "browsers"] as const,
+  commandLines: () => ["sign-ins", "command-lines"] as const,
+}
+
 export const assetKeys = {
   geojson: (url: string) => ["assets", "geojson", url] as const,
 }

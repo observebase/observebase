@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { signalOf, type Signal } from "@/signals/signal"
 
 import { useChats, type Chat } from "./chats-queries"
+import { DashboardOfChat, dashboardOf } from "./dashboard-of-chat"
 
 const recentLimit = 5
 const signalScanLimit = 50
@@ -27,20 +28,29 @@ function RecentChatRow({ chat }: { chat: Chat }) {
   const kind = chatKind(chat)
   const { Icon, label } = kindIcons[kind]
   const window = chatWindow(chat.scope)
+  const dashboard = dashboardOf(chat)
   const state =
     chat.last_turn === null ? null : chatStatus(chat.last_turn.state)
   return (
-    <Link
-      {...chatLink(chat.id)}
-      className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-control px-3 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring narrow:px-0"
-    >
+    <div className="relative flex min-h-10 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-control px-3 py-2 hover:bg-muted narrow:px-0">
       <Icon
         role="img"
         aria-label={label}
         className="size-3.5 flex-none text-muted-foreground"
       />
-      <span className="min-w-0 flex-1 truncate text-sm">{chat.title}</span>
+      <Link
+        {...chatLink(chat.id)}
+        className="min-w-0 flex-1 truncate text-sm outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:ring-2 focus-visible:after:ring-ring"
+      >
+        {chat.title}
+      </Link>
       <span className="flex flex-none items-center gap-3 text-xs text-muted-foreground narrow:basis-full narrow:pl-[26px]">
+        {dashboard === null ? null : (
+          <DashboardOfChat
+            dashboard={dashboard}
+            className="relative max-w-[200px]"
+          />
+        )}
         {window === null ? null : (
           <span className="font-mono text-11">{window}</span>
         )}
@@ -53,14 +63,14 @@ function RecentChatRow({ chat }: { chat: Chat }) {
           <RelativeTime iso={chat.last_turn_at} />
         </span>
       </span>
-    </Link>
+    </div>
   )
 }
 
 export function RecentChats({ signal }: { signal?: Signal }) {
   const headingId = useId()
   const { chats: listed, query } = useChats(
-    {},
+    { startedAtHome: true },
     signal === undefined ? recentLimit : signalScanLimit
   )
   const chats =

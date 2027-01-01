@@ -16,7 +16,6 @@ export const noSubjectLabel = "No dashboard or observation"
 const unseenDashboardLabel = "A dashboard you cannot see"
 const unseenObservationLabel = "An observation you cannot see"
 const untitledObservationLabel = "An observation"
-const chosenDashboardLabel = "Chosen dashboard"
 
 export function dashboardLabel(
   chat: Pick<Chat, "dashboard_id" | "dashboard_title">
@@ -47,7 +46,7 @@ export function subjectLabel(subject: Subject): string | null {
   }
 }
 
-export const aboutKindLabels: Record<Chat["subject"]["kind"], string> = {
+const aboutKindLabels: Record<Chat["subject"]["kind"], string> = {
   home: "Home",
   dashboard: "Dashboard",
   observation: "Observation",
@@ -133,25 +132,4 @@ export function readersLabel(
 ): string {
   if (chat.visibility === "shared") return "Everyone with access"
   return chat.read_only ? `Only ${chat.owner.name}` : "Only you"
-}
-
-export type DashboardChoice = { id: string; label: string }
-
-export function dashboardChoices(
-  chats: readonly Chat[],
-  chosen: string | undefined
-): DashboardChoice[] {
-  const labels = new Map<string, string>()
-  for (const chat of chats) {
-    const label = dashboardLabel(chat)
-    if (chat.dashboard_id !== null && label !== null) {
-      labels.set(chat.dashboard_id, label)
-    }
-  }
-  if (chosen !== undefined && !labels.has(chosen)) {
-    labels.set(chosen, chosenDashboardLabel)
-  }
-  return [...labels]
-    .map(([id, label]) => ({ id, label }))
-    .toSorted((a, b) => a.label.localeCompare(b.label))
 }

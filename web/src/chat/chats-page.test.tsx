@@ -85,12 +85,15 @@ describe("ChatsPage", () => {
     expect(
       screen.getByRole("link", { name: "Pinned Pinned one" })
     ).toBeInTheDocument()
-    expect(screen.getByText("Checkout")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Checkout" })).toHaveAttribute(
+      "href",
+      `/d/${uuid}/checkout`
+    )
     expect(screen.getByText("Home")).toBeInTheDocument()
-    expect(screen.getAllByText("Only you")).toHaveLength(2)
     expect(screen.getByText("1-2 of 2 chats")).toBeInTheDocument()
     expect(screen.queryByRole("tablist", { name: "Whose chats" })).toBeNull()
     expect(Object.fromEntries(api.requests[0]?.search ?? [])).toEqual({
+      started_at_home: "true",
       limit: "50",
       offset: "0",
     })
@@ -108,7 +111,7 @@ describe("ChatsPage", () => {
 
   it("lets a Superuser read everyone's chats", async () => {
     const api = fakeApi({ "GET /chats": list([chat()]) })
-    const { ui, onSearch } = page({ scope: "all", q: "slow", dashboard: uuid })
+    const { ui, onSearch } = page({ scope: "all", q: "slow" })
     const { user } = await renderSignedIn(ui, {
       principal: { ...editor, role: "superuser" },
     })
@@ -120,15 +123,14 @@ describe("ChatsPage", () => {
     )
     expect(Object.fromEntries(api.requests[0]?.search ?? [])).toEqual({
       q: "slow",
-      dashboard_id: uuid,
       scope: "all",
+      started_at_home: "true",
       limit: "50",
       offset: "0",
     })
     await user.click(screen.getByRole("tab", { name: "Mine" }))
     expect(onSearch).toHaveBeenLastCalledWith({
       q: "slow",
-      dashboard: uuid,
       scope: undefined,
       page: undefined,
     })
@@ -166,60 +168,11 @@ describe("ChatsPage", () => {
     )
   })
 
-  it("filters by a dashboard from the chats", async () => {
-    fakeApi({ "GET /chats": list([chat()]) })
-    const { ui, onSearch } = page()
-    const { user } = await renderSignedIn(ui)
-    await screen.findByRole("link", { name: "Slow checkout" })
-    await user.click(screen.getByRole("combobox", { name: "About" }))
-    await user.click(
-      await screen.findByRole("option", { name: "Dashboard: Checkout" })
-    )
-    expect(onSearch).toHaveBeenCalledWith({
-      dashboard: uuid,
-      page: undefined,
-    })
-  })
-
-  it("filters by who reads and keeps the choice in the request", async () => {
-    const api = fakeApi({ "GET /chats": list([chat()]) })
-    const { ui, onSearch } = page({ visibility: "shared" })
-    const { user } = await renderSignedIn(ui)
-    await screen.findByRole("link", { name: "Slow checkout" })
-    expect(Object.fromEntries(api.requests[0]?.search ?? [])).toEqual({
-      visibility: "shared",
-      limit: "50",
-      offset: "0",
-    })
-    expect(screen.getByRole("tab", { name: "Shared" })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    )
-    await user.click(screen.getByRole("tab", { name: "Private" }))
-    expect(onSearch).toHaveBeenLastCalledWith({
-      visibility: "private",
-      page: undefined,
-    })
-    await user.click(screen.getByRole("tab", { name: "All" }))
-    expect(onSearch).toHaveBeenLastCalledWith({
-      visibility: undefined,
-      page: undefined,
-    })
-  })
-
   it("lists only archived chats, which still open, and goes back to the open ones", async () => {
     const api = fakeApi({
-      "GET /chats": list([
-        chat(),
-        chat({
-          id: "c2",
-          title: "Checkout discussion",
-          visibility: "shared",
-          owner: { kind: "workspace" },
-        }),
-      ]),
+      "GET /chats": list([chat()]),
     })
-    const { ui, onSearch } = page({ state: "archived", visibility: "private" })
+    const { ui, onSearch } = page({ state: "archived" })
     const { user } = await renderSignedIn(ui)
 
     expect(await screen.findByText("Slow checkout")).toBeInTheDocument()
@@ -227,9 +180,6 @@ describe("ChatsPage", () => {
       "href",
       "/chats/c1"
     )
-    expect(
-      screen.getByRole("link", { name: "Checkout discussion" })
-    ).toBeInTheDocument()
     expect(Object.fromEntries(api.requests[0]?.search ?? [])).toEqual({
       visibility: "private",
       archived: "true",
@@ -243,7 +193,6 @@ describe("ChatsPage", () => {
     await user.click(screen.getByRole("tab", { name: "Open" }))
     expect(onSearch).toHaveBeenLastCalledWith({
       state: undefined,
-      visibility: "private",
       page: undefined,
     })
   })
@@ -302,108 +251,6 @@ describe("ChatsPage", () => {
     ).toBeNull()
   })
 
-  it("filters by what a chat is about", async () => {
-    const api = fakeApi({ "GET /chats": list([chat()]) })
-    const { ui, onSearch } = page({ about: "dashboard" })
-    const { user } = await renderSignedIn(ui)
-    await screen.findByRole("link", { name: "Slow checkout" })
-    expect(Object.fromEntries(api.requests[0]?.search ?? [])).toEqual({
-      subject: "dashboard",
-      limit: "50",
-      offset: "0",
-    })
-    expect(screen.getByRole("combobox", { name: "About" })).toHaveTextContent(
-      "About: dashboard"
-    )
-    await user.click(screen.getByRole("combobox", { name: "About" }))
-    await user.click(
-      await screen.findByRole("option", { name: "About: observation" })
-    )
-    expect(onSearch).toHaveBeenLastCalledWith({
-      dashboard: undefined,
-      about: "observation",
-      page: undefined,
-    })
-    await user.click(screen.getByRole("combobox", { name: "About" }))
-    await user.click(
-      await screen.findByRole("option", { name: "About: anything" })
-    )
-    expect(onSearch).toHaveBeenLastCalledWith({
-      dashboard: undefined,
-      about: undefined,
-      page: undefined,
-    })
-  })
-
-  it("shows each chat's subject and who reads it", async () => {
-    fakeApi({
-      "GET /chats": list([
-        chat({
-          id: "c1",
-          title: "Cart cache",
-          subject: { kind: "dashboard", id: uuid },
-          dashboard_title: "Cart overview",
-        }),
-        chat({
-          id: "c2",
-          title: "Checkout 5xx",
-          visibility: "shared",
-          subject: { kind: "observation", id: "o1" },
-          dashboard_id: null,
-          dashboard_title: null,
-          observation_id: "o1",
-          owner: { kind: "workspace", name: "" },
-        }),
-        chat({
-          id: "c3",
-          title: "Add 5xx panel",
-          visibility: "shared",
-          subject: { kind: "proposal", id: "p1" },
-          dashboard_id: null,
-          dashboard_title: null,
-          owner: { kind: "workspace", name: "" },
-        }),
-        chat({
-          id: "c5",
-          title: "Dashboard chat",
-          visibility: "shared",
-          subject: { kind: "dashboard", id: uuid },
-          dashboard_title: "Checkout board",
-          owner: { kind: "workspace", name: "" },
-        }),
-      ]),
-    })
-    await renderSignedIn(page({ scope: "all" }).ui, {
-      principal: { ...editor, role: "admin" },
-    })
-    await screen.findByRole("link", { name: "Cart cache" })
-    expect(screen.getByText("Cart overview")).toBeVisible()
-    expect(screen.getByText("Checkout board")).toBeVisible()
-    expect(screen.getByText("Observation")).toBeVisible()
-    expect(screen.getByText("Proposal")).toBeVisible()
-    expect(screen.getByText("Only you")).toBeVisible()
-    expect(screen.getAllByText("Everyone with access")).toHaveLength(3)
-    const href = (name: string) =>
-      screen.getByRole("link", { name }).getAttribute("href")
-    expect(href("Cart cache")).toBe("/chats/c1")
-    expect(href("Checkout 5xx")).toBe("/o/o1")
-    expect(href("Add 5xx panel")).toBe("/proposals/p1")
-    expect(href("Dashboard chat")).toBe(
-      `/d/${uuid}/checkout-board?tab=discussion`
-    )
-    expect(
-      screen.getAllByRole("button", { name: /^Chat actions/ })
-    ).toHaveLength(1)
-  })
-
-  it("names the owner of a private chat a Superuser reads", async () => {
-    fakeApi({ "GET /chats": list([chat({ read_only: true })]) })
-    await renderSignedIn(page({ scope: "all" }).ui, {
-      principal: { ...editor, role: "superuser" },
-    })
-    expect(await screen.findByText("Only Grace")).toBeVisible()
-  })
-
   it("invites a first chat when there are none", async () => {
     fakeApi({ "GET /chats": list([]) })
     await renderSignedIn(page().ui)
@@ -412,24 +259,17 @@ describe("ChatsPage", () => {
     expect(screen.getAllByRole("link", { name: "New chat" })).toHaveLength(1)
   })
 
-  it("names what a lone visibility tab leaves empty, with nothing to clear", async () => {
+  it("clears filters that match no chats once, keeping whose chats are shown", async () => {
     fakeApi({ "GET /chats": list([]) })
-    await renderSignedIn(page({ visibility: "shared" }).ui)
-    expect(await screen.findByText("No shared chats yet.")).toBeVisible()
-    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull()
-  })
-
-  it("clears filters that match no chats once, keeping the visibility tab", async () => {
-    fakeApi({ "GET /chats": list([]) })
-    const { ui, onSearch } = page({ q: "nothing", visibility: "shared" })
+    const { ui, onSearch } = page({ q: "nothing", scope: "all" })
     const { user } = await renderSignedIn(ui)
     expect(
       await screen.findByText("No chats match these filters.")
     ).toBeVisible()
     await user.click(screen.getByRole("button", { name: "Clear filters" }))
     expect(onSearch).toHaveBeenCalledWith({
-      scope: undefined,
-      visibility: "shared",
+      scope: "all",
+      state: undefined,
     })
   })
 
@@ -457,6 +297,7 @@ describe("ChatsPage", () => {
       await screen.findByRole("link", { name: "Chat 101" })
     ).toBeInTheDocument()
     expect(Object.fromEntries(api.requests[0]?.search ?? [])).toEqual({
+      started_at_home: "true",
       limit: "100",
       offset: "100",
     })
@@ -473,15 +314,10 @@ describe("ChatsPage", () => {
 
   it("keeps the filters in the page links", async () => {
     fakeApi({ "GET /chats": list([chat()], 120) })
-    await renderSignedIn(
-      page({ q: "slow", dashboard: uuid, visibility: "private" }).ui
-    )
+    await renderSignedIn(page({ q: "slow", state: "archived" }).ui)
     expect(
       await screen.findByRole("link", { name: "Next page" })
-    ).toHaveAttribute(
-      "href",
-      `/?q=slow&dashboard=${uuid}&visibility=private&page=2`
-    )
+    ).toHaveAttribute("href", "/?q=slow&state=archived&page=2")
   })
 
   it("says when a page has no rows and links to the last one", async () => {

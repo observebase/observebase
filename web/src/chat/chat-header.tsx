@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ChatTitle, ChatTitleMenu } from "./chat-title"
 import { useChat, useChatName, type Chat } from "./chats-queries"
+import { DashboardOfChat, dashboardOf } from "./dashboard-of-chat"
 import { useHistoryPanel } from "./history-store"
 import { ChatThreadsButton } from "./thread/threads-button"
 import { useNarrow } from "@/lib/use-narrow"
@@ -33,6 +34,7 @@ function ChatTopBar({
   visibility: Visibility | null
 }) {
   const narrow = useNarrow()
+  const dashboard = chat === undefined ? null : dashboardOf(chat)
   const titleRef = useRef<HTMLSpanElement>(null)
   const [renaming, setRenaming] = useState(false)
   const historyOpen = useHistoryPanel((state) => state.open)
@@ -64,6 +66,12 @@ function ChatTopBar({
       {narrow ? null : (
         <TopRowActions>
           <div className="order-last flex items-center gap-1.5 empty:hidden">
+            {dashboard === null ? null : (
+              <DashboardOfChat
+                dashboard={dashboard}
+                className="mr-1.5 max-w-[240px] text-13"
+              />
+            )}
             {visibility === null ? null : (
               <Badge title={visibility.title}>
                 <LockIcon aria-hidden="true" />
@@ -93,11 +101,12 @@ function ChatTopBar({
             <span className="truncate text-base leading-5 font-semibold">
               {title}
             </span>
-            {visibility === null ? null : (
-              <span className="text-xs text-muted-foreground">
-                {visibility.text}
-              </span>
-            )}
+            <span className="flex items-center gap-2 text-xs text-muted-foreground empty:hidden">
+              {visibility?.text}
+              {dashboard === null ? null : (
+                <DashboardOfChat dashboard={dashboard} />
+              )}
+            </span>
           </div>
           {chatId === undefined || !narrow ? null : (
             <ChatThreadsButton chatId={chatId} touch />

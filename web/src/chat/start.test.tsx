@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
@@ -28,6 +28,7 @@ describe("RecentChats", () => {
           chat("c1"),
           chat("c2", {
             dashboard_id: "d1",
+            dashboard_title: "Checkout",
             last_turn: fixture(componentSchemas.ChatTurnSummary, {
               state: "running",
               investigation: false,
@@ -54,9 +55,12 @@ describe("RecentChats", () => {
     expect(
       screen.getByRole("img", { name: "Investigation" })
     ).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /Chat c2/ })).toHaveTextContent(
-      "Running"
-    )
+    const built = screen.getByRole("link", { name: "Chat c2" }).closest("li")!
+    expect(built).toHaveTextContent("Running")
+    expect(
+      within(built).getByRole("link", { name: "Checkout" })
+    ).toHaveAttribute("href", expect.stringMatching(/^\/d\/d1/))
+    expect(api.requests[0]?.search.get("started_at_home")).toBe("true")
     expect(screen.getByRole("link", { name: "All chats" })).toHaveAttribute(
       "href",
       "/chats"

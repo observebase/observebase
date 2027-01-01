@@ -575,7 +575,7 @@ func (q *Queries) FirstBlockVersion(ctx context.Context, blockID pgtype.UUID) (O
 }
 
 const foldersOfObservations = `-- name: FoldersOfObservations :many
-SELECT id, folder_id FROM observations WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+SELECT id, folder_id FROM live_observations WHERE id = ANY($1::uuid[])
 `
 
 type FoldersOfObservationsRow struct {

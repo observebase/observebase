@@ -27,6 +27,8 @@ function card(kind: string, id: string, title: string, links: string[][] = []) {
   }
 }
 
+const discussed = "0b0e5c9e-1111-4a6b-8c7d-9e0f1a2b3c4d"
+
 const title = "payment timed out after its 13:40 deploy"
 
 function sidebarWidth(): string {
@@ -358,21 +360,27 @@ describe("chat with a thread beside it", () => {
     expect(screen.queryByRole("link", { name: /^Open thread:/ })).toBeNull()
   })
 
-  it("names a dashboard's chat after its dashboard", async () => {
+  it("names a custom agent's runs after the agent", async () => {
     renderApp("/chats/c1/t/m1", {
       routes: {
         ...routes(request()),
         "GET /chats/c1": problem(404, "not_found"),
         "GET /objects/chat/card": card("chat", "c1", "Discussion", [
-          ["dashboard", "d1"],
+          ["custom_agent", "a1"],
           ["thread", "m1"],
         ]),
-        "GET /objects/dashboard/card": card("dashboard", "d1", "Checkout"),
+        "GET /objects/custom_agent/card": card(
+          "custom_agent",
+          "a1",
+          "Night watch"
+        ),
       },
     })
-    await waitFor(() => expect(document.title).toBe("Checkout - Observebase"))
+    await waitFor(() =>
+      expect(document.title).toBe("Night watch - Observebase")
+    )
     expect(
-      await screen.findByText("Checkout", {
+      await screen.findByText("Night watch", {
         selector: 'span[aria-current="page"]',
       })
     ).toBeVisible()
@@ -396,5 +404,53 @@ describe("chat with a thread beside it", () => {
         selector: 'span[aria-current="page"]',
       })
     ).toBeVisible()
+  })
+})
+
+describe("a link to a discussion", () => {
+  function serveDiscussion(kind: "dashboard" | "observation" | "proposal") {
+    return routes(request(), {
+      "GET /chats/c1": problem(404, "not_found"),
+      "GET /objects/chat/card": card("chat", "c1", "Discussion", [
+        [kind, discussed],
+      ]),
+      [`GET /objects/${kind}/card`]: card(kind, discussed, "Checkout"),
+    })
+  }
+
+  it.each([
+    [
+      "dashboard",
+      "/chats/c1/t/m1",
+      `/d/${discussed}`,
+      { tab: "discussion", thread: "m1" },
+    ],
+    ["dashboard", "/chats/c1", `/d/${discussed}`, { tab: "discussion" }],
+    ["observation", "/chats/c1/t/m1", `/o/${discussed}`, { thread: "m1" }],
+    ["proposal", "/chats/c1", `/proposals/${discussed}`, {}],
+  ] as const)("opens the %s for %s", async (kind, from, pathname, search) => {
+    const { router } = renderApp(from, { routes: serveDiscussion(kind) })
+    await waitFor(() => expect(router.state.location.pathname).toBe(pathname))
+    expect(router.state.location.search).toMatchObject(search)
+  })
+
+  it("stays on the chat when the link names a run to show", async () => {
+    const { router } = renderApp("/chats/c1?run=r1", {
+      routes: serveDiscussion("dashboard"),
+    })
+    expect(
+      await screen.findByRole("complementary", { name: /^Run:/ })
+    ).toBeVisible()
+    expect(router.state.location.href).toBe("/chats/c1?run=r1")
+  })
+
+  it("still shows a thread on its own page when the link asks for that", async () => {
+    const { router } = renderApp("/chats/c1/t/m1?view=page", {
+      routes: serveDiscussion("dashboard"),
+    })
+    expect(
+      await screen.findByRole("heading", { name: title, level: 1 })
+    ).toBeVisible()
+    expect(router.state.location.pathname).toBe("/chats/c1/t/m1")
   })
 })

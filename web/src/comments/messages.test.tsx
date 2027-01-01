@@ -80,6 +80,7 @@ function renderMessage(props: Partial<MessageProps> = {}) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
   toast.error.mockReset()
 })
 
@@ -397,6 +398,7 @@ describe("MessageText", () => {
   })
 
   it("shows the date and time with the actions, in one order", async () => {
+    vi.setSystemTime(new Date("2026-12-31T12:00:00"))
     serveApi({})
     renderMessage({ firstTools: <button type="button">First</button> })
     const toolbar = await screen.findByRole("toolbar", {

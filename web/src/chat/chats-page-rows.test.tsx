@@ -120,22 +120,6 @@ describe("ChatsPage rows", () => {
     expect(within(rowOf("Cart cache")).queryByRole("img")).toBeNull()
   })
 
-  it("offers no custom agent to be about", async () => {
-    serve([chat({ id: "c1", title: "Cart cache" })])
-    const { user } = await renderSignedIn(
-      <ChatsPage search={{}} onSearch={vi.fn()} />
-    )
-    await screen.findByRole("link", { name: "Cart cache" })
-    await user.click(screen.getByRole("combobox", { name: "About" }))
-    const options = await screen.findAllByRole("option")
-    expect(options.map((option) => option.textContent)).toEqual([
-      "About: anything",
-      "About: home",
-      "About: dashboard",
-      "About: observation",
-    ])
-  })
-
   it("starts a new chat with a plus button and explains nothing when empty", async () => {
     serve([])
     await renderSignedIn(<ChatsPage search={{}} onSearch={vi.fn()} />)

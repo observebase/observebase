@@ -440,6 +440,7 @@ describe("activity store", () => {
     [null, { read_only: true, dashboard_id: "d1" }, true],
     [null, { read_only: false, dashboard_id: "d2" }, true],
     [null, { read_only: false, dashboard_id: "d1" }, false],
+    [null, { read_only: false, archived: true, dashboard_id: "d1" }, true],
   ])(
     "judges a remembered chat unusable (%s, %j) as %s",
     (error, chat, unusable) => {

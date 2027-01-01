@@ -365,6 +365,7 @@ type Conversation struct {
 	LastMessageAt pgtype.Timestamptz
 	PinnedAt      pgtype.Timestamptz
 	ArchivedAt    pgtype.Timestamptz
+	WasHomeChat   bool
 }
 
 type CustomAgentVersion struct {

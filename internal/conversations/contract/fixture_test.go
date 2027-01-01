@@ -38,7 +38,14 @@ func loadFixture(t *testing.T, d *dbtest.Database, fixture string) {
 	if _, err := tx.ExecContext(ctx, "SET LOCAL session_replication_role = replica"); err != nil {
 		t.Fatal(err)
 	}
-	for stmt := range strings.SplitSeq(strings.TrimSpace(fixture), ";\n") {
+	recordedAt, rows, _ := strings.Cut(strings.TrimSpace(fixture), ";\n")
+	if _, err := tx.ExecContext(ctx, recordedAt); err != nil {
+		t.Fatalf("read when the fixture was recorded: %v", err)
+	}
+	if _, err := tx.ExecContext(ctx, addMonthsSinceRecording); err != nil {
+		t.Fatalf("add the months since the recording: %v", err)
+	}
+	for stmt := range strings.SplitSeq(rows, ";\n") {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
 			t.Fatalf("load the fixture: %v in %.200s", err, stmt)
 		}
@@ -50,6 +57,12 @@ func loadFixture(t *testing.T, d *dbtest.Database, fixture string) {
 		t.Fatal(err)
 	}
 }
+
+const addMonthsSinceRecording = `SELECT run_events_add_partition(month::date)
+FROM generate_series(
+  date_trunc('month', current_setting('observebase.fixture_at')::timestamptz AT TIME ZONE 'UTC') - interval '1 month',
+  now() AT TIME ZONE 'UTC',
+  interval '1 month') AS month`
 
 const rebaseFixture = `DO $rebase$
 DECLARE

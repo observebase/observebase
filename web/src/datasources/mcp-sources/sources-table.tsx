@@ -24,6 +24,7 @@ import { couldNotLoad } from "@/lib/copy"
 import { cn } from "@/lib/utils"
 
 import type { DatasourceType } from "../draft"
+import { SourceRowMenu } from "../source-row-menu"
 import { audienceLabels, contextProblemText, sourceStatus } from "./problems"
 import {
   mcpSourcesPageQuery,
@@ -33,6 +34,9 @@ import {
 } from "./queries"
 import { SourcePanel, type SourcePanelMode } from "./source-panel"
 import { ToolsList } from "./tools-list"
+
+const fileReason =
+  "This one comes from the MCP sources file. Change the file and restart the server."
 
 function sourceId(source: MCPSource): string {
   return source.uid
@@ -57,7 +61,7 @@ export function McpSourcesSection({
 }: Props) {
   const paging = useButtonPaging()
   const query = useQuery(mcpSourcesPageQuery(paging.page, paging.pageSize))
-  const editTrigger = useRef<HTMLElement | null>(null)
+  const rowTrigger = useRef<HTMLElement | null>(null)
   const [panel, setPanel] = useState<SourcePanelMode | null>(null)
   const [openUids, setOpenUids] = useState<readonly string[]>([])
   const [deleting, setDeleting] = useState<MCPSource | null>(null)
@@ -171,7 +175,7 @@ export function McpSourcesSection({
       header: "Actions",
       action: true,
       align: "right",
-      minWidth: 230,
+      minWidth: 150,
       flex: 1,
       autoHeight: true,
       cell: (source) => (
@@ -180,27 +184,18 @@ export function McpSourcesSection({
             source={source}
             onFound={() => setOpen(source.uid, true)}
           />
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={source.provisioned}
-            aria-label={`Edit ${source.name}`}
-            onClick={(event) => {
-              editTrigger.current = event.currentTarget
+          <SourceRowMenu
+            label={source.name}
+            lockedReason={source.provisioned ? fileReason : null}
+            onEdit={(from) => {
+              rowTrigger.current = from
               setPanel({ kind: "edit", source })
             }}
-          >
-            Edit
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={source.provisioned}
-            aria-label={`Remove ${source.name}`}
-            onClick={() => setDeleting(source)}
-          >
-            Remove
-          </Button>
+            onRemove={(from) => {
+              rowTrigger.current = from
+              setDeleting(source)
+            }}
+          />
         </div>
       ),
     },
@@ -285,7 +280,7 @@ export function McpSourcesSection({
         <SourcePanel
           mode={panel}
           onClose={() => setPanel(null)}
-          trigger={editTrigger}
+          trigger={rowTrigger}
         />
       )}
       <AlertDialog
@@ -296,7 +291,7 @@ export function McpSourcesSection({
           remove.reset()
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={rowTrigger}>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {deleting?.name}?</AlertDialogTitle>
           </AlertDialogHeader>

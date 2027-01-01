@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
+import { pickAction } from "@/test/menus"
 import { problem, renderApp, type Routes } from "@/test/web-app"
 
 const payments = {
@@ -63,9 +64,7 @@ async function edit(routes: Routes = {}) {
       ...routes,
     },
   })
-  await app.user.click(
-    await screen.findByRole("button", { name: "Edit Orders" })
-  )
+  await pickAction(app.user, "Edit", "More actions for Orders")
   const panel = within(
     await screen.findByRole("complementary", { name: "Edit Orders" })
   )

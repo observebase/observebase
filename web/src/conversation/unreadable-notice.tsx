@@ -1,25 +1,76 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import {
   sentOf,
   sentText,
+  useCancelDatasourceAccessRequest,
   useDatasourceAccessRequest,
   type Sent,
 } from "@/chat/ask-admin"
 import { Button } from "@/components/ui/button"
+import { ApiError, problemText } from "@/api/errors"
 
 import type { ThingToken } from "./tokens"
+
+function isClosed(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.status === 404 || error.code === "request_decided")
+  )
+}
 
 function AskForAccess({ uid }: { uid: string }) {
   const request = useDatasourceAccessRequest(uid)
   const [sent, setSent] = useState<Sent | null>(null)
   const [failed, setFailed] = useState(false)
+  const cancel = useCancelDatasourceAccessRequest()
+  const requestId = request.data?.id
+  const askButton = useRef<HTMLButtonElement>(null)
+
+  function askAgain() {
+    cancel.reset()
+    flushSync(() => setSent(null))
+    askButton.current?.focus()
+  }
+
   if (sent !== null) {
-    return <span role="status">{sentText[sent]}</span>
+    return (
+      <>
+        <span role="status">{sentText[sent]}</span>
+        {requestId === undefined ? null : (
+          <Button
+            type="button"
+            variant="link"
+            size="xs"
+            className="h-auto p-0 text-xs text-status-warning underline"
+            disabled={cancel.isPending}
+            onClick={() =>
+              cancel.mutate(requestId, {
+                onSuccess: askAgain,
+                onError: (error) => {
+                  if (isClosed(error)) askAgain()
+                },
+              })
+            }
+          >
+            Cancel the request
+          </Button>
+        )}
+        {cancel.isError ? (
+          <span role="alert">
+            {problemText(cancel.error, {
+              fallback: "The request was not canceled.",
+            })}
+          </span>
+        ) : null}
+      </>
+    )
   }
   return (
     <>
       <Button
+        ref={askButton}
         type="button"
         variant="link"
         size="xs"

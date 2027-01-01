@@ -1640,13 +1640,17 @@ describe("tokens", () => {
     expect(body).not.toHaveProperty("anchor.window")
   })
 
-  it("holds back a thing the user cannot read and asks for access", async () => {
+  it("holds back a thing the user cannot read, asks for access and cancels", async () => {
+    const requestId = "0a1b2c3d-0000-4000-8000-0000000000aa"
     const api = fakeApi({
       ...workspace,
       "POST /datasources/gone/access-requests": () =>
-        Response.json(fixture(componentSchemas.DatasourceAccessRequest, {}), {
-          status: 201,
-        }),
+        Response.json(
+          fixture(componentSchemas.DatasourceAccessRequest, { id: requestId }),
+          { status: 201 }
+        ),
+      [`DELETE /datasource-access-requests/${requestId}`]: () =>
+        new Response(null, { status: 204 }),
     })
     const { user } = await renderSignedIn(
       <Harness
@@ -1674,6 +1678,14 @@ describe("tokens", () => {
     expect(api.sent("POST", "/datasources/gone/access-requests")).toHaveLength(
       1
     )
+
+    await user.click(screen.getByRole("button", { name: "Cancel the request" }))
+    expect(
+      await screen.findByRole("button", { name: "Ask for access" })
+    ).toHaveFocus()
+    expect(
+      api.sent("DELETE", `/datasource-access-requests/${requestId}`)
+    ).toHaveLength(1)
 
     await user.click(screen.getByRole("button", { name: "Remove it" }))
     expect(field()).toHaveValue("check ")

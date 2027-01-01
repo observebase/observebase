@@ -28,3 +28,14 @@ export function useDatasourceAccessRequest(uid: string) {
         .then(unwrap),
   })
 }
+
+export function useCancelDatasourceAccessRequest() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      api
+        .DELETE("/datasource-access-requests/{id}", {
+          params: { path: { id } },
+        })
+        .then(unwrap),
+  })
+}

@@ -228,6 +228,7 @@ describe("ChatPane", () => {
             }),
           ],
           next_cursor: null,
+          total_count: 1,
         },
       },
     })

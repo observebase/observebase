@@ -201,8 +201,8 @@ func TestAReaderWithoutTheObservationSeesThatARunHappenedAndNothingOfItsResult(t
 	if inThread := w.api.do(t, "Bob", http.MethodGet, messagesOf(chat)+"?thread_id="+scheduled.String(), ""); strings.Contains(inThread.Body.String(), resultText) {
 		t.Errorf("the run's thread opens through Bob's own chat: %s", inThread.Body.String())
 	}
-	if may, err := w.queue.MayReadRun(ctxAs(t, bob), bob, runID); err != nil || may {
-		t.Errorf("Bob may read the run page: %t %v", may, err)
+	if may, err := w.queue.MayReadRuns(ctxAs(t, bob), bob, []pgtype.UUID{runID}); err != nil || may[runID] {
+		t.Errorf("Bob may read the run page: %t %v", may[runID], err)
 	}
 }
 

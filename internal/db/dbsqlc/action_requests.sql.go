@@ -447,53 +447,88 @@ func (q *Queries) ListActionApprovals(ctx context.Context, actionRequestIds []pg
 	return items, nil
 }
 
-const listActionRequests = `-- name: ListActionRequests :many
-SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, r.destructive, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed, COALESCE(d.audience, r.source_audience)::text AS audience
+const listActionRequestKeys = `-- name: ListActionRequestKeys :many
+SELECT r.id, r.created_at, r.run_id, r.requested_by_kind, r.requested_by_id, r.source_audience, COALESCE(d.audience, r.source_audience)::text AS audience
 FROM action_requests r LEFT JOIN datasources d ON d.id = r.source_id
 WHERE ($1::boolean OR (r.requested_by_kind = $2 AND r.requested_by_id = $3::uuid))
   AND (NOT $4::boolean OR (r.state = 'waiting' AND r.expires_at > clock_timestamp()))
   AND ($5::uuid IS NULL OR r.run_id = $5::uuid)
-  AND ($6::timestamptz IS NULL
-    OR (r.created_at, r.id) < ($6::timestamptz, $7::uuid))
 ORDER BY r.created_at DESC, r.id DESC
-LIMIT $8
 `
 
-type ListActionRequestsParams struct {
+type ListActionRequestKeysParams struct {
 	Anyone          bool
 	RequestedByKind string
 	RequestedByID   pgtype.UUID
 	OnlyWaiting     bool
 	RunID           pgtype.UUID
-	CursorTime      pgtype.Timestamptz
-	CursorID        pgtype.UUID
-	RowLimit        int32
 }
 
-type ListActionRequestsRow struct {
-	ActionRequest ActionRequest
-	Lapsed        bool
-	Audience      string
+type ListActionRequestKeysRow struct {
+	ID              pgtype.UUID
+	CreatedAt       pgtype.Timestamptz
+	RunID           pgtype.UUID
+	RequestedByKind string
+	RequestedByID   pgtype.UUID
+	SourceAudience  string
+	Audience        string
 }
 
-func (q *Queries) ListActionRequests(ctx context.Context, arg ListActionRequestsParams) ([]ListActionRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listActionRequests,
+func (q *Queries) ListActionRequestKeys(ctx context.Context, arg ListActionRequestKeysParams) ([]ListActionRequestKeysRow, error) {
+	rows, err := q.db.Query(ctx, listActionRequestKeys,
 		arg.Anyone,
 		arg.RequestedByKind,
 		arg.RequestedByID,
 		arg.OnlyWaiting,
 		arg.RunID,
-		arg.CursorTime,
-		arg.CursorID,
-		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListActionRequestsRow
+	var items []ListActionRequestKeysRow
 	for rows.Next() {
-		var i ListActionRequestsRow
+		var i ListActionRequestKeysRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.RunID,
+			&i.RequestedByKind,
+			&i.RequestedByID,
+			&i.SourceAudience,
+			&i.Audience,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActionRequestsByID = `-- name: ListActionRequestsByID :many
+SELECT r.id, r.workspace_id, r.source_id, r.source_uid, r.source_name, r.source_url, r.source_audience, r.tool, r.tool_hash, r.arguments, r.digest, r.reason, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.origin_client, r.run_id, r.state, r.created_at, r.expires_at, r.decided_at, r.decided_by_id, r.decided_by_name, r.finished_at, r.failure, r.result, r.result_cut, r.destructive, (r.state = 'waiting' AND r.expires_at <= clock_timestamp())::boolean AS lapsed
+FROM action_requests r
+WHERE r.id = ANY($1::uuid[])
+ORDER BY r.created_at DESC, r.id DESC
+`
+
+type ListActionRequestsByIDRow struct {
+	ActionRequest ActionRequest
+	Lapsed        bool
+}
+
+func (q *Queries) ListActionRequestsByID(ctx context.Context, ids []pgtype.UUID) ([]ListActionRequestsByIDRow, error) {
+	rows, err := q.db.Query(ctx, listActionRequestsByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActionRequestsByIDRow
+	for rows.Next() {
+		var i ListActionRequestsByIDRow
 		if err := rows.Scan(
 			&i.ActionRequest.ID,
 			&i.ActionRequest.WorkspaceID,
@@ -525,7 +560,6 @@ func (q *Queries) ListActionRequests(ctx context.Context, arg ListActionRequests
 			&i.ActionRequest.ResultCut,
 			&i.ActionRequest.Destructive,
 			&i.Lapsed,
-			&i.Audience,
 		); err != nil {
 			return nil, err
 		}

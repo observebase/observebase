@@ -37,6 +37,15 @@ LEFT JOIN user_bookmarks archive ON r.requested_by_kind = 'user' AND archive.run
 WHERE r.id = ANY(@ids::uuid[])
 ORDER BY array_position(@ids::uuid[], r.id);
 
+-- name: GetRunsForAccess :many
+SELECT sqlc.embed(r),
+  (CASE WHEN r.input ? 'comment_id' THEN run_comment_id(r.input) END)::uuid AS comment_id,
+  (CASE WHEN r.input ? 'thread_message_id' THEN run_thread_message_id(r.input) END)::uuid AS thread_message_id,
+  (CASE WHEN cv.visibility = 'private' THEN r.conversation_id END)::uuid AS chat_id
+FROM runs r
+LEFT JOIN conversations cv ON cv.id = r.conversation_id
+WHERE r.id = ANY(@ids::uuid[]);
+
 -- name: CountActiveDashboardApplies :one
 SELECT count(*) FROM runs r
 WHERE r.dashboard_id = @dashboard_id AND r.intent = 'apply' AND r.state IN ('queued', 'running', 'canceling') AND NOT run_waits(r);

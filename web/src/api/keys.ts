@@ -604,7 +604,8 @@ export const observationKeys = {
 export const alertKeys = {
   all: ["alerts"] as const,
   rules: ["alerts", "rules"] as const,
-  list: (state: string) => ["alerts", "list", state] as const,
+  list: (state: string, page: number, pageSize: number) =>
+    ["alerts", "list", state, page, pageSize] as const,
   detail: (id: string) => ["alerts", "detail", id] as const,
   verdicts: (id: string) => ["alerts", "verdicts", id] as const,
 }
@@ -659,8 +660,8 @@ export type ActionRequestFilter = "waiting" | "all"
 
 export const actionRequestKeys = {
   all: ["action-requests"] as const,
-  list: (filter: ActionRequestFilter) =>
-    ["action-requests", "list", filter] as const,
+  list: (filter: ActionRequestFilter, page: number, pageSize: number) =>
+    ["action-requests", "list", filter, page, pageSize] as const,
   ofRun: (runId: string) => ["action-requests", "run", runId] as const,
   detail: (id: string) => ["action-requests", "detail", id] as const,
   approvalRules: () => ["action-requests", "approval-rules"] as const,

@@ -201,19 +201,34 @@ func (s *Service) checkVisible(ctx context.Context, dashboardID pgtype.UUID, by 
 	return err
 }
 
-func (s *Service) checkObservationVisible(ctx context.Context, observationID pgtype.UUID, by auth.Principal) error {
-	observation, err := s.db.Queries().ObservationByID(ctx, observationID)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return ErrRequestNotFound
-	case err != nil:
-		return fmt.Errorf("read the run's observation: %w", err)
+func (s *Service) visibleObservations(ctx context.Context, by auth.Principal, runs map[pgtype.UUID]Run) (map[pgtype.UUID]bool, error) {
+	var ids []pgtype.UUID
+	for _, run := range runs {
+		for _, id := range []pgtype.UUID{run.ObservationID, run.Input.SubjectObservationID} {
+			if id.Valid {
+				ids = append(ids, id)
+			}
+		}
 	}
-	_, _, err = s.access.Folder(ctx, by, observation.FolderID)
-	if errors.Is(err, folders.ErrNotFound) || errors.Is(err, folders.ErrNoAccess) || errors.Is(err, folders.ErrForbidden) {
-		return ErrRequestNotFound
+	if len(ids) == 0 {
+		return nil, nil
 	}
-	return err
+	levels, err := s.access.Levels(ctx, by)
+	if errors.Is(err, folders.ErrForbidden) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	observations, err := s.db.Queries().FoldersOfObservations(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read the folders of the runs' observations: %w", err)
+	}
+	visible := make(map[pgtype.UUID]bool, len(observations))
+	for _, observation := range observations {
+		visible[observation.ID] = levels.Of(observation.FolderID).View
+	}
+	return visible, nil
 }
 
 func (s *Service) CheckChatAsk(ctx context.Context, by auth.Principal, dashboardID, observationID pgtype.UUID) error {

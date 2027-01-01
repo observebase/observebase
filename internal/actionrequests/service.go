@@ -1,6 +1,7 @@
 package actionrequests
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,7 +34,6 @@ const (
 	MaxWaiting     = 20
 	MaxReasonRunes = 1000
 
-	listBatch      = 100
 	pruneBatch     = 500
 	keptFor        = 90 * 24 * time.Hour
 	abandonedAfter = 5 * time.Minute
@@ -48,7 +48,7 @@ var (
 )
 
 type Runs interface {
-	MayReadRun(ctx context.Context, by auth.Principal, id pgtype.UUID) (bool, error)
+	MayReadRuns(ctx context.Context, by auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error)
 }
 
 type Request struct {
@@ -159,16 +159,20 @@ func (s *Service) read(ctx context.Context, by auth.Principal, id pgtype.UUID) (
 	if err != nil {
 		return Request{}, fmt.Errorf("get action request: %w", err)
 	}
-	visible, err := s.visible(ctx, by, row.ActionRequest, datasource.Audience(row.Audience))
+	r := row.ActionRequest
+	visible, err := s.visible(ctx, by, []dbsqlc.ListActionRequestKeysRow{{
+		ID: r.ID, CreatedAt: r.CreatedAt, RunID: r.RunID, RequestedByKind: r.RequestedByKind, RequestedByID: r.RequestedByID,
+		SourceAudience: r.SourceAudience, Audience: row.Audience,
+	}})
 	if err != nil {
 		return Request{}, err
 	}
-	if !visible {
+	if len(visible) == 0 {
 		return Request{}, ErrNotFound
 	}
-	datasource.NoteRead(ctx, datasource.Audience(row.ActionRequest.SourceAudience))
+	datasource.NoteRead(ctx, datasource.Audience(r.SourceAudience))
 	datasource.NoteRead(ctx, datasource.Audience(row.Audience))
-	return requestOf(row.ActionRequest, row.Lapsed), nil
+	return requestOf(r, row.Lapsed), nil
 }
 
 func (s *Service) loadApprovals(ctx context.Context, by auth.Principal, requests []Request) error {
@@ -182,12 +186,14 @@ type Query struct {
 	OnlyWaiting bool
 	RunID       pgtype.UUID
 	After       *httpapi.TimeCursor
+	Offset      int
 	Limit       int
 }
 
 type Page struct {
 	Requests []Request
 	Next     *httpapi.TimeCursor
+	Total    int
 }
 
 func (s *Service) List(ctx context.Context, by auth.Principal, q Query) (Page, error) {
@@ -195,61 +201,89 @@ func (s *Service) List(ctx context.Context, by auth.Principal, q Query) (Page, e
 	if err != nil {
 		return Page{}, fmt.Errorf("list action requests: %w", err)
 	}
-	params := dbsqlc.ListActionRequestsParams{
+	keys, err := s.db.Queries().ListActionRequestKeys(ctx, dbsqlc.ListActionRequestKeysParams{
 		Anyone: by.Role.AtLeast(auth.RoleEditor), RequestedByKind: columns.Kind, RequestedByID: columns.ID,
-		OnlyWaiting: q.OnlyWaiting, RunID: q.RunID, RowLimit: listBatch,
+		OnlyWaiting: q.OnlyWaiting, RunID: q.RunID,
+	})
+	if err != nil {
+		return Page{}, fmt.Errorf("list action requests: %w", err)
 	}
+	visible, err := s.visible(ctx, by, keys)
+	if err != nil {
+		return Page{}, err
+	}
+	start := min(q.Offset, len(visible))
 	if q.After != nil {
-		params.CursorTime, params.CursorID = pgtype.Timestamptz{Time: q.After.Time, Valid: true}, q.After.ID
+		start = firstAfter(visible, *q.After)
 	}
-	page := Page{Requests: []Request{}}
-	for {
-		rows, err := s.db.Queries().ListActionRequests(ctx, params)
-		if err != nil {
-			return Page{}, fmt.Errorf("list action requests: %w", err)
-		}
-		for _, row := range rows {
-			visible, err := s.visible(ctx, by, row.ActionRequest, datasource.Audience(row.Audience))
-			if err != nil {
-				return Page{}, err
-			}
-			if !visible {
-				continue
-			}
-			if len(page.Requests) == q.Limit {
-				last := page.Requests[q.Limit-1]
-				page.Next = &httpapi.TimeCursor{Time: last.CreatedAt, ID: last.ID}
-				return page, s.loadApprovals(ctx, by, page.Requests)
-			}
-			page.Requests = append(page.Requests, requestOf(row.ActionRequest, row.Lapsed))
-		}
-		if len(rows) < listBatch {
-			return page, s.loadApprovals(ctx, by, page.Requests)
-		}
-		last := rows[len(rows)-1].ActionRequest
-		params.CursorTime, params.CursorID = last.CreatedAt, last.ID
+	end := min(start+q.Limit, len(visible))
+	page := Page{Requests: []Request{}, Total: len(visible)}
+	if start == end {
+		return page, nil
 	}
+	if end < len(visible) {
+		last := visible[end-1]
+		page.Next = &httpapi.TimeCursor{Time: last.CreatedAt.Time, ID: last.ID}
+	}
+	ids := make([]pgtype.UUID, 0, end-start)
+	for _, key := range visible[start:end] {
+		ids = append(ids, key.ID)
+	}
+	rows, err := s.db.Queries().ListActionRequestsByID(ctx, ids)
+	if err != nil {
+		return Page{}, fmt.Errorf("read the listed action requests: %w", err)
+	}
+	for _, row := range rows {
+		page.Requests = append(page.Requests, requestOf(row.ActionRequest, row.Lapsed))
+	}
+	return page, s.loadApprovals(ctx, by, page.Requests)
 }
 
-func (s *Service) visible(ctx context.Context, by auth.Principal, row dbsqlc.ActionRequest, audience datasource.Audience) (bool, error) {
+func firstAfter(keys []dbsqlc.ListActionRequestKeysRow, cursor httpapi.TimeCursor) int {
+	at := slices.IndexFunc(keys, func(key dbsqlc.ListActionRequestKeysRow) bool {
+		order := key.CreatedAt.Time.Compare(cursor.Time)
+		return order < 0 || order == 0 && bytes.Compare(key.ID.Bytes[:], cursor.ID.Bytes[:]) < 0
+	})
+	if at < 0 {
+		return len(keys)
+	}
+	return at
+}
+
+func (s *Service) visible(ctx context.Context, by auth.Principal, keys []dbsqlc.ListActionRequestKeysRow) ([]dbsqlc.ListActionRequestKeysRow, error) {
 	access, ok := datasource.AccessFrom(ctx)
 	if !ok {
-		return false, datasource.ErrNoAccess
+		return nil, datasource.ErrNoAccess
 	}
-	switch {
-	case !access.Reads(audience) || !access.Reads(datasource.Audience(row.SourceAudience)):
-		return false, nil
-	case requestedBy(by, row) || by.Role.AtLeast(auth.RoleAdmin):
-		return true, nil
-	case !by.Role.AtLeast(auth.RoleEditor):
-		return false, nil
-	case !row.RunID.Valid:
-		return true, nil
+	ownOrAdmin := func(key dbsqlc.ListActionRequestKeysRow) bool {
+		return requestedBy(by, key) || by.Role.AtLeast(auth.RoleAdmin)
 	}
-	return s.runs.MayReadRun(ctx, by, row.RunID)
+	var runs []pgtype.UUID
+	keys = slices.DeleteFunc(keys, func(key dbsqlc.ListActionRequestKeysRow) bool {
+		if !access.Reads(datasource.Audience(key.Audience)) || !access.Reads(datasource.Audience(key.SourceAudience)) {
+			return true
+		}
+		if ownOrAdmin(key) {
+			return false
+		}
+		if key.RunID.Valid {
+			runs = append(runs, key.RunID)
+		}
+		return !by.Role.AtLeast(auth.RoleEditor)
+	})
+	if len(runs) == 0 {
+		return keys, nil
+	}
+	readable, err := s.runs.MayReadRuns(ctx, by, runs)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(keys, func(key dbsqlc.ListActionRequestKeysRow) bool {
+		return !ownOrAdmin(key) && key.RunID.Valid && !readable[key.RunID]
+	}), nil
 }
 
-func requestedBy(by auth.Principal, row dbsqlc.ActionRequest) bool {
+func requestedBy(by auth.Principal, row dbsqlc.ListActionRequestKeysRow) bool {
 	return string(by.Kind) == row.RequestedByKind && by.ID == row.RequestedByID.String()
 }
 

@@ -9,6 +9,40 @@ import (
 	"github.com/observebase/observebase/internal/auth"
 )
 
+func TestManyRunsAreReadableExactlyAsEachOneIs(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ada, ed := w.user("Ada", auth.RoleEditor), w.user("Ed", auth.RoleEditor)
+	admins := []auth.Principal{w.user("Ann", auth.RoleAdmin), w.superuser("Root")}
+	shared, secret := w.observation(pgtype.UUID{}, ada), w.observation(w.restrictedFolder(ada), ada)
+	deleted := w.observation(pgtype.UUID{}, ada)
+	investigate := func(observation pgtype.UUID) pgtype.UUID {
+		var id pgtype.UUID
+		if err := w.d.SQLDB(t).QueryRowContext(t.Context(), `INSERT INTO runs (workspace_id, kind, intent, requested_by_kind, requested_by_id, requested_by_name, origin, observation_id)
+			VALUES ('00000000-0000-0000-0000-000000000001', 'investigate', 'ask', 'user', $1, 'Ada', 'user', $2) RETURNING id`, ada.ID, observation).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	ids := []pgtype.UUID{investigate(shared), investigate(secret), investigate(deleted), mustUUID(t, w.ask(ada, "Why is checkout slow?")), w.observation(pgtype.UUID{}, ada)}
+	w.d.Exec(t, `UPDATE observations SET deleted_at = now(), deleted_by_kind = 'user', deleted_by_id = $2, deleted_by_name = 'Ada' WHERE id = $1`, deleted, ada.ID)
+	for _, by := range append(admins, ada, ed) {
+		together, err := w.svc.MayReadRuns(t.Context(), by, append(ids, ids...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, id := range ids {
+			_, _, err := w.svc.pageOf(t.Context(), by, id).resolve(id)
+			if alone := err == nil; together[id] != alone {
+				t.Errorf("%s reads run %d together: %t, alone: %t", by.Name, i, together[id], alone)
+			}
+		}
+		if want := by.Name != "Ed"; !together[ids[0]] || together[ids[1]] != want {
+			t.Errorf("%s reads the shared run: %t, the secret one: %t", by.Name, together[ids[0]], together[ids[1]])
+		}
+	}
+}
+
 func TestOnlyAReaderOfTheRunMayWatchItAndARedactedOneGetsNoText(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -23,7 +57,7 @@ func TestOnlyAReaderOfTheRunMayWatchItAndARedactedOneGetsNoText(t *testing.T) {
 		if opened != again || !errors.Is(againErr, err) {
 			t.Errorf("%s opens %+v, %v but the check says %+v, %v", by.Name, opened, err, again, againErr)
 		}
-		if may, mayErr := w.svc.MayReadRun(t.Context(), by, id); mayErr != nil || may != (err == nil) {
+		if may, mayErr := w.svc.MayReadRuns(t.Context(), by, []pgtype.UUID{id}); mayErr != nil || may[id] != (err == nil) {
 			t.Errorf("%s opens with %v but may read the run: %v, %v", by.Name, err, may, mayErr)
 		}
 		return opened, err

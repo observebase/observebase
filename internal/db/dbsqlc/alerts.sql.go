@@ -11,6 +11,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAlerts = `-- name: CountAlerts :one
+SELECT count(*) FROM alerts
+WHERE ($1::text = '' OR state = $1::text)
+  AND ($2::text = '' OR severity = $2::text)
+  AND ($3::text = '' OR lower(service) = lower($3::text))
+`
+
+type CountAlertsParams struct {
+	State    string
+	Severity string
+	Service  string
+}
+
+func (q *Queries) CountAlerts(ctx context.Context, arg CountAlertsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAlerts, arg.State, arg.Severity, arg.Service)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const finishAlertRecovery = `-- name: FinishAlertRecovery :one
 UPDATE alerts SET recovery = $1::text, recovery_at = $2
 WHERE id = $3 AND recovery = 'pending' AND recovery_at = $4
@@ -283,7 +303,7 @@ WHERE ($1::text = '' OR state = $1::text)
   AND ($4::timestamptz IS NULL
     OR (started_at, id) < ($4::timestamptz, $5::uuid))
 ORDER BY started_at DESC, id DESC
-LIMIT $6
+LIMIT $7 OFFSET $6
 `
 
 type ListAlertsParams struct {
@@ -292,6 +312,7 @@ type ListAlertsParams struct {
 	Service    string
 	CursorTime pgtype.Timestamptz
 	CursorID   pgtype.UUID
+	RowOffset  int32
 	RowLimit   int32
 }
 
@@ -302,6 +323,7 @@ func (q *Queries) ListAlerts(ctx context.Context, arg ListAlertsParams) ([]Alert
 		arg.Service,
 		arg.CursorTime,
 		arg.CursorID,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {

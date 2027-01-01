@@ -35,8 +35,12 @@ function alert(patch: Record<string, unknown> = {}) {
   })
 }
 
-function page(alerts = [alert()], next: string | null = null) {
-  return fixture(componentSchemas.AlertList, { alerts, next_cursor: next })
+function page(alerts = [alert()], total = alerts.length) {
+  return fixture(componentSchemas.AlertList, {
+    alerts,
+    next_cursor: null,
+    total_count: total,
+  })
 }
 
 function verdicts(given: Record<string, unknown>[] = []) {
@@ -86,20 +90,40 @@ describe("Alerts page", () => {
     )
   })
 
-  it("adds the next page under the first", async () => {
-    const { user, calls } = app("/alerts", {
+  it("turns to a numbered page, and back to the first on another state", async () => {
+    const { user, calls, router } = app("/alerts", {
       "GET /alerts": (request: { search: URLSearchParams }) =>
-        request.search.get("cursor") === null
-          ? page([alert()], "next")
-          : page([alert({ id: cartId, title: "SlowCarts" })]),
+        request.search.get("offset") === "50"
+          ? page([alert({ id: cartId, title: "SlowCarts" })], 51)
+          : page([alert()], 51),
     })
-    await user.click(await screen.findByRole("button", { name: "Show more" }))
+    expect(await screen.findByText("1-50 of 51 alerts")).toBeInTheDocument()
+    await user.click(screen.getByRole("link", { name: "Next page" }))
     expect(
       await screen.findByRole("link", { name: "SlowCarts" })
     ).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "DiskFull" })).toBeInTheDocument()
-    expect(calls("GET", "/alerts")[1]?.search.get("cursor")).toBe("next")
-    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
+    expect(screen.queryByRole("link", { name: "DiskFull" })).toBeNull()
+    expect(router.state.location.searchStr).toBe("?page=2")
+    expect(calls("GET", "/alerts").at(-1)?.search.get("limit")).toBe("50")
+    await user.click(screen.getByRole("tab", { name: "Resolved" }))
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ state: "resolved" })
+    )
+  })
+
+  it("does not show the alerts of one state under another while it loads", async () => {
+    const { user } = app("/alerts", {
+      "GET /alerts": (request: { search: URLSearchParams }) =>
+        request.search.get("state") === "firing"
+          ? page()
+          : new Promise<Response>(() => undefined),
+    })
+    await screen.findByRole("link", { name: "DiskFull" })
+    await user.click(screen.getByRole("tab", { name: "Resolved" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "DiskFull" })).toBeNull()
+    )
+    expect(screen.queryByText("No resolved alerts.")).toBeNull()
   })
 
   it("says that nothing fires", async () => {

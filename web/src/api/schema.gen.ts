@@ -6348,7 +6348,8 @@ export interface components {
         };
         ActionRequestList: {
             action_requests: components["schemas"]["ActionRequest"][];
-            next_cursor: string | null;
+            next_cursor: components["schemas"]["NextCursor"];
+            total_count: components["schemas"]["TotalCount"];
         };
         ActionRequestDecision: {
             digest: string;
@@ -6394,7 +6395,8 @@ export interface components {
         };
         AlertList: {
             alerts: components["schemas"]["Alert"][];
-            next_cursor: string | null;
+            next_cursor: components["schemas"]["NextCursor"];
+            total_count: components["schemas"]["TotalCount"];
         };
         AlertRuleSource: components["schemas"]["AlertRuleSignalSource"] | components["schemas"]["AlertRulePanelSource"];
         AlertRulePanelSource: {
@@ -13412,8 +13414,9 @@ export interface operations {
             query?: {
                 state?: "waiting";
                 run_id?: string;
-                cursor?: string;
-                limit?: number;
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                cursor?: components["parameters"]["PageCursor"];
             };
             header?: never;
             path?: never;
@@ -13546,8 +13549,9 @@ export interface operations {
                 state?: "firing" | "resolved";
                 severity?: string;
                 service?: string;
-                cursor?: string;
-                limit?: number;
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                cursor?: components["parameters"]["PageCursor"];
             };
             header?: never;
             path?: never;

@@ -51,11 +51,15 @@ func (s *server) Call(_ context.Context, _ inboundmcp.Target, name string, _ jso
 
 type runs map[string]bool
 
-func (r runs) MayReadRun(_ context.Context, _ auth.Principal, id pgtype.UUID) (bool, error) {
-	if id.String() == brokenRun {
-		return false, errBroken
+func (r runs) MayReadRuns(_ context.Context, _ auth.Principal, ids []pgtype.UUID) (map[pgtype.UUID]bool, error) {
+	readable := map[pgtype.UUID]bool{}
+	for _, id := range ids {
+		if id.String() == brokenRun {
+			return nil, errBroken
+		}
+		readable[id] = r[id.String()]
 	}
-	return r[id.String()], nil
+	return readable, nil
 }
 
 const (

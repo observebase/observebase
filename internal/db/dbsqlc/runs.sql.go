@@ -1126,6 +1126,103 @@ func (q *Queries) GetRuns(ctx context.Context, ids []pgtype.UUID) ([]GetRunsRow,
 	return items, nil
 }
 
+const getRunsForAccess = `-- name: GetRunsForAccess :many
+SELECT r.id, r.workspace_id, r.conversation_id, r.message_id, r.kind, r.intent, r.title, r.agent_id, r.requested_by_kind, r.requested_by_id, r.requested_by_name, r.origin, r.state, r.failure_code, r.dashboard_id, r.applies_run_id, r.continues_id, r.read_restricted, r.model, r.effort, r.input, r.session, r.push_config, r.attempt, r.claim_epoch, r.lease_until, r.started_at, r.cancel_requested_at, r.conclude_requested_at, r.error, r.usage, r.last_event_seq, r.rerun_of, r.created_at, r.finished_at, r.last_output_seq, r.thread_id, r.agent_kind, r.agent_name, r.base_version, r.subject_observation_id, r.observation_id, r.result_version, r.committed_kind, r.committed_version, r.committed_dashboard_id, r.build_saved_at, r.check_failures, r.canceled_by_kind, r.canceled_by_id, r.canceled_by_name, r.thread_replied_at, r.thread_reply_abandoned_at, r.result_kind, r.draft_carried_to, r.parent_id,
+  (CASE WHEN r.input ? 'comment_id' THEN run_comment_id(r.input) END)::uuid AS comment_id,
+  (CASE WHEN r.input ? 'thread_message_id' THEN run_thread_message_id(r.input) END)::uuid AS thread_message_id,
+  (CASE WHEN cv.visibility = 'private' THEN r.conversation_id END)::uuid AS chat_id
+FROM runs r
+LEFT JOIN conversations cv ON cv.id = r.conversation_id
+WHERE r.id = ANY($1::uuid[])
+`
+
+type GetRunsForAccessRow struct {
+	Run             Run
+	CommentID       pgtype.UUID
+	ThreadMessageID pgtype.UUID
+	ChatID          pgtype.UUID
+}
+
+func (q *Queries) GetRunsForAccess(ctx context.Context, ids []pgtype.UUID) ([]GetRunsForAccessRow, error) {
+	rows, err := q.db.Query(ctx, getRunsForAccess, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRunsForAccessRow
+	for rows.Next() {
+		var i GetRunsForAccessRow
+		if err := rows.Scan(
+			&i.Run.ID,
+			&i.Run.WorkspaceID,
+			&i.Run.ConversationID,
+			&i.Run.MessageID,
+			&i.Run.Kind,
+			&i.Run.Intent,
+			&i.Run.Title,
+			&i.Run.AgentID,
+			&i.Run.RequestedByKind,
+			&i.Run.RequestedByID,
+			&i.Run.RequestedByName,
+			&i.Run.Origin,
+			&i.Run.State,
+			&i.Run.FailureCode,
+			&i.Run.DashboardID,
+			&i.Run.AppliesRunID,
+			&i.Run.ContinuesID,
+			&i.Run.ReadRestricted,
+			&i.Run.Model,
+			&i.Run.Effort,
+			&i.Run.Input,
+			&i.Run.Session,
+			&i.Run.PushConfig,
+			&i.Run.Attempt,
+			&i.Run.ClaimEpoch,
+			&i.Run.LeaseUntil,
+			&i.Run.StartedAt,
+			&i.Run.CancelRequestedAt,
+			&i.Run.ConcludeRequestedAt,
+			&i.Run.Error,
+			&i.Run.Usage,
+			&i.Run.LastEventSeq,
+			&i.Run.RerunOf,
+			&i.Run.CreatedAt,
+			&i.Run.FinishedAt,
+			&i.Run.LastOutputSeq,
+			&i.Run.ThreadID,
+			&i.Run.AgentKind,
+			&i.Run.AgentName,
+			&i.Run.BaseVersion,
+			&i.Run.SubjectObservationID,
+			&i.Run.ObservationID,
+			&i.Run.ResultVersion,
+			&i.Run.CommittedKind,
+			&i.Run.CommittedVersion,
+			&i.Run.CommittedDashboardID,
+			&i.Run.BuildSavedAt,
+			&i.Run.CheckFailures,
+			&i.Run.CanceledByKind,
+			&i.Run.CanceledByID,
+			&i.Run.CanceledByName,
+			&i.Run.ThreadRepliedAt,
+			&i.Run.ThreadReplyAbandonedAt,
+			&i.Run.ResultKind,
+			&i.Run.DraftCarriedTo,
+			&i.Run.ParentID,
+			&i.CommentID,
+			&i.ThreadMessageID,
+			&i.ChatID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSuggestRun = `-- name: GetSuggestRun :one
 SELECT id FROM runs WHERE id = $1 AND dashboard_id = $2 AND intent = 'suggest'
 `

@@ -73,7 +73,7 @@ func TestAProposedAnswerIsReadByEditorsOfItsObservationAndByViewersOnceKept(t *t
 		VALUES ('00000000-0000-0000-0000-000000000001', $1, 'run', 'requested', 0, jsonb_build_object('run_id', $2::text), 'user', $3, 'Ada', $2::uuid)`, w.observation(pgtype.UUID{}, ada), run.ID, mustUUID(t, ada.ID))
 	reads("once proposed", ed, true)
 	reads("once proposed", vic, false)
-	if whole, err := w.svc.MayReadRun(t.Context(), ed, run.ID); err != nil || whole {
+	if whole, err := w.svc.MayReadRuns(t.Context(), ed, []pgtype.UUID{run.ID}); err != nil || whole[run.ID] {
 		t.Errorf("a proposed answer opens the whole run: %v, %v", whole, err)
 	}
 

@@ -149,7 +149,7 @@ func (s *store) get(ctx context.Context, id pgtype.UUID) (Alert, error) {
 }
 
 func (s *store) list(ctx context.Context, q Query, limit int) ([]Alert, error) {
-	params := dbsqlc.ListAlertsParams{State: q.State, Severity: q.Severity, Service: q.Service, RowLimit: httpapi.Int32(limit)}
+	params := dbsqlc.ListAlertsParams{State: q.State, Severity: q.Severity, Service: q.Service, RowLimit: httpapi.Int32(limit), RowOffset: httpapi.Int32(q.Offset)}
 	if q.After != nil {
 		params.CursorTime, params.CursorID = timestamp(&q.After.Time), q.After.ID
 	}
@@ -164,6 +164,14 @@ func (s *store) list(ctx context.Context, q Query, limit int) ([]Alert, error) {
 		}
 	}
 	return out, nil
+}
+
+func (s *store) count(ctx context.Context, q Query) (int, error) {
+	total, err := s.db.Queries().CountAlerts(ctx, dbsqlc.CountAlertsParams{State: q.State, Severity: q.Severity, Service: q.Service})
+	if err != nil {
+		return 0, fmt.Errorf("count alerts: %w", err)
+	}
+	return int(total), nil
 }
 
 func PruneJob(database *db.DB) func(context.Context) error {

@@ -574,6 +574,35 @@ func (q *Queries) FirstBlockVersion(ctx context.Context, blockID pgtype.UUID) (O
 	return i, err
 }
 
+const foldersOfObservations = `-- name: FoldersOfObservations :many
+SELECT id, folder_id FROM observations WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+`
+
+type FoldersOfObservationsRow struct {
+	ID       pgtype.UUID
+	FolderID pgtype.UUID
+}
+
+func (q *Queries) FoldersOfObservations(ctx context.Context, ids []pgtype.UUID) ([]FoldersOfObservationsRow, error) {
+	rows, err := q.db.Query(ctx, foldersOfObservations, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FoldersOfObservationsRow
+	for rows.Next() {
+		var i FoldersOfObservationsRow
+		if err := rows.Scan(&i.ID, &i.FolderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertBlock = `-- name: InsertBlock :one
 INSERT INTO observation_blocks (observation_id, kind, state, position, width, height, body, snapshot_id, run_id,
   created_by_kind, created_by_id, created_by_name, origin, origin_client, agent_text)

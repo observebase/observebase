@@ -12,17 +12,12 @@ export const Route = createFileRoute("/_authed/_shell/alerts/")({
 
 function AlertsRoute() {
   useDocumentTitle("Alerts - Observebase")
-  const { state = "firing" } = Route.useSearch()
+  const search = Route.useSearch()
   const navigate = Route.useNavigate()
   return (
     <AlertList
-      state={state}
-      onStateChange={(next) =>
-        void navigate({
-          search: next === "firing" ? {} : { state: next },
-          replace: true,
-        })
-      }
+      search={search}
+      onSearch={(next) => void navigate({ search: next, replace: true })}
     />
   )
 }

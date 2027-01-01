@@ -1,5 +1,4 @@
 import {
-  infiniteQueryOptions,
   queryOptions,
   useMutation,
   useQueryClient,
@@ -8,32 +7,35 @@ import {
 import { api } from "@/api/client"
 import { unwrap } from "@/api/errors"
 import { alertKeys } from "@/api/keys"
-import { noCursor } from "@/lib/paging"
+import { pageOffset } from "@/lib/paging"
 
 import type { AlertStateFilter } from "./alert-view"
 import type { RuleSave } from "./rule-view"
 
-const pageSize = 50
 const refreshMs = 30_000
 
-export function alertsQuery(state: AlertStateFilter) {
-  return infiniteQueryOptions({
-    queryKey: alertKeys.list(state),
-    initialPageParam: noCursor,
-    queryFn: ({ pageParam, signal }) =>
+export function alertsPageQuery(
+  state: AlertStateFilter,
+  page: number,
+  pageSize: number
+) {
+  return queryOptions({
+    queryKey: alertKeys.list(state, page, pageSize),
+    queryFn: ({ signal }) =>
       api
         .GET("/alerts", {
           params: {
             query: {
               ...(state === "all" ? {} : { state }),
               limit: pageSize,
-              ...(pageParam === undefined ? {} : { cursor: pageParam }),
+              offset: pageOffset(page, pageSize),
             },
           },
           signal,
         })
         .then(unwrap),
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === state ? previous : undefined,
     refetchInterval: refreshMs,
   })
 }

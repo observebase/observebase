@@ -218,28 +218,32 @@ describe("Action request page", () => {
 })
 
 describe("Action requests page", () => {
-  const list = (requests: unknown[], next: string | null = null) =>
+  const list = (requests: unknown[], total = requests.length) =>
     fixture(componentSchemas.ActionRequestList, {
       action_requests: requests as ActionRequest[],
-      next_cursor: next,
+      next_cursor: null,
+      total_count: total,
     })
 
   it("lists what waits, then every request, a page at a time", async () => {
-    const { user, calls } = renderApp("/action-requests", {
+    const { user, router } = renderApp("/action-requests", {
       principal: asRole("editor"),
       routes: {
         "GET /action-requests": (sent: { search: URLSearchParams }) =>
           sent.search.get("state") === "waiting"
             ? list([request()])
-            : sent.search.get("cursor") === null
-              ? list([request({ tool: "restart_pod" })], "c1")
-              : list([
-                  request({
-                    id: "0a1b2c3d-0000-4000-8000-0000000000a2",
-                    tool: "drain_node",
-                    state: "failed",
-                  }),
-                ]),
+            : sent.search.get("offset") === "0"
+              ? list([request({ tool: "restart_pod" })], 51)
+              : list(
+                  [
+                    request({
+                      id: "0a1b2c3d-0000-4000-8000-0000000000a2",
+                      tool: "drain_node",
+                      state: "failed",
+                    }),
+                  ],
+                  51
+                ),
       },
     })
     expect(
@@ -249,15 +253,13 @@ describe("Action requests page", () => {
     expect(
       await screen.findByRole("link", { name: "restart_pod" })
     ).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Load more" }))
+    expect(screen.getByText("1-50 of 51 requests")).toBeInTheDocument()
+    await user.click(screen.getByRole("link", { name: "Next page" }))
     expect(
       await screen.findByRole("link", { name: "drain_node" })
     ).toBeInTheDocument()
-    await waitFor(() =>
-      expect(
-        calls("GET", "/action-requests").at(-1)?.search.get("cursor")
-      ).toBe("c1")
-    )
+    expect(router.state.location.searchStr).toBe("?state=all&page=2")
+    expect(screen.queryByRole("link", { name: "restart_pod" })).toBeNull()
   })
 
   it("says so when nothing waits", async () => {

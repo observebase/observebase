@@ -18,10 +18,7 @@ export type PatternMode = "in" | "out"
 export type PatternOrder = "count" | "newest"
 export type PatternPart = { text: string; wildcard: boolean }
 
-export const defaultPatternLimit = 20
-export const maxPatternLimit = 100
-const firstShown = 9
-const minorShare = 0.01
+export const patternLimit = 100
 const wildcard = "<*>"
 const hasWord = /[\p{L}\p{N}]/u
 
@@ -191,28 +188,6 @@ export function patternsHeading(result: LogPatterns): string {
       ? `the ${counted} lines the pattern index covers`
       : `the ${counted} documents the aggregation covers`
   return `${count} ${verb} ${percent}% of ${basis}.`
-}
-
-export function smallPatterns(
-  patterns: readonly LogPattern[],
-  linesMatched: number
-): { shown: LogPattern[]; folded: LogPattern[] } {
-  const shown: LogPattern[] = []
-  const folded: LogPattern[] = []
-  patterns.forEach((item, index) => {
-    const major =
-      index < firstShown || patternShare(item.count, linesMatched) >= minorShare
-    ;(major ? shown : folded).push(item)
-  })
-  return { shown, folded }
-}
-
-export function patternsFooter(
-  shown: number,
-  total: number,
-  folded: number
-): string {
-  return `${shown} of ${total} patterns shown, ${folded} cover under 1% each`
 }
 
 function lastTime(item: LogPattern): number {

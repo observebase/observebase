@@ -64,10 +64,8 @@ import {
   patternParts,
   patternRegex,
   patternsErrorText,
-  patternsFooter,
   patternsHeading,
   shareText,
-  smallPatterns,
   hasTrends,
   sampledTrends,
   sortPatterns,
@@ -514,9 +512,6 @@ describe("patterns", () => {
     expect(trendChange([{ count: 0 }, { count: 1 }, { count: 4 }])).toBe("new")
     expect(trendChange([{ count: 2 }, { count: 1 }, { count: 3 }])).toBe("+50%")
     expect(trendChange([{ count: 4 }, { count: 1 }, { count: 1 }])).toBe("-75%")
-    expect(patternsFooter(9, 12, 3)).toBe(
-      "9 of 12 patterns shown, 3 cover under 1% each"
-    )
     const older = pattern({ pattern: "old", last: "2026-12-01T09:00:00Z" })
     const broken = pattern({ pattern: "broken", last: "never" })
     expect(
@@ -525,12 +520,6 @@ describe("patterns", () => {
       )
     ).toEqual(["user <*> logged in", "old", "broken"])
     expect(sortPatterns([older], "count")).toEqual([older])
-    const many = Array.from({ length: 11 }, (_, index) =>
-      pattern({ pattern: String(index), count: index === 10 ? 0 : 50 })
-    )
-    expect(
-      smallPatterns(many, 1000).folded.map((item) => item.pattern)
-    ).toEqual(["10"])
     expect(patternsErrorText(new ApiError(400, "query_invalid", "x"))).toEqual({
       text: "Patterns need a log query that selects lines.",
       retry: false,

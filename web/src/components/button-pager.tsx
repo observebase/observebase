@@ -7,11 +7,13 @@ import type { ButtonPaging } from "@/components/use-button-paging"
 export function ButtonPager({
   paging,
   total,
+  atLeast = false,
   noun,
   busy,
 }: {
   paging: ButtonPaging
   total: number
+  atLeast?: boolean
   noun: string
   busy: boolean
 }) {
@@ -22,11 +24,14 @@ export function ButtonPager({
   }, [total, page, lastPage, navigation])
   return (
     <Pager
-      state={offsetPageState({
-        page: paging.page,
-        pageSize: paging.pageSize,
-        total,
-      })}
+      state={{
+        ...offsetPageState({
+          page: paging.page,
+          pageSize: paging.pageSize,
+          total,
+        }),
+        totalRelation: atLeast ? "gte" : "eq",
+      }}
       noun={noun}
       qualifier=""
       busy={busy}

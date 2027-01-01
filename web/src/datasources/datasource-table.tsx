@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LoaderCircleIcon, PlusIcon } from "lucide-react"
-import type { ReactElement } from "react"
+import { useRef, useState, type ReactElement } from "react"
 import { toast } from "sonner"
 
 import { loadProblemText } from "@/api/errors"
@@ -32,7 +32,8 @@ import { cn } from "@/lib/utils"
 
 import { AudienceBadge } from "./audience-badge"
 import { DatasourceLogo } from "./datasource-logo"
-import { RemoveDatasourceButton } from "./remove-datasource"
+import { RemoveDatasourceDialog } from "./remove-datasource"
+import { SourceRowMenu } from "./source-row-menu"
 
 import {
   exploreTargets,
@@ -56,7 +57,9 @@ function datasourceId(datasource: DatasourceStatus): string {
   return datasource.uid
 }
 
-const actionsWidth = 330
+const fileReason =
+  "This one comes from the datasources file. Change the file and restart the server."
+const actionsWidth = 325
 const typeShownFrom = 860
 const usedByShownFrom = 970
 const checkedShownFrom = 1070
@@ -271,22 +274,13 @@ function DatasourceGrid({
             datasource={datasource}
             label={rowLabel(datasource, listed)}
           />
-          {datasource.source === "app" ? (
-            <>
-              <Button
-                variant="outline"
-                size="xs"
-                aria-label={`Edit ${rowLabel(datasource, listed)}`}
-                onClick={(event) => onEdit(datasource.uid, event.currentTarget)}
-              >
-                Edit
-              </Button>
-              <RemoveDatasourceButton
-                datasource={datasource}
-                label={rowLabel(datasource, listed)}
-              />
-            </>
-          ) : null}
+          {datasource.source === "builtin" ? null : (
+            <DatasourceMenu
+              datasource={datasource}
+              label={rowLabel(datasource, listed)}
+              onEdit={(trigger) => onEdit(datasource.uid, trigger)}
+            />
+          )}
         </div>
       ),
     },
@@ -301,6 +295,39 @@ function DatasourceGrid({
       rowAttributes={(datasource) => ({ "data-uid": datasource.uid })}
       pager={pager}
     />
+  )
+}
+
+function DatasourceMenu({
+  datasource,
+  label,
+  onEdit,
+}: {
+  datasource: DatasourceStatus
+  label: string
+  onEdit: (trigger: HTMLElement) => void
+}) {
+  const [removing, setRemoving] = useState(false)
+  const trigger = useRef<HTMLElement | null>(null)
+  return (
+    <>
+      <SourceRowMenu
+        label={label}
+        lockedReason={datasource.source === "file" ? fileReason : null}
+        onEdit={onEdit}
+        onRemove={(from) => {
+          trigger.current = from
+          setRemoving(true)
+        }}
+      />
+      <RemoveDatasourceDialog
+        datasource={datasource}
+        label={label}
+        open={removing}
+        onOpenChange={setRemoving}
+        returnFocus={trigger}
+      />
+    </>
   )
 }
 

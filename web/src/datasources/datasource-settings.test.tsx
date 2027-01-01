@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture, type Partially } from "@/test/api-fixtures"
 import { appAdmin, renderApp, type AppRoutes } from "@/test/app-router"
+import { pickAction } from "@/test/menus"
 
 import type { DatasourceConfig } from "./draft"
 
@@ -51,9 +52,7 @@ async function edit(saved: DatasourceConfig, routes: AppRoutes = {}) {
       ...routes,
     },
   })
-  await app.user.click(
-    await screen.findByRole("button", { name: `Edit ${saved.name}` })
-  )
+  await pickAction(app.user, "Edit", `More actions for ${saved.name}`)
   const panel = within(
     await screen.findByRole("complementary", { name: `Edit ${saved.name}` })
   )

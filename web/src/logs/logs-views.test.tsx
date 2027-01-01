@@ -24,15 +24,20 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+function jobName(index: number) {
+  const letter = String.fromCharCode(97 + (index % 26))
+  return letter.repeat(1 + Math.floor(index / 26))
+}
+
 describe("the patterns of the lines", () => {
   const patterns = fixture(componentSchemas.LogPatterns, {
     source: "server",
     lines_sampled: 1000,
     lines_matched: 1000,
     truncated: true,
-    patterns: Array.from({ length: 11 }, (_, index) => ({
-      pattern: `job ${"abcdefghijk".charAt(index)} took <*>`,
-      count: index === 0 ? 900 : 1 + (10 - index),
+    patterns: Array.from({ length: 60 }, (_, index) => ({
+      pattern: `job ${jobName(index)} took <*>`,
+      count: index === 0 ? 900 : 60 - index,
       sample: index === 0 ? "job a took 5ms" : "",
       first: at(0),
       last: at(index),
@@ -53,12 +58,12 @@ describe("the patterns of the lines", () => {
     return (await screen.findAllByRole("row"))[1]
   }
 
-  it("folds the small ones, and orders and expands the rest", async () => {
+  it("pages through all of them, and expands and orders them", async () => {
     const app = open()
     expect(
-      await screen.findByText("9 of 11 patterns shown, 2 cover under 1% each")
+      await screen.findByText("1-50 of at least 60 patterns")
     ).toBeInTheDocument()
-    expect(screen.queryByText(/job k/)).not.toBeInTheDocument()
+    expect(app.sent("POST", "/datasources/loki/log-patterns")).toHaveLength(1)
     expect(await firstRow()).toHaveTextContent("90%")
     await app.user.click(
       screen.getByRole("button", {
@@ -66,26 +71,33 @@ describe("the patterns of the lines", () => {
       })
     )
     expect(await screen.findByText("job a took 5ms")).toBeInTheDocument()
-    await app.user.click(screen.getByRole("button", { name: "Show all" }))
+    await app.user.click(screen.getByRole("button", { name: "Next page" }))
+    expect(
+      await screen.findByText("51-60 of at least 60 patterns")
+    ).toBeInTheDocument()
     await app.user.click(
       screen.getByRole("combobox", { name: "Sort patterns" })
     )
     await app.user.click(
       await screen.findByRole("option", { name: "Newest first" })
     )
-    expect(await firstRow()).toHaveTextContent("job k took")
+    expect(
+      await screen.findByText("1-50 of at least 60 patterns")
+    ).toBeInTheDocument()
+    expect(await firstRow()).toHaveTextContent(`job ${jobName(59)} took`)
   })
 
-  it("asks for more when the server cut the list", async () => {
+  it("starts another result on its first page", async () => {
     const app = open()
     await app.user.click(
-      await screen.findByRole("button", { name: "Show 100" })
+      await screen.findByRole("button", { name: "Next page" })
     )
-    await waitFor(() =>
-      expect(
-        app.sent("POST", "/datasources/loki/log-patterns").at(-1)?.body
-      ).toMatchObject({ limit: 100 })
-    )
+    expect(await screen.findByText(/^51-60 of/)).toBeInTheDocument()
+    await app.router.navigate({
+      to: ".",
+      search: (now: object) => ({ ...now, q: '{app="web"}' }),
+    } as never)
+    expect(await screen.findByText(/^1-50 of/)).toBeInTheDocument()
   })
 
   it("filters a pattern out of the lines", async () => {

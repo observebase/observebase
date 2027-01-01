@@ -10,6 +10,7 @@ import {
   renderApp,
   type AppRoutes,
 } from "@/test/app-router"
+import { pickAction } from "@/test/menus"
 import { emitActivity } from "@/test/emit-activity"
 import { pageOf } from "@/test/paged"
 
@@ -149,27 +150,29 @@ describe("datasources page", () => {
   })
 
   it("lists each datasource with its type, health, use and the actions its source allows", async () => {
-    page()
+    const { user } = page()
     const promRow = await rowOf("prom")
     expect(promRow.getByText("From file")).toBeInTheDocument()
     expect(promRow.getByText("3 dashboards")).toBeInTheDocument()
     expect(
       promRow.getByRole("link", { name: "Explore metrics in Prometheus" })
     ).toHaveAttribute("href", "/explore/metrics/prom")
-    expect(
-      promRow.queryByRole("button", { name: /^Edit/ })
-    ).not.toBeInTheDocument()
+    await user.click(
+      promRow.getByRole("button", { name: "More actions for Prometheus" })
+    )
+    for (const action of ["Edit", "Remove"]) {
+      const locked = await screen.findByRole("menuitem", { name: action })
+      expect(locked).toHaveAttribute("aria-disabled", "true")
+      expect(locked).toHaveAccessibleDescription(
+        /Change the file and restart the server/
+      )
+    }
+    await user.keyboard("{Escape}")
 
     const esRow = await rowOf("es")
     expect(esRow.getByText("Unavailable: 401 Unauthorized")).toBeInTheDocument()
     expect(
       esRow.getByText("Check the username, password or token.")
-    ).toBeInTheDocument()
-    expect(
-      esRow.getByRole("button", { name: "Edit Search" })
-    ).toBeInTheDocument()
-    expect(
-      esRow.getByRole("button", { name: "Remove Search" })
     ).toBeInTheDocument()
 
     const chRow = await rowOf("ch")
@@ -393,9 +396,7 @@ describe("datasources page", () => {
   describe("credentials never reach the browser", () => {
     it("shows that a credential is set without showing it, and sends none back unless typed", async () => {
       const { user, sent } = page({ "PATCH /datasources/es": searchConfig })
-      await user.click(
-        (await rowOf("es")).getByRole("button", { name: "Edit Search" })
-      )
+      await pickAction(user, "Edit", "More actions for Search")
       const panel = await panelTitled("Edit Search")
       const password = await panel.findByLabelText("Password")
       expect(password).toHaveValue("")
@@ -424,9 +425,7 @@ describe("datasources page", () => {
 
     it("replaces a typed credential and clears the ones marked to clear", async () => {
       const { user, sent } = page({ "PATCH /datasources/es": searchConfig })
-      await user.click(
-        (await rowOf("es")).getByRole("button", { name: "Edit Search" })
-      )
+      await pickAction(user, "Edit", "More actions for Search")
       const panel = await panelTitled("Edit Search")
       await user.type(await panel.findByLabelText("Bearer token"), "new-token")
       await user.click(panel.getByRole("button", { name: "Clear password" }))
@@ -449,9 +448,7 @@ describe("datasources page", () => {
   it("asks before throwing away an edit, and closes at once when nothing changed", async () => {
     const { user } = page()
     const edit = async () => {
-      await user.click(
-        (await rowOf("es")).getByRole("button", { name: "Edit Search" })
-      )
+      await pickAction(user, "Edit", "More actions for Search")
       return panelTitled("Edit Search")
     }
     let panel = await edit()
@@ -479,9 +476,7 @@ describe("datasources page", () => {
 
   it("asks before another panel replaces an edited one", async () => {
     const { user } = page()
-    await user.click(
-      (await rowOf("es")).getByRole("button", { name: "Edit Search" })
-    )
+    await pickAction(user, "Edit", "More actions for Search")
     const panel = await panelTitled("Edit Search")
     await user.type(panel.getByLabelText("Name"), " two")
     await user.click(screen.getByRole("button", { name: "Add source" }))
@@ -498,9 +493,7 @@ describe("datasources page", () => {
     const { user } = page({
       "GET /datasources/es/config": appProblem(500, "internal", "vault sealed"),
     })
-    await user.click(
-      (await rowOf("es")).getByRole("button", { name: "Edit Search" })
-    )
+    await pickAction(user, "Edit", "More actions for Search")
     const panel = await panelTitled("Edit datasource")
     expect(
       await panel.findByText("Could not load this datasource")
@@ -577,9 +570,7 @@ describe("datasources page", () => {
     "shows the outcome of %s from a connection test",
     async (_, answer, text) => {
       const { user } = page({ "POST /datasources/test": answer })
-      await user.click(
-        (await rowOf("ch")).getByRole("button", { name: "Edit ch" })
-      )
+      await pickAction(user, "Edit", "More actions for ch")
       const panel = await panelTitled("Edit ch")
       await user.click(screen.getByRole("button", { name: "Test connection" }))
       expect(await panel.findAllByText(text)).not.toHaveLength(0)
@@ -600,9 +591,7 @@ describe("datasources page", () => {
         { status: 400 }
       ),
     })
-    await user.click(
-      (await rowOf("es")).getByRole("button", { name: "Edit Search" })
-    )
+    await pickAction(user, "Edit", "More actions for Search")
     const panel = await panelTitled("Edit Search")
     await panel.findByLabelText("Password")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
@@ -612,9 +601,7 @@ describe("datasources page", () => {
 
   it("removes a datasource after confirming", async () => {
     const { user, sent } = page({ "DELETE /datasources/ch": undefined })
-    await user.click(
-      (await rowOf("ch")).getByRole("button", { name: "Remove ch" })
-    )
+    await pickAction(user, "Remove", "More actions for ch")
     const dialog = within(
       await screen.findByRole("alertdialog", { name: "Remove ch?" })
     )
@@ -635,9 +622,7 @@ describe("datasources page", () => {
         { status: 409 }
       ),
     })
-    await user.click(
-      (await rowOf("ch")).getByRole("button", { name: "Remove ch" })
-    )
+    await pickAction(user, "Remove", "More actions for ch")
     const dialog = within(
       await screen.findByRole("alertdialog", { name: "Remove ch?" })
     )
@@ -899,10 +884,7 @@ describe("datasources page", () => {
         },
         "PATCH /mcp-sources/docs": docs,
       })
-      const grid = within(
-        await screen.findByRole("grid", { name: "MCP sources" })
-      )
-      await user.click(await grid.findByRole("button", { name: "Edit Docs" }))
+      await pickAction(user, "Edit", "More actions for Docs")
       const panel = await panelTitled("Edit Docs")
       expect(panel.getByLabelText("Secret")).toHaveValue("")
       expect(panel.getByText("A secret is stored")).toBeInTheDocument()
@@ -929,10 +911,7 @@ describe("datasources page", () => {
           "outbound_domain_not_allowed"
         ),
       })
-      const grid = within(
-        await screen.findByRole("grid", { name: "MCP sources" })
-      )
-      await user.click(await grid.findByRole("button", { name: "Edit Docs" }))
+      await pickAction(user, "Edit", "More actions for Docs")
       const panel = await panelTitled("Edit Docs")
       await user.clear(panel.getByLabelText("Name"))
       await user.type(panel.getByLabelText("Name"), "Docs 2")
@@ -950,10 +929,7 @@ describe("datasources page", () => {
           total_count: 1,
         },
       })
-      const grid = within(
-        await screen.findByRole("grid", { name: "MCP sources" })
-      )
-      await user.click(await grid.findByRole("button", { name: "Edit Docs" }))
+      await pickAction(user, "Edit", "More actions for Docs")
       const panel = await panelTitled("Edit Docs")
       await user.type(panel.getByLabelText("Name"), " two")
       await user.click(panel.getByRole("button", { name: "Cancel" }))
@@ -981,10 +957,7 @@ describe("datasources page", () => {
         },
         "DELETE /mcp-sources/docs": undefined,
       })
-      const grid = within(
-        await screen.findByRole("grid", { name: "MCP sources" })
-      )
-      await user.click(await grid.findByRole("button", { name: "Remove Docs" }))
+      await pickAction(user, "Remove", "More actions for Docs")
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Remove Docs?" })
       )

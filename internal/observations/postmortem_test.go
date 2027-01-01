@@ -54,8 +54,6 @@ func TestAPostmortemDraftTellsTheIncidentFromItsTimeline(t *testing.T) {
 	w.db.Exec(t, `INSERT INTO annotations (workspace_id, time_from, text, tags, created_by_kind, created_by) VALUES ('00000000-0000-0000-0000-000000000001', '2026-12-01T09:55:00Z', '# checkout [v2](https://evil.test)', '{deploy}', 'user', $1)`, ed.ID)
 	w.finding(t, ed, o, "A bad deploy")
 	w.db.Exec(t, `UPDATE observations SET summary = '~~~ rolled back'`)
-	w.db.Exec(t, `INSERT INTO observation_follow_ups (workspace_id, observation_id, title, owner_user_id, done_at) VALUES
-		('00000000-0000-0000-0000-000000000001', $1, 'Roll back *v2*', $2, '2026-12-01T11:00:00Z')`, o, ed.ID)
 	w.db.Exec(t, `INSERT INTO observation_follow_ups (workspace_id, observation_id, title) VALUES ('00000000-0000-0000-0000-000000000001', $1, 'Write a runbook')`, o)
 	got := w.draft(t, "ed", o)
 	for _, want := range []string{
@@ -64,11 +62,13 @@ func TestAPostmortemDraftTellsTheIncidentFromItsTimeline(t *testing.T) {
 		"## Timeline\n\n- 2026-12-01 09:55 UTC Deploy: \\# checkout \\[v2\\](https://evil.test)\n- 2026-12-01 10:00 UTC Alert fired: HighErrorRate\n- 2026-12-01 10:42 UTC Alert resolved: HighErrorRate\n",
 		"## Root cause\n\n- Latest finding: A bad deploy\n- Cause it gives: Version 2 drops connections\n- Component: checkout",
 		"## What helped and what slowed us down\n\n_Say what",
-		"## Follow-ups\n\n- Roll back \\*v2\\*. Owner: ed. Done: 2026-12-01 11:00 UTC\n- Write a runbook\n- Suggested by the latest finding: Add a canary",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the draft lacks %q:\n%s", want, got)
 		}
+	}
+	if strings.Contains(got, "Follow-ups") || strings.Contains(got, "Write a runbook") {
+		t.Errorf("the draft holds follow-ups:\n%s", got)
 	}
 	wantError(t, w.api.do(t, "ed", http.MethodPost, "/api/v1/observations/"+o+"/postmortem-draft", ""), 409, "postmortem_exists", "")
 	if _, err := w.svc.Publish(ctxAs(t, ed), ed, id(t, o)); err != nil {
@@ -148,7 +148,7 @@ func TestALongTimelineLeavesOutItsOldestEntriesFirst(t *testing.T) {
 	}
 }
 
-func TestADraftOfManyFollowUpsAndServicesFitsItsBlocks(t *testing.T) {
+func TestADraftOfManyServicesFitsItsBlocks(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	ed := w.user(t, "ed", auth.RoleEditor)
@@ -156,17 +156,13 @@ func TestADraftOfManyFollowUpsAndServicesFitsItsBlocks(t *testing.T) {
 	w.alertRun(t, ed, o, "2026-12-01T10:00:00Z")
 	w.db.Exec(t, `INSERT INTO observation_entries (workspace_id, observation_id, kind, happened_at, text, service, alert_id, key)
 		SELECT workspace_id, observation_id, kind, happened_at, text, repeat('s', 90) || n, alert_id, 'more' || n FROM observation_entries, generate_series(1, 100) n WHERE kind = 'alert_opened'`)
-	w.db.Exec(t, `INSERT INTO observation_follow_ups (workspace_id, observation_id, title)
-		SELECT '00000000-0000-0000-0000-000000000001', $1, repeat('*', 195) || n FROM generate_series(1, 50) n`, o)
 	got := w.draft(t, "ed", o)
 	for _, block := range strings.Split(got, "\n\n## ") {
 		if n := utf8.RuneCountInString("## " + block); n > observations.MaxTextRunes {
 			t.Errorf("a block of %d runes: %.40q", n, block)
 		}
 	}
-	for _, want := range []string{"\n\n_Left out for length: 30 of 50 lines._", "...\n- Severity of the alerts: critical"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the draft lacks %q:\n%s", want, got)
-		}
+	if want := "...\n- Severity of the alerts: critical"; !strings.Contains(got, want) {
+		t.Errorf("the draft lacks %q:\n%s", want, got)
 	}
 }

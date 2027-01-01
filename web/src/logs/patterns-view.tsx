@@ -1,10 +1,12 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useId, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { ButtonPager } from "@/components/button-pager"
 import { Button } from "@/components/ui/button"
 import { Count } from "@/components/ui/count"
 import { EmptyState } from "@/components/empty-state"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -14,21 +16,20 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DataGrid, type DataGridColumn } from "@/components/data-grid/data-grid"
+import { useButtonPaging } from "@/components/use-button-paging"
+import { pageOffset } from "@/lib/paging"
 import { cn } from "@/lib/utils"
 import { Sparkline } from "@/panels/stat/sparkline"
 import { sparklinePoints } from "@/panels/stat/sparkline-points"
 
 import {
-  defaultPatternLimit,
   logPatternsQuery,
-  maxPatternLimit,
+  patternLimit,
   patternParts,
   patternShare,
   patternsErrorText,
-  patternsFooter,
   patternsHeading,
   shareText,
-  smallPatterns,
   sortPatterns,
   hasTrends,
   sampledTrends,
@@ -54,21 +55,21 @@ const levelClasses: Record<LogPattern["level"], string> = {
   "": "bg-transparent",
 }
 
-function useLogPatterns(enabled: boolean, limit: number) {
+function useLogPatterns(enabled: boolean) {
   const { datasource, effectiveQuery, range } = useLogsWorkspace()
   return useQuery({
     ...logPatternsQuery(datasource.uid, {
       query: effectiveQuery ?? "",
       from: range.from,
       to: range.to,
-      limit,
+      limit: patternLimit,
     }),
     enabled: enabled && effectiveQuery !== undefined,
   })
 }
 
 export function PatternsTabLabel() {
-  const cached = useLogPatterns(false, defaultPatternLimit)
+  const cached = useLogPatterns(false)
   return (
     <>
       Patterns
@@ -309,6 +310,7 @@ function PatternsTable({
       columns={columns}
       rowId={patternRowId}
       detail={detail}
+      bare
     />
   )
 }
@@ -324,10 +326,17 @@ function PatternsSkeleton() {
 }
 
 export function PatternsView() {
-  const { datasource, search, update, setDraft } = useLogsWorkspace()
-  const [limit, setLimit] = useState(defaultPatternLimit)
+  const { datasource, search, update, setDraft, effectiveQuery, range } =
+    useLogsWorkspace()
+  const sortId = useId()
+  const paging = useButtonPaging()
+  const shownResult = `${effectiveQuery ?? ""}|${range.from}|${range.to}`
+  const [pagedResult, setPagedResult] = useState(shownResult)
+  if (pagedResult !== shownResult) {
+    setPagedResult(shownResult)
+    paging.navigation.onPage(1)
+  }
   const [order, setOrder] = useState<PatternOrder>("count")
-  const [showAll, setShowAll] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const toggle = useCallback((pattern: string) => {
     setExpanded((current) => {
@@ -336,7 +345,7 @@ export function PatternsView() {
       return next
     })
   }, [])
-  const patterns = useLogPatterns(true, limit)
+  const patterns = useLogPatterns(true)
   const q = search.q
   const language = defaultLanguage(datasource)
   const source = patterns.data?.source ?? "server"
@@ -401,26 +410,36 @@ export function PatternsView() {
     )
   }
 
-  const items = sampledTrends(result)
-  const { shown, folded } = smallPatterns(items, result.lines_matched)
-  const visible = sortPatterns(showAll ? items : shown, order)
+  const start = pageOffset(paging.page, paging.pageSize)
+  const visible = sortPatterns(sampledTrends(result), order).slice(
+    start,
+    start + paging.pageSize
+  )
   const largest = Math.max(0, ...result.patterns.map((item) => item.count))
 
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-13 text-muted-foreground">
-          {patternsHeading(result)}
-        </p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-1">
+        <Label htmlFor={sortId} className="text-xs font-normal">
+          Sort
+        </Label>
         <Select
           items={orders}
           value={order}
-          onValueChange={(next) => next && setOrder(next)}
+          onValueChange={(next) => {
+            if (next === null) return
+            setOrder(next)
+            paging.navigation.onPage(1)
+          }}
         >
-          <SelectTrigger aria-label="Sort patterns">
+          <SelectTrigger
+            id={sortId}
+            aria-label="Sort patterns"
+            className="h-6 py-0 text-xs narrow:h-11"
+          >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="end">
+          <SelectContent alignItemWithTrigger={false} align="start">
             {orders.map((item) => (
               <SelectItem key={item.value} value={item.value}>
                 {item.label}
@@ -428,46 +447,29 @@ export function PatternsView() {
             ))}
           </SelectContent>
         </Select>
+        <p className="m-0 text-xs text-muted-foreground">
+          {patternsHeading(result)}
+        </p>
       </div>
-      <PatternsTable
-        items={visible}
-        total={result.lines_matched}
-        largest={largest}
-        expanded={expanded}
-        onToggle={toggle}
-        rewrite={rewrite}
-        onApply={filterByPattern}
-      />
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {folded.length > 0 && !showAll ? (
-          <>
-            <span>
-              {patternsFooter(
-                shown.length,
-                result.patterns.length,
-                folded.length
-              )}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => setShowAll(true)}
-            >
-              Show all
-            </Button>
-          </>
-        ) : null}
-        {result.truncated && limit < maxPatternLimit ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => setLimit(maxPatternLimit)}
-          >
-            Show {maxPatternLimit}
-          </Button>
-        ) : null}
+      <div className="min-h-0 flex-1 overflow-auto">
+        <PatternsTable
+          items={visible}
+          total={result.lines_matched}
+          largest={largest}
+          expanded={expanded}
+          onToggle={toggle}
+          rewrite={rewrite}
+          onApply={filterByPattern}
+        />
+      </div>
+      <div className="flex-none border-t border-border px-4">
+        <ButtonPager
+          paging={paging}
+          total={result.patterns.length}
+          atLeast={result.truncated}
+          noun="patterns"
+          busy={patterns.isFetching}
+        />
       </div>
     </div>
   )

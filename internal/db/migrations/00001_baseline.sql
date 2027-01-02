@@ -309,13 +309,13 @@ CREATE TABLE activity (
     saved_search_id uuid,
     observation_id uuid,
     workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
-    CONSTRAINT activity_actor_kind_check CHECK ((actor_kind = ANY (ARRAY['user'::text, 'service_account'::text]))),
     CONSTRAINT activity_data_check CHECK ((jsonb_typeof(data) = 'object'::text)),
     CONSTRAINT activity_origin_check CHECK ((origin = ANY (ARRAY['web'::text, 'cli'::text, 'mcp'::text, 'api'::text]))),
     CONSTRAINT activity_origin_client_check CHECK (((origin_client IS NULL) OR ((origin = 'mcp'::text) AND ((length(origin_client) >= 1) AND (length(origin_client) <= 64))))),
-    CONSTRAINT activity_target_kind_check CHECK ((target_kind = ANY (ARRAY['dashboard'::text, 'annotation'::text, 'run'::text, 'thread'::text, 'saved_search'::text, 'observation'::text, 'proposal'::text, 'user'::text, 'service_account'::text, 'webhook'::text, 'mcp_client'::text, 'outbound_domain'::text, 'grafana_connection'::text, 'public_link'::text, 'datasource'::text, 'access_request'::text, 'datasource_access'::text, 'custom_agent'::text, 'conversation'::text, 'folder'::text, 'home_dashboard'::text]))),
     CONSTRAINT activity_type_check CHECK ((type ~ '^[a-z_]+\.[a-z_]+$'::text)),
-    CONSTRAINT activity_type_target_check CHECK (((split_part(type, '.'::text, 1) = target_kind) OR ((type = 'finding.created'::text) AND (target_kind = 'run'::text))))
+    CONSTRAINT activity_type_target_check CHECK (((split_part(type, '.'::text, 1) = target_kind) OR ((type = 'finding.created'::text) AND (target_kind = 'run'::text)))),
+    CONSTRAINT activity_target_kind_check CHECK ((target_kind = ANY (ARRAY['dashboard'::text, 'annotation'::text, 'run'::text, 'thread'::text, 'saved_search'::text, 'observation'::text, 'proposal'::text, 'user'::text, 'service_account'::text, 'webhook'::text, 'mcp_client'::text, 'outbound_domain'::text, 'grafana_connection'::text, 'public_link'::text, 'datasource'::text, 'access_request'::text, 'datasource_access'::text, 'custom_agent'::text, 'conversation'::text, 'folder'::text, 'home_dashboard'::text, 'alert'::text, 'service'::text, 'knowledge'::text, 'action_request'::text]))),
+    CONSTRAINT activity_actor_kind_check CHECK ((actor_kind = ANY (ARRAY['user'::text, 'service_account'::text, 'alert_rule'::text])))
 );
 
 CREATE FUNCTION inbox_reason(a activity, reader uuid, editable uuid[], repair_prefix text) RETURNS text
@@ -335,6 +335,14 @@ CREATE FUNCTION inbox_reason(a activity, reader uuid, editable uuid[], repair_pr
       WHERE o.id = a.target_id AND b.id = (a.data->>'block_id')::uuid AND b.state = 'requested'
         AND o.created_by_kind = 'user' AND o.created_by_id = reader AND o.folder_id = ANY(editable)
     ) THEN 'requested_block'
+    WHEN a.type = 'observation.change_suggested'
+      AND NOT (a.actor_kind = 'user' AND a.actor_id = reader) AND EXISTS (
+      SELECT 1 FROM live_observations o
+      JOIN observation_suggestions s ON s.observation_id = o.id
+      JOIN observation_blocks b ON b.id = s.block_id AND b.version = s.base_version
+      WHERE o.id = a.target_id AND s.id = (a.data->>'suggestion_id')::uuid AND s.state = 'open'
+        AND o.created_by_kind = 'user' AND o.created_by_id = reader AND o.folder_id = ANY(editable)
+    ) THEN 'suggested_change'
     WHEN a.type = 'thread.mentioned' AND NOT (a.actor_kind = 'user' AND a.actor_id = reader)
       AND a.data->'mentioned'->>'kind' = 'user' AND a.data->'mentioned'->>'id' = reader::text
     THEN 'mention'
@@ -388,6 +396,11 @@ CREATE FUNCTION inbox_reason(a activity, reader uuid, editable uuid[], repair_pr
     THEN 'custom_agent_wake'
     WHEN a.type = 'custom_agent.found' AND a.data->'notify' @> to_jsonb(reader::text)
     THEN 'custom_agent_finding'
+    WHEN a.type = 'run.input_requested' AND EXISTS (
+      SELECT 1 FROM run_questions q JOIN runs r ON r.id = q.run_id
+      WHERE q.id = (a.data->>'question_id')::uuid AND r.id = a.target_id AND q.state = 'open'
+        AND r.requested_by_kind = 'user' AND r.requested_by_id = reader
+    ) THEN 'question'
   END
 $$;
 
@@ -407,6 +420,11 @@ CREATE FUNCTION inbox_superseded(a activity, reader uuid) RETURNS boolean
       WHERE m.id = (a.data->>'message_id')::uuid AND m.kind = 'run'
         AND r.state = 'failed' AND r.requested_by_kind = 'user' AND r.requested_by_id = reader
         AND NOT EXISTS (SELECT 1 FROM runs c WHERE c.continues_id = r.id)
+    )
+    OR EXISTS (
+      SELECT 1 FROM run_questions q
+      JOIN runs r ON r.id = q.run_id
+      WHERE q.message_id = (a.data->>'message_id')::uuid AND r.requested_by_kind = 'user' AND r.requested_by_id = reader
     )
   )
 $$;
@@ -434,6 +452,8 @@ CREATE FUNCTION keep_copies_of_run(run uuid) RETURNS void
   UPDATE observations x SET copied_restricted_answer = true
   WHERE NOT x.copied_restricted_answer
     AND (x.id IN (SELECT b.observation_id FROM observation_blocks b WHERE b.run_id = run)
+      OR x.id IN (SELECT v.observation_id FROM observation_block_versions v WHERE v.run_id = run OR v.edited_by_run = run)
+      OR x.id IN (SELECT s.observation_id FROM observation_suggestions s WHERE s.run_id = run)
       OR x.id IN (SELECT a.observation_id FROM answers a WHERE a.run_id = run)
       OR x.id IN (SELECT c.observation_id FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.run_id = run AND c.visibility = 'shared'))
     AND run_answer_kept_with_admins(run, ARRAY[x.id]);
@@ -511,6 +531,11 @@ CREATE FUNCTION observation_holds_restricted_answer(observation uuid) RETURNS bo
     AS $$
   SELECT EXISTS (SELECT 1 FROM observations o WHERE o.id = observation AND o.copied_restricted_answer)
     OR EXISTS (SELECT 1 FROM observation_blocks b JOIN runs r ON r.id = b.run_id WHERE b.observation_id = observation AND run_answer_kept_with_admins(r.id, ARRAY[observation]))
+    OR EXISTS (SELECT 1 FROM (
+        SELECT v.run_id AS id FROM observation_block_versions v WHERE v.observation_id = observation
+        UNION SELECT v.edited_by_run FROM observation_block_versions v WHERE v.observation_id = observation
+      ) held JOIN runs r ON r.id = held.id WHERE run_answer_kept_with_admins(r.id, ARRAY[observation]))
+    OR EXISTS (SELECT 1 FROM observation_suggestions s WHERE s.observation_id = observation AND run_answer_kept_with_admins(s.run_id, ARRAY[observation]))
     OR EXISTS (SELECT 1 FROM answers a WHERE a.observation_id = observation AND run_answer_kept_with_admins(a.run_id, ARRAY[observation]))
     OR EXISTS (SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN runs r ON r.id = m.run_id
                WHERE c.visibility = 'shared' AND c.observation_id = observation AND run_answer_kept_with_admins(r.id, ARRAY[observation]))
@@ -658,7 +683,7 @@ CREATE FUNCTION run_saved(run uuid) RETURNS boolean
     AS $$
   SELECT EXISTS (SELECT 1 FROM dashboard_versions v WHERE v.run_id = run)
     OR EXISTS (SELECT 1 FROM answers a WHERE a.run_id = run)
-    OR EXISTS (SELECT 1 FROM proposals p WHERE p.run_id = run)
+    OR EXISTS (SELECT 1 FROM proposals p WHERE p.run_id = run AND p.subject_kind = 'dashboard')
     OR EXISTS (SELECT 1 FROM run_outputs o WHERE o.run_id = run AND o.kind = 'draft')
 $$;
 
@@ -753,12 +778,12 @@ CREATE TABLE agents (
     model text,
     effort text,
     activation text DEFAULT 'manual'::text NOT NULL,
-    cost_cap_usd double precision NOT NULL,
+    cost_cap_usd double precision,
     state text DEFAULT 'active'::text NOT NULL,
     observation_id uuid,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    monthly_cap_usd double precision DEFAULT 50 NOT NULL,
+    monthly_cap_usd double precision DEFAULT 50,
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     version integer DEFAULT 1 NOT NULL,
     seen_xid xid8,
@@ -963,6 +988,7 @@ CREATE TABLE answers (
     hypotheses jsonb,
     existing jsonb,
     workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    thread_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     CONSTRAINT answers_ask_dashboard_check CHECK (((ask_dashboard_id IS NULL) OR (dashboard_id IS NULL))),
     CONSTRAINT answers_claims_check CHECK (((claims IS NULL) OR ((jsonb_typeof(claims) = 'array'::text) AND (jsonb_array_length(claims) <= 8)))),
     CONSTRAINT answers_coverage_check CHECK (((coverage IS NULL) OR (jsonb_typeof(coverage) = 'object'::text))),
@@ -1068,6 +1094,7 @@ CREATE TABLE conversations (
     last_message_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     pinned_at timestamp with time zone,
     archived_at timestamp with time zone,
+    was_home_chat boolean NOT NULL DEFAULT false,
     CONSTRAINT conversations_subject_check CHECK ((((dashboard_id IS NULL) OR (subject_kind = 'dashboard'::text)) AND ((observation_id IS NULL) OR (subject_kind = 'observation'::text)) AND ((proposal_id IS NULL) OR (subject_kind = 'proposal'::text)) AND ((agent_id IS NULL) OR (subject_kind = 'agent'::text)))),
     CONSTRAINT conversations_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['home'::text, 'dashboard'::text, 'observation'::text, 'proposal'::text, 'agent'::text])))
 );
@@ -1323,8 +1350,8 @@ CREATE TABLE datasources (
     CONSTRAINT datasources_name_check CHECK (((length(name) >= 1) AND (length(name) <= 100))),
     CONSTRAINT datasources_secret_names_check CHECK (((secrets IS NULL) = (cardinality(secret_names) = 0))),
     CONSTRAINT datasources_secrets_check CHECK (((secrets IS NULL) OR ((octet_length(secrets) >= 1) AND (octet_length(secrets) <= 65536)))),
-    CONSTRAINT datasources_type_check CHECK ((type = ANY (ARRAY['prometheus'::text, 'clickhouse'::text, 'loki'::text, 'tempo'::text, 'elasticsearch'::text, 'opensearch'::text, 'grafana'::text, 'mcp'::text]))),
-    CONSTRAINT datasources_uid_check CHECK ((uid ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$'::text))
+    CONSTRAINT datasources_uid_check CHECK ((uid ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$'::text)),
+    CONSTRAINT datasources_type_check CHECK (type IN ('prometheus', 'clickhouse', 'loki', 'tempo', 'jaeger', 'elasticsearch', 'opensearch', 'grafana', 'mcp'))
 );
 
 CREATE TABLE draft_jobs (
@@ -1374,9 +1401,10 @@ CREATE TABLE folder_permissions (
     created_by_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
-    CONSTRAINT folder_permissions_check CHECK (((user_id IS NULL) <> (group_name IS NULL))),
+    team_id uuid,
     CONSTRAINT folder_permissions_group_name_check CHECK (((octet_length(group_name) >= 1) AND (octet_length(group_name) <= 256))),
-    CONSTRAINT folder_permissions_level_check CHECK ((level = ANY (ARRAY['view'::text, 'comment'::text, 'edit'::text, 'admin'::text])))
+    CONSTRAINT folder_permissions_level_check CHECK ((level = ANY (ARRAY['view'::text, 'comment'::text, 'edit'::text, 'admin'::text]))),
+    CONSTRAINT folder_permissions_check CHECK (num_nonnulls(user_id, group_name, team_id) = 1)
 );
 
 CREATE TABLE grafana_syncs (
@@ -1470,6 +1498,8 @@ CREATE TABLE mcp_source_tools (
     workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
     datasource_id uuid NOT NULL,
     datasource_kind text DEFAULT 'tools'::text NOT NULL,
+    destructive boolean DEFAULT false NOT NULL,
+    seen_destructive boolean,
     CONSTRAINT mcp_source_tools_approved_check CHECK (((state = ANY (ARRAY['approved'::text, 'changed'::text, 'gone'::text])) = (approved_at IS NOT NULL))),
     CONSTRAINT mcp_source_tools_datasource_kind_check CHECK ((datasource_kind = 'tools'::text)),
     CONSTRAINT mcp_source_tools_hash_check CHECK ((hash ~ '^[0-9a-f]{64}$'::text)),
@@ -1666,16 +1696,16 @@ CREATE TABLE proposal_revisions (
     checked_panels integer,
     panels_with_data integer,
     workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
-    CONSTRAINT proposal_revisions_base_version_check CHECK ((base_version >= 1)),
     CONSTRAINT proposal_revisions_query_check_check CHECK ((((checked_panels IS NULL) AND (panels_with_data IS NULL)) OR ((checked_panels >= 0) AND (panels_with_data >= 0) AND (panels_with_data <= checked_panels)))),
     CONSTRAINT proposal_revisions_revision_check CHECK ((revision >= 1)),
     CONSTRAINT proposal_revisions_spec_check CHECK ((jsonb_typeof(spec) = 'object'::text)),
-    CONSTRAINT proposal_revisions_summary_check CHECK (((char_length(summary) >= 1) AND (char_length(summary) <= 500)))
+    CONSTRAINT proposal_revisions_summary_check CHECK (((char_length(summary) >= 1) AND (char_length(summary) <= 500))),
+    CONSTRAINT proposal_revisions_base_version_check CHECK (base_version >= 0)
 );
 
 CREATE TABLE proposals (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    dashboard_id uuid NOT NULL,
+    dashboard_id uuid,
     state text DEFAULT 'open'::text NOT NULL,
     title text NOT NULL,
     revision integer DEFAULT 1 NOT NULL,
@@ -1694,6 +1724,8 @@ CREATE TABLE proposals (
     close_reason text,
     awaits text DEFAULT 'editors'::text NOT NULL,
     workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    subject_kind text DEFAULT 'dashboard'::text NOT NULL,
+    knowledge_id uuid,
     CONSTRAINT proposals_author_kind_check CHECK ((author_kind = ANY (ARRAY['user'::text, 'service_account'::text]))),
     CONSTRAINT proposals_awaits_check CHECK ((awaits = ANY (ARRAY['editors'::text, 'requester'::text]))),
     CONSTRAINT proposals_close_reason_check CHECK (((close_reason IS NULL) OR ((state = 'discarded'::text) AND ((char_length(close_reason) >= 1) AND (char_length(close_reason) <= 500))))),
@@ -1703,7 +1735,8 @@ CREATE TABLE proposals (
     CONSTRAINT proposals_origin_client_check CHECK (((origin_client IS NULL) OR ((origin = 'mcp'::text) AND ((length(origin_client) >= 1) AND (length(origin_client) <= 64))))),
     CONSTRAINT proposals_revision_check CHECK ((revision >= 1)),
     CONSTRAINT proposals_state_check CHECK ((state = ANY (ARRAY['open'::text, 'merged'::text, 'discarded'::text]))),
-    CONSTRAINT proposals_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))
+    CONSTRAINT proposals_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200))),
+    CONSTRAINT proposals_subject_check CHECK ((subject_kind = 'dashboard' AND dashboard_id IS NOT NULL AND knowledge_id IS NULL) OR (subject_kind = 'knowledge' AND dashboard_id IS NULL))
 );
 
 CREATE TABLE provisioned_files (
@@ -1829,6 +1862,7 @@ CASE
     ELSE 'none'::text
 END) STORED NOT NULL,
     draft_carried_to uuid,
+    parent_id uuid,
     CONSTRAINT runs_agent_name_check CHECK ((char_length(agent_name) <= 512)),
     CONSTRAINT runs_attempt_check CHECK (((attempt >= 0) AND (claim_epoch >= 0))),
     CONSTRAINT runs_canceled_by_check CHECK ((((canceled_by_kind IS NULL) = (canceled_by_id IS NULL)) AND ((canceled_by_kind IS NULL) = (canceled_by_name IS NULL)) AND ((canceled_by_kind IS NULL) OR (cancel_requested_at IS NOT NULL)) AND (char_length(canceled_by_kind) <= 32) AND (char_length(canceled_by_name) <= 512))),
@@ -2156,6 +2190,8 @@ CREATE TABLE webhooks (
     format text DEFAULT 'generic'::text NOT NULL,
     workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
     assigned_to text,
+    allow_private boolean DEFAULT false NOT NULL,
+    private_granted boolean DEFAULT false NOT NULL,
     CONSTRAINT webhooks_disabled_check CHECK (((disabled_at IS NULL) = (disabled_reason IS NULL))),
     CONSTRAINT webhooks_disabled_reason_check CHECK ((disabled_reason = ANY (ARRAY['manual'::text, 'gone'::text, 'failing'::text, 'owner'::text, 'secret_unreadable'::text]))),
     CONSTRAINT webhooks_event_types_check CHECK ((cardinality(event_types) >= 1)),
@@ -2164,7 +2200,8 @@ CREATE TABLE webhooks (
     CONSTRAINT webhooks_lease_check CHECK ((((lease_id IS NULL) = (lease_until IS NULL)) AND ((lease_id IS NULL) = (leased_by IS NULL)))),
     CONSTRAINT webhooks_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 100))),
     CONSTRAINT webhooks_owner_kind_check CHECK ((owner_kind = ANY (ARRAY['user'::text, 'service_account'::text]))),
-    CONSTRAINT webhooks_url_check CHECK (((octet_length(url) <= 2048) AND (url ~~ 'https://%'::text)))
+    CONSTRAINT webhooks_private_check CHECK (allow_private OR NOT private_granted),
+    CONSTRAINT webhooks_url_check CHECK (octet_length(url) <= 2048 AND (url LIKE 'https://%' OR (allow_private AND url LIKE 'http://%')))
 );
 
 CREATE TABLE workspace_members (
@@ -2247,7 +2284,7 @@ CREATE INDEX activity_finding_idx ON activity USING btree (finding_id) WHERE (fi
 
 CREATE INDEX activity_folder_idx ON activity USING btree (folder_id, xid, seq);
 
-CREATE INDEX activity_inbox_idx ON activity USING btree (workspace_id, xid, seq) WHERE (type = ANY (ARRAY['proposal.opened'::text, 'observation.block_added'::text, 'thread.mentioned'::text, 'thread.replied'::text, 'run.failed'::text, 'run.succeeded'::text, 'proposal.merged'::text, 'proposal.discarded'::text, 'access_request.opened'::text, 'datasource_access.requested'::text, 'custom_agent.woke'::text, 'custom_agent.wake_refused'::text, 'custom_agent.found'::text]));
+CREATE INDEX activity_inbox_idx ON activity USING btree (workspace_id, xid, seq) WHERE (type = ANY (ARRAY['proposal.opened'::text, 'observation.block_added'::text, 'observation.change_suggested'::text, 'thread.mentioned'::text, 'thread.replied'::text, 'run.failed'::text, 'run.succeeded'::text, 'proposal.merged'::text, 'proposal.discarded'::text, 'access_request.opened'::text, 'datasource_access.requested'::text, 'custom_agent.woke'::text, 'custom_agent.wake_refused'::text, 'custom_agent.found'::text, 'run.input_requested'::text]));
 
 CREATE INDEX activity_observation_idx ON activity USING btree (observation_id) WHERE (observation_id IS NOT NULL);
 
@@ -2907,7 +2944,7 @@ ALTER TABLE ONLY messages
 ALTER TABLE ONLY messages
     ADD CONSTRAINT messages_client_key UNIQUE (workspace_id, author_kind, author_id, client_id);
 
-CREATE UNIQUE INDEX messages_queued_key ON messages USING btree (conversation_id, COALESCE(thread_id, conversation_id)) WHERE (state = 'queued'::text);
+CREATE UNIQUE INDEX messages_queued_key ON messages USING btree (conversation_id, thread_id) NULLS NOT DISTINCT WHERE (state = 'queued'::text);
 
 CREATE UNIQUE INDEX messages_page_key ON messages USING btree (conversation_id) WHERE (kind = 'page'::text);
 
@@ -3030,7 +3067,6 @@ CREATE UNIQUE INDEX runs_running_dashboard_key ON runs USING btree (workspace_id
 CREATE UNIQUE INDEX runs_successor_key ON runs USING btree (COALESCE(continues_id, rerun_of)) WHERE ((continues_id IS NOT NULL) OR ((rerun_of IS NOT NULL) AND (input ? 'retry'::text)));
 
 CREATE UNIQUE INDEX dashboard_versions_run_id_key ON dashboard_versions USING btree (run_id);
-
 
 CREATE INDEX user_recent_searches_conversation_idx ON user_recent_searches USING btree (conversation_id) WHERE (conversation_id IS NOT NULL);
 
@@ -3789,6 +3825,619 @@ CREATE POLICY workspace_secret_keys_workspace ON workspace_secret_keys USING ((w
 ALTER TABLE workspace_settings ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY workspace_settings_workspace ON workspace_settings USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE alerts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    source_kind text NOT NULL,
+    source_id uuid NOT NULL,
+    source_name text NOT NULL,
+    fingerprint text NOT NULL,
+    title text NOT NULL,
+    summary text DEFAULT ''::text NOT NULL,
+    severity text DEFAULT ''::text NOT NULL,
+    service text DEFAULT ''::text NOT NULL,
+    labels jsonb NOT NULL,
+    annotations jsonb NOT NULL,
+    url text DEFAULT ''::text NOT NULL,
+    state text DEFAULT 'firing'::text NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    ended_at timestamp with time zone,
+    received_at timestamp with time zone DEFAULT now() NOT NULL,
+    count integer DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    recovery text,
+    recovery_at timestamp with time zone,
+    CONSTRAINT alerts_pkey PRIMARY KEY (id),
+    CONSTRAINT alerts_workspace_id_id_key UNIQUE (workspace_id, id),
+    CONSTRAINT alerts_fingerprint_key UNIQUE (workspace_id, source_id, fingerprint),
+    CONSTRAINT alerts_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT alerts_state_check CHECK ((state = ANY (ARRAY['firing'::text, 'resolved'::text]))),
+    CONSTRAINT alerts_ended_check CHECK (((state = 'resolved'::text) = (ended_at IS NOT NULL))),
+    CONSTRAINT alerts_count_check CHECK ((count >= 1)),
+    CONSTRAINT alerts_labels_check CHECK ((jsonb_typeof(labels) = 'object'::text)),
+    CONSTRAINT alerts_annotations_check CHECK ((jsonb_typeof(annotations) = 'object'::text)),
+    CONSTRAINT alerts_source_kind_check CHECK ((source_kind = ANY (ARRAY['user'::text, 'service_account'::text, 'alert_rule'::text]))),
+    CONSTRAINT alerts_recovery_check CHECK ((recovery = ANY (ARRAY['pending'::text, 'recovered'::text, 'not_recovered'::text, 'unknown'::text]))),
+    CONSTRAINT alerts_recovery_at_check CHECK (((recovery IS NULL) = (recovery_at IS NULL)))
+);
+
+CREATE INDEX alerts_started_idx ON alerts USING btree (workspace_id, started_at DESC, id DESC);
+
+CREATE INDEX alerts_received_idx ON alerts USING btree (workspace_id, received_at);
+
+ALTER TABLE alerts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY alerts_workspace ON alerts USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+ALTER TABLE ONLY folder_permissions
+    ADD CONSTRAINT folder_permissions_team_id_fkey FOREIGN KEY (workspace_id, team_id) REFERENCES teams(workspace_id, id) ON DELETE CASCADE;
+
+CREATE UNIQUE INDEX folder_permissions_team_idx ON folder_permissions USING btree (folder_id, team_id) WHERE (team_id IS NOT NULL);
+
+CREATE INDEX folder_permissions_team_id_idx ON folder_permissions USING btree (workspace_id, team_id) WHERE (team_id IS NOT NULL);
+
+CREATE TABLE services (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    name text NOT NULL,
+    declared boolean DEFAULT false NOT NULL,
+    owner_user_id uuid,
+    owner_team_id uuid,
+    links jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT services_pkey PRIMARY KEY (id),
+    CONSTRAINT services_workspace_id_id_key UNIQUE (workspace_id, id),
+    CONSTRAINT services_name_check CHECK (char_length(name) >= 1 AND char_length(name) <= 200),
+    CONSTRAINT services_owner_check CHECK (owner_user_id IS NULL OR owner_team_id IS NULL),
+    CONSTRAINT services_links_check CHECK (jsonb_typeof(links) = 'array'),
+    CONSTRAINT services_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT services_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT services_owner_team_id_fkey FOREIGN KEY (workspace_id, owner_team_id) REFERENCES teams(workspace_id, id) ON DELETE SET NULL (owner_team_id)
+);
+
+CREATE UNIQUE INDEX services_name_key ON services (workspace_id, lower(name));
+
+CREATE INDEX services_owner_user_idx ON services (owner_user_id) WHERE owner_user_id IS NOT NULL;
+
+CREATE INDEX services_owner_team_idx ON services (workspace_id, owner_team_id) WHERE owner_team_id IS NOT NULL;
+
+CREATE TABLE service_sources (
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    service_id uuid NOT NULL,
+    datasource_uid text NOT NULL,
+    signal text NOT NULL,
+    first_seen_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    CONSTRAINT service_sources_pkey PRIMARY KEY (workspace_id, service_id, datasource_uid, signal),
+    CONSTRAINT service_sources_signal_check CHECK (signal = ANY (ARRAY['logs'::text, 'traces'::text, 'metrics'::text])),
+    CONSTRAINT service_sources_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT service_sources_service_id_fkey FOREIGN KEY (workspace_id, service_id) REFERENCES services(workspace_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE service_dependencies (
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    caller_id uuid NOT NULL,
+    callee_id uuid NOT NULL,
+    datasource_uid text NOT NULL,
+    first_seen_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    CONSTRAINT service_dependencies_pkey PRIMARY KEY (workspace_id, caller_id, callee_id, datasource_uid),
+    CONSTRAINT service_dependencies_ends_check CHECK (caller_id <> callee_id),
+    CONSTRAINT service_dependencies_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT service_dependencies_caller_id_fkey FOREIGN KEY (workspace_id, caller_id) REFERENCES services(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT service_dependencies_callee_id_fkey FOREIGN KEY (workspace_id, callee_id) REFERENCES services(workspace_id, id) ON DELETE CASCADE
+);
+
+CREATE INDEX service_dependencies_callee_idx ON service_dependencies (workspace_id, callee_id);
+
+ALTER TABLE services ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY services_workspace ON services USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+ALTER TABLE service_sources ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY service_sources_workspace ON service_sources USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+ALTER TABLE service_dependencies ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY service_dependencies_workspace ON service_dependencies USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE knowledge (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL REFERENCES workspaces(id),
+    kind text NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    services text[] DEFAULT '{}'::text[] NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    created_by_kind text NOT NULL,
+    created_by_id uuid NOT NULL,
+    created_by_name text NOT NULL,
+    origin text,
+    origin_client text,
+    run_id uuid,
+    approved_by_id uuid,
+    approved_by_name text,
+    source_path text,
+    source_gone boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT knowledge_workspace_id_id_key UNIQUE (workspace_id, id),
+    CONSTRAINT knowledge_run_id_fkey FOREIGN KEY (workspace_id, run_id) REFERENCES runs(workspace_id, id) ON DELETE SET NULL (run_id),
+    CONSTRAINT knowledge_kind_check CHECK (kind IN ('runbook', 'lesson')),
+    CONSTRAINT knowledge_title_check CHECK (char_length(title) BETWEEN 1 AND 120),
+    CONSTRAINT knowledge_body_check CHECK (char_length(body) BETWEEN 1 AND 8000),
+    CONSTRAINT knowledge_services_check CHECK (cardinality(services) <= 10),
+    CONSTRAINT knowledge_version_check CHECK (version >= 1),
+    CONSTRAINT knowledge_approved_by_check CHECK ((approved_by_id IS NULL) = (approved_by_name IS NULL)),
+    CONSTRAINT knowledge_source_check CHECK (source_path IS NOT NULL OR (NOT source_gone AND approved_by_id IS NOT NULL)),
+    CONSTRAINT knowledge_created_by_kind_check CHECK (created_by_kind IN ('user', 'service_account')),
+    CONSTRAINT knowledge_origin_check CHECK (origin IN ('web', 'cli', 'mcp', 'api')),
+    CONSTRAINT knowledge_origin_client_check CHECK (origin_client IS NULL OR (origin IS NOT NULL AND origin = 'mcp' AND length(origin_client) BETWEEN 1 AND 64))
+);
+
+CREATE INDEX knowledge_updated_idx ON knowledge USING btree (workspace_id, updated_at DESC, id DESC);
+
+CREATE UNIQUE INDEX knowledge_source_key ON knowledge USING btree (workspace_id, source_path) WHERE source_path IS NOT NULL;
+
+CREATE INDEX knowledge_run_idx ON knowledge USING btree (run_id) WHERE run_id IS NOT NULL;
+
+CREATE INDEX knowledge_search_idx ON knowledge USING gin (search_vector(title, search_words(services), body, ''));
+
+ALTER TABLE knowledge ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY knowledge_workspace ON knowledge USING (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid) WITH CHECK (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid);
+
+ALTER TABLE ONLY proposals
+    ADD CONSTRAINT proposals_knowledge_id_fkey FOREIGN KEY (workspace_id, knowledge_id) REFERENCES knowledge(workspace_id, id) ON DELETE CASCADE;
+
+CREATE INDEX proposals_knowledge_idx ON proposals USING btree (knowledge_id) WHERE knowledge_id IS NOT NULL;
+
+CREATE INDEX proposals_knowledge_list_idx ON proposals USING btree (workspace_id, state, created_at DESC, id DESC) WHERE subject_kind = 'knowledge';
+
+CREATE TABLE alert_rules (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL,
+    source jsonb NOT NULL,
+    comparison text NOT NULL,
+    threshold double precision NOT NULL,
+    hold_seconds integer NOT NULL,
+    interval_seconds integer NOT NULL,
+    severity text DEFAULT ''::text NOT NULL,
+    state text NOT NULL,
+    status text DEFAULT 'ok'::text NOT NULL,
+    problem text DEFAULT ''::text NOT NULL,
+    series jsonb DEFAULT '[]'::jsonb NOT NULL,
+    checked_at timestamp with time zone,
+    next_due_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by_kind text NOT NULL,
+    created_by_id uuid NOT NULL,
+    created_by_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    CONSTRAINT alert_rules_pkey PRIMARY KEY (id),
+    CONSTRAINT alert_rules_workspace_id_id_key UNIQUE (workspace_id, id),
+    CONSTRAINT alert_rules_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT alert_rules_comparison_check CHECK ((comparison = ANY (ARRAY['above'::text, 'below'::text]))),
+    CONSTRAINT alert_rules_state_check CHECK ((state = ANY (ARRAY['active'::text, 'paused'::text]))),
+    CONSTRAINT alert_rules_status_check CHECK ((status = ANY (ARRAY['ok'::text, 'pending'::text, 'firing'::text, 'no_data'::text, 'error'::text]))),
+    CONSTRAINT alert_rules_created_by_kind_check CHECK ((created_by_kind = ANY (ARRAY['user'::text, 'service_account'::text]))),
+    CONSTRAINT alert_rules_source_check CHECK ((jsonb_typeof(source) = 'object'::text)),
+    CONSTRAINT alert_rules_series_check CHECK ((jsonb_typeof(series) = 'array'::text))
+);
+
+CREATE INDEX alert_rules_due_idx ON alert_rules USING btree (workspace_id, next_due_at) WHERE (state = 'active'::text);
+
+ALTER TABLE alert_rules ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY alert_rules_workspace ON alert_rules USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE mail_servers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    host text NOT NULL,
+    port integer NOT NULL,
+    security text NOT NULL,
+    username text,
+    password_ciphertext bytea,
+    from_address text NOT NULL,
+    allow_private boolean DEFAULT false NOT NULL,
+    private_granted boolean DEFAULT false NOT NULL,
+    updated_by_name text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    CONSTRAINT mail_servers_pkey PRIMARY KEY (id),
+    CONSTRAINT mail_servers_workspace_id_key UNIQUE (workspace_id),
+    CONSTRAINT mail_servers_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT mail_servers_port_check CHECK (port >= 1 AND port <= 65535),
+    CONSTRAINT mail_servers_security_check CHECK (security = ANY (ARRAY['starttls'::text, 'tls'::text, 'none'::text])),
+    CONSTRAINT mail_servers_credentials_check CHECK ((username IS NULL) = (password_ciphertext IS NULL)),
+    CONSTRAINT mail_servers_clear_credentials_check CHECK (security <> 'none' OR username IS NULL),
+    CONSTRAINT mail_servers_private_check CHECK (allow_private OR NOT private_granted)
+);
+
+ALTER TABLE mail_servers ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY mail_servers_workspace ON mail_servers USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE notifications (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    channel text NOT NULL,
+    kind text NOT NULL,
+    state text DEFAULT 'waiting'::text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    lease_id uuid,
+    lease_until timestamp with time zone,
+    error_code text,
+    status_code integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    finished_at timestamp with time zone,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    alert_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    question_id uuid,
+    CONSTRAINT notifications_pkey PRIMARY KEY (id),
+    CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT notifications_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT notifications_channel_check CHECK (channel = ANY (ARRAY['email'::text])),
+    CONSTRAINT notifications_state_check CHECK (state = ANY (ARRAY['waiting'::text, 'sent'::text, 'failed'::text])),
+    CONSTRAINT notifications_finished_check CHECK ((state = 'waiting'::text) = (finished_at IS NULL)),
+    CONSTRAINT notifications_error_check CHECK (state <> 'sent'::text OR error_code IS NULL),
+    CONSTRAINT notifications_alert_ids_check CHECK ((kind = 'alert'::text) = (cardinality(alert_ids) > 0)),
+    CONSTRAINT notifications_kind_check CHECK (kind = ANY (ARRAY['test'::text, 'alert'::text, 'question'::text])),
+    CONSTRAINT notifications_question_id_check CHECK ((kind = 'question'::text) = (question_id IS NOT NULL))
+);
+
+CREATE INDEX notifications_waiting_idx ON notifications USING btree (workspace_id, next_attempt_at, id) WHERE (state = 'waiting'::text);
+
+CREATE INDEX notifications_created_idx ON notifications USING btree (workspace_id, created_at DESC, id DESC);
+
+CREATE INDEX notifications_finished_idx ON notifications USING btree (finished_at) WHERE (finished_at IS NOT NULL);
+
+CREATE INDEX notifications_user_idx ON notifications USING btree (user_id);
+
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY notifications_workspace ON notifications USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE action_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    source_id uuid NOT NULL,
+    source_uid text NOT NULL,
+    source_name text NOT NULL,
+    source_url text NOT NULL,
+    source_audience text NOT NULL,
+    tool text NOT NULL,
+    tool_hash text NOT NULL,
+    arguments text NOT NULL,
+    digest text NOT NULL,
+    reason text NOT NULL,
+    requested_by_kind text NOT NULL,
+    requested_by_id uuid NOT NULL,
+    requested_by_name text NOT NULL,
+    origin text,
+    origin_client text,
+    run_id uuid,
+    state text DEFAULT 'waiting'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    decided_at timestamp with time zone,
+    decided_by_id uuid,
+    decided_by_name text,
+    finished_at timestamp with time zone,
+    failure text,
+    result text,
+    result_cut boolean DEFAULT false NOT NULL,
+    destructive boolean DEFAULT false NOT NULL,
+    CONSTRAINT action_requests_pkey PRIMARY KEY (id),
+    CONSTRAINT action_requests_workspace_id_id_key UNIQUE (workspace_id, id),
+    CONSTRAINT action_requests_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT action_requests_requested_by_kind_check CHECK ((requested_by_kind = ANY (ARRAY['user'::text, 'service_account'::text]))),
+    CONSTRAINT action_requests_hash_check CHECK (((tool_hash ~ '^[0-9a-f]{64}$'::text) AND (digest ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT action_requests_state_check CHECK ((state = ANY (ARRAY['waiting'::text, 'running'::text, 'succeeded'::text, 'failed'::text, 'unknown'::text, 'rejected'::text, 'expired'::text]))),
+    CONSTRAINT action_requests_decided_check CHECK ((((state = ANY (ARRAY['waiting'::text, 'expired'::text])) = (decided_by_id IS NULL)) AND ((decided_by_id IS NULL) = (decided_at IS NULL)) AND ((decided_by_id IS NULL) = (decided_by_name IS NULL)))),
+    CONSTRAINT action_requests_finished_check CHECK (((state = ANY (ARRAY['succeeded'::text, 'failed'::text, 'unknown'::text])) = (finished_at IS NOT NULL)))
+);
+
+CREATE INDEX action_requests_created_idx ON action_requests USING btree (workspace_id, created_at DESC, id DESC);
+
+CREATE INDEX action_requests_open_idx ON action_requests USING btree (workspace_id, requested_by_id) WHERE (state = ANY (ARRAY['waiting'::text, 'running'::text]));
+
+ALTER TABLE action_requests ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY action_requests_workspace ON action_requests USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE alert_verdicts (
+    run_id uuid NOT NULL,
+    alert_id uuid NOT NULL,
+    verdict text NOT NULL,
+    reason text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    CONSTRAINT alert_verdicts_pkey PRIMARY KEY (run_id),
+    CONSTRAINT alert_verdicts_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT alert_verdicts_run_id_fkey FOREIGN KEY (workspace_id, run_id) REFERENCES runs(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT alert_verdicts_alert_id_fkey FOREIGN KEY (workspace_id, alert_id) REFERENCES alerts(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT alert_verdicts_verdict_check CHECK ((verdict = ANY (ARRAY['act_now'::text, 'act_later'::text, 'fix_alert'::text]))),
+    CONSTRAINT alert_verdicts_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 300)))
+);
+
+CREATE INDEX alert_verdicts_alert_idx ON alert_verdicts USING btree (workspace_id, alert_id, created_at DESC);
+
+ALTER TABLE alert_verdicts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY alert_verdicts_workspace ON alert_verdicts USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE observation_entries (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL REFERENCES workspaces(id),
+    observation_id uuid NOT NULL,
+    kind text NOT NULL,
+    happened_at timestamp with time zone NOT NULL,
+    text text DEFAULT ''::text NOT NULL,
+    outcome text,
+    severity text DEFAULT ''::text NOT NULL,
+    service text DEFAULT ''::text NOT NULL,
+    alert_id uuid,
+    run_id uuid,
+    key text NOT NULL,
+    created_by_kind text,
+    created_by_id uuid,
+    created_by_name text,
+    origin text,
+    origin_client text,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT observation_entries_key_key UNIQUE (workspace_id, observation_id, key),
+    CONSTRAINT observation_entries_observation_id_fkey FOREIGN KEY (workspace_id, observation_id) REFERENCES observations(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT observation_entries_run_id_fkey FOREIGN KEY (workspace_id, run_id) REFERENCES runs(workspace_id, id) ON DELETE SET NULL (run_id),
+    CONSTRAINT observation_entries_kind_check CHECK (CASE kind
+        WHEN 'verdict' THEN alert_id IS NOT NULL AND outcome IS NOT NULL AND outcome IN ('act_now', 'act_later', 'fix_alert')
+        WHEN 'recovery' THEN alert_id IS NOT NULL AND outcome IS NOT NULL AND outcome IN ('recovered', 'not_recovered', 'unknown')
+        WHEN 'alert_opened' THEN alert_id IS NOT NULL AND outcome IS NULL
+        WHEN 'alert_resolved' THEN alert_id IS NOT NULL AND outcome IS NULL
+        WHEN 'resolved' THEN alert_id IS NULL AND outcome IS NULL
+        WHEN 'reopened' THEN alert_id IS NULL AND outcome IS NULL
+        ELSE false END),
+    CONSTRAINT observation_entries_text_check CHECK (char_length(text) <= 500),
+    CONSTRAINT observation_entries_created_by_check CHECK ((created_by_kind IS NULL) = (created_by_id IS NULL) AND (created_by_kind IS NULL) = (created_by_name IS NULL)),
+    CONSTRAINT observation_entries_created_by_kind_check CHECK (created_by_kind IN ('user', 'service_account', 'alert_rule')),
+    CONSTRAINT observation_entries_origin_check CHECK (origin IN ('web', 'cli', 'mcp', 'api')),
+    CONSTRAINT observation_entries_origin_client_check CHECK (origin_client IS NULL OR (origin IS NOT NULL AND origin = 'mcp' AND length(origin_client) BETWEEN 1 AND 64))
+);
+
+CREATE FUNCTION observation_entry_key(kind text, alert uuid, since timestamp with time zone) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$ SELECT kind || ':' || alert || ':' || extract(epoch FROM since) $$;
+
+CREATE INDEX observation_entries_alert_idx ON observation_entries USING btree (workspace_id, alert_id) WHERE alert_id IS NOT NULL;
+
+CREATE INDEX observation_entries_run_idx ON observation_entries USING btree (run_id) WHERE run_id IS NOT NULL;
+
+ALTER TABLE observation_entries ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY observation_entries_workspace ON observation_entries USING (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid) WITH CHECK (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid);
+
+CREATE TABLE observation_follow_ups (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL REFERENCES workspaces(id),
+    observation_id uuid NOT NULL,
+    title text NOT NULL,
+    owner_user_id uuid,
+    owner_team_id uuid,
+    done_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT observation_follow_ups_title_check CHECK (char_length(title) BETWEEN 1 AND 200),
+    CONSTRAINT observation_follow_ups_owner_check CHECK (owner_user_id IS NULL OR owner_team_id IS NULL),
+    CONSTRAINT observation_follow_ups_observation_id_fkey FOREIGN KEY (workspace_id, observation_id) REFERENCES observations(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT observation_follow_ups_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT observation_follow_ups_owner_team_id_fkey FOREIGN KEY (workspace_id, owner_team_id) REFERENCES teams(workspace_id, id) ON DELETE SET NULL (owner_team_id)
+);
+
+CREATE INDEX observation_follow_ups_observation_idx ON observation_follow_ups USING btree (workspace_id, observation_id, created_at, id);
+
+CREATE INDEX observation_follow_ups_owner_user_idx ON observation_follow_ups USING btree (owner_user_id) WHERE owner_user_id IS NOT NULL;
+
+CREATE INDEX observation_follow_ups_owner_team_idx ON observation_follow_ups USING btree (workspace_id, owner_team_id) WHERE owner_team_id IS NOT NULL;
+
+ALTER TABLE observation_follow_ups ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY observation_follow_ups_workspace ON observation_follow_ups USING (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid) WITH CHECK (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid);
+
+CREATE INDEX alerts_recovery_due_idx ON alerts USING btree (workspace_id, recovery_at) WHERE (recovery = 'pending'::text);
+
+CREATE TABLE action_request_approvals (
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL,
+    action_request_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    user_name text NOT NULL,
+    approved_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT action_request_approvals_pkey PRIMARY KEY (action_request_id, user_id),
+    CONSTRAINT action_request_approvals_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id),
+    CONSTRAINT action_request_approvals_request_fkey FOREIGN KEY (workspace_id, action_request_id) REFERENCES action_requests(workspace_id, id) ON DELETE CASCADE
+);
+
+CREATE INDEX action_request_approvals_workspace_idx ON action_request_approvals USING btree (workspace_id, action_request_id);
+
+ALTER TABLE action_request_approvals ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY action_request_approvals_workspace ON action_request_approvals USING ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid)) WITH CHECK ((workspace_id = (current_setting('observebase.workspace_id'::text))::uuid));
+
+CREATE TABLE observation_block_versions (
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL REFERENCES workspaces(id),
+    observation_id uuid NOT NULL,
+    block_id uuid NOT NULL,
+    version integer NOT NULL,
+    kind text NOT NULL,
+    state text NOT NULL,
+    body jsonb NOT NULL,
+    position integer NOT NULL,
+    width text NOT NULL,
+    height integer,
+    snapshot_id uuid,
+    run_id uuid,
+    agent_text boolean NOT NULL,
+    removed boolean DEFAULT false NOT NULL,
+    author_kind text NOT NULL,
+    author_id uuid NOT NULL,
+    author_name text NOT NULL,
+    origin text,
+    origin_client text,
+    edited_by_run uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT observation_block_versions_pkey PRIMARY KEY (block_id, version),
+    CONSTRAINT observation_block_versions_observation_id_fkey FOREIGN KEY (workspace_id, observation_id) REFERENCES observations(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT observation_block_versions_snapshot_id_fkey FOREIGN KEY (workspace_id, snapshot_id) REFERENCES snapshots(workspace_id, id),
+    CONSTRAINT observation_block_versions_run_id_fkey FOREIGN KEY (workspace_id, run_id) REFERENCES runs(workspace_id, id) ON DELETE SET NULL (run_id),
+    CONSTRAINT observation_block_versions_edited_by_run_fkey FOREIGN KEY (workspace_id, edited_by_run) REFERENCES runs(workspace_id, id) ON DELETE SET NULL (edited_by_run),
+    CONSTRAINT observation_block_versions_version_check CHECK (version >= 1),
+    CONSTRAINT observation_block_versions_state_check CHECK (state IN ('live', 'requested')),
+    CONSTRAINT observation_block_versions_body_check CHECK (jsonb_typeof(body) = 'object'),
+    CONSTRAINT observation_block_versions_author_kind_check CHECK (author_kind IN ('user', 'service_account'))
+);
+
+CREATE INDEX observation_block_versions_observation_idx ON observation_block_versions USING btree (workspace_id, observation_id, created_at DESC, block_id DESC);
+
+CREATE INDEX observation_block_versions_snapshot_idx ON observation_block_versions USING btree (snapshot_id) WHERE snapshot_id IS NOT NULL;
+
+CREATE INDEX observation_block_versions_run_idx ON observation_block_versions USING btree (run_id) WHERE run_id IS NOT NULL;
+
+CREATE INDEX observation_block_versions_edited_by_run_idx ON observation_block_versions USING btree (edited_by_run) WHERE edited_by_run IS NOT NULL;
+
+ALTER TABLE observation_block_versions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY observation_block_versions_workspace ON observation_block_versions USING (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid) WITH CHECK (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid);
+
+CREATE UNIQUE INDEX conversations_private_agent_key ON conversations USING btree (owner_kind, owner_id, agent_id)
+WHERE ((visibility = 'private'::text) AND (subject_kind = 'agent'::text) AND (agent_id IS NOT NULL));
+
+CREATE TABLE observation_suggestions (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL REFERENCES workspaces(id),
+    observation_id uuid NOT NULL,
+    block_id uuid NOT NULL,
+    base_version integer NOT NULL,
+    kind text NOT NULL,
+    action text NOT NULL,
+    body jsonb,
+    agent_text boolean NOT NULL,
+    state text DEFAULT 'open' NOT NULL,
+    thread_id uuid,
+    run_id uuid,
+    author_kind text NOT NULL,
+    author_id uuid NOT NULL,
+    author_name text NOT NULL,
+    origin text,
+    origin_client text,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    decided_at timestamp with time zone,
+    decided_by_kind text,
+    decided_by_id uuid,
+    decided_by_name text,
+    accepted_version integer,
+    CONSTRAINT observation_suggestions_observation_id_fkey FOREIGN KEY (workspace_id, observation_id) REFERENCES observations(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT observation_suggestions_thread_id_fkey FOREIGN KEY (workspace_id, thread_id) REFERENCES messages(workspace_id, id) ON DELETE SET NULL (thread_id),
+    CONSTRAINT observation_suggestions_run_id_fkey FOREIGN KEY (workspace_id, run_id) REFERENCES runs(workspace_id, id) ON DELETE SET NULL (run_id),
+    CONSTRAINT observation_suggestions_base_version_check CHECK (base_version >= 1),
+    CONSTRAINT observation_suggestions_action_check CHECK (action IN ('replace', 'remove')),
+    CONSTRAINT observation_suggestions_body_check CHECK ((action = 'replace') = (body IS NOT NULL) AND (body IS NULL OR jsonb_typeof(body) = 'object')),
+    CONSTRAINT observation_suggestions_state_check CHECK (state IN ('open', 'accepted', 'rejected', 'withdrawn')),
+    CONSTRAINT observation_suggestions_decided_check CHECK ((state = 'open') = (decided_at IS NULL) AND num_nonnulls(decided_at, decided_by_kind, decided_by_id, decided_by_name) IN (0, 4)),
+    CONSTRAINT observation_suggestions_accepted_check CHECK ((state = 'accepted') = (accepted_version IS NOT NULL)),
+    CONSTRAINT observation_suggestions_author_kind_check CHECK (author_kind IN ('user', 'service_account'))
+);
+
+CREATE INDEX observation_suggestions_observation_idx ON observation_suggestions USING btree (workspace_id, observation_id, state, created_at);
+
+CREATE UNIQUE INDEX observation_suggestions_accepted_key ON observation_suggestions USING btree (block_id, accepted_version) WHERE accepted_version IS NOT NULL;
+
+CREATE INDEX observation_suggestions_thread_idx ON observation_suggestions USING btree (thread_id) WHERE thread_id IS NOT NULL;
+
+CREATE INDEX observation_suggestions_run_idx ON observation_suggestions USING btree (run_id) WHERE run_id IS NOT NULL;
+
+ALTER TABLE observation_suggestions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY observation_suggestions_workspace ON observation_suggestions USING (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid) WITH CHECK (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid);
+
+CREATE TABLE run_questions (
+    workspace_id uuid DEFAULT (current_setting('observebase.workspace_id'::text))::uuid NOT NULL REFERENCES workspaces(id),
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    run_id uuid NOT NULL,
+    message_id uuid,
+    state text DEFAULT 'open' NOT NULL,
+    questions jsonb NOT NULL,
+    answers jsonb,
+    reply text,
+    conversation bytea,
+    asked_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    settled_at timestamp with time zone,
+    answered_by_id uuid,
+    answered_by_name text,
+    CONSTRAINT run_questions_pkey PRIMARY KEY (id),
+    CONSTRAINT run_questions_workspace_id_id_key UNIQUE (workspace_id, id),
+    CONSTRAINT run_questions_run_id_fkey FOREIGN KEY (workspace_id, run_id) REFERENCES runs(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT run_questions_message_id_fkey FOREIGN KEY (workspace_id, message_id) REFERENCES messages(workspace_id, id) ON DELETE SET NULL (message_id),
+    CONSTRAINT run_questions_state_check CHECK (state IN ('open', 'answered', 'withdrawn', 'expired')),
+    CONSTRAINT run_questions_questions_check CHECK (jsonb_typeof(questions) = 'array'),
+    CONSTRAINT run_questions_answered_check CHECK ((state = 'answered') = (answered_by_id IS NOT NULL) AND (state = 'answered') = (answers IS NOT NULL OR reply IS NOT NULL)),
+    CONSTRAINT run_questions_settled_check CHECK ((state = 'open') = (settled_at IS NULL))
+);
+
+CREATE UNIQUE INDEX run_questions_open_key ON run_questions USING btree (run_id) WHERE state = 'open';
+
+CREATE INDEX run_questions_expiry_idx ON run_questions USING btree (workspace_id, expires_at) WHERE state = 'open';
+
+CREATE INDEX run_questions_run_idx ON run_questions USING btree (workspace_id, run_id, asked_at);
+
+CREATE INDEX run_questions_message_idx ON run_questions USING btree (message_id) WHERE message_id IS NOT NULL;
+
+ALTER TABLE run_questions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY run_questions_workspace ON run_questions USING (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid) WITH CHECK (workspace_id = (current_setting('observebase.workspace_id'::text))::uuid);
+
+CREATE FUNCTION close_questions_of_ended_run() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE run_questions SET conversation = NULL,
+    state = CASE WHEN state = 'open' THEN 'withdrawn' ELSE state END,
+    settled_at = coalesce(settled_at, clock_timestamp())
+  WHERE workspace_id = NEW.workspace_id AND run_id = NEW.id AND (state = 'open' OR conversation IS NOT NULL);
+  RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER runs_close_questions AFTER UPDATE OF state ON runs FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state AND NEW.state IN ('succeeded', 'failed', 'canceled')) EXECUTE FUNCTION close_questions_of_ended_run();
+
+ALTER TABLE ONLY notifications
+    ADD CONSTRAINT notifications_question_id_fkey FOREIGN KEY (workspace_id, question_id) REFERENCES run_questions(workspace_id, id) ON DELETE CASCADE;
+
+CREATE INDEX notifications_question_idx ON notifications USING btree (question_id) WHERE question_id IS NOT NULL;
+
+CREATE FUNCTION drop_notifications_of_settled_question() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  DELETE FROM notifications WHERE workspace_id = NEW.workspace_id AND question_id = NEW.id AND state = 'waiting';
+  RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER run_questions_drop_notifications AFTER UPDATE OF state ON run_questions FOR EACH ROW WHEN (OLD.state = 'open' AND NEW.state <> 'open') EXECUTE FUNCTION drop_notifications_of_settled_question();
+
+ALTER TABLE ONLY runs
+    ADD CONSTRAINT runs_parent_id_fkey FOREIGN KEY (workspace_id, parent_id) REFERENCES runs(workspace_id, id) ON DELETE SET NULL (parent_id);
+
+CREATE INDEX runs_parent_idx ON runs USING btree (parent_id) WHERE (parent_id IS NOT NULL);
+
+CREATE FUNCTION run_in_private_thread(r runs) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$ SELECT r.thread_id IS NOT NULL AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = r.conversation_id AND c.visibility = 'private') $$;
 
 INSERT INTO instance DEFAULT VALUES;
 

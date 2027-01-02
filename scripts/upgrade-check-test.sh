@@ -114,7 +114,7 @@ expect "an answer that is gone fails" 1 "$wrote"$'\nupgrade-check: GET /observat
 expect "a refused key fails" 1 "$wrote"$'\nupgrade-check: the API key made before the upgrade does not work' env FAKE_REFUSED=api/v1/me PATH="$BIN:$PATH" bash "$REPO/scripts/upgrade-check.sh"
 expect "a new server that stops at start fails with its log, without the sign-in link" 1 "$wrote"$'\nopen http://127.0.0.1/login#setup=obs_[redacted]\nupgrade-check: the new server did not become ready' env FAKE_DEAD=new PATH="$BIN:$PATH" bash "$REPO/scripts/upgrade-check.sh"
 
-touch "$REPO/internal/db/migrations/00017_more.sql"
+touch "$REPO/internal/db/migrations/00048_more.sql"
 expect "a migration that did not apply fails" 1 "$wrote"$'\nupgrade-check: 1 migrations are applied and this checkout has 2' upgrade
 
 echo '{"a":[{"id":1,"x":null},{"id":2,"x":[1,2]}],"b":{"c":"text"}}' >"$TMP/before.json"

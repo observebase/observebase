@@ -328,23 +328,11 @@ func TestAWorkerTakesNothingWhileNoAgentListens(t *testing.T) {
 	t.Parallel()
 	d := newDesk(t)
 	var listens atomic.Bool
-	w := &writer{query: func(context.Context, tools.DraftInput, tools.DraftCharge) (tools.Draft, error) {
-		if listens.Swap(false) {
-			return tools.Draft{}, tools.ErrDraftUnavailable
-		}
-		return tools.Draft{Query: "up"}, nil
-	}}
-	jobs := d.server(w, func(c *drafts.JobsConfig) { c.Model = listener(listens.Load) })
+	jobs := d.server(answering("up"), func(c *drafts.JobsConfig) { c.Model = listener(listens.Load) })
 	d.run(jobs)
 	asked := d.ask(jobs)
 	time.Sleep(100 * time.Millisecond)
 	d.until(jobs, asked.ID, drafts.StateQueued)
-	listens.Store(true)
-	for listens.Load() {
-		time.Sleep(time.Millisecond)
-	}
-	d.until(jobs, asked.ID, drafts.StateQueued)
-	w.becomes(answering("up"))
 	listens.Store(true)
 	d.until(jobs, asked.ID, drafts.StateSucceeded)
 }

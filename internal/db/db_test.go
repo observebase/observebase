@@ -127,6 +127,9 @@ func TestADatabaseOfAPrivateVersionIsRefused(t *testing.T) {
 		if !errors.Is(err, db.ErrPrivateDatabase) || len(applied) != 0 {
 			t.Errorf("Migrate of a database at version %d = %v, %v; want ErrPrivateDatabase", version, applied, err)
 		}
+		if err := open(t, db.Config{URL: private.URL()}).CheckMigrations(t.Context()); !errors.Is(err, db.ErrPrivateDatabase) {
+			t.Errorf("CheckMigrations of a database at version %d = %v; want ErrPrivateDatabase", version, err)
+		}
 	}
 }
 

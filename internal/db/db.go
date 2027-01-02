@@ -244,6 +244,9 @@ func (d *DB) CheckMigrations(ctx context.Context) error {
 	if d.migrationsApplied.Load() {
 		return nil
 	}
+	if err := d.refusePrivateDatabase(ctx); err != nil {
+		return err
+	}
 	providers := []*goose.Provider{d.migrator}
 	for _, extra := range d.extras {
 		providers = append(providers, extra.provider)

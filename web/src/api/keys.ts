@@ -748,10 +748,6 @@ export const signalKeys = {
     ["signals", "suggestions", params] as const,
 }
 
-export const evidencePinKeys = {
-  chat: (chatId: string) => ["evidence-pins", chatId] as const,
-}
-
 export type ObjectCardKind =
   paths["/objects/{kind}/card"]["get"]["parameters"]["path"]["kind"]
 

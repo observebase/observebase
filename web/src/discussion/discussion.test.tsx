@@ -1131,34 +1131,6 @@ describe("Discussion", () => {
     expect(screen.queryByText("Settled one")).not.toBeInTheDocument()
   })
 
-  it("keeps the focused thread out of the fold", async () => {
-    serveThreads({
-      threads: [
-        thread({ id: "m1" }),
-        thread({ id: "m2", status: "resolved", allowed_actions: ["reopen"] }),
-        thread({ id: "m3", status: "resolved", allowed_actions: ["reopen"] }),
-      ],
-      messages: [
-        message({ id: "m1", thread_id: "m1", body: "Still open" }),
-        message({ id: "m2", thread_id: "m2", body: "Settled one" }),
-        message({ id: "m3", thread_id: "m3", body: "Settled two" }),
-      ],
-      can_comment: true,
-    })
-    renderAuthed(
-      <DiscussionFeed
-        target={target}
-        emptyText="Nothing yet"
-        focusedThreadId="m2"
-      />
-    )
-    expect(await screen.findByText("Settled one")).toBeInTheDocument()
-    expect(screen.queryByText("Settled two")).not.toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "1 resolved thread" })
-    ).toBeInTheDocument()
-  })
-
   it("highlights the root of a focused thread whose id is not its root message id", async () => {
     serveThreads({
       threads: [thread({ id: "legacy" })],

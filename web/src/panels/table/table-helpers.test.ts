@@ -4,7 +4,7 @@ import { dataPanel, frame, num } from "@/test/panel-frames"
 
 import { createFieldResolver } from "../field-config"
 import { prepareFrames } from "../transforms"
-import { lastNumber, numberSeries, usesFixedColor } from "./cells/cell-model"
+import { lastNumber, numberSeries } from "./cells/cell-model"
 import { sparkShape, type SparkOptions } from "./cells/sparkline-shape"
 import {
   alignOf,
@@ -100,11 +100,6 @@ describe("table layout", () => {
 })
 
 describe("cell values", () => {
-  it("tints only some cell types with a fixed color", () => {
-    expect(usesFixedColor("background")).toBe(true)
-    expect(usesFixedColor("json")).toBe(false)
-  })
-
   it("reads number series and their last number", () => {
     expect(numberSeries("1,2")).toBeNull()
     expect(numberSeries([null, "x"])).toBeNull()

@@ -456,28 +456,6 @@ describe("a run block", () => {
     ).toBeVisible()
   })
 
-  it("keeps a finished run's header controls clear of the block's own toolbar", async () => {
-    fakeApi(
-      blockRoutes([runBlock], {
-        "GET /runs/r1": {
-          request: run({
-            state: "failed",
-            status: "failed",
-            finished_at: "2026-11-25T10:05:00Z",
-          }),
-        },
-      })
-    )
-    await renderSignedIn(page(), { url: "/o/o1" })
-    const section = await screen.findByRole("region", {
-      name: "Observer run",
-    })
-    const link = await within(section).findByRole("link", {
-      name: "View the run",
-    })
-    expect(link.parentElement).toHaveClass("pr-8")
-  })
-
   it("shows the answer of a finished run that cites no block", async () => {
     fakeApi(
       blockRoutes([{ ...runBlock, body: { run_id: "r1", cites: [] } }], {

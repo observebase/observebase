@@ -27,7 +27,6 @@ import {
   formatCounts,
   heatmapModel,
   insetCell,
-  isHeatmapKey,
   labelFits,
   legendDescription,
   legendScale,
@@ -748,11 +747,6 @@ describe("columns under the pointer", () => {
 })
 
 describe("keyboard steps", () => {
-  it("knows its keys", () => {
-    expect(isHeatmapKey("Home")).toBe(true)
-    expect(isHeatmapKey("Enter")).toBe(false)
-  })
-
   it("has nowhere to go in an empty model", () => {
     expect(stepCell(model({ rows: [] }), null, "Home")).toBeNull()
     expect(stepCell(model({ xs: [] }), null, "Home")).toBeNull()

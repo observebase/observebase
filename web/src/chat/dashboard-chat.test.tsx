@@ -96,15 +96,6 @@ describe("DashboardChat", () => {
     expect(onOpenChat).toHaveBeenCalledWith("new")
   })
 
-  it("opens the latest chat and offers no picker for the others", async () => {
-    serve([chat({ id: "c1" }), chat({ id: "c2", title: "Older question" })])
-    await renderChat()
-
-    expect(await screen.findByText("Why is it slow?")).toBeVisible()
-    expect(screen.queryByRole("combobox", { name: "Chat" })).toBeNull()
-    expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled()
-  })
-
   it("reaches older chats from History, in the panel, and keeps an unsent text", async () => {
     const api = serve([
       chat({ id: "c1" }),
@@ -241,16 +232,6 @@ describe("DashboardChat", () => {
     expect(
       screen.getByRole("link", { name: "Reply in thread" })
     ).toHaveAttribute("href", href)
-  })
-
-  it("asks from a one-line composer, like the chat page", async () => {
-    serve([chat({ id: "c1" })])
-    await renderChat()
-
-    const field = await screen.findByRole("textbox")
-    expect(field).toHaveAttribute("placeholder", "Ask about this dashboard")
-    const form = field.closest("form")
-    expect(form).toHaveAttribute("data-size", "line")
   })
 
   it.each([

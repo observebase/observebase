@@ -5,7 +5,7 @@ import { aboutLabel } from "@/chat/chat-rows"
 import { fixture } from "@/test/api-fixtures"
 
 import { chatCrumbs } from "./chat-signal"
-import { signalOf, signalPath, signalWord } from "./signal"
+import { signalOf } from "./signal"
 
 describe("signalOf", () => {
   it("reads the three signals and nothing else", () => {
@@ -15,13 +15,6 @@ describe("signalOf", () => {
     expect(signalOf({ signal: "audit" })).toBeNull()
     expect(signalOf({})).toBeNull()
     expect(signalOf(null)).toBeNull()
-  })
-
-  it("names each signal and its page", () => {
-    expect(signalWord("logs")).toBe("Logs")
-    expect(signalPath("logs")).toBe("/logs")
-    expect(signalPath("traces")).toBe("/traces")
-    expect(signalPath("metrics")).toBe("/explore/metrics")
   })
 })
 

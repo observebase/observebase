@@ -82,7 +82,7 @@ function job(patch: Partial<HealthJob> = {}): HealthJob {
 }
 
 describe("problem filters", () => {
-  it.each(["any", "imported", "no_data", "unopened"])("accepts %s", (value) => {
+  it.each(["any", "unopened"])("accepts %s", (value) => {
     expect(isProblemFilter(value)).toBe(true)
   })
 

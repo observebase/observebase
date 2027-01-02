@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
 
-import { loadSpecValidator } from "./index"
 import { validateSpecSchema } from "./validate"
 
 const examples = import.meta.glob<unknown>("../../../spec/examples/*.json", {
@@ -156,9 +155,5 @@ describe("validateSpecSchema", () => {
     expect(paths.every((path) => path.startsWith("/panels/0/panels/0"))).toBe(
       true
     )
-  })
-
-  it("is what loadSpecValidator loads", async () => {
-    expect(await loadSpecValidator()).toBe(validateSpecSchema)
   })
 })

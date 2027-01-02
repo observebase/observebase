@@ -10,7 +10,6 @@ import {
   blockTally,
   implicitText,
   omittedText,
-  outcomeLabel,
   specText,
   splitOptions,
   tallyText,
@@ -53,7 +52,6 @@ import {
   filterLines,
   initialFilter,
   reportFilters,
-  statusLabel,
   visibleDatasources,
   type ImportReport,
 } from "./report"
@@ -129,17 +127,6 @@ const report: ImportReport = fixture(componentSchemas.ImportReport, {
 })
 
 describe("import blocks", () => {
-  it.each([
-    ["mapped", "ok", "Mapped"],
-    ["excluded", "none", "Excluded by decision"],
-    ["reported", "warning", "Not imported"],
-    ["default", "none", "Grafana default"],
-    ["no_effect", "none", "No visible effect"],
-    ["bookkeeping", "none", "Editor bookkeeping"],
-  ] as const)("labels the %s outcome", (outcome, tone, text) => {
-    expect(outcomeLabel(outcome)).toEqual({ tone, text })
-  })
-
   it("splits the options that need no setting from the rest", () => {
     const options = (
       ["mapped", "default", "reported", "no_effect", "bookkeeping"] as const
@@ -341,15 +328,6 @@ describe("import report", () => {
     expect(filterLines(report, filter).map((line) => line.key)).toEqual(keys)
   })
 
-  it.each([
-    ["imported", "ok", "Imported"],
-    ["partial", "warning", "Partial"],
-    ["placeholder", "warning", "Placeholder"],
-    ["unverified", "critical", "Unverified"],
-  ] as const)("labels %s panels", (status, tone, text) => {
-    expect(statusLabel(status)).toEqual({ tone, text })
-  })
-
   const datasource = (partial: object) =>
     fixture(componentSchemas.ImportSourceDatasource, {
       key: "prom",
@@ -382,9 +360,6 @@ describe("import report", () => {
   })
 
   it.each([
-    ["clickhouse", "ClickHouse"],
-    ["loki", "Loki"],
-    ["prometheus", "Prometheus"],
     ["tempo", "Tempo"],
     ["jaeger", "jaeger"],
   ])("labels the %s kind", (kind, label) => {

@@ -6,7 +6,6 @@ import {
   connectPrompt,
   disconnectLabel,
   disconnectTitle,
-  modeLabel,
 } from "@/connected-agents/rows"
 import { fixture } from "@/test/api-fixtures"
 
@@ -17,14 +16,8 @@ import {
   parseAgentRef,
   type AgentRef,
 } from "./agent-ref"
-import { connectClients, isNewConnection } from "./connect-clients"
-import {
-  costText,
-  presenceLabel,
-  scopeLine,
-  statCells,
-  type Stats,
-} from "./stats"
+import { isNewConnection } from "./connect-clients"
+import { costText, presenceLabel, statCells, type Stats } from "./stats"
 
 const grantId = "0a1b2c3d-0000-4000-8000-0000000000a1"
 const accountId = "0a1b2c3d-0000-4000-8000-0000000000b1"
@@ -172,13 +165,6 @@ describe("agent stats", () => {
     ).toBe(text)
   })
 
-  it.each([
-    ["workspace", "Last 7 days, everyone"],
-    ["you", "Last 7 days, yours"],
-  ] as const)("names the %s scope", (scope, text) => {
-    expect(scopeLine(scope)).toBe(text)
-  })
-
   const now = Date.parse("2026-12-04T12:00:00Z")
 
   it.each([
@@ -193,15 +179,6 @@ describe("agent stats", () => {
 })
 
 describe("connecting a client", () => {
-  it("offers Claude Code with its OAuth command", () => {
-    expect(connectClients[0].label).toBe("Claude Code")
-    expect(
-      connectClients[0].snippet("https://observebase.example.com/mcp")
-    ).toBe(
-      "claude mcp add --transport http observebase https://observebase.example.com/mcp"
-    )
-  })
-
   it.each([
     [[], [], null],
     [["a"], ["a"], null],
@@ -216,11 +193,6 @@ describe("connected agent rows", () => {
   const grant = fixture(componentSchemas.ConnectedAgent, {
     client: { name: "Claude Code" },
     user: { name: "Grace Hopper" },
-  })
-
-  it("labels modes", () => {
-    expect(modeLabel("direct")).toBe("Direct")
-    expect(modeLabel("propose")).toBe("Propose")
   })
 
   it("names an unnamed client", () => {

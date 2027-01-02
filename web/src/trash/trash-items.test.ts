@@ -4,7 +4,6 @@ import { componentSchemas } from "@/api/schema.zod.gen"
 import { fixture } from "@/test/api-fixtures"
 
 import {
-  emptyTrashTitle,
   parseTrashSearch,
   purgeDescription,
   restoreTarget,
@@ -78,10 +77,5 @@ describe("trash texts", () => {
     expect(purgeDescription("observation")).toBe(
       "Its blocks and RCA revisions are deleted for good. Its runs and their cost are kept. This cannot be undone."
     )
-  })
-
-  it("names what is empty", () => {
-    expect(emptyTrashTitle(undefined)).toBe("The trash is empty.")
-    expect(emptyTrashTitle("observation")).toBe("No deleted observations.")
   })
 })

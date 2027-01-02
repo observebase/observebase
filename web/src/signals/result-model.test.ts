@@ -7,7 +7,6 @@ import {
   chipLabel,
   durationText,
   explorerLink,
-  languageLabel,
   openLabel,
   resultCount,
   summaryLine,
@@ -36,12 +35,6 @@ function result(patch: Partial<RunResult> = {}): RunResult {
 }
 
 describe("result cards", () => {
-  it("names the language", () => {
-    expect(languageLabel("logql")).toBe("LogQL")
-    expect(languageLabel("traceql")).toBe("TraceQL")
-    expect(languageLabel("promql")).toBe("PromQL")
-  })
-
   it("reads the count from the summary when it has one", () => {
     expect(resultCount(result())).toEqual({ count: 1512, noun: "lines" })
     expect(

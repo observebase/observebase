@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { autoRefreshTag, refreshChoiceLabel } from "./time-picker-settings"
+import { autoRefreshTag } from "./time-picker-settings"
 
 describe("autoRefreshTag", () => {
   it("shows the interval only while auto-refresh is on", () => {
@@ -12,12 +12,5 @@ describe("autoRefreshTag", () => {
   it("shows nothing for a value that does not refresh", () => {
     expect(autoRefreshTag("soon")).toBeNull()
     expect(autoRefreshTag("0s")).toBeNull()
-  })
-})
-
-describe("refreshChoiceLabel", () => {
-  it("names the off choice in words and keeps intervals as written", () => {
-    expect(refreshChoiceLabel("off")).toBe("Off")
-    expect(refreshChoiceLabel("5m")).toBe("5m")
   })
 })

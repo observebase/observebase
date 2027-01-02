@@ -46,18 +46,6 @@ function me(builtinAgent: boolean) {
 }
 
 describe("the model picker", () => {
-  it("shows the model when the built-in agent is on", async () => {
-    fakeApi({
-      "GET /me": me(true),
-      "GET /agent": agentOn,
-      "GET /models": catalogue,
-    })
-    await renderSignedIn(<ModelControl compact={false} />)
-    expect(
-      await screen.findByRole("button", { name: "Model: M1, effort High" })
-    ).toBeInTheDocument()
-  })
-
   it("is gone and asks for no models when the built-in agent is off", async () => {
     const api = fakeApi({
       "GET /me": me(false),

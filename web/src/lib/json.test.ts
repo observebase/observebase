@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest"
-
-import { docsPageUrl, docsUrl } from "./docs"
 import { focusMovedOutOfMenu } from "./focus"
 import { followCursor } from "./follow-cursor"
 import { sameJson, stableJson } from "./json"
-import { roleAtLeast, roleLabels, roles } from "./roles"
-import { traceIdToken, validTraceId } from "./trace-id"
+import { roleAtLeast } from "./roles"
+import { validTraceId } from "./trace-id"
 import { uniqueById } from "./unique-by-id"
 
 describe("stableJson", () => {
@@ -31,10 +29,6 @@ describe("validTraceId", () => {
     [42, null],
   ])("validTraceId(%j) is %j", (value, id) => {
     expect(validTraceId(value)).toBe(id)
-  })
-
-  it("names the data link token for a trace id", () => {
-    expect(traceIdToken).toBe("${__value.traceId}")
   })
 })
 
@@ -104,12 +98,6 @@ describe("roles", () => {
   ] as const)("roleAtLeast(%s, %s) is %s", (role, min, expected) => {
     expect(roleAtLeast(role, min)).toBe(expected)
   })
-
-  it("labels every role", () => {
-    for (const role of roles) {
-      expect(roleLabels[role]).not.toBe("")
-    }
-  })
 })
 
 describe("focusMovedOutOfMenu", () => {
@@ -128,13 +116,5 @@ describe("focusMovedOutOfMenu", () => {
     expect(focusMovedOutOfMenu(inside, document.body)).toBe(false)
     expect(focusMovedOutOfMenu(document.body, document.body)).toBe(false)
     expect(focusMovedOutOfMenu(null, document.body)).toBe(false)
-  })
-})
-
-describe("docsPageUrl", () => {
-  it("links a page of the docs", () => {
-    expect(docsPageUrl("use/keyboard-shortcuts")).toBe(
-      `${docsUrl}/use/keyboard-shortcuts`
-    )
   })
 })

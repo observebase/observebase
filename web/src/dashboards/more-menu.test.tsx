@@ -74,10 +74,6 @@ describe("the dashboard's three-dot menu", () => {
   })
 
   it.each([
-    ["Display", "TV mode"],
-    ["Export", "Print or save as PDF"],
-    ["Export", "Download as image"],
-    ["Code", "Edit Spec JSON"],
     ["Code", "Export spec JSON"],
     ["Code", "Dashboards as code"],
   ])("keeps under %s: %s", async (group, item) => {

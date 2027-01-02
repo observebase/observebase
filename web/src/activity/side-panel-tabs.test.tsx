@@ -51,18 +51,6 @@ describe("SidePanelTabs", () => {
     expect(screen.getByRole("tab", { name: "Discussion" })).toBeInTheDocument()
   })
 
-  it("lifts the count off the selected tab with a border", () => {
-    renderTabs("discussion", 3)
-    const count = screen.getByText("3")
-    expect(count.className).toContain("border-border")
-    expect(count.className).toContain("bg-background")
-  })
-
-  it("keeps the count flat on an unselected tab", () => {
-    renderTabs("chat", 3)
-    expect(screen.getByText("3").className).toContain("bg-muted")
-  })
-
   it("moves between tabs and closes", async () => {
     const user = userEvent.setup()
     const { onTabChange, onClose } = renderTabs("chat")

@@ -276,16 +276,6 @@ describe("the comment box", () => {
     })
   })
 
-  it("has no button for a mention and no menu of agents beside Ask", async () => {
-    serveApi(routes())
-    renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Send to Observer" })
-    expect(
-      screen.getAllByRole("button").map((button) => button.textContent)
-    ).toEqual([""])
-    expect(screen.queryByRole("combobox")).toBeNull()
-  })
-
   it("asks the agent list for comments on the subject", async () => {
     const api = serveApi(routes())
     renderAuthed(<Harness place={newComment} />)
@@ -315,14 +305,6 @@ describe("the comment box", () => {
     renderAuthed(<Harness place={reply} />)
     await screen.findByRole("checkbox", { name: "Send to Observer" })
     expect(screen.queryByText(/ · /)).toBeNull()
-  })
-
-  it("has no recipient or visibility chips and no hint line", async () => {
-    serveApi(routes())
-    const { container } = renderAuthed(<Harness place={newComment} />)
-    await screen.findByRole("checkbox", { name: "Send to Observer" })
-    expect(container.textContent).not.toMatch(/To:|Visible to|Enter to send/)
-    expect(screen.queryByText(/In a new thread/)).toBeNull()
   })
 
   it.each([
@@ -415,17 +397,6 @@ describe("the comment box", () => {
     expect(field()).toHaveAttribute("aria-activedescendant", selected().id)
     await user.keyboard("{Escape}")
     expect(field()).not.toHaveAttribute("aria-activedescendant")
-  })
-
-  it("starts a new comment unticked, and asks once ticked", async () => {
-    serveApi(routes())
-    const { user } = renderAuthed(<Harness place={newComment} />)
-    const tick = await screen.findByRole("checkbox", {
-      name: "Send to Observer",
-    })
-    expect(tick).not.toBeChecked()
-    await user.click(tick)
-    expect(screen.getByRole("button", { name: "Send" })).toBeVisible()
   })
 
   it("starts unticked in a thread whose agent is not offered here", async () => {

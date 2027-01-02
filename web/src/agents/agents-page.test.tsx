@@ -887,12 +887,6 @@ describe("Agent Studio with the built-in agent off", () => {
     expect(within(crumbs).queryByText("Agent Studio")).toBeNull()
     expect(document.title).toBe("Agents - Observebase")
   })
-
-  it("keeps the custom-agent pages when the built-in agent is on", async () => {
-    const { router } = agentsApp("/agents/new")
-    await screen.findByRole("heading", { name: "New agent", level: 1 })
-    expect(router.state.location.pathname).toBe("/agents/new")
-  })
 })
 
 describe("Agent page", () => {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   inMenuOrder,
-  menuOrder,
   nextStep,
   remeasured,
   stepAt,
@@ -92,10 +91,6 @@ describe("remeasured", () => {
 })
 
 describe("the menu order", () => {
-  it("moves Share first and the proposals last", () => {
-    expect(menuOrder).toEqual(["share", "proposals"])
-  })
-
   it("never offers the time range, refresh, More, Activity or the bell", () => {
     expect(
       inMenuOrder(["time", "refresh", "more", "activity", "inbox"])

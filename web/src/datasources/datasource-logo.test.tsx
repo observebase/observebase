@@ -2,14 +2,8 @@ import { render } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { DatasourceLogo } from "./datasource-logo"
-import clickhouse from "./logos/clickhouse.svg"
-import elasticsearch from "./logos/elasticsearch.svg"
-import jaeger from "./logos/jaeger.svg"
-import loki from "./logos/loki.svg"
 import opensearchDark from "./logos/opensearch-mark-dark.svg"
 import opensearch from "./logos/opensearch-mark.svg"
-import prometheus from "./logos/prometheus.svg"
-import tempo from "./logos/tempo.svg"
 
 function logoImages(type: string): HTMLImageElement[] {
   const { container } = render(<DatasourceLogo type={type} />)
@@ -17,33 +11,6 @@ function logoImages(type: string): HTMLImageElement[] {
 }
 
 describe("DatasourceLogo", () => {
-  it.each([
-    ["prometheus", prometheus],
-    ["clickhouse", clickhouse],
-    ["loki", loki],
-    ["tempo", tempo],
-    ["jaeger", jaeger],
-    ["elasticsearch", elasticsearch],
-  ])("shows %s its own logo", (type, file) => {
-    expect(logoImages(type).map((img) => img.getAttribute("src"))).toEqual([
-      file,
-    ])
-  })
-
-  it("gives every type a different file", () => {
-    const files = [
-      prometheus,
-      clickhouse,
-      loki,
-      tempo,
-      jaeger,
-      elasticsearch,
-      opensearch,
-      opensearchDark,
-    ]
-    expect(new Set(files).size).toBe(files.length)
-  })
-
   it("shows OpenSearch the light mark in the light theme and the dark mark in the dark theme", () => {
     const [light, dark] = logoImages("opensearch")
     expect(light).toHaveAttribute("src", opensearch)

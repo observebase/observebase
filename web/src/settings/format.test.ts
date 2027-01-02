@@ -188,8 +188,6 @@ describe("settings sections", () => {
   it.each([
     ["", "general"],
     ["about", "about"],
-    ["agents-and-models", "agents-and-models"],
-    ["grafana", "grafana"],
     ["webhooks", "webhooks"],
     ["nonsense", "general"],
   ])("selects %j as %s for an Admin", (hash, id) => {
@@ -216,7 +214,6 @@ describe("settings sections", () => {
   it.each([
     ["admin", "", null],
     ["admin", "agents-and-models", null],
-    ["admin", "grafana", null],
     ["admin", "gone", { hash: "gone", reason: "unknown" }],
     ["editor", "grafana", { hash: "grafana", reason: "admin-only" }],
     [

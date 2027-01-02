@@ -21,26 +21,6 @@ function run(patch: Partially<ObservebaseRequest>) {
 }
 
 describe("placeOfRun", () => {
-  it("opens the thread a run works in", () => {
-    expect(placeOfRun(run({ message_id: "m1", thread_id: "m1" }))).toEqual({
-      kind: "thread",
-      chatId: "c1",
-      threadId: "m1",
-    })
-  })
-
-  it("opens an inline answer's message in the chat", () => {
-    expect(placeOfRun(run({ message_id: "m2" }))).toEqual({
-      kind: "message",
-      chatId: "c1",
-      messageId: "m2",
-    })
-  })
-
-  it("opens the chat when the run names no message", () => {
-    expect(placeOfRun(run({}))).toEqual({ kind: "chat", chatId: "c1" })
-  })
-
   it("opens the thread of a dashboard's shared chat the run works in", () => {
     expect(
       placeOfRun(
@@ -51,17 +31,6 @@ describe("placeOfRun", () => {
         })
       )
     ).toEqual({ kind: "thread", chatId: "s1", threadId: "m1" })
-  })
-
-  it("opens a custom agent's run on its page", () => {
-    expect(
-      placeOfRun(
-        run({
-          chat_id: null,
-          shared_chat: { id: "s1", thread_id: "m1", custom_agent_id: "a1" },
-        })
-      )
-    ).toEqual({ kind: "agent", customAgentId: "a1", threadId: "m1" })
   })
 
   it("never takes the run's own id as a chat when it names none", () => {

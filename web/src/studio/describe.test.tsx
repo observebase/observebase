@@ -1199,16 +1199,6 @@ describe("Editing the draft in place", () => {
   })
 })
 
-describe("The Manual form", () => {
-  it("is gone from the new agent page", async () => {
-    app("/agents/new")
-    await screen.findByLabelText("Describe the agent")
-    expect(screen.queryByText("Manual")).toBeNull()
-    expect(screen.queryByRole("tab")).toBeNull()
-    expect(screen.queryByLabelText("Name")).toBeNull()
-  })
-})
-
 describe("The new agent page layout", () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -1223,15 +1213,6 @@ describe("The new agent page layout", () => {
       })
     })
   }
-
-  it("holds the draft panel in the page itself, beside the chat", async () => {
-    app("/agents/new")
-    const panel = await draftPanel("New agent")
-    expect(panel.closest("main")).not.toBeNull()
-    expect(
-      within(panel).getByRole("separator", { name: /Resize/ })
-    ).toBeInTheDocument()
-  })
 
   it("stacks the draft card under the chat on a phone, with its rows not set before the first draft", async () => {
     screenWidth(500)

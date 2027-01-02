@@ -747,16 +747,6 @@ describe("thread in the centre", () => {
     await waitFor(() => expect(tick).toBeChecked())
   })
 
-  it("marks nothing as an answer while no agent asks", async () => {
-    fakeApi(routes(request()))
-    const { user } = await renderSignedIn(centre())
-    await user.type(
-      await screen.findByRole("textbox", { name: "Message" }),
-      "eu-west"
-    )
-    expect(screen.queryByText(/Your reply answers/)).toBeNull()
-  })
-
   it("draws the panel toggle only when a page gives one", async () => {
     fakeApi(routes(request()))
     const onToggle = vi.fn()

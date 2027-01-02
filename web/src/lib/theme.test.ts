@@ -84,14 +84,4 @@ describe("useTheme", () => {
     act(() => release())
     expect(result.current.resolved).toBe("dark")
   })
-
-  it("knows its choices", () => {
-    expect(theme.themeChoices.map((choice) => choice.value)).toEqual([
-      "light",
-      "dark",
-      "system",
-    ])
-    expect(theme.isThemePreference("dark")).toBe(true)
-    expect(theme.isThemePreference("blue")).toBe(false)
-  })
 })

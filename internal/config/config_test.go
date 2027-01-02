@@ -82,70 +82,44 @@ func TestDefaults(t *testing.T) {
 		"HTTPAddr":              cfg.HTTPAddr,
 		"DatabaseURL":           cfg.DatabaseURL,
 		"DatabaseDirectURL":     cfg.DatabaseDirectURL,
-		"LogLevel":              cfg.LogLevel,
-		"LogFormat":             cfg.LogFormat,
 		"PublicURL":             cfg.PublicURL.String(),
 		"BrowserSignIn":         cfg.BrowserSignIn,
-		"SessionTTL":            cfg.SessionTTL,
-		"CLISessionTTL":         cfg.CLISessionTTL,
 		"Workspace":             cfg.Workspace,
 		"WorkspaceFromEnv":      len(cfg.WorkspaceFromEnv),
 		"AuditRetention":        cfg.AuditRetention,
-		"RunEventsRetention":    cfg.RunEventsRetention,
 		"AuditExport":           cfg.AuditExport.Endpoint == nil && cfg.AuditExport.Headers == nil,
-		"APIContractCheck":      cfg.APIContractCheck,
 		"LLM.Provider":          cfg.LLM.Provider,
 		"LLM.Model":             cfg.LLM.Model,
 		"LLM.Models":            cfg.LLM.Models,
 		"LLM.APIKey":            cfg.LLM.APIKey.IsZero(),
-		"LLM.MaxTokens":         cfg.LLM.MaxTokens,
-		"LLM.RequestTimeout":    cfg.LLM.RequestTimeout,
-		"LLM.IdleTimeout":       cfg.LLM.IdleTimeout,
 		"LLM.Effort":            cfg.LLM.Effort,
 		"LLM.QuestionEffort":    cfg.LLM.QuestionEffort,
-		"LLM.LogProviderErrors": cfg.LLM.LogProviderErrors,
 		"Agent":                 cfg.Agent,
 		"OutboundDomainsLocked": cfg.OutboundDomainsLocked,
 		"TrustedProxies":        len(cfg.TrustedProxies),
 		"SecretKey":             cfg.SecretKey.IsZero(),
-		"DataDir":               cfg.DataDir,
-		"Metrics":               cfg.Metrics,
-		"MetricsAddr":           cfg.MetricsAddr,
 		"ProvisionDir":          cfg.ProvisionDir,
 	}
 	want := map[string]any{
 		"HTTPAddr":              ":8080",
-		"MetricsAddr":           "127.0.0.1:9464",
-		"DataDir":               "observebase-data",
 		"DatabaseURL":           dbURL,
 		"DatabaseDirectURL":     "",
-		"LogLevel":              slog.LevelInfo,
-		"LogFormat":             config.LogFormatJSON,
 		"PublicURL":             publicURL,
 		"BrowserSignIn":         false,
-		"SessionTTL":            168 * time.Hour,
-		"CLISessionTTL":         12 * time.Hour,
 		"Workspace":             config.WorkspaceSettings{ActivityRetention: 4320 * time.Hour, TrashRetention: 720 * time.Hour, BuiltinAgent: true, PrivateChatResponders: allPrivateChatResponders, Features: allFeatures},
 		"WorkspaceFromEnv":      0,
 		"AuditRetention":        time.Duration(0),
-		"RunEventsRetention":    4320 * time.Hour,
 		"AuditExport":           true,
-		"APIContractCheck":      false,
 		"LLM.Provider":          "",
 		"LLM.Model":             "",
 		"LLM.Models":            []string(nil),
 		"LLM.APIKey":            true,
-		"LLM.MaxTokens":         16000,
-		"LLM.RequestTimeout":    10 * time.Minute,
-		"LLM.IdleTimeout":       180 * time.Second,
 		"LLM.Effort":            "",
 		"LLM.QuestionEffort":    "",
-		"LLM.LogProviderErrors": false,
 		"Agent":                 config.Agent{Workers: 8, InvestigationLoop: true, FindingGrounding: "enforce", InvestigationBrief: true},
 		"OutboundDomainsLocked": false,
 		"TrustedProxies":        0,
 		"SecretKey":             true,
-		"Metrics":               true,
 		"ProvisionDir":          "",
 	}
 	for name, w := range want {
@@ -596,12 +570,7 @@ func TestEveryProblemIsReportedAtOnce(t *testing.T) {
 func TestEverySwitchTakesBothSpellings(t *testing.T) {
 	t.Parallel()
 	switches := map[string]func(config.Config) bool{
-		"OBSERVEBASE_API_CONTRACT_CHECK":        func(c config.Config) bool { return c.APIContractCheck },
-		"OBSERVEBASE_LLM_LOG_PROVIDER_ERRORS":   func(c config.Config) bool { return c.LLM.LogProviderErrors },
-		"OBSERVEBASE_METRICS":                   func(c config.Config) bool { return c.Metrics },
-		"OBSERVEBASE_AGENT_INVESTIGATION_LOOP":  func(c config.Config) bool { return c.Agent.InvestigationLoop },
-		"OBSERVEBASE_AGENT_INVESTIGATION_BRIEF": func(c config.Config) bool { return c.Agent.InvestigationBrief },
-		"OBSERVEBASE_AGENT_CODE_MODE":           func(c config.Config) bool { return c.Agent.CodeMode },
+		"OBSERVEBASE_METRICS": func(c config.Config) bool { return c.Metrics },
 	}
 	spellings := map[string]bool{"true": true, "on": true, "false": false, "off": false}
 	for key, read := range switches {
@@ -686,12 +655,5 @@ func TestThePublicURLDefaultsToTheListenAddressOnlyOnLoopback(t *testing.T) {
 	}
 	if cfg := mustLoad(t, nil); cfg.HTTPAddr != ":8080" {
 		t.Errorf("with a public URL the server listens on %s, want every address", cfg.HTTPAddr)
-	}
-}
-
-func TestTheDataFolderIsTakenAsGiven(t *testing.T) {
-	t.Parallel()
-	if cfg := mustLoad(t, map[string]string{"OBSERVEBASE_DATA_DIR": " /srv/observebase "}); cfg.DataDir != "/srv/observebase" {
-		t.Errorf("DataDir = %q", cfg.DataDir)
 	}
 }

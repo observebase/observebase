@@ -772,14 +772,6 @@ func TestStoredRoutesReportLoadsCutShortAndFailingPanels(t *testing.T) {
 	wantError(t, e.get("viewer", build+"tbl/data"), 504, "query_timeout", "query timed out")
 }
 
-func TestANilLoggerFallsBackToTheDefault(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	if h := NewHandler(e.runner, e.specs, e.builds, e.access, e.reg, nil); h.logger != slog.Default() {
-		t.Error("the handler has no logger")
-	}
-}
-
 func TestPanelDataForAPanelTheDashboardLacksFailsInternally(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

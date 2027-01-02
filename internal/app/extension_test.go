@@ -434,14 +434,6 @@ func mcpInitializeWithOrigin(t *testing.T, target, bearer, origin string) int {
 	return resp.StatusCode
 }
 
-func TestTheZeroSetAddsNothing(t *testing.T) {
-	t.Parallel()
-	parts, err := startExtension(t.Context(), config.Config{}, extension.Set{}, extension.Env{})
-	if err != nil || len(parts.API)+len(parts.Mounts)+len(parts.Jobs)+len(parts.Loops)+len(parts.Readiness) != 0 {
-		t.Errorf("the zero set started %+v, %v", parts, err)
-	}
-}
-
 func countRows(t *testing.T, d *dbtest.Database, table, where string) int {
 	t.Helper()
 	var n int

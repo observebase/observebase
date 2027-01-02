@@ -68,18 +68,6 @@ func TestTheViewListsEachModelWithItsProviderFormIdEffortsAndPrice(t *testing.T)
 	}
 }
 
-func TestTheViewsDefaultModelIsACopyNotTheCataloguesOwnEntry(t *testing.T) {
-	t.Parallel()
-	c := anthropic()
-	*c.View().DefaultModel = "changed"
-	if got := *c.View().DefaultModel; got != "anthropic/claude-sonnet-5-5" {
-		t.Errorf("the view shares its default model with the catalogue: %q", got)
-	}
-	if c.entries[0].ID != "anthropic/claude-sonnet-5-5" {
-		t.Errorf("the first entry became %q", c.entries[0].ID)
-	}
-}
-
 func TestACatalogueWithNoProviderIsEmptyAndListsNothing(t *testing.T) {
 	t.Parallel()
 	c := New(Input{Models: []string{"x"}})

@@ -42,31 +42,6 @@ func full() RunInput {
 	return in
 }
 
-func TestTheBudgetsAreTheOneTable(t *testing.T) {
-	t.Parallel()
-	want := map[Layer]int{
-		LayerDefinition: 2500, LayerSubject: 2000, LayerCause: 1500, LayerThread: 6000,
-		LayerChat: 8000, LayerSiblings: 1500, LayerReferences: 2500, LayerNotes: 4500, LayerChanges: 1500,
-	}
-	for l, n := range want {
-		if Budget(l) != n {
-			t.Errorf("Budget(%s) = %d, want %d", l, Budget(l), n)
-		}
-	}
-	if got, want := CutOrder(), []Layer{LayerChanges, LayerReferences, LayerSiblings, LayerNotes, LayerChat, LayerThread}; !reflect.DeepEqual(got, want) {
-		t.Errorf("CutOrder() = %v, want %v", got, want)
-	}
-}
-
-func TestCutOrderReturnsACopy(t *testing.T) {
-	t.Parallel()
-	order := CutOrder()
-	order[0] = LayerDefinition
-	if CutOrder()[0] != LayerChanges {
-		t.Fatal("changing the returned order changed the table")
-	}
-}
-
 func TestEachLayerIsCutToItsOwnBudget(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

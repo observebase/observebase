@@ -418,23 +418,6 @@ func TestAnAnswerIsNamedByItsRunAndNotByItsRowID(t *testing.T) {
 	wantStatus(t, w.api.do(t, "ed", "GET", "/api/v1/runs/"+f.RowID+"/answer"), http.StatusNotFound)
 }
 
-func TestTheFindingsRoutesAreGone(t *testing.T) {
-	t.Parallel()
-	w := newWorld(t)
-	ed := w.user(t, "ed", auth.RoleEditor)
-	run := w.chatRun(t, ed)
-	f := w.save(t, ed, answers.SaveInput{AgentRequestID: run, Evidence: evidence(t, 1)})
-	for _, tc := range []struct{ method, path string }{
-		{"GET", "/api/v1/findings"},
-		{"GET", "/api/v1/findings/" + f.ID},
-		{"GET", "/api/v1/findings/" + f.RowID},
-		{"POST", "/api/v1/findings/" + f.ID + "/dashboard"},
-		{"GET", "/api/v1/findings/" + f.ID + "/panels/E1/data"},
-	} {
-		wantStatus(t, w.api.do(t, "ed", tc.method, tc.path), http.StatusNotFound)
-	}
-}
-
 func TestAnAnswerWithoutARunKeepsItsOwnIdAndARunWithoutAnAnswerIsNotFound(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

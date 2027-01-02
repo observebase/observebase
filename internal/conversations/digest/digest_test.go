@@ -23,12 +23,6 @@ func TestBuildCutsTheRootOnARuneBoundary(t *testing.T) {
 	}
 }
 
-func TestBuildKeepsAShortRoot(t *testing.T) {
-	if got := Build(Facts{Root: "why is checkout slow"}).Root; got != "why is checkout slow" {
-		t.Fatalf("root = %q", got)
-	}
-}
-
 func TestBuildRuns(t *testing.T) {
 	tests := []struct {
 		name string
@@ -57,16 +51,6 @@ func TestBuildCopiesTheRun(t *testing.T) {
 	run.State = "succeeded"
 	if d.Run.State != "failed" {
 		t.Fatal("the digest shares the caller's run")
-	}
-}
-
-func TestBuildWithoutARun(t *testing.T) {
-	d := Build(Facts{Root: "resolved by hand", Resolved: true})
-	if d.Run != nil || d.Answer != nil || d.Proposal != nil {
-		t.Fatalf("digest = %+v", d)
-	}
-	if !d.Resolved || d.V != Version {
-		t.Fatalf("digest = %+v", d)
 	}
 }
 

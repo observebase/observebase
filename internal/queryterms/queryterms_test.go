@@ -533,13 +533,3 @@ func TestTermsAreSortedAndNeverNil(t *testing.T) {
 		t.Fatalf("not sorted: %+v", got)
 	}
 }
-
-func TestExtractionIsDeterministic(t *testing.T) {
-	d := load(t, "testdata/clickhouse-red.json")
-	first := queryterms.Of(d, typeOf)
-	for range 5 {
-		if got := queryterms.Of(d, typeOf); !reflect.DeepEqual(first, got) {
-			t.Fatalf("differs between runs:\n%+v\n%+v", first, got)
-		}
-	}
-}

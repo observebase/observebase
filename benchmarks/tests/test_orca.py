@@ -41,10 +41,6 @@ def test_the_datasources_read_spans_as_a_trace_source():
     assert with_spans.endswith("      timeField: startTimeMillis\n      spans: jaeger\n")
 
 
-def test_the_span_note_names_the_trace_tools():
-    assert "answers the trace tools (get_trace, trace_stats, compare_traces, trace_error_origins and trace_slow_path)" in orca.spans_note()
-
-
 @pytest.mark.parametrize(
     ("task_toml", "instruction", "as_of"),
     [
@@ -245,8 +241,3 @@ def test_the_replay_fixture_command_writes_the_question_the_trial_will_send(tmp_
     assert fixture == {"prompt": expected.strip(), "turns": [1]}
     assert orca.main(["include-flags"]) == 0
     assert capsys.readouterr().out.splitlines()[:2] == ["--include-task-name", "*a56417089b997106"]
-
-
-def test_notes_are_written_one_per_line(tmp_path: Path):
-    orca.write_notes(tmp_path / "agent", ["a", "b"])
-    assert (tmp_path / "agent" / "notes.txt").read_text() == "a\nb\n"

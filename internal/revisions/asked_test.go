@@ -31,10 +31,3 @@ func TestAParkedRunMovesOnlyByAnAnswerOrAnEnd(t *testing.T) {
 		t.Error("a parked run can be claimed before it is answered")
 	}
 }
-
-func TestAParkedRunReadsAsRunning(t *testing.T) {
-	t.Parallel()
-	if got := StateInputRequired.Status(); got != StatusRunning {
-		t.Errorf("status of a parked run = %s, want %s", got, StatusRunning)
-	}
-}

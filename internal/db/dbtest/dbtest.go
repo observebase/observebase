@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	image        = "postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1"
+	image        = "postgres:19.0-alpine3.24@sha256:aa5f1dbf672ed8bedc75f350272ce9614808adb0891aeed17ddcc7178b210cb4"
 	adminDB      = "postgres"
 	templateDB   = "observebase_template"
 	setupTimeout = 2 * time.Minute

@@ -30,6 +30,8 @@ Measured on an 8 CPU, 22 GB Linux host, with the shop running for a few minutes:
   The stores and the server extend their definitions in `deploy/compose/compose.yaml`, so their images, versions and settings have one home.
 - `otelcol/config.yaml` is loaded last by upstream's collector, in the place upstream calls the extras layer, and adds the exporters.
   `otelcol/config.search.yaml` adds the Elasticsearch and OpenSearch exporters when the stack starts with `--search`.
+- The volume of the shop's own database has the major version of Postgres in its name, because Postgres can't start on the data of another major version.
+  Rename it when that version changes, and the shop starts with a new database.
 - `compose.build.yaml` builds the server from this checkout; `compose.search.yaml` wires the collector to the search stores.
 - `compose.code.yaml` is the code layer, started by `up --code`: it builds `tools/codeserver` and serves `.upstream/src` read-only to the server at `codeserver.demo.internal`, a name with a dot because an MCP source must be a domain name on the outbound allowlist, which the layer fixes to that name.
   `mcp-sources.yaml` provisions it as `shop-code` with `allowPrivate: true`, the file-only switch for a plain `http` address on the compose network.
@@ -38,4 +40,4 @@ Measured on an 8 CPU, 22 GB Linux host, with the shop running for a few minutes:
 - `.state/` holds the service-account key and the flag file the make target edits, and Git ignores it.
 
 Nothing is forked.
-Differences from upstream: Jaeger 2.23.0 for the Jaeger datasource, 64 MB of memory for `checkout` and `product-catalog`, 150 MB for `flagd`, and no Grafana, OpenSearch, OpAMP server or upstream Prometheus.
+Differences from upstream: 64 MB of memory for `checkout` and `product-catalog`, 150 MB for `flagd`, and no Grafana, OpenSearch, OpAMP server or upstream Prometheus.

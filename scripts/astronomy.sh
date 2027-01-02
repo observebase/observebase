@@ -116,6 +116,18 @@ fetch_upstream() {
     die "the upstream checkout is not at $UPSTREAM_COMMIT"
 }
 
+add_missing_flags() {
+  local upstream="$UPSTREAM_DIR/src/flagd/demo.flagd.json" updated
+  if jq -es '(.[1].flags | keys) - (.[0].flags | keys) == []' "$FLAGS_FILE" "$upstream" >/dev/null; then return; fi
+  updated="$(mktemp "$FLAGS_FILE.XXXXXX")"
+  if ! jq -s '.[0].flags = .[1].flags + .[0].flags | .[0]' "$FLAGS_FILE" "$upstream" >"$updated"; then
+    rm -f "$updated"
+    die "could not add the new flags of the upstream release to $FLAGS_FILE"
+  fi
+  chmod "$FLAGS_FILE_MODE" "$updated"
+  mv "$updated" "$FLAGS_FILE"
+}
+
 has_valid_key() {
   [[ "$(cat "$KEY_FILE")" =~ ^obk_[A-Za-z0-9_-]{43}$ ]]
 }
@@ -140,6 +152,7 @@ prepare_state() {
     cp "$UPSTREAM_DIR/src/flagd/demo.flagd.json" "$FLAGS_FILE"
     chmod "$FLAGS_FILE_MODE" "$FLAGS_FILE"
   fi
+  add_missing_flags
 }
 
 compose() {

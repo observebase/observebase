@@ -289,6 +289,12 @@ expect "flag sets a flag on by default" 0 'adFailure is now on; flagd reloads th
 expect "flag sets a named variant" 0 'cartFailure is now half; flagd reloads the file within a few seconds' astronomy -- flag cartFailure half
 expect "the flag file holds the new variants" 0 'on half' jq -r '[.flags[].defaultVariant] | join(" ")' "$STATE/flagd/demo.flagd.json"
 if [[ "$(mode "$STATE/flagd/demo.flagd.json")" == 644 && -z "$(find "$STATE/flagd" -name 'demo.flagd.json.*')" ]]; then pass; else fail "the flag file stays world-readable and no temporary file is left"; fi
+jq 'del(.flags.cartFailure)' "$STATE/flagd/demo.flagd.json" >"$TMP/older.json"
+cp "$TMP/older.json" "$STATE/flagd/demo.flagd.json"
+astronomy -- prepare >/dev/null
+expect "prepare adds the new flags of a release and keeps the ones that were set" 0 'adFailure=on cartFailure=off' \
+  jq -r '[.flags | to_entries[] | "\(.key)=\(.value.defaultVariant)"] | sort | join(" ")' "$STATE/flagd/demo.flagd.json"
+if [[ "$(mode "$STATE/flagd/demo.flagd.json")" == 644 && -z "$(find "$STATE/flagd" -name 'demo.flagd.json.*')" ]]; then pass; else fail "the flag file with the new flags stays world-readable and no temporary file is left"; fi
 expect "an unknown flag is refused" 1 "astronomy: no flag named nope; run 'flag' to list them" astronomy -- flag nope
 expect "an unknown variant names the variants" 1 'astronomy: cartFailure has no variant full; it has half, off, on' astronomy -- flag cartFailure full
 expect "flag-reset restores the upstream flags" 0 'every flag is back to the upstream release; flagd reloads the file within a few seconds' astronomy -- flag-reset

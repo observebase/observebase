@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	FirstPrivateVersion = firstPrivateVersion
-	LastPrivateVersion  = lastPrivateVersion
+	FirstFoldedVersion = firstFoldedVersion
+	LastFoldedVersion  = lastFoldedVersion
 )
 
 func ScopedPool(d *DB) dbsqlc.DBTX {

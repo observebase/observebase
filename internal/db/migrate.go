@@ -26,8 +26,8 @@ const (
 )
 
 const (
-	firstPrivateVersion int64 = 2
-	lastPrivateVersion  int64 = 16
+	firstFoldedVersion int64 = 2
+	lastFoldedVersion  int64 = 47
 )
 
 var (
@@ -124,8 +124,11 @@ func (d *DB) refusePrivateDatabase(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("read the migration history: %w", err)
 	}
+	if applied[lastFoldedVersion] {
+		return nil
+	}
 	for version := range applied {
-		if version >= firstPrivateVersion && version <= lastPrivateVersion {
+		if version >= firstFoldedVersion && version < lastFoldedVersion {
 			return ErrPrivateDatabase
 		}
 	}

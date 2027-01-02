@@ -116,7 +116,7 @@ func TestMigrationsApplyFromAnEmptyDatabaseInOrderAndOnlyOnce(t *testing.T) {
 
 func TestADatabaseOfAPrivateVersionIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, version := range []int64{2, 16} {
+	for _, version := range []int64{2, 16, 46} {
 		private := dbtest.NewUnmigrated(t)
 		d := open(t, db.Config{URL: private.URL()})
 		if _, err := d.Migrate(t.Context()); err != nil {
@@ -130,11 +130,27 @@ func TestADatabaseOfAPrivateVersionIsRefused(t *testing.T) {
 	}
 }
 
-func TestNoMigrationTakesANumberOfAPrivateVersion(t *testing.T) {
+func TestADatabaseThatAppliedEveryFoldedMigrationIsKept(t *testing.T) {
+	t.Parallel()
+	finished := dbtest.NewUnmigrated(t)
+	if _, err := open(t, db.Config{URL: finished.URL()}).Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	finished.Exec(t, `INSERT INTO observebase_migrations (version_id, is_applied) SELECT v, true FROM generate_series(17, $1::int) v`, db.LastFoldedVersion)
+	d := open(t, db.Config{URL: finished.URL()})
+	if applied, err := d.Migrate(t.Context()); err != nil || len(applied) != len(migrationVersions(t))-1 {
+		t.Errorf("Migrate of a database that applied every folded migration = %v, %v; want only the migrations after them", applied, err)
+	}
+	if err := d.CheckMigrations(t.Context()); err != nil {
+		t.Errorf("CheckMigrations = %v", err)
+	}
+}
+
+func TestNoMigrationTakesANumberOfAFoldedOne(t *testing.T) {
 	t.Parallel()
 	for _, version := range migrationVersions(t) {
-		if version >= db.FirstPrivateVersion && version <= db.LastPrivateVersion {
-			t.Errorf("migration %d has a number that marks a private database, which Migrate refuses; the first free number is %d", version, db.LastPrivateVersion+1)
+		if version >= db.FirstFoldedVersion && version <= db.LastFoldedVersion {
+			t.Errorf("migration %d has the number of a migration that the baseline holds, so a database that applied that one skips it; the first free number is %d", version, db.LastFoldedVersion+1)
 		}
 	}
 }

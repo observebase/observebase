@@ -6,7 +6,7 @@ PORT="${UPGRADE_CHECK_PORT:-38090}"
 START_SECONDS="${UPGRADE_CHECK_START_SECONDS:-120}"
 BASE="http://127.0.0.1:$PORT"
 POSTGRES="observebase-upgrade-check-$$"
-PRIVATE_MIGRATION='/000(0[2-9]|1[0-6])_[^/]*$'
+PRIVATE_MIGRATION='/000(0[2-9]|[1-3][0-9]|4[0-7])_[^/]*$'
 
 # shellcheck source=scripts/redact.sh
 . "$ROOT/scripts/redact.sh"

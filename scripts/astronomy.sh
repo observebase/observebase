@@ -116,13 +116,30 @@ fetch_upstream() {
     die "the upstream checkout is not at $UPSTREAM_COMMIT"
 }
 
-add_missing_flags() {
-  local upstream="$UPSTREAM_DIR/src/flagd/demo.flagd.json" updated
-  if jq -es '(.[1].flags | keys) - (.[0].flags | keys) == []' "$FLAGS_FILE" "$upstream" >/dev/null; then return; fi
+merge_flags() {
+  jq -s '.[0].flags as $set | .[1].flags as $upstream
+    | .[0].flags = $set + ($upstream | with_entries(
+        $set[.key] as $flag
+        | if $flag.variants == .value.variants then .value = $flag
+          elif .value.variants | has($flag.defaultVariant // "") then .value.defaultVariant = $flag.defaultVariant
+          else . end))
+    | .[0]' "$FLAGS_FILE" "$UPSTREAM_DIR/src/flagd/demo.flagd.json"
+}
+
+same_json() {
+  jq -es '.[0] == .[1]' "$1" "$2" >/dev/null
+}
+
+update_flags() {
+  local updated
   updated="$(mktemp "$FLAGS_FILE.XXXXXX")"
-  if ! jq -s '.[0].flags = .[1].flags + .[0].flags | .[0]' "$FLAGS_FILE" "$upstream" >"$updated"; then
+  if ! merge_flags >"$updated"; then
     rm -f "$updated"
-    die "could not add the new flags of the upstream release to $FLAGS_FILE"
+    die "could not update $FLAGS_FILE to the flags of the upstream release; run 'flag-reset' to replace it"
+  fi
+  if same_json "$FLAGS_FILE" "$updated"; then
+    rm -f "$updated"
+    return
   fi
   chmod "$FLAGS_FILE_MODE" "$updated"
   mv "$updated" "$FLAGS_FILE"
@@ -152,7 +169,6 @@ prepare_state() {
     cp "$UPSTREAM_DIR/src/flagd/demo.flagd.json" "$FLAGS_FILE"
     chmod "$FLAGS_FILE_MODE" "$FLAGS_FILE"
   fi
-  add_missing_flags
 }
 
 compose() {
@@ -224,6 +240,7 @@ cmd_up() {
   check_tools
   fetch_upstream
   prepare_state
+  update_flags
   if [[ "$SEARCH" == 1 ]]; then verify_search_command; fi
   if [[ "$PUBLISHED" == 1 ]]; then
     pull_published
@@ -404,6 +421,7 @@ cmd_prepare() {
   check_tools
   fetch_upstream
   prepare_state
+  update_flags
 }
 
 cmd_compose() {

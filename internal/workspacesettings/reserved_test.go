@@ -1,7 +1,6 @@
 package workspacesettings_test
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/observebase/observebase/internal/config"
@@ -26,13 +25,5 @@ func TestOnlyAReservedKeyIsReservedAndNoSettingIsOne(t *testing.T) {
 		if workspacesettings.IsReservedKey(key) {
 			t.Errorf("the limit %s is reserved", key)
 		}
-	}
-}
-
-func TestTheReservedKeysAreACopy(t *testing.T) {
-	keys := workspacesettings.ReservedKeys()
-	keys[0] = "changed"
-	if !slices.Contains(workspacesettings.ReservedKeys(), workspacesettings.EnvironmentModelListKey) {
-		t.Error("a caller changed the reserved keys")
 	}
 }

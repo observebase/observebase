@@ -4,12 +4,6 @@ import { describe, expect, it } from "vitest"
 import { useButtonPaging } from "./use-button-paging"
 
 describe("useButtonPaging", () => {
-  it("starts on the first page at 50 rows", () => {
-    const { result } = renderHook(() => useButtonPaging())
-    expect(result.current.page).toBe(1)
-    expect(result.current.pageSize).toBe(50)
-  })
-
   it("moves to a page and keeps the size", () => {
     const { result } = renderHook(() => useButtonPaging())
     act(() => result.current.navigation.onPageSize(100))

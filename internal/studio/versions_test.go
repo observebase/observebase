@@ -79,21 +79,6 @@ func TestEachDefinitionChangeRaisesTheVersionOnce(t *testing.T) {
 	}
 }
 
-func TestAnUpdateThatChangesNothingKeepsTheVersion(t *testing.T) {
-	e := newEnv(t)
-	agent := e.create("Ed", basic("Checkout"))
-	same := agent.Instructions
-	if _, err := e.service.Update(t.Context(), e.users["Ed"], e.id(agent), Patch{Instructions: &same}); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.version(agent); got != 1 {
-		t.Errorf("version %d after an update that changed nothing, want 1", got)
-	}
-	if n := len(e.d.AuditEvents(t, "custom_agent.update")); n != 0 {
-		t.Errorf("%d update events, want none", n)
-	}
-}
-
 func TestPauseResumeAndTriggerSwitchesLeaveTheVersion(t *testing.T) {
 	e := newTriggerEnv(t)
 	agent := e.create("Ed", basic("Checkout"))

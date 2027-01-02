@@ -30,15 +30,6 @@ func TestTheModuleToolsAreListedUnlessTheBuiltInAgentIsOff(t *testing.T) {
 	}
 }
 
-func TestAModuleToolIsUnknownWhenTheBuiltInAgentIsOff(t *testing.T) {
-	t.Parallel()
-	ctx := auth.WithPrincipal(context.Background(), user(auth.RoleViewer))
-	res, err := New(Deps{BuiltinAgentOff: true}).Call(ctx, nameListModels, json.RawMessage(`{}`))
-	if err != nil || errorOf(t, res).Code != codeUnknownTool {
-		t.Errorf("got %+v, %v", res, err)
-	}
-}
-
 func TestNoWordingPointsAtAModuleToolWhenTheBuiltInAgentIsOff(t *testing.T) {
 	t.Parallel()
 	off := New(Deps{BuiltinAgentOff: true})

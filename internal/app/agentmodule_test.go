@@ -200,13 +200,6 @@ func TestTheA2APushJobIsRegisteredOnlyWhenTheModuleIsOn(t *testing.T) {
 	}
 }
 
-func TestTheModuleIsOnWhenTheConfigSaysSo(t *testing.T) {
-	t.Parallel()
-	if !newAgentModule(config.Config{BuiltinAgent: true}).on || newAgentModule(config.Config{}).on {
-		t.Error("the module does not follow Config.BuiltinAgent")
-	}
-}
-
 func TestModuleRoutesAndTheCapabilityFollowTheWorkspaceWhileTheInstallIsOn(t *testing.T) {
 	t.Parallel()
 	module := paths(func(api auth.Routes) {

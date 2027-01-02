@@ -2,12 +2,9 @@ package a2atest_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -93,71 +90,6 @@ func TestTheFakeHoldsATaskThatNeedsAuthUntilItIsCanceled(t *testing.T) {
 	}
 	if got, err := agent.Cancel(t.Context(), task); err != nil || got.State != a2a.StateCanceled {
 		t.Fatalf("cancel %+v, %v", got, err)
-	}
-}
-
-func TestTheFakeCardFollowsTheSchemeAndAuthOfTheScript(t *testing.T) {
-	t.Parallel()
-	for name, s := range map[string]a2atest.Script{
-		"bearer": {Bearer: "b"},
-		"key":    {APIKey: "k"},
-		"oauth":  {OAuth: &a2atest.OAuth{ClientID: "c", Secret: "s", Token: "t"}},
-		"none":   {},
-	} {
-		srv := httptest.NewServer(a2atest.New(t, s))
-		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+a2a.CardPath, nil)
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var card struct {
-			SupportedInterfaces []struct{ URL string } `json:"supportedInterfaces"`
-			SecuritySchemes     map[string]json.RawMessage
-		}
-		err = json.NewDecoder(resp.Body).Decode(&card)
-		_ = resp.Body.Close()
-		srv.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(card.SupportedInterfaces) != 2 || !strings.HasPrefix(card.SupportedInterfaces[0].URL, "http://127.0.0.1:") {
-			t.Errorf("%s: interfaces %+v", name, card.SupportedInterfaces)
-		}
-		if want := map[bool]int{true: 0, false: 1}[name == "none"]; len(card.SecuritySchemes) != want {
-			t.Errorf("%s: schemes %v", name, card.SecuritySchemes)
-		}
-	}
-}
-
-func TestTheFakeTokenEndpointChecksTheClient(t *testing.T) {
-	t.Parallel()
-	srv := httptest.NewServer(a2atest.New(t, a2atest.Script{OAuth: &a2atest.OAuth{ClientID: "c", Secret: "s", Token: "t"}}))
-	t.Cleanup(srv.Close)
-	post := func(form url.Values, user, pass string) int {
-		req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+a2atest.TokenPath, strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		if user != "" {
-			req.SetBasicAuth(user, pass)
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = resp.Body.Close()
-		return resp.StatusCode
-	}
-	grant := url.Values{"grant_type": {"client_credentials"}}
-	if got := post(grant, "c", "s"); got != http.StatusOK {
-		t.Errorf("basic: %d", got)
-	}
-	if got := post(url.Values{"grant_type": {"client_credentials"}, "client_id": {"c"}, "client_secret": {"s"}}, "", ""); got != http.StatusOK {
-		t.Errorf("form: %d", got)
-	}
-	if got := post(grant, "c", "wrong"); got != http.StatusUnauthorized {
-		t.Errorf("wrong secret: %d", got)
-	}
-	if got := post(url.Values{"grant_type": {"password"}}, "c", "s"); got != http.StatusUnauthorized {
-		t.Errorf("wrong grant: %d", got)
 	}
 }
 

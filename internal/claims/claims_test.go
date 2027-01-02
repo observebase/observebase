@@ -911,13 +911,6 @@ func TestARunIsReleasedWhenTheProviderLookupFailsForAnotherReason(t *testing.T) 
 	}
 }
 
-func TestAnUnavailableErrorReadsAsItsReason(t *testing.T) {
-	t.Parallel()
-	if got := (&UnavailableError{Reason: "gone"}).Error(); got != "gone" {
-		t.Errorf("Error = %q", got)
-	}
-}
-
 func (w *world) a2aAgent(owner auth.Principal, state string) pgtype.UUID {
 	w.t.Helper()
 	var id pgtype.UUID

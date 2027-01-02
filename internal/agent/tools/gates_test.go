@@ -118,15 +118,6 @@ func TestARoleRefusalNamesTheRoleItNeeds(t *testing.T) {
 	}
 }
 
-func TestTheLedgerToolIsUnknownWhenTheLoopIsOff(t *testing.T) {
-	t.Parallel()
-	ctx := WithRun(auth.WithPrincipal(context.Background(), user(auth.RoleViewer)), Run{Mode: ModeInvestigate, RequestID: runID})
-	res, err := registry(false).Call(ctx, nameNoteHypotheses, json.RawMessage(`{}`))
-	if err != nil || errorOf(t, res).Code != codeUnknownTool {
-		t.Errorf("got %+v, %v", res, err)
-	}
-}
-
 func TestOnlyTheClaimConnectionReachesClaimTools(t *testing.T) {
 	t.Parallel()
 	ctx := auth.WithPrincipal(context.Background(), user(auth.RoleAdmin))

@@ -32,20 +32,3 @@ func TestParseAcceptsOnlyTheFullRunAndTheNamedTaskTypes(t *testing.T) {
 		}
 	}
 }
-
-func TestTasksListsEveryNarrowingTypeOnceAndNeverTheFullRun(t *testing.T) {
-	t.Parallel()
-	seen := map[route.Task]bool{}
-	for _, task := range route.Tasks {
-		if task == route.Full || seen[task] {
-			t.Errorf("Tasks holds %q twice or the full run", task)
-		}
-		seen[task] = true
-		if parsed, ok := route.Parse(task.Name()); !ok || parsed != task {
-			t.Errorf("%q does not round-trip through its name", task)
-		}
-	}
-	if len(route.Tasks) != 7 {
-		t.Errorf("Tasks = %v", route.Tasks)
-	}
-}

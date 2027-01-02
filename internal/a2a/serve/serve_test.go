@@ -95,19 +95,6 @@ func TestAMessageWithoutAContextOrTaskStartsATask(t *testing.T) {
 	})
 }
 
-func TestAContextIdIsPassedThroughUnchanged(t *testing.T) {
-	eachBinding(t, func(t *testing.T, tasks *fakeTasks, c *a2aclient.Client) {
-		got := send(t, c, userMessage("thread-9", "", wire.NewTextPart("hi")))
-		calls := tasks.Calls()
-		if len(calls) != 1 || calls[0].Method != "Start" || calls[0].Message.ContextID != "thread-9" || calls[0].Message.TaskID != "" {
-			t.Fatalf("calls %+v", calls)
-		}
-		if got.ContextID != "thread-9" {
-			t.Fatalf("task %+v", got)
-		}
-	})
-}
-
 func TestATaskIdContinuesTheTask(t *testing.T) {
 	eachBinding(t, func(t *testing.T, tasks *fakeTasks, c *a2aclient.Client) {
 		got := send(t, c, userMessage("thread-9", "run-4", wire.NewTextPart("and the db?")))

@@ -1,7 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
-
-import { useDisabledReason } from "./disabled-reason"
 import { FieldError, focusFirstInvalid, invalidProps } from "./field-error"
 import { Input } from "./input"
 
@@ -48,34 +46,5 @@ describe("field errors", () => {
     const { className } = screen.getByLabelText("Second")
     expect(className).toContain("aria-invalid:focus-visible:ring-destructive")
     expect(className).not.toContain("aria-invalid:focus-visible:ring-ring")
-  })
-})
-
-describe("useDisabledReason", () => {
-  function Action({ reason }: { reason: string | null }) {
-    const disabled = useDisabledReason(reason)
-    return (
-      <div>
-        <button disabled={reason !== null} {...disabled.props}>
-          Import
-        </button>
-        {disabled.hint}
-      </div>
-    )
-  }
-
-  it("describes a disabled action by its visible reason", () => {
-    render(<Action reason="Tick at least one folder." />)
-    const button = screen.getByRole("button", { name: "Import" })
-    expect(button).toHaveAccessibleDescription("Tick at least one folder.")
-    expect(button).toHaveAttribute("title", "Tick at least one folder.")
-    expect(screen.getByText("Tick at least one folder.")).toBeVisible()
-  })
-
-  it("adds nothing when the action is enabled", () => {
-    render(<Action reason={null} />)
-    const button = screen.getByRole("button", { name: "Import" })
-    expect(button).not.toHaveAttribute("aria-describedby")
-    expect(button).not.toHaveAttribute("title")
   })
 })

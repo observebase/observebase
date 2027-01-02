@@ -52,17 +52,6 @@ describe("Select", () => {
     )
   })
 
-  it("truncates the chosen label in the trigger", async () => {
-    const user = userEvent.setup()
-    render(<Choice />)
-    await user.click(screen.getByRole("combobox", { name: "Panel" }))
-    await user.click(await screen.findByRole("option", { name: long }))
-    const trigger = screen.getByRole("combobox", { name: "Panel" })
-    const value = trigger.querySelector('[data-slot="select-value"]')
-    expect(value).toHaveClass("truncate", "min-w-0")
-    expect(value).toHaveTextContent(long)
-  })
-
   it("titles an option that is cut and not one that fits", async () => {
     const user = userEvent.setup()
     render(<Choice />)

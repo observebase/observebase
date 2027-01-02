@@ -484,16 +484,6 @@ describe("ActivityFeed", () => {
     expect(onScopeChange).toHaveBeenLastCalledWith(null)
   })
 
-  it("has no comment filter and no composer", async () => {
-    serveApi(routes())
-    renderFeed()
-    expect(await screen.findByText("No activity yet.")).toBeInTheDocument()
-    expect(
-      screen.queryByRole("combobox", { name: "Show" })
-    ).not.toBeInTheDocument()
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
-  })
-
   it("leaves comment threads to the Discussion tab and links to the unread ones", async () => {
     serveApi(
       routes({

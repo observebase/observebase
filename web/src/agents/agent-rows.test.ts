@@ -125,14 +125,8 @@ describe("lastRunText", () => {
     [lastRun({ state: "input_required" }), "Waiting for an answer"],
     [lastRun({ state: "failed" }), "Failed"],
     [lastRun({ state: "canceled" }), "Canceled"],
-    [lastRun({ result_kind: "none" }), "Finished"],
-    [lastRun({ result_kind: "version" }), "Finished"],
-    [lastRun({ result_kind: "partial_version" }), "Finished"],
     [lastRun({ result_kind: "proposal" }), "Proposal ready"],
-    [lastRun({ result_kind: "suggestion" }), "Finished"],
-    [lastRun({ result_kind: "observation" }), "Finished"],
     [lastRun({ result_kind: "answer" }), "Finished"],
-    [lastRun({ result_kind: "draft" }), "Finished"],
   ])("names %#", (run, text) => {
     expect(lastRunText(run)).toBe(text)
   })

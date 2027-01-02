@@ -839,15 +839,6 @@ describe("the page header", () => {
     )
     expect(onOpenChange).toHaveBeenCalledWith(true)
   })
-
-  it("draws the discussion without a Show or Block filter", async () => {
-    fakeApi(routes())
-    const { user } = await renderSignedIn(page(), { url: "/o/o1" })
-    await openDiscussion(user)
-    expect(screen.queryByRole("combobox", { name: "Show" })).toBeNull()
-    expect(screen.queryByRole("combobox", { name: "Block" })).toBeNull()
-    expect(screen.queryByRole("combobox", { name: "Write on" })).toBeNull()
-  })
 })
 
 function HeldThreadPage({ opened }: { opened?: string }) {

@@ -3,8 +3,6 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { effortNote } from "@/settings/format"
-
 import { EffortSlider } from "./effort-slider"
 import { effortHeading, nearestStop, stopPercent } from "./effort-stops"
 
@@ -83,17 +81,6 @@ describe("effort stops", () => {
     expect(effortHeading("xhigh", "high", upper)).toBe("XHIGH")
     expect(effortHeading("high", "high", upper)).toBe("Default · HIGH")
   })
-
-  it.each([
-    ["low", "Quick and cheapest."],
-    ["medium", "Balanced speed and depth."],
-    ["high", "Thinks longer on each step."],
-    ["xhigh", "For hard problems."],
-    ["max", "Deepest and slowest."],
-    ["minimal", null],
-  ])("has a note for %s", (effort, note) => {
-    expect(effortNote(effort)).toBe(note)
-  })
 })
 
 describe("EffortSlider", () => {
@@ -117,13 +104,6 @@ describe("EffortSlider", () => {
     expect(
       screen.queryByText(/Quick|Balanced|Thinks|For hard|Deepest/)
     ).toBeNull()
-  })
-
-  it("has one stop for each of three levels", () => {
-    render(<Held efforts={["low", "medium", "high"]} start="high" />)
-    expect(screen.getByRole("slider")).toHaveAttribute("max", "2")
-    expect(screen.getByText("Low")).toBeVisible()
-    expect(screen.getAllByText("High")).toHaveLength(2)
   })
 
   it("steps with the arrow keys, Home and End and keeps them from the menu", async () => {

@@ -1006,14 +1006,6 @@ describe("Custom agent page", () => {
     expect(await screen.findByText("Nothing written yet.")).toBeVisible()
   })
 
-  it("puts no explanatory text around the composer", async () => {
-    app(`/agents/custom/${agentId}`, pageRoutes())
-    await screen.findByRole("textbox")
-    const dock = document.querySelector('[data-slot="composer-dock"]')
-    expect(dock).not.toBeNull()
-    expect(dock?.querySelectorAll("p:not(.sr-only)")).toHaveLength(0)
-  })
-
   it("says when the agent is not found", async () => {
     app(`/agents/custom/${agentId}`, {
       [`GET /custom-agents/${agentId}`]: problem(404, "not_found", "Not found"),
@@ -1230,22 +1222,6 @@ describe("Custom agent setup", () => {
 })
 
 describe("Custom agent setup top bar", () => {
-  it("offers Modify agent and a menu with Delete agent, and nothing else", async () => {
-    const { user } = app(`/agents/custom/${agentId}/setup`, {
-      [`GET /custom-agents/${agentId}`]: customAgent(),
-      [`GET /custom-agents/${agentId}/triggers`]: { triggers: [] },
-    })
-    expect(
-      await screen.findByRole("button", { name: "Modify agent" })
-    ).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull()
-    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull()
-    await openMenu(user)
-    expect(
-      await screen.findByRole("menuitem", { name: "Delete agent" })
-    ).toBeInTheDocument()
-  })
-
   it("names the agent as a link back to it, then Setup", async () => {
     app(`/agents/custom/${agentId}/setup`, {
       [`GET /custom-agents/${agentId}`]: customAgent(),

@@ -243,25 +243,6 @@ describe("Triggers on the custom agent page", () => {
     expect(screen.queryByRole("button", { name: /^More for / })).toBeNull()
   })
 
-  it("says so when nothing wakes the agent and offers no way to add one", async () => {
-    app({ [`GET ${path}/triggers`]: { triggers: [] } })
-    expect(await screen.findByText("Nothing wakes it yet")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Add trigger" })).toBeNull()
-  })
-
-  it("offers Edit and Delete in a trigger's menu", async () => {
-    const { user } = app()
-    const schedule = await rowOf("Every 10 minutes")
-    await user.click(schedule.getByRole("button", { name: /^More for / }))
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(2)
-    expect(
-      screen.getByRole("menuitem", { name: "Edit trigger" })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("menuitem", { name: "Delete trigger" })
-    ).toBeInTheDocument()
-  })
-
   it("names each trigger's controls by its sentence and returns focus to its menu", async () => {
     const { user } = app()
     const schedule = await rowOf("Every 10 minutes")

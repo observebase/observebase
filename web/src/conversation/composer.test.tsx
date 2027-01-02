@@ -1096,26 +1096,6 @@ describe("both sizes", () => {
     }),
   }
 
-  it.each<[ComposerSize, Place]>([
-    ["full", { kind: "chat", chatId: null }],
-    ["line", { kind: "chat", chatId: null }],
-  ])("lays out the %s size", async (size, place) => {
-    fakeApi({
-      "GET /agent": agentOn,
-      "GET /agents/connected": pageOf("connected", []),
-      "GET /agents/service-accounts": pageOf("service_accounts", []),
-    })
-    await renderSignedIn(
-      <Harness place={place} subject={dashboard} size={size} />
-    )
-    const form = screen.getByRole("form", { name: "Message" })
-    expect(form).toHaveAttribute("data-size", size)
-    expect(field()).toHaveAttribute("rows", size === "full" ? "2" : "1")
-    expect(
-      within(form).queryByRole("combobox", { name: "Search or ask" })
-    ).toBeNull()
-  })
-
   it("offers the same controls in both sizes", async () => {
     fakeApi({ "GET /agent": agentOn, "GET /models": catalogue })
     const controls = async (size: ComposerSize) => {

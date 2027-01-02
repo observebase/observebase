@@ -116,6 +116,35 @@ fetch_upstream() {
     die "the upstream checkout is not at $UPSTREAM_COMMIT"
 }
 
+merge_flags() {
+  jq -s '.[0].flags as $set | .[1].flags as $upstream
+    | .[0].flags = $set + ($upstream | with_entries(
+        $set[.key] as $flag
+        | if $flag.variants == .value.variants then .value = $flag
+          elif .value.variants | has($flag.defaultVariant // "") then .value.defaultVariant = $flag.defaultVariant
+          else . end))
+    | .[0]' "$FLAGS_FILE" "$UPSTREAM_DIR/src/flagd/demo.flagd.json"
+}
+
+same_json() {
+  jq -es '.[0] == .[1]' "$1" "$2" >/dev/null
+}
+
+update_flags() {
+  local updated
+  updated="$(mktemp "$FLAGS_FILE.XXXXXX")"
+  if ! merge_flags >"$updated"; then
+    rm -f "$updated"
+    die "could not update $FLAGS_FILE to the flags of the upstream release; run 'flag-reset' to replace it"
+  fi
+  if same_json "$FLAGS_FILE" "$updated"; then
+    rm -f "$updated"
+    return
+  fi
+  chmod "$FLAGS_FILE_MODE" "$updated"
+  mv "$updated" "$FLAGS_FILE"
+}
+
 has_valid_key() {
   [[ "$(cat "$KEY_FILE")" =~ ^obk_[A-Za-z0-9_-]{43}$ ]]
 }
@@ -211,6 +240,7 @@ cmd_up() {
   check_tools
   fetch_upstream
   prepare_state
+  update_flags
   if [[ "$SEARCH" == 1 ]]; then verify_search_command; fi
   if [[ "$PUBLISHED" == 1 ]]; then
     pull_published
@@ -391,6 +421,7 @@ cmd_prepare() {
   check_tools
   fetch_upstream
   prepare_state
+  update_flags
 }
 
 cmd_compose() {

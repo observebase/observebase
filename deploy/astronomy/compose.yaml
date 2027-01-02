@@ -14,15 +14,15 @@ services:
   ad:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-ad@sha256:dfd7a4697116d7f961f2c6e8be1bd187f2af7555d6d4138c016097921d7c7ed0
+    image: ghcr.io/open-telemetry/demo:3.2.0-ad@sha256:06ea9fcbcba6f680db0f962c595f75c656f31731dad3cbb6ffa3958e5ad2fbbb
   cart:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-cart@sha256:17c881cf29af5032e47d3dbd677afb132cbde66aad6355c7c2af8a6dbfc80581
+    image: ghcr.io/open-telemetry/demo:3.2.0-cart@sha256:fd0f2b03b800a60331f9295774dd0acc1117f919e6e59a815cefc328e97db427
   checkout:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-checkout@sha256:d4448ff541290fc57cca71d4bfd35d522959edf62a8bb55158467583f9fad4e2
+    image: ghcr.io/open-telemetry/demo:3.2.0-checkout@sha256:550b198e49ed487d9442a1cf57a585ceffb76dbcffe075a6f6966e3dcaf0df76
     environment:
       GOMEMLIMIT: 48MiB
     deploy:
@@ -32,31 +32,31 @@ services:
   currency:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-currency@sha256:ba65e72d5841f909e0ee09498572092923f59e249ae4bf084ab63a82b33811c1
+    image: ghcr.io/open-telemetry/demo:3.2.0-currency@sha256:66be56786de7c764f4665a26e3b6eea57ef749b071f552a6058e9f3091495461
   email:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-email@sha256:bd7754c1e0986f892b86ed6ab9067a372640d342ff8eee2074bedb61c649ce71
+    image: ghcr.io/open-telemetry/demo:3.2.0-email@sha256:a596a0394a75b0cd84d9f1abe4836de5be5373be6251ce058523ddf023322ed2
   frontend:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-frontend@sha256:28358db4620686eda30dfabfc770b9ff0db73819ebac0895064271b446110289
+    image: ghcr.io/open-telemetry/demo:3.2.0-frontend@sha256:29508011f8a62d6be328e1aa72fb70bb93a34289cdf26471544f22095a262bc7
   image-provider:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-image-provider@sha256:46d1a7e95109c0064122ca0bfb49cd05191fb90a6264b6be508e0d98f2c963f1
+    image: ghcr.io/open-telemetry/demo:3.2.0-image-provider@sha256:c7233a2dac018730966d6d0f38a6b80d55584359682e91b457b41c3fc99a7cb6
   load-generator:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-load-generator@sha256:b130d6cee6cb36a2799787a553168811e3ccc5408fe5dad0bc4b4d8302c7a63c
+    image: ghcr.io/open-telemetry/demo:3.2.0-load-generator@sha256:fac4b6ab39e8b2a416354526d3b0a6055dab9075985fa9cf282a033e81c64212
   payment:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-payment@sha256:10d6bd20d8a00abe7705d553ab23a4f35e29b2816ab021049e63e89d07cc9192
+    image: ghcr.io/open-telemetry/demo:3.2.0-payment@sha256:4f95db1976d48c90508fa4a71ec75bf04dfb626e85d556dc1876ed1e7e826ae1
   product-catalog:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-product-catalog@sha256:7578cbf65fa4f0fc68e077e4f299ecccaa31d9778d407e41ab5973d247fd4b8e
+    image: ghcr.io/open-telemetry/demo:3.2.0-product-catalog@sha256:eefc00af201aa04edb195542db27f453f6ab0eba580ad61152fcba97aac2ba5f
     environment:
       GOMEMLIMIT: 48MiB
     deploy:
@@ -66,65 +66,71 @@ services:
   quote:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-quote@sha256:e0b1ab3784fdbf0112521d3c5c733643f1cefa4eef5f592f845977465400181e
+    image: ghcr.io/open-telemetry/demo:3.2.0-quote@sha256:decf6a14d4ed1599e3535b81159929a2e6db51be76be80920f234df569978013
   recommendation:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-recommendation@sha256:9dd7d7c320d2794a87c78cf534892519dace661a9022eb2cad5de1b75d994c18
+    image: ghcr.io/open-telemetry/demo:3.2.0-recommendation@sha256:16565ecb18cfcaa8a495db3686dc36ccbc3913fb982d26485e45d4db6cfed517
   shipping:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-shipping@sha256:7130dba0e77e90575b3f04fa8be39182cffe05f39df586a6620e9d221ee31e77
+    image: ghcr.io/open-telemetry/demo:3.2.0-shipping@sha256:e19136a4eef53187f67c1682001a102d9f48ae875abc76d9f67294ca1c644a7f
   accounting:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-accounting@sha256:bfd9d13ac58a4eb5eb5130aa9ac1920686e2214030f4f2ab8bf178121879fcd9
+    image: ghcr.io/open-telemetry/demo:3.2.0-accounting@sha256:a853cfe16773ab003b2609e9bae271d8eaab7e7b6acfaf475c53d1e9638fc657
   fraud-detection:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-fraud-detection@sha256:a07ee694304b23e3e4e1ca9bdaa7a02e3eb30d1805d87dfe95e7ea31cd3aa703
+    image: ghcr.io/open-telemetry/demo:3.2.0-fraud-detection@sha256:a86a399df6d20210a534f5a651d8dd0170d8102d4b2d02c3722b0bd9c8ea287f
   kafka:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-kafka@sha256:4402ba7fd54470782a445f07c67e1d3f44d88ac8c5c0abf5d8298190a3f7a6ee
+    image: ghcr.io/open-telemetry/demo:3.2.0-kafka@sha256:62a770e6de4d59bc89c914476b0718caa3c0f56ac97ad053c59451f06a7ad43b
     healthcheck:
       start_period: 180s
   telemetry-docs:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-telemetry-docs@sha256:3f257a843222df2462d903fd57b12af5f31dc99a0f174b45136a4f3ba5c71203
+    image: ghcr.io/open-telemetry/demo:3.2.0-telemetry-docs@sha256:28ec432c926f63a752fe8b76f4e0ca3cba31df3be9be215a6590a311d618c856
   valkey-cart:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/valkey-io/valkey:9.0.4-alpine3.23@sha256:107b203169a20ef7c87548c157f4e4a833dbbbd20fefd3a26740b7f98ac80216
+    image: ghcr.io/valkey-io/valkey:9.2.1-alpine3.24@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
   astronomy-db:
     container_name: !reset null
     ports: !reset []
-    image: postgres:18.4@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+    image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
+    volumes:
+      - astronomy-db-19:/var/lib/postgresql
 
   flagd:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-feature/flagd:v0.16.0@sha256:32234e63c1d0634883aabd31cbd46802934aaaef0153dfd653b5d1017940bb4e
+    image: ghcr.io/open-feature/flagd:v0.19.0@sha256:ff8a3331927805db001af431d27580a404e3dbcdcc1b94426984c46f7564d808
     volumes: !override
       - ${ASTRONOMY_STATE_DIR:?}/flagd:/etc/flagd
+    deploy:
+      resources:
+        limits:
+          memory: 150M
   flagd-ui:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/demo:3.1.0-flagd-ui@sha256:97a3d37e709f80e2018cdc0d45ea12d5b59092693e0e003d65089da966107062
+    image: ghcr.io/open-telemetry/demo:3.2.0-flagd-ui@sha256:d2708c4de65f03dfce09cd6473d099c3dfb4bed14f4ac2f00777f858b2272db6
     volumes: !override
       - ${ASTRONOMY_STATE_DIR:?}/flagd:/app/data
 
   frontend-proxy:
     container_name: !reset null
-    image: ghcr.io/open-telemetry/demo:3.1.0-frontend-proxy@sha256:fd4da88bfeaadd9437a4ee00f708e129a9eedb9c48874cea8e94b034983280a1
+    image: ghcr.io/open-telemetry/demo:3.2.0-frontend-proxy@sha256:a150089726bfa88ff6b14566e1898ef8dda9a7736b3e9d12ebf9c2f490a2f825
     ports: !override
       - 127.0.0.1:${ASTRONOMY_SHOP_HOST_PORT:?}:${ENVOY_PORT}
 
   otel-collector:
     container_name: !reset null
     ports: !reset []
-    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.159.0@sha256:1f2c54a30e713fac6b3ae77a1ec84010c2007e29ced8ec666214fc2f6739c1cc
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
     environment:
       CLICKHOUSE_USER: otel
       CLICKHOUSE_PASSWORD: otel
@@ -245,6 +251,7 @@ services:
         condition: service_started
 
 volumes:
+  astronomy-db-19:
   postgres-data:
   prometheus-data:
   clickhouse-data:

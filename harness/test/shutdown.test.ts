@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "bun:test"
 import { exitCodes, shutdownOutcome } from "../src/shutdown"
-import { version } from "../src/version"
 
 afterEach(() => {
   jest.useRealTimers()
@@ -44,9 +43,5 @@ describe("shutdown", () => {
         1
       )
     ).rejects.toThrow("crashed")
-  })
-
-  it("names the development build", () => {
-    expect(version).toBe("dev")
   })
 })

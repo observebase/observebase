@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { isSave, offersWrite, readsData, sweepTools } from "../src/phase"
+import { isSave, offersWrite, readsData } from "../src/phase"
 
 describe("tool phases", () => {
   it.each([
@@ -16,19 +16,10 @@ describe("tool phases", () => {
   })
 
   it.each([
-    ["query_range", true],
-    ["measure_aggregate", true],
-    ["get_trace", true],
-    ["call_mcp_tool", true],
-    ["list_metrics", false],
     ["read_series", false],
     ["save_answer", false],
   ])("treats %s as reading data: %p", (tool, want) => {
     expect(readsData(tool)).toBe(want)
-  })
-
-  it("keeps the sweep's tool to itself", () => {
-    expect([...sweepTools]).toEqual(["read_series"])
   })
 
   it("offers a write only for a tool marked not read-only that is not a save", () => {

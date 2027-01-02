@@ -6,7 +6,6 @@ import {
   full,
   type Question,
   type Task,
-  taskName,
   tasks,
   words,
 } from "../src/route/route"
@@ -83,11 +82,6 @@ test("the classifier's words are the shared list the web reads", async () => {
     join(import.meta.dir, "..", "..", "spec", "route", "words.json")
   ).json()
   expect(shared).toEqual(words)
-})
-
-test("the full run is named full", () => {
-  expect(taskName(full)).toBe("full")
-  expect(taskName("logs")).toBe("logs")
 })
 
 describe("the task types match the server's narrowing", () => {

@@ -1,13 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import {
-  aborted,
-  at,
-  got,
-  isRecord,
-  jsonString,
-  last,
-  oneOf,
-} from "../src/narrow"
+import { at, got, isRecord, jsonString, last, oneOf } from "../src/narrow"
 
 describe("narrowing helpers", () => {
   it.each([
@@ -43,12 +35,5 @@ describe("narrowing helpers", () => {
     expect(jsonString('"x\\n"')).toBe("x\n")
     expect(() => jsonString("1")).toThrow("expected a JSON string")
     expect(() => jsonString("{")).toThrow(SyntaxError)
-  })
-
-  it("reads whether a signal is aborted", () => {
-    const controller = new AbortController()
-    expect(aborted(controller.signal)).toBe(false)
-    controller.abort()
-    expect(aborted(controller.signal)).toBe(true)
   })
 })

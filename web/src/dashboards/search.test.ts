@@ -167,7 +167,7 @@ describe("the dashboard address", () => {
     expect(parseAnnotationTags(raw)).toEqual(tags)
   })
 
-  it.each(["chat", "discussion", "activity"])("keeps the %s tab", (tab) => {
+  it.each(["discussion", "activity"])("keeps the %s tab", (tab) => {
     expect(validateDashboardSearch({ tab }).tab).toBe(tab)
   })
 

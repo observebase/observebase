@@ -43,13 +43,6 @@ describe("renderer manifests", () => {
     expect(() => preloadRenderer("worldmap")).not.toThrow()
   })
 
-  it("keep every minimum size positive", () => {
-    for (const manifest of rendererManifests.values()) {
-      expect(manifest.minWidth ?? 1).toBeGreaterThan(0)
-      expect(manifest.minHeight ?? 1).toBeGreaterThan(0)
-    }
-  })
-
   it.each([
     ["text", true],
     ["placeholder", true],

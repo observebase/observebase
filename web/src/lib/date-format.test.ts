@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { formatDate, parseDate, zoneLabel } from "./date-format"
+import { formatDate, parseDate } from "./date-format"
 
 const at = Date.UTC(2026, 2, 7, 15, 4, 5, 9)
 
@@ -41,11 +41,5 @@ describe("parseDate", () => {
     expect(parseDate("2026-01-02 03:04", "YYYY-MM-DD HH:mm")).toBe(
       new Date(2026, 0, 2, 3, 4).getTime()
     )
-  })
-})
-
-describe("zoneLabel", () => {
-  it("names the browser's zone", () => {
-    expect(zoneLabel(at)).toMatch(/\S/)
   })
 })

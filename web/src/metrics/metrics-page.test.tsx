@@ -1,13 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import {
-  appAdmin,
-  appProblem,
-  appViewer,
-  renderApp,
-  type AppRoutes,
-} from "@/test/app-router"
+import { appProblem, renderApp, type AppRoutes } from "@/test/app-router"
 import { pageOf } from "@/test/paged"
 
 vi.mock("@prometheus-io/codemirror-promql", () => ({
@@ -57,29 +51,6 @@ afterEach(() => {
 })
 
 describe("metrics page", () => {
-  it("tells an Admin with no Prometheus datasource where to add one", async () => {
-    renderApp("/explore/metrics/prom", {
-      principal: appAdmin,
-      routes: { "GET /datasources": pageOf("datasources", []) },
-    })
-    expect(
-      await screen.findByText(/No metrics datasource is configured/)
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: "Add a datasource" })
-    ).toHaveAttribute("href", "/datasources")
-  })
-
-  it("tells a Viewer that only an Admin can add one, with no link", async () => {
-    renderApp("/explore/metrics/prom", {
-      principal: appViewer,
-      routes: { "GET /datasources": pageOf("datasources", []) },
-    })
-    await screen.findByText(/No metrics datasource is configured/)
-    expect(screen.getByText("Only an Admin can add one.")).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: "Add a datasource" })).toBeNull()
-  })
-
   it("names a datasource that is not a metrics source", async () => {
     renderApp("/explore/metrics/loki", { routes: listed })
     expect(

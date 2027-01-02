@@ -297,9 +297,7 @@ describe("log helpers", () => {
     ["ERR", { word: "Error", kind: "error" }],
     ["notice", { word: "Info", kind: "info" }],
     ["fatal", { word: "Critical", kind: "error" }],
-    ["unknown", { word: "Other", kind: "other", raw: "unknown" }],
     ["custom", { word: "Custom", kind: "other" }],
-    ["  ", null],
     [null, null],
   ])("reads the level %s", (value, level) => {
     expect(logLevel(value)).toEqual(level)

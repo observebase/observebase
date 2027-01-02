@@ -4,7 +4,7 @@ const fits = ["roomy", "snug", "tight"] as const
 
 type Fit = (typeof fits)[number]
 
-export const menuOrder = ["share", "proposals"] as const
+const menuOrder = ["share", "proposals"] as const
 
 export type Movable = (typeof menuOrder)[number]
 

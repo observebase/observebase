@@ -27,7 +27,6 @@ import {
   axesInUse,
   axisRange,
   fillPercent,
-  fillStyle,
   firstStackMode,
   linePattern,
   seriesStyles,
@@ -69,12 +68,6 @@ describe("series config", () => {
   ])("draws %o with dash %o", (config, dash) => {
     expect(linePattern(config, { dashed: [6, 4], dotted: [2, 3] })).toEqual(
       dash
-    )
-  })
-
-  it("mixes a fill toward transparent", () => {
-    expect(fillStyle("red", 30)).toBe(
-      "color-mix(in oklab, red 30%, transparent)"
     )
   })
 

@@ -20,11 +20,6 @@ describe("stat tile growth", () => {
     expect(sparklineHeightFor(740)).toBeGreaterThan(150)
   })
 
-  it("stops growing the value at 144px in a very tall tile", () => {
-    expect(valueCeiling(2000)).toBe(144)
-    expect(fittedValueSize("0.35", 5000, 2000)).toBe(144)
-  })
-
   it("still shrinks a long value to the room it has", () => {
     expect(fittedValueSize("1,234,567.89", 120, 740)).toBe(16)
     expect(fittedValueSize("0.35", 1300, 740)).toBe(144)

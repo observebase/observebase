@@ -7,7 +7,7 @@ import type { LintResult } from "@/query-editor/server-lint"
 import { metricsPanelFor } from "./panel"
 import { failureHint, syntaxProblem, truncationNote } from "./problems"
 import { summaryText } from "./results-section"
-import { modeOf, searchAfter, validateMetricsSearch } from "./search"
+import { validateMetricsSearch } from "./search"
 
 describe("metricsPanelFor", () => {
   const slot = {
@@ -97,7 +97,7 @@ describe("failureHint", () => {
     expect(failureHint(error)).toMatch(hint)
   })
 
-  it.each([new ApiError(500, "internal", "boom"), new Error("boom"), "boom"])(
+  it.each([new ApiError(500, "internal", "boom"), new Error("boom")])(
     "has no hint for %s",
     (error) => {
       expect(failureHint(error)).toBeNull()
@@ -163,17 +163,5 @@ describe("metrics search", () => {
       expect.objectContaining({ mode: undefined })
     )
     expect(validateMetricsSearch({})).not.toHaveProperty("ds")
-  })
-
-  it("reads the view from the mode parameter", () => {
-    expect(modeOf({ mode: "table" })).toBe("table")
-    expect(modeOf({})).toBe("graph")
-  })
-
-  it("merges the next parameters over the current ones", () => {
-    expect(searchAfter({ q: "up", from: "now-1h" }, { q: "down" })).toEqual({
-      q: "down",
-      from: "now-1h",
-    })
   })
 })

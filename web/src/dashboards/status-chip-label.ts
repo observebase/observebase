@@ -29,7 +29,7 @@ export function liveUpdatesText(status: LiveStatus): string {
     : `${waitingWords[status]} to live updates`
 }
 
-export function failingQueriesText(count: number): string {
+function failingQueriesText(count: number): string {
   return `${count} ${count === 1 ? "query" : "queries"} failing`
 }
 

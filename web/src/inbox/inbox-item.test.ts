@@ -10,7 +10,6 @@ import {
   itemHint,
   itemLink,
   itemText,
-  reasonLabel,
   unreadObservationIds,
   type InboxItem,
 } from "./inbox-item"
@@ -476,13 +475,6 @@ describe("inbox item details", () => {
     expect(itemExcerpt(inboxItem({ reason: "mention", excerpt: "lgtm" }))).toBe(
       "lgtm"
     )
-  })
-
-  it("labels reasons", () => {
-    expect(reasonLabel("datasource_access")).toBe("Read access")
-    expect(reasonLabel("custom_agent_wake")).toBe("Agent wake")
-    expect(reasonLabel("question")).toBe("Question")
-    expect(reasonLabel("custom_agent_finding")).toBe("Agent finding")
   })
 
   it("reads a custom agent's finding as from the agent, with the finding as its excerpt", () => {

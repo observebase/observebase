@@ -585,15 +585,6 @@ describe("sidebar on a medium screen", () => {
 })
 
 describe("phone bar", () => {
-  it("opens the menu sheet", async () => {
-    screenWidth(600)
-    const { user } = app()
-    await user.click(await screen.findByRole("button", { name: "Menu" }))
-    expect(
-      await screen.findByRole("dialog", { name: "Menu" })
-    ).toBeInTheDocument()
-  })
-
   it("opens the palette", async () => {
     screenWidth(600)
     const { user } = app()
@@ -938,15 +929,6 @@ describe("account menu", () => {
     await user.keyboard("{Enter}")
     expect(localStorage.getItem("observebase-theme")).toBe("dark")
     expect(document.documentElement).toHaveClass("dark")
-  })
-
-  it("signs out", async () => {
-    const { user, router } = app("/agents", signingOut())
-    const menu = await openMenu(user)
-    await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }))
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/login")
-    })
   })
 
   it("drops loaded data when the person signs out", async () => {

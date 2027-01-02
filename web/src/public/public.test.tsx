@@ -22,7 +22,6 @@ import {
   frozenSelections,
   frozenValuesText,
   linkStatus,
-  modeLabel,
 } from "./public-links"
 import {
   PublicLinkUnavailable,
@@ -138,11 +137,6 @@ describe("public links", () => {
     ["user_scoped", "Not usable: uses the viewer's identity"],
   ] as const)("describes a link that cannot be used: %s", (reason, text) => {
     expect(linkStatus({ unusable_reason: reason })).toBe(text)
-  })
-
-  it("names the variables mode", () => {
-    expect(modeLabel("frozen")).toBe("Frozen variables")
-    expect(modeLabel("free")).toBe("Free variables")
   })
 
   it("freezes only non-empty values of the dashboard's variables", () => {

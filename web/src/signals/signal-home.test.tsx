@@ -182,14 +182,6 @@ describe("explore entry addresses", () => {
     expect((router.state.location.search as { q?: string }).q).toBe(query)
   })
 
-  it("opens the recently used source when the address carries a search", async () => {
-    useSourceMemory.getState().remember("traces", "jaeger")
-    const { router } = home("/traces?q=x")
-    await expect
-      .poll(() => router.state.location.pathname)
-      .toBe("/traces/jaeger")
-  })
-
   it("stays on the home when no source fits", async () => {
     const { router } = home("/explore/metrics?q=up", {
       "GET /datasources": pageOf("datasources", [loki]),

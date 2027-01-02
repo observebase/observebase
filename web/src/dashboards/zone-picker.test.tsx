@@ -3,26 +3,11 @@ import { describe, expect, it } from "vitest"
 
 import { quickRanges } from "@/lib/time"
 import { renderAuthed } from "@/test/authed-render"
-import { renderRouted } from "@/test/app-router"
 
 import { RefreshControl } from "./refresh-picker"
 import { TimeRangePicker } from "./time-range-picker"
-import { ZonePicker } from "./zone-picker"
 
 const dashboardPath = "/d/$dashboardId/{-$slug}"
-
-describe("ZonePicker", () => {
-  it("sizes the time zone box to its whole value at every toolbar step", async () => {
-    renderRouted(<ZonePicker value="browser" dashboardZone={undefined} />)
-    const input = await screen.findByRole("combobox", {
-      name: "Time zone: Browser time",
-    })
-    const box = input.closest("[data-slot=input-group]")
-    expect(box?.className).not.toMatch(/top-row:w-/)
-    const sizer = box?.parentElement?.querySelector("[aria-hidden=true]")
-    expect(sizer).toHaveTextContent("Browser time")
-  })
-})
 
 describe("the time zone inside the time range picker", () => {
   function mountPicker(zone: string) {

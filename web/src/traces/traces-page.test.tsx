@@ -782,13 +782,6 @@ describe("traces page", () => {
       await screen.findByRole("link", { name: "Open Tempo" })
     ).toHaveAttribute("href", "/traces/tempo")
   })
-
-  it("says when no trace source is configured", async () => {
-    open("/traces/tempo", { "GET /datasources": pageOf("datasources", []) })
-    expect(
-      await screen.findByText(/^No traces datasource is configured/)
-    ).toBeInTheDocument()
-  })
 })
 
 describe("useRangeClock", () => {

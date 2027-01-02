@@ -108,6 +108,10 @@ services:
     image: ghcr.io/open-feature/flagd:v0.16.0@sha256:32234e63c1d0634883aabd31cbd46802934aaaef0153dfd653b5d1017940bb4e
     volumes: !override
       - ${ASTRONOMY_STATE_DIR:?}/flagd:/etc/flagd
+    deploy:
+      resources:
+        limits:
+          memory: 150M
   flagd-ui:
     container_name: !reset null
     ports: !reset []

@@ -38,4 +38,4 @@ Measured on an 8 CPU, 22 GB Linux host, with the shop running for a few minutes:
 - `.state/` holds the service-account key and the flag file the make target edits, and Git ignores it.
 
 Nothing is forked.
-Differences from upstream: Jaeger 2.23.0 for the Jaeger datasource, 64 MB of memory for `checkout` and `product-catalog`, and no Grafana, OpenSearch, OpAMP server or upstream Prometheus.
+Differences from upstream: Jaeger 2.23.0 for the Jaeger datasource, 64 MB of memory for `checkout` and `product-catalog`, 150 MB for `flagd`, and no Grafana, OpenSearch, OpAMP server or upstream Prometheus.
